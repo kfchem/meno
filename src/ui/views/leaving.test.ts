@@ -24,7 +24,7 @@ vi.mock("../../lib/doc/unsavedWork", async (real) => ({ ...(await real<object>()
 const undo: (() => void)[] = [];
 
 /** A window with workspaces by name, each with the jobs it runs, saved as they are. */
-function windowOf(tabs: Record<string, string[]>) {
+function windowOf(tabs: Record<string, string[]>, office?: { of: string; id: number }) {
   let state: State = { ...createInitialState(), tabOrder: [], mountOrder: [], tabsById: {}, activeId: null };
   const dispatch = (action: Action) => void (state = reducer(state, action));
   const documents = new Map<string, { kind: string; doc: DocumentStore<any> }>();
@@ -35,7 +35,7 @@ function windowOf(tabs: Record<string, string[]>) {
     const running = { at: 1, input: "k", options: {}, jobs: jobs.map((j) => ({ id: j, entries: [] })) };
     const doc = createDocument<WorkspaceDocument>({ ...emptyWorkspaceDocument(), steps: [{ id: 1, kind: "optimise", ...(jobs.length ? { running } : {}) }] } as never);
     documents.set(id, { kind: "workspace", doc });
-    dispatch({ type: "ADD_TAB", tab: { meta: { id, label: `${id}.meno` }, content: { kind: "workspace", data: {} } } as TabInstance });
+    dispatch({ type: "ADD_TAB", tab: { meta: { id, label: `${id}.meno` }, content: { kind: "workspace", data: office?.of === id ? { officeId: office.id } : {} } } as TabInstance });
     doc.subscribe(() => dispatch({ type: "SET_DIRTY", id, dirty: doc.history().dirty }));
     saves[id] = [];
     const store = storeOf(doc);
@@ -67,6 +67,8 @@ function windowOf(tabs: Record<string, string[]>) {
     show: (what) => void (seen.shown = what),
     say: (notice) => void seen.said.push(notice),
   });
+  // (a question left standing by a test goes with its window: the next one's tabs have its tabs' names)
+  undo.push(() => void (seen.shown && leaving.question(seen.shown, []).onCancel()));
   const docOf = (id: string) => documents.get(id)!.doc as DocumentStore<WorkspaceDocument>;
   return {
     leaving,
@@ -129,6 +131,71 @@ describe("a question that comes at once after an answer", () => {
     expect(w.key()).not.toBe(key);
     expect(app.told).toEqual([]);
     w.leaving.closing.cancel();
+  });
+});
+
+describe("a save that comes while its question stands: its name was still being asked for as the window, or the tab, was asked to close", () => {
+  it("goes on to close the window once it is written, the question gone as it begins: nothing it asked about is unsaved", async () => {
+    const w = windowOf({ Route: [] });
+    w.draws("Route");
+    w.leaving.closing.asked();
+    expect(w.asked()?.title).toBe("Close Meno?");
+    await w.saving("Route");
+    await settle();
+    expect(w.asked()).toBeUndefined();
+    expect(app.told).toEqual([]);
+    await aWhile();
+    expect(w.asked()?.title).toBe("Closing once Route.meno is saved");
+    await w.saves.Route[0].end();
+    expect(w.asked()).toBeUndefined();
+    expect(app.told).toEqual(["left: none"]);
+  });
+
+  it("still asks about another tab's changes, and keeps the window, saying so, where the save fails", async () => {
+    const w = windowOf({ Route: [], Other: [] });
+    w.draws("Route");
+    w.draws("Other");
+    w.leaving.closing.asked();
+    await w.saving("Route");
+    await w.saves.Route[0].end();
+    await aWhile();
+    expect(w.asked()?.title).toBe("Close Meno?");
+    expect(app.told).toEqual([]);
+    await w.saving("Other");
+    await w.saves.Other[0].end("fails");
+    await aWhile();
+    expect(w.asked()).toBeUndefined();
+    expect([app.told, w.front()]).toEqual([["left: unsaved"], "Other"]);
+  });
+
+  it("does nothing once the question was answered with Cancel", async () => {
+    const w = windowOf({ Route: [] });
+    w.draws("Route");
+    w.leaving.closing.asked();
+    w.asked()!.onCancel();
+    await w.saving("Route");
+    await w.saves.Route[0].end();
+    await aWhile();
+    expect(app.told).toEqual(["left: cancelled"]);
+  });
+
+  it("closes the tab asked about once it is written, and not one whose question was called off", async () => {
+    const w = windowOf({ Route: [], Other: [] });
+    w.draws("Route");
+    w.draws("Other");
+    w.leaving.closeTab("Route");
+    expect(w.asked()?.title).toBe('Close "Route.meno"?');
+    await w.saving("Route");
+    await settle();
+    expect(w.asked()).toBeUndefined();
+    await w.saves.Route[0].end();
+    expect(w.seen.closed).toEqual(["Route"]);
+    w.leaving.closeTab("Other");
+    w.asked()!.onCancel();
+    await w.saving("Other");
+    await w.saves.Other[0].end();
+    await aWhile();
+    expect(w.seen.closed).toEqual(["Route"]);
   });
 });
 
@@ -745,5 +812,54 @@ describe("a message typed and not sent", () => {
       await settle();
       expect(app.told, how).toEqual(["left: unsaved"]);
     }
+  });
+});
+
+describe("a tab opened from an Office document", () => {
+  /** Its save sends the document what it has not yet, which it `takes` or does not. */
+  const linked = (takes: { now: boolean }) => {
+    const w = windowOf({ Office: [] }, { of: "Office", id: 3 });
+    const sent: unknown[] = [];
+    undo.push(
+      setSaver("Office", async () => {
+        await Promise.resolve();
+        if (takes.now) {
+          sent.push(1);
+          w.docOf("Office").markSaved();
+        }
+        return takes.now;
+      }),
+    );
+    return { w, sent };
+  };
+
+  it("closed before its last change went to the document, sends it first and asks nothing", async () => {
+    const { w, sent } = linked({ now: true });
+    w.draws("Office");
+    w.leaving.closeTab("Office");
+    await settle();
+    expect([sent.length, w.asked(), w.seen.closed]).toEqual([1, undefined, ["Office"]]);
+    // (with nothing to send, closed at once)
+    const again = linked({ now: true });
+    again.w.leaving.closeTab("Office");
+    expect([again.sent.length, again.w.seen.closed]).toEqual([0, ["Office"]]);
+  });
+
+  it("is asked about where the document does not take the change, and as the window closes with it", async () => {
+    const takes = { now: false };
+    const { w } = linked(takes);
+    w.draws("Office");
+    w.leaving.closeTab("Office");
+    await settle();
+    expect(w.seen.closed).toEqual([]);
+    expect(w.asked()!.message).toMatch(/^It was not saved\./);
+    w.asked()!.onCancel();
+    w.leaving.closing.asked();
+    expect(w.asked()).toBeDefined();
+    w.asked()!.onCancel();
+    takes.now = true;
+    w.leaving.closeTab("Office");
+    await settle();
+    expect(w.seen.closed).toEqual(["Office"]);
   });
 });

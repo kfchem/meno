@@ -529,7 +529,14 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   Sen, J. Am. Stat. Assoc. 63 (1968) 1379-1389). A piece between two
   joints, both its ends hidden by the lines meeting there, needs the rank
   correlation at 0.4: under it the piece is drawn bold, its way not known,
-  and that is said. Ranks, not a straight
+  and that is said. A wedge from a corner to a label is short, and the
+  lines at its corner hide a part of it: where fewer than eight widths are
+  left and they do not tell a wedge, it is measured again a pixel apart,
+  each width with the two beside it (2,3-dimethyltropane's wedge to its N,
+  in the smallest style, was read as drawn bold). Ink nearer the way of
+  another line out of the same corner is that line's, not the wedge's:
+  morphine's bridge leaves its corner on a wedge 30 degrees from a ring's
+  bond, whose ink made its tip measure as wide as its end. Ranks, not a straight
   line's fit (2026-11-18): at 300 dpi the widths are measured a line
   apart and the pixels' grid makes them uneven by a fifth, so the fit
   failed most wedges.
@@ -730,8 +737,8 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   bonds point was not read (`bareInCage`). A cage drawn in perspective
   tells such a corner by how it lies alone - paeoniflorin's two, one of
   them in its ring of four, on no two rings that are bridged - and
-  where the reading cannot tell how the cage lies (below), the corner is
-  left with no arrangement.
+  where neither reading of how the cage lies (the next two) can tell it, the corner
+  is left with no arrangement.
 - **A cage drawn in perspective** (`lib/figure/cages`,
   `lib/figure/structure` `cageDepth`), from a picture or from lines: where
   one of its bonds is drawn broken and another of them crosses it at the
@@ -743,12 +750,41 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   same. Its atoms then have their depth, as a cage Meno draws has. Each centre so read says "Read from the ring as drawn in
   perspective.": a cage may be drawn so with no configuration meant, a
   camphor's. A bridgehead N is given none: the other end of its bridges
-  says it. With no gap, with a bold or a gap that says otherwise, or drawn
-  another way, no depth is read, none guessed, and each centre says its
-  configuration is not drawn. (Limits: a cage whose drawing depends on its
-  centres - tetrodotoxin's, aconitine's - is none of the ways found from
-  its rings alone and is not read; nor is a bond broken right at a label,
-  only one piece of it drawn: quinuclidin-3-ol's in three styles.)
+  says it. With no gap, or with a bold or a gap that says otherwise, no
+  depth is read, none guessed, and each centre says its configuration is
+  not drawn. A cage drawn another way than Meno draws one from its rings
+  alone is read as the next entry says. (Limit: a bond broken right at a
+  label, only one piece of it drawn, is no gap: quinuclidin-3-ol's in
+  three styles.)
+- **A cage read by which bond passes in front** (2026-12-30,
+  `lib/chem/perception/projection/cageModels`): a cage in space drawn any
+  other way - one whose drawing depends on its centres, or one drawn by
+  hand - where a bond of it is broken behind another. For each centre without a mark it is asked whether a cage can be made, with
+  that centre one way round and the other, that looks like the drawing: its
+  bonds as long and as far open as bonds are, no two atoms on one another,
+  the same bond in front at every gap, the centres with marks as their
+  marks say. The centre is read only where the best such model with it the
+  other way round fits clearly worse, and where the page reads the same of
+  the depth the model gives. Otherwise it stays unread and says so. Nothing
+  is read of a cage drawn flat, of one no model fits, of one of over 40
+  atoms with the groups on it, or where a line at one of its atoms was not
+  read. A cage is drawn flat where two regular rings meet at one atom of
+  four bonds, or where a bridge passes over a bond of a single regular ring
+  two in three of whose atoms are such: a benzomorphan drawn as its rings lie on
+  the page has no centre but by its marks. How far from regular still
+  counts goes by how uneven the drawing's bonds are, so that a rough flat
+  drawing is taken for one too; a ring of five must be all but regular, for
+  some cages in space show one nearly so, paeoniflorin's.
+  By trial on models of cages drawn from sides taken by lot, their bonds
+  brought to about one length and each atom then moved at random, by 0.05
+  to 0.12 of a bond each way in the mean: of 6189 centres 3031 were read,
+  none of them wrong. (Limits: of rough flat drawings with no mark at all,
+  their atoms a tenth of a bond off in the mean, 6 of 732 centres were
+  still read, 2 of them wrong; a single flat ring of five with a bridge
+  across it, its atoms moved, is often taken for a cage in space; and a
+  cage drawn in space roughly, a ring of it near regular, is left unread.
+  One drawn further from any model, as aconitine's is, stays unread. A cage
+  takes 0.05 to 1.2 s, off the drawing thread.)
 - **A label shown one way and read another**: read from a picture, NC
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
@@ -783,7 +819,7 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 
 - **A sheet on the page** with its first lines, in Meno's monospaced
   type, and its name under it. A text opened, dropped or made new
-  (*New text*) lies on the page as well as being in the column. Seen
+  (*New text file*) lies on the page as well as being in the column. Seen
   nearer, more of it shows, and it is read where it lies.
   - A plain text's sheet is as wide as its longest line among its first
     40, up to 80 letters, and as tall as those lines; a longer line is
@@ -872,7 +908,7 @@ not as its marks (the maintainer asked that Markdown files open formatted,
 to be read). The text keeps that as its own, saved with it, copied and
 pasted with it: its name does not decide, so a Markdown text named "Aim" is
 read formatted, and one named "x.md" that came from plain text is not. A
-new text (*New text*) is plain text. Exported, a Markdown text whose name
+new text (*New text file*) is plain text. Exported, a Markdown text whose name
 has no `.md` is suggested a name ending `.md`, so that it opens formatted
 again.
 
@@ -1023,7 +1059,8 @@ Drawing and input come first, always. What a PDF is read for besides being
 shown - its letters, its figures, its structures, its index of compounds'
 numbers - is background work, and it never stalls a frame:
 - **Off the drawing's thread.** A figure's structures are read in a worker
-  (`utils/structuresRead`, `structuresWorker`, `structuresOff`), two of them:
+  (`utils/structuresRead`, `structuresWorker`, `structuresOff`; the one
+  *Read as structure* asks for in a third, `askedOff`), two of them:
   one for the figure the pointer is on, which is never kept waiting behind
   the other, the one that reads a whole PDF's figures ahead, one after
   another. A figure taking seconds - a large scheme drawn with thousands of
@@ -1303,7 +1340,7 @@ Not yet, and where it comes:
 
 Built:
 - **The column lies over the canvas.** The canvas spans the window, and the column of texts lies over its right side; its header stays in HTML, and what it shows of a PDF is drawn by the canvas under it, in a view of its own (`PdfColumn.tsx`). As the column opens, shuts or is dragged wider:
-  - the view moves with it, by half as much, so that what was in the middle of what could be seen stays there - and what was seen whole stays whole: the view moves along to keep it, and is made smaller, by as little as holds it and at the most to half, only where that is not enough (`utils/viewRoom.ts`). Shut again, or dragged back, the view is where it stood before, unless it has been moved meanwhile;
+  - the view moves with it, by half as much, so that what was in the middle of what could be seen stays there - and what was seen whole stays whole: the view moves along to keep it, and is made smaller, by as little as holds it and at the most to half, only where that is not enough (`utils/viewRoom.ts`). Shut again, or dragged back, the view is where it stood before, unless it has been moved meanwhile. What a canvas was made with, the column over it from the first - a file given to an element of a site's page - is made as small as holds it, to a tenth, till the view is moved (`LEAST_OPENED`);
   - the page, the column's edge and what the canvas draws in the column are one picture in every frame: the canvas draws itself as the column's new width is told, before the screen shows it (`followRoom` in `components/coverLayer.tsx`), and so with a panel sliding beside the canvas, where the canvas itself gives way. A window made larger or smaller is another matter: the page keeps its size, about the same middle;
   - fitting, pasting and bringing a PDF into view use the part it does not cover;
   - what is on the page in HTML (a step's card, words being written) is cut off where the column begins.
@@ -1371,7 +1408,7 @@ Built:
   - From the press with the key until the button comes up, a compound's card is let go, easing out, and comes again where the pointer is after.
   - A press between two lines, or just past a line's end, counts as on the line beside it.
   - The words selected are marked in Meno's light, the same on the stack and in the column.
-  - Cmd/Ctrl+C copies them, or *Copy words* in the PDF's menu, the key beside it; a right-click in the column opens that menu too. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
+  - Cmd/Ctrl+C copies them, or *Copy words* in the PDF's menu, the key beside it; a right-click in the column opens that menu too, by the pointer. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
   - Selecting words lets the drawing's selection go. Esc, or a click elsewhere, lets the words go.
 - **Searching**, with Cmd/Ctrl+F or *Find in PDF…* in the right-click menu on empty space.
   - A field opens over the top of the column, holding the words selected, if any.
@@ -1929,7 +1966,17 @@ it where it lies out of view.
     cut short; an end line shorter than the line inside it by more than a
     line's width, where the lines grow toward that end, is taken as cut, and
     the line inside it tells that end's width, so the narrow end is still read;
-  - a curve that goes to and fro along a line is a wavy bond;
+  - a curve that goes to and fro along a line is a wavy bond, drawn as one
+    path or piece by piece: twelve lines or more one after another, each
+    from where the last ended, none longer than it is wide, are one curve
+    (`lib/figure/waves`), and are taken so before any of them is left out
+    as lying on another line. A bow turns once and an S twice: neither is
+    one, unless a single step of it crosses from side to side;
+  - a wedge broken where another bond passes in front of it is one wedge
+    (`lib/figure/brokenWedge`): its narrow piece, and past a gap of nine
+    twentieths of a bond at most a filled shape on the same line, no
+    narrower where it goes on and wider at its far end, that other bond
+    crossing the gap. With no bond there the two are left apart;
   - a bond broken where another passes in front of it - a line, or a wedge
     (a perspective drawing's near edge is often one) - a bridge's, a
     cage's back edge, a double bond's two lines - is joined again, however
@@ -2199,7 +2246,9 @@ it where it lies out of view.
   across most of it, with nothing else there: a letter O, a zero, a D or
   an o has nothing in its hole, and a "+" set beside a ring or over its
   edge is not in it. It goes to the nearest atom within 1.2 bonds, as a
-  ring of pieces does; one farther from every atom is no atom's and no
+  ring of pieces does - where that is a label that writes its own charge
+  (Fe2+), to another label the ring touches or nearly, if there is one: a
+  porphyrin's N under its metal; one farther from every atom is no atom's and no
   letter. A ring within a label, a letter of its line close on either side
   (Me3N+H2C, CH(NH3+)CO2-), is a letter of that label (`signsWithin`), and
   the label turned round is read outward from its bond: Me3N+H2C is
@@ -3196,11 +3245,18 @@ certainty from the set's own port, those to check from its *To check*.
 - **Finding it.** The PDF's right-click menu, on the page or in the column:
   *Compounds as a set*.
 - **Doing it.** Chosen, a set named "Compounds of" the PDF's name is put
-  beside the PDF, to its right and level with its top where that is clear,
-  and opened as a table in the column. It is seen beside the column,
-  whole across, and stays so as it gets wider with the compounds put in
-  it: the view eases along, or out as little as needed, until the chemist
-  presses, types or scrolls (`compoundSetFill` `shownAsFilled`). The PDF's pages are then gone
+  beside the PDF, to its right and level with its top where that is clear
+  for rows as wide as it lays them, and opened as a table in the column. It
+  is seen beside the column, whole across, and stays so as it gets wider
+  with the compounds put in it: the view eases along, or out as little as
+  needed, until the chemist presses, types or scrolls (`compoundSetFill`
+  `shownAsFilled`). How tall it will be nobody knows before the pages are
+  read: where the rows put in it would take it over something else on the
+  page, the set glides, with all it holds, to the nearest place where the
+  whole of it has room, and what stands there stays (`roomAsFilled`). It
+  does so only as it was made and filled: once the chemist has moved,
+  named or sized it, changed what it holds or wired it to a step, it stays
+  where it is. The PDF's pages are then gone
   through for their numbers at once, not waiting for the hands to rest,
   and the set fills as each page is read; the table's head says how far
   it is ("12 compounds · reading p. 4 of 9") while its pages are being

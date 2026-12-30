@@ -22,6 +22,7 @@ import type { Model } from "../store/types";
 import { lyingNowhere, nowhereUnsaved, readWorkspace, workspaceFile, workspaceText } from "../utils/workspace";
 import { structuresOf } from "./entries";
 import { savedSaid } from "../utils/savedSaid";
+import "../../../../testing/runsThere";
 
 // (what a save says of this one thing alone)
 const nowhereSaid = (...a: Parameters<typeof nowhereUnsaved>) => savedSaid([nowhereUnsaved(...a)]);

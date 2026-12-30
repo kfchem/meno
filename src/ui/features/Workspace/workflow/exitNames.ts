@@ -6,11 +6,13 @@ import type { WorkflowStep } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { CHIP, chipLine } from "../pageGl/chips";
 import type { Drawn } from "../pageGl/PagePlaced";
-import type { Box } from "../pageGl/shapes";
 import { textWidth, type PageText } from "../pageGl/texts";
 import { pagePx } from "../pageGl/units";
-import { exitsOf } from "./kinds";
+import { exitsOf, inputsOf, rightInputs } from "./kinds";
 import { CARD_W, GAP, portDown, PX, WORD_TURN, type WireEnds } from "./look";
+import { NOTES_MARK_PX } from "../utils/molecule3d";
+
+type Room = NonNullable<WireEnds["words"]>[number];
 
 /** How far out from the card's side a name begins, as an input's (StepCard), and how large its letters are, in page px. */
 export const EXIT_NAME_OUT = 8;
@@ -104,20 +106,20 @@ export function exitNames(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
 export const NAME_CLEAR = { side: 2, over: 6, under: 6 } as const;
 
 /**
- * What lies under each name, over the wires: a box of the page's own colour as long as its letters. The wires of its own card go past it
- * (`exitWords`); one that cannot - what it goes into dragged up against the name - and any other wire that crosses there is let go for
- * the name's height and is whole again past it, and the name is read.
+ * The piece of the page under each name, as long as its letters, where no wire is drawn (./wireRibbon). The wires of its own card go past
+ * it (`exitWords`); one that cannot - what it goes into dragged up against the name - and any other wire that crosses there is let go for
+ * the name's height and is whole again past it, and the name is read. Nothing is painted there: a drawing under a name is seen whole.
  */
-export function nameBacks(names: readonly PageText[]): Box[] {
+export function nameBacks(names: readonly PageText[]): Room[] {
   return names.map((t) => {
     const w = textWidth(t.text, t.sizePx);
-    return { kind: "box", key: `back:${t.key}`, x0: t.x - NAME_CLEAR.side * PX, x1: t.x + (w + NAME_CLEAR.side) * PX, y0: t.y - NAME_CLEAR.under * PX, y1: t.y + NAME_CLEAR.over * PX, radiusPx: 0, fill: COLORS.background, fillAlpha: 1 };
+    return { x0: t.x - NAME_CLEAR.side * PX, x1: t.x + (w + NAME_CLEAR.side) * PX, y0: t.y - NAME_CLEAR.under * PX, y1: t.y + NAME_CLEAR.over * PX };
   });
 }
 
 /** The room each step's exits' names take beside its card (`nameBacks`), by step: what no wire leaving it runs through (look `WireEnds` `words`). */
 export function exitWords(names: readonly PageText[]): Map<number, NonNullable<WireEnds["words"]>> {
-  const of = new Map<number, Box[]>();
+  const of = new Map<number, Room[]>();
   nameBacks(names).forEach((back, i) => {
     const step = Number(names[i].key.split(":")[1]);
     of.set(step, [...(of.get(step) ?? []), back]);
@@ -125,11 +127,22 @@ export function exitWords(names: readonly PageText[]): Map<number, NonNullable<W
   return of;
 }
 
-/** How far to the right of a step's card what its exit `exit` gives is put: `GAP` - and more, where the names of the exits under it are longer than leaves its wire room to turn down past them (`WORD_TURN`). */
+/**
+ * Where the top of the mark beside a step's card stands (components/NotesMark3D): level with the card's top - or, where its first exit's
+ * name takes lines enough to reach there, just over the name. Said just now or not (`named`): the mark stays where it is as a name comes
+ * or goes.
+ */
+export function markTop(step: Pick<WorkflowStep, "id" | "x" | "y" | "kind">, named: (step: number, exit: string) => string | null): number {
+  return Math.max(step.y, ...exitNames([step], named).map((t) => t.y + (EXIT_NAME_LINE / 2 + NOTES_MARK_PX) * PX));
+}
+
+/** How far to the right of a step's card what its exit `exit` gives is put: `GAP` - and more, where the names of the exits under it are longer than leaves its wire room to turn down past them (`WORD_TURN`) - and, where inputs stand under them, theirs too, with a lane as wide for each port's wires (place `besideCard`). */
 export function gapPast(kind: WorkflowStep["kind"], exit?: string): number {
   const exits = exitsOf(kind);
   const under = exits.slice(Math.max(0, exits.findIndex((x) => x.id === exit)) + 1);
-  return Math.max(GAP, ...under.map((x) => (EXIT_NAME_OUT + textWidth(x.name, EXIT_NAME_PX) + NAME_CLEAR.side) * PX + WORD_TURN));
+  const right = rightInputs(kind);
+  const names = [...under, ...inputsOf(kind).filter((p) => p.right)];
+  return Math.max(GAP, ...names.map((x) => (EXIT_NAME_OUT + textWidth(x.name, EXIT_NAME_PX) + NAME_CLEAR.side) * PX + (right ? exits.length + right : 1) * WORD_TURN));
 }
 
 /**

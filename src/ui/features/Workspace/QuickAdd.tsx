@@ -11,7 +11,7 @@ import { useMenuAt, type MenuAnchor } from "./useMenuAt";
 import { listWidth } from "./quickAddLabel";
 import QuickAddCalculations from "./QuickAddCalculations";
 import { useChem } from "../../../lib/roles/worker";
-import { useFirstSetUp } from "../../../lib/plugins/firstSetUp";
+import { useFirstSetUp } from "../../../lib/plugins/setUpCard";
 import type { StepKind } from "./workflow/kinds";
 import type { QuickGroup } from "./workflow/offered";
 import { SHAPE_KINDS, SHAPE_NAMES, type ShapeKind } from "../../../lib/chem/shapes";
@@ -37,7 +37,8 @@ import { useReaders } from "../../../lib/calc/workers";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Elapsed } from "../../controls/Elapsed";
 import { useHost } from "../../../lib/page/host";
-import { useWholePage } from "./pageParts";
+import { useOffered, type OfPart } from "./pageParts";
+import { ahead } from "./parts/registry";
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "column" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -67,19 +68,25 @@ const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
  * slide of what is seen (docs/PRESENTING.md) - and *Marks on the page* - the
  * shapes and the pen, which draw on the page and say nothing chemical.
  */
-const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "projections"; name: string; icon: ReactNode; tip?: string }[] = [
+const ROW: (OfPart & { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "projections"; name: string; icon: ReactNode; tip?: string })[] = [
   {
     id: "bond",
+    part: "drawing",
+    changes: true,
     name: "Bond",
     icon: <path d="M3.5 14 L16.5 6.5" />,
   },
   {
     id: "chain",
+    part: "drawing",
+    changes: true,
     name: "Chain",
     icon: <path d="M2 13.5 L6 7.5 L10 13.5 L14 7.5 L18 13.5" />,
   },
   {
     id: "smiles",
+    part: "drawing",
+    changes: true,
     name: "SMILES",
     // (a ring, and the caret it is typed at)
     icon: (
@@ -91,11 +98,15 @@ const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "pro
   },
   {
     id: "text",
+    part: "drawing",
+    changes: true,
     name: "Text",
     icon: <path d="M5 4.5 H15 M10 4.5 V16" />,
   },
   {
     id: "arrow",
+    part: "drawing",
+    changes: true,
     name: "Arrow",
     icon: (
       <>
@@ -106,6 +117,8 @@ const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "pro
   },
   {
     id: "scheme",
+    part: "drawing",
+    changes: true,
     name: "Scheme",
     // (a "+" and a curved arrow: what a scheme has besides its structures and words)
     icon: (
@@ -118,6 +131,8 @@ const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "pro
   },
   {
     id: "marks",
+    part: "drawing",
+    changes: true,
     name: "Marks on the page",
     // (a square and a circle, one over the other)
     icon: (
@@ -129,12 +144,16 @@ const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "pro
   },
   {
     id: "projections",
+    part: "drawing",
+    changes: true,
     name: "Projections",
     // (a chair seen from its other side, at the size of the row's other icons: the chair's own icon, below, is its mirror)
     icon: <path d="M17.5 6.5 L13.8 13.5 L8.2 11.9 L2.5 13.5 L6.2 6.5 L11.8 8.1 Z" />,
   },
   {
     id: "conversation",
+    part: "conversations",
+    changes: true,
     name: "Conversation",
     // (a word balloon: what is said, in a frame of its own)
     icon: <path d="M3.5 5 H16.5 V13 H9.5 L6 16 V13 H3.5 Z" />,
@@ -145,11 +164,15 @@ const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "pro
 const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbitals" | "table" })[] = [
   {
     id: "plus",
+    part: "drawing",
+    changes: true,
     name: "Plus",
     icon: <path d="M10 4 V16 M4 10 H16" />,
   },
   {
     id: "push",
+    part: "drawing",
+    changes: true,
     name: "Electron-pushing arrow",
     // (a curved arrow, as the menus show one)
     icon: (
@@ -161,6 +184,8 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   },
   {
     id: "link",
+    part: "drawing",
+    changes: true,
     name: "Arrow between atoms",
     // (a thin arc from one atom to another, an open head at each end, as the menus show one)
     icon: (
@@ -173,11 +198,15 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   },
   {
     id: "orbitals",
+    part: "drawing",
+    changes: true,
     name: "Orbital",
     icon: ORBITALS_ICON,
   },
   {
     id: "table",
+    part: "drawing",
+    changes: true,
     name: "Table",
     // (a table as it is first put down: three columns, three rows)
     icon: (
@@ -189,6 +218,8 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   },
   {
     id: "cycle",
+    part: "drawing",
+    changes: true,
     name: "Catalytic cycle",
     // (a circle of curved arrows, as a cycle is drawn)
     icon: (
@@ -202,6 +233,8 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   },
   {
     id: "slide",
+    part: "slides",
+    changes: true,
     name: "Slide",
     // (a frame, its number at its corner, as the page shows a slide)
     icon: (
@@ -213,6 +246,8 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   },
   {
     id: "print",
+    part: "slides",
+    changes: true,
     name: "Print frame",
     // (a sheet of paper standing, its corner turned, as a print frame is first put down: docs/PRESENTING.md, *Print frames*)
     icon: (
@@ -224,6 +259,8 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   },
   {
     id: "column",
+    part: "slides",
+    changes: true,
     name: "Column print frame",
     // (a frame as wide as a journal's column, its height going on down with what is in it: docs/PRESENTING.md, *A column*)
     icon: (
@@ -239,6 +276,8 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
 const PROJECTIONS: typeof ROW = [
   {
     id: "chair",
+    part: "drawing",
+    changes: true,
     name: "Chair",
     // (what it does a second time, said as the pointer rests on it: the view from the other side)
     tip: "Chair. Chosen again on the chair just put down: the view from the other side",
@@ -247,6 +286,8 @@ const PROJECTIONS: typeof ROW = [
   },
   {
     id: "haworth",
+    part: "drawing",
+    changes: true,
     name: "Haworth ring",
     // (what it does a second time, said as the pointer rests on it: a ring of five, a furanose's)
     tip: "Haworth ring. Chosen again on the ring just put down: a ring of five",
@@ -255,6 +296,8 @@ const PROJECTIONS: typeof ROW = [
   },
   {
     id: "newman",
+    part: "drawing",
+    changes: true,
     name: "Newman projection",
     // (a circle, three bonds meeting at its centre and three starting at its rim)
     icon: (
@@ -279,8 +322,8 @@ const PEN = {
 const OPENS = ["smiles", "scheme", "marks", "projections"] as const;
 const opens = (id: string): id is (typeof OPENS)[number] => (OPENS as readonly string[]).includes(id);
 
-/** What it offers only where the page has all of the app's parts (./pageParts). */
-const APP_ONLY: ReadonlySet<string> = new Set(["conversation", "slide", "print", "column"]);
+/** The button that opens who does calculations, after the row: what it puts on the page is a workflow's steps. */
+const CALCULATIONS: OfPart = { part: "steps", changes: true };
 
 /**
  * What a double-click on empty space opens there: a bond, a chain, a
@@ -411,9 +454,11 @@ export default function QuickAdd({
   // (what a name looked up from it hears of it: Escape lets the look-up go, any other closing only closes - ./quickAddSmiles)
   const [ask] = useState(quickAddAsk);
   const page = usePage();
-  const whole = useWholePage();
-  const row = whole ? ROW : ROW.filter((c) => !APP_ONLY.has(c.id));
-  const scheme = whole ? SCHEME : SCHEME.filter((c) => !APP_ONLY.has(c.id));
+  const offers = useOffered();
+  const row = ROW.filter(offers);
+  const scheme = SCHEME.filter(offers);
+  const projections = PROJECTIONS.filter(offers);
+  const calculations = offers(CALCULATIONS);
   useEffect(() => {
     if (leaving) quickAddClosed(ask, "elsewhere", onGoesOn);
   }, [leaving, ask, onGoesOn]);
@@ -466,7 +511,7 @@ export default function QuickAdd({
     [steps, procedures, wired, calcMade],
   );
   // (its icons, the Calculations one among them, the gaps between them, the divider before Calculations, the card's padding: the rules and the field below span it whole)
-  const rowWidth = whole ? (row.length + 1) * (SIZE + GAP) + 8 + 9 : row.length * (SIZE + GAP) + 8;
+  const rowWidth = calculations ? (row.length + 1) * (SIZE + GAP) + 8 + 9 : row.length * (SIZE + GAP) + 8;
   // (a wire's: as wide as its rows, or the words saying there are none)
   const width = wired ? (steps.length ? calcWidth + 8 : 200) : calcOpen ? Math.max(rowWidth, calcWidth + 8) : rowWidth;
   // opened at its point on the page, up and to the right, whatever its size; the view eases along where it would lie past the canvas (useMenuAt) -
@@ -511,7 +556,7 @@ export default function QuickAdd({
               {(c.id === "scheme" || c.id === "marks" || c.id === "projections") && <OpensRow />}
             </button>
           ))}
-          {whole && (
+          {calculations && (
             <>
               <div className="mx-1 h-6 border-l border-gh-line" role="separator" />
               <button
@@ -551,7 +596,8 @@ export default function QuickAdd({
                   // (the table itself, taken by a press, as a shape is)
                   <RowIcon key={c.id} name={c.name} icon={c.icon} onPointerDown={(e) => e.button === 0 && onTable?.(e)} />
                 ) : (
-                  <RowIcon key={c.id} name={c.name} icon={c.icon} onClick={() => onChoose(c.id as QuickAddChoice)} />
+                  // (what draws a slide or a print frame, asked for as the pointer comes onto it)
+                  <RowIcon key={c.id} name={c.name} icon={c.icon} onPointerEnter={c.part === "slides" ? () => ahead("presenting") : undefined} onClick={() => onChoose(c.id as QuickAddChoice)} />
                 ),
               )}
             </div>
@@ -573,7 +619,7 @@ export default function QuickAdd({
         <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "projections" ? "1fr" : "0fr", opacity: open === "projections" ? 1 : 0 }}>
           <div className="overflow-hidden" inert={open !== "projections"}>
             <div role="group" aria-label="Projections" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
-              {PROJECTIONS.map((c) => (
+              {projections.map((c) => (
                 <RowIcon key={c.id} name={c.name} tip={c.tip} icon={c.icon} onClick={() => onChoose(c.id as QuickAddChoice)} />
               ))}
             </div>
@@ -1308,6 +1354,7 @@ function RowIcon({
   shown,
   onClick,
   onPointerDown,
+  onPointerEnter,
 }: {
   name: string;
   tip?: string;
@@ -1316,11 +1363,13 @@ function RowIcon({
   shown?: boolean;
   onClick?: (e: React.MouseEvent) => void;
   onPointerDown?: (e: React.PointerEvent) => void;
+  onPointerEnter?: () => void;
 }) {
   return (
     <button
       aria-label={name}
       data-tip={tip ?? name}
+      onPointerEnter={onPointerEnter}
       aria-expanded={shown}
       onClick={onClick}
       onPointerDown={onPointerDown}

@@ -669,7 +669,8 @@ words, a width they break into lines at, and how their lines lie.
   under it; its line is its own.
 - **A thing is put on a shape, or in it, by the person's own hand**: pasted
   or dropped with the pointer there, typed there, or dragged in. A file
-  opened, and a paste with the pointer off the drawing, come to rest clear of
+  opened, a paste with the pointer off the drawing, and a structure typed in
+  Space's field, which goes to the middle of the view, come to rest clear of
   every shape, as of structures: a box and a circle with their inside, a line
   by its own box, brackets with the word at them (`utils/freePlace`
   `roomByItself`).
@@ -845,7 +846,7 @@ size: a figure for a paper, a page of a handout, a poster's panel.
     PDFs as they lie, as their authors allow printing them - one that may
     not be printed is left out of the print, and that is said; so is a
     picture whose image cannot be read, or is damaged - in a notice, *Not in
-    the print*, as of an SVG (`usePrintFrame` `leftOutOfPrint`). It stays
+    the print*, as of an SVG (`printFrame` `leftOutOfPrint`). It stays
     until it is let go, with its workspace: out of sight while another tab
     is in front, back with it, and gone as it is closed.
   Under the drawing: the PDFs' pages, then the pictures - and where things
@@ -897,7 +898,9 @@ against the width it will have in print, and is written at that width.
   a paper's, and is cut there in what is written: the column grows no wider
   for it nor higher at its top, and nothing is made smaller. Export's card
   says so before a picture of it is written: "Cut at the column's edge: a
-  structure and words." (`presenting/columnPicture` `cutSaid`).
+  structure and words." (`presenting/columnPicture` `cutSaid`). Where the
+  column leaves the card no room beside it, the card stands beside what is
+  cut, so that it can be seen (`utils/besideExported`).
 - **A paper made a column** keeps its middle from side to side, and its top
   edge goes 3 mm over the topmost thing that lay on it.
 - **Exported** (*Export…* on its menu) as SVG, PNG or PDF, it is its own
@@ -1500,7 +1503,7 @@ on the page shows there).
   pictures). A kind added to `WorkspaceDocument` without an answer there
   does not compile, and its test, which reads the document's kinds from
   its source, fails. `printPage` gives the pictures it could not have.
-  `useSlidesPdf.ts`: the dialog, the typefaces' files and the pictures'
+  `writeSlides.ts`: the dialog, the typefaces' files and the pictures'
   pixels of the window, and the file written (`lib/io/writeDocument`).
 - `lib/pdf/drawnPages.ts` reads the page's SVG and writes it as a page's
   content: the few elements and attributes `createSVG` and `paperSvg`
@@ -1566,7 +1569,7 @@ on the page shows there).
   (`paperSvg`: an SVG the paper's size in points, its view the frame's, the
   drawing's SVG - fileActions `seenDrawingSvg`, molecules in 3D at 300 dpi
   - put where it lies, the PDFs' pages and pictures under it).
-  `presenting/usePrintFrame.ts`: *Print…*. `lib/pdf/print.ts`
+  `presenting/printFrame.ts`: *Print…*. `lib/pdf/print.ts`
   `showPageToPrinter`: the page put in the window's print document, its
   images and typefaces made ready, the dialog asked for on the paper -
   `src-tauri/src/pdf.rs` `pdf_print_window` with a `paper`, which on macOS

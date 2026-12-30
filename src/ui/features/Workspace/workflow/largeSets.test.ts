@@ -6,13 +6,16 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { rememberOutput } from "../../../../lib/calc/asks";
 import { readMenoFile } from "../../../../lib/doc/menoFile";
 import { workspaceOfFile } from "../../../views/openFile";
-import { collectionHash, countOf, countSaid, LARGE_SET, setMembers } from "./entries";
+import { collectionHash, countOf, LARGE_SET, setMembers } from "./entries";
+import { countSaid } from "./entriesMade";
 import { inputOf, resultOf } from "./flow";
 import { addStep, keepSet } from "./model";
-import { keepRun, placeResults, resultsNow, showRun, type RunWith } from "./run";
+import { keepRun, placeResults, showRun, type RunWith } from "./run";
+import { resultsNow } from "./setsLaid";
 import { HELD_LEAST_W, heldFrame } from "./heldView";
 import { setRan } from "./model";
 import { heldFile } from "../../../../test/keptFilesHeld";
+import "../../../../testing/runsThere";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 

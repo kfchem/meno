@@ -34,6 +34,7 @@ import Lobes2D from "./Lobes2D";
 import PushArrows2D from "./PushArrows2D";
 import Shapes2D from "./Shapes2D";
 import Wedges2D from "./Wedges2D";
+import "../../../../testing/slidesThere";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 vi.mock("./WarmShaders3D", () => ({ default: () => null }));

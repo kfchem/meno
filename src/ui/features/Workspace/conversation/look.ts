@@ -1,6 +1,6 @@
 import type { EditorState } from "../store/types";
-import { seenDrawingSvg } from "../fileActions";
-import { rasterized } from "../picture";
+import { seenDrawingSvg } from "../exportMade";
+import { rasterized } from "../copiedPng";
 import type { Drawn } from "../store/types";
 import { partTaken } from "../utils/partTaken";
 import { bondsAmong } from "../utils/selection";

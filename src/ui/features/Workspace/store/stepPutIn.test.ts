@@ -8,6 +8,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { openedBySpace } from "../hooks/useSpaceTwice";
 import { putDownSmiles, putDownTemplate } from "../utils/quickAddSmiles";
 import * as templates from "../utils/templates";
+import { pageBoxes } from "../utils/freePlace";
 import { movedOn, stepPlace } from "../utils/stepGoing";
 import { addStep, stepDropped } from "../utils/stepPutIn";
 import { drawnStructureBox } from "../utils/tiedCaptions";
@@ -242,6 +243,24 @@ describe("a structure put down on an arrow", () => {
       expect([off.opened.over, off.count]).toEqual([undefined, 0]);
       const [a, b] = off.put.slice(1).map((id) => off.st().model.atoms.find((q) => q.id === id)!);
       expect([(a.x + b.x) / 2, off.put.length]).toEqual([expect.closeTo(50.78, 1), 3]);
+    }
+  });
+
+  it("is no step where the middle of the view alone is over the arrow, the pointer elsewhere or nowhere: put clear of the scheme, which stays as it was", () => {
+    // (as above, the middle of the view at (8, 0.45) of the page)
+    const [r, toWorld] = [{ left: 0, right: 1000, top: 0, bottom: 600, width: 1000, height: 600 }, (x: number, y: number) => ({ x: (x - 500) / 10 + 8, y: (y - 300) / 10 + 0.45 })];
+    for (const pointer of [{ x: 900, y: 550 }, null]) {
+      const e = scheme();
+      const { model, arrows, captions } = e.doc.getState();
+      const there = pageBoxes(e.st(), styleOf(e.st().docStyle));
+      e.st().setQuickAdd(openedBySpace(e.st(), r, toWorld, pointer));
+      expect(e.st().quickAdd).toMatchObject({ at: { x: 8, y: expect.closeTo(0.45, 9) } });
+      expect(putDownSmiles(e.store, e.st().quickAdd, drawn(0, 0))).toBe(true);
+      const now = e.doc.getState();
+      expect([now.model.atoms.slice(0, model.atoms.length), now.arrows, now.captions]).toEqual([model.atoms, arrows, captions]);
+      const came = now.model.atoms.slice(model.atoms.length);
+      expect(came).toHaveLength(3);
+      for (const a of came) for (const b of there) expect(a.x < b.x0 || a.x > b.x1 || a.y < b.y0 || a.y > b.y1).toBe(true);
     }
   });
 

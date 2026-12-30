@@ -10,16 +10,15 @@ import type { Lit } from "./change";
 import { changesCounted, changesTogether, goneOf, type Gone } from "./changesSaid";
 import { asLeft } from "./takenBack";
 import type { SoFar, Turn } from "./turn";
+import { SHOWN_NONE, waitingOf } from "./waits";
+
+export { SHOWN_NONE, waitingOf };
 
 /**
  * A change set waiting to be kept or discarded: its key; the page before its first change and after its last, and how it showed molecules
  * in 3D, by which it is taken back; what of it shows; and why its *Discard* was last refused, where it was.
  */
 export type Waiting = { changed: string; pages?: Turn["pages"]; shown?: Turn["shown"]; lit?: Lit; gone?: Gone; changes?: string; runsAgain?: string[]; proposed?: Proposed; refused?: "running" | "since" };
-
-/** The sets of a conversation that wait, the oldest first: those refused before, then the one its card shows. */
-export const waitingOf = (t: Talking | undefined): Waiting[] =>
-  !t ? [] : [...(t.earlier ?? []), ...(t.changed ? [{ changed: t.changed, pages: t.pages, shown: t.shown, lit: t.lit, gone: t.gone, changes: t.changes, runsAgain: t.runsAgain, proposed: t.proposed, refused: t.refused }] : [])];
 
 /** What a card shows as the person sends its conversation a new message: none of what waited, taken as kept by that - but a set whose *Discard* was refused waits on. */
 export const askedAnew = (t: Talking | undefined): Partial<Talking> => {
@@ -59,9 +58,6 @@ export const shownOf = (soFar: Pick<Turn, "lit" | "pages" | "shown">): Pick<Talk
   gone: soFar.pages && goneOf(soFar.pages.was, soFar.pages.now),
   changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now, soFar.shown),
 });
-
-/** None of a turn's changes shown: kept, discarded, or a new turn begun. */
-export const SHOWN_NONE = { changed: undefined, pages: undefined, shown: undefined, refused: undefined, earlier: undefined, lit: undefined, gone: undefined, changes: undefined, runsAgain: undefined, proposed: undefined } as const;
 
 // (counted once for each list of sets: a card is laid out far more often than its sets change)
 const together = new WeakMap<readonly Waiting[], string>();

@@ -14,6 +14,7 @@ import { SET_PAD, SET_TOP } from "../workflow/look";
 import { partsOf } from "../workflow/parts";
 import { firstSeen } from "../workflow/run";
 import type { Turn3D } from "./types";
+import "../../../../testing/runsThere";
 
 /** Seven atoms in a row along x, thin: some 9 A long on the page, 0.3 A high. */
 const chain = (x: number) => ({

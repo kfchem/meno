@@ -2,7 +2,7 @@ import { anySelected } from "../store/slices/selectionSlice";
 import type { EditorState } from "../store/types";
 import { atomsTaken } from "../utils/selection";
 import { setMembers } from "../workflow/entries";
-import type { CleanUpAsked } from "./cleanUp";
+import type { CleanUpAsked } from "./cleanUpSaid";
 
 type Page = Pick<EditorState, "model" | "molecules3d" | "pictures" | "sets" | "sel" | "selFlow" | "chosenSet" | "hoveredSet"> & Parameters<typeof anySelected>[0];
 

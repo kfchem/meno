@@ -6,7 +6,9 @@
  * own canvas all the same: it takes the pointer and the keys, and is what
  * places are measured from; the page's lies over it, the pointer passing
  * through. As a workspace is left for another, the picture of its page stays
- * on its own canvas for as long as it fades out of view.
+ * on its own canvas for as long as it fades out of view - or, where it is
+ * still seen beside the page in front (`STILL_KEPT`), till it is there again:
+ * drawn anew then as anything on it goes on changing, or its size does.
  */
 import * as THREE from "three";
 import { SharedRenderer, ViewOf, viewOf } from "./sharedRenderer";
@@ -16,6 +18,18 @@ type Renderer = THREE.WebGLRenderer;
 /** How long the picture of a page left is kept: longer than a tab's fading in over it (ui/views/Deck). */
 const STILL_MS = 1000;
 
+/**
+ * An attribute of an element round a workspace whose picture is kept, once its page is left, till the page is there again: one of a
+ * site's page, seen beside the page in front (web/workspace/editor). Its page draws on demand still (Workspace `seenBeside`): what was on
+ * its way as it was left comes to rest, and another size is drawn at that size.
+ */
+export const STILL_KEPT = "data-still-kept";
+
+/** Whether the page's context is made with a ground that can be seen through; the app's never is. */
+let seenThrough = false;
+/** Asked before any page is shown, by who shows pages on no paper (web/workspace/editor): a context is one or the other for good. */
+export const pagesSeenThrough = (): void => void (seenThrough = true);
+
 /** How the page's context draws: opaque, its edges smoothed, with a stencil, for what blends once where its shapes overlap (components/blendOnce). */
 const PAGE_CONTEXT = { antialias: true, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" } as const;
 
@@ -23,17 +37,37 @@ function pageRenderer(): Renderer {
   const canvas = document.createElement("canvas");
   Object.assign(canvas.style, { display: "block", position: "absolute", left: "0", top: "0", pointerEvents: "none" });
   canvas.setAttribute("aria-hidden", "true");
-  return new THREE.WebGLRenderer({ canvas, ...PAGE_CONTEXT });
+  return new THREE.WebGLRenderer({ canvas, ...PAGE_CONTEXT, alpha: seenThrough });
 }
 
 class PageRenderer extends SharedRenderer {
   /** The view the canvas is with. */
   private shown: PageView | null = null;
+  /** Whether a page seen beside the one shown has the canvas, till that is drawn there again. */
+  private lent = false;
 
   ready(view: ViewOf, r: Renderer): boolean {
-    if (view !== this.shown) return false;
+    if (view !== this.shown) {
+      if (!(view instanceof PageView && view.kept)) return false;
+      // (the shadow map holds those of the page shown)
+      view.castAnew();
+    }
     fitTo(view, r);
     return true;
+  }
+
+  drawn(view: ViewOf, r: Renderer): void {
+    if (view === this.shown || !(view instanceof PageView)) return;
+    view.takeStill(r);
+    if (this.lent) return;
+    this.lent = true;
+    // (the page shown drawn there again before the screen is)
+    queueMicrotask(() => {
+      this.lent = false;
+      this.shown?.castAnew();
+      if (this.shown) this.shown.frame();
+      else this.now?.setDrawingBufferSize(1, 1, 1);
+    });
   }
 
   /** What is seen of `view`, while the canvas is with it. */
@@ -77,27 +111,43 @@ function fitTo(view: ViewOf, r: Renderer): void {
 
 const page = new PageRenderer(pageRenderer);
 
+/** Where a canvas kept stands: about its box's middle, as the page is seen in a box of any size. */
+const MIDDLE = { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)" } as const;
+
 /** A workspace's page, as it is drawn: on the page's canvas while the workspace is in front, on none behind. */
 class PageView extends ViewOf {
   /** Draws the page at once. */
   frame: () => void = () => undefined;
   private still: ReturnType<typeof setTimeout> | undefined;
+  /** Whether its picture stays, drawn anew as its page changes, till it is shown again (`STILL_KEPT`). */
+  kept = false;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     super(page, canvas, 1);
   }
 
-  /** Its page's picture on its own canvas, for a moment, where it is on the screen. */
+  /** Its page's picture on its own canvas, for a moment or, asked so (`STILL_KEPT`), till it is shown again, where it is on the screen. */
   keepStill(r: Renderer): void {
+    this.kept = !!this.canvas.closest(`[${STILL_KEPT}]`);
     if (!this.canvas.getClientRects().length) return;
     // (drawn once more: a canvas's picture can be read only until the screen has it)
     this.frame();
+    this.takeStill(r);
+    clearTimeout(this.still);
+    if (!this.kept) this.still = setTimeout(() => this.letStillGo(), STILL_MS);
+  }
+
+  /** What was just drawn on the page's canvas, on its own: as large as it was drawn, about the middle of its box where that is another size by now, never stretched to it. */
+  takeStill(r: Renderer): void {
     const { width, height } = r.domElement;
     this.canvas.width = width;
     this.canvas.height = height;
     this.canvas.getContext("2d")?.drawImage(r.domElement, 0, 0);
-    clearTimeout(this.still);
-    this.still = setTimeout(() => this.letStillGo(), STILL_MS);
+    if (this.kept) Object.assign(this.canvas.style, MIDDLE, { width: `${this.width}px`, height: `${this.height}px` });
+  }
+
+  protected sized(): void {
+    if (!this.kept) super.sized();
   }
 
   /** What is seen in `box` - the canvas's CSS pixels - as a picture no wider than `most` pixels; null where its page is not on the screen. */
@@ -118,6 +168,11 @@ class PageView extends ViewOf {
   letStillGo(): void {
     clearTimeout(this.still);
     this.still = undefined;
+    if (this.kept) {
+      this.kept = false;
+      for (const side of Object.keys(MIDDLE) as (keyof typeof MIDDLE)[]) this.canvas.style[side] = "";
+      this.sized();
+    }
     if (this.canvas.width > 1) this.canvas.width = this.canvas.height = 1;
   }
 }

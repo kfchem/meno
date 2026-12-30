@@ -1,18 +1,18 @@
 /**
  * What of the page has no lines, words or image where the page is written for paper or another program - on a slide's page of a PDF
- * (./slidesPdf) and the presenter's small picture of it (./talkPictures), in a print (./usePrintFrame), in Export's PDF, SVG and PNG
+ * (./slidesPdf) and the presenter's small picture of it (./talkPictures), in a print (./printFrame), in Export's PDF, SVG and PNG
  * (../fileActions), in the pictures a copy puts on the clipboard (../clipboardActions: the EMF, the PNG) - by what it is called: said
  * there, never left out without a word. Of every kind of thing a page holds, `ON_A_SLIDE` says how it is with it, and `WAYS_OUT` where
  * one of these ways is otherwise: a kind more has no place in it, and does not compile, until it is answered for.
  */
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
 import type { WorkspaceDocument } from "../document";
 import type { Drawn, EditorState, Slide, WorkflowSet } from "../store/types";
 import type { Box } from "../utils/extent";
 import { sheetRoom } from "../utils/textSheets";
 import { setMembers } from "../workflow/entries";
-import { inputsOf } from "../workflow/kinds";
-import { stepTakes, wirePath } from "../workflow/look";
+import { inputAt, inputPlace } from "../workflow/kinds";
+import { wirePath } from "../workflow/look";
 import { setsOnPage } from "../workflow/onPage";
 import { cardFrameOf, wireStart } from "../workflow/place";
 import { boxOfFrame, meet, named, type Name } from "./printFrames";
@@ -72,6 +72,10 @@ export const WAYS_OUT = {
 } as const satisfies Record<string, readonly ("pdfs" | "pictures")[]>;
 export type WayOut = keyof typeof WAYS_OUT;
 
+/** Whether a part holds anything an Export draws: a structure, an arrow, a "+", words, a picture, a molecule in 3D, a shape, writing by hand, a catalytic cycle, an orbital free on the page. */
+export const draws = (part: Drawn): boolean =>
+  !!(part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length || part.relations?.length || part.pictures?.length);
+
 /** Everywhere on the page: a frame all of it lies in. */
 export const EVERYWHERE = { x: 0, y: 0, w: Infinity, h: Infinity };
 
@@ -93,8 +97,7 @@ function passes(st: Page, w: Page["wires"][number], slide: Box): boolean {
   const from = st.sets.find((b) => b.id === w.from.set);
   const to = st.steps.find((s) => s.id === w.to.step);
   if (!from || !to) return false;
-  const k = Math.max(0, inputsOf(to.kind).findIndex((p) => p.id === w.to.port));
-  const way = wirePath(wireStart(st.steps, from, w.from.exit), stepTakes(to, k), { ...(from.made ? {} : { from }), to: cardFrameOf(to) });
+  const way = wirePath(wireStart(st.steps, from, w.from.exit), inputAt(to, w.to.port), { ...(from.made ? {} : { from }), to: cardFrameOf(to), ...(inputPlace(to.kind, w.to.port).right ? { right: {} } : {}) });
   return way.some((p, i) => {
     const q = way[Math.max(0, i - 1)];
     // (a piece of it at a time, in pieces short beside a slide)

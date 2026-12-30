@@ -8,6 +8,7 @@ import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } f
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { arrowLines } from "../../../../lib/chem/arrowBranches";
+import { samePage } from "../utils/samePage";
 import Arrows2D from "./Arrows2D";
 
 // An arrow with two heads through the real component (Arrows2D's handles, the pointer's moves on the window): each of its handles
@@ -49,7 +50,7 @@ afterEach(async () => {
   (globalThis as { window?: unknown }).window = was;
 });
 
-async function page() {
+async function page(heads = 2) {
   (globalThis as { window?: unknown }).window = {
     addEventListener: (t: string, f: Listener) => void (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(f),
     removeEventListener: (t: string, f: Listener) => void listeners.get(t)?.delete(f),
@@ -63,7 +64,7 @@ async function page() {
   const st = () => store.getState();
   const id = st().addArrowBetween({ x: -6, y: 3 }, { x: 6, y: 3 });
   const word = st().addCaption("NaBH4", 2, 4, id);
-  st().addArrowHead(id);
+  if (heads > 1) st().addArrowHead(id);
   const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
   const layout = { atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -105,8 +106,8 @@ async function page() {
     });
     return out;
   };
-  /** The handle at `p` dragged to `to`, in two moves. */
-  const drag = async (p: { x: number; y: number }, to: { x: number; y: number }) => {
+  /** The handle at `p` dragged to `to`, in two moves; `frames` drawn after it, or all until nothing moves. */
+  const drag = async (p: { x: number; y: number }, to: { x: number; y: number }, frames?: number) => {
     const handle = handles().find((h) => Math.hypot(h.x - p.x, h.y - p.y) < 1e-3);
     if (!handle) throw new Error(`no handle at ${p.x}, ${p.y}: ${handles().map((h) => `${h.x.toFixed(2)}, ${h.y.toFixed(2)}`).join("; ")}`);
     const [a, b] = [screen(p), screen(to)];
@@ -114,10 +115,20 @@ async function page() {
     await act(async () => fire("pointermove", (a.x + b.x) / 2, (a.y + b.y) / 2));
     await act(async () => fire("pointermove", b.x, b.y));
     await act(async () => fire("pointerup", b.x, b.y));
+    if (frames == null) await settle();
+    else for (let i = 0; i < frames; i++) await act(async () => three.advance((clock += 1 / 60)));
+  };
+  /** The handle at `p` pressed `beside` its point, in pixels, dragged out by 50 px and brought back to where it was pressed. */
+  const outAndBack = async (p: { x: number; y: number }, beside: { x: number; y: number }) => {
+    const handle = handles().find((h) => Math.hypot(h.x - p.x, h.y - p.y) < 1e-3)!;
+    const [x, y] = [screen(p).x + beside.x, screen(p).y + beside.y];
+    await act(async () => handle.press({ stopPropagation: () => undefined, nativeEvent: { clientX: x, clientY: y, button: 0, pointerId: 1 } }));
+    for (const by of [25, 50, 25, 0]) await act(async () => fire("pointermove", x + by, y));
+    await act(async () => fire("pointerup", x, y));
     await settle();
   };
   const lines = () => arrowLines(st().arrows[0]);
-  return { doc, st, id, word, handles, drag, lines, settle };
+  return { doc, st, id, word, handles, drag, outAndBack, lines, settle };
 }
 
 const near = (points: readonly { x: number; y: number }[], to: [number, number][]) => {
@@ -172,5 +183,33 @@ describe("an arrow with two heads, dragged by its handles", () => {
     expect(st().arrows[0].branches).toBeUndefined();
     const at = handles().map((h) => [Math.round(h.x * 1e3) / 1e3, Math.round(h.y * 1e3) / 1e3]).sort((p, q) => p[0] - q[0]);
     expect(at).toEqual([[-6, 3], [0, 3], [6, 3]]);
+  });
+});
+
+describe("a handle dragged out and brought back to where it was pressed", () => {
+  for (const heads of [1, 2])
+    for (const beside of [{ x: 0, y: 0 }, { x: 0.02, y: 0 }, { x: 3, y: -2 }])
+      it(`leaves the page as it was, so no step: ${heads === 1 ? "one head" : "two heads"}, pressed ${beside.x}, ${beside.y} px beside its point`, async () => {
+        const { doc, st, outAndBack } = await page(heads);
+        const was = doc.getState();
+        await outAndBack({ x: 6, y: 3 }, beside);
+        const [a, b] = [was.arrows[0], st().arrows[0]];
+        expect([b.x, b.y, b.angle, b.length].map((v) => v.toFixed(6))).toEqual([a.x, a.y, a.angle, a.length].map((v) => v.toFixed(6)));
+        // (what the press's step is dropped by: store/pressStep)
+        expect(samePage(was, doc.getState())).toBe(true);
+      });
+
+  it("so too where it is taken hold of while the arrow is still drawn going over to where it was put", async () => {
+    const { doc, st, drag, outAndBack, handles } = await page(1);
+    await drag({ x: 6, y: 3 }, { x: 8, y: 5 }, 2);
+    const was = doc.getState();
+    const { angle, length, x, y } = st().arrows[0];
+    const put = { x: x + (Math.cos(angle) * length) / 2, y: y + (Math.sin(angle) * length) / 2 };
+    // (the head's handle, as it is drawn: some way off yet)
+    const head = handles().reduce((a, b) => (b.x > a.x ? b : a));
+    expect(Math.hypot(head.x - put.x, head.y - put.y)).toBeGreaterThan(0.02);
+    await outAndBack(head, { x: 0, y: 0 });
+    expect(st().arrows[0].length).toBeCloseTo(length, 6);
+    expect(samePage(was, doc.getState())).toBe(true);
   });
 });

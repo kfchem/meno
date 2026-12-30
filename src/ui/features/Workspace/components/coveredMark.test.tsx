@@ -10,6 +10,7 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import FigureNotes2D from "./FigureNotes2D";
+import "../../../../testing/slidesThere";
 
 vi.mock("./NotesMark3D", () => ({
   default: (p: { notes: readonly string[]; info?: readonly string[] }) => <group name="notes-mark" userData={{ notes: p.notes, info: p.info ?? [] }} />,

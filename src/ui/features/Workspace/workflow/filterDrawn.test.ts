@@ -7,6 +7,7 @@ import { filterAsks } from "./filterAsks";
 import { canWire, inputKey, resultOf } from "./flow";
 import { addSet, addStep, connect, setRan } from "./model";
 import { placeResults, runStep, type RunResults, type RunWith } from "./run";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 

@@ -334,8 +334,9 @@ const BRACKETED = new Set(["SRU", "COP", "MON", "MER", "CRO", "MOD", "GRA", "COM
 
 /**
  * A group's brackets as the file has them, in its units: one across each
- * bond out of it, at its middle, or for a group with no bond out, one
- * either side of it - as Meno draws them.
+ * bond out of it, at its middle, and past its far end where that is one bond
+ * alone, or for a group with no bond out, one either side of it - as Meno
+ * draws them.
  */
 function bracketsOf(model: WriterModel, g: Group, scale: number): { x1: number; y1: number; x2: number; y2: number }[] {
   const inside = new Set(g.atoms);

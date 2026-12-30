@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STYLE_3D_CHOICE, withRole } from "../../../lib/chem/style3d";
+import { DEFAULT_STYLE_3D_CHOICE, withLookSetting, withRole } from "../../../lib/chem/style3d";
 import { workspace3dOf } from "../../../lib/chem/workspaceStyle3d";
 import { answeredWith, drawingName, keyOf, settingsDiffer, settingsStylesOf, styleAsk } from "./styleOffer";
 import { connectStoreToDocument, createEditorStore } from "./store";
@@ -33,6 +33,18 @@ describe("a workspace offered Settings' styles", () => {
     expect(ask.d3!.now).toBe(`${ws.style3d.primary.name} and ${ws.style3d.secondary.name}`);
     expect(ask.d3!.settings).toBe(`${ws.style3d.secondary.name} and ${ws.style3d.primary.name}`);
     expect(drawingName({ preset: "acs1996", changes: { bondLengthPt: 12 } })).toBe("ACS 1996, changed");
+  });
+
+  it("says what differs between two 3D styles of one name", () => {
+    const { primary, secondary } = DEFAULT_STYLE_3D_CHOICE;
+    const [first, second] = [ws.style3d.primary.name, ws.style3d.secondary.name];
+    const asked = (choice: typeof DEFAULT_STYLE_3D_CHOICE) => styleAsk(ws, settingsStylesOf(ACS, choice), keyOf(opened))!.d3;
+    const hidden = withLookSetting(DEFAULT_STYLE_3D_CHOICE, primary, "hydrogens", "carbonHidden");
+    expect(asked(hidden)).toEqual({ now: `${first} (Hydrogens on carbon: Shown) and ${second}`, settings: `${first} (Hydrogens on carbon: Hidden) and ${second}` });
+    // (in both, each its own)
+    expect(asked(withLookSetting(hidden, secondary, "hydrogens", "carbonHidden"))!.settings).toBe(`${first} (Hydrogens on carbon: Hidden) and ${second} (Hydrogens on carbon: Hidden)`);
+    // (a setting that is a number or a colour, or more than two: said as changed, as a drawing style is)
+    expect(asked(withLookSetting(DEFAULT_STYLE_3D_CHOICE, primary, "roughness", 0.123))).toEqual({ now: `${first} and ${second}`, settings: `${first}, changed and ${second}` });
   });
 
   it("tells values apart by what they hold, not by the order their fields were made or read in", () => {

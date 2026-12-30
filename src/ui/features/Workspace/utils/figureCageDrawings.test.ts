@@ -77,4 +77,32 @@ describe("a cage's own drawing read back", () => {
     expect(bonded(read)).toBe(bonded(model));
     expect([...read.atoms, ...read.bonds].flatMap((x) => x.unsure?.said ?? [])).toEqual([]);
   }, measured(3000));
+
+  // (few of its widths clear of the lines meeting at its corner, and those uneven: measured again a pixel apart - lib/figure/trace `WIDTHS_FEW`)
+  it.each([
+    ["estradiol", "C[C@]12CC[C@H]3[C@H]([C@@H]1CC[C@@H]2O)CCC4=C3C=CC(=C4)O", "meno"],
+    ["estradiol", "C[C@]12CC[C@H]3[C@H]([C@@H]1CC[C@@H]2O)CCC4=C3C=CC(=C4)O", "acs1996"],
+    ["thujone", "C[C@@H]1C(=O)C[C@]2([C@@H]1C2)C(C)C", "rsc"],
+    ["thujone", "C[C@@H]1C(=O)C[C@]2([C@@H]1C2)C(C)C", "nature"],
+    ["8a-methyldecalin-1-one", "C[C@@]12CCCC[C@@H]1CCCC2=O", "nature"],
+  ])("h of its rings as a wedge in a picture, not as drawn bold: %s, %s", (_, smiles, style) => {
+    const { model, read } = fromPicture(smiles, style);
+    expect(bonded(read)).toBe(bonded(model));
+    expect([...read.atoms, ...read.bonds].flatMap((x) => x.unsure?.said ?? [])).toEqual([]);
+  }, measured(3000));
+
+  // (its wide end meets the bridge's next bond aslant, and at its tip a ring's bond leaves the corner 30 degrees off it: that bond's ink, counted
+  // as the wedge's, hid which way it widens, and its wide corner was read as an atom of its own - a CH2 too many)
+  it.each([
+    ["morphine", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O", "meno"],
+    ["morphine", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O", "wiley"],
+    ["morphine", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O", "nature"],
+    ["codeine", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)OC)O[C@H]3[C@H](C=C4)O", "acs1996"],
+    ["bilobalide", "CC(C)(C)[C@@]1(C[C@H]2[C@@]3([C@]14[C@H](C(=O)O[C@H]4OC3=O)O)CC(=O)O2)O", "rsc"],
+  ])("h of a bridge as a wedge in a picture, its end no atom of its own: %s, %s", (_, smiles, style) => {
+    const { model, read } = fromPicture(smiles, style);
+    expect(read.atoms.length).toBe(model.atoms.length);
+    expect(identityOfDrawn(read).text).toBe(identityOfDrawn(model).text);
+    expect([...read.atoms, ...read.bonds].flatMap((x) => x.unsure?.said ?? [])).toEqual([]);
+  }, measured(3000));
 });

@@ -9,6 +9,7 @@ import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../li
 import { needsFallback, useCutUrls, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { usePageSeen } from "./pageSeen";
 import OnEachLevel from "./OnEachLevel";
 import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
@@ -331,11 +332,12 @@ function EachText2D({
   // (and those of the bold and italic of either that some are set in)
   const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
   const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts);
-  // Once the font is in, the labels fade in (TAU.quick) rather than appear:
+  // Once the font is in, the labels fade in (TAU.quick) rather than appear - on a page that is seen (./pageSeen):
   // each label's own opacity brought up a frame at a time, not the labels
   // drawn again - a drawing can have thousands.
+  const pageSeen = usePageSeen();
   const seen = useRef<{ font: string | null; level: number }>({ font: null, level: 0 });
-  if (seen.current.font !== font) seen.current = { font, level: fade ? 0 : 1 };
+  if (seen.current.font !== font) seen.current = { font, level: fade && pageSeen() ? 0 : 1 };
   const group = useRef<THREE.Group>(null);
   // (each time they are drawn anew: told once every letter is set - after the
   // texts' own effects, which give troika their letters)
@@ -364,7 +366,7 @@ function EachText2D({
   useFrame((_, dt) => {
     const s = seen.current;
     if (s.font === null || s.level === 1) return;
-    const n = follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick);
+    const n = pageSeen() ? follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick) : 1;
     s.level = n > 0.99 ? 1 : n;
     if (moved) return;
     group.current?.traverse((o) => fadeLetters(o, s.level));
@@ -469,8 +471,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   // (and those of the bold and italic of either that some are set in)
   const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
   const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts);
+  const pageSeen = usePageSeen();
   const seen = useRef<{ font: string | null; level: number }>({ font: null, level: 0 });
-  if (seen.current.font !== font) seen.current = { font, level: fade ? 0 : 1 };
+  if (seen.current.font !== font) seen.current = { font, level: fade && pageSeen() ? 0 : 1 };
   // (one batch for a typeface and the order it is drawn in; made again as either changes)
   const invalidate = useThree((st) => st.invalidate);
   const batch = useMemo(() => (font === null ? null : new TextBatch(font, renderOrder, () => invalidate())), [font, renderOrder, invalidate]);
@@ -582,7 +585,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     const s = seen.current;
     const b = batch;
     if (s.font === null || s.level === 1 || !b) return;
-    const n = follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick);
+    const n = pageSeen() ? follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick) : 1;
     s.level = n > 0.99 ? 1 : n;
     for (const t of b.members()) fadeLetters(t, s.level);
     invalidate();

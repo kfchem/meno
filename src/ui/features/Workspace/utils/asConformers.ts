@@ -14,11 +14,12 @@ import { recordsIn, withEach } from "../../../../lib/chem/entryRecords";
 import { ASK_COPIES } from "../workflow/copies";
 import { energiesFrom, lowestKept, lowestKnown, ownLowest } from "./lowest";
 import { frameBondsOf } from "./molecule3d";
-import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
-import { frameXyz, howUnlike, recordOfSet, setEntries } from "../workflow/entries";
+import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/compoundKeys";
+import { frameXyz, howUnlike, recordOfSet, setEntries, vibrationsAt } from "../workflow/entries";
 import { countMatched, matchedSaid, noneMatched, orderedLike } from "../workflow/renumbered";
+import { motionsFitting } from "./motions";
 import { inOneOrder } from "../../../../lib/chem/atomOrder";
-import { stereoIdentity } from "../../../../lib/entry";
+import { geometryKey, stereoIdentity } from "../../../../lib/entry";
 import { NO_ANSWER, NOT_ASKED, perceiveStereo, type Asker } from "../workflow/configurations";
 
 type Framed = Pick<Molecule3D, "atoms" | "bonds" | "frames"> & Partial<Pick<Molecule3D, "bondsFrom" | "atomsDiffer" | "path">>;
@@ -160,7 +161,8 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
  * a CH2's two hydrogens, a meso compound's two halves, listed the other way
  * round in one of the files, are each at its own atom's place - and a frame
  * whose atoms are at their own as listed is left as it is. Why a frame
- * failed is kept; what was worked out of the molecules as wholes - numbers,
+ * failed is kept, and its own vibrations (utils/motions), each atom's
+ * displacements with the atom; what was worked out of the molecules as wholes - numbers,
  * shares, a calculation's results - is not, as it is of none of the set.
  * With it what is to be said (`said`, null for nothing), as *As conformers*
  * says it (workflow/renumbered `matchedSaid`): how many frames had atoms put
@@ -172,15 +174,15 @@ export function joined(ms: readonly Molecule3D[]): { set: Molecule3D; said: stri
   const like = orderedLike(first);
   const matched = noneMatched();
   let why: string | null = null;
-  const asFirst = ({ atoms, bonds }: Pick<Molecule3D, "atoms" | "bonds">, xyz: number[]): number[] => {
-    if (why != null) return xyz;
+  const asFirst = ({ atoms, bonds }: Pick<Molecule3D, "atoms" | "bonds">, xyz: number[]): readonly number[] | null => {
+    if (why != null) return null;
     const found = like({ atoms: atoms.map((a, i) => ({ ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] })), bonds });
     if ("why" in found) {
       why = found.why;
-      return xyz;
+      return null;
     }
     countMatched(matched, found);
-    return found.order.flatMap((j) => xyz.slice(3 * j, 3 * j + 3));
+    return found.order;
   };
   // (whether one of them is another's copy is asked: workflow/copies)
   const set: Molecule3D = { ...framesJoined(ms, asFirst), conformerSet: true, ...ASK_COPIES };
@@ -218,11 +220,23 @@ export function asFrames<M extends Molecule3D>(files: readonly { name: string; m
 export const byName = (a: string, b: string): number => NAMES.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
 const NAMES = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
-/** The molecules' frames, one after another, as one molecule (`joined`, `asFrames`): each molecule's after the first at the places `placed` gives its atoms, else as they came. */
-function framesJoined(ms: readonly Molecule3D[], placed: (m: Molecule3D, xyz: number[]) => number[] = (_, xyz) => xyz): Molecule3D {
+/** The molecules' frames, one after another, as one molecule (`joined`, `asFrames`): each molecule's after the first with its atoms in the order `order` gives, else as they came. */
+function framesJoined(ms: readonly Molecule3D[], order: (m: Molecule3D, xyz: number[]) => readonly number[] | null = () => null): Molecule3D {
   const [base] = ms;
   const each = ms.flatMap((m) => Array.from({ length: 1 + (m.frames?.length ?? 0) }, (_, f) => ({ m, f })));
-  const xyz = each.map(({ m, f }) => (m === base ? frameXyz(m, f) : placed(m, frameXyz(m, f))));
+  const inOrder = (v: number[], by: readonly number[] | null) => (by ? by.flatMap((j) => v.slice(3 * j, 3 * j + 3)) : v);
+  const orders = each.map(({ m, f }) => (m === base ? null : order(m, frameXyz(m, f))));
+  const xyz = each.map(({ m, f }, k) => inOrder(frameXyz(m, f), orders[k]));
+  // (each frame's own vibrations, of its geometry as it stands here)
+  const vibrations = each.map(({ m, f }, k) => {
+    const own = vibrationsAt(m, f);
+    const at = { at: { ...own.vibrations?.at, geometry: geometryKey(xyz[k]) } };
+    const modes = own.modes?.value;
+    return {
+      ...(own.vibrations ? { vibrations: { ...own.vibrations, ...at } } : {}),
+      ...(modes && typeof modes === "object" && "modes" in modes ? { modes: { ...own.modes, ...at, value: { modes: modes.modes.map((mode) => inOrder(mode, orders[k])) } } } : {}),
+    };
+  });
   const energies = each.map(({ m, f }) => (m.energies?.length === 1 + (m.frames?.length ?? 0) && Number.isFinite(m.energies[f]) ? m.energies[f] : NaN));
   const names = each.map(({ m, f }) => m.frameNames?.[f] || m.title || "");
   const failed = each.map(({ m, f }) => m.failed?.[f] ?? null);
@@ -260,7 +274,7 @@ function framesJoined(ms: readonly Molecule3D[], placed: (m: Molecule3D, xyz: nu
     const known = files.every(({ of }) => of?.entry && !of.entry.blank);
     return withEach(bp.entry && !known ? { ...bp, entry: { ...bp.entry, blank: true } } : bp, files.map(({ of, f }) => (of ? recordsIn(of, f) : {})));
   };
-  return {
+  const made: Molecule3D = {
     ...rest,
     ...(biopolymer ? { biopolymer: ofEach(biopolymer) } : {}),
     ...(fileResidues ? { fileResidues: ofEach(fileResidues) } : {}),
@@ -269,6 +283,8 @@ function framesJoined(ms: readonly Molecule3D[], placed: (m: Molecule3D, xyz: nu
     ...(energies.some(Number.isFinite) ? { energies } : {}),
     ...(names.some(Boolean) ? { frameNames: names } : {}),
     ...(failed.some(Boolean) ? { failed } : {}),
+    ...(vibrations.some((p) => p.vibrations) ? { properties: vibrations } : {}),
     ...(calc ? { calc } : {}),
   };
+  return motionsFitting([made])[0];
 }

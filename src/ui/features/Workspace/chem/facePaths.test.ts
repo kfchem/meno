@@ -1,5 +1,6 @@
 // Which face of a ring its metal is on, beyond the page's own Clean-up (faceKept.test.ts): in a file saved and opened, in a SMILES copied and
 // read, from a molecule in 3D, and by a conversation's own commands.
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildEditorModelFromRXN, moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { writeMolfile, writeRxnfile, writeSdf } from "../../../../lib/chem/molWriter";
@@ -15,9 +16,10 @@ import type { Model } from "../store/types";
 import { cleanUp } from "./cleanUp";
 import { forFlatReaders } from "./drawing";
 import { drawnWritten, smilesToCopy } from "./drawnSmiles";
-import { nextFree } from "./engineLayout";
+import { nextFree } from "./pieces";
 import { facesDrawn } from "./facesDrawn";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { formulaOf } from "./make3d";
 import { GROUPS, inSpace, plugin, type Ring } from "./testdata/complexIn3d";
 import { CASES, CP, hands, inEachRing, josiphos, mirrored, pair, turned } from "./testdata/planarChiral";

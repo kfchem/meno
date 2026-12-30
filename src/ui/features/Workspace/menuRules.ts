@@ -10,3 +10,20 @@
 export function withRules<T extends { divider?: boolean }>(items: readonly T[]): T[] {
   return items.map((item, i) => (item.divider && i === 0 ? { ...item, divider: false } : item));
 }
+
+/**
+ * Of `items`, those `offered`, the rule of a group whose first item is not handed on to the first of it that is: on a page looked at most
+ * items are left out, and what is left of two groups stands apart as the groups do (*The parts of the page*, docs/ARCHITECTURE.md).
+ */
+export function offeredWithRules<T extends { divider?: boolean; icon?: unknown }>(items: readonly T[], offered: (item: T) => boolean): T[] {
+  let rule = false;
+  return items.flatMap((item) => {
+    // (an icon is in the menu's row, over the list its rules are in)
+    if (item.icon) return offered(item) ? [item] : [];
+    rule ||= !!item.divider;
+    if (!offered(item)) return [];
+    const here = rule && !item.divider ? { ...item, divider: true } : item;
+    rule = false;
+    return [here];
+  });
+}

@@ -7,6 +7,7 @@
  * page exactly as it is, with no undo step: that way is marked so. For the part to be drawn anew, it is asked of a page on which it is
  * drawn crooked.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS } from "../../../../lib/chem/cleanUpOptions";
 import { elementOf } from "../../../../lib/chem/elements";
@@ -21,8 +22,10 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { ringsOf } from "../utils/rings";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { cleanUp, DRAWN_FLAT, freeIdsOf, partOf, type From } from "./cleanUp";
-import { nextFree } from "./engineLayout";
+import { cleanUp, freeIdsOf, type From } from "./cleanUp";
+import { partOf } from "./structuresIn";
+import { DRAWN_FLAT } from "./cleanUpSaid";
+import { nextFree } from "./pieces";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 
 /** `smiles` drawn, its first atom the label `label`, about (`x`, `y`), its atoms and then its bonds numbered on from `first`. */

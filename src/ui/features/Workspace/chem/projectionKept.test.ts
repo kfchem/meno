@@ -7,7 +7,7 @@ import type { Model } from "../store/types";
 import { cleanUp, laidOut } from "./cleanUp";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { nextFree } from "./engineLayout";
+import { nextFree } from "./pieces";
 import { apart, same } from "./testdata/oneDrawing";
 import { identityOfDrawn } from "./identityOf";
 import { forFlatReaders } from "./drawing";

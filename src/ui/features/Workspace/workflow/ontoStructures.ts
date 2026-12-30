@@ -3,7 +3,7 @@
  * structures*): each structure drawn that comes into *Structures*, given
  * what the set wired into *3D results* holds made of it - its conformers,
  * which name the structure by its lasting id in their lineage (`madeOf`,
- * entries `structureLineage`) - written on its record, as values any table,
+ * entriesMade `structureLineage`) - written on its record, as values any table,
  * chart, Filter or Rank after it reads as it reads any other; first on it,
  * before what it said already, in this order (`IN_3D`), so that a table
  * shows them first and a chart told no columns takes the share:
@@ -23,7 +23,7 @@
  * - `G min` (Eh): the lowest free energy, where each finished one has one
  *   and all were worked out alike (lib/nodes `workedOutDiffer`);
  *   of E min and G min, one optimised with atoms held where they stood is
- *   none (converged `heldAt`): no stationary point - left out, and counted
+ *   none (convergedSaid `heldAt`): no stationary point - left out, and counted
  *   in the step's line; where every one finished was, why, in their place.
  *   The shares of its isomers are refused, as Populations refuses them
  *   (meno `notAllMinima`);
@@ -41,9 +41,11 @@ import { boltzmann } from "../../../../lib/boltzmann";
 import { geometryKey } from "../../../../lib/entry";
 import { copiesThere, COPIES_WHY } from "./copies";
 import { entryWeights, weighedSaid, withSymmetry } from "./forms";
-import { calcLevel, entryOfSet, entryState, FINISHED, freeEnergyOf, madeWords, structureLineage, type DrawnEntry, type SetEntry } from "./entries";
+import { calcLevel, entryOfSet, entryState, FINISHED, madeWords, type DrawnEntry, type SetEntry } from "./entries";
+import { freeEnergyOf, structureLineage } from "./entriesMade";
 import { basisOf, hasEnergy, notAllMinima, type DrawnOutcome } from "./meno";
-import { convergedOf, heldAt } from "./converged";
+import { convergedOf } from "./converged";
+import { heldAt } from "./convergedSaid";
 import { drawingOf } from "../chem/drawing";
 import { labelsDrawnOut } from "../chem/identityOf";
 import type { Model } from "../store/types";

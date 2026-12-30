@@ -88,14 +88,14 @@ describe("where no plugin can be added - a page, or no shell -", () => {
     setPlatform(p);
     const { forThisSystem, processorHere, systemHere } = await import("../plugins/here");
     expect([systemHere(), processorHere(), forThisSystem({ systems: ["windows"] })]).toEqual([null, "", true]);
-    const { refreshPlugins } = await import("../plugins/known");
+    const { refreshPlugins } = await import("../plugins/inPlace");
     await expect(refreshPlugins()).rejects.toThrow("Plugins run in the app only.");
     const { keyHeld } = await import("../roles/modelKey");
     expect(await keyHeld("p")).toEqual({ why: "Plugins run in the app only." });
     const { lookFor } = await import("../plugins/installed");
     expect(await lookFor("p", "p")).toBeNull();
     const { readPicture } = await import("../../ui/features/Workspace/utils/readFigure");
-    expect(await readPicture({ sha256: "", media: "image/png" })).toEqual({ none: "Pictures are read in the app." });
+    expect(await readPicture({ sha256: "", media: "image/png" }, "plugin")).toEqual({ none: "Plugins run in the app only." });
     expect(shell.lines).toEqual([]);
   });
 });

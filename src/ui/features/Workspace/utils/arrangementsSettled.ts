@@ -19,7 +19,7 @@ import { identity, identityBefore, type IdentityInput } from "../../../../lib/ch
 import { electronsAsFiled, groupsAsFiled, pairsAsFiled, type SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { arrangementsMarked } from "../chem/arrangementsMarked";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { drawingOf } from "../chem/drawing";
 import { arrangementsDrawn, identityInputOf, labelsDrawnOut, readBefore } from "../chem/identityOf";
 import type { Model, Unsure } from "../store/types";

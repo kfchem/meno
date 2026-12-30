@@ -13,7 +13,8 @@ import { comingIntoView } from "../../utils/appear";
 import { conversationRooms, freeOutside, outOfRooms, pageBoxes, roomInFrame, standing } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
-import { byOf, kindsOf, optionsFor, optionsNeed, stepRole } from "../../workflow/doers";
+import { byOf, kindsOf, optionsFor, stepRole } from "../../workflow/doers";
+import { doWith } from "../../parts/asked";
 import { searchesSolids } from "../../workflow/flow";
 import type { StepKind } from "../../workflow/kinds";
 import type { Bound } from "../../../../../lib/boundOptions";
@@ -28,15 +29,16 @@ import { appendParts, partsBounds, type FlowParts } from "../../workflow/parts";
 import { BETWEEN, CARD_TALL, CARD_W, GAP, PORT_DOWN } from "../../workflow/look";
 import { cardKeepsOff, placeCard } from "../../workflow/place";
 import { proceduresSaved } from "../../workflow/procedures";
-import { fitResultSets, placeAsSet, type RunWith } from "../../workflow/run";
-import { framesSettled, setSized } from "../../workflow/fitFrames";
+import type { RunWith } from "../../workflow/run";
+import { fitResultSets, placeAsSet } from "../../workflow/setsLaid";
+import { framesSettled, setSized, turnsKept } from "../../workflow/fitFrames";
 import type { Side } from "../../pageGl/hits";
 import { placedRecord, structureIdAt, type Frame } from "../../workflow/entries";
 import type { DrawnModel, DrawnRecord, EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
-import { createStepRuns } from "./stepRuns";
+import { stepRunsOf } from "./runs";
 import { joinedStructures } from "../../utils/joinedParts";
 import { numberedApart } from "../../utils/renumbered";
-import { positionIds } from "../../workflow/substituents";
+import { positionIds } from "../../workflow/positions";
 import type { CompoundRow } from "../../utils/compoundSet";
 import { chosenAsSet, drawnAsSet, compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../../utils/compoundSetPage";
 
@@ -51,7 +53,7 @@ export { stepRole };
  * edits to the document - so that undo takes each back and Save keeps it;
  * what is under the pointer, chosen, open or being drawn, the view's.
  */
-export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
+export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState, on: () => object) {
   const coalesce = (what: string, id: number, gesture?: string) => (gesture ? gestureStep(`${what}:${id}:${gesture}`) : {});
   /** An edit that brings a set's structures onto the page, or takes them off it: each comes into view, or leaves, eased (utils/appear). */
   const edit: typeof doc.edit = (...a) => comingIntoView(() => doc.edit(...a));
@@ -66,7 +68,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     const foot = { x0: -BETWEEN, x1: w + BETWEEN, y0: -h - BETWEEN, y1: BETWEEN };
     return roomInFrame(get(), foot, { x, y }, [pressed], () => [...standing(get(), styleOf(get().docStyle)), ...cardKeepsOff(d, pressed)], 0);
   };
-  const { forgetJobs, ...runs } = createStepRuns(doc, set, get, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) });
+  const { forgetJobs, ...runs } = stepRunsOf(doc, set, get, on, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) });
   return {
     ...runs,
     forgetStepJobs: forgetJobs,
@@ -178,10 +180,10 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         window.removeEventListener("pointercancel", release, true);
       };
     },
-    settleFrames: (down: WorkspaceDocument) => {
+    settleFrames: (down: WorkspaceDocument, inLast = false) => {
       // (the state an undo or a redo came to - a press on a button of the history, let go - is one that was settled when it was made: nothing is eased, and what is to redo stays)
       if (doc.travelled()) return;
-      doc.edit("fit frames", (d) => framesSettled(d, down, extentIn(d)), { joinTop: true });
+      doc.edit("fit frames", (d) => framesSettled(turnsKept(d, down, get().turns3d), down, extentIn(d)), { joinTop: true, ...(inLast ? { onto: doc.getState() } : {}) });
     },
     moveSet: (id: number | readonly number[], dx: number, dy: number, gesture?: string) =>
       doc.edit("move set", (d) => wf.moveSet(d, id, dx, dy), coalesce("set-move", typeof id === "number" ? id : (id[0] ?? 0), gesture)),
@@ -245,7 +247,8 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       // (one that cannot run until a value of its options is given - a window, the chemist's own: its card opened, the field asking
       //  for it focused, so that the ask is seen as it is put down)
       const put = doc.getState().steps?.find((s) => s.id === id);
-      if (put && optionsNeed(put, searchesSolids(doc.getState(), put))) get().setWorkflowView({ openStep: id });
+      // (a step's words are of the part that draws it: there before a step is put down, parts/asked `onceThere`)
+      if (put) doWith("workflow", on(), (door) => void (door.optionsNeed(put, searchesSolids(doc.getState(), put)) && get().setWorkflowView({ openStep: id })));
       return id;
     },
     repeatSteps: (ids: readonly number[]) => {

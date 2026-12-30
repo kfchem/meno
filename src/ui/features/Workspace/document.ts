@@ -6,6 +6,7 @@
  * What is deliberately *not* here: hover, drag previews, the camera, the label
  * edit buffer, fit requests. Those belong to the view (see store/).
  */
+import { endsAsWindows } from "../../../lib/text/editing";
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
@@ -96,7 +97,7 @@ import { asBold, expandAbbreviation, type LabelDrawnOut, type WrittenAsLabel } f
 
 // (what laying a structure out edits a drawing by, and an empty page, each in a file of its own that reaches no store and no shell)
 export { endpointsHeld } from "./chem/endpointsHeld";
-export { expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./chem/labelsWritten";
+export { branchDrawnOut, expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./chem/labelsWritten";
 export { relayout, type Relayout } from "./chem/relayout";
 export { emptyWorkspaceDocument } from "./emptyDocument";
 
@@ -923,9 +924,10 @@ export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupSt
  * A Clean-up as it goes on the page, one edit (store `relayout`): the labels it drew out to judge them (`drawnOut`), the groups it
  * writes by their names (`labels`), and the layout of the drawing with both made (`change`). One record, each of the three always
  * given: a group written by name may hold atoms a label was drawn out as, so that the layout put on the page without them would lose
- * the rest of what the label stood for. What passes a Clean-up on passes on the record.
+ * the rest of what the label stood for. What passes a Clean-up on passes on the record. `step`: the name of the step it makes, where that
+ * is not a Clean-up's - *Draw flat*, which lays out through the same door.
  */
-export type LaidAnew = { change: Relayout; labels: readonly WrittenAsLabel[]; drawnOut: readonly LabelDrawnOut[] };
+export type LaidAnew = { change: Relayout; labels: readonly WrittenAsLabel[]; drawnOut: readonly LabelDrawnOut[]; step?: "draw flat" };
 
 /**
  * The atoms `ids` - a group with one bond to the rest of the drawing - shown
@@ -3337,7 +3339,7 @@ export function ringToggled(doc: WorkspaceDocument, key: string): WorkspaceDocum
 
 // --- texts -------------------------------------------------------------------
 
-/** A text as it is held: its lines ended "\n", however its file ended them - Windows writes "\r\n". */
+/** A text as it is held: its lines ended "\n", however its file ended them - Windows writes "\r\n", which is kept beside it (`crlf`). */
 const heldText = (text: string) => text.replace(/\r\n?/g, "\n");
 
 /**
@@ -3361,7 +3363,7 @@ export function addTexts(
       last = same.id;
       continue;
     }
-    held.push({ id: next, name: t.name || newTextName(held), text, ...(t.path ? { path: t.path } : {}), ...(t.markdown ? { markdown: true as const } : {}), ...(t.at ? { at: t.at } : {}), ...(t.point != null ? { point: t.point } : {}), ...(t.reading === false ? { reading: false as const } : {}), ...(t.icon ? { icon: true as const } : {}), ...(t.of ? { of: t.of } : {}) });
+    held.push({ id: next, name: t.name || newTextName(held), text, ...(t.path ? { path: t.path } : {}), ...(t.crlf || endsAsWindows(t.text) ? { crlf: true as const } : {}), ...(t.markdown ? { markdown: true as const } : {}), ...(t.at ? { at: t.at } : {}), ...(t.point != null ? { point: t.point } : {}), ...(t.reading === false ? { reading: false as const } : {}), ...(t.icon ? { icon: true as const } : {}), ...(t.of ? { of: t.of } : {}) });
     last = next++;
   }
   if (held.length === (doc.texts ?? []).length) return { doc, last };
@@ -3434,7 +3436,7 @@ export function addSheets(doc: WorkspaceDocument, sheets: readonly Omit<Workspac
   const ids: number[] = [];
   for (const t of sheets) {
     if (!t.at) continue;
-    held.push({ id: next, name: t.name || newTextName(held), text: heldText(t.text), ...(t.markdown ? { markdown: true as const } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), reading: false, ...(t.icon ? { icon: true as const } : {}) });
+    held.push({ id: next, name: t.name || newTextName(held), text: heldText(t.text), ...(t.crlf || endsAsWindows(t.text) ? { crlf: true as const } : {}), ...(t.markdown ? { markdown: true as const } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), reading: false, ...(t.icon ? { icon: true as const } : {}) });
     ids.push(next++);
   }
   return ids.length ? { doc: { ...doc, texts: held, nextTextId: next }, ids } : { doc, ids };

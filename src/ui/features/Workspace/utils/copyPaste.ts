@@ -21,7 +21,7 @@ import { electronsSaid, inCurrentForm, pairsSaid, RECORD } from "../../../../lib
 import { arrangementsSettled } from "./arrangementsSettled";
 import { valuesReadAnew } from "./valuesReadAnew";
 import { handsSettled } from "./handsSettled";
-import { circlesOn, fillsAmong, ringKeyReads } from "./rings";
+import { circlesOn, fillsAmong, ringKeyReads, ringsOf } from "./rings";
 import { atomsTaken } from "./selection";
 import { energiesFrom } from "./lowest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -31,14 +31,16 @@ import { withRingStars, writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { ARROW_KINDS, ARROW_LONGER, ARROW_SETTINGS, branchable, WEIGHT_SHARE, type ArrowBranch, type ArrowCorner, type ArrowLook } from "../../../../lib/chem/reactionArrow";
 import { acceptValue, fieldOf, isTypefaceName } from "../../../../lib/chem/styleFields";
-import { fragmentOf, partOf } from "../chem/cleanUp";
+import { fragmentOf } from "../chem/pieces";
+import { partOf } from "../chem/structuresIn";
 import { standsRead } from "./wordsStand";
 import { marksOf, stylesOf, WORDS_SIZE_READ, WORDS_SPACING_RANGE, wordsStart, type WordsMark } from "../../../../lib/chem/captions";
 import { gridRead } from "../../../../lib/chem/tableWords";
 import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperNumber, PaperSize } from "../store/types";
+import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Model, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperNumber, PaperSize } from "../store/types";
+import type { PagePart, PartsGiven } from "../pageParts";
 import { COLUMN_LEAST, COLUMN_MOST, PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { bondPtOf, labelPtOf, restyled, wordsBy } from "../restyle";
@@ -238,14 +240,46 @@ export function clipItems(part: Drawn): ClipItem[] {
   ];
 }
 
-/** What a copy may hold that a page of drawings alone has no place for (../pageParts "drawing"): molecules in 3D, pictures, PDFs, texts, slides, a workflow's parts. */
-const NOT_DRAWN = ["molecules3d", "pictures", "pdfs", "sheets", "slides", "apart", "flow"] as const satisfies readonly (keyof Drawn)[];
+/** What a copy may hold besides its atoms and bonds, each kind with the part of the page it is of (../pageParts). */
+export const COPY_KINDS = {
+  bondPt: "drawing",
+  labelPt: "drawing",
+  starts: "drawing",
+  relations: "drawing",
+  ringFills: "drawing",
+  aromaticRings: "drawing",
+  arrows: "drawing",
+  pluses: "drawing",
+  captions: "drawing",
+  molecules3d: "molecules",
+  flow: "steps",
+  pictures: "pictures",
+  pdfs: "pdfs",
+  sheets: "texts",
+  slides: "slides",
+  apart: "slides",
+  numbersLeft: "drawing",
+  shapes: "drawing",
+  inks: "drawing",
+  cycles: "drawing",
+  leftOut: "drawing",
+  held: "drawing",
+  mapNumbers: "drawing",
+  structureMaps: "drawing",
+  mapsLeft: "drawing",
+  pdfNames: "drawing",
+  undrawn: "drawing",
+  column: "drawing",
+} as const satisfies Record<Exclude<keyof Drawn, keyof Model>, PagePart>;
 
-/** `part` with only what a page of drawings alone holds; and whether anything of it was left out. */
-export function drawnAlone<D extends Drawn>(part: D): { drawn: D; left: boolean } {
+/** `part` with only what a page with the parts `given` holds; and whether anything of it was left out. */
+export function keptOf<D extends Drawn>(part: D, given: PartsGiven): { drawn: D; left: boolean } {
+  const out = (Object.keys(COPY_KINDS) as (keyof typeof COPY_KINDS)[]).filter((kind) => !given.has(COPY_KINDS[kind]) && part[kind] !== undefined);
+  if (!out.length) return { drawn: part, left: false };
   const drawn = { ...part };
-  for (const k of NOT_DRAWN) delete drawn[k];
-  return { drawn, left: hasFlow(part) || NOT_DRAWN.some((k) => k !== "flow" && k !== "apart" && !!part[k]?.length) };
+  for (const kind of out) delete drawn[kind];
+  // (where a slide's steps come from is nothing a person copied; a workflow's parts are something only where there is one of them)
+  return { drawn, left: out.some((kind) => (kind === "flow" ? hasFlow(part) : kind !== "apart" && !!(part[kind] as unknown as readonly unknown[]).length)) };
 }
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -380,9 +414,9 @@ function readRecordNoting(text: string): Drawn | null {
   const pdfs = pdfsAt.map(({ pdf }, i) => ({ ...pdf, id: i + 1 }));
   const sheetsAt: number[] = [];
   const sheets = readEach(r.sheets, (v) => {
-    const t = v as { name?: unknown; text?: unknown; at?: { x?: unknown; y?: unknown }; point?: unknown; icon?: unknown; markdown?: unknown } | null;
+    const t = v as { name?: unknown; text?: unknown; at?: { x?: unknown; y?: unknown }; point?: unknown; icon?: unknown; markdown?: unknown; crlf?: unknown } | null;
     return typeof t?.name === "string" && typeof t.text === "string" && isNum(t.at?.x) && isNum(t.at?.y)
-      ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}), ...levelRead(t) }
+      ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), ...(t.crlf === true ? { crlf: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}), ...levelRead(t) }
       : null;
   }, "text", sheetsAt).map((t, i) => ({ id: i + 1, ...t }));
   // (what a slide's steps name of them, by the places of those that read)
@@ -1440,6 +1474,21 @@ export function drawnInStyle(drawn: Drawn, style: StyleChoice): Drawn {
       return { ...c, x: 2 * c.x - at.x, y: 2 * c.y - at.y };
     }),
   };
+}
+
+/**
+ * Where the middle of the box round a compound goes (`centredAt`), typed or put down at the point `p`: across, there; in height, so far
+ * from it that the middle of its ring or rings - of the box round all their atoms - is at `p`. So compounds put down one after another at
+ * one height have their rings level, whatever each carries above or below them. `p` itself for one with no ring, and for a drawing with
+ * anything but atoms and bonds in it: a reaction's row, words.
+ */
+export function levelAt(drawn: Drawn, p: Pt): Pt {
+  const middle = middleOf(drawn);
+  if (!middle || boundingPoints(drawn).length !== drawn.atoms.length) return p;
+  const ids = new Set(ringsOf(drawn).flatMap((r) => r.ids));
+  if (!ids.size) return p;
+  const ys = drawn.atoms.flatMap((a) => (ids.has(a.id) ? [a.y] : []));
+  return { x: p.x, y: p.y + middle.y - (least(ys) + greatest(ys)) / 2 };
 }
 
 export function centredAt<D extends Drawn>(drawn: D, p: Pt): D {

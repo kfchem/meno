@@ -1,8 +1,8 @@
 /** A SMILES read from Quick Add's field (./QuickAdd), plain, to be tested without a page. */
 import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
-import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstSetUp";
-import { resolve, sameFormula, type Reading } from "./chem/resolve";
+import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/setUpCard";
+import { formulaCharged, resolve, sameFormula, type Reading } from "./chem/resolve";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";
 import { groupRead, groupsBeside, spiroBeside } from "./utils/grow";
@@ -10,6 +10,7 @@ import { plainlyNoSmiles } from "./utils/looksLikeSmiles";
 import { noCompoundSaid, readsAsName } from "./utils/readsAsName";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { formulaNotReadSaid } from "../../../lib/chem/formulaNotRead";
+import { chargeWritten } from "../../../lib/chem/chargeWritten";
 import { isCommonCompound } from "../../../lib/chem/reagents";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy, type LookUpAsked } from "./chem/nameLookup";
@@ -265,7 +266,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
  * is said of a plugin missing, or offline, is said as before).
  */
 export function chemistryStep(chem: ChemState, share: number | undefined, card?: FirstSetUpCard, bytes?: number): string | null {
-  // (the card's phrase: lib/plugins/firstSetUp `firstSetUpStep`)
+  // (the card's phrase: lib/plugins/setUpCard `firstSetUpStep`)
   if (chem.state === "setting-up") return firstSetUpStep(share != null ? "files" : "environment", chem.plugin, share, bytes);
   if (chem.state === "starting") return `Starting ${chem.plugin}`;
   // (the first start's card setting chemistry up: its step, as the card says it)
@@ -285,7 +286,7 @@ export function chemistryLine(chem: ChemState, share: number | undefined, card?:
 /** The longest line of a peptide written out in its chip, in characters. */
 const LINE_SHOWN = 24;
 
-/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; one the atom is itself in, its name alone; a template, the name it was given and its formula; a part of an entry, its name; words, that they are text, and where they go. */
+/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it, with its charge - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; one the atom is itself in, its name alone; a template, the name it was given and its formula; a part of an entry, its name; words, that they are text, and where they go. */
 export function readingParts(r: FieldReading): { head: string; headIsFormula: boolean; formula: string | null } {
   if (r.as === "words") return { head: r.over ? "Text over the arrow" : "Text", headIsFormula: false, formula: null };
   if (r.as === "part") return { head: r.name, headIsFormula: false, formula: null };
@@ -295,7 +296,11 @@ export function readingParts(r: FieldReading): { head: string; headIsFormula: bo
   if (r.as === "peptide") return { head: r.label.length > LINE_SHOWN ? `${r.ring ? "Cyclic peptide" : "Peptide"} of ${r.residues} residues` : r.label, headIsFormula: false, formula: r.formula };
   const named = r.as === "smiles" ? "SMILES" : (r.as === "label" || r.as === "ring") && r.name ? r.name : null;
   const head = named ?? (r.as === "label" ? r.label : r.formula);
-  return { head, headIsFormula: named === null, formula: (r.as === "label" && !r.name && sameFormula(r.label, r.formula)) || (r.as === "ring" && r.spiro) ? null : r.formula };
+  // (its charge after it, as the list of SMILES has it - chem/nameLookup `formulaWritten` -: the chloride's Cl-, azide's N3-)
+  const charge = "group" in r ? r.group.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0) : 0;
+  const written = r.as === "label" && !r.name ? (charge ? chargeWritten(r.label) : { body: r.label, charge }) : null;
+  const once = (written != null && written.charge === charge && sameFormula(written.body, r.formula)) || (r.as === "ring" && r.spiro);
+  return { head, headIsFormula: named === null, formula: once ? null : formulaCharged(r) };
 }
 
 /** What a reading under the SMILES field shows, as words: its name for assistive technology (`readingParts`). */

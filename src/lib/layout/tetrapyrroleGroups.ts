@@ -3,11 +3,11 @@
  * uroporphyrin's eight acids. Each group can lie two ways, as laid and turned over in the bond that holds it; which, is chosen for all of
  * them together, by the drawing alone, an acid's C=O, or an amide's, at a group's end the upper of its two:
  *
- * - nothing near anything else, a label's H counted (an acid's OH, once it is known which of its two O that is);
+ * - nothing near anything else, a label's H counted, an acid's OH with it;
  * - two alike either side of a link each other's mirror image, wherever that is as clear;
  * - then as far apart as they go.
  *
- * And then an acid whose OH is less clear so has it above and its C=O below.
+ * And then an acid whose OH is plainly less clear so has it above and its C=O below.
  */
 import { sideAtoms, type Grown } from "./assemble";
 import { dist, len, mirror, sub, type Point } from "./geometry";
@@ -21,6 +21,9 @@ const ROOM = 1.5;
 
 /** Two ways whose nearness differs by less than this are as clear. */
 const AS_CLEAR = 1e-3;
+
+/** By how much less near anything an acid's OH has to lie above its C=O to be set there: less, one H about 1.3 bonds from an atom and not 1.5, is not seen. */
+const CLEARER = 0.05;
 
 /** How many ways of the groups together are tried at most; of more groups each only as it can be turned over, not as the one alike across a link lies. */
 const WAYS = 65_536;
@@ -75,9 +78,8 @@ export function tetrapyrroleGroups(mol: Molecule, piece: readonly number[], foun
   const roots = new Set(moved.map((g) => g.root));
   const free = new Set(moved.flatMap((g) => g.atoms.filter((a) => !roots.has(a))));
   const still = inkOf(mol, heavy.filter((a) => !free.has(a)), (a) => pos.get(a)!);
-  // (an acid's OH without its H: which of the two O it is comes after)
-  const ends = new Set(moved.flatMap((g) => g.ends.map(({ other }) => other)));
-  const ink = moved.map((g) => g.ways.map((way) => inkOf(mol, g.atoms.filter((a) => a !== g.root), (a) => way.get(a)!, ends)));
+  // (an acid's OH with its H, its C=O up: without it a way was taken as clear in which one of a uroporphyrin's OH had no room but above)
+  const ink = moved.map((g) => g.ways.map((way) => inkOf(mol, g.atoms.filter((a) => a !== g.root), (a) => way.get(a)!)));
   const alone = ink.map((ways) => ways.map((way) => nearness(way, still)));
   const both = ink.map((ways, i) => ink.map((others, j) => (j < i ? ways.map((way) => others.map((other) => nearness(way, other))) : [])));
   const unlike = pairs.map((pair) => ({ i: moved.indexOf(pair.p), j: moved.indexOf(pair.q), as: pair.p.ways.map((way) => pair.q.ways.map((w) => !oneDrawing(w, across(pair, way)))) }));
@@ -113,7 +115,7 @@ export function tetrapyrroleGroups(mol: Molecule, piece: readonly number[], foun
     };
     const up = near();
     swap();
-    if (up <= near() + AS_CLEAR) swap();
+    if (up <= near() + CLEARER) swap();
   }
 }
 
@@ -157,11 +159,11 @@ function endsOf(mol: Molecule, c: number): Ends | null {
   return oxo == null || other == null ? null : { c, oxo, other };
 }
 
-/** What is drawn at some atoms: each atom's place, and beside a label with an H, its H's, but those of `bare`. */
-function inkOf(mol: Molecule, atoms: readonly number[], at: (a: number) => Point, bare?: ReadonlySet<number>): { at: Point; h: boolean }[] {
+/** What is drawn at some atoms: each atom's place, and beside a label with an H, its H's. */
+function inkOf(mol: Molecule, atoms: readonly number[], at: (a: number) => Point): { at: Point; h: boolean }[] {
   return atoms.flatMap((a) => {
     const p = at(a);
-    if (mol.el[a] === "C" || !mol.hs[a] || mol.neighbours[a].length !== 1 || bare?.has(a)) return [{ at: p, h: false }];
+    if (mol.el[a] === "C" || !mol.hs[a] || mol.neighbours[a].length !== 1) return [{ at: p, h: false }];
     const on = mol.neighbours[a][0];
     const way = sub(at(on), p);
     const l = len(way);

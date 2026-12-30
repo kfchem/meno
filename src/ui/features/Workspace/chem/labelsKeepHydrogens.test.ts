@@ -4,6 +4,7 @@
  * atom it is on has not. By the Clean-up key, under every choice of *Labels*, on Draw flat, as a SMILES or a MOL block is placed, and
  * by a conversation. And the drawing made is held to the structure's own atoms (./atomsHeld). Known answers: formulas counted by hand.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { elementOf } from "../../../../lib/chem/elements";
@@ -16,9 +17,12 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { atomsHeld } from "./atomsHeld";
-import { cleanUp, DRAWN_FLAT, laidOut } from "./cleanUp";
-import { nextFree, stereoOf } from "./engineLayout";
-import { drawingOf, structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { cleanUp, laidOut } from "./cleanUp";
+import { DRAWN_FLAT } from "./cleanUpSaid";
+import { stereoOf } from "./stereoOf";
+import { nextFree } from "./pieces";
+import { drawingOf, structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)

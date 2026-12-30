@@ -751,7 +751,7 @@ describe("a haptic bond's endpoints, held to the ring it binds (a document fuzze
   });
 
   it("is left out of a part that does not hold the whole ring", async () => {
-    const { partOf } = await import("../chem/cleanUp");
+    const { partOf } = await import("../chem/structuresIn");
     const { doc, hap } = ferrocene();
     const part = partOf(doc.getState().model, new Set([hap.a, hap.b, hap.endpoints![0]]));
     expect(part.bonds.find((b) => b.id === hap.id)?.endpoints).toBeUndefined();

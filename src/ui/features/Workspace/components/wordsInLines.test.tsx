@@ -134,11 +134,11 @@ async function page(text: string | null = LONG) {
   };
   /** Each text drawn, and where: from the top down, and across. */
   const drawn = () => {
-    const out: { text: string; x: number; y: number }[] = [];
+    const out: { text: string; x: number; y: number; opacity?: number }[] = [];
     three.scene.traverse((o) => {
       const texts = o.userData.texts as TextItem[] | undefined;
       const p = texts && place(o);
-      for (const i of texts ?? []) out.push({ text: i.text, x: p!.x + i.x, y: p!.y + i.y });
+      for (const i of texts ?? []) out.push({ text: i.text, x: p!.x + i.x, y: p!.y + i.y, opacity: i.opacity });
     });
     return out.sort((p, q) => q.y - p.y || p.x - q.x);
   };
@@ -263,13 +263,14 @@ describe("words over an arrow as something comes to stand beside them", () => {
     expect(p.drawn().map((d) => d.text)).toEqual([FITTING]);
     const back = await p.beside();
     const steps = p.steps();
-    // (as the "+" is drawn: each word still where it was, on the one line)
-    const start = p.drawn();
+    // (as the "+" is drawn: each word still where it was, on the one line - those that come under the arrow not seen there yet)
+    const start = p.drawn().filter((d) => (d.opacity ?? 1) > 0);
     expect(start.map((d) => d.text)).toEqual(["Pd(PPh3)4,", "KF,", "dioxane,", "rt"]);
     start.forEach((d) => expect(d.y).toBeCloseTo(line.y, 9));
     expect(start[0].x).toBeCloseTo(line.x, 9);
     await p.frame();
     await p.frame();
+    const under = p.drawn().filter((d) => d.text === "dioxane,");
     const on = byWord(p);
     await settled(p);
     const there = byWord(p);
@@ -277,12 +278,15 @@ describe("words over an arrow as something comes to stand beside them", () => {
     expect(p.laid().apart).toBeDefined();
     // (on its way: between where it was and where it goes)
     const was = new Map(start.map((d) => [d.text, d]));
-    for (const w of ["Pd(PPh3)4,", "dioxane,"]) {
-      const [a, m, b] = [was.get(w)!.y, on.get(w)!.y, there.get(w)!.y];
-      expect(Math.sign(m - a), w).toBe(Math.sign(b - a));
-      expect(Math.abs(m - a), w).toBeGreaterThan(0);
-      expect(Math.abs(m - a), w).toBeLessThan(Math.abs(b - a));
-    }
+    const [a, m, b] = [was, on, there].map((at) => at.get("Pd(PPh3)4,")!.x);
+    expect(Math.sign(m - a)).toBe(Math.sign(b - a));
+    expect(Math.abs(m - a)).toBeGreaterThan(0);
+    expect(Math.abs(m - a)).toBeLessThan(Math.abs(b - a));
+    // (one that comes under the arrow: weaker where it was, as strong as that where it goes)
+    expect(under.map((d) => d.y)).toEqual([expect.closeTo(was.get("dioxane,")!.y, 9), expect.closeTo(there.get("dioxane,")!.y, 9)]);
+    expect(under[0].opacity).toBeGreaterThan(0);
+    expect(under[1].opacity).toBeGreaterThan(0);
+    expect(under[0].opacity! + under[1].opacity!).toBeCloseTo(1, 9);
     // (over the arrow and under it)
     expect(there.get("Pd(PPh3)4,")!.y).toBeGreaterThan(0);
     expect(there.get("dioxane,")!.y).toBeLessThan(0);
@@ -293,6 +297,43 @@ describe("words over an arrow as something comes to stand beside them", () => {
     await settled(p);
     expect(p.drawn()).toEqual([line]);
     expect(p.st().captions[0]).toBe(kept);
+  });
+
+  it("go through its line in no frame, there and back: one that comes to stand on its other side fades where it was as it comes there", async () => {
+    const p = await page(FITTING);
+    /** Every frame of a way: how near the arrow's line a word is drawn while it is seen, and how strongly each is drawn, all it is drawn as. */
+    const way = async (begin: () => Promise<unknown>) => {
+      const seen: { near: number; strong: Map<string, number> }[] = [];
+      const look = () => {
+        const strong = new Map<string, number>();
+        let near = Infinity;
+        for (const d of p.drawn()) {
+          const o = d.opacity ?? 1;
+          for (const w of d.text.split(" ")) strong.set(w, (strong.get(w) ?? 0) + o);
+          if (o > 0.005) near = Math.min(near, Math.abs(d.y));
+        }
+        seen.push({ near, strong });
+      };
+      look();
+      await begin();
+      look();
+      for (let i = 0; i < 60; i++) {
+        await p.frame();
+        look();
+      }
+      return seen;
+    };
+    let back = async () => {};
+    const [there, again] = [await way(async () => (back = (await p.beside()) as typeof back)), await way(() => back())];
+    for (const seen of [there, again]) {
+      // (the words stand half an em clear of it, their middle at least half a letter further: 0.8 em and more)
+      expect(Math.min(...seen.map((f) => f.near)) / em).toBeGreaterThan(0.8);
+      // (and each is all there in every frame: as strong where it comes as it is weaker where it goes)
+      for (const f of seen) {
+        expect([...f.strong.keys()].sort()).toEqual(FITTING.split(" ").sort());
+        for (const [w, o] of f.strong) expect(o, w).toBeCloseTo(1, 9);
+      }
+    }
   });
 
   it("turned back on their way, go on from where they are", async () => {

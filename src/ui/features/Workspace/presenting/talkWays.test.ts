@@ -10,6 +10,7 @@ import { morphsNear, type Morph } from "./morphs";
 import { talkFadesOf } from "./talkFades";
 import { Turn, TalkTurns } from "./talkTurns";
 import { TalkWays } from "./talkWays";
+import "../../../../testing/slidesThere";
 
 /** The second, by its key. */
 const B = "structure:3";

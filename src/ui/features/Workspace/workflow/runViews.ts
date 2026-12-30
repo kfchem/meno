@@ -2,9 +2,11 @@
  * How each step under way is getting on, as its card says it (workflow/cardState):
  * its jobs as last looked at - those being asked for still among them -, how
  * many of its entries Meno's own work has been through, and, of a Repeat, the
- * pass it is in.
+ * pass it is in. One saved while it ran, where nothing runs a job and none
+ * can be looked at (a page in a browser): that it was running, as it was left.
  */
 import { finished, quietFor } from "../../../../lib/jobs";
+import { platform } from "../../../../lib/platform";
 import type { JobSeen, WorkflowStep } from "../store/types";
 import type { PassUnderWay } from "./cardState";
 import { lineOf, shareOf, type RunView } from "./StepCard";
@@ -25,6 +27,10 @@ export function runViews({ steps, jobsSeen, readying, menoWorking, passes, quiet
   for (const s of steps) {
     const asked = s.running ? s.running.jobs.map((j) => j.id) : readying[s.id]?.jobs;
     if (!asked) continue;
+    if (s.running && platform().jobs === null && !asked.some((id) => jobsSeen[id])) {
+      out.set(s.id, { waiting: false, view: { left: true, ended: 0, total: 0 } });
+      continue;
+    }
     const total = s.running ? asked.length : readying[s.id].total;
     const seen = asked.map((id) => jobsSeen[id]);
     const places = seen.flatMap((x) => (x?.place ? [x.place] : []));

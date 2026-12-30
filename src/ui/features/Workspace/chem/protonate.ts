@@ -447,8 +447,12 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
   }));
 }
 
-/** The atoms the protonation card points at - a site's, as the pointer is over its row - lit on their molecule. */
-export const useProtonationMark = perPage<{ marked: { id: number; atoms: number[] } | null; mark: (marked: { id: number; atoms: number[] } | null) => void }>((set) => ({
+/** A molecule's atoms pointed at in a card, `on` the workspace (its store) that holds it: another tab's may have the same number. */
+type Marked = { id: number; atoms: number[]; on: unknown };
+/** The atoms the protonation card points at - a site's, as the pointer is over its row - lit on their molecule (`useMarkedHere`). */
+export const useProtonationMark = perPage<{ marked: Marked | null; mark: (marked: Marked | null) => void }>((set) => ({
   marked: null,
   mark: (marked) => set({ marked }),
 }));
+/** Those of the workspace `store`: none, where another tab's card points. */
+export const useMarkedHere = (store: unknown): Marked | null => useProtonationMark((s) => (s.marked?.on === store ? s.marked : null));

@@ -10,13 +10,14 @@
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { pdfOfPages, type PagesDeps } from "../../../../lib/pdf/drawnPages";
 import { factorFor, mmOfPx, type PictureDrawn } from "../../../../lib/picture/askedWidth";
-import { pictureDrawn, type PictureState } from "../fileActions";
+import { type PictureState } from "../fileActions";
+import { pictureDrawn } from "../exportMade";
 import type { Drawn } from "../store/types";
 import type { Box } from "../utils/extent";
-import { EVERYWHERE, leftOutOf } from "./notDrawn";
-import { draws, pagesShown, printPage, type PageDeps } from "./printPage";
+import { draws, EVERYWHERE, leftOutOf } from "./notDrawn";
+import { pagesShown, printPage, type PageDeps } from "./printPage";
 import { leftOutWords, titleOf } from "./slidesPdf";
-import { leftOutOfPrint } from "./usePrintFrame";
+import { leftOutOfPrint } from "./printFrame";
 
 /** The resolution molecules in 3D are drawn at, in dots to the inch of the PDF's page. */
 export const PART_DPI = 600;

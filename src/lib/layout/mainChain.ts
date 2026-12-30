@@ -97,6 +97,68 @@ export function chainAtBranches(neighbours: Skeleton["neighbours"], chains: read
   return out;
 }
 
+/**
+ * What `endsOnChain` reads: a structure's bonds, which atoms are carbons, lie on a ring, are no H, and are drawn straight through; and
+ * of a part laid out alone, which stand for what it goes on into, and what the whole structure says of the chain (`LayoutAtom.longChain`).
+ */
+type ThroughFour = Pick<Skeleton, "neighbours" | "carbon"> & {
+  inRing: Pick<ReadonlySet<number>, "has">;
+  heavy: (a: number) => boolean;
+  straight: (a: number) => boolean;
+  onward: (a: number) => boolean;
+  said: (a: number) => boolean | undefined;
+};
+
+/**
+ * Whether atom `a` is one of a chain's own as a carbon is: a carbon, or an N or a Si of four bonds that a chain of carbons runs through -
+ * two of its neighbours carbons bonded to nothing else, two carbons that go on - as didodecyldimethylammonium's N and dimethyldioctylsilane's
+ * Si are. A chain is drawn on through such an atom as through a carbon with two methyls.
+ */
+export function chainCarries(el: (a: number) => string | undefined, neighbours: Skeleton["neighbours"], a: number): boolean {
+  if (el(a) === "C") return true;
+  if ((el(a) !== "N" && el(a) !== "Si") || neighbours[a].length !== 4 || neighbours[a].some((b) => el(b) !== "C")) return false;
+  return neighbours[a].filter((b) => neighbours[b].length === 1).length === 2;
+}
+
+/** How many atoms a chain of carbons has at least, through an atom of four bonds, to be laid as a zigzag there (`endsOnChain`). */
+const THROUGH_LEAST = 8;
+/** How many atoms the one group beside a single end may have, no more than an end is, for the chain to run on through (`endsOnChain`). */
+const GROUP_MOST = 3;
+
+/**
+ * The two ends on a carbon of four bonds that a long chain of carbons runs through - 9,9-dimethylheptadecane's two methyls, a tertiary
+ * alcohol's methyl and OH: a carbon in no ring, two of its four neighbours heavy atoms bonded to nothing else, and the longest way of
+ * carbons in no ring by the other two of `THROUGH_LEAST` atoms or more, it with them, none of them on a ring (such a chain lies as the ring
+ * sends it) and neither of the two on a straight run (an alkynol's carbon, a cross on the run's line). In a part laid out alone it is as
+ * the whole structure has it, the chain's length past the part not being seen there. Drawn with the chain in its zigzag, a third of a turn
+ * between its two bonds, and the ends a sixth of a turn apart on the wider side (GR-4.1.3's form for two ends and two that go on), not as a
+ * cross, which puts a corner in the chain. One of the two may be a group of `GROUP_MOST` atoms or fewer, the one smallest there, and the
+ * atom an N or a Si with two methyls (`chainCarries`). Null at any other atom, one with three ends (a tert-butyl's) or none.
+ */
+export function endsOnChain({ neighbours, carbon, inRing, heavy, straight, onward, said }: ThroughFour, a: number): [number, number] | null {
+  if (neighbours[a].length !== 4 || inRing.has(a) || said(a) === false || (!said(a) && !carbon(a))) return null;
+  const ends = neighbours[a].filter((b) => neighbours[b].length === 1 && heavy(b) && !(said(a) && onward(b)));
+  // (one end, and the smallest group beside it, of three atoms at most in no ring: a CH2OH, a cyano, a carboxyl)
+  if (ends.length === 1) {
+    const small = neighbours[a]
+      .filter((b) => b !== ends[0])
+      .map((b) => ({ b, hung: hungFrom(neighbours, new Set([a]), b) }))
+      .filter(({ hung }) => hung.length <= GROUP_MOST && hung.every((c) => heavy(c) && !inRing.has(c) && !onward(c)))
+      .sort((p, q) => p.hung.length - q.hung.length);
+    if (small.length === 1 || (small.length > 1 && small[0].hung.length < small[1].hung.length)) ends.push(small[0].b);
+  }
+  if (said(a)) return ends.length === 2 ? [ends[0], ends[1]] : null;
+  const on = neighbours[a].filter((b) => !ends.includes(b));
+  if (ends.length !== 2 || on.some((b) => neighbours[b].length === 1 || straight(b))) return null;
+  let onRing = false;
+  const reach = (b: number, from: number): number => {
+    if (inRing.has(b)) onRing = true;
+    return carbon(b) && !inRing.has(b) ? 1 + Math.max(0, ...neighbours[b].filter((c) => c !== from).map((c) => reach(c, b))) : 0;
+  };
+  const ways = on.map((b) => reach(b, a));
+  return !onRing && Math.min(...ways) > 0 && 1 + ways[0] + ways[1] >= THROUGH_LEAST ? [ends[0], ends[1]] : null;
+}
+
 /** What hangs from a chain by its atom `b` beside it: that atom and all past it that is not on the chain. */
 export function hungFrom(neighbours: Skeleton["neighbours"], chain: ReadonlySet<number>, b: number): number[] {
   const seen = new Set([b]);

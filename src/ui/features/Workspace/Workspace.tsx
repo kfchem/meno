@@ -4,7 +4,7 @@ import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConforme
 import { superposeOffered, superpositionOffered } from "./utils/superposeOffered";
 import IconTips from "./components/IconTips";
 import { cardBeside, EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
-import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
+import { noPluginSaid, useRoleOffer, chemAtHand, chemWorker, useChem } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
@@ -20,13 +20,12 @@ import { menuHolds } from "./menuRoom";
 import { holdingCardOpen, writingShutsMenu } from "./menuCards";
 import { documentOf, useEditor, useEditorStore, EditorProvider } from "./store";
 import { DROP_SAID_STAYS_MS, letDropSaidGo, useDropSaid } from "./utils/dropSaid";
-import { anySelected, selectedOf } from "./store/slices/selectionSlice";
+import { anySelected, selectedOf, type SelectableKind } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
 import PageHits from "./pageGl/PageHits";
 import PageLevels from "./pageGl/PageLevels";
 import PagePlaced from "./pageGl/PagePlaced";
-import ConversationFrames from "./conversation/ConversationFrames";
 import {
   Atoms2D,
   Bonds2D,
@@ -64,23 +63,23 @@ import { deletePointed, pointedAt } from "./utils/pointedAt";
 import { chordedPress } from "./utils/press";
 import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "./utils/rightDrag";
 import WarmShaders2D from "./components/WarmShaders2D";
-import { labelReachOf, partUnder } from "./utils/labelHits";
+import { partUnder } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
 import { usePage } from "../../page";
 import { DURATION, EASE_SLIDE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
-import DocumentStylePanel from "./DocumentStylePanel";
-import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
-import { PagePartsGiven, useWholePage, type PageParts } from "./pageParts";
+import { lookedAt } from "./store/lookedAt";
+import NoPaper from "./components/NoPaper";
+import { PageGroundGiven, PagePartsGiven, PageUseGiven, partsHere, useNoPaper, usePageUse, usePartsGiven, type PageGround, type PageParts, type PageUse } from "./pageParts";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { molblockArriving, opensDrawn, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
+import { cleaningThere, cleanUp, drawnFlatOn, molblockArriving, namedArriving, opensDrawn, smilesArriving } from "./chem/cleaningAsked";
+import { smilesSaid, withoutStereoOpen, type Arrived } from "./chem/openSaid";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
-import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import { apartFromArrowSaid, leftOutOfFileSaid, saidOnCard } from "./utils/leftOutOfFile";
 import { sdRecordsSaid } from "./utils/sdRecords";
@@ -96,30 +95,31 @@ import { canAddHydrogens, isSkeleton, skeletonsWritten } from "./utils/completen
 import { hydrogensAddedSaid, withHydrogensOneWay } from "./chem/hydrogensOneWay";
 import { labelTextOf } from "./utils/labelTyping";
 import { findOutput, outputOf } from "../../../lib/calc/asks";
-import { isMarkdown } from "../../../lib/text/markdown";
+import { isMarkdown } from "../../../lib/text/isMarkdown";
 import type { CalcSource } from "../../../lib/calc/output";
+import { NO_OPENING, openingOn } from "./utils/opening";
 import { setTextTaker } from "../../views/texts";
 import { setPdfTaker } from "../../views/pdfs";
 import { setPictureTaker } from "../../views/pictures";
 import { setFileTaker, type OpenedFile } from "../../views/files";
-import TextColumn from "./TextColumn";
 import PageEdge from "./PageEdge";
 import { CornerPill, InCorner, phraseOf, PillWords } from "../../CornerStack";
 import ConfirmDiscard from "../../layouts/ConfirmDiscard";
 import OverCanvas from "../../layouts/OverCanvas";
 import NameDialog from "../../layouts/NameDialog";
 import { ErrorBoundary, StoppedCard } from "../../layouts/ErrorBoundary";
+import { logHad } from "./workflow/keptJobs";
 import { flowOf, partsBounds, procedureParts, type FlowParts } from "./workflow/parts";
 import { procedureNeeds, proceduresSaved, saveProcedure, suggestedName } from "./workflow/procedures";
 import { pluginWriters, WRITERS, type Writer } from "../../../lib/io/writers";
 import { anyPluginById, WRITER_PLUGINS } from "../../../lib/calc/catalog";
 import { addPlugin, useReaders } from "../../../lib/calc/workers";
 import { addOnline } from "../../../lib/calc/addOnline";
-import { useOnline } from "../../../lib/plugins/online";
+import { useOnline } from "../../../lib/plugins/listed";
 import { knownOfMolecules } from "./utils/written";
 import { carriedOf, cutShort } from "./utils/workspace";
 import type { Conformers } from "../../../lib/roles/client";
-import { runAllNote, runNote } from "./workflow/earlierRuns";
+import { runAllNote, runNote, stopAllNote } from "./workflow/earlierRuns";
 import { canStop } from "./workflow/leaves";
 import { ranBy, shownAfterRun, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
@@ -189,21 +189,26 @@ import {
   presentIntent,
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
-import { chemAtHand, chemWorker, useChem } from "../../../lib/roles/worker";
 import { useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { fragmentOf, fragmentsHolding } from "./chem/pieces";
+import { CleanUpRefused, DRAWN_FLAT, failureSaid, NotAllAsAsked, type CleanUpAsked } from "./chem/cleanUpSaid";
+import { partSelected } from "./chem/partSelected";
 import { shapeOfAtom } from "./chem/shapeOfAtom";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
-import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
+import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { registerOutside } from "./conversation/outside";
+import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
+import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
+import type { Doors } from "./parts/registry";
+import { ahead, part } from "./parts/registry";
+import { useAhead, usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
@@ -219,7 +224,7 @@ import { startTurnOnce } from "./utils/turnOnce";
 import { useOfficeLink } from "./hooks/useOfficeLink";
 import { useDropZone } from "../../../lib/drop";
 import type { DocumentStore } from "../../../lib/doc";
-import type { WorkspaceDocument } from "./document";
+import { type WorkspaceDocument, HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from "./document";
 import { EYE_HEIGHT, eyeOf } from "./utils/page";
 import Molecules3D from "./components/Molecules3D";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
@@ -233,17 +238,12 @@ import { DEFAULT_TABLE_LINES } from "../../../lib/chem/tableWords";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
 import { filmPlaying, playFilm } from "./components/pictureTextures";
-import RenderCard from "./render/RenderCard";
-import Renders2D from "./render/Renders2D";
-import { moleculeNames, renderer, startRender } from "./render/renders";
+import { renderer } from "./render/renderer";
 import type { Motion } from "./render/renderScene";
 import { savePictureFile } from "./render/savePicture";
-import TextSheets2D from "./components/TextSheets2D";
-import PdfColumn from "./components/PdfColumn";
 import { followLink, goBack, isBackKey, linkOnPdf, linkRow, readerOf } from "./components/pdfColumnReader";
 import { boxedPlaced, ordered, selectedPlaced, selectedText, selectedWords, selects } from "./utils/pdfSelection";
 import { runFind } from "./components/pdfFind";
-import { closeTextFind } from "./components/textFinding";
 import { setCanvasPlace } from "./components/wordsDrag";
 import { copyBox, putBox } from "./components/boxDrag";
 import { marksBetween, textOf } from "../../../lib/pdf/text";
@@ -256,25 +256,21 @@ import { FollowStyle } from "./components/FollowStyle";
 import { pointOfStyle } from "./restyle";
 import CaptionTyping2D from "./components/CaptionTyping2D";
 import { ChargeHolds2D } from "./components/MarkHold2D";
-import Workflow2D from "./components/Workflow2D";
+import SelectionPort2D from "./components/SelectionPort2D";
 import PageScale from "./components/PageScale";
-import { selectionFrame, tableOfFrame } from "./workflow/selectionSet";
+import { tableOfFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
-import AskCard2D from "./components/AskCard2D";
 import OpenStereo2D from "./components/OpenStereo2D";
 import LinkedHover2D from "./components/LinkedHover2D";
-import ConversationLit2D from "./components/ConversationLit2D";
-import ConversationGone2D from "./components/ConversationGone2D";
 import Ask3D from "./Ask3D";
 import Cycles2D from "./components/Cycles2D";
 import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
 import { branchBeyond, branchPath, MARGIN as CYCLE_MARGIN } from "../../../lib/chem/cycle";
-import { inRow, numbersOf } from "./components/structureDrag";
+import { inRow, numbersOf, setStructureSay } from "./components/structureDrag";
 import { pickedStructure } from "./utils/pdfStructures";
 import StructureFlight from "./components/StructureFlight";
 import CompoundCard from "./components/CompoundCard";
-import { setStructureSay } from "./components/structureDrag";
 import CoordinatesCard from "./CoordinatesCard";
 import SmilesListCard from "./SmilesListCard";
 import type { SmilesList } from "./utils/smilesList";
@@ -284,9 +280,12 @@ import { useTextMenu } from "../TextEditor/textMenu";
 import { coordinateMolecules } from "./utils/coordinates";
 import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
-import { placedBeside } from "./utils/figures";
+import { placedBeside } from "./utils/figurePlaces";
 import { sayOfWorkspace } from "../../notices";
-import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaSaid, formulaOf, growOn, onlyAdded, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
+import type { Growth, Turned } from "./chem/make3d";
+import { linkOf } from "./utils/drawnLink";
+import { formulaSaid, onlyAdded } from "./chem/formulaSaid";
+import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, likeOf, openIn, type Block, type Box, type Open } from "./chem/blocks3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
 import { asked3d, stereoAsked } from "./chem/asked3d";
@@ -299,16 +298,14 @@ import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
 import { partTyped } from "./utils/entryTyped";
 import { openedOver, wordsTyped } from "./utils/wordsTyped";
-import { groupTyped, namedArriving, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
+import { groupTyped, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
 import { onRingsOffered, projectionOffered } from "./projections/ringMenu";
 import { chairsOn, flatSplit, flipsOn, ringsAmongAtoms } from "./projections/onRings";
-import { drawnFlatOn } from "./projections/flatBeside";
 import { flatsGivenBack } from "./projections/flatAgain";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
-import type { SelectableKind } from "./store/slices/selectionSlice";
 import { onBond, twoPhased, type OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbitals";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unitScope, unselectedScope } from "./utils/menuScope";
@@ -326,25 +323,24 @@ import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
 import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, metalAloneSaid, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
-import { structuresOf } from "./workflow/entries";
+import { structuresOf, heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { stepMapAt, stepOfMap } from "./chem/cycleMaps";
 import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
-import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Model, Molecule3D, Paper, PictureFrom, WordsFrom } from "./store/types";
-import { resultKey, resultsOn } from "../../../lib/calc/results";
+import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Model, Molecule3D, Paper, PictureFrom, WordsFrom, CaptionOf } from "./store/types";
+import { resultKey } from "../../../lib/calc/results";
+import { listsAt } from "./utils/motions";
 import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
 import { questionNow, undoAsked } from "./workflow/deleteAsked";
-import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
-import { setStructures } from "./workflow/run";
+import { setStructures } from "./workflow/setsLaid";
 import { openSettingsAt } from "../SettingsPanel/section";
 import DrawnAlone from "./components/DrawnAlone";
 import FramesAlone from "./components/FramesAlone";
-import Slides2D from "./components/Slides2D";
 import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
@@ -370,33 +366,24 @@ import { shapeFrom } from "./components/shapeFrom";
 import { bracketsFrom } from "./components/bracketsFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
-import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { drawWordsOffered } from "./utils/drawWords";
 import { putAndShown } from "./utils/arrivalView";
-import { putFound } from "./utils/putRows";
+import { putFound, putWords } from "./utils/putRows";
 import { putIcon } from "./utils/quickAddPut";
 import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, roomByItself, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { textsPlace } from "./utils/textsPlace";
 import { styleOf } from "../../../lib/chem/style";
-import Presenter from "./presenting/Presenter";
-import TalkPage from "./presenting/TalkPage";
 import EmptyPageLine from "./components/EmptyPageLine";
 import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/emptyPage";
 import { pageComing } from "./utils/pageComing";
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
-import PresentLayer from "./presenting/PresentLayer";
-import { morphOffered } from "./presenting/pairs";
-import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, STANDARD, WIDE } from "./presenting/slides";
 import { printFrameAround, talkOf, withPaper, isColumn } from "./presenting/printFrames";
-import { columnMeasured, columnSaid, cutSaid } from "./presenting/columnPicture";
-import { partDrawn } from "./presenting/partPdf";
-import { draws, slideExport } from "./presenting/printPage";
-import { usePrintFrame } from "./presenting/usePrintFrame";
-import { useSlidesPdf } from "./presenting/useSlidesPdf";
+import { draws } from "./presenting/notDrawn";
+import { usePrintFrame, useSlidesPdf } from "./presenting/usePrints";
 import { selectedBox } from "./utils/extent";
 import { roomSelected } from "./utils/roomSelected";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
@@ -406,9 +393,9 @@ import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCa
 import { compoundsAsked, cycleCompounds, numberedFrom, schemeArrows, notNumberedSaid as notNumberedInScheme, type Numbered } from "./utils/compoundNumbers";
 import { stepPlace } from "./utils/stepGoing";
 import { addStep } from "./utils/stepPutIn";
-import type { CaptionOf } from "./store/types";
 import { SHOWN_MARGIN, shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
+import { PageSeenContext, usePageShown } from "./components/pageSeen";
 import { Coming, WholeFrame } from "./components/wholeFrame";
 import { useHost } from "../../../lib/page/host";
 
@@ -423,15 +410,20 @@ function WorkspaceContent({
   ownTab,
   files,
   styleOpen,
-  toggleStyle,
+  openStyle,
   openArrowStyle,
   openSaveAbbreviation,
   openSaveTemplate,
   fadeIn,
   wholeDrawn,
+  seenBeside,
+  inPlace,
 }: {
   /** Told once each time it comes in front, its first whole frame drawn (components/wholeFrame). */
   wholeDrawn?: () => void;
+  seenBeside?: boolean;
+  /** Whether a workspace's file opened on it takes the place of all there is, one step to undo: a page with no tabs (web/workspace/editor). */
+  inPlace?: boolean;
   active: boolean;
   tabId: string;
   initialPayload?: string;
@@ -448,7 +440,7 @@ function WorkspaceContent({
   files: FileActions;
   /** Whether the drawing-style panel is open beside the canvas. */
   styleOpen: boolean;
-  toggleStyle: () => void;
+  openStyle: () => void;
   /** A reaction arrow's own style, in the panel beside the canvas. */
   openArrowStyle: (id: number) => void;
   /** The selected group saved as an abbreviation, in the panel beside the canvas. */
@@ -458,8 +450,18 @@ function WorkspaceContent({
   /** Whether it fades into view: made again after it failed (CanvasBoundary). */
   fadeIn?: boolean;
 }) {
+  const noPaper = useNoPaper();
   const host = useHost();
-  const whole = useWholePage();
+  const given = usePartsGiven();
+  // (on a page looked at a drop is the site's: what was given stays)
+  const takesDrops = usePageUse() === "edited" && given.has("files");
+  // (what a tab's own workspace takes of what is opened while it is in front, where the page has the part it is of: ./pageParts)
+  const [takesTexts, takesPdfs, takesPictures, takesFiles] = (["texts", "pdfs", "pictures", "files"] as const).map((part) => ownTab && given.has(part));
+  const givesTalk = ownTab && given.has("slides");
+  // (there from the start in the app; else null, and nothing drawn of it, till it is fetched: parts/registry)
+  const conversations = usePart("conversations");
+  // (whether what comes on it is seen coming: components/pageSeen)
+  const pageShown = usePageShown(wholeDrawn, active || !!seenBeside);
   const fitNonce = useEditor((s) => s.fitNonce);
   const requestFit = useEditor((s) => s.requestFit);
 
@@ -480,6 +482,7 @@ function WorkspaceContent({
     draggedOver,
     opened,
     openFilesAt,
+    openingHere,
     framesAsked,
     importError,
     dismissImportError,
@@ -488,7 +491,7 @@ function WorkspaceContent({
     pasteTarget,
     pointed,
     viewMiddle,
-  } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath);
+  } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath, inPlace, officeId != null);
   pdfTarget.current = pasteTarget;
   // (the middle of the view, as it is when it is asked for)
   const viewMiddleNow = useRef(viewMiddle);
@@ -510,8 +513,9 @@ function WorkspaceContent({
     // (opened onto a page with nothing on it: Save suggests the first file's name beside it, as for a file opened on a canvas of its own)
     askedNext();
     const blank = isBlankDocument(store.getState().writing());
+    const opening = openingHere();
     for (const [i, f] of opened.entries()) {
-      const put = () => openFilesAt([new File([f.bytes as BlobPart], f.name)], viewMiddle(), () => void put(), { path: f.path, free: true });
+      const put = () => openFilesAt([new File([f.bytes as BlobPart], f.name)], viewMiddle(), () => void put(), { path: f.path, free: true, opening });
       if ((await put()) && blank && i === 0) store.getState().markOpenedOver(f.path ?? f.name);
     }
   };
@@ -541,33 +545,33 @@ function WorkspaceContent({
   const onItsWayHere = useWaitedFor(tabId);
   // (each frame its members' room, and what was let go over one eased out of it: as each pointer is let go - workflow/fitFrames)
   useEffect(() => store.getState().watchFrames(), [store]);
-  // (a tab's own, unless it is a document's, holds texts opened while it is in front: ui/views/texts)
+  // (a tab's own, unless it is a document's, holds texts opened while it is in front: ui/views/texts; a new one, with no name yet, is no file opened)
   useEffect(
     () =>
-      ownTab && officeId == null
-        ? setTextTaker(tabId, (texts) => store.getState().addTexts(texts, textsPlace(store.getState(), texts, viewMiddleNow.current(), true)))
+      takesTexts && officeId == null
+        ? setTextTaker(tabId, (texts) => void (texts.every((t) => t.name) ? openingOn(store) : NO_OPENING).put(() => store.getState().addTexts(texts, textsPlace(store.getState(), texts, viewMiddleNow.current(), true))))
         : undefined,
-    [ownTab, officeId, tabId, store],
+    [takesTexts, officeId, tabId, store],
   );
   // (and PDFs and pictures opened, on its page where it is looked at: docs/PDF.md)
   useEffect(
-    () => (ownTab && officeId == null ? setPdfTaker(tabId, (pdfs) => putAndShown(store, () => store.getState().addPdfs(pdfs, freeNear.current(pdfsInRow(pdfs, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map(pdfRoom))))) : undefined),
-    [ownTab, officeId, tabId, store],
+    () => (takesPdfs && officeId == null ? setPdfTaker(tabId, (pdfs) => openingOn(store).put(() => putAndShown(store, () => store.getState().addPdfs(pdfs, freeNear.current(pdfsInRow(pdfs, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map(pdfRoom)))))) : undefined),
+    [takesPdfs, officeId, tabId, store],
   );
   useEffect(
     () =>
-      ownTab && officeId == null
+      takesPictures && officeId == null
         ? setPictureTaker(tabId, (pictures) => {
             const rooms = picturesInRow(pictures, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map((p) => ({ x0: p.x - p.w / 2, y0: p.y - p.h / 2, x1: p.x + p.w / 2, y1: p.y + p.h / 2 }));
-            void putAndShown(store, () => store.getState().addPictures(pictures, freeNear.current(rooms)));
+            void openingOn(store).put(() => putAndShown(store, () => store.getState().addPictures(pictures, freeNear.current(rooms))));
           })
         : undefined,
-    [ownTab, officeId, tabId, store],
+    [takesPictures, officeId, tabId, store],
   );
   // (and structures' files and calculations' outputs opened, as a drop on it puts them - on their way to it until they are there: ui/views/files)
   useEffect(
-    () => (ownTab && officeId == null ? setFileTaker(tabId, (files) => void whileOnItsWay(tabId, () => openedFiles.current(files))) : undefined),
-    [ownTab, officeId, tabId],
+    () => (takesFiles && officeId == null ? setFileTaker(tabId, (files) => void whileOnItsWay(tabId, () => openedFiles.current(files))) : undefined),
+    [takesFiles, officeId, tabId],
   );
   // What readers reading an output as well find, joined to each molecule
   // read from it as it comes - or as the molecule comes to stand here
@@ -692,7 +696,7 @@ function WorkspaceContent({
       setChemError(null);
       const shown = cleanedInView(store, camRef.current, domRef.current);
       // (what it says is said of the step it makes, and goes as that is undone)
-      const made = stepWatched(documentOf(store), "clean up");
+      const made = stepWatched(documentOf(store), options === DRAWN_FLAT ? "draw flat" : "clean up");
       cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning(options === DRAWN_FLAT ? "flat" : "clean-up") })
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; every one changed under it by the
@@ -802,7 +806,7 @@ function WorkspaceContent({
   const [working3d, setWorking3d] = useState<string | null>(null);
   // (*Slides as PDF…*, on a slide's menu and on the save icon's: what was left out, or why there is none, said likewise)
   const writeSlides = useSlidesPdf(store, setChemError, setWorking3d, sayFailed, works);
-  useEffect(() => (ownTab ? setSlidesPdf(tabId, () => (talkOf(store.getState().slides).length ? () => void writeSlides() : undefined)) : undefined), [ownTab, tabId, store, writeSlides]);
+  useEffect(() => (givesTalk ? setSlidesPdf(tabId, () => (talkOf(store.getState().slides).length ? () => void writeSlides() : undefined)) : undefined), [givesTalk, tabId, store, writeSlides]);
   // (a large copy being made: said, as the other work in hand is)
   const copyingShown = useCopyingShown();
   // (structures being made in 3D: since when, and how to stop it - what the plugin was asked for it let go of, nothing added)
@@ -835,7 +839,7 @@ function WorkspaceContent({
   useEffect(() => {
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
-  const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [store, protonating]);
+  const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && protonating ? { id: protonating.id, atoms, on: store } : null), [store, protonating]);
   // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
   const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
   // (while they are being worked out and none is on the page yet: how it is ended - by an undo, which takes nothing else, or by the card let go)
@@ -844,7 +848,7 @@ function WorkspaceContent({
     landingChains.current?.();
     setAskingChains(null);
   }, []);
-  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [store, askingChains]);
+  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && askingChains ? { id: askingChains.id, atoms, on: store } : null), [store, askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
     async (id: number) => {
@@ -901,6 +905,7 @@ function WorkspaceContent({
         // (the plugins' workers, and the options the conformers plugin takes, as chosen in Settings, Chemistry, on its 3D card - as a
         //  conversation's 3D structure asks them: chem/asked3d)
         const { chem, stereo, options, draws } = await asked3d(stop.signal);
+        const making = part("cleaning") ?? (await cleaningThere());
         type Rising = Parameters<ReturnType<typeof store.getState>["riseMolecules3d"]>[0][number];
         // (each made, where it rises from - put where it comes to rest once all are made)
         const rising: (Omit<Rising, "m"> & { m: Omit<Rising["m"], "at"> })[] = [];
@@ -913,16 +918,16 @@ function WorkspaceContent({
           const window3d = useAppSettings.getState().chemistry.window3d ?? WINDOW_3D;
           // (as many as the molecule needs, in rounds, where its plugin's search takes draws: given a window first - make3d pageRounds)
           const chosen = useAppSettings.getState().chemistry;
-          const rounds = pageRounds(block, chosen, draws);
+          const rounds = making.pageRounds(block, chosen, draws);
           if (rounds && "needs" in rounds) throw new Error(rounds.needs);
           // (in rounds: shown once each has had its first, the rest going on after - docs/WORKSPACE.md, *As its search goes on*)
-          const growth = rounds ? await conformersGrowing(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds, () => stopped || gone()) : null;
+          const growth = rounds ? await making.conformersGrowing(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds, () => stopped || gone()) : null;
           if (growth) growths.push({ growth, block, several: growth.first.length > 1, from: rising.length, window3d });
-          const isomersMade = (growth ? growth.first : await conformersOnPage(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds)).map((c) => withinWindow(c, window3d));
+          const isomersMade = (growth ? growth.first : await making.conformersOnPage(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds)).map((c) => making.withinWindow(c, window3d));
           // (several stereoisomers: their R and S shown, to tell them apart)
-          const ms = isomersMade.map((c) => moleculeOf(c, block, isomersMade.length > 1));
+          const ms = isomersMade.map((c) => making.moleculeOf(c, block, isomersMade.length > 1));
           const model = store.getState().model;
-          const turned = ms.map((m) => turnedOver(m, model, look3d));
+          const turned = ms.map((m) => making.turnedOver(m, model, look3d));
           // (each with its chip under it and its notes' mark to its right: seen whole only with them - utils/fitExtent `madeRoom`)
           const notes = Math.max(0, ...ms.map((m) => {
             const placed = { ...m, id: 0, at: { x: 0, y: 0 } };
@@ -937,7 +942,7 @@ function WorkspaceContent({
         // the page - or, made again, where the one made before stood
         // (chem/besideDrawings, docs/WORKSPACE.md *Beside its drawing*)
         const rows = replacing
-          ? { at: fromDrawings.map((d) => rowFrom(d.turned, replacing.at)), inView: true, box: null }
+          ? { at: fromDrawings.map((d) => making.rowFrom(d.turned, replacing.at)), inView: true, box: null }
           : placeBeside(
               fromDrawings.map((d) => ({ drawing: boxOf(d.block.drawn ?? d.block.part), items: d.turned })),
               viewBox(),
@@ -996,8 +1001,8 @@ function WorkspaceContent({
           stopped = true;
         };
         on3d = growths.flatMap(idsOf);
-        await growOn(
-          growths.map((g) => ({ growth: g.growth, ids: idsOf(g), shownAs: (c: Conformers) => grownOf(moleculeOf(withinWindow(c, g.window3d), g.block, g.several)) })),
+        await making.growOn(
+          growths.map((g) => ({ growth: g.growth, ids: idsOf(g), shownAs: (c: Conformers) => grownOf(making.moleculeOf(making.withinWindow(c, g.window3d), g.block, g.several)) })),
           {
             grow: (id, grown) => store.getState().grow3d(id, grown),
             settle: (id) => {
@@ -1115,8 +1120,9 @@ function WorkspaceContent({
       try {
         // (laid out in the drawing's style, as Clean-up lays it out)
         const style = styleOf(st.docStyle);
-        const { model: formula, link, ...told } = await formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
-        const placed = centredAt(formula, formulaPlace(mol, formula, style3dOf(store.getState())));
+        const making = part("cleaning") ?? (await cleaningThere());
+        const { model: formula, link, ...told } = await making.formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
+        const placed = centredAt(formula, making.formulaPlace(mol, formula, style3dOf(store.getState())));
         store.getState().drawFormula3d(id, placed, link);
         // (the atoms whose bonds' orders its places do not tell for certain: selected on the drawing, and said)
         const drawnFrom = store.getState().molecules3d.find((x) => x.id === id)?.drawnFrom;
@@ -1191,6 +1197,23 @@ function WorkspaceContent({
     [store],
   );
   const [menu, setMenu] = useState<MenuTarget | null>(null);
+  // (its menu offers Read as structure)
+  const edited = usePageUse() === "edited";
+  useAhead("pictureReading", menu?.kind === "picture" && edited);
+  // (the menus of what is drawn, of a molecule in 3D and of the page offer Clean up and what makes the one of the other)
+  useAhead("cleaning", !!menu && (menu.kind == null || menu.kind === "molecule3d") && edited);
+  // (an arrow's menu, and the page's own, offer the styles' panel)
+  useAhead("looks", (menu?.kind === "arrow" || (!!menu && menu.kind == null && menu.selection !== "here")) && edited);
+  // (the page's own offers New text file; a slide's its steps, and a set's its table, in the column)
+  useAhead("column", ((!!menu && menu.kind == null && menu.selection !== "here") || menu?.kind === "slide" || menu?.kind === "set") && edited);
+  // (a selection's offers it as a workflow's input)
+  useAhead("workflow", menu?.selection === "here" && edited);
+  // (a selection's offers a slide and a print frame about it)
+  useAhead("presenting", menu?.selection === "here" && edited);
+  // (a molecule's in 3D, and a selection's, offer Render where a plugin renders)
+  useAhead("renders", (menu?.kind === "molecule3d" || menu?.selection === "here") && edited && !!renderer());
+  // (a part asked for by a gesture and not to be had: said by the page's mark)
+  useEffect(() => saidOn(store, setChemError), [store]);
   // (the drawing, for what is said of it round the canvas - a menu's rows, a question's structure. The frames of a gesture are the canvas's
   //  own, each of its layers following the drawing itself: the page round them waits for the gesture to end, unless a menu or a question
   //  open over it goes by the drawing - rendered at each frame, it rendered every layer again with it)
@@ -1314,6 +1337,8 @@ function WorkspaceContent({
       ...(menuAsk.kind === "molecule3d" ? wholeOn3d(store, menuAsk.id) : {}),
       // (a PDF's, right-clicked on a link in the column: the link, for its row)
       ...(menuAsk.link ? { link: menuAsk.link } : {}),
+      // (the one asked for in the column says no kind: over the column, where it was asked for)
+      ...(menuAsk.kind ? {} : { overColumn: true }),
       at: pasteTarget(),
       x: menuAsk.clientX - box.left,
       y: menuAsk.clientY - box.top,
@@ -1368,14 +1393,15 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), whole ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }) : undefined, !whole ? undefined : (structures, at) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), given.has("files") ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed, pasted: true }) : undefined, !given.has("molecules") ? undefined : (structures, at, unpointed) =>
     setCoords({
       structures,
       at,
       source: "Pasted text",
       named: "Pasted structures",
       asText: () => {
-        void readClipboard(["text"]).then((t) => t?.text && store.getState().addCaption(t.text.trim(), at.x, at.y));
+        // (as words pasted go: with the pointer off the drawing, over nothing there)
+        void readClipboard(["text"]).then((t) => t?.text && (unpointed ? putWords(store, { text: t.text.trim() }, at, true) : store.getState().addCaption(t.text.trim(), at.x, at.y)));
       },
     }),
     layingBegun,
@@ -1383,8 +1409,9 @@ function WorkspaceContent({
     works,
     tabId,
     viewBox,
-    whole ? (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })) : undefined,
-    !whole,
+    // (a list read as a file of one is)
+    given.has("files") ? (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })) : undefined,
+    given,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {
@@ -1512,6 +1539,8 @@ function WorkspaceContent({
         // (words selected in a PDF, where nothing else is: their words)
         if (what === "copy" && !selected && selects(st.pdfSel)) void copyWords();
         else if (what === "copy") void clip.copy();
+        // (on a page looked at nothing is cut or pasted)
+        else if (lookedAt(store)) return;
         else if (what === "cut") void clip.cut();
         else {
           askedNext();
@@ -1546,7 +1575,7 @@ function WorkspaceContent({
         st.setPdfFind(null);
       } else if (isDeselectKey(e) && st.textFind && !menu) {
         // (and the search of the text shown, the same way)
-        closeTextFind(store);
+        part("column")?.closeTextFind(store);
       } else if (isDeselectKey(e) && st.columnFilled && !menu) {
         // (then Esc takes the column filling the workspace back beside the canvas)
         st.setColumnFilled(false);
@@ -1583,6 +1612,17 @@ function WorkspaceContent({
   }, [writingBegun]);
   // and what a double-click on empty space can put down there (QuickAdd)
   const quickAdd = useEditor((s) => s.quickAdd);
+  // (what is typed there is laid out)
+  useAhead("cleaning", !!quickAdd && edited);
+  // (Copy and Export are likely next: a copy goes on the clipboard within a moment of its press, or a browser refuses it)
+  // (heard of the store itself: the page is not drawn anew for it, under a drag that has just selected what it moves)
+  useAhead("exporting", !!menu && edited);
+  useEffect(() => {
+    if (!edited || part("exporting")) return;
+    const look = (st: EditorState) => void (anySelected(st) && ahead("exporting"));
+    look(store.getState());
+    return store.subscribe(look);
+  }, [edited, store]);
   // the pen's card, while writing with a mouse or a trackpad (docs/PRESENTING.md, *Handwriting*)
   const inkMode = useEditor((s) => s.inkMode);
   const endInk = useCallback(() => store.getState().setInkMode(null), [store]);
@@ -1625,6 +1665,8 @@ function WorkspaceContent({
       if (undoEndsMaking(n, landing3d.current ?? landingChains.current)) return true;
       // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
       if (dropPaste(n)) return true;
+      // (nor for what waits for a part of the page still to come, asked since anything was done: parts/asked)
+      if (undoOfWaiting(store, n)) return true;
       if (s.holdUndo(n)) return true;
       // (nor does a Clean-up asked for since come after all)
       cleaningUndone(n);
@@ -1679,6 +1721,7 @@ function WorkspaceContent({
   const style3d = useEasedStyle3D(target3d, atoms3d > LARGE_ATOMS, atoms3d > 0);
   const styleNames3d = useStyleNames3D();
   const menuMolecule = menu?.kind === "molecule3d" ? molecules3d.find((m) => m.id === menu.id) : undefined;
+  const menuLists = menuMolecule ? listsAt(menuMolecule, store.getState().frames3d[menuMolecule.id] ?? 0) : [];
   const byShareCannot = menuMolecule && byShareWhy(menuMolecule, !!store.getState().overlay3d[menuMolecule.id]);
   // a molecule's output shown in the column of texts, held in the
   // workspace: held this session or in its workspace, read again where it
@@ -1954,9 +1997,10 @@ function WorkspaceContent({
         ...((!menuMolecule.biopolymer || menuChains) && canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
-        ...(resultsOn(menuMolecule.calc?.results, "list").length
+        // (its calculation's lists, and the conformer in sight's own vibrations: utils/motions)
+        ...(menuLists.length
           ? {
-              lists: resultsOn(menuMolecule.calc?.results, "list").map((l, _, all) => ({
+              lists: menuLists.map((l, _, all) => ({
                 name: titled(l, all),
                 open: () => store.getState().openList3d(menuMolecule.id, resultKey(l)),
               })),
@@ -1998,9 +2042,11 @@ function WorkspaceContent({
     });
   }, [menu, store]);
   // the selection as a box would take it, where it holds whole structures or molecules in 3D - round its labels as they are drawn, as Workflow2D shows it
-  const selectionAsSet = () => {
-    const st = store.getState();
-    return selectionFrame(st.model, st.sel.atoms, st.molecules3d, st.sel3d, style3dOf(store.getState()), st.turns3d, st.frames3d, labelReachOf(store));
+  const selectionAsSet = () => frameOfSelection(store);
+  /** How the view sees the page now: its zoom, and from how high. */
+  const seenFrom = () => {
+    const cam = camRef.current;
+    return { zoom: (cam as { zoom?: number } | null)?.zoom ?? 1, eye: cam ? eyeOf(cam)?.z : undefined };
   };
   // a box's tab or a step's card right-clicked (Workflow2D): its menu, there
   const workflowMenu = useEditor((s) => s.workflowMenu);
@@ -2327,10 +2373,19 @@ function WorkspaceContent({
   const [startZoom] = useState(() => startingZoom(style));
   // Drops on the drawing: files, and objects and pictures out of Office (lib/drop)
   const dropRef = useRef<HTMLDivElement>(null);
-  useDropZone(dropRef, dropZone, whole);
+  useDropZone(dropRef, dropZone, takesDrops);
   // (no text of the page's selected on it or over it: Meno's own selection is what selects here)
   useKeepUnselected(dropRef);
   // Render: a picture or a film of molecules in 3D, asked in a card over the canvas (docs/RENDER.md)
+  const renders = usePart("renders");
+  const workflow = usePart("workflow");
+  // (one that came onto the page by nothing that waits for what draws it)
+  useAhead("workflow", useEditor((s) => s.sets.length > 0 || s.steps.length > 0));
+  // (slides and print frames, the talk given from them, and what is written for paper: likewise)
+  const presenting = usePart("presenting");
+  useAhead("presenting", useEditor((s) => s.slides.length > 0));
+  // (the texts' sheets, and what the column shows of them: there wherever a page holds one)
+  const column = usePart("column");
   const [rendering, setRendering] = useState<{ ids: number[]; motions: Motion[]; surfaces: boolean } | null>(null);
   const askRender = (ids: number[]) => {
     const st = store.getState();
@@ -2340,7 +2395,7 @@ function WorkspaceContent({
     const shownRow = (id: number) => {
       const open = st.lists3d[id];
       const m = st.molecules3d.find((x) => x.id === id);
-      const list = open ? resultsOn(m?.calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
+      const list = open && m ? listsAt(m, st.frames3d[id] ?? 0).find((r) => resultKey(r) === open.list) : undefined;
       return list && open?.row != null ? list.rows[open.row] : undefined;
     };
     const motions: Motion[] = ["turn", ...(ms.some((m) => (m.frames?.length ?? 0) > 0) ? (["frames"] as const) : []), ...(ms.some((m) => shownRow(m.id)?.move) ? (["vibration"] as const) : [])];
@@ -2348,6 +2403,8 @@ function WorkspaceContent({
   };
   // Export: the kind and its options asked in a card over the canvas, then the file's name
   const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside; overWords?: boolean; cut?: string[] } | null>(null);
+  // (there as the card is, which opens with it)
+  const exportingHere = exporting && part("exporting");
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
   const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, listed, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
@@ -2374,7 +2431,9 @@ function WorkspaceContent({
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column ? { cut: cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) });
+    const card: typeof exporting = { writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column && presenting ? { cut: presenting.cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) };
+    // (of what was selected as it was asked, where the card itself is still to come)
+    doWith("exporting", store, () => setExporting(card));
   };
   // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
   const exportAsk = useEditor((s) => s.exportAsk);
@@ -2393,10 +2452,11 @@ function WorkspaceContent({
     const st = store.getState();
     const slide = st.slides.find((x) => x.id === id);
     // (a column: itself, at its own width, whatever is selected with it)
-    if (slide && isColumn(slide.paper)) return slideExport(st, slide, styleOf(st.docStyle));
+    const itself = () => (slide && presenting ? presenting.slideExport(st, slide, styleOf(st.docStyle)) : null);
+    if (slide && isColumn(slide.paper)) return itself();
     const taken = clip.part();
     if (taken && draws(taken.part)) return taken;
-    return slide ? slideExport(st, slide, styleOf(st.docStyle)) : null;
+    return itself();
   };
 
   // What the workspace does as a whole - opening, saving as, fitting, R and
@@ -2416,18 +2476,19 @@ function WorkspaceContent({
     ...(ownTab
       ? [
           // (a text of its own, in the column of texts - Open… and Save As… are the save icon's, at the top right: layouts/SaveButton)
-          ...(officeId == null ? [{ name: "New text", keys: "", run: () => store.getState().newText(at) }] : []),
+          ...(officeId == null ? [{ name: "New text file", part: "texts" as const, keys: "", run: () => store.getState().newText(at) }] : []),
         ]
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)
-    ...(slideCount ? [{ name: "Present", keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", keys: "", run: () => store.getState().showStepList(true) }] : []),
-    { name: "Fit to content", keys: shortcutLabel("1"), run: requestFit, divider: true },
+    ...(slideCount ? [{ name: "Present", part: "slides" as const, keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", part: "slides" as const, keys: "", run: () => store.getState().showStepList(true) }] : []),
+    { name: "Fit to content", part: "drawing", changes: false, keys: shortcutLabel("1"), run: requestFit, divider: true },
     ...(texts.length || lostTexts || reading
       ? [
           textsOpen
-            ? { name: "Hide texts", keys: "", run: () => store.getState().closeTexts() }
+            ? { name: "Hide texts", part: "texts" as const, keys: "", run: () => store.getState().closeTexts() }
             : {
                 name: "Show texts",
+                part: "texts" as const,
                 keys: "",
                 run: () => {
                   // (the PDF it showed, rising into it again; or the text)
@@ -2439,13 +2500,13 @@ function WorkspaceContent({
               },
         ]
       : []),
-    ...(pdfsHeld ? [{ name: "Find in PDF…", keys: shortcutLabel("F"), run: openFind }] : []),
-    { name: "Styles…", keys: "", run: () => !styleOpen && toggleStyle(), divider: true },
+    ...(pdfsHeld ? [{ name: "Find in PDF…", part: "pdfs" as const, keys: shortcutLabel("F"), run: openFind }] : []),
+    { name: "Styles…", part: "drawing", keys: "", run: () => doWith("looks", store, openStyle), divider: true },
     // a workflow's steps on the page: every one that has not run or has changed, run - or all stopped
     ...(steps.length
       ? [
-          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
-          ...(steps.some((x) => canStop(store.getState(), x.id)) ? [{ name: "Stop all", keys: "", run: () => store.getState().stopAll() }] : []),
+          { name: "Run all", part: "calculations" as const, keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
+          ...(steps.some((x) => canStop(store.getState(), x.id)) ? [{ name: "Stop all", part: "calculations" as const, keys: "", run: () => store.getState().stopAll(), note: stopAllNote(steps, store.getState().jobsSeen) }] : []),
         ]
       : []),
   ];
@@ -2532,7 +2593,7 @@ function WorkspaceContent({
       {/* an empty page: one quiet line in the middle of what is seen - not while anything is on its way to it, a card
           says what could not be read, Quick Add or a menu is open, something is dragged over, a talk is given, or something is in hand
           (docs/WORKSPACE.md, *An empty page*) */}
-      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} drops={whole} />
+      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} drops={takesDrops} />
       {/* a file dropped being read: a quiet mark where it was dropped - come after a moment, so that a quick one shows
           none - until what it brings is placed, or the card saying why not takes its place */}
       <AnimatePresence>
@@ -2688,7 +2749,7 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       {/* (a style changed in Settings while it was open, offered to it: a tab's own workspace alone) */}
-      {ownTab && <SettingsStyleAsk active={active} />}
+      {takesFiles && <SettingsStyleAsk active={active} />}
       <AnimatePresence>
         {protonating && (
           <ProtonationCard
@@ -2747,27 +2808,27 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {rendering && renderer() && (
-          <RenderCard
+        {renders && rendering && renderer() && (
+          <renders.Card
             key="render"
             plugin={renderer()!}
             motions={rendering.motions}
             surfaces={rendering.surfaces}
             molecules={rendering.ids.length}
-            names={moleculeNames(store.getState().molecules3d.filter((m) => rendering.ids.includes(m.id)))}
+            names={renders.moleculeNames(store.getState().molecules3d.filter((m) => rendering.ids.includes(m.id)))}
             onCancel={() => setRendering(null)}
             onRender={(ask, options) => {
               const ids = rendering.ids;
               setRendering(null);
               setChemError(null);
-              startRender(store, ids, ask, options).catch((e: unknown) => sayAboutMolecule(`Render failed: ${e instanceof Error ? e.message : String(e)}`, ids));
+              renders.startRender(store, ids, ask, options).catch((e: unknown) => sayAboutMolecule(`Render failed: ${e instanceof Error ? e.message : String(e)}`, ids));
             }}
           />
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {exporting && (
-          <ExportCard
+        {exporting && exportingHere && (
+          <exportingHere.ExportCard
             key="export"
             writers={exporting.writers}
             from={exporting.from}
@@ -2801,17 +2862,18 @@ function WorkspaceContent({
               // (an RXN file: the structures apart from the arrow; a column of the page as a picture: what its edge cuts)
               ...(id === "rxn" ? apartFromArrowSaid(exporting.part.part, () => seenDrawing(exportedDrawn(store.getState(), exporting.part.part))) : []),
               ...(id === "svg" || id === "png" || id === "pdf" ? (exporting.cut ?? []) : []),
-              ...(id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
+              ...(id === "pdb" ? exportingHere.pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
             ]}
             measure={(id) => {
               const state = store.getState();
               const style = styleOf(state.docStyle);
               // (a column: its own size, and the typefaces its words are set in)
-              if (exporting.part.part.column) return columnMeasured(exporting.part.part.column, pictureDrawn(exporting.part.part, state, style));
+              if (exporting.part.part.column && presenting) return presenting.columnMeasured(exporting.part.part.column, exportingHere.pictureDrawn(exporting.part.part, state, style));
               // (a PDF as far as the pages of PDFs among it reach, which no other picture holds)
-              return id === "pdf" ? partDrawn(exporting.part.part, state, style, learnPrinting) : pictureDrawn(exporting.part.part, state, style);
+              const itsPdf = (door: Doors["presenting"] | null) => (door ? door.partDrawn : exportingHere.pictureDrawn)(exporting.part.part, state, style, learnPrinting);
+              return id !== "pdf" ? exportingHere.pictureDrawn(exporting.part.part, state, style) : presenting ? itsPdf(presenting) : doorFor("presenting", store).then(itsPdf);
             }}
-            ownWidth={exporting.part.part.column && columnSaid(exporting.part.part.column)}
+            ownWidth={exporting.part.part.column && presenting?.columnSaid(exporting.part.part.column)}
             onCancel={() => setExporting(null)}
             onExport={(writer, options, molecules) => {
               setExporting(null);
@@ -2851,18 +2913,20 @@ function WorkspaceContent({
               // (its port that takes where Quick Add was opened - where the wire was let go; brought from an exit's port, close
               //  by that step's card instead, and wired in the same edit: model `addStepFrom`)
               // (its card opened where it still needs a value of its options: store `putDownStep`)
-              const id = st.putDownStep(kind, by, at.x, at.y + PORT_DOWN, wire);
-              // (and brought into view, with the sets it will give, where they are not: put down near the window's edge, or moved lower)
-              const now = store.getState();
-              const box = partsBounds({ sets: now.sets.filter((b) => b.made?.step === id), steps: now.steps.filter((s) => s.id === id), wires: [] });
-              if (box) now.requestShow(box);
+              onceThere("workflow", store, () => {
+                const id = st.putDownStep(kind, by, at.x, at.y + PORT_DOWN, wire);
+                // (and brought into view, with the sets it will give, where they are not: put down near the window's edge, or moved lower)
+                const now = store.getState();
+                const box = partsBounds({ sets: now.sets.filter((b) => b.made?.step === id), steps: now.steps.filter((s) => s.id === id), wires: [] });
+                if (box) now.requestShow(box);
+              }, `step ${kind} ${by} ${at.x} ${at.y}`);
             }}
             procedures={quickAdd.wire ? [] : proceduresSaved(procedures).map((p) => ({ id: p.id, name: p.name, needs: procedureNeeds(p.parts) }))}
             onProcedure={(id) => {
               const st = store.getState();
               const { at } = quickAdd;
               st.setQuickAdd(null);
-              putAndShown(store, () => st.putDownProcedure(id, at.x, at.y));
+              onceThere("workflow", store, () => void putAndShown(store, () => st.putDownProcedure(id, at.x, at.y)), `procedure ${id} ${at.x} ${at.y}`);
             }}
             onClose={closeQuickAdd}
             anchor={menuAnchor}
@@ -2940,9 +3004,9 @@ function WorkspaceContent({
               setCoords({ structures, at, source: "Pasted text", named: "Pasted structures" });
             }}
             onOutput={(text) => {
-              const { at } = quickAdd;
+              const { at, typed } = quickAdd;
               store.getState().setQuickAdd(null);
-              void putOutput(text, "Pasted text", at);
+              void putOutput(text, "Pasted text", at, !!typed);
             }}
             onChoose={(what) => {
               const { at } = quickAdd;
@@ -3060,7 +3124,7 @@ function WorkspaceContent({
           lineUp={menuLineUp}
           onFrontBack={menuFrontBack}
           onArrowStyle={() => {
-            if (menu.kind === "arrow" && menu.id != null) openArrowStyle(menu.id);
+            if (menu.kind === "arrow" && menu.id != null) doWith("looks", store, () => openArrowStyle(menu.id!));
           }}
           onSaveAbbreviation={() => {
             const { model: m, sel } = store.getState();
@@ -3090,7 +3154,8 @@ function WorkspaceContent({
             return {
               // (its jobs under way or being asked for, Meno's own working in turns, a Repeat going round: Stop)
               ...(canStop(st, s.id) ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(wholeFlow(st), s.id) }),
-              ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
+              ...(jobs && logHad(s) ? { onShowLog: () => void st.showStepLog(s.id) } : {}),
+              ...(jobs ? { onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)
                       .then((said) => said && sayOfWorkspace({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }, tabId, store))
@@ -3160,21 +3225,21 @@ function WorkspaceContent({
           onJoinConformers={menu.kind == null ? onJoinConformers : undefined}
           {...(menu.kind == null ? superposeRows : {})}
           joinKnownNot={joinNotNow}
-          onUseAsInput={whole && menu.selection === "here" && selectionAsSet() ? () => {
+          onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();
             if (!frame) return;
-            store.getState().addSet(frame);
-            store.getState().clearSel();
+            selectionMadeSet(store, frame, (_, still) => still.selected && store.getState().clearSel());
           } : undefined}
           onSelectionAsTable={(() => {
-            const frame = whole && menu.selection === "here" ? selectionAsSet() : null;
+            const frame = menu.selection === "here" ? selectionAsSet() : null;
             if (!frame || !tableOfFrame(store.getState(), frame)) return undefined;
             // (the set as Use as input makes it, one step to undo, and its own Open as a table)
-            return () => {
-              const st = store.getState();
-              st.readSetTable(st.addSet(frame));
-              st.clearSel();
-            };
+            return () =>
+              selectionMadeSet(store, frame, (set, still) => {
+                const st = store.getState();
+                st.readSetTable(set);
+                if (still.selected) st.clearSel();
+              });
           })()}
           onReadStructure={(() => {
             const st = store.getState();
@@ -3541,17 +3606,12 @@ function WorkspaceContent({
               : undefined
           }
           onSlideAround={
-            whole && menu.selection === "here"
-              ? () => {
-                  const st = store.getState();
-                  const cam = camRef.current;
-                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
-                  if (b) st.addSlide(slideAround(b));
-                }
+            menu.selection === "here"
+              ? () => putAroundSelection(store, "slide", slideAround, seenFrom)
               : undefined
           }
           onStep={
-            whole && menu.selection === "here" && stepTargets(store.getState(), viewBox()).length
+            menu.selection === "here" && presenting?.stepTargets(store.getState(), viewBox()).length
               ? (motion) => {
                   // (a step more each time it is chosen: the menu shut, and the step shown where it stands among the others)
                   const st = store.getState();
@@ -3561,7 +3621,7 @@ function WorkspaceContent({
               : undefined
           }
           onMorph={
-            whole && menu.selection === "here" && morphOffered(store.getState(), viewBox())
+            menu.selection === "here" && presenting?.morphOffered(store.getState(), viewBox())
               ? () => {
                   // (a single thing waits for the one it becomes: the list, shown, says what to press)
                   const st = store.getState();
@@ -3572,22 +3632,17 @@ function WorkspaceContent({
               : undefined
           }
           onPrintFrameAround={
-            whole && menu.selection === "here"
-              ? () => {
-                  const st = store.getState();
-                  const cam = camRef.current;
-                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
-                  // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
-                  if (b) st.addSlide(printFrameAround(b, pointOfStyle(st.docStyle)));
-                }
+            menu.selection === "here"
+              ? // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
+                () => putAroundSelection(store, "print frame", (room) => printFrameAround(room, pointOfStyle(store.getState().docStyle)), seenFrom)
               : undefined
           }
           onRender={(() => {
-            if (!whole || !renderer()) return undefined;
-            if (menu.kind === "molecule3d" && menu.selection !== "here" && menuMolecule) return () => askRender([menuMolecule.id]);
+            if (!renderer()) return undefined;
+            if (menu.kind === "molecule3d" && menu.selection !== "here" && menuMolecule) return () => doWith("renders", store, () => askRender([menuMolecule.id]));
             if (menu.selection !== "here") return undefined;
             const ids = [...store.getState().sel3d];
-            return ids.length ? () => askRender(ids) : undefined;
+            return ids.length ? () => doWith("renders", store, () => askRender(ids)) : undefined;
           })()}
           text={(() => {
             const t = menu.kind === "text" && menu.id != null ? store.getState().texts.find((x) => x.id === menu.id) : undefined;
@@ -3602,10 +3657,15 @@ function WorkspaceContent({
               ...(output ? { onStructures: () => void putOutput(t.text, t.name, pasteTarget()) } : found.length ? { onStructures: () => setCoords({ structures: found, at: pasteTarget(), source: t.name, named: t.name }) } : {}),
               ...(() => {
                 const table = tableOfText(t.name, t.text);
+                const at = pasteTarget();
                 // (beside the text, to its right, level with it - where it has a sheet on the page)
-                const room = sheetRoom(t);
-                const at = room ? { x: room.x1 + GAP + TABLE_SET.w / 2, y: (room.y0 + room.y1) / 2 } : pasteTarget();
-                return table ? { onTable: () => void store.getState().placeTable(table, at, t.name) } : {};
+                const put = () => {
+                  const now = store.getState().texts.find((x) => x.id === t.id);
+                  if (!table || !now) return;
+                  const room = sheetRoom(now);
+                  store.getState().placeTable(table, room ? { x: room.x1 + GAP + TABLE_SET.w / 2, y: (room.y0 + room.y1) / 2 } : at, now.name);
+                };
+                return table ? { onTable: () => onceThere("workflow", store, put, `table ${t.id}`) } : {};
               })(),
             };
           })()}
@@ -3900,10 +3960,10 @@ function WorkspaceContent({
           canvas={canvasCommands(menu.at)}
           // (Export writes what is drawn: a selection of PDFs and texts' sheets alone has nothing for it)
           // (on a slide that draws nothing itself, what lies on it - and offered where something does: presenting/printPage `slideExport`)
-          onExport={whole && menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
+          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
             const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
             const st = store.getState();
-            if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor) });
+            if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor, taken.part.column) });
           } : undefined}
           // (an electron-pushing arrow, or a fishhook, from the atom or the bond right-clicked - utils/menuTarget#pushFromMenu)
           onPush={(() => {
@@ -4197,7 +4257,8 @@ function WorkspaceContent({
         // Render on demand: interactions, store changes and the animation
         // layers request frames (see PanZoom2D and the preview components)
         // instead of redrawing continuously while nothing changes.
-        frameloop={active ? "demand" : "never"}
+        // (one behind draws nothing - but where it is seen beside the one in front, what changes on it: utils/pageRenderer `STILL_KEPT`)
+        frameloop={active || seenBeside ? "demand" : "never"}
         // (following its box as the panel beside it slides)
         resize={PAGE_RESIZE}
         dpr={canvasRatio}
@@ -4208,7 +4269,7 @@ function WorkspaceContent({
         gl={gl}
         onCreated={onCreated}
       >
-        <color attach="background" args={["#ffffff"]} />
+        {noPaper ? <NoPaper /> : <color attach="background" args={["#ffffff"]} />}
         {/* Before every part with a step of its own in a frame: one that fails there fails alone */}
         <FramesAlone />
         {/* What WebGL draws on the page takes the pointer before anything else on the canvas, as the page's HTML did (pageGl/PageHits) */}
@@ -4218,16 +4279,17 @@ function WorkspaceContent({
         <PagePlaced>
         <FitToContent2D trigger={fitNonce} />
         {/* Conversations' frames, drawn as sets' are (docs/CONVERSATIONS.md) */}
-        <ConversationFrames />
+        {conversations && <conversations.Frames />}
         {/* The drawing, laid out once for every layer below to draw from */}
+        <PageSeenContext.Provider value={pageShown.seen}>
         <DrawnLayoutProvider>
           {/* PDFs, under the drawing - an icon's name in its type - and one read in the column over the canvas's right side (docs/PDF.md) */}
           <PdfPictures>
             <Pdfs2D />
-            <PdfColumn />
+            {column && <column.Drawn />}
           </PdfPictures>
           {/* Texts' sheets, over the PDFs (docs/PDF.md, *A text*) */}
-          <TextSheets2D />
+          {column && <column.Sheets />}
           {/* Pictures, over the PDFs and under the drawing (docs/PDF.md, *A picture*) */}
           <Pictures2D />
           {/* Shapes, over the pictures and under the drawing (docs/PRESENTING.md, *Shapes*) */}
@@ -4242,7 +4304,7 @@ function WorkspaceContent({
           {/* Rings filled and parts highlighted with a colour, behind the drawing */}
           <Fills2D />
           {/* where renders under way will put what they make (docs/RENDER.md) */}
-          <Renders2D />
+          {renders && <renders.Frames />}
           {/* Bonds */}
           <Bonds2D />
           <Atoms2D />
@@ -4274,7 +4336,7 @@ function WorkspaceContent({
           <Suspense fallback={<Coming />}>
             <Labels2D />
           </Suspense>
-          {wholeDrawn && <WholeFrame active={active} drawn={wholeDrawn} />}
+          {pageShown.drawn && <WholeFrame active={active} drawn={pageShown.drawn} />}
           {/* the shaders a drawing is drawn with, made ready as the page starts: the first one drawn never waits a frame on them */}
           <WarmShaders2D />
           {/* the marks on it: valence problems, R/S and E/Z, what is drawn only by luck */}
@@ -4284,13 +4346,13 @@ function WorkspaceContent({
           {/* charges, each taken hold of on its own ink and moved by hand */}
           <ChargeHolds2D />
           {/* a question a conversation has put to the person: its card by the structure, lit, till they pick an atom of it */}
-          <AskCard2D />
+          {conversations && <conversations.Ask />}
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
           {/* what a conversation changed in place, lit till its changes are kept or discarded */}
-          <ConversationLit2D />
+          {conversations && <conversations.Lit />}
           {/* what a conversation deleted, drawn faint where it stood till its changes are kept or discarded */}
-          <ConversationGone2D />
+          {conversations && <conversations.Gone />}
           {/* stereo drawn without a configuration, while Meno asks about it */}
           <OpenStereo2D atoms={chemAbout.length > 0 && noticePointed ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
           {/* Label editor */}
@@ -4317,10 +4379,12 @@ function WorkspaceContent({
           </Suspense>
           {/* All of these on their way to where an undo or an edit put them, with the structures */}
           <ThingWays2D />
-          {/* A workflow on the page: its sets, steps and wires (within the drawing's layout: an input set is made round its labels) */}
-          <Workflow2D />
+          {/* A workflow on the page: its sets, steps and wires */}
+          {workflow && <workflow.Drawn />}
+          {/* The port that makes the selection an input of one, with none on the page too (within the drawing's layout: the set is made round its labels) */}
+          <SelectionPort2D />
           {/* Slides: frames round what a talk shows, over everything on the page (docs/PRESENTING.md) */}
-          <Slides2D />
+          {presenting && <presenting.Drawn />}
           {/* Guides, as something is moved or made larger (docs/PRESENTING.md, *Guides*) */}
           <Guides2D />
           {/* Stacks of drawings: each one's chip, under the record it shows, and one going over to the next (utils/stacks) */}
@@ -4332,15 +4396,16 @@ function WorkspaceContent({
           <NearlyNotes2D />
           {/* A talk's page, drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded, one structure
               becoming another drawn as the page's are (docs/PRESENTING.md, *Steps*) */}
-          <TalkPage />
+          {presenting && <presenting.TalkPage />}
         </DrawnLayoutProvider>
+        </PageSeenContext.Provider>
         {/* the page's scale, for chips drawn on it in HTML */}
         <PageScale />
         {/* Molecules in 3D standing on the page (before PanZoom2D: a press on one is theirs) */}
         <Molecules3D style={style3d} />
         <PanZoom2D />
         {/* a talk given from the slides: the view, the molecules turned in it, the keys (docs/PRESENTING.md) */}
-        <Presenter />
+        {presenting && <presenting.Presenter />}
         {/* (the page in step with the column over the canvas's right side, and with a panel beside it) */}
         <FollowCover />
         <FollowStyle />
@@ -4351,7 +4416,7 @@ function WorkspaceContent({
       {/* the page's HTML, cut off where the column begins (coverLayer) */}
       <div ref={setHtmlLayer} data-presenting={talking || undefined} className={`absolute inset-0 pointer-events-none ${PAGE_HTML_LAYER}`} style={pageHtmlLayerStyle(cover)} />
       {/* what a talk is given on: over everything while it is (docs/PRESENTING.md) */}
-      <PresentLayer />
+      {presenting && <presenting.Layer />}
       </Remake3D.Provider>
     </div>
   );
@@ -4364,7 +4429,7 @@ function WorkspaceContent({
  * with it, are as they were (ui/layouts/ErrorBoundary), and can be saved
  * meanwhile (TabFiles): a save that fails says so under the card.
  */
-function CanvasBoundary({ files, children }: { files: Pick<FileActions, "error" | "dismissError">; children: (reloaded: boolean) => ReactNode }) {
+function CanvasBoundary({ files, onStopped, children }: { files: Pick<FileActions, "error" | "dismissError">; onStopped?: (error: unknown) => void; children: (reloaded: boolean) => ReactNode }) {
   const store = useEditorStore();
   // (made again with its tab, or with the window, likewise: the store is as
   // whatever failed left it)
@@ -4374,6 +4439,7 @@ function CanvasBoundary({ files, children }: { files: Pick<FileActions, "error" 
   return (
     <ErrorBoundary
       part="canvas"
+      onStopped={onStopped}
       onReload={() => store.getState().letGo()}
       fallback={({ error, reload }) => (
         // (in the canvas's place, as wide, and as white)
@@ -4436,21 +4502,25 @@ function TabFiles({
   // Save and export. Ctrl/Cmd+S belongs to the tab in front, like undo.
   const files = useFileActions(nameTab, tabId);
   const { save, saveAs } = files;
+  const given = usePartsGiven();
+  const edited = usePageUse() === "edited";
+  const saves = ownTab && given.has("files");
+  const conversations = usePart("conversations");
+  const joins = ownTab && given.has("conversations") ? conversations : null;
   // (a tab's own canvas can be saved as its tab is closed)
-  useEffect(() => (ownTab ? setSaver(tabId, save) : undefined), [ownTab, tabId, save]);
+  useEffect(() => (saves ? setSaver(tabId, save) : undefined), [saves, tabId, save]);
   // (and saved under a name asked for, from the save icon's menu at the top right)
-  useEffect(() => (ownTab ? setSaverAs(tabId, saveAs) : undefined), [ownTab, tabId, saveAs]);
+  useEffect(() => (saves ? setSaverAs(tabId, saveAs) : undefined), [saves, tabId, saveAs]);
   const store = useEditorStore();
   // (its conversations may be joined to a session outside Meno while it is shown in its tab; each pair ended, each code taken away, as it goes)
   useEffect(() => {
     const doc = documentOf(store);
-    return ownTab && doc ? registerOutside(tabId, store, doc) : undefined;
-  }, [ownTab, tabId, store]);
+    return joins && doc ? joins.registerOutside(tabId, store, doc) : undefined;
+  }, [joins, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
-  useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);
-  const whole = useWholePage();
-  // (in a page that is not Meno's the save key is that page's)
-  useSaveKey(active && whole, files);
+  useEffect(() => (saves ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [saves, tabId, store]);
+  // (where the page saves no files, or is looked at, the save key is not its own)
+  useSaveKey(active && edited && given.has("files"), files);
   return <>{children(files)}</>;
 }
 
@@ -4497,7 +4567,12 @@ export default function Workspace({
   document,
   nameTab,
   parts = "all",
+  use = "edited",
+  ground = "white",
   wholeDrawn,
+  canvasStopped,
+  seenBeside,
+  inPlace,
 }: {
   tabId: string;
   initialPayload?: string;
@@ -4514,12 +4589,23 @@ export default function Workspace({
   document?: DocumentStore<WorkspaceDocument>;
   /** Names the canvas's tab after the file it is saved as. */
   nameTab?: (label: string) => void;
-  /** What of the app's page it has: all of it, or the drawing alone, as in a page that is not Meno's (./pageParts). */
+  /** The parts of the app's page it has, by name: every one, or the one or those named, as in a page that is not Meno's (./pageParts). A list always the same one. */
   parts?: PageParts;
+  /** Whether it is edited, as Meno's own always is, or looked at: what it was given left as it is (./pageParts). */
+  use?: PageUse;
   /** Told once each time it comes in front (`active`), after the first frame drawn whole, its letters too: what stood in its place may go. Always the same function. */
   wholeDrawn?: () => void;
+  /** Told as its canvas fails, and why: there is no WebGL, say. */
+  canvasStopped?: (error: unknown) => void;
+  /** Whether it is seen while it is not in front, beside the one that is: a site's page shows several (web/workspace/editor). */
+  seenBeside?: boolean;
+  /** Whether a workspace's file opened on it takes the place of all there is, one step to undo: a page with no tabs (web/workspace/editor). */
+  inPlace?: boolean;
+  /** What the page lies on: its paper, or nothing (pageParts `PageGround`). */
+  ground?: PageGround;
 }) {
-  const ownTab = document != null && parts === "all";
+  const ownTab = document != null;
+  const given = useMemo(() => partsHere(parts), [parts]);
   // The document's drawing style - or one reaction arrow's own - opens in a
   // panel beside the canvas rather than over it, so the drawing stays in
   // view while it changes. One panel at a time.
@@ -4527,13 +4613,20 @@ export default function Workspace({
     "style" | { arrow: number } | { abbreviation: { ids: number[]; smiles: string; notKept?: string } } | { template: { of: TemplateOf; more: boolean } } | null
   >(null);
   const styleOpen = panel === "style";
+  // (the styles' panel, there before it is opened: parts/looks)
+  const looks = usePart("looks");
+  // (the column; come only once the page was there, it slides in on what it opens on, as it does in the app)
+  const column = usePart("column");
+  const [columnThere] = useState(!!column);
   // (a talk begun shuts the panel: the talk has the whole of the window, not what is left beside it)
   const talking = usePresentingWindow((s) => s.on);
   useEffect(() => {
     if (talking) setPanel(null);
   }, [talking]);
   return (
-    <PagePartsGiven.Provider value={parts}>
+    <PagePartsGiven.Provider value={given}>
+    <PageGroundGiven.Provider value={ground}>
+    <PageUseGiven.Provider value={use}>
     <EditorProvider tabId={tabId} document={document}>
       <div className="w-full h-full flex">
         {/* the canvas, and over its right side the column of texts and PDFs (docs/PDF.md, *One canvas*) */}
@@ -4541,7 +4634,7 @@ export default function Workspace({
         {/* (each its own part: should one fail, the other goes on - docs/ARCHITECTURE.md, *When a part fails*) */}
         <TabFiles tabId={tabId} ownTab={ownTab} active={active} nameTab={officeId == null ? nameTab : undefined}>
           {(files) => (
-            <CanvasBoundary files={files}>
+            <CanvasBoundary files={files} onStopped={canvasStopped}>
               {(reloaded) => (
                 <WorkspaceContent
                   active={active}
@@ -4554,19 +4647,21 @@ export default function Workspace({
                   ownTab={ownTab}
                   files={files}
                   styleOpen={styleOpen}
-                  toggleStyle={() => setPanel((p) => (p === "style" ? null : "style"))}
+                  openStyle={() => setPanel("style")}
                   openArrowStyle={(id) => setPanel({ arrow: id })}
                   openSaveAbbreviation={(ids, smiles, notKept) => setPanel({ abbreviation: { ids, smiles, notKept } })}
                   openSaveTemplate={(of, more) => setPanel({ template: { of, more } })}
                   fadeIn={reloaded}
                   wholeDrawn={wholeDrawn}
+                  seenBeside={seenBeside}
+                  inPlace={inPlace}
                 />
               )}
             </CanvasBoundary>
           )}
         </TabFiles>
         {/* The texts the workspace holds, in their column */}
-        {parts === "all" && <ColumnBoundary>{(reloaded) => <TextColumn slideIn={reloaded} />}</ColumnBoundary>}
+        {given.has("texts") && column && <ColumnBoundary>{(reloaded) => <column.Side slideIn={reloaded || !columnThere} />}</ColumnBoundary>}
         {/* (what is seen of the page, its right edge told to what keeps to its corner - the notices: ../../pageCorner) */}
         <PageEdge tabId={tabId} active={active && document != null} />
         </div>
@@ -4584,9 +4679,9 @@ export default function Workspace({
               className="shrink-0 h-full overflow-hidden"
             >
               {panel === "style" ? (
-                <DocumentStylePanel onClose={() => setPanel(null)} />
+                looks && <looks.Document onClose={() => setPanel(null)} />
               ) : "arrow" in panel ? (
-                <ArrowStylePanel arrowId={panel.arrow} onClose={() => setPanel(null)} />
+                looks && <looks.Arrow arrowId={panel.arrow} onClose={() => setPanel(null)} />
               ) : "template" in panel ? (
                 <SaveTemplatePanel key={panel.template.of.atoms.join(",")} of={panel.template.of} more={panel.template.more} onClose={() => setPanel(null)} />
               ) : (
@@ -4604,6 +4699,8 @@ export default function Workspace({
         </AnimatePresence>
       </div>
     </EditorProvider>
+    </PageUseGiven.Provider>
+    </PageGroundGiven.Provider>
     </PagePartsGiven.Provider>
   );
 }

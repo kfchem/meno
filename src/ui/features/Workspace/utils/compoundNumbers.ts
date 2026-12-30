@@ -9,7 +9,7 @@ import { familyNumbers, numberParts, numberRestyled } from "../../../../lib/chem
 import { cycleStretches, type Cycle } from "../../../../lib/chem/cycle";
 import { headLines } from "../../../../lib/chem/arrowBranches";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { structureInputOf } from "../chem/identityOf";
 import { identitiesAsked, identityKept } from "../chem/identityOff";
 import { identity } from "../../../../lib/chem/identity";

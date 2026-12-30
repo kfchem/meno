@@ -1,5 +1,7 @@
 import type { TabKind } from "../../lib/core";
 import { cataloguedKinds, kindOf, kinds, MARK_REACH, MENO_KINDS, textKinds, type Kind } from "../../lib/io/kinds";
+import { doorFor } from "../features/Workspace/parts/asked";
+import { part, type Doors } from "../features/Workspace/parts/registry";
 import { opensAsText } from "../features/Workspace/utils/io";
 import { keptNamedIn, workspaceProblem } from "../features/Workspace/utils/workspace";
 import { holdOutputsOf } from "../../lib/calc/asks";
@@ -9,14 +11,15 @@ import { heldJobByPage, holdJobFilesOf, type OpenedFrom } from "../features/Work
 import { isMenoFile, JOB_FILE_MEDIA, menoKindOf, NotMenoFile, readMenoFile, readStyleFile } from "../../lib/doc/menoFile";
 import { readStyleFileText, type StyleFile } from "../../lib/chem/styleFile";
 import { useNotices } from "../notices";
-import { listOnline, onlineEntry, useOnline } from "../../lib/plugins/online";
+import { onlineEntry, useOnline } from "../../lib/plugins/listed";
 import type { CatalogueEntry } from "../../lib/plugins/catalogue";
 import { anyPluginById, type Plugin } from "../../lib/calc/catalog";
 import { addPlugin } from "../../lib/calc/workers";
 import { addOnline } from "../../lib/calc/addOnline";
 import type { OpenedText } from "./texts";
-import { isMarkdown } from "../../lib/text/markdown";
-import { colouringFor, SHELL_NAMES } from "../../lib/text/colouring";
+import { textOf } from "../../lib/io/text";
+import { isMarkdown } from "../../lib/text/isMarkdown";
+import { isColoured, SHELL_NAMES } from "../../lib/text/colouredAs";
 
 /** What a file opens as: a tab of `kind`, named for the file, holding `data`. */
 export type Opened = { kind: TabKind; label: string; data: Record<string, unknown> };
@@ -29,12 +32,12 @@ const EXT_TEXT = new Set([
 /**
  * Whether a file opened as a text is shown as what it is, so that nothing is
  * said of it: a plain text (a note, a table, code) and any text Meno colours
- * - by its name, or its first line (lib/text/colouring). A calculation's log
+ * - by its name, or its first line (lib/text/colouredAs). A calculation's log
  * or output never is: a plugin may read it.
  */
 function shownAsItIs(name: string, head: string): boolean {
   if (/\.(log|out)$/i.test(name)) return false;
-  return EXT_TEXT.has(name.split(".").pop()?.toLowerCase() ?? "") || colouringFor(name, head) !== null;
+  return EXT_TEXT.has(name.split(".").pop()?.toLowerCase() ?? "") || isColoured(name, head);
 }
 
 /**
@@ -45,60 +48,69 @@ function shownAsItIs(name: string, head: string): boolean {
  * in its place, what each now told is and which plugin reads it, with Add:
  * the plugin added - got first, where it is on offer online - and the file
  * read again as what it is (`again`). One shown as what it is
- * (`shownAsItIs`, by its name and its start, `headOf`) is not said.
+ * (`shownAsItIs`, by its name and its start, `headOf`) is not said. What lists
+ * them is fetched by that press where it is still to come
+ * (Workspace/parts/plugins); where it cannot be had, the mark of the page
+ * whose store is `on` says so, and the notice has its button again.
  */
-export function sayNoneTold(names: readonly string[], again: (told: string[]) => void, tell: (name: string) => Promise<Kind | null>, headOf: (name: string) => string = () => ""): void {
+export function sayNoneTold(names: readonly string[], again: (told: string[]) => void, tell: (name: string) => Promise<Kind | null>, headOf: (name: string) => string = () => "", on: object | null = null): void {
   const said = names.filter((n) => !shownAsItIs(n, headOf(n)));
   if (!said.length || useOnline.getState().state === "listed") return;
   const notices = useNotices.getState();
   const id = "none-told";
   const title = "Opened as text";
-  notices.show({
-    id,
-    title,
-    text: `No plugin added reads ${said.join(", ")}.`,
-    stays: true,
-    action: {
-      label: "List the plugins online",
-      keeps: true,
-      run: () => {
-        notices.show({ id, title, text: "Listing the plugins online…", stays: true });
-        void listOnline(true).then(async () => {
-          const s = useOnline.getState();
-          if (s.state !== "listed") return notices.show({ id, title, text: s.problem ?? `No plugin added reads ${said.join(", ")}.` });
-          const offers = (await Promise.all(said.map(async (name) => ({ name, kind: await tell(name) })))).flatMap(({ name, kind }) => {
-            const by = kind ? whoWouldRead(kind) : null;
-            return kind && by ? [{ name, kind, by }] : [];
-          });
-          if (!offers.length) return notices.show({ id, title, text: `No plugin online reads ${said.join(", ")}.` });
-          // (each file told with the plugin that reads it: the first in the notice's place, the others beside it)
-          offers.forEach(({ name, kind, by }, k) => {
-            const its = k === 0 ? id : `${id} ${name}`;
-            notices.show({
-              id: its,
-              title,
-              text: `${name} is ${kind.name}: the ${by.name} plugin reads it.`,
-              stays: true,
-              action: {
-                label: `Add ${by.name}`,
-                keeps: true,
-                run: () => {
-                  notices.show({ id: its, title, text: `Adding ${by.name}…`, stays: true });
-                  (by.plugin ? addPlugin(by.plugin) : addOnline(by.entry!)).then(
-                    () => {
-                      notices.dismiss(its);
-                      again([name]);
-                    },
-                    (e: unknown) => notices.show({ id: its, title, text: e instanceof Error ? e.message : String(e) }),
-                  );
+  const list = (door: Doors["plugins"]) =>
+    void door.listOnline(true).then(async () => {
+      const s = useOnline.getState();
+      if (s.state !== "listed") return notices.show({ id, title, text: s.problem ?? `No plugin added reads ${said.join(", ")}.` });
+      const offers = (await Promise.all(said.map(async (name) => ({ name, kind: await tell(name) })))).flatMap(({ name, kind }) => {
+        const by = kind ? whoWouldRead(kind) : null;
+        return kind && by ? [{ name, kind, by }] : [];
+      });
+      if (!offers.length) return notices.show({ id, title, text: `No plugin online reads ${said.join(", ")}.` });
+      // (each file told with the plugin that reads it: the first in the notice's place, the others beside it)
+      offers.forEach(({ name, kind, by }, k) => {
+        const its = k === 0 ? id : `${id} ${name}`;
+        notices.show({
+          id: its,
+          title,
+          text: `${name} is ${kind.name}: the ${by.name} plugin reads it.`,
+          stays: true,
+          action: {
+            label: `Add ${by.name}`,
+            keeps: true,
+            run: () => {
+              notices.show({ id: its, title, text: `Adding ${by.name}…`, stays: true });
+              (by.plugin ? addPlugin(by.plugin) : addOnline(by.entry!)).then(
+                () => {
+                  notices.dismiss(its);
+                  again([name]);
                 },
-              },
-            });
-          });
+                (e: unknown) => notices.show({ id: its, title, text: e instanceof Error ? e.message : String(e) }),
+              );
+            },
+          },
         });
+      });
+    });
+  const offer = () =>
+    notices.show({
+      id,
+      title,
+      text: `No plugin added reads ${said.join(", ")}.`,
+      stays: true,
+      action: {
+        label: "List the plugins online",
+        keeps: true,
+        run: () => {
+          notices.show({ id, title, text: "Listing the plugins online…", stays: true });
+          const there = part("plugins");
+          if (there) list(there);
+          else void doorFor("plugins", on).then((door) => (door ? list(door) : offer()));
+        },
       },
-    },
-  });
+    });
+  offer();
 }
 
 /** The plugin that reads a kind only plugins not added read: the first it names (lib/io/kinds `offeredKinds`) - here, or on offer online. */
@@ -194,6 +206,15 @@ export function workspaceOfFile(bytes: Uint8Array, name = "This workspace", from
     if (apart && elsewhere.length) file.letGo(elsewhere);
   });
   return file.workspace;
+}
+
+/** The workspace a file is, its JSON: a workspace's file, or a text that is one; none for any other. Thrown, naming it and saying why, where it is one that does not read. */
+export function workspaceIn(name: string, bytes: Uint8Array): string | null {
+  const text = workspaceOfFile(bytes, name) ?? textOf(bytes);
+  const kind = kindOf(name, text);
+  const unread = unreadWorkspaceSaid(name, text, kind);
+  if (unread) throw new Error(unread);
+  return kind?.id === MENO_KINDS.workspace.id ? text : null;
 }
 
 /**

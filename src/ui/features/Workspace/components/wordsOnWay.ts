@@ -1,14 +1,15 @@
 /**
  * Words being written over an arrow that go into other lines as they grow (docs/EDITOR-2D.md, *Text*): a second line come, the later half
  * gone on under the arrow, another of its arms the one they stand by. Each word goes over from where it is drawn to where it now stands,
- * as words kept do (Captions2D `useRelaid`) - and the caret and the light round them with them. One whose way there would take it through
- * the arrow's line does not go: it fades where it was drawn and comes where it now stands. Written on within their lines, they are where
- * they are to be at once.
+ * as words kept do (Captions2D `useRelaid`, by `wayFrom`) - and the caret and the light round them with them. One whose way there would
+ * take it through the arrow's line does not go: it fades where it was drawn and comes where it now stands. Written on within their lines,
+ * they are where they are to be at once.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { CaptionPlaces } from "../../../../lib/chem/captions";
 import type { TextItem } from "../../../../lib/chem/layout2d";
+import { arrowLines, type LaidArrow } from "../../../../lib/chem/arrowBranches";
 import { segmentsCross } from "../../../../lib/layout/geometry";
 import { TAU, follow } from "../../../theme/motion";
 
@@ -21,6 +22,14 @@ export type Lines = readonly (readonly Pt[])[];
 
 /** Words as they stand on the page: what they say, where each place in them lies and on which line, and the room they take. `over`: what they are laid by - an arrow, an arm of it -; null, by none; `past`: that arrow's lines, which they go through on no way. */
 export type WordsStand = { text: string; at: readonly (Pt & { line: number })[]; lines: number; over: string | null; room: Room; past: Lines };
+
+/** The lines arrows are drawn with - one as it was and as it is, those there are -, about the place `at` of the page. */
+export const linesPast = (arrows: readonly (LaidArrow | undefined)[], at: Pt): Lines =>
+  arrows.flatMap((a) => {
+    if (!a) return [];
+    const { line, branches } = arrowLines(a);
+    return [line, ...branches].map((l) => l.map((p) => ({ x: p.x - at.x, y: p.y - at.y })));
+  });
 
 /** The words `text` as they stand with their places lying at `places`. */
 export const standing = (text: string, places: CaptionPlaces, over: string | null, room: Room, past: Lines = []): WordsStand => ({
@@ -64,7 +73,12 @@ export function wayOn(way: WordsWay | null, was: WordsStand, now: WordsStand): W
   if (now.over == null) return null;
   const { before, anew } = placesBefore(was.text, now.text);
   const relaid = was.over !== now.over || was.lines !== now.lines || now.at.some((a, i) => i < now.text.length && !anew(i) && was.at[before(i)].line !== a.line);
-  if (!relaid && !way) return null;
+  return relaid || way ? wayFrom(way, was, now, relaid) : null;
+}
+
+/** The way words are on from where each is drawn - they stood as `was`, on `way` or on none - to where they stand now, set in other lines (`relaid`) or written on within them; never through the arrow's lines (`past`). */
+export function wayFrom(way: WordsWay | null, was: WordsStand, now: WordsStand, relaid = true): WordsWay {
+  const { before } = placesBefore(was.text, now.text);
   const offAt = (i: number): Pt => {
     const p = before(i);
     const [o, k] = [way?.off[p] ?? none, way?.left ?? 0];

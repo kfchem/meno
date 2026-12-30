@@ -225,6 +225,8 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.
+- **A tab chosen** fades in over the one left, which stays under it till
+  then (`ui/views/Deck`) - Settings, closed, too.
 - A highlight's strength is eased, not switched: on in `quick` with
   `EASE`, off in `quick` with `EASE_LEAVE`.
 - **What moves for as long as it lasts** (a running step's turning icon,

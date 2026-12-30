@@ -13,6 +13,7 @@
  * first step: that one undone, there is no label, and `onAllUndone` is told.
  */
 import { caretAt, Lines, applyEdit, type Edit, type Sel } from "../../../../lib/text/editing";
+import { raisedTyped } from "../../../../lib/chem/rNumbers";
 import type { Composing } from "../../TextEditor/editor";
 import { WordsEditor } from "./wordsEditor";
 
@@ -46,7 +47,8 @@ export class LabelWords extends WordsEditor {
   }
 
   edit(e: Edit, sel?: Sel, typed = true): void {
-    const insert = e.insert.replace(/[\r\n]+/g, "").normalize("NFKC");
+    // (a raised figure typed after an R is that R atom's number: kept raised, where another is the ordinary figure)
+    const insert = raisedTyped(e.insert.replace(/[\r\n]+/g, ""), this.text.slice(0, e.from)).normalize("NFKC");
     this.typed = applyEdit(this.typed.length === this.text.length ? this.typed : this.text, { ...e, insert });
     // (a new line taken out, or letters made ordinary: the caret after what is put in)
     super.edit({ ...e, insert }, insert === e.insert ? sel : undefined, typed);

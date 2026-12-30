@@ -12,7 +12,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn } from "../figure/drawn";
-import { figureFrom, type FigureResult, type Unread } from "../../ui/features/Workspace/utils/figures";
+import { figureFrom } from "../../ui/features/Workspace/utils/figures";
+import type { FigureResult, Unread } from "../../ui/features/Workspace/utils/figurePlaces";
 import { identityInputOf } from "../../ui/features/Workspace/chem/identityOf";
 import { measured } from "../../testing/timeouts";
 import { smilesInput } from "../layout/smilesInput";
@@ -62,6 +63,7 @@ describe("the open places are the deciding ones", () => {
         for (const [how, g] of [
           ["as read", read],
           ["nothing read", bare(read)],
+          ...(name.startsWith("ibogaine") ? [["its bridge's centre alone", { ...read, atoms: read.atoms.map((a, k) => (k === 9 ? a : bare(read).atoms[k])) }] as const] : []),
         ] as const) {
           const { open, deciding, complete } = both(g);
           expect([name, how, complete]).toEqual([name, how, true]);
@@ -80,9 +82,9 @@ describe("the open places are the deciding ones", () => {
         }
       }
       expect(fixtures).toHaveLength(40);
-      // (ibogaine's centre read on its cage's bridge, atom 9, holds the bridgehead beside it, atom 10, and so the other, atom 7: the
+      // (ibogaine's centre on its cage's bridge, atom 9, where it is the only one read, holds the bridgehead beside it, atom 10, and so the other, atom 7: the
       //  7-ring through that bond closes only with the indole on the side of the bridge toward the N; only the ethyl's atom 5 is left)
-      expect(fewer).toEqual(["ibogaine as read"]);
+      expect(fewer).toEqual(["ibogaine its bridge's centre alone"]);
       expect(uncounted).toEqual([
         "ginkgolide-b nothing read",
         "ginkgolide-b nothing read",
@@ -90,7 +92,7 @@ describe("the open places are the deciding ones", () => {
         "picrotoxinin as read",
         "picrotoxinin nothing read",
       ]);
-      expect(compared).toBe(74);
+      expect(compared).toBe(75);
     },
     measured(3000),
   );

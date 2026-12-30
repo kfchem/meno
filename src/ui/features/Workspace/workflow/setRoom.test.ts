@@ -6,7 +6,7 @@ import { resultOf } from "./flow";
 import { BETWEEN, SET_PAD, SET_TOP } from "./look";
 import { addStep } from "./model";
 import { placeResults, type RunResults, type RunWith } from "./run";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
 

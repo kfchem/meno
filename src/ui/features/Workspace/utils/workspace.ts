@@ -17,6 +17,7 @@ import { numberTextOff } from "./numberTextOff";
 import { readConversations, savedSaid } from "../conversation/saved";
 import { carriedDrawing, hiddenInStacks } from "./stacks";
 import { takenAlong } from "./superposition3d";
+import { CUT_SHORT } from "./molecule3d";
 import { acceptStyleChoice } from "../../../../lib/chem/styleFields";
 import { fillsAmong } from "./rings";
 import { styleOf, type StyleChoice } from "../../../../lib/chem/style";
@@ -102,7 +103,7 @@ export type Workspace = {
 };
 
 /** A text as a workspace's file keeps it: its name, and the file kept with its words, by SHA-256 - and where its sheet lies on the page, whether it is made an icon, and whether it is read in the column; and what it is the text of - a step, by its id, or a molecule, by its place among `molecules3d`. */
-export type SavedText = Levelled & { name: string; sha256: string; text?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
+export type SavedText = Levelled & { name: string; sha256: string; text?: string; markdown?: true; crlf?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
 
 type Saved = Pick<
   EditorState,
@@ -125,7 +126,7 @@ const NO_STACKS: Record<number, number> = {};
 
 /** A search's row of how far it has got, as a file carries it where its search was still going on: cut short where it was. */
 export const cutShort = (made: Carried3D["made"]): Carried3D["made"] =>
-  made && { ...made, how: made.how.map((r) => (r.label === "Rounds" && r.text.endsWith(": searching on") ? { ...r, text: `${r.text.slice(0, -": searching on".length).replace(/ so far$/, "")}: cut short while it searched` } : r)) };
+  made && { ...made, how: made.how.map((r) => (r.label === "Rounds" && r.text.endsWith(": searching on") ? { ...r, text: `${r.text.slice(0, -": searching on".length).replace(/ so far$/, "")}${CUT_SHORT}` } : r)) };
 
 export function carriedOf(state: Pick<Saved, "molecules3d" | "turns3d" | "frames3d"> & Partial<Pick<Saved, "lists3d" | "stacksShown" | "growing3d">>, only?: readonly number[]): Carried3D[] {
   // (and, of a stack, the one it shows: utils/stacks)
@@ -196,7 +197,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   // (the atoms a step put on the page, of those written: one not written - a set kept out of the file - could be another's once the file is opened and numbering goes on)
   const written = new Set((state.fullModel ?? state.model).atoms.map((a) => a.id));
   // (a held set's molecules' ids on the page this session are its own: not written - workflow/held)
-  const savedSets = (state.sets ?? []).map(({ members, collection, drawnCollection, put, turned, heldIds: _held, shown: _shown, ...set }) => {
+  const savedSets = (state.sets ?? []).map(({ members, collection, drawnCollection, put, turned, turnSaid, heldIds: _held, shown: _shown, ...set }) => {
     const putWritten = put?.filter((id) => written.has(id));
     const b = putWritten?.length ? { ...set, put: putWritten } : set;
     if (b.keep === false && b.made) return { ...b, notKept: { count: collection?.length ?? (members?.length ?? 0) + (drawnCollection?.length ?? 0), hash: collectionHash(page, { ...b, members, collection, drawnCollection }) } };
@@ -209,9 +210,10 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       return pictureAt.has(m.picture) ? [{ picture: pictureAt.get(m.picture)! }] : [];
     });
     // (how its molecules in 3D were turned as it was laid out for them: each by its place, as its members are)
-    const turns = Object.entries(turned ?? {}).flatMap(([id, turn]) => (moleculeAt.has(Number(id)) ? [[moleculeAt.get(Number(id))!, turn] as const] : []));
+    const byPlace = (of: WorkflowSet["turned"]) => Object.entries(of ?? {}).flatMap(([id, turn]) => (moleculeAt.has(Number(id)) ? [[moleculeAt.get(Number(id))!, turn] as const] : []));
+    const [turns, said] = [byPlace(turned), byPlace(turnSaid)];
     // (structures drawn it holds off the page - those it does not show - each as it holds it, beside those on the page among its members)
-    return { ...(members ? { ...b, members: saved } : b), ...(turns.length ? { turned: Object.fromEntries(turns) } : {}), ...(drawnCollection ? { drawnCollection } : {}) };
+    return { ...(members ? { ...b, members: saved } : b), ...(turns.length ? { turned: Object.fromEntries(turns) } : {}), ...(said.length ? { turnSaid: Object.fromEntries(said) } : {}), ...(drawnCollection ? { drawnCollection } : {}) };
   });
   const molecules3d = carriedOf(state).map((m) => outputKept(m, kept));
   const pdfShown = state.textsOpen && state.pdfShown != null ? (state.pdfs?.findIndex((p) => p.id === state.pdfShown) ?? -1) : -1;
@@ -270,7 +272,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       ...(Object.keys(aromatic).length ? { aromaticRings: aromatic } : {}),
       // (and those that could not be read, after them, as the file named them: by what they are known by, which it does not hold - so that, opened again, they are named again)
       ...(column.length
-        ? { texts: column.map((t, i) => ({ name: t.name, sha256: "sha256" in t ? t.sha256 : texts[i], ...(t.markdown ? { markdown: true } : {}), ...(t.at ? { at: t.at } : {}), ...(t.point != null ? { point: t.point } : {}), ...(t.reading === false ? { reading: false } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t), ...ofSaved(t.of) })) }
+        ? { texts: column.map((t, i) => ({ name: t.name, sha256: "sha256" in t ? t.sha256 : texts[i], ...(t.markdown ? { markdown: true } : {}), ...(t.crlf ? { crlf: true } : {}), ...(t.at ? { at: t.at } : {}), ...(t.point != null ? { point: t.point } : {}), ...(t.reading === false ? { reading: false } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t), ...ofSaved(t.of) })) }
         : {}),
       ...(shown >= 0 ? { textShown: shown } : {}),
       ...(state.pdfs?.length ? { pdfs: state.pdfs.map(({ id: _id, ...p }) => p) } : {}),
@@ -643,7 +645,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (a set saved with none - in a file of the first form - has them found from its frame as it opens: store/slices/modelSlice `openWorkspace`)
   // (and how its molecules were turned as it was laid out, by the same ids: none of one not read)
   const turnedAsOpened = (turned: NonNullable<WorkflowSet["turned"]>) => Object.fromEntries(Object.entries(turned).flatMap(([at, turn]) => (places.molecules3d.includes(Number(at)) ? [[places.molecules3d.indexOf(Number(at)) + 1, turn]] : [])));
-  const workflow = read ? { ...read, sets: read.sets.map((b) => (b.members ? { ...b, members: b.members.flatMap(asOpened), ...(b.turned ? { turned: turnedAsOpened(b.turned) } : {}) } : b)) } : read;
+  const workflow = read ? { ...read, sets: read.sets.map((b) => (b.members ? { ...b, members: b.members.flatMap(asOpened), ...(b.turned ? { turned: turnedAsOpened(b.turned) } : {}), ...(b.turnSaid ? { turnSaid: turnedAsOpened(b.turnSaid) } : {}) } : b)) } : read;
   const texts: SavedText[] = [];
   // (each text by its place in the file's list: the one shown is said by it - never another's, where one before it does not read)
   const textAt = new Map<number, number>();
@@ -659,7 +661,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
     if (t.of != null && (!of || ofMolecule === -1)) leftOut("textOf");
     const ofRead = of && ofMolecule == null ? { of } : ofMolecule != null && ofMolecule >= 0 ? { of: { molecule: ofMolecule } } : {};
     textAt.set(i, texts.length);
-    texts.push({ name: t.name.slice(0, 260), sha256: t.sha256, ...(t.markdown === true ? { markdown: true as const } : {}), ...at, ...(typeof t.point === "number" && t.point > 0 && Number.isFinite(t.point) ? { point: t.point } : {}), ...(t.reading === false ? { reading: false as const } : {}), ...(t.icon === true && at.at ? { icon: true as const } : {}), ...levelRead(t), ...ofRead });
+    texts.push({ name: t.name.slice(0, 260), sha256: t.sha256, ...(t.markdown === true ? { markdown: true as const } : {}), ...(t.crlf === true ? { crlf: true as const } : {}), ...at, ...(typeof t.point === "number" && t.point > 0 && Number.isFinite(t.point) ? { point: t.point } : {}), ...(t.reading === false ? { reading: false as const } : {}), ...(t.icon === true && at.at ? { icon: true as const } : {}), ...levelRead(t), ...ofRead });
   }
   const textShown = Number.isInteger(r.textShown) ? textAt.get(r.textShown as number) : undefined;
   const pdfsAt = readPdfsAt(r.pdfs);

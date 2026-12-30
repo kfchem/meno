@@ -20,7 +20,8 @@
 import { keptAsSaid, type Unsaved } from "../utils/savedSaid";
 import { clearSavedFolders, fileNow, jobFilesWhere, jobKept, logWrittenBack, openedKept, stageJobFile, unstageJobFiles, writeJobBack, type AskedJobFile, type ClearedSaved, type FoundJobFile, type JobFolderFiles, type NamedJobFile, type WrittenBack } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
-import { ENTRY_BYTES, JOB_FILE_MEDIA, MOST_FILE, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type MenoFile } from "../../../../lib/doc/menoFile";
+import { ENTRY_BYTES, JOB_FILE_MEDIA, MOST_FILE, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type MenoFile, withFilesAdded } from "../../../../lib/doc/menoFile";
+import { platform } from "../../../../lib/platform";
 import { kindInfo } from "./kinds";
 import { keptName } from "./saved";
 import type { KeptJob, KeptJobEntry, LeftJobEntry, StepRan, WorkflowStep } from "../store/types";
@@ -266,6 +267,17 @@ export async function sendPieces(of: { staged: string | null; pending: readonly 
     void unstageJobFiles(of.staged).catch(() => undefined);
     throw e;
   }
+}
+
+/** `bytes`, a workspace's file, with every file `of` it that the page holds put into it here: for a shell that adds none as it writes it (lib/platform `takesWhole`). One at a time read, as they are sent elsewhere. */
+export async function piecesPutIn(bytes: Uint8Array, of: readonly { pending: readonly Piece[]; appended: readonly Appended[] }[]): Promise<Uint8Array> {
+  const held = new Map<string, Uint8Array>();
+  for (const p of of.flatMap((o) => o.pending)) {
+    const its = await p.read();
+    if (!its) throw new Error(`${p.name} could not be kept: it is no longer held`);
+    held.set(p.sha256, its);
+  }
+  return held.size ? withFilesAdded(bytes, of.flatMap((o) => o.appended), (sha256) => held.get(sha256)) : bytes;
 }
 
 /** A step's jobs, of its run and the runs it keeps, each once. */
@@ -524,12 +536,15 @@ export const cameToMore = (message: string): boolean => message.includes("a work
  * is now; a copy kept beside any of them; its job's folder. Each by its
  * SHA-256 - where `whole`, read whole and checked; else by its name and
  * size alone, the save then checking it as it is written. None for one it
- * finds nowhere.
+ * finds nowhere, nor for any where nothing has jobs (a page in a browser):
+ * the page has what the file it was given kept.
  */
 export const findJobFiles =
   (target: string, savedPath: string | null, whole: boolean, ask: typeof jobFilesWhere = jobFilesWhere) =>
   (asked: readonly Omit<AskedJobFile, "from">[]): Promise<(FoundJobFile | null)[]> =>
-    asked.length ? ask(target, asked.map((a) => ({ ...a, from: [...new Set([...heldJobPlaces(a.sha256), ...(savedPath ? [savedPath] : [])])] })), whole) : Promise.resolve([]);
+    asked.length && (ask !== jobFilesWhere || platform().jobs !== null)
+      ? ask(target, asked.map((a) => ({ ...a, from: [...new Set([...heldJobPlaces(a.sha256), ...(savedPath ? [savedPath] : [])])] })), whole)
+      : Promise.resolve(asked.map(() => null));
 
 /**
  * After a save to `path`: the folders of the jobs it holds whole
@@ -571,10 +586,28 @@ export async function clearSavedJobs(
   return { gone, said };
 }
 
+const logIn = (record: KeptJob | undefined) => record?.files.find((f) => f.name === "log.txt");
+
+/**
+ * Whether a step's log can be shown (*Show log*): wherever jobs run, it is asked for; where none do - a page in a browser -, only where the
+ * page holds the first of its last run's, kept by the workspace's file.
+ */
+export function logHad(s: WorkflowStep): boolean {
+  if (platform().jobs !== null) return true;
+  const job = s.running ? undefined : s.ran?.jobs?.[0];
+  const log = job && logIn(recordOf(s, job));
+  return !!log && heldJobByPage(log.sha256);
+}
+
 /** A job's log as the workspace's file holds it, where the job's folder is not here: written back out (`jobs-kept`) and read; none where the file holds none, or it cannot be had. */
 export async function keptLogOf(job: string, record: KeptJob | undefined, savedPath: string | null = null): Promise<string | null> {
-  const log = record?.files.find((f) => f.name === "log.txt");
+  const log = logIn(record);
   if (!log) return null;
+  // (nothing here has jobs, or their folders: as the page holds it)
+  if (platform().jobs === null) {
+    const bytes = heldJobFile(log.sha256);
+    return bytes && new TextDecoder().decode(bytes);
+  }
   const back = await jobFileBack(job, log, savedPath);
   if (!back) return null;
   // (one there that is not it, changed since: never shown as what its program said)
@@ -648,6 +681,8 @@ export async function jobsToKeep(
       const here = await read(job, [...(was?.files ?? []), ...(was?.left ?? [])].map((f) => f.name).filter(keptName)).catch(() => null);
       const given = new Map(here?.files.map((f) => [f.name, f.sha256]));
       out.given.set(job, { files: here?.files ?? [], raw });
+      // (where nothing has jobs, no folder was looked in: a job the file kept nothing of is left as the file has it, and nothing is said)
+      if (!here && !was && read === jobKept && platform().jobs === null) continue;
       if (!here && !was) {
         out.records.set(job, { job, files: [] });
         out.notFound.push({ steps: steps.filter((s) => jobsOfStep(s).includes(job)).map((s) => nameAmong(steps, s)) });

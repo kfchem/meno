@@ -3,9 +3,9 @@ import { CYCLE_RADIUS } from "../../../../lib/chem/cycle";
 import { styleOf } from "../../../../lib/chem/style";
 import type { QuickAddChoice } from "../QuickAdd";
 import type { Drawn, EditorState } from "../store/types";
-import { conversationRooms, outOfRooms } from "./conversationRooms";
+import { conversationRooms, outOfRooms, touching } from "./conversationRooms";
 import type { Box } from "./extent";
-import { drawnFoot, offShapes, roomByItself, roomInFrame, standing } from "./freePlace";
+import { pointedFoot, roomByItself, roomInFrame, shapeRooms, standing } from "./freePlace";
 import { centredAt, drawnInStyle } from "./copyPaste";
 
 type Pt = { x: number; y: number };
@@ -71,14 +71,15 @@ export function sheetPlace<S extends { x: number; y: number; w: number; h: numbe
 
 /**
  * Where a paste goes that nobody pointed a place for - the pointer off the drawing, `middle` the view's: there, or just outside a
- * conversation's frame it would lie in. `what`: what is pasted, a drawing or its box about the point it is put at, once it is known.
- * A drawing goes over nothing that stands there, nor on a shape or in one: to the nearest free room (./freePlace `roomByItself`) - but
- * one pasted `again`, a step on from the last (./copyPaste `pastePlace`), stays that step from it, unless a shape is there (`offShapes`).
+ * conversation's frame it would lie in. `drawn`: the drawing pasted, once it is known: over nothing that stands there, nor on a shape
+ * or in one, but in the nearest free room (./freePlace `roomByItself`) - and one pasted `again`, a step on from the last (./copyPaste
+ * `pastePlace`), stays that step from it, unless a shape is there or it brings a slide, which lies on no other slide.
  */
-export function unpointedPaste(st: EditorState, middle: Pt, what?: Drawn | Box, again = false): Pt {
+export function unpointedPaste(st: EditorState, middle: Pt, drawn?: Drawn, again = false): Pt {
+  const rooms = conversationRooms(st);
+  if (!drawn) return outOfRooms(rooms, about(1), middle);
   const style = styleOf(st.docStyle);
-  const drawing = what && !("x0" in what) ? drawnFoot(drawnInStyle(centredAt(what, middle), st.docStyle), middle, style, true) : null;
-  if (drawing && !again) return roomByItself(st, drawing, middle, style);
-  const to = outOfRooms(conversationRooms(st), drawing ?? (what as Box | undefined) ?? about(1), middle);
-  return drawing ? offShapes(st, drawing, middle, style, to) : to;
+  const foot = pointedFoot(st, drawnInStyle(centredAt(drawn, middle), st.docStyle), middle, style, true);
+  const step = again && !drawn.slides?.length ? outOfRooms(rooms, foot, middle) : null;
+  return step && !touching(shapeRooms(st, style), foot, step) ? step : roomByItself(st, foot, middle, style, [], drawn);
 }

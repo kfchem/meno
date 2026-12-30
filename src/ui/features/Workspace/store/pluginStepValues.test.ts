@@ -5,6 +5,8 @@
  * as jobs, and Render.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// (every part there from the start, as in the app: Render's among them)
+import "../parts/all";
 
 /** What the plugin was asked, by how and the kind, with the options it was given: each ask then refused, the run ending there. */
 const asked: { how: "run" | "prepare"; kind: string; options: Record<string, unknown> }[] = [];
@@ -32,6 +34,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { stepRole } from "../workflow/doers";
 import type { StepKind } from "../workflow/kinds";
 import type { Option } from "../../../../lib/options";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

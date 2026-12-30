@@ -63,6 +63,9 @@ export const isColumn = (paper: Paper | undefined): paper is Column => paper != 
 /** The slides a talk is given from, in its order: all but the print frames. */
 export const talkOf = <T extends Pick<Slide, "paper">>(slides: readonly T[]): T[] => slides.filter((s) => s.paper == null);
 
+/** Whether anything of the talk is more than its slides, each whole, and the view's moves between them: a step, or a slide that comes by a fade. */
+export const talkMoves = (slides: readonly Slide[]): boolean => talkOf(slides).some((s, i) => !!s.steps?.length || (i > 0 && !!s.change));
+
 /** How wide and tall a paper lies, in points: on its side, wider than tall. */
 export function paperPt(paper: Sheet): [number, number] {
   const [w, h] = PAPERS[paper.size].pt;

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ReaderOutput } from "../../../../lib/calc/output";
 import { geometryKey } from "../../../../lib/entry";
-import { freeEnergyOf, imaginaryOf, setEntries, type SetEntry } from "./entries";
+import { imaginaryOf, setEntries, type SetEntry } from "./entries";
+import { freeEnergyOf } from "./entriesMade";
 import { isFailure, workedOf } from "./programs";
 import { resultsOf, type Worked } from "./run";
 

@@ -1,7 +1,8 @@
 import type { GroupStructure } from "../../src/lib/chem/ligands";
 import { MENO } from "../../src/lib/chem/style";
 import { isMetal } from "../../src/lib/layout/perceive";
-import { asKeyLays, cleanedByEngine, complexOf, complexPlaced, labelJudged, namesOut } from "../../src/ui/features/Workspace/chem/cleanUp";
+import { asKeyLays, cleanedByEngine, complexOf, complexPlaced, namesOut } from "../../src/ui/features/Workspace/chem/cleanUp";
+import { labelJudged } from "../../src/ui/features/Workspace/chem/piecesAsked";
 import { complexKey, keptIdentity, packed, unpacked, type KeptComplex, type KeptName } from "../../src/ui/features/Workspace/chem/complexesKept";
 import { readAs } from "../../src/ui/features/Workspace/chem/drawing";
 import type { Model } from "../../src/ui/features/Workspace/store/types";

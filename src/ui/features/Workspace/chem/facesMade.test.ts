@@ -1,14 +1,15 @@
 // A structure drawn with its metal on one face of a ring, made in 3D by a plugin that gives both: what goes on the page has the face drawn.
 import { describe, expect, it, vi } from "vitest";
-import type { ChemClient } from "../../../../lib/roles/client";
-import { ChemRefusal } from "../../../../lib/roles/client";
+import { type ChemClient, ChemRefusal } from "../../../../lib/roles/client";
 import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { facesShown } from "./facesDrawn";
 import { FACE_ROW } from "./facesMade";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
-import { blockOf, conformersGrowing, conformersOf } from "./make3d";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
+import { conformersGrowing, conformersOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 import { answerOf, frameOf, handsIn } from "./testdata/madeIn3d";
 import { inEachRing, josiphos, mirrored, pair } from "./testdata/planarChiral";
 import { measured } from "../../../../testing/timeouts";

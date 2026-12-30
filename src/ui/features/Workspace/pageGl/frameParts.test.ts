@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { colourMix } from "../../../theme/colors";
 import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
-import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, lookShaped, OUTWARD_LINE, tabCrossed, tabInside, tabSaidAt, tabSaidOf, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
+import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, OUTWARD_LINE, tabCrossed, tabInside, tabSaidAt, tabSaidOf, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
+import { lookShaped } from "./faded";
 import { FADE_MS } from "./presence";
 import { NAME_DOWN, PX, TAB_INSET } from "../workflow/look";
 import { pagePx } from "./units";

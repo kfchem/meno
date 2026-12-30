@@ -1,7 +1,7 @@
 /**
  * Meno's own record of a part of a drawing, and what a copy of one drawn flat puts on the clipboard beside its pictures: apart from
  * ./copyPaste, which reads both back and writes molecules in 3D, so that a page which only shows a drawing copies it (../copyForms,
- * ../copiedPng) with nothing drawn in 3D and nothing of a workspace reached (src/web/structure/tiers.test.ts).
+ * ../copiedPng) with nothing drawn in 3D and nothing of a workspace reached (src/web/workspace/tiers.test.ts).
  */
 import type { ClipItem } from "../../../../lib/clipboard";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
@@ -54,7 +54,7 @@ export function recordText(given: Drawn): string {
     ...(part.structureMaps?.length ? { structureMaps: part.structureMaps.map(({ map }) => ({ map })) } : {}),
     // (PDFs as they lie, by their SHA-256 - not where they were read; texts' sheets with their words, each as large as it is laid)
     ...(part.pdfs?.length ? { pdfs: part.pdfs.map(({ id: _, reading: _r, ...p }) => p) } : {}),
-    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t) })) } : {}),
+    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), ...(t.crlf ? { crlf: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t) })) } : {}),
   });
 }
 

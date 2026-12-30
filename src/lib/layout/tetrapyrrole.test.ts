@@ -3,6 +3,7 @@ import type { Grown } from "./assemble";
 import { layout2D } from "./engine";
 import { mirror } from "./geometry";
 import { perceive, type LayoutInput } from "./perceive";
+import { misreadCentres } from "./readBack";
 import { nsMiddle, placesRound, tetrapyrroleIn } from "./tetrapyrrole";
 import { tetrapyrroleGroups } from "./tetrapyrroleGroups";
 import benchmark from "../../../scripts/layout/molecules.json";
@@ -303,12 +304,37 @@ describe("a tetrapyrrole, one drawing", () => {
     }
   });
 
-  it("stands with the more of its groups low, and of the ways as low with the lighter group first, clockwise from the left of the upper left pyrrole", () => {
+  it("stands with its acids at the bottom whatever heavier group it has: haem c's two cysteines, haem a's long chain and vinyl above, each acid the other's mirror image, on iron and free, every centre as given", () => {
+    for (const [name, groups] of [
+      ["haem c", ["C1", "C5O2N1S1", "C1", "C5O2N1S1", "C1", "C3O2", "C3O2", "C1"]],
+      ["haem a", ["C1", "C17O1", "C1", "C2", "C1", "C3O2", "C3O2", "C1O1"]],
+    ] as const)
+      for (const compound of [COMPOUNDS[name], withoutItsMetal(COMPOUNDS[name])]) {
+        const d = stood(compound);
+        expect(formulas(d), name).toEqual(groups);
+        const places = (g: number[], side: 1 | -1) => g.map((a) => `${d.mol.el[a]}${d.mol.el[a] === "O" ? d.mol.hs[a] : ""} ${(side * d.at(a).x).toFixed(2)} ${d.at(a).y.toFixed(2)}`).sort();
+        const right = ["C 1.96 -3.50", "C 2.89 -3.86", "C 3.05 -4.84", "O0 3.98 -5.20", "O1 2.27 -5.47"];
+        expect(places(d.groups[5], 1), name).toEqual(right);
+        expect(places(d.groups[6], -1), name).toEqual(right);
+        expect(misreadCentres(compound, layout2D(compound)), name).toEqual([]);
+      }
+    // (a salt's, an ester's and an amide's as an acid's; an acid that hangs on by an S is not the ring's own)
+    for (const acid of ["CCC(=O)[O-]", "CCC(=O)OC", "CCC(=O)N"]) {
+      const d = stood(fromSmiles(porphyrin(["C", "C(C)SCCCCCC(=O)O", "C", "C(C)SCCCCCC(=O)O", "C", acid, acid, "C"], "[Zn]")));
+      expect(formulas(d).map((f) => f.includes("S")), acid).toEqual([false, true, false, true, false, false, false, false]);
+      expect(d.groups[5].concat(d.groups[6]).every((a) => d.at(a).y < -3), acid).toBe(true);
+    }
+  });
+
+  it("stands, its acids as low, with the more of its groups low, and of the ways as low with the lighter group first, clockwise from the left of the upper left pyrrole", () => {
     expect(formulas(stood(COMPOUNDS["coproporphyrin III"]))).toEqual(["C1", "C3O2", "C1", "C3O2", "C1", "C3O2", "C3O2", "C1"]);
     expect(formulas(stood(COMPOUNDS["coproporphyrin I"]))).toEqual(["C1", "C3O2", "C1", "C3O2", "C1", "C3O2", "C1", "C3O2"]);
     expect(formulas(stood(COMPOUNDS["uroporphyrin III"]))).toEqual(["C2O2", "C3O2", "C2O2", "C3O2", "C2O2", "C3O2", "C3O2", "C2O2"]);
-    // (haem c's two cysteines, nine atoms each, outweigh its two acids)
-    expect(formulas(stood(COMPOUNDS["haem c"]))).toEqual(["C3O2", "C1", "C1", "C5O2N1S1", "C1", "C5O2N1S1", "C1", "C3O2"]);
+    // (no acid: the two chains low, each on by an S or not)
+    for (const chain of ["CCCC", "CSCC"]) {
+      const d = stood(fromSmiles(porphyrin(["C", "", "C", "", chain, "C", "C", chain], "[Zn]")));
+      expect(d.groups.filter((g) => g.length === 4).every((g) => g.every((a) => d.at(a).y < 0)), chain).toBe(true);
+    }
     // (two groups of three carbons: an isopropyl first, on zinc and free)
     for (const metal of ["[Zn]", ""]) {
       const d = stood(fromSmiles(porphyrin(["CCC", "C(C)C", "CCC", "C(C)C", "CCC", "C(C)C", "CCC", "C(C)C"], metal)));
@@ -318,18 +344,39 @@ describe("a tetrapyrrole, one drawing", () => {
     expect(formulas(stood(fromSmiles(porphyrin(["", "", "", "CCCC", "", "", "", ""], "[Zn]"))))).toEqual(["", "", "", "", "", "", "C4", ""]);
   });
 
-  it("holds up the C=O of every acid of a uroporphyrin but the one whose OH would then lie a bond from the chain across the link", () => {
-    const d = stood(COMPOUNDS["uroporphyrin III"]);
-    const up = d.groups.map((g) => {
-      const [oxo, oh] = [0, 1].map((hs) => g.find((a) => d.mol.el[a] === "O" && d.mol.hs[a] === hs)!);
-      return d.at(oxo).y > d.at(oh).y;
+  /** Of each group with an acid, whether its C=O is above its OH. */
+  const oxoUp = (d: ReturnType<typeof stood>) =>
+    d.groups.flatMap((g) => {
+      const [oxo, oh] = [0, 1].map((hs) => g.find((a) => d.mol.el[a] === "O" && d.mol.hs[a] === hs));
+      return oxo == null || oh == null ? [] : [d.at(oxo).y > d.at(oh).y];
     });
-    expect(up).toEqual([true, true, false, true, true, true, true, true]);
-    // (its two O exchanged: how near the H of its HO would come to the chain of the acid on the other side of the upper link)
-    const oxo = d.groups[2].find((a) => d.mol.el[a] === "O" && !d.mol.hs[a])!;
-    const h = { x: d.at(oxo).x - 0.5, y: d.at(oxo).y };
-    const nearest = Math.min(...d.groups[1].map((a) => Math.hypot(d.at(a).x - h.x, d.at(a).y - h.y)));
-    expect(nearest).toBeCloseTo(1, 1);
+
+  /** The H of an O's OH, were it one: half a bond beside it, away from its carbon. */
+  const hBeside = (d: ReturnType<typeof stood>, o: number) => ({ x: d.at(o).x + 0.5 * Math.sign(d.at(o).x - d.at(d.mol.neighbours[o][0]).x), y: d.at(o).y });
+  /** A group's atoms' places, and its OH's H's. */
+  const inkOf = (d: ReturnType<typeof stood>, g: number[]) => g.flatMap((a) => (d.mol.el[a] === "O" && d.mol.hs[a] ? [d.at(a), hBeside(d, a)] : [d.at(a)]));
+
+  it("holds up the C=O of every acid of a uroporphyrin, I and III, and of a heptacarboxylic porphyrin, on iron and free, no two groups nearer than 1.25, the H of an OH with them", () => {
+    for (const name of ["uroporphyrin I", "uroporphyrin III", "heptacarboxylic porphyrin III"])
+      for (const compound of [COMPOUNDS[name], withoutItsMetal(COMPOUNDS[name])]) {
+        const d = stood(compound);
+        const up = oxoUp(d);
+        expect(up.length, name).toBe(name.startsWith("uro") ? 8 : 7);
+        expect(up.every(Boolean), name).toBe(true);
+        const ink = d.groups.map((g) => inkOf(d, g));
+        const apart = ink.flatMap((g, i) => ink.slice(0, i).flatMap((other) => g.flatMap((p) => other.map((q) => Math.hypot(p.x - q.x, p.y - q.y)))));
+        expect(Math.min(...apart), name).toBeGreaterThan(1.25);
+      }
+  });
+
+  it("sets an acid's C=O below only where its OH would lie within a bond of a neighbour: one of eight acetic acids, all round", () => {
+    const d = stood(fromSmiles(porphyrin(Array(8).fill("CC(=O)O"), "[Fe]")));
+    expect(oxoUp(d).filter((up) => !up)).toHaveLength(1);
+    const g = d.groups[oxoUp(d).indexOf(false)];
+    const oxo = g.find((a) => d.mol.el[a] === "O" && !d.mol.hs[a])!;
+    // (its two O exchanged: the H of the OH then there)
+    const h = hBeside(d, oxo);
+    expect(Math.min(...d.groups.filter((other) => other !== g).flatMap((other) => inkOf(d, other)).map((p) => Math.hypot(p.x - h.x, p.y - h.y)))).toBeLessThan(1);
   });
 
   it("sets two groups alike either side of a link as each other's mirror image, all eight of an octaethylporphyrin", () => {
@@ -347,9 +394,9 @@ describe("a tetrapyrrole, one drawing", () => {
     // (a vinyl on the upper right pyrrole's lower carbon at (2.510, 1.803): out at 9 degrees and then at 69, away from the methyl beside it on the pyrrole across the link)
     const haem = stood(COMPOUNDS["haem b"]);
     expect(haem.groups[3].map((a) => [haem.at(a).x.toFixed(2), haem.at(a).y.toFixed(2)])).toEqual([["3.50", "1.96"], ["3.86", "2.89"]]);
-    const uro = stood(fromSmiles(porphyrin(["CC(=O)O", "CCC(=O)O", "CC(=O)O", "CCC(=O)O", "CC(=O)O", "CCC(=O)O", "CC(=O)O", "CCC(=O)O"], "[Fe]")));
+    const uro = stood(COMPOUNDS["uroporphyrin I"]);
     const apart = uro.groups.flatMap((g, i) => uro.groups.slice(0, i).flatMap((h) => g.flatMap((a) => h.map((b) => Math.hypot(uro.at(a).x - uro.at(b).x, uro.at(a).y - uro.at(b).y)))));
-    expect(Math.min(...apart)).toBeGreaterThan(1.9);
+    expect(Math.min(...apart)).toBeGreaterThan(1.25);
     // (room before how far apart all of them lie: with an acetyl and hydroxymethyls, no two atoms not bound to each other nearer than 1.5)
     const mixed = fromSmiles(porphyrin(["CO", "C(=O)C", "CO", "C", "CCO", "CCC(N)=O", "CCC(N)=O", "C(=O)C"], "[Zn]"));
     const { x, y } = layout2D(mixed);

@@ -8,6 +8,7 @@
  * its place unseen.
  */
 import { colourHex, colourMix, COLORS, rgbOf } from "../../../theme/colors";
+import { EXIT_NAME_RISE } from "../workflow/exitNames";
 import { CARD_H, CARD_W, INPUT_NAME_OUT, PORT_STEP, portDown, PX } from "../workflow/look";
 import type { Region } from "./hits";
 import type { PageIcon } from "./icons";
@@ -15,7 +16,7 @@ import type { PageTipAt } from "./PagePlaced";
 import type { Shape } from "./shapes";
 import { baselineIn, fitted, textWidth, wrapText, type PageText } from "./texts";
 import { pagePx } from "./units";
-import { countsOnly, LEFT_WITH } from "../../../../lib/whyCounted";
+import { countsOnly, LEFT_WITH, reasonCut } from "../../../../lib/whyCounted";
 
 /** Its lengths, in page px, as its HTML has them: its width and least height; its room inside (px-3 pt-2 pb-2.5), its icon column and the gap after it; its lines; the bar; the big icons, shut small. */
 export const CARD = {
@@ -77,11 +78,13 @@ export type CardFaceOf = {
   toneColour?: string;
   /** Its edge's colour as it eases as the card is chosen or let go (Workflow2D): the accent where chosen, the hairline else, where none is given. */
   lineColour?: string;
-  /** Its full words, said in the tip as its state is pointed at: the state's, and the run's name. */
-  stateTip?: string;
+  /** What its run said by name, in the tip as its state is pointed at. */
+  named?: string;
   selected: boolean;
-  /** Its inputs' names, beside their ports on its left, where it takes more than one. */
+  /** Its inputs' names, beside their ports, where it takes more than one. */
   inputs: readonly string[];
+  /** Where each of those ports stands (workflow/kinds `inputPlace`): down its left, one under another, where not given. */
+  inputPlaces?: readonly { k: number; right: boolean }[];
   /** How much further out each of those names ends, in page px, past the count of the wires into it (workflow/look `countRoom`), as it eases: none where not given. */
   inputRooms?: readonly number[];
   /** How tall it is at least, in page px: as its kind's ports make it (workflow/kinds `cardHighOf`) - `CARD.h` where none is given. */
@@ -103,13 +106,15 @@ export function clamped(text: string, sizePx: number, maxPx: number, most: numbe
 export const STATE_LINES = 2;
 
 /**
- * A step's state on its card: the whole line where two lines hold it; else the same line with its whys in parentheses left out, its
- * counts only (lib/whyCounted `countsOnly`), on as many lines as it needs, `most` at most - so that a count, or a molecule named, is
- * read on the card. Its tip says it whole.
+ * A step's state on its card: the whole line where two lines hold it; else, where all that failed failed for one reason, that reason
+ * cut with an ellipsis to what two lines hold (lib/whyCounted `reasonCut`); else the same line with its whys in parentheses left out,
+ * its counts only (`countsOnly`), on as many lines as it needs, `most` at most - so that a count, or a molecule named, is read on the
+ * card. Its tip says it whole.
  */
 export function stateLines(text: string, maxPx: number, most: number = STATE_LINES): string[] {
-  const whole = partLines(text, 11, maxPx);
-  return clamped(whole.length <= STATE_LINES ? text : countsOnly(text), 11, maxPx, most, partLines);
+  const fits = (said: string) => partLines(said, 11, maxPx).length <= STATE_LINES;
+  const cut = reasonCut(text, fits);
+  return clamped(fits(cut) ? cut : countsOnly(cut), 11, maxPx, most, partLines);
 }
 
 /** Words in lines no wider than `maxPx`, broken after any space (texts `wrapText`). */
@@ -250,17 +255,22 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
     shapes.push({ kind: "box", key: `${c.key}:bar`, ...bar, x1: bar.x0 + P(col), radiusPx: CARD.bar / 2, fill: COLORS.hairline, opacity: o, z: z + 1 });
     if (c.progress > 0) shapes.push({ kind: "box", key: `${c.key}:done`, ...bar, x1: bar.x0 + P(col * Math.min(1, c.progress)), radiusPx: CARD.bar / 2, fill: COLORS.base, opacity: o, z: z + 2 });
   }
-  // its inputs' names, outside it: right of them 8 px off its left edge and the room of a count, half a port's step above each port
+  // its inputs' names, outside it: right of them 8 px off its left edge and the room of a count, half a port's step above each port - of
+  //  one on its right side, left of it as far off that edge, as an exit's name stands (workflow/inputNames `inputNameAt`)
   if (c.inputs.length > 1)
-    c.inputs.forEach((name, k) =>
-      texts.push({ key: `${c.key}:input:${k}`, x: c.x - P(INPUT_NAME_OUT + (c.inputRooms?.[k] ?? 0)), y: c.y - (portDown(k) - PORT_STEP / 2), anchor: "end", baseline: "middle", text: name, sizePx: 10, color: COLORS.quiet, opacity: o, z: z + 1 }),
-    );
+    c.inputs.forEach((name, i) => {
+      const { k, right } = c.inputPlaces?.[i] ?? { k: i, right: false };
+      const out = P(INPUT_NAME_OUT + (c.inputRooms?.[i] ?? 0));
+      texts.push({ key: `${c.key}:input:${i}`, ...(right ? { x: c.x + CARD_W + out, y: c.y - portDown(k) + P(EXIT_NAME_RISE) } : { x: c.x - out, y: c.y - (portDown(k) - PORT_STEP / 2) }), anchor: right ? "start" : "end", baseline: "middle", text: name, sizePx: 10, color: COLORS.quiet, opacity: o, z: z + 1 });
+    });
   const stateRect = { x0: c.x + P(textLeft), x1: c.x + P(textLeft + col), y0: c.y - P(stateTop + laid.state.length * CARD.line), y1: c.y - P(stateTop) };
   const regions: Region[] = [{ key: c.key, part: "card", rect: box, z }];
-  if (c.stateTip) regions.push({ key: c.key, part: "state", rect: stateRect, z: z + 1 });
-  const tip = statePointed && c.stateTip ? { key: `${c.key}:state`, text: c.stateTip, x: (stateRect.x0 + stateRect.x1) / 2, y: (stateRect.y0 + stateRect.y1) / 2, w: stateRect.x1 - stateRect.x0, h: stateRect.y1 - stateRect.y0 } : null;
+  // (in the tip as they are pointed at: the state's words where the card has no room for all of them - or, going on by the second, none that stand still - and what its run named)
+  const tipSaid = [ticking || spaced(laid.state.join(" ")) === spaced(c.state.text) ? "" : c.state.text, c.named].filter(Boolean).join("\n");
+  if (tipSaid) regions.push({ key: c.key, part: "state", rect: stateRect, z: z + 1 });
+  const tip = statePointed && tipSaid ? { key: `${c.key}:state`, text: tipSaid, x: (stateRect.x0 + stateRect.x1) / 2, y: (stateRect.y0 + stateRect.y1) / 2, w: stateRect.x1 - stateRect.x0, h: stateRect.y1 - stateRect.y0 } : null;
   return { shapes, texts, icons, regions, heightPx: h, tip, clock };
 }
 
-/** How wide `text` is in a card's state line (`cardFace`): whether it is cut, and so wants its tip. */
-export const stateCut = (text: string) => textWidth(text, 11) > 2 * (CARD.w - 2 * CARD.hair - 2 * CARD.side - CARD.icon - CARD.gap);
+/** Words with each run of spaces as one, as lines broken at them are put together again. */
+const spaced = (text: string) => text.replace(/\s+/g, " ").trim();

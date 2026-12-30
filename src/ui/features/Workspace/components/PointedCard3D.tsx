@@ -114,8 +114,8 @@ const PointedCard3D = forwardRef<HTMLDivElement, { title: string; numbers?: read
     >
       <div className="text-gh-black font-medium">{title}</div>
       {numbers && numbers.length > 0 && <Rows rows={numbers} />}
-      {/* (the card's most, 18rem, less its sides: px-2.5 and its border, the card being border-box) */}
-      <ResultGroups groups={groups} most="16.625rem" />
+      {/* (the card's most, 288px, less its sides: px-2.5 and its border, the card being border-box) */}
+      <ResultGroups groups={groups} most="266px" />
     </div>
   );
 });

@@ -1,3 +1,4 @@
+import { lookedAt } from "../store/lookedAt";
 import * as THREE from "three";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -105,7 +106,7 @@ export default function Make3dButton2D({ make3d, labels, asking = false, beside 
   const reach = (zoom: number) => reachAt(MAKE3D_BUTTON_PX, zoom, r);
   // (kept inside what is seen of the page: never under the tab bar or the column)
   const placeOf = (zoom: number) => {
-    if (!target) return null;
+    if (!target || lookedAt(store)) return null;
     const z = zoom || 1;
     const view = seenBox(camera as THREE.OrthographicCamera, gl.domElement.clientWidth, gl.domElement.clientHeight, store.getState().cover);
     const nat = { x: target.x, y: make3dButtonHigh(target, r, zoom) };

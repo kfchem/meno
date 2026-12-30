@@ -39,12 +39,12 @@ export function rowsShown(count: number): number {
 }
 
 /**
- * An open list's tallest, in CSS: its rows (`h-8`, 2rem each), the padding
+ * An open list's tallest, in CSS: its rows (`h-8`, 32px each), the padding
  * above them (`py-1`: the padding below them is under the last row, out of
  * sight until it is scrolled to) and the line round it - so that half the
  * tenth row shows, no more.
  */
-export const LIST_MOST_HEIGHT = `calc(${LIST_ROWS} * 2rem + 0.25rem + 2px)`;
+export const LIST_MOST_HEIGHT = `calc(${LIST_ROWS} * 32px + 4px + 2px)`;
 
 /** Whether a press is away from all of these - neither in an open list nor on its button - and so closes it. */
 export function pressedAway(target: unknown, parts: readonly ({ contains: (node: never) => boolean } | null | undefined)[]): boolean {

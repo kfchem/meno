@@ -266,8 +266,16 @@ export function frameAtBars(b: BarsLaid, x: number): number {
   return Math.min(b.count - 1, Math.max(0, i));
 }
 
-/** Which frame a slider `width` page px wide shows with the pointer `x` from its left: its thumb's middle there, as a range input takes it. */
-export function frameAtSlider(count: number, width: number, x: number): number {
+/** How far the middle of frame `i`'s bar lies from the bars' left, in page px; of its step, in a profile. */
+export const barMiddle = (b: BarsLaid, i: number): number => (b.bars ? (b.fromD + i * b.stepD + b.barD / 2) / b.k : (i + 0.5) * b.step);
+
+/** How far a slider's thumb lies, by its middle, from its left, `width` page px wide: under the bar of the frame shown; with no bars over it, from end to end within it. */
+export const thumbMiddle = (frame: number, count: number, width: number, bars: BarsLaid | null): number =>
+  bars ? barMiddle(bars, frame) : LIVE.thumb / 2 + (count > 1 ? frame / (count - 1) : 0) * (width - LIVE.thumb);
+
+/** Which frame a slider `width` page px wide shows with the pointer `x` from its left: the one whose bar is over it; with no bars, its thumb's middle there, as a range input takes it. */
+export function frameAtSlider(count: number, width: number, x: number, bars: BarsLaid | null): number {
+  if (bars) return frameAtBars(bars, x);
   const along = (x - LIVE.thumb / 2) / Math.max(1e-9, width - LIVE.thumb);
   return Math.min(count - 1, Math.max(0, Math.round(along * (count - 1))));
 }
@@ -306,7 +314,7 @@ export function chipRise(s: Pick<ChipState, "measures" | "facts" | "read" | "mad
 }
 
 /** A chip as drawn: its boxes, words, icons and profile; its box on the page; how tall it is, in page px; and where its bars and slider lie. */
-export type LiveDrawn = Drawn & { box: Rect; heightPx: number; bars: { left: number; foot: number; laid: BarsLaid } | null; slider: { left: number; width: number } | null };
+export type LiveDrawn = Drawn & { box: Rect; heightPx: number; bars: { left: number; foot: number; laid: BarsLaid } | null; slider: { left: number; width: number; bars: BarsLaid | null } | null };
 
 /**
  * The chip `s` hung from `at` - its molecule's lowest point -
@@ -361,7 +369,7 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
       if (shown > 0) drawBars(s, above.above, laid, cx + P(left), top - P(by), shown * o, zBase + 1, shapes, polys);
       // (a bar that did not finish, pointed at: why, in the page's tip over it)
       if (s.pointed != null && laid.bars && above.above[s.pointed] == null && shown >= 1)
-        tip = { key: `${s.key}:bar:${s.pointed}`, text: unfinishedWhy(c, s.pointed), x: cx + P(left + (laid.fromD + s.pointed * laid.stepD + laid.barD / 2) / laid.k), y: top - P(by + LIVE.bars - 2), w: P(laid.barD / laid.k), h: P(4) };
+        tip = { key: `${s.key}:bar:${s.pointed}`, text: unfinishedWhy(c, s.pointed), x: cx + P(left + barMiddle(laid, s.pointed)), y: top - P(by + LIVE.bars - 2), w: P(laid.barD / laid.k), h: P(4) };
       if (shown > 0.5) regions.push({ key: s.key, part: "bars", rect: { x0: cx + P(left), x1: cx + P(-left), y0: top - P(by + LIVE.bars), y1: top - P(by) }, z: zBase + 1, cursor: "sideways" });
       by += LIVE.bars;
     }
@@ -370,11 +378,11 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
     const mid = top - P(trackTop + LIVE.track / 2);
     if (shown > 0) {
       shapes.push({ kind: "box", key: `${s.key}:track`, x0: cx + P(left), x1: cx - P(left), y0: mid - P(LIVE.track / 2), y1: mid + P(LIVE.track / 2), radiusPx: LIVE.track / 2, fill: COLORS.background, fillAlpha: 0.6, line: { widthPx: 1, color: COLORS.hairline }, opacity: o * shown, z: zBase + 1 });
-      const along = c.count > 1 ? s.frame / (c.count - 1) : 0;
-      shapes.push({ kind: "ring", key: `${s.key}:thumb`, x: cx + P(left + LIVE.thumb / 2 + along * (m.width - LIVE.thumb)), y: mid, diameterPx: LIVE.thumb, fill: COLORS.base, line: { widthPx: 1, color: COLORS.hairline }, opacity: o * shown, z: zBase + 2 });
+      shapes.push({ kind: "ring", key: `${s.key}:thumb`, x: cx + P(left + thumbMiddle(s.frame, c.count, m.width, barsAt?.laid ?? null)), y: mid, diameterPx: LIVE.thumb, fill: COLORS.base, line: { widthPx: 1, color: COLORS.hairline }, opacity: o * shown, z: zBase + 2 });
     }
-    sliderAt = { left: cx + P(left), width: m.width };
-    if (shown > 0.5) regions.push({ key: s.key, part: "slider", rect: { x0: cx + P(left), x1: cx - P(left), y0: mid - P(LIVE.thumb / 2), y1: mid + P(LIVE.thumb / 2) }, z: zBase + 1, cursor: "sideways" });
+    sliderAt = { left: cx + P(left), width: m.width, bars: barsAt?.laid ?? null };
+    // (as far past its ends as its thumb can lie, under the first of many bars or the last)
+    if (shown > 0.5) regions.push({ key: s.key, part: "slider", rect: { x0: cx + P(left - LIVE.thumb / 2), x1: cx - P(left - LIVE.thumb / 2), y0: mid - P(LIVE.thumb / 2), y1: mid + P(LIVE.thumb / 2) }, z: zBase + 1, cursor: "sideways" });
     by = trackTop + LIVE.track + LIVE.trackRoom;
     // what the calculation was, or what its energies are: centred under the bars
     for (const [i, l] of m.under.entries()) text(`under:${i}`, -l.width / 2, by + i * LIVE.rowLine, LIVE.rowLine, l.text, CHIP.size, COLORS.quiet, shown);
@@ -479,7 +487,7 @@ function drawBars(s: ChipState, above: readonly (number | null)[], b: BarsLaid, 
     });
     return;
   }
-  const xOf = (i: number) => left + P((i + 0.5) * b.step);
+  const xOf = (i: number) => left + P(barMiddle(b, i));
   // (the profile in pieces: one through each run of frames that finished, broken at each that did not)
   const runs: number[][] = [];
   above.forEach((e, i) => {

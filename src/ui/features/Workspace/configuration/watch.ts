@@ -42,6 +42,7 @@ import { onceStill } from "../utils/pageMoving";
  */
 export const MENO_MOVES: Readonly<Record<string, string>> = {
   "clean up": "Clean-up",
+  "draw flat": "Draw flat",
   "turn over": "Turn over",
   "turn selection": "Rotate",
   "expand abbreviation": "Expand",
@@ -164,7 +165,7 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     keeping = true;
     try {
       // (joined to the step that made the change, a click's as much as a drag's: one undo takes back the change and what it keeps)
-      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now }), { joinTop: true, onto: step.state });
+      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now }), { joinTop: true, onto: step.state, states: true });
     } finally {
       keeping = false;
     }

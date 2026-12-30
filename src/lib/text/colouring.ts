@@ -19,9 +19,10 @@ import { parser as pythonParser } from "@lezer/python";
 import { parser as jsonParser } from "@lezer/json";
 import { parser as xmlParser } from "@lezer/xml";
 import { GFM, parseCode, parser as markdownParser } from "@lezer/markdown";
-import { folded, holdsMark, type GrammarDecl } from "../plugins/manifest";
+import type { GrammarDecl } from "../plugins/manifest";
 import { grammarText } from "../plugins/known";
-import { extensionOf, kindOf, kinds, textKinds, type Kind, type PluginGrammar, type TextKind } from "../io/kinds";
+import { kinds, textKinds, type Kind, type PluginGrammar, type TextKind } from "../io/kinds";
+import { colouredAs, type Read } from "./colouredAs";
 import { grammarParser } from "./grammars";
 import { isNumber, TONE_NAMES, type Tone } from "./tones";
 import { SHELL_START, shellLine, type ShellState } from "./shell";
@@ -233,31 +234,13 @@ class ShellColouring implements Colouring {
 
 // --- which ------------------------------------------------------------------
 
-/** The names a shell or job script goes by: coloured as one, and offered by Open (ui/views/openFile). */
-export const SHELL_NAMES: ReadonlySet<string> = new Set([".sh", ".bash", ".slurm", ".pbs", ".sge"]);
-
-/** What a text's first line, `#!`, says reads it: a shell, Python - or none Meno colours. */
-function shebang(text: string): "shell" | "python" | null {
-  const m = /^#![ \t]*(\S+)([^\r\n]*)/.exec(text);
-  if (!m) return null;
-  const named = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-  let program = named(m[1]);
-  // (`env`: the first word after it that is no setting of its own)
-  if (program === "env") program = named(m[2].split(/\s+/).find((w) => w && !w.startsWith("-") && !w.includes("=")) ?? "");
-  return /^(sh|bash|zsh|ksh|dash|ash)$/.test(program) ? "shell" : /^python[\d.]*$/.test(program) ? "python" : null;
-}
-
-/** Lezer's grammars, by the names their files go by. */
-const GRAMMARS: Record<string, { parser: Parser; highlighter: Highlighter; inner?: true }> = {
-  ".py": { parser: pythonParser, highlighter: PYTHON },
-  ".json": { parser: jsonParser, highlighter: JSON_TONES },
-  ".xml": { parser: xmlParser, highlighter: XML },
-  ".md": { parser: MARKDOWN_PARSER, highlighter: MARKDOWN, inner: true },
-  ".markdown": { parser: MARKDOWN_PARSER, highlighter: MARKDOWN, inner: true },
+/** Lezer's grammars, by what they read. */
+const GRAMMARS: Record<Read, { parser: Parser; highlighter: Highlighter; inner?: true }> = {
+  python: { parser: pythonParser, highlighter: PYTHON },
+  json: { parser: jsonParser, highlighter: JSON_TONES },
+  xml: { parser: xmlParser, highlighter: XML },
+  markdown: { parser: MARKDOWN_PARSER, highlighter: MARKDOWN, inner: true },
 };
-
-/** How far into a text its lines are looked at, for what a kind of text's lines begin with. */
-const HEAD = 4096;
 
 /** A plugin's grammar's colouring: its grammar read from the plugin's folder, made into a parser - none, where there is none to read. */
 function pluginColouring(g: PluginGrammar, grammarOf: (plugin: string, file: string) => string | undefined, onReady?: () => void): Colouring | null {
@@ -270,16 +253,7 @@ function pluginColouring(g: PluginGrammar, grammarOf: (plugin: string, file: str
   );
 }
 
-/**
- * How a text is coloured: by Lezer's grammar, where its name says it is
- * Python, JSON or XML; as a shell script, where its name says it is one;
- * else by the grammar of the kind it is told to be,
- * where a plugin added brings one - by what it holds (lib/io/kinds), as a
- * file is; or, a kind of text a plugin knows by name, by its name and what
- * its first lines begin with; else by what its first line, `#!`, says reads
- * it; else not at all. `onReady`, once a plugin's
- * grammar has been made into a parser.
- */
+/** How a text is coloured, by what it is coloured as (./colouredAs), or not at all. `onReady`, once a plugin's grammar has been made into a parser. */
 export function colouringFor(
   name: string,
   text: string,
@@ -288,16 +262,10 @@ export function colouringFor(
   onReady?: () => void,
   grammarOf: (plugin: string, file: string) => string | undefined = grammarText,
 ): Colouring | null {
-  const ext = extensionOf(name);
-  const lezer = GRAMMARS[ext];
-  if (lezer) return new GrammarColouring(lezer.parser, lezer.highlighter, undefined, lezer.inner);
-  if (SHELL_NAMES.has(ext)) return new ShellColouring();
-  const kind = kindOf(name, text, among);
-  if (kind?.grammar) return pluginColouring(kind.grammar, grammarOf, onReady);
-  const head = folded(text.slice(0, HEAD).replace(/\r\n?/g, "\n"));
-  const known = ext ? texts.find((k) => k.extensions.includes(ext) && (!k.marks.length || k.marks.some((m) => holdsMark(head, m)))) : undefined;
-  if (known) return pluginColouring(known.grammar, grammarOf, onReady);
-  const said = shebang(text);
-  if (said === "shell") return new ShellColouring();
-  return said === "python" ? new GrammarColouring(pythonParser, PYTHON) : null;
+  const as = colouredAs(name, text, among, texts);
+  if (!as) return null;
+  if (as === "shell") return new ShellColouring();
+  if (typeof as !== "string") return pluginColouring(as, grammarOf, onReady);
+  const { parser, highlighter, inner } = GRAMMARS[as];
+  return new GrammarColouring(parser, highlighter, undefined, inner);
 }

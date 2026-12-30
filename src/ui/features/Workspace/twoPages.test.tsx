@@ -81,7 +81,7 @@ describe("two pages in one window", () => {
     await p.does(() => {
       letGo = followPageEdge("t", { getBoundingClientRect: () => ({ left: 0, right: 1000 }) } as Element, store);
       useTextMenu.on(store).getState().open(7, 8, {} as TextMenuTarget);
-      useProtonationMark.on(store).getState().mark({ id: 5, atoms: [1] });
+      useProtonationMark.on(store).getState().mark({ id: 5, atoms: [1], on: store });
       sayDropRefused(store, "Refused.");
     });
     expect(read).toEqual({ window: NOTHING, "page 1": { corner: 292, menu: 7, mark: 5, refused: "Refused.", said: [] }, "page 2": NOTHING });

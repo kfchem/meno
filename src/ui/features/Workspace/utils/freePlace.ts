@@ -1,20 +1,20 @@
 import { arrowBox, besidesBoxes, captionBox, orbitalBox, shapeFrame, type Box } from "./extent";
-import { labelBoxes, labelledPart } from "./labelBoxes";
+import { groupBoxes, labelBoxes, labelledPart } from "./labelBoxes";
 import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touching } from "./conversationRooms";
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
 import { wordsAsLaid } from "./arrowWords";
 export { labelBoxes, labelledPart, conversationRooms, outOfRooms };
-import type { Drawn, EditorState, Model } from "../store/types";
+import type { Drawn, EditorState, Model, Molecule3D } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
-import { CARD_W } from "../workflow/look";
+import { CARD_W, PX } from "../workflow/look";
 import { cardHighOf } from "../workflow/kinds";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { ImportedScheme } from "../document";
 import { style3dOf } from "../style3dOf";
 import type { Style3D } from "../../../../lib/chem/style3d";
-import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, rowAbout, rowAfter, solidOf } from "./molecule3d";
+import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, rowAbout, rowAfter, searchCutShort, solidOf } from "./molecule3d";
 import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
@@ -26,11 +26,13 @@ import { firstTurn } from "./firstTurn";
 import { cornersOf } from "./corners";
 import { chipsRoom, seenFrame as seenBox, type ChipsAround } from "../workflow/selectionSet";
 import { drawnIn } from "./chipsPlace";
-import { PX } from "../workflow/look";
-import type { Molecule3D } from "../store/types";
+import { partsBounds } from "../workflow/parts";
+import { boxOf as slideBox } from "../presenting/slides";
+import { pdfRoom } from "../../../../lib/pdf/layout";
+import { sheetRoom } from "./textSheets";
 import { schemeRead } from "./fileDrawn";
 import type { ProcessedFileResult } from "./io";
-import { boxOf, takenOnPage } from "../chem/make3d";
+import { boxOf, takenOnPage } from "../chem/blocks3d";
 
 type Pt = { x: number; y: number };
 
@@ -92,7 +94,7 @@ const NOTES_HIGH = NOTES_MARK_PX * PX;
 /**
  * Boxes round what a molecule in 3D shows besides its atoms, as it is seen
  * (`seen`, its atoms' bounds on the page): its frames chip under it, as
- * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`; what it was edited from). A place
+ * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`; what it was edited from; its search cut short). A place
  * found clear of its atoms alone was found over these: a TS's notes over
  * the chip of the molecule above it. `around`: what it stands among - one superposed has the chips of them all, given with the first of
  * them, where no drawing lies (workflow/selectionSet `chipsRoom`).
@@ -102,7 +104,7 @@ export function shownBeside(m: Molecule3D, seen: Box, style: Style3D, around: Ch
   const first = m.superposed && around.molecules.find((o) => o.superposed?.id === m.superposed!.id);
   const chips = !first || first.id === m.id ? chipsRoom(m, seen, style, around) : null;
   if (chips) out.push(chips);
-  if (notesOf(m, solidOf(m, style), lookOf(m)).length || m.edited) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
+  if (notesOf(m, solidOf(m, style), lookOf(m)).length || m.edited || searchCutShort(m.made)) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
   return out;
 }
 
@@ -113,7 +115,7 @@ const chipsAround = (st: EditorState, labels: readonly Box[]): ChipsAround => ({
 export const offCycles = (st: EditorState, at?: Pt): EditorState => ({ ...st, cycles: at ? st.cycles.filter((c) => cycleRooms({ cycles: [c] }, at).length) : [] });
 
 /** Each of `st`'s shapes, all it draws: a rectangle or an ellipse with its inside, a line by its own box, brackets with the word at them. */
-const shapeRooms = (st: Pick<EditorState, "shapes" | "model">, style: DrawingStyle): Box[] => {
+export const shapeRooms = (st: Pick<EditorState, "shapes" | "model">, style: DrawingStyle): Box[] => {
   const opts = editorLayoutOptions(style);
   return withTheirWords(st.shapes, bracketsSaid(st.shapes, st.model)).map((s) => shapeExtent(s, opts));
 };
@@ -125,7 +127,7 @@ export function pageBoxes(st: EditorState, style: DrawingStyle, framed = false):
     style,
   );
   const labels = labelBoxes(labelledPart(st.model), style);
-  out.push(...labels);
+  out.push(...labels, ...groupBoxes(st.model, style));
   out.push(...(framed ? st.shapes.map(shapeFrame) : shapeRooms(st, style)));
   // (and where renders under way will put what they make: render/renders)
   out.push(...(st.renderFrames ?? []));
@@ -185,7 +187,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
   };
   const { x: cx, y: cy } = result.centroid;
   for (const a of result.model.atoms) take(a.x - cx - pad, a.y - cy - pad, a.x - cx + pad, a.y - cy + pad);
-  for (const b of labelBoxes(labelledPart(result.model), drawingStyle)) take(b.x0 - cx, b.y0 - cy, b.x1 - cx, b.y1 - cy);
+  for (const b of [...labelBoxes(labelledPart(result.model), drawingStyle), ...groupBoxes(result.model, drawingStyle)]) take(b.x0 - cx, b.y0 - cy, b.x1 - cx, b.y1 - cy);
   // (its "+" signs, each a label's size, as the page measures them: ./extent)
   const plusHalf = editorLayoutOptions(drawingStyle).fontPx / 2;
   for (const p of scheme.pluses ?? []) take(p.x - plusHalf, p.y - plusHalf, p.x + plusHalf, p.y + plusHalf);
@@ -211,7 +213,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
-/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand and orbitals free of it, where it has any: all of it one block, as `centredAt` puts it down. `whole`: its shapes with all they draw, the word at brackets too, as what comes by itself is measured (`roomByItself`). */
+/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand, orbitals free of it and all else it carries but molecules in 3D (`pointedFoot`), where it has any: all of it one block, as `centredAt` puts it down. `whole`: its shapes with all they draw, the word at brackets too, and its slides, as what comes by itself is measured (`roomByItself`). */
 export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = false): Box {
   const pad = NOMINAL_BOND_LENGTH / 2;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -222,7 +224,7 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = fal
     y1 = Math.max(y1, b.y1 - at.y);
   };
   for (const a of model.atoms) take({ x0: a.x - pad, y0: a.y - pad, x1: a.x + pad, y1: a.y + pad });
-  for (const b of labelBoxes(labelledPart(model), style)) take(b);
+  for (const b of [...labelBoxes(labelledPart(model), style), ...groupBoxes(model, style)]) take(b);
   for (const p of model.pluses ?? []) take({ x0: p.x - pad, y0: p.y - pad, x1: p.x + pad, y1: p.y + pad });
   for (const c of model.captions ?? []) take(captionBox(c, editorLayoutOptions(style)));
   for (const b of (model.arrows ?? []).map(arrowBox)) take({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad });
@@ -234,6 +236,10 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = fal
     const b = strokesBounds(k.strokes, inkWidth(k, opts.pointPx ?? 0, bondLinePtOf(opts)) / 2);
     if (b) take(b);
   }
+  // (and what else a copy or a record carries: its cycles, PDFs, texts' sheets, sets and steps' cards)
+  for (const b of [...cycleRooms(model), ...(model.pdfs ?? []).map(pdfRoom), ...(model.sheets ?? []).map(sheetRoom), model.flow ? partsBounds(model.flow) : null]) if (b) take(b);
+  // (its slides where it comes by itself: one put down by hand may reach over a conversation's frame beside it, ./arrivalPlace `sheetPlace`)
+  if (whole) for (const s of model.slides ?? []) take(slideBox(s));
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
@@ -294,21 +300,18 @@ function nearestRoom(st: EditorState, there: readonly Box[], foot: Box, at: Pt):
 
 /**
  * Where a thing goes that comes by itself, nobody having pointed a place for
- * it - a file's drawing opened, a paste with the pointer off the drawing -
- * near `at`, the middle of the view: as one asked for there goes
- * (`freeRoomFor`), and clear of the page's shapes too, neither on one nor in
- * it. A shape is a place to put a thing only for the person's own hand.
+ * it - a file's drawing opened, whatever is pasted with the pointer off the
+ * drawing, a structure typed in Space's field - near `at`, the middle of the
+ * view: as one asked for there goes (`freeRoomFor`, `by` too), and clear of
+ * the page's shapes, neither on one nor in it. A shape is a place to put a
+ * thing only for the person's own hand. A slide is one for this too - but not
+ * for what `brings` a slide of its own, a slide copied or a record with one,
+ * which goes clear of the slides there as well.
  */
-export const roomByItself = (st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt => nearestRoom(st, pageBoxes(offCycles({ ...st, slides: [] }), style), foot, at);
-
-/**
- * Where a thing pasted with the pointer off the drawing goes that may lie
- * over what is there - words, a picture, a file - its place `to` found:
- * there, unless it would lie on a shape or in one; then in the free room
- * nearest `at` (`roomByItself`), its box there `bare`, where `foot` is that
- * of a row moved along (`pointedPlace`).
- */
-export const offShapes = (st: EditorState, foot: Box, at: Pt, style: DrawingStyle, to: Pt, bare = foot): Pt => (touching(shapeRooms(st, style), foot, to) ? roomByItself(st, bare, at, style) : to);
+export function roomByItself(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, by: readonly Pt[] = [], brings: Pick<Drawn, "slides"> = {}): Pt {
+  const inside = by.length ? roomInFrame(st, foot, at, by, () => standing(st, style)) : null;
+  return inside ?? nearestRoom(st, pageBoxes(offCycles(brings.slides?.length ? st : { ...st, slides: [] }), style), foot, at);
+}
 
 /**
  * Where a thing goes that the person pastes or drops at `at` - a drawing, a
@@ -330,10 +333,14 @@ export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingS
   return freeRoomFor(st, bare, at, style, [by]);
 }
 
-/** The room `drawn` takes about `at`, its molecules in 3D with it, each as it will first be seen. */
-export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: DrawingStyle): Box {
-  const solids = (drawn.molecules3d ?? []).map((m) => seenBox(m as Molecule3D, style3dOf(st), m.turn ?? firstTurn(m), m.frame));
-  const flat = drawnFoot(drawn, at, style);
+/** The room `drawn` takes about `at` (`drawnFoot`, `whole` too), its molecules in 3D with it, each as it will first be seen - `whole`, with its frames chip and its notes. */
+export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: DrawingStyle, whole = false): Box {
+  const style3d = style3dOf(st);
+  const solids = (drawn.molecules3d ?? []).flatMap((m) => {
+    const seen = seenBox(m as Molecule3D, style3d, m.turn ?? firstTurn(m), m.frame);
+    return whole ? [seen, ...shownBeside(m as Molecule3D, seen, style3d)] : [seen];
+  });
+  const flat = drawnFoot(drawn, at, style, whole);
   return solids.reduce((u, b) => ({ x0: Math.min(u.x0, b.x0 - at.x), y0: Math.min(u.y0, b.y0 - at.y), x1: Math.max(u.x1, b.x1 - at.x), y1: Math.max(u.y1, b.y1 - at.y) }), flat);
 }
 

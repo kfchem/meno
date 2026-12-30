@@ -10,7 +10,8 @@ import { setMembers, type Frame } from "./entries";
 import { easedOut, frameAround, framesFitted, framesSettled, holdsToFit, memberBoxes, pushedOut, setSized, sizedByHand, structureBox } from "./fitFrames";
 import { BETWEEN, CARD_H, CARD_W, CHIP, PX, SET_PAD, SET_TOP } from "./look";
 import { addSet, markMade, moveSet } from "./model";
-import { LEAST_W, NUMBER_ROOM, roomOf, type RunWith } from "./run";
+import { LEAST_W, type RunWith } from "./run";
+import { NUMBER_ROOM, roomOf } from "./setsLaid";
 
 /** Each molecule reaching R about its middle, as a look draws it: 2.4 across, less than a name's room (LEAST_W). */
 const R = 1.2;
@@ -90,6 +91,32 @@ describe("a set's frame", () => {
     doc.edit("fit", (d) => framesSettled(d, d, reach));
     expect(frameOf(doc.getState()).y0).toBeCloseTo(frameOf(plain.getState()).y0 - CHIP, 9);
     expect(frameOf(doc.getState()).y1).toBeCloseTo(frameOf(plain.getState()).y1, 9);
+  });
+
+  it("reaches as far below a stack's molecule, or a stack's drawing, as the stack's chip does - none where it is laid out as a grid, or is one alone", () => {
+    const plain = frameOf(fitted().getState()).y0;
+    const lowOf = (stack: object, count = 2) => {
+      const doc = workspace();
+      for (let k = 0; k < count; k++) doc.edit("place", (d) => addMolecule3d(d, { ...mol(0, 0), stack: stack as never }));
+      doc.edit("set", (d) => addSet(d, { x0: -3, y0: -3, x1: 3, y1: 3 }));
+      doc.edit("fit", (d) => framesSettled(d, d, reach));
+      return frameOf(doc.getState()).y0;
+    };
+    expect(lowOf({ id: 1 })).toBeCloseTo(plain - CHIP, 9);
+    expect(lowOf({ id: 1, spread: true })).toBeCloseTo(plain, 9);
+    expect(lowOf({ id: 1 }, 1)).toBeCloseTo(plain, 9);
+    // (drawn flat: two records of a file, standing in one place)
+    const drawnLow = (stack?: object) => {
+      const doc = workspace();
+      const record = (n: number) => (stack ? { stack: { id: 1, record: n, ...stack } } : {});
+      const atoms = [0, 1].flatMap((n) => [{ id: 2 * n + 1, x: -0.65, y: 0, r: 0.9, el: "C", ...record(n) }, { id: 2 * n + 2, x: 0.65, y: 0, r: 0.9, el: "C", ...record(n) }]);
+      doc.edit("place", (d) => ({ ...d, model: { atoms, bonds: [{ id: 1, a: 1, b: 2, order: 1 }, { id: 2, a: 3, b: 4, order: 1 }] }, nextId: 9 }) as never);
+      doc.edit("set", (d) => addSet(d, { x0: -3, y0: -3, x1: 3, y1: 3 }));
+      doc.edit("fit", (d) => framesSettled(d, d, reach));
+      return frameOf(doc.getState()).y0;
+    };
+    expect(drawnLow({})).toBeCloseTo(drawnLow() - CHIP, 9);
+    expect(drawnLow({ spread: true })).toBeCloseTo(drawnLow(), 9);
   });
 
   it("keeps room for each of a number of members, pictures and structures among them", () => {

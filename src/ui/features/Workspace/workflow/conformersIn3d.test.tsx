@@ -3,6 +3,7 @@
  * once, as a job - nothing of them is asked (docs/PLUGINS.md, *As many as the molecule needs, in rounds*); and what a step's card says of
  * runs that differ in an option (docs/WORKFLOWS.md, *Results*).
  */
+import "../parts/all";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +14,8 @@ import { PLUGINS } from "../../../../lib/calc/catalog";
 import { addMolecule3d, createWorkspaceDocument, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { storeOf } from "../store";
 import type { StepRunKept, WorkflowStep } from "../store/types";
-import { optionsFor, optionsNeed, stepOptions } from "./doers";
+import { optionsFor, stepOptions } from "./doers";
+import { optionsNeed } from "./stepNeeds";
 import { searchesSolids } from "./flow";
 import { optionsOf } from "./kinds";
 import { addSet, addStep, connect } from "./model";
@@ -78,10 +80,12 @@ describe("a Conformers step on molecules in 3D", () => {
     }
   });
 
-  it("is so on its card (Workflow2D): its options, what it still needs, and its own window kept", () => {
-    const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
-    expect(layer).toMatch(/const once = searchesSolids\(flow, s\);/);
-    expect(layer).toMatch(/: once \? askedOnce\(stepOptions\(s\)\) : stepOptions\(s\);/);
+  it("is so on its card (cardOptions, Workflow2D): its options, what it still needs, and its own window kept", () => {
+    const read = (name: string) => readFileSync(join(__dirname, name), "utf8");
+    const layer = read("../components/Workflow2D.tsx");
+    expect(read("cardOptions.ts")).toMatch(/const once = searchesSolids\(flow, s\);/);
+    expect(read("cardOptions.ts")).toMatch(/: once \? askedOnce\(stepOptions\(s\)\) : stepOptions\(s\);/);
+    expect(layer).toMatch(/onDrawn, once \} = cardOptions\(flow, s\);/);
     expect(layer).toMatch(/notReadyFor\(s, once\)/);
     expect(layer).toMatch(/asks=\{!!optionsNeed\(s, once\)\}/);
     expect(layer).toMatch(/onDrawn \|\| once \? \{ \.\.\.s\.options, \.\.\.values \}/);

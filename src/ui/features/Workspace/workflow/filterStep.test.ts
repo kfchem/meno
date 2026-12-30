@@ -11,10 +11,12 @@ import { inputKey, resultOf } from "./flow";
 import { conditionsIn } from "../../../../lib/nodes/filter";
 import { optionsFor } from "./doers";
 import { filterAsks } from "./filterAsks";
-import { filterHow, howOf, kindInfo } from "./kinds";
+import { kindInfo } from "./kinds";
+import { filterHow, howOf, kindSaid } from "./kindSaid";
 import { addSet, addStep, connect, updateStep } from "./model";
 import { runStep, type RunWith } from "./run";
 import { STATE_FINISHED } from "./meno";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 
@@ -150,7 +152,7 @@ describe("a Filter step", () => {
 
   it("says how it filters on its card: its conditions as read, all or any", () => {
     const info = kindInfo("filter");
-    expect(howOf(info.options!, { conditions: "nll<30;mw <= 500", match: "all" }, info.how)).toBe("nll < 30 and mw \u2264 500");
+    expect(howOf(info.options!, { conditions: "nll<30;mw <= 500", match: "all" }, kindSaid(info.kind).how)).toBe("nll < 30 and mw \u2264 500");
     expect(filterHow("nll < 30; mw <= 500", "any")).toBe("nll < 30 or mw \u2264 500");
     expect(filterHow("", "all")).toBe("No conditions yet");
     expect(filterHow("nll 30", "all")).toMatch(/compares nothing/);

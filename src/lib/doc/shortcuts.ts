@@ -196,7 +196,7 @@ export function clipboardIntent(event: KeyLike & { altKey?: boolean }): "copy" |
   return key === "c" ? "copy" : key === "x" ? "cut" : key === "v" ? "paste" : null;
 }
 
-/** The key that copies, for a copy asked for by no key (src/web/structure/editor). */
+/** The key that copies, for a copy asked for by no key (src/web/workspace/editor). */
 export const COPY_KEY = { key: "c", ctrlKey: true } as const;
 
 /** Ctrl/Cmd+O opens files, from wherever the keys are. */

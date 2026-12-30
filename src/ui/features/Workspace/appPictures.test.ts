@@ -1,5 +1,5 @@
 // What the app draws of a structure given as text, by the app's own way in - a SMILES put on the page, a file opened - and exported
-// as SVG: the one drawing every other way of showing it is held to (src/web/structure/renderStructure.test.ts).
+// as SVG: the one drawing every other way of showing it is held to (src/web/workspace/renderStructure.test.ts).
 import { describe, expect, it } from "vitest";
 import sampleRxn from "../../../samples/diels-alder.rxn?raw";
 import { MENO } from "../../../lib/chem/style";

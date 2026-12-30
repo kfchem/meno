@@ -1,5 +1,4 @@
-import ConversationBody from "./conversation/ConversationBody";
-import { COLUMN_TAB } from "./conversation/tabs";
+import { usePart } from "./parts/usePart";
 import type { Conversation } from "./conversation/types";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -18,6 +17,8 @@ import { DURATION, EASE_SLIDE, FADE } from "../../theme/motion";
 import { documentOf, useEditor, useEditorStore } from "./store";
 import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
+import { usePage } from "../../page";
+import { usePageUse } from "./pageParts";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
 import SetTableBody from "./workflow/SetTableBody";
 import { ColumnsNeed } from "./workflow/columnsNeed";
@@ -29,6 +30,7 @@ import { fillOf, isFilling, useCompoundFills } from "./utils/compoundFills";
 import { holdsCompounds } from "./utils/compoundSetPage";
 import { holdsMolecules, readAsTable } from "./workflow/entries";
 import { setName } from "./workflow/doers";
+import { asFileHasIt } from "../../../lib/text/editing";
 import { COLUMN_NARROWEST, COLUMN_WIDEST, columnWidthFor, jobStateSaid, lostSaid, textExportPath } from "./utils/texts";
 import { takenBeside } from "../../../lib/io/beside";
 import { shortcutLabel } from "../../../lib/doc/shortcuts";
@@ -41,7 +43,8 @@ import PrintButton from "./components/PrintButton";
 import { usePrinting } from "./hooks/usePrinting";
 import { figureStructuresHad } from "./utils/pdfStructures";
 import { indexOnce, lensGoesWhenMoved, mentionUnder } from "./utils/compoundLens";
-import { PRESS_WIDENED, structureAt, type PageStructure } from "./utils/pageStructures";
+import type { PageStructure } from "./utils/pageStructures";
+import { PRESS_WIDENED, structureAt } from "./utils/structureAt";
 import { dragStructure, picksAfter, sayWhy, togglesPick } from "./components/structureDrag";
 import { letterAt, letterInBand, letterNear, lineAt, placeAt, textHad, wordAt, wordsBetween } from "../../../lib/pdf/text";
 import { pressOn } from "../../../lib/pdf/press";
@@ -58,7 +61,7 @@ import { figureAt, figuresHad, type Box } from "../../../lib/pdf/figures";
 import { linkAt, linksOf, type PdfLink } from "../../../lib/pdf/reader";
 import { goBack, isBackKey, linkHint, readerOf } from "./components/pdfColumnReader";
 import { DOUBLE_CLICK_MS } from "./constants";
-import { atomAtSpot } from "./utils/figures";
+import { atomAtSpot } from "./utils/figurePlaces";
 import StepList from "./presenting/StepList";
 import { useHost } from "../../../lib/page/host";
 import { typesInto } from "../../../lib/page/typesInto";
@@ -116,7 +119,8 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   const tables = useMemo(() => setsRead.flatMap((id) => sets.filter((b) => b.id === id && (readAsTable(page.getState(), b) || !!fillOf(fills, documentOf(page), b.id)))), [sets, setsRead, page, fills]);
   // (a conversation read here: over all else - conversation/ConversationBody)
   const talkId = useEditor((s) => s.conversationShown);
-  const talk = useEditor((s) => (talkId == null ? undefined : s.conversations.find((c) => c.id === talkId)));
+  const conversations = usePart("conversations");
+  const talk = useEditor((s) => (talkId == null || !conversations ? undefined : s.conversations.find((c) => c.id === talkId)));
   // (the steps of the talk's slides, listed here over all else - presenting/StepList)
   const listed = useEditor((s) => s.stepListShown);
   const table = talk || listed ? undefined : tables.find((b) => b.id === tableId);
@@ -156,7 +160,9 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   const [stepsWidth, setStepsWidth] = useState<number | null>(null);
   const pdfWidth = useEditor((s) => s.pdfColumnWidth);
   const setPdfWidth = useEditor((s) => s.setPdfColumnWidth);
-  const canvas = room || window.innerWidth;
+  // (till it is measured, what the page is shown in: an element is narrower than the window, and the column is there at its own width from its first frame)
+  const thisPage = usePage();
+  const canvas = room || thisPage.width;
   const widest = Math.max(COLUMN_NARROWEST, canvas * COLUMN_WIDEST);
   // (filling the workspace: as wide as the canvas, over all of it, the tabs and its own header kept)
   const filled = useEditor((s) => s.columnFilled);
@@ -263,6 +269,7 @@ function Column({
   width: number;
 }) {
   const store = useEditorStore();
+  const conversations = usePart("conversations");
   const steps = useEditor((s) => s.steps);
   const showSetTable = useEditor((s) => s.showSetTable);
   const stopReadingSetTable = useEditor((s) => s.stopReadingSetTable);
@@ -275,6 +282,7 @@ function Column({
   const locked = useLocked((s) => s.shas);
   const find = useEditor((s) => s.pdfFind);
   const editText = useEditor((s) => s.editText);
+  const looking = usePageUse() === "looked at";
   // (a text just made to be written in: given the keys as it shows)
   const toWrite = useEditor((s) => s.textToWrite);
   const closeTexts = useEditor((s) => s.closeTexts);
@@ -314,7 +322,7 @@ function Column({
     try {
       setError(null);
       const picked = await askWhere({ title: "Export", name: textExportPath(t, t.path ? await takenBeside(t.path, isThere) : undefined) });
-      if (picked) await writeDocument(picked, t.text);
+      if (picked) await writeDocument(picked, asFileHasIt(t));
     } catch (e) {
       setError(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -338,7 +346,7 @@ function Column({
           {read.map((p) => (
             <Name key={`pdf-${p.id}`} name={p.name} title={p.name} chosen={p.id === pdf?.id} onShow={() => showPdf(p.id)} onClose={() => stopReadingPdf(p.id)} />
           ))}
-          {talk && <Name key={`talk-${talk.id}`} name={COLUMN_TAB.name} title={COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
+          {conversations && talk && <Name key={`talk-${talk.id}`} name={conversations.COLUMN_TAB.name} title={conversations.COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
           {listed && <Name key="steps" name="Steps" title="The steps of the talk's slides" icon={<PresentationChartBarIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().showStepList(false)} />}
           {tables.map((b) => (
             <Name key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
@@ -424,12 +432,12 @@ function Column({
               {markdown && !source ? (
                 <MarkdownBody entry={columnText(store, shown.id, shown.text)} reader={markdownReaderOf(columnText(store, shown.id, shown.text), shown.text)} value={shown.text} name={shown.name} />
               ) : (
-                <TextBody entry={columnText(store, shown.id, shown.text)} value={shown.text} name={shown.name} onChange={(v) => editText(shown.id, v)} write={toWrite === shown.id} onWrite={() => store.getState().wroteText()} />
+                <TextBody entry={columnText(store, shown.id, shown.text)} value={shown.text} name={shown.name} onChange={(v) => editText(shown.id, v)} asRead={looking} write={toWrite === shown.id} onWrite={() => store.getState().wroteText()} />
               )}
             </div>
           )}
         </AnimatePresence>
-        {talk && <ConversationBody key={`talk-${talk.id}`} conversation={talk} />}
+        {conversations && talk && <conversations.Body key={`talk-${talk.id}`} conversation={talk} />}
         {listed && <StepList />}
         {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
         {table &&

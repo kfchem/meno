@@ -5,6 +5,7 @@
  * bond already, NBoc on a C=N, states no side, so none is written (docs/EDITOR-2D.md, *What a label does not say*). Known answers: E of
  * an aldimine R-N=CH-R' is trans, Z is cis, the groups across the double bond the only one at each end.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import type { Contraction } from "../../../../lib/chem/contract";
@@ -18,10 +19,13 @@ import { contractToAbbreviation, createWorkspaceDocument, emptyWorkspaceDocument
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { sameAtomsHeld } from "./atomsHeld";
-import { cleanUp, DRAWN_FLAT, NOT_ITS_CONFIGURATION } from "./cleanUp";
+import { cleanUp, NOT_ITS_CONFIGURATION } from "./cleanUp";
+import { DRAWN_FLAT } from "./cleanUpSaid";
 import { drawnSmiles } from "./drawnSmiles";
-import { nextFree, stereoOf } from "./engineLayout";
-import { drawingOf, smilesMadeDrawn, structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { stereoOf } from "./stereoOf";
+import { nextFree } from "./pieces";
+import { drawingOf, smilesMadeDrawn, structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { biarylWedged } from "./testdata/axesDrawn";
 

@@ -98,6 +98,11 @@ export class FakeCanvas extends EventTarget {
     if (!this.context) this.context = type === "2d" ? { drawImage: (from) => void (this.holds = from.holds), globalCompositeOperation: "" } : this.win.made(this);
     return this.context;
   }
+  /** An attribute it, or what it is in, has: none but those a test puts here. */
+  within = new Set<string>();
+  closest(selector: string) {
+    return this.within.has(selector) ? this : null;
+  }
   getClientRects(): unknown[] {
     return this.seen ? [{}] : [];
   }

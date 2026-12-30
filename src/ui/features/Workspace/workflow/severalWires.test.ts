@@ -9,6 +9,7 @@ import { programEntries } from "./programs";
 import { runStep, whyNot, type RunWith } from "./run";
 import { readWorkflow } from "./saved";
 import type { Table } from "../../../../lib/table";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 

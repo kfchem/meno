@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { cleanUp, DRAWN_FLAT } from "../chem/cleanUp";
+import { menuWords } from "../../../../lib/doc/stepWords";
+import { cleanUp } from "../chem/cleanUp";
+import { DRAWN_FLAT } from "../chem/cleanUpSaid";
 import { identityOfDrawn } from "../chem/identityOf";
+import { laidOnFreeIds } from "../chem/meanwhile";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Drawn, Model } from "../store/types";
@@ -505,3 +508,39 @@ function roundedPlaces(m: Model) {
 function withoutColour(m: Model): Model {
   return { atoms: m.atoms.map(({ color: _c, ...a }) => a as Atom), bonds: m.bonds.map(({ color: _c, ...b }) => b as Bond) };
 }
+
+describe("what Edit, Undo says after Draw flat", () => {
+  const undoSays = (p: Page) => menuWords(p.doc.history().undoLabel);
+
+  it("Draw flat, whichever way the ring is laid flat: its drawing given back, laid out afresh, or laid flat beside another chair", async () => {
+    const back = page(BUTYL);
+    const [ring] = sixRings(back.model());
+    asChairs(back, [ring]);
+    await drawFlat(back, [ring]);
+    expect(undoSays(back)).toBe("Draw flat");
+
+    const afresh = page(GLUCOSE);
+    await cleanUp(afresh.store, null);
+    expect(undoSays(afresh)).toBe("Clean-up");
+    const [chair] = sixRings(afresh.model());
+    expect(isFlat(afresh.model(), chair)).toBe(false);
+    await drawFlat(afresh, [chair]);
+    expect(isFlat(afresh.model(), chair)).toBe(true);
+    expect(undoSays(afresh)).toBe("Draw flat");
+
+    const beside = page(CELLOBIOSE);
+    await cleanUp(beside.store, null);
+    const [one, other] = sixRings(beside.model());
+    await drawFlat(beside, [one]);
+    expect([isFlat(beside.model(), one), isFlat(beside.model(), other)]).toEqual([true, false]);
+    expect(undoSays(beside)).toBe("Draw flat");
+  });
+
+  it("Clean-up with its chairs drawn flat is a Clean-up still; and what was drawn meanwhile leaves the step its name", async () => {
+    const p = page(GLUCOSE);
+    await cleanUp(p.store, null, { ...DRAWN_FLAT });
+    expect(undoSays(p)).toBe("Clean-up");
+    const laid = { change: { atoms: [], bonds: [] }, labels: [], drawnOut: [], step: "draw flat" as const };
+    expect(laidOnFreeIds(laid, 10, 3).step).toBe("draw flat");
+  });
+});

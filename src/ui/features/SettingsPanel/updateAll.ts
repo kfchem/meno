@@ -1,4 +1,5 @@
-import type { CatalogueEntry, Offer } from "../../../lib/plugins/catalogue";
+import type { CatalogueEntry } from "../../../lib/plugins/catalogue";
+import type { Offer } from "../../../lib/plugins/offers";
 
 /** The offers to update a plugin that its own card offers too: one added or not, not one being added or taken away. */
 export function updatable(offers: readonly Offer[], states: Readonly<Record<string, string | undefined>>): Offer[] {

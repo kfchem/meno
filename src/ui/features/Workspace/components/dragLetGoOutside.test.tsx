@@ -25,6 +25,7 @@ import { dragSelection } from "../utils/dragSelection";
 import { sendEscape } from "../columnEscape";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import { PanZoom2D } from "./PanZoom2D";
+import { PageUseGiven, type PageUse } from "../pageParts";
 import Selection2D from "./Selection2D";
 import { macWindow } from "../../../../test/macCtrl";
 
@@ -107,15 +108,23 @@ function ring(store: EditorStore): number[] {
 // (20 px of the screen to a unit of the page, its middle at the canvas's: 800 x 600)
 const toWorld = (cx: number, cy: number) => ({ x: (cx - 400) / 20, y: -(cy - 300) / 20 });
 
+/** A document holding the ring, made elsewhere. */
+function given() {
+  const doc = createWorkspaceDocument();
+  ring(storeOf(doc));
+  return doc.getState();
+}
+
 /**
  * The page: the view's pan and the box, on a canvas within the box its
  * events are heard on, within the app, beside the column - and a ring of
  * six drawn in its middle.
  */
-async function page() {
+async function page(use: PageUse = "edited") {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   const st = () => store.getState();
+  if (use === "looked at") doc.reset(given());
   const win = windowOf(st);
   const app = win.part();
   const host = win.part(app);
@@ -127,6 +136,7 @@ async function page() {
   await act(async () => {
     await root.configure({ gl: nothingDrawn(canvas) as never, events: pointerEvents, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 20, position: [0, 0, 5] } });
     root.render(
+      <PageUseGiven.Provider value={use}>
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutContext.Provider value={{ atoms: [], bonds: [], opts: editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE)), layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout}>
           <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
@@ -134,12 +144,14 @@ async function page() {
             <Selection2D make3d={() => undefined} />
           </DrawnZoomContext.Provider>
         </DrawnLayoutContext.Provider>
-      </EditorProvider>,
+      </EditorProvider>
+      </PageUseGiven.Provider>,
     );
   });
   gone.push(() => act(async () => void root.unmount()));
-  // (drawn once the page is the document's)
-  const ids = await act(async () => ring(store));
+  // (drawn once the page is the document's; on one looked at it was given, before)
+  if (use === "edited") await act(async () => ring(store));
+  const ids = st().model.atoms.map((a) => a.id);
   const three = _roots.get(root3)!.store;
   let t = 0;
   /** A second of frames: the view where they take it. */
@@ -167,8 +179,53 @@ async function page() {
     await send("pointermove", canvas, x, y);
   };
   const selected = () => [...st().sel.atoms].sort((a, b) => a - b);
-  return { win, app, canvas, column, st, ids, send, boxTo, view, selected };
+  return { doc, win, app, canvas, column, st, ids, send, boxTo, view, selected };
 }
+
+describe("a drag on a page looked at", () => {
+  it("moves the view from an atom, selected or not, and changes neither what was given nor the selection", async () => {
+    const { doc, canvas, st, ids, send, view, selected } = await page("looked at");
+    const was = doc.getState();
+    expect(ids).toHaveLength(6);
+    for (const sel of [[], ids]) {
+      const from = await view();
+      await act(async () => {
+        st().setSel({ atoms: new Set(sel), bonds: new Set() });
+        st().setHoveredFromId(ids[0]);
+      });
+      await send("pointerdown", canvas, 430, 300);
+      await send("pointermove", canvas, 427, 300);
+      await send("pointermove", canvas, 390, 280);
+      await send("pointermove", canvas, 330, 250);
+      expect(st().moveDrag.active).toBe(false);
+      expect(st().guides).toBeNull();
+      // (100 px left and 50 up, at 20 px a unit)
+      expect(await view()).toEqual({ x: from.x + 5, y: from.y - 2.5 });
+      await send("pointerup", canvas, 330, 250);
+      expect(selected()).toEqual(sel);
+      expect(st().panHold.active).toBe(false);
+    }
+    expect(doc.getState()).toBe(was);
+    expect(doc.history().undoDepth).toBe(0);
+  });
+
+  it("is a box still after a long press on nothing", async () => {
+    const { canvas, ids, send, boxTo, view, selected } = await page("looked at");
+    await boxTo(340, 240);
+    await send("pointerup", canvas, 340, 240);
+    expect(selected()).toEqual(ids);
+    expect(await view()).toEqual({ x: 0, y: 0 });
+  });
+
+  it("is the atom's on a page edited: the view stays", async () => {
+    const { canvas, st, ids, send, view } = await page();
+    await act(async () => st().setHoveredFromId(ids[0]));
+    await send("pointerdown", canvas, 430, 300);
+    await send("pointermove", canvas, 390, 280);
+    await send("pointermove", canvas, 330, 250);
+    expect(await view()).toEqual({ x: 0, y: 0 });
+  });
+});
 
 describe("a box let go outside the window", () => {
   it("selects what it held where it was last seen, as the pointer comes back with no button down - and the view stays", async () => {

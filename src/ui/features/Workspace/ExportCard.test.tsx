@@ -4,11 +4,12 @@ import { renderToString } from "react-dom/server";
 import { WRITERS } from "../../../lib/io/writers";
 import type { OptionValues } from "../../../lib/options";
 import { exportCardStyle } from "./components/cardBeside";
+import type { CardNote } from "./utils/leftOutOfFile";
 import ExportCard from "./ExportCard";
 
 // Vitest runs in Node, with no page to mount on: the card as the server's
 // renderer writes it, as it first shows.
-const card = (from: string, said: (id: string, values: OptionValues) => readonly string[]) =>
+const card = (from: string, said: (id: string, values: OptionValues) => readonly CardNote[]) =>
   renderToString(<ExportCard writers={Object.values(WRITERS)} from={from} what={{ solid: true, reaction: false, drawn: false }} selected={[1]} known={() => ({})} skeletons={() => 0} bare={() => null} said={said} onExport={() => {}} onCancel={() => {}} />);
 
 describe("the card that asks what a file is written as", () => {
@@ -45,6 +46,10 @@ describe("the card that asks what a file is written as", () => {
     // (a button of a table in the column opens it over the column)
     const page = readFileSync(new URL("./Workspace.tsx", import.meta.url), "utf8");
     expect(page).toContain("cover={exporting.overWords ? 0 : cover}");
+  });
+  it("sets the formulas a sentence begins with as formulas, and no other of its numbers", () => {
+    const note = card("sdf", () => [{ named: "C4H8O2", then: " stands apart, 2 of 3." }, "Not in the V2000 file."]);
+    expect([...note.slice(note.indexOf('role="note"')).matchAll(/top:[^-][^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(["4", "8", "2"]);
   });
   it("has no such place where there is nothing to say", () => {
     expect(card("sdf", (id) => (id === "pdb" ? ["said of a PDB file"] : []))).not.toContain('role="note"');

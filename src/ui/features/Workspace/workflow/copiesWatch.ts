@@ -75,7 +75,7 @@ export function watchCopies(doc: DocumentStore<WorkspaceDocument>, ask: (of: Geo
         );
       }
     }
-    if (known) doc.amend(copiesAnswered);
+    if (known) doc.amend(copiesAnswered, { learnt: true });
   };
   const off = doc.subscribe(look);
   look();

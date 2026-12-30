@@ -38,6 +38,15 @@ describe("what stands at an arrow's two sides", () => {
     expect(page({ A: [0, 0], B: [14, 0], C: [28, 0] }, [[4, 0, 10, 0], [18, 0, 24, 0]])).toEqual(["A > B", "B > C"]);
   });
 
+  it("reaches on in its own line as far as eight bonds, both ways; not to one off that line, nor past another arrow", () => {
+    // (a bond 1.8 long; the compound six bonds past the point, before the tail, and nine)
+    expect(page({ A: [0, 0], B: [22.6, 0], C: [36, 0] }, [[4, 0, 10, 0], [26, 0, 32, 0]])).toEqual(["A > B", "B > C"]);
+    expect(page({ A: [-8.6, 0], B: [14, 0] }, [[4, 0, 10, 0]])).toEqual(["A > B"]);
+    expect(page({ A: [0, 0], B: [28, 0] }, [[4, 0, 10, 0]])).toEqual(["A > "]);
+    expect(page({ A: [0, 0], B: [22.6, -6] }, [[4, 0, 10, 0]])).toEqual(["A > "]);
+    expect(page({ A: [0, 0], C: [22.6, 0] }, [[4, 0, 10, 0], [13, 0, 19, 0]])).toEqual(["A > ", " > C"]);
+  });
+
   it("is both of two joined by a plus", () => {
     expect(page({ A: [0, 0], B: [7, 0], C: [21, 0] }, [[11, 0, 17, 0]], [[3.5, 0]])).toEqual(["A B > C"]);
   });

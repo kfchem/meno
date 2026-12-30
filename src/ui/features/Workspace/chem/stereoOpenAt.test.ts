@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { drawnFromSmiles } from "./testdata/identityCases";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 import { blocksRead, leftByMeno } from "./menoIsomers";
-import { openCentresAmong, stereoOpenOf, stereoOpenSaid } from "./fromSmiles";
+import { stereoOpenOf } from "./fromSmiles";
+import { openCentresAmong, stereoOpenSaid } from "./openSaid";
 
 /**
  * Which stereocentres the notice "n stereocentres not specified" counts, against what is known by hand of each SMILES: the places

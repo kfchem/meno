@@ -77,6 +77,8 @@ export type EditMeta = {
    * that one undo takes back the two. Where the step on top ends anywhere else, as `joinTop` alone.
    */
   onto?: unknown;
+  /** With `onto`: it only keeps what the step on top states of itself, nothing the person did - a file only opened is so still (`DocumentStore.markOpened`). */
+  states?: true;
   /**
    * It puts back what was there before - a change set taken back though others came after it: read as going back is (`lastChange`,
    * `travelled`), by who reads what edits do, though it is a step of its own.
@@ -163,6 +165,13 @@ export interface DocumentStore<T> {
    */
   actAs(label: string, meta: ChangeSetMeta, act: () => undefined): boolean;
   undo(): boolean;
+  /**
+   * What the document was given is to stay: from now on an edit, an amend or a step gone back or forward to that `same` says changes it is
+   * refused - `null`, none is. An edit refused is a door nobody thought of: in development and in tests it throws, its label told; else
+   * the document stays as it was. An amend says of itself where it is what a reader learns (`learnt`), and goes through; a reset is
+   * something else given, and does. (Asked once per change made, never per frame.)
+   */
+  keepGiven(same: ((next: T, before: T) => boolean) | null): void;
   redo(): boolean;
   /**
    * The steps around the present: `back`, those undo would take back, the
@@ -177,8 +186,10 @@ export interface DocumentStore<T> {
   travel(n: number): boolean;
   /**
    * Takes back the step a gesture made (its `coalesceKey`), as if it had
-   * never been: a drag let go of by Escape. Nothing is left to redo. False
-   * where the step on top is not that gesture's - it made none.
+   * never been: a drag let go of by Escape, a conversation's changes
+   * discarded. Nothing is left to redo: what was done after it and undone
+   * was done to the page with it. False where the step on top is not that
+   * gesture's - it made none.
    */
   drop(coalesceKey: string): boolean;
   /**
@@ -217,7 +228,7 @@ export interface DocumentStore<T> {
    * `unsaved`: what is to be kept when the document is next saved, a run
    * under way, say, which undo still does not take back.
    */
-  amend(updater: (state: T) => T, meta?: { unsaved?: boolean }): void;
+  amend(updater: (state: T) => T, meta?: { unsaved?: boolean; learnt?: boolean }): void;
   /**
    * Marks the current state as the saved one - or `state`, the one that
    * was written, where the document may have changed while it was: what
@@ -225,6 +236,12 @@ export interface DocumentStore<T> {
    * be saved (`amend`).
    */
   markSaved(state?: T): void;
+  /**
+   * Marks the current state, too, as nothing unsaved, the saved one staying what it is: a file only opened onto an empty page. It is so
+   * wherever undo and redo come back to it, and by what is learnt of it (`amend`, `EditMeta.states`), till the document is saved or put in
+   * anew. Any edit from it on is unsaved.
+   */
+  markOpened(): void;
   /** The state marked as the saved one: what the file holds, whatever was changed since. */
   saved(): T;
   history(): HistoryInfo;
@@ -270,6 +287,8 @@ type Entry<T> = {
   at: number;
   /** What keeping it costs beyond the step before it (`DocumentOptions.cost`). */
   cost?: number;
+  /** Where it is what a file opened onto an empty page left there: nothing unsaved (`DocumentStore.markOpened`). */
+  opened?: boolean;
   /**
    * Where it may yet be taken out as if it had never been (`DocumentStore.trial`): what its edit put out of the history, until another
    * is made; and whether it has itself gone from a full history since - every state there is then made with it.
@@ -417,6 +436,15 @@ export function createDocument<T>(
     if (drop) forget(drop);
   };
 
+  // (what was given to stay - `keepGiven`)
+  let same: ((next: T, before: T) => boolean) | null = null;
+  const stays = (next: T | undefined) => next === undefined || !same || same(next, present.state);
+  const refused = (next: T, door: string): boolean => {
+    if (stays(next)) return false;
+    if (import.meta.env?.DEV) throw new Error(`"${door}" changes what this page was given to show`);
+    return true;
+  };
+
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of [...listeners]) listener();
@@ -463,6 +491,7 @@ export function createDocument<T>(
       if (Object.is(next, present.state)) return false;
       if (options.settle && !meta.settled) next = options.settle(next, present.state);
       if (meta.coalesceKey != null && meta.by == null && !acting && !meta.evenIfAlike && options.alike?.(next, present.state)) return false;
+      if (refused(next, label)) return false;
       next = lifted(next);
       reached(next);
 
@@ -484,7 +513,7 @@ export function createDocument<T>(
       if (!trying) for (const e of [...past, present]) if (e.trial) Object.assign(e.trial, { dropped: [], redo: [] });
       if (joins) {
         // The step on top stays what it is - its label, key and time - and takes the new end point.
-        present = { ...present, state: next, cost: undefined };
+        present = { ...present, state: next, cost: undefined, opened: present.opened && meta.states };
         bound();
       } else if (coalesce) {
         // Keep the step that is already on the stack and move its end point,
@@ -530,8 +559,13 @@ export function createDocument<T>(
       return edits > before;
     },
 
+    keepGiven(by) {
+      same = by;
+    },
+
     undo() {
       unmoved();
+      if (!stays(past[past.length - 1]?.state)) return false;
       const previous = past.pop();
       if (!previous) return false;
       future.unshift(present);
@@ -546,6 +580,8 @@ export function createDocument<T>(
       unmoved();
       if (present.coalesceKey !== coalesceKey || !past.length) return false;
       present = carried(past.pop()!);
+      // (what there was to redo was made with the step on the page: put back, it would bring the step with it)
+      future = [];
       travelled = true;
       last = "travel";
       notify();
@@ -623,6 +659,7 @@ export function createDocument<T>(
       unmoved();
       const k = Math.abs(Math.trunc(n));
       if (!k || (n < 0 ? past.length : future.length) < k) return false;
+      if (!stays(n < 0 ? past[past.length - k].state : future[k - 1].state)) return false;
       if (n < 0) {
         const moved = past.splice(past.length - k);
         future = [...moved.slice(1), present, ...future];
@@ -640,6 +677,7 @@ export function createDocument<T>(
 
     redo() {
       unmoved();
+      if (!stays(future[0]?.state)) return false;
       const next = future.shift();
       if (!next) return false;
       past.push(present);
@@ -666,7 +704,10 @@ export function createDocument<T>(
 
     amend(updater, meta = {}) {
       const was = present.state;
-      const { next, map } = rewriting(updater, true, !meta.unsaved);
+      if (same && !meta.learnt && refused(updater(was), "amend")) return;
+      const { next, map: mapped } = rewriting(updater, true, !meta.unsaved);
+      // (what is to be kept at the next save, and is no mere finding, leaves nothing only opened)
+      const map = !meta.unsaved || meta.learnt ? mapped : (e: Entry<T>) => (Object.is(next(e.state), e.state) ? mapped(e) : { ...mapped(e), opened: undefined });
       past = past.map(map);
       future = future.map(map);
       present = map(present);
@@ -682,6 +723,13 @@ export function createDocument<T>(
 
     markSaved(state) {
       savedState = quietlyAmended(state ?? present.state);
+      // (what a file opened left is no longer what is kept of it: the document has a file of its own)
+      for (const e of [...past, present, ...future]) e.opened = undefined;
+      notify();
+    },
+
+    markOpened() {
+      present = { ...present, opened: true };
       notify();
     },
 
@@ -709,7 +757,7 @@ export function createDocument<T>(
         redoLabel: future.length > 0 ? future[0].label : undefined,
         ...(past.length > 0 && present.by != null ? { undoBy: present.by } : {}),
         ...(future.length > 0 && future[0].by != null ? { redoBy: future[0].by } : {}),
-        dirty: !Object.is(present.state, savedState),
+        dirty: !present.opened && !Object.is(present.state, savedState),
       };
     },
   };

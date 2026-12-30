@@ -4,6 +4,7 @@
  * moves or turns; what goes with it by the page's rules, named in the answer; what is deleted kept drawn, faint, till Keep, Discard
  * giving every one of them back by its own name, and Keep then one undo too; what reads otherwise said, and what does not, not.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";

@@ -22,7 +22,8 @@ import { withNothingSelected } from "./store/oneSelection";
 import { ONE, set, TABLE } from "./presenting/testdata/oneOfEach";
 import { WAYS_OUT, type PageKind, type WayOut } from "./presenting/notDrawn";
 import { slideExport } from "./presenting/printPage";
-import { usePrintFrame } from "./presenting/usePrintFrame";
+import { usePrintFrame } from "./presenting/usePrints";
+import "./parts/all";
 
 await (await import("../../../test/appsFiles")).appsFiles();
 
@@ -34,8 +35,8 @@ vi.mock("../../fonts/embeddableFaces", () => ({ embeddableFacesReady: async () =
 vi.mock("../../../lib/pdf/print", async (actual) => ({ ...(await actual<typeof import("../../../lib/pdf/print")>()), learnPrinting: async () => "full", showPageToPrinter: async (svg: string) => void out.printed.push(svg) }));
 vi.mock("../../../lib/pdf/reader", async (actual) => ({ ...(await actual<typeof import("../../../lib/pdf/reader")>()), boxPicture: async () => ({ png: PNG }) }));
 // (an image's pixels, which the window makes, and the letters' file, which it fetches)
-vi.mock("./presenting/useSlidesPdf", async (actual) => {
-  const real = await actual<typeof import("./presenting/useSlidesPdf")>();
+vi.mock("./presenting/writeSlides", async (actual) => {
+  const real = await actual<typeof import("./presenting/writeSlides")>();
   return { ...real, pdfDeps: (...of: Parameters<typeof real.pdfDeps>) => ({ ...real.pdfDeps(...of), image: async () => ({ width: 1, height: 1, rgba: new Uint8ClampedArray([9, 9, 9, 255]) }), font: async () => PLEX() }) };
 });
 vi.mock("../../../lib/clipboard", async (actual) => ({ ...(await actual<typeof import("../../../lib/clipboard")>()), writeClipboard: async (items: { flavor: string; text?: string }[]) => void (out.copied = items) }));

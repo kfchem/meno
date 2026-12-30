@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
 import { ownOrder } from "../utils/drawnNumbers";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 import { placesSaid } from "./placesSaid";
 
 /** A chain of the elements given, its atoms by id from 11. */

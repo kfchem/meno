@@ -23,7 +23,8 @@ export function useCanvasSetup(
     (state: RootState) => {
       made.current = state;
       if (inFront.current) showPage(state.gl, () => drawNow(state), true);
-      state.gl.setClearColor("#ffffff", 1);
+      // (but on no paper: components/NoPaper)
+      if (!state.scene.userData.noPaper) state.gl.setClearColor("#ffffff", 1);
       state.gl.clear();
       // (its renderer made again, the graphics having let go of it: drawn again)
       viewOf(state.gl)?.onRenewed(() => state.invalidate());
@@ -42,7 +43,8 @@ export function useCanvasSetup(
   return { gl, onCreated };
 }
 
-/** The page drawn now, not at the next frame: its clock as it stands. */
+/** The page drawn now, not at the next frame: its clock as it stands. What is on its way there asks for its next frame while this one is drawn, and that would be lost: asked for here. */
 function drawNow(state: RootState): void {
   state.advance(state.clock.elapsedTime);
+  state.invalidate();
 }

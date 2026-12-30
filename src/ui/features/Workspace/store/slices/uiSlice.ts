@@ -6,13 +6,14 @@ import { gestureStep } from "../../../../../lib/doc/document";
 import { marksAll } from "../../../../../lib/chem/captions";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
+import { notePut } from "../putSeen";
 import { EditorState, type Atom, type Model } from "../types";
 import type { LeftOut } from "../../utils/readNotes";
 import { StoreApi } from "zustand";
 import { styleOf, type StyleChoice } from "../../../../../lib/chem/style";
 import { style3dIn, type Workspace3D } from "../../../../../lib/chem/workspaceStyle3d";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
-import { fitResultSets } from "../../workflow/run";
+import { fitResultSets } from "../../workflow/setsLaid";
 import { reachOverFrames } from "../../utils/molecule3d";
 import { isElementSymbol } from "../../../../../lib/roles/molblock";
 import { keptAsWords, madeWords, shortLabel, wordsSaid } from "../../chem/keptAsWords";
@@ -23,6 +24,7 @@ import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviati
 import { alkeneTyped } from "../../chem/eta";
 import { undrawnHydrogens } from "../../../../../lib/layout/drawingOf";
 import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
+import { rAtomTyped } from "../../../../../lib/chem/rNumbers";
 import { ELEMENTS } from "../../../../../lib/chem/elements";
 import { twoWays } from "../../../../../lib/chem/labelTurned";
 import { residueBegins } from "../../../../../lib/chem/residueTable";
@@ -156,8 +158,8 @@ export function createUiSlice(
                 ...(written ? { shown: true as const } : {}),
               }
             : // R1, R2: an Rgroup, drawn R¹ (IUPAC GR-9.1)
-              /^R\d+$/.test(read.el)
-              ? { el: "R#", rgroups: [Number.parseInt(read.el.slice(1), 10)] }
+              rAtomTyped(read.el)
+              ? { el: "R#", rgroups: rAtomTyped(read.el)! }
               : { el: typedOutward(d.model, at.id, read.el) };
       // (what was typed, where it is read as something else: to be had back from the atom's menu)
       // (and an NH3 or an OH2 with no bond yet, drawn as the atom it is: what a bond to a metal then keeps, document `addBond`)
@@ -272,6 +274,8 @@ export function createUiSlice(
       // for an Enter after it; what was typed, read as it was typed, where it is given)
       const unchanged = !!labelEdit.quiet && (typed ?? labelEdit.value).trim() === (labelEdit.opened?.value ?? "").trim();
       const changed = !unchanged && !!value && !!atom && get().writeLabel(ids, value, { typed, untouched });
+      // (a CHOH or a CHPh in the middle of a chain, where its row would lie on the next bond: a branch, in a step of its own)
+      const branch = changed ? get().drawBranchesOut(ids) : null;
       set((prev: EditorState) => ({
         ...prev,
         labelEdit: { active: false, atomId: null, value: "" },
@@ -279,8 +283,8 @@ export function createUiSlice(
         // (written anew: drawn as written until the drawing's own label is)
         labelLeft: changed && labelEdit.n != null ? { atomId: id, n: labelEdit.n, text: value } : prev.labelLeft,
         // (kept by Enter - changed or as it was: a label typed over one that already said it, as a structure read from a
-        // figure has its groups - an Enter straight after draws it out; the drawing and its selection as they are now, to tell nothing came between)
-        labelKept: byEnter && atom && !unchanged ? { atomId: id, model: prev.model, sel: prev.sel } : null,
+        // figure has its groups - an Enter straight after draws it out, or its branch's label; the drawing and its selection as they are now, to tell nothing came between)
+        labelKept: byEnter && atom && !unchanged ? { atomId: branch ?? id, model: prev.model, sel: prev.sel } : null,
       }));
     },
 
@@ -413,11 +417,15 @@ export function createUiSlice(
     },
 
     requestFit: () =>
-      set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1 })),
+      set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1, fitKept: prev.fitNonce + 1 })),
     keepFit: () => set((prev: EditorState) => ({ ...prev, fitKept: prev.fitNonce })),
+    viewWithStep: () => {
+      const before = doc.peek("undo");
+      if (before) notePut(doc, before, get());
+    },
 
-    requestShow: (box: ShowBox) =>
-      set((prev: EditorState) => ({ ...prev, showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } })),
+    requestShow: (box: ShowBox, larger?: true) =>
+      set((prev: EditorState) => ({ ...prev, showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1, ...(larger ? { larger } : {}) } })),
     requestPan: (dx: number, dy: number) => set((prev: EditorState) => ({ ...prev, panRequest: { dx, dy, n: (prev.panRequest?.n ?? 0) + 1 } })),
     requestPanBack: () => set((prev: EditorState) => ({ ...prev, panRequest: { dx: 0, dy: 0, back: true, n: (prev.panRequest?.n ?? 0) + 1 } })),
 

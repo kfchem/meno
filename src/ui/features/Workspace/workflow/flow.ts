@@ -9,20 +9,22 @@ import type { WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, RanAnew, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { compoundHash } from "./compoundOf";
 import { recordsWithRoles } from "./schemeRoles";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { readAnew } from "../chem/readSince";
 import { LANDING, THIS_PASS } from "./repeat";
 import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsMolecules, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
 import type { Property, ReadAnew } from "../../../../lib/entry";
+import type { OptionValues } from "../../../../lib/options";
 import type { HeldAnew } from "../utils/valuesReadAnew";
 import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "../../../../lib/table";
 import { levelOf } from "../../../../lib/calc/output";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, takesNothing, type SetHolds, type SetKind, type ValueKind, isSetKind } from "./kinds";
-import { byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
+import { beyondReach, byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
+import { motionsKey } from "../utils/motions";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
-import { CARRIER, UNSAID } from "./checkStructures";
+import { CARRIER, UNSAID } from "./checkOptions";
 import { entryDrawn, entryRow, type EntryIn } from "./entryRows";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;
@@ -560,7 +562,8 @@ function keyTexts(m: Molecule3D): readonly string[] {
       m.atoms.map((a) => `${a.el}${a.charge ? `(${a.charge})` : ""}${a.radical ? `[${a.radical}]` : ""}${a.isotope ? `{${a.isotope}}` : ""}${a.x.toFixed(5)},${a.y.toFixed(5)},${a.z.toFixed(5)}`).join(";"),
       `${m.bonds.map((b) => `${b.a1}-${b.a2}:${orderSaid(b)}`).join(";")}|${(m.frames ?? []).map((f) => f.map((v) => v.toFixed(5)).join(",")).join(";")}`,
       `${(m.energies ?? []).join(",")}|${(m.numbers ?? []).join(",")}|${(m.shares ?? []).join(",")}|${(m.degeneracies ?? []).join(",")}${m.partOf ? "|part" : ""}${m.partsAlone ? "|alone" : ""}`,
-      JSON.stringify(m.properties ?? null),
+      // (its vibrations' displacements by a short sum of them: they are large, and this text is kept for each molecule an undo goes back to)
+      JSON.stringify(m.properties ?? null, (k, v: unknown) => (k === "modes" && Array.isArray(v) ? motionsKey(v as number[][]) : v)),
     ];
     keyed.set(m, texts);
   }
@@ -650,20 +653,43 @@ function asFiled(doc: Flow, electrons: ReadonlySet<number>, pairs: PairsTaken = 
 }
 
 /**
+ * Whether a run keeps every option its key was made of (store `stepRuns`): one that says who did it, and one whose jobs were read. One in a
+ * file of before may keep the step's own values alone, and which others there were nothing here says.
+ */
+const keepsAll = (ran: StepRan): boolean => !!(ran.doer || ran.jobs?.length);
+
+/**
+ * The options of a step whose plugin cannot be had here, as far as its run tells: those the run had, with the step's own over them. One of
+ * its own that a run which keeps them all does not have is one its plugin no longer takes, and no part of a key.
+ */
+function valuesAsRan({ options: own = {}, ran }: WorkflowStep): OptionValues {
+  const had = ran?.options ?? {};
+  return { ...had, ...(ran && keepsAll(ran) ? Object.fromEntries(Object.entries(own).filter(([o]) => o in had)) : own) };
+}
+
+/**
+ * Whether the key of a step's run can be made here to be compared: not where its plugin cannot be had and the key is of what is not known
+ * then - the options its run does not keep (`keepsAll`), and the version of the plugin, of a step made from it alone or from seeds.
+ */
+const keyTells = (step: WorkflowStep, by: string, ran: StepRan): boolean => !beyondReach(by) || (keepsAll(ran) && !takesNothing(step.kind));
+
+/**
  * A key for what a step would run on: what comes into it, its options, and who does it - so that its card can say it has changed since its
  * run. `faces` false: as Meno made it before it read a ring's faces (`keysOfEarlierForm`). `apart`: the key of all but the structures
  * drawn, which are put there instead (`ranOn`), with what no key says: the map numbers of the molecules in 3D.
  */
 export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true, apart?: Apart): string {
-  const values = stepValues(step, by);
+  const values = beyondReach(by) ? valuesAsRan(step) : stepValues(step, by);
   // (and, a Render's, the plugins its look and studio are of, by version)
+  const looks = beyondReach(by) ? (step.ran?.doer?.looks ?? []).map((l) => `|${l}`).join("") : presetsStamp(step.kind, by, values);
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
   // (nor where several match on a property, or electrons in no bond may be paired or not, or a file does not place an H, done with as they are unless it is to ask: a run made before that could be chosen is one of the same)
   const said = Object.fromEntries(Object.entries(values).filter(([o, v]) => v === ASK || (o !== SEVERAL && o !== UNSAID && o !== CARRIER)));
-  const options = JSON.stringify(said) + presetsStamp(step.kind, by, values) + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
+  const options = JSON.stringify(said) + looks + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
   // (a step that takes nothing in runs on its options alone, and who does it)
   // (and what of its plugin the results hang on: its version, the files it was set up with - another prior is another run)
-  if (takesNothingBy(step.kind, by)) return hash(`${step.kind}|${by}|${doerStamp(by)}|${options}`).toString(36);
+  // (one with something wired into it does take it in, whether or not its plugin is here to say so)
+  if (takesNothingBy(step.kind, by) && !(beyondReach(by) && allWiresInto(doc, step.id).length)) return hash(`${step.kind}|${by}|${doerStamp(by)}|${options}`).toString(36);
   // (a Restraints input with nothing wired into it: no input of its - a step that never had one keeps its key)
   // (a Repeat's Again and Done its own passes fill, never what it was run on: its key is what comes into In - a run of it never
   //  reads as changed by what it made)
@@ -794,11 +820,19 @@ function readsAsDrawn(doc: Flow, step: WorkflowStep, by: string): boolean {
  * The structures that come into a step drawn otherwise than those its run kept (`RanOn`), each with the compound of the one it ran on:
  * none, where each is drawn as it was. Null where what comes in is known without them to be another - anything else of it differs, a map
  * number of a molecule in 3D among it, or the step reads how they are drawn - or the run kept none.
+ * Where the run's key cannot be made here (`keyTells`), what the run kept is all there is to go by, and nothing is said to be another
+ * without it: of one that failed, which keeps no structures, and of one that takes nothing in, unless something is wired into it that its
+ * run would have kept.
  */
-function redrawnInto(doc: Flow, step: WorkflowStep, by: string, { on }: StepRan): [ids: number[], was: string][] | null {
-  if (!on) return null;
+function redrawnInto(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): [ids: number[], was: string][] | null {
+  const on = ran.on;
+  const tells = keyTells(step, by, ran);
+  if (!on && tells) return null;
   const { drawn, numbers }: Apart = { drawn: [], numbers: [] };
-  if (inputKey(doc, step, by, true, { drawn, numbers }) !== on.rest || drawn.length !== on.structures.length) return null;
+  const rest = inputKey(doc, step, by, true, { drawn, numbers });
+  if (!on) return !ran.ok || (takesNothing(step.kind) && !(ran.doer && drawn.length)) ? [] : null;
+  // (nor is a molecule in 3D that came in told by anything but the key)
+  if ((tells ? rest !== on.rest : on.maps != null || !on.structures.length) || drawn.length !== on.structures.length) return null;
   if (on.maps != null && on.maps !== numbersMark(numbers)) return null;
   const out: [number[], string][] = [];
   for (const [i, ids] of drawn.entries()) {
@@ -820,12 +854,16 @@ export function redrawnUnknown(doc: Flow, step: WorkflowStep, by: string): numbe
 const waitedOn = new WeakSet<Model>();
 export const identityWaited = (model: Model): boolean => waitedOn.has(model);
 
+/** Whether a step is set as a run of it was, as far as the run tells: each option it holds a value of its own for, as that run had it. One the run does not have its plugin did not take, or a file of before did not keep. */
+export const setAsRan = (step: Pick<WorkflowStep, "options">, { options: had = {} }: Pick<StepRan, "options">): boolean => Object.entries(step.options ?? {}).every(([o, v]) => !(o in had) || had[o] === v);
+
 /**
  * Whether what comes into a step is still what its run ran on: by its key (`inputKey`) - or, that being another, by the structures drawn
  * its run kept, each the same compound (compoundOf `compoundHash`) however it is drawn now. Only one drawn otherwise has its identity worked
  * out, once, and until that is known it is not said to be the same. By those too where atoms carry map numbers, which the key does not say.
  */
 function ranOnStill(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): boolean {
+  if (!keyTells(step, by, ran) && !setAsRan(step, ran)) return false;
   const mapped = ran.on && (ran.on.mapped || anyMapped(doc.model) || (ran.on.maps != null && (ran.on.maps !== "0" || !!doc.molecules3d?.some(numbersSaid))));
   if (inputKey(doc, step, by) === ran.input && !mapped) return true;
   return !!redrawnInto(doc, step, by, ran)?.every(([ids, was]) => {

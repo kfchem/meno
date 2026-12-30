@@ -75,9 +75,10 @@ import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
 import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
-import { setMembers, drawnHash, TAKEN_AT_THE_EDIT } from "../workflow/entries";
+import { setMembers, drawnHash } from "../workflow/entries";
+import { TAKEN_AT_THE_EDIT } from "../workflow/entriesMade";
 import { askedAs, waitingAt, wordsForAll, wordsOf } from "../workflow/asked";
-import { CHECK_OPTIONS, UNSAID } from "../workflow/checkStructures";
+import { CHECK_OPTIONS, UNSAID } from "../workflow/checkOptions";
 import { inputKey, resultOf } from "../workflow/flow";
 import type { Option } from "../../../../lib/options";
 import { readWorkspace, workspaceText } from "../utils/workspace";
@@ -85,6 +86,7 @@ import { drawnSaid, readDrawnAnswers } from "../workflow/programs";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { stepRole } from "../workflow/doers";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

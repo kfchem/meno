@@ -14,6 +14,7 @@ import { pairsLit, stepsLit } from "../presenting/stepThings";
 import { thereNow, thingsAway } from "../presenting/talk";
 import { talkFadesOf } from "../presenting/talkFades";
 import type { Atom, Molecule3D, SlideChange, SlideStep, Thing } from "./types";
+import "../../../../testing/slidesThere";
 
 const mol = (id: number): Thing => ({ thing: "molecule", id });
 const solid = (id: number, x: number, stack?: number, spread?: true): Molecule3D =>

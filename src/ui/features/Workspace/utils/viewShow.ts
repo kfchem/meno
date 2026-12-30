@@ -19,6 +19,12 @@ export type ShowBox = { x0: number; x1: number; y0: number; y1: number };
 /** A view: its middle on the page, and its zoom (screen pixels to a page unit). */
 export type View = { x: number; y: number; zoom: number };
 
+/** Whether `box` is wider or taller than what is seen of the page at `zoom` beside the column. */
+export function largerThanView(zoom: number, screen: { w: number; h: number; cover: number }, box: ShowBox): boolean {
+  const seenW = screen.w - Math.max(0, Math.min(screen.cover, screen.w * 0.8));
+  return (box.x1 - box.x0) * zoom > seenW || (box.y1 - box.y0) * zoom > screen.h;
+}
+
 /**
  * The view that shows `box` whole on a canvas `w` by `h` pixels, `cover`
  * of its right side under the column once it is there (`coverNow` of it

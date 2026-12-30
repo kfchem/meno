@@ -6,6 +6,7 @@ import { connectStoreToDocument, storeOf } from "./store";
 import { addMolecule3d, createWorkspaceDocument } from "./document";
 import { ENTRY_CHANGED, NOTHING_TO_COPY, NOTHING_TO_CUT, useClipboardActions } from "./clipboardActions";
 import { mixedEntry } from "../../../test/mixedEntry";
+import "../../../testing/exportingThere";
 
 // A copy or a cut with nothing to take says so, rather than leaving the clipboard as it was without a word (docs/EDITOR-2D.md,
 // copy and paste). The hook mounted in a renderer that draws nothing, so that it runs as the page runs it.

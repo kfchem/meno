@@ -19,7 +19,7 @@ written back as RXN files.
 
 Everything below is read and kept (`CtMolecule`, carried on a file's
 molecule as `Molecule.ct`) - of an SD file, each record's molfile and its
-title, its first line; the record's data items are not kept:
+title, its first line; of the record's data items, three (below):
 
 - **Atoms**: coordinates; symbol, or a reserved type (R#, A, Q, X, M, R, *,
   LP) or an atom list (L, `[N,O]`, `NOT [S,Se]`); mass (V2000's mass
@@ -67,10 +67,9 @@ title, its first line; the record's data items are not kept:
   products, then reagents.
 
 Not read: an SD file's data items - the `> <name>` fields after each
-record's M  END, among them the energy Meno writes for each frame of a
-molecule in 3D saved with all its frames (`readSDfile`) - but a record
-in 3D's `Charge` and `Multiplicity`, which Meno writes and reads back
-(docs/FILE-IO.md, lib/io/ctRecords `speciesItems`); V3000 3D blocks
+record's M  END - but a record in 3D's `Energy (Eh)`, `Charge` and
+`Multiplicity`, which Meno writes and reads back (docs/FILE-IO.md, *An SD
+file*; lib/io/ctRecords `speciesItems`); V3000 3D blocks
 and templates (SCSR), RDfiles and XDfiles.
 
 A connection table that ends before the atoms and bonds its counts line
@@ -155,8 +154,8 @@ leaves it its drawing's.
 
 | What | How | Why |
 |---|---|---|
-| An Rgroup (R# with M  RGP / RGROUPS) | R with its number superscript: R¹, R¹,². Typed as R1. | GR-9.1: a superscript number; a subscript is not acceptable, being read as a count. |
-| An Rgroup in a label that holds more: R2N, an abbreviation whose atoms are an N and the Rgroup 2 | Its number superscript there too: R²N; a count beside it subscript, (R¹O)₂CH, R¹₂N. Told by the atoms behind the label (`abbrev`, `lib/chem/rNumbers.ts`), and only where the label's words name each numbered Rgroup behind it as often as it is there: R2N over an N with R¹ and R² is two R's, R₂N, as is R2N with nothing behind it. Turned round at a left end as a label Meno reads is, R² one unit (NR² is R²N), where it begins with the one atom it is bonded by. | GR-9.1: lowered, the number is a count, and R₂N another compound. |
+| An Rgroup (R# with M  RGP / RGROUPS) | R with its number superscript: R¹, R¹,². Typed as R1, and as R1,2 for one that is either; so it is said when it is opened to be edited. | GR-9.1: a superscript number; a subscript is not acceptable, being read as a count. |
+| An Rgroup in a label that holds more: R2N, an abbreviation whose atoms are an N and the Rgroup 2 | Its number superscript there too: R²N; a count beside it subscript, (R¹O)₂CH, R¹₂N. Told by the atoms behind the label (`abbrev`, `lib/chem/rNumbers.ts`), and only where the label's words name each numbered Rgroup behind it as often as it is there: R2N over an N with R¹ and R² is two R's, R₂N, as is R2N with nothing behind it. The label's own letters say it too, `^` before the number as before a charge's: R^2N, with or without a group behind it. The atom bonded is at the bond, R² one unit: NR² at a bond's right end and R²N at its left, whichever was typed, where the group behind it says which atom that is - or, with none behind it, where the label has such an R at one end and an element of two bonds or more at the other. | GR-9.1: lowered, the number is a count, and R₂N another compound. |
 | An atom list (L with M  ALS, or V3000's [..]) | The list in brackets, [N,O]; NOT [N,O] for a NOT list. | GR-9.1: a list in a label is enclosed in brackets. |
 | An alias (A line) | The atom is drawn as - and taken to be - its alias, its letters' case as written: CO is carbon monoxide, Co cobalt, HO a hydroxy. One in small letters only is read as an element's symbol where it is one (co is Co), as a label typed so is. | |
 | A contracted abbreviation (SUP not expanded, or the old G line) | One atom, labelled, where the group's first attachment is, holding the atoms and bonds it stands for (`abbrev`); its bonds out leave from it, each by the atom of the group the file's own bond is at - not by the order the group lists its bonds or its attachment points in. A group bonded twice to one atom is drawn out, and so is a metal's ring whose bond to the metal names a ring atom that is bonded out itself. *Expand abbreviation*, in its menu, draws them out, turned with its bond (docs/EDITOR-2D.md, *A group held under its label*). | |
@@ -216,8 +215,8 @@ taken from the file's coordinates. A repeat unit put in brackets in Meno
 
 | What | How | Why |
 |---|---|---|
-| A polymer or other bracketed group (SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN) | A bracket across each bond out of the group at its middle, its ends turned in towards it: of two, both square to the way the chain runs, or, where the chain leaves the group at more than 45 degrees to it, each square to its bond; for a group with no bond out, one either side of it. Parentheses where the file says so (SBT, BRKTYP). | Meno's drawing of the format's brackets. |
-| What the group is | Small, at the last bracket's lower outside end: an SRU's subscript (n, as the file has it); co, alt, ran, block for a copolymer by its subtype; graft, mon, mer, xl (crosslink), mod, c and its number (component), mix, f (formulation), any; a generic group's label. An SRU without a subscript is drawn with n. Its connectivity, hh or ht, at the upper end (EU says nothing). | IUPAC's polymer words where they have one (co, alt, ran, block, graft); Meno's otherwise. |
+| A polymer or other bracketed group (SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN) | A bracket across each bond out of the group at its middle, its ends turned in towards it: of two, both square to the way the chain runs, or, where the chain leaves the group at more than 45 degrees to it, each square to its bond; for a group left by one bond, at a chain's end, a second past its far end, clear of the letters there, level with the first; for a group with no bond out, one either side of it. Parentheses where the file says so (SBT, BRKTYP). | Meno's drawing of the format's brackets. |
+| What the group is | Small, at the last bracket's - the right one's - lower outside end: an SRU's subscript (n, as the file has it); co, alt, ran, block for a copolymer by its subtype; graft, mon, mer, xl (crosslink), mod, c and its number (component), mix, f (formulation), any; a generic group's label. An SRU without a subscript is drawn with n. Its connectivity, hh or ht, at the upper end (EU says nothing). | IUPAC's polymer words where they have one (co, alt, ran, block, graft); Meno's otherwise. |
 | A data Sgroup (DAT) | Its data, and units, small beneath its atoms. Where the file places it is not followed. | |
 | A multiple group (MUL) | Its atoms, expanded, as the file holds them; no bracket. | Drawn contracted, the repeats would have to be hidden and their bonds redrawn; expanded, the drawing is the structure. |
 | An abbreviation shown expanded | Its atoms; written back as the expanded abbreviation it was. | |

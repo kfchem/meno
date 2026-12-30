@@ -15,10 +15,12 @@ import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { linkAngleHeld, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
 import type { LaidAnew, Relayout } from "../document";
 import { laidOnFreeIds, watchStructures } from "../chem/meanwhile";
-import { drawnAfresh, DRAWN_FLAT, freeIdsOf, partOf, tiesOf, type CleanUpPage } from "../chem/cleanUp";
+import { drawnAfresh, freeIdsOf, tiesOf, type CleanUpPage } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
+import { DRAWN_FLAT } from "../chem/cleanUpSaid";
 import { gapsOfAll, gapsWithin } from "../chem/crossings";
 import { identityOfDrawn } from "../chem/identityOf";
-import { stereoOf } from "../chem/engineLayout";
+import { stereoOf } from "../chem/stereoOf";
 import type { Atom, Bond, Model } from "../store/types";
 import { flatSplit, heldBeside, ranksOf } from "./onRings";
 
@@ -388,6 +390,7 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
         },
         labels: still.flatMap((l) => l.labels),
         drawnOut: still.flatMap((l) => l.drawnOut),
+        step: "draw flat",
       },
       firstFree,
       store.getState().nextId - firstFree,

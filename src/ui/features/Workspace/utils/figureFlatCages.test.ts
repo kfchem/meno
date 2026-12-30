@@ -6,6 +6,8 @@
  * - Two wedges meeting at the bridge, their wide ends cut slantwise along each other, both come to its carbon (`carryWide`): the bridge's
  *   two methyls were left out, with nothing said.
  * - In a picture, a methyl's end lying on the ring bond behind it is no carbon of the ring (lib/figure/tracedRead `endsOnBonds`), and is said.
+ * - In a picture, a tropane's two wedges from its bridgeheads to its N are short, and in the smallest style only three or four widths of one
+ *   are clear of the ring bonds at its tip: read as drawn bold, its configuration was lost (lib/figure/trace `WIDTHS_FEW`).
  */
 import { describe, expect, it, vi } from "vitest";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
@@ -16,7 +18,8 @@ import { readTracedPicture } from "../../../../lib/figure/tracedRead";
 import { figureOfSvg } from "../../../../testing/drawnFigure";
 import { painted } from "../../../../testing/paintedFigure";
 import { measured } from "../../../../testing/timeouts";
-import { cleanUp, partFormula } from "../chem/cleanUp";
+import { cleanUp } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { identityOfDrawn } from "../chem/identityOf";
 import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import { drawingSvg } from "../fileActions";
@@ -72,6 +75,13 @@ describe("a flat cage read back from its lines and from a picture of it, in ever
     ["camphorsulfonic acid", "CC1(C)[C@@H]2CC[C@@]1(CS(=O)(=O)O)C(=O)C2", "C10H16O4S"],
     ["bornyl acetate", "C[C@@]12CC[C@@H](C1(C)C)C[C@@H]2OC(C)=O", "C12H20O2"],
     ["a pyrazole fused to camphor", "CC1(C)[C@@H]2CC[C@@]1(C)c1n[nH]cc12", "C11H16N2"],
+    ["cocaine", "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC", "C17H21NO4"],
+    ["tropine", "CN1[C@@H]2CC[C@H]1C[C@@H](C2)O", "C8H15NO"],
+    ["scopolamine", "CN1[C@@H]2CC(C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)C4=CC=CC=C4", "C17H21NO4"],
+    ["2,3-dimethyltropane", "C[C@@H]1C[C@H]2CC[C@@H]([C@H]1C)N2C", "C10H19N"],
+    ["2,3-dimethyltropane, the 2-methyl on the other side", "C[C@@H]1C[C@H]2CC[C@@H]([C@@H]1C)N2C", "C10H19N"],
+    ["2,3-dimethyltropane, the 3-methyl on the other side", "C[C@H]1C[C@H]2CC[C@@H]([C@H]1C)N2C", "C10H19N"],
+    ["2,3-dimethyltropane, both on the other side", "C[C@H]1C[C@H]2CC[C@@H]([C@@H]1C)N2C", "C10H19N"],
   ])("%s is the molecule drawn", { timeout: measured(6000) }, async (_, smiles, formula) => {
     const model = await flat(smiles);
     expect(partFormula(model)).toBe(formula);
@@ -80,6 +90,15 @@ describe("a flat cage read back from its lines and from a picture of it, in ever
       expect([id, ...lines.slice(0, 2)]).toEqual([id, formula, true]);
       expect([id, ...picture.slice(0, 2)]).toEqual([id, formula, true]);
     }
+  });
+
+  // (both its ends hidden by the lines meeting there; the first aslant the pixels' rows, its widths one by one uneven; morphine as Clean up draws it)
+  it.each([
+    ["along a ring bond of a tropane, drawn so whatever such a compound would be", "nature", "C[C@@H]1C[C@@H]2CC[C@@H]([C@H]1C)N2C", true],
+    ["on a ring bond of morphine", "acs1996", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O", false],
+  ])("a wedge between two corners read as a wedge in a picture: %s", { timeout: measured(6000) }, async (_, preset, smiles, laidFlat) => {
+    const { picture } = readBack(laidFlat ? await flat(smiles) : (drawnFromSmiles(smiles) as Model), preset);
+    expect(picture[1]).toBe(true);
   });
 
   it("an indole fused to camphor, one methyl's end on the ring bond behind it: the molecule drawn, and in a picture that end is said", { timeout: measured(6000) }, async () => {

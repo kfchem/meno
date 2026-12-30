@@ -5,12 +5,15 @@ import { identityOfDrawn } from "../chem/identityOf";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { template } from "./testdata/enumerationCases";
 import type { Enumerated } from "./enumerate";
-import { groupsReadAs, positionIds, positionMarks, positionsOf, readGroups, substituted } from "./substituents";
+import { positionMarks, positionsOf, readGroups, substituted } from "./substituents";
+import { groupsReadAs, positionIds } from "./positions";
 import type { WorkflowStep } from "../store/types";
 import { kindInfo } from "./kinds";
+import { kindSaid } from "./kindSaid";
 import { shownOptions } from "../../../../lib/options";
 import { runMenoDrawn } from "./meno";
-import { recordHow, recordNumber } from "./entries";
+import { recordNumber } from "./entries";
+import { recordHow } from "./entriesMade";
 import { changedAt, saidOf } from "./stereoKept";
 
 /** A structure's molecular formula, Hill order, its hydrogens drawn and not. */
@@ -43,6 +46,7 @@ describe("a substituent swap's groups and positions, read", () => {
       ["", false],
       ['"Qqx" is not a group, an element or a SMILES with "*"', true],
     ]);
+    expect(groupsReadAs("*[N+](C)(C)C\n*C(=O)[O-]").map((r) => r.said)).toEqual(["C3H9N+", "CO2-"]);
     expect(readGroups("Me\n\nCl").groups).toHaveLength(2);
     expect(readGroups("").problems).toEqual(["No groups yet: type one to a line"]);
   });
@@ -173,11 +177,11 @@ describe("Enumerate's way: substituents", () => {
 
   it("is R groups unless the way is chosen, so a step saved before keeps what it did", () => {
     expect(kindInfo("enumerate").options!.find((o) => o.id === "way")!.default).toBe("rgroups");
-    expect(kindInfo("enumerate").how!({ lists: "R1: Me\nCl" })).toBe("R1 · 2");
+    expect(kindSaid("enumerate").how!({ lists: "R1: Me\nCl" })).toBe("R1 · 2");
   });
 
   it("says on its card how many positions and groups, and how they combine", () => {
-    const how = kindInfo("enumerate").how!;
+    const how = kindSaid("enumerate").how!;
     expect(how({ way: "substituents", positions: "3 8", groups: "Me\nCl\n", combine: "one" })).toBe("2 positions × 2 groups, one at a time");
     expect(how({ way: "substituents", positions: "", groups: "Me" })).toBe("No positions yet");
   });

@@ -7,10 +7,12 @@ import PageHtml from "../components/PageHtml";
 import { NoticeAt } from "../components/NotesMark3D";
 import { setViewGoal } from "../components/viewGoal";
 import { pageAt } from "../utils/page";
-import { HTML_DISTANCE, PX } from "../workflow/look";
+import { PX } from "../workflow/look";
+import { HTML_DISTANCE } from "../workflow/wireLanes";
 import { carryFrame } from "./carry";
 import { frameWords } from "./frameWords";
-import { moveRender, renderInfo, renderWords, rendersOf, stopRender, withWords, type Rendering } from "./renders";
+import { renderWords } from "./renderer";
+import { moveRender, renderInfo, rendersOf, stopRender, withWords, type Rendering } from "./renders";
 
 /**
  * Renders under way on the page (docs/RENDER.md): each where what it makes

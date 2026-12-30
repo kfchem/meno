@@ -1131,7 +1131,7 @@ export type WordsFlight = {
  * or a step's log, has no sheet: that molecule, or its step, is its body
  * (`of`) - what it rises out of into the column, and goes back into.
  */
-export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
+export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; /** Its file's lines end "\r\n" (lib/text/editing `endsAsWindows`): exported so. */ crlf?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
 /**
  * A text its workspace's file was to hold whose words could not be read -
  * damaged there, or not there (docs/FILE-IO.md, *The workspace file*): kept
@@ -1210,9 +1210,19 @@ export type WorkflowSet = {
    * was laid out, by the molecule's id - none, one laid out as its
    * coordinates have it, as every one of a set saved before sets kept this.
    * Its frame is fitted to them so turned (workflow/fitFrames
-   * `memberBoxes`), however they are turned by hand since.
+   * `memberBoxes`), however they are turned by hand since. A chemist's set:
+   * how each was turned as the set was put round it, or it was brought in
+   * (workflow/fitFrames `turnsKept`).
    */
   turned?: Record<number, Turn3D>;
+  /**
+   * Of those turned otherwise than what came in said when their step ran - by
+   * hand -, how that said each is turned, by the molecule's id. While what
+   * came in says the same as the step runs again, the turn by hand is kept;
+   * once it says another, its source turned since, the molecule follows it
+   * (workflow/run `followed`). None, one turned as `turned` has it.
+   */
+  turnSaid?: Record<number, Turn3D>;
   /** A result set of a series made from one template: the core its structures share, by their atoms' places (`SeriesCore`). */
   core?: SeriesCore;
   /**
@@ -1366,6 +1376,8 @@ export type StepRan = {
   adopted?: Record<string, number>;
   kind?: StepKind;
   options?: OptionValues;
+  /** The plugin that did it, and how it was set, in the words its card said: for a card where that plugin is not (workflow/doerKept). None where Meno did it, nor in a file of before they were kept. */
+  doer?: DoerKept;
   /** What a workspace's file kept of each of its jobs, as it was opened (workflow/keptJobs): written afresh each save from the jobs' folders where they are on this computer. */
   kept?: KeptJob[];
   /** A run the chemist keeps (docs/WORKFLOWS.md, *Earlier runs*): never dropped while kept. */
@@ -1381,6 +1393,8 @@ export type StepRan = {
   /** The structures it ran on, by their places among those that came in, from 1, that an earlier version of Meno read otherwise as it ran, or whose values are of such a reading: its results stand, and it has changed (workflow/flow `stateOf`). */
   anew?: RanAnew[];
 };
+/** Who did a run, by name; its options in words, where they say anything; and, of a Render step's look and studio, the plugins added that they are of, each `id@version` (workflow/doneBy). */
+export type DoerKept = { name: string; how?: string; looks?: string[] };
 /** One of a run's structures read otherwise now (`StepRan.anew`): its place among those that came in, and how it is read now and was then (lib/entry `ReadAnew`). */
 export type RanAnew = ReadAnew & { structure: number };
 /**
@@ -2649,9 +2663,10 @@ export type EditorState = {
    * Every frame its members' room, and what no set holds eased out of the
    * frames it lies over (workflow/fitFrames `framesSettled`), as the pointer
    * is let go: `down`, the document as it was when it was pressed. One edit that
-   * joins the gesture's step to undo, never a step of its own after one.
+   * joins the gesture's step to undo, never a step of its own after one;
+   * with `inLast` it joins the last step, whatever made that.
    */
-  settleFrames: (down: WorkspaceDocument) => void;
+  settleFrames: (down: WorkspaceDocument, inLast?: boolean) => void;
   /** Settles frames (`settleFrames`) as each pointer is let go; the call that stops it. */
   watchFrames: () => () => void;
   /**
@@ -2682,7 +2697,7 @@ export type EditorState = {
    * it is wired from, where the set is a step's exit's.
    */
   addStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd, outside?: boolean) => number;
-  /** A step put down from Quick Add (`addStep`) - its card in the conversation's frame it was opened in, where that has room, its exits' sets outside every one: and, where it cannot run until a value of its options is given (doers `optionsNeed`), its card opened at once to ask for it. */
+  /** A step put down from Quick Add (`addStep`) - its card in the conversation's frame it was opened in, where that has room, its exits' sets outside every one: and, where it cannot run until a value of its options is given (stepNeeds `optionsNeed`), its card opened at once to ask for it. */
   putDownStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd) => number;
   moveStep: (id: number, x: number, y: number, gesture?: string) => void;
   /** A step's options changed - its own, the defaults left as they are - or its kind, to another who does it fills. */
@@ -2798,11 +2813,12 @@ export type EditorState = {
   /**
    * What was just put down on the page, to be shown (utils/viewShow): the
    * view moved along to take it in, or out as little as needed - each
-   * request its own number.
+   * request its own number. `larger`: only where it is larger than the
+   * view, as what is pasted where the pointer is.
    */
-  showRequest: { box: ShowBox; n: number } | null;
+  showRequest: { box: ShowBox; n: number; larger?: true } | null;
   /** The view to show `box`, as what was just put down is shown (`showRequest`). */
-  requestShow: (box: ShowBox) => void;
+  requestShow: (box: ShowBox, larger?: true) => void;
   /** The page slid on the screen by so many px, right and down where positive: a menu opened past the canvas's edge (menuAt) - or, `back`, the view gone back to where it was before menus moved it, every one of them shut (menuRoom). */
   panRequest: { dx: number; dy: number; back?: boolean; n: number } | null;
   requestPan: (dx: number, dy: number) => void;
@@ -2887,6 +2903,8 @@ export type EditorState = {
      * by MovePreview2D so other layers - the label, for one - can follow it.
      */
     preview?: { x: number; y: number } | null;
+    /** Where that preview is on its way to - the place it snaps to, or the pointer -, published with it: what the labels beside it are set for (utils/rowsOnWay). */
+    to?: { x: number; y: number } | null;
     /**
      * A bond dragged by itself (docs/EDITOR-2D.md, *A bond dragged*): `atomId`
      * is one of its atoms, previewed at `preview`, and `with` the other, laid
@@ -3215,7 +3233,7 @@ export type EditorState = {
     pointer?: { x: number; y: number } | null,
   ) => void;
   updateMovePointer: (x: number, y: number) => void;
-  setMoveDragPreview: (x: number, y: number) => void;
+  setMoveDragPreview: (x: number, y: number, to?: { x: number; y: number }) => void;
   /** A bond dragged by itself begins (`moveDrag.bond`): the pointer took it at `from`, on the page. Nothing is moved until it is let go. */
   beginBondDrag: (bondId: number, from: { x: number; y: number }) => void;
   /** Shift, and the key that holds the guides off, as held now during a bond's drag. */
@@ -3343,6 +3361,11 @@ export type EditorState = {
   deleteDrawn: (part: Drawn, molecules3d?: number[], copied?: CopyTaken) => number;
   /** An abbreviation drawn out as the atoms it stands for, as one undo step. */
   expandAbbreviation: (id: number) => void;
+  /**
+   * Of the atoms `ids`, just labelled by typing, each whose label is an atom with an H of its own (CHOH, CHPh) and whose row lies on a bond
+   * beside it, drawn as a branch (document `branchDrawnOut`), all in one undo step. The atom at the end of the first one's new bond; null for none.
+   */
+  drawBranchesOut: (ids: readonly number[]) => number | null;
   /** A group of atoms shown as one atom labelled `label`, holding them, as one undo step. */
   contractToAbbreviation: (ids: ReadonlySet<number>, label: string) => void;
   /**
@@ -3350,9 +3373,12 @@ export type EditorState = {
    * takes a run of changes to one setting - a slider dragged - as one step.
    */
   setArrowLook: (id: number, look: ArrowLook, coalesceKey?: string) => void;
+  /** All on the page fitted in the view, in its middle. */
   requestFit: () => void;
-  /** The fit asked for last is kept whole, its middle too, where it is the canvas's first: for a drawing's file, whose words may reach far to one side (components/FitToContent2D). */
+  /** The fit asked for last by something put on the page is one asked for by `requestFit`: for a drawing's file a canvas starts with, whose words may reach far to one side. (Another, the canvas's first, keeps the view's middle where all is seen there: components/FitToContent2D.) */
   keepFit: () => void;
+  /** The show or the fit asked for last is of what the step on top put on the page: that undone, the view goes back with it (components/viewBack). */
+  viewWithStep: () => void;
   beginAutoFitSuspend: () => void;
   endAutoFitSuspend: () => void;
   findAtomNear: (

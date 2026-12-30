@@ -10,8 +10,6 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 
 /** One of the specification's pixels: a page pixel, a bond being 48 of them as a canvas opens in ACS 1996 style (utils/pageScale). */
 export const PX = PAGE_PX;
-/** drei's Html, drawing a pixel as `PX` world units (it draws one as distanceFactor / 400). */
-export const HTML_DISTANCE = PX * 400;
 
 /** The most a row of what a result set holds spans before the next row begins - of a few; of many molecules, as wide as workflow/run `rowMost` makes it. */
 export const ROW_MOST = 12 * NOMINAL_BOND_LENGTH;
@@ -32,42 +30,6 @@ export const LEAST_W = 120 * PX;
  * themselves stay at 18, under what the molecules say.
  */
 export const PORTS_Z = 45;
-
-/**
- * Whether a port at `p` lies under a step's card opened over the rest
- * (`card`, its frame on the page): its circle, `r` across from its middle,
- * reaching inside it. Such a port is not drawn - the card is over it, and
- * takes the press - though the ports lie over all else.
- */
-export function underCard(p: { x: number; y: number }, card: { x0: number; x1: number; y0: number; y1: number } | null, r: number): boolean {
-  return !!card && p.x + r > card.x0 && p.x - r < card.x1 && p.y + r > card.y0 && p.y - r < card.y1;
-}
-
-export const onLayer = (x: number, y: number, above = false): { position: "absolute"; left: number; top: number; zIndex?: number } => ({
-  position: "absolute",
-  left: x / PX,
-  top: -y / PX,
-  ...(above ? { zIndex: 1 } : {}),
-});
-
-/**
- * The card just shut, kept over the others while it shrinks back (`ms`,
- * `DURATION.base`) rather than dropped under the card below mid-way: told
- * each card opened in turn (`open`), it says which card is shutting
- * (`onShutting`) - null once that one is down.
- */
-export function shuttingCard(onShutting: (id: number | null) => void, ms: number): (open: number | null) => void {
-  let was: number | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return (open) => {
-    if (open === was) return;
-    const shut = was;
-    was = open;
-    clearTimeout(timer);
-    onShutting(shut);
-    if (shut != null) timer = setTimeout(() => onShutting(null), ms);
-  };
-}
 
 /** A step's card: how wide, and how tall closed, about. */
 export const CARD_W = 208 * PX;
@@ -100,8 +62,6 @@ export const CARD_PORTS = 3;
 export const cardHigh = (ports: number) => CARD_H + Math.max(0, ports - CARD_PORTS) * PORT_STEP;
 /** How far out from its card an input's name ends, where the card names its inputs (more than one), in page px. */
 export const INPUT_NAME_OUT = 8;
-/** How large the count of the wires into an input is written, where two or more come in (pageGl/ports `portCount`), in page px. */
-export const COUNT_PX = 9;
 /** How much further out an input's name ends where `wires` come into it, in page px: past their count, which stands between the name and the card - its figures, 6 px each at most - and 3 px more. */
 export const countRoom = (wires: number) => (wires > 1 ? 6 * String(wires).length + 3 : 0);
 /**
@@ -115,21 +75,6 @@ export const inputLead = (name: string, wires = 1) => Math.max(INPUT_NAME_OUT + 
 export const PORT_PAGE_PX = 9;
 /** The most a port may be, as a share of its set's or its card's height, on the page. */
 export const PORT_SHARE = 1 / 6;
-
-/**
- * How large a port is, in the screen's pixels - it is laid out in them,
- * the page's layer's scale (`--scale`, Workflow2D) undone on it (Port): its
- * size on the page (`PORT_PAGE_PX`), so it grows and shrinks with the page,
- * but no more than `PORT_SHARE` of its set's or card's height (`of`, page
- * px) - at every zoom, scaled with the page as everything on it is: round, a ring a pixel thick - or a fifth of
- * it across, where it is that small - or filled, as its state says (the
- * maintainer, 2026-10-28: zoomed out, ports were far too big for their
- * sets; 2026-11-11: zoomed in, far too small).
- */
-export function portSize(of?: number): string {
-  const onPage = Math.min(PORT_PAGE_PX, of != null && of > 0 ? of * PORT_SHARE : Infinity);
-  return `calc(var(--scale, 1) * ${onPage.toFixed(2)}px)`;
-}
 
 /**
  * How far inside a set what it holds stays from its frame - its ink, half a
@@ -155,16 +100,11 @@ export const TABLE_HEAD_PX = 19;
 export const TABLE_GAP_PX = 6;
 export const TABLE_ROW_PX = 16;
 export const TABLE_FOOT_PX = 12;
-export const TABLE_COLUMN_GAP_PX = 16;
 /** How tall a table's body draws, showing up to `TABLE_SHOWN_ROWS` of `rows`: a table's set is made as tall (model `tableSetSize`), and its frame scales it to that (SetFrame). */
 export const tableBodyPx = (rows: number) => TABLE_HEAD_PX + TABLE_GAP_PX + TABLE_ROW_PX * Math.min(rows, TABLE_SHOWN_ROWS) + TABLE_FOOT_PX;
 /** How large a chart is drawn inside its set's frame, in px at the page's own size: its axes, labels and points. */
 export const CHART_PX = { w: 360, h: 260 };
-/** What a large result set of structures drawn says inside its frame, in px: how many, and that they are on no page. */
-export const SUMMARY_PX = { w: 240, h: 64 };
 export const NAME_DOWN = 18 * PX;
-/** How far a frame's tab's words start from its left edge: as far as its icon - 14 px, its middle NAME_DOWN down - stands from its top (pageGl/frameParts; a set's name typed anew, SetFrame). */
-export const TAB_INSET = 11 * PX;
 /** A result set's distance from its step, and between molecules in it: between their ink, half a bond (docs/LOOK.md, *Room*). */
 export const GAP = 64 * PX;
 export const BETWEEN = 24 * PX;
@@ -177,8 +117,8 @@ export const CHIP_CHAR = 5.5 * PX;
 export const CHIP_SIDES = 22 * PX;
 
 /** A point on the page; a frame's sides. */
-type Pt = { x: number; y: number };
-type Side = { x0: number; x1: number; y0: number; y1: number };
+export type Pt = { x: number; y: number };
+export type Side = { x0: number; x1: number; y0: number; y1: number };
 
 /** Where a set gives - its right side, half way down; where a result set takes - its left. */
 export const setGives = (b: Side): Pt => ({ x: b.x1, y: (b.y0 + b.y1) / 2 });
@@ -250,15 +190,19 @@ export function wireCurve(p: Pt, q: Pt, n = 48, ends?: WireEnds, around: readonl
 export const WIRE_ROOM = NOMINAL_BOND_LENGTH;
 
 /** How many points a wire's path is first worked out as, before they are spread by how it turns (`byTurn`). */
-const DENSE = 256;
+export const DENSE = 256;
 
 /**
  * What a wire runs between, where that is known: the frame it leaves and the one it comes into - a set's, a step's card -, how far it runs
  * level into an input named beside it (`inputLead`), the words beside the ports of the card it leaves (workflow/exitNames
  * `exitWords`), and the names of the inputs of the card it comes into (workflow/inputNames `inputRoomsOf`), none of which it runs through;
- * and the sets that card's exits above its own give, on the page (workflow/place `givenAbove`), which it passes under (`underGiven`).
+ * and the sets that card's exits above its own give, on the page (workflow/place `givenAbove`), which it passes under (`underGiven`);
+ * and, of several lines out of a card's exits to its sets beside it, which lane from the left is its own, of how many, in the room from `x0` to `x1`, one for them all (workflow/place `exitLane`);
+ * and the frame of the Repeat both its ends are in, whose edge it does not cross (workflow/place `withinRepeat`);
+ * and `right`, where its input stands on its card's right side (workflow/kinds `StepPort.right`): it comes in from the right, turning up in the lane given.
  */
-export type WireEnds = { from?: Side; to?: Side; lead?: number; words?: readonly Side[]; names?: readonly Side[]; above?: readonly Side[] };
+export type WireLane = { k: number; of: number; x0: number; x1: number; /** Its port's own beside a card with inputs on its right side (workflow/place `besideCard`): kept to whichever way the wire goes. */ kept?: true };
+export type WireEnds = { from?: Side; to?: Side; lead?: number; words?: readonly Side[]; names?: readonly Side[]; above?: readonly Side[]; lane?: WireLane; within?: Side; right?: { lane?: WireLane } };
 
 /** A wire's path (`wireCurve`) as `DENSE` + 1 points or so, close enough everywhere to stand for it. */
 export function wirePath(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = []): Pt[] {
@@ -289,20 +233,45 @@ export function wireRoute(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[]
   const key = routeKey(p, q, ends, around, was);
   const kept = ROUTES.get(key);
   if (kept) return kept;
-  const routed = underGiven(p, q, ends, around, was);
+  const routed = keptWithin(underGiven(p, q, ends, around, was), q, ends, around);
   if (ROUTES.size >= ROUTES_MOST) ROUTES.clear();
   ROUTES.set(key, routed);
   return routed;
+}
+
+/**
+ * A wire's way with its turns kept inside the frame both its ends are in (`WireEnds` `within`): one that would go out over the frame's
+ * edge turns between that edge and the names beside its input - midway there, half a bond in at most, and less where a card or a set lies
+ * there: never through one. Where it cannot be moved in without that, it runs as it did.
+ */
+function keptWithin(r: WireRouted, q: Pt, ends: WireEnds | undefined, around: readonly Side[]): WireRouted {
+  const f = ends?.within;
+  if (!f || !r.corners || r.corners.every((c) => c.x > f.x0 && c.x < f.x1 && c.y > f.y0 && c.y < f.y1)) return r;
+  const names = Math.min(q.x, ...(ends.names ?? []).filter((n) => n.x0 > f.x0).map((n) => n.x0));
+  const [left, in_] = [Math.min(BETWEEN, (names - f.x0) / 2), Math.min(BETWEEN, (f.x1 - f.x0) / 4, (f.y1 - f.y0) / 4)];
+  const solid = [...around, ...[ends.from, ends.to].flatMap((s) => s ?? [])];
+  for (const by of [1, 1 / 2, 1 / 4]) {
+    const corners = turnsOf(r.corners.map((c, i) => (i === 0 || i === r.corners!.length - 1 ? c : { x: Math.min(Math.max(c.x, f.x0 + left * by), f.x1 - in_ * by), y: Math.min(Math.max(c.y, f.y0 + in_ * by), f.y1 - in_ * by) })));
+    // (into a named input its last turn no wider than keeps under the name: the corner of a turn is as wide as half the way to the next)
+    const last = corners[corners.length - 2];
+    if (ends.names?.length && q.x - last.x > 2 * WORD_TURN) corners.splice(-1, 0, { x: last.x + 2 * WORD_TURN, y: last.y });
+    const pts = rounded(corners, WIRE_ROOM, DENSE);
+    if (!pts.some((pt) => solid.some((s) => within(s, pt)))) return { ...r, corners, pts };
+  }
+  return r;
 }
 
 /** Routes worked out (`wireRoute`), by all they depend on; cleared whole once this many are kept. */
 const ROUTES = new Map<string, WireRouted>();
 const ROUTES_MOST = 20_000;
 
+/** A lane, as a key. */
+export const laneKey = (l?: WireLane): string => (l ? `${l.k}/${l.of}/${l.x0}/${l.x1}${l.kept ? "k" : ""}` : "-");
+
 /** All a wire's way depends on, as a key: its ends, the frames it leaves and comes into, its lead, what it goes round, the way it went before. */
 function routeKey(p: Pt, q: Pt, ends: WireEnds | undefined, around: readonly Side[], was?: WireWay): string {
   const side = (f?: Side) => (f ? `${f.x0},${f.x1},${f.y0},${f.y1}` : "-");
-  return `${p.x},${p.y};${q.x},${q.y};${side(ends?.from)};${side(ends?.to)};${ends?.lead ?? "-"};${(ends?.words ?? []).map(side).join("+")};${(ends?.names ?? []).map(side).join("+")};${(ends?.above ?? []).map(side).join("+")};${was ?? "-"};${ends ? "e" : "-"};${around.map(side).join("|")}`;
+  return `${p.x},${p.y};${q.x},${q.y};${side(ends?.from)};${side(ends?.to)};${side(ends?.within)};${ends?.lead ?? "-"};${(ends?.words ?? []).map(side).join("+")};${(ends?.names ?? []).map(side).join("+")};${(ends?.above ?? []).map(side).join("+")};${laneKey(ends?.lane)};${ends?.right ? `r${laneKey(ends.right.lane)}` : "-"};${was ?? "-"};${ends ? "e" : "-"};${around.map(side).join("|")}`;
 }
 
 /** The least room a wire is turned in, up or down, between a word beside the port it leaves and what it goes into. */
@@ -371,8 +340,8 @@ function pastWords(p: Pt, q: Pt, ends: WireEnds | undefined, around: readonly Si
     x = Math.max(x, ...through.map((f) => f.x1));
     const at = { x, y: p.y };
     let way: WireRouted | null = null;
-    if (to - p.x >= WIRE_TURNS && to - x < 2 * BETWEEN) way = turnedIn(at, { x: to, y: q.y }, q, rest, around);
-    if (!way && (to - p.x < WIRE_TURNS || to - x >= WIRE_TURNS)) {
+    if (!rest.right && to - p.x >= WIRE_TURNS && to - x < 2 * BETWEEN) way = turnedIn(at, { x: to, y: q.y }, q, rest, around);
+    if (!way && (rest.right || to - p.x < WIRE_TURNS || to - x >= WIRE_TURNS)) {
       const r = wireRoute(at, q, rest, around, was);
       way = { ...r, pts: [p, ...r.pts], ...(r.corners ? { corners: [p, ...r.corners] } : {}) };
     } else if (way) way = { ...way, pts: [p, ...way.pts] };
@@ -405,17 +374,19 @@ function routeOf(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = [], wa
   //  there. The room a way round needs is not between them, and it went all round the set and back through it)
   const [f, g] = [ends?.from, ends?.to];
   const on = !!f && !!g && f.x0 <= g.x1 && f.x1 >= g.x0 && f.y0 <= g.y1 && f.y1 >= g.y0;
-  if (ends && q.x - p.x < WIRE_TURNS && Math.hypot(q.x - p.x, q.y - p.y) < WIRE_ROOM && (on || Math.abs(q.y - p.y) <= 2 * (q.x - p.x)))
+  // (into a port on a card's right side none of this: it comes in from the right, round what is there - `roundWay`)
+  const right = ends?.right;
+  if (ends && !right && q.x - p.x < WIRE_TURNS && Math.hypot(q.x - p.x, q.y - p.y) < WIRE_ROOM && (on || Math.abs(q.y - p.y) <= 2 * (q.x - p.x)))
     return { pts: Array.from({ length: DENSE + 1 }, (_, i) => ({ x: p.x + ((q.x - p.x) * i) / DENSE, y: p.y + ((q.y - p.y) * i) / DENSE })), way: "plain" };
   // (into an input named beside it: level for as long as its name - under it, never through it - the rest as any wire to where that begins)
-  if (ends?.lead) {
+  if (ends?.lead && !right) {
     const { from, to, names = [] } = ends;
     const levelFrom = (x: number): WireRouted => {
       // (too near the names to turn as any wire: up or down in the room short of them, `WORD_TURN` at least. Nearer still, in that much beside
       //  where it leaves, behind a name it crosses there (workflow/inputNames `inputBacks`) - not all round the card)
       const near = x - p.x < WIRE_TURNS && q.x - p.x >= WORD_TURN ? turnedIn(p, { x: Math.max(x, p.x + WORD_TURN), y: q.y }, q, ends, around) : null;
       if (near) return near;
-      const r = wireRoute(p, { x, y: q.y }, { from, to: to && { ...to, x0: Math.min(to.x0, x) } }, around, was);
+      const r = wireRoute(p, { x, y: q.y }, { from, to: to && { ...to, x0: Math.min(to.x0, x) }, ...(ends.lane?.kept ? { lane: ends.lane } : {}) }, around, was);
       return { pts: [...r.pts, q], way: r.way, ...(r.corners ? { corners: [...r.corners, q] } : {}) };
     };
     const own = levelFrom(q.x - ends.lead);
@@ -433,7 +404,7 @@ function routeOf(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = [], wa
   }
   // (out of a port with a card just under it beside the set - its rows to check: level over that card first, and on from its right side as from
   //  any card; down between the two, midway, to what stands too close beside it)
-  const under = f ? around.find((c) => !same(c, f) && !same(c, g) && c.x0 >= p.x - 1e-9 && c.x0 - p.x < BETWEEN && p.y >= c.y1 - 1e-9 && p.y - c.y1 < WIRE_ROOM) : undefined;
+  const under = f && !right ? around.find((c) => !same(c, f) && !same(c, g) && c.x0 >= p.x - 1e-9 && c.x0 - p.x < BETWEEN && p.y >= c.y1 - 1e-9 && p.y - c.y1 < WIRE_ROOM) : undefined;
   if (f && under && (q.y <= p.y || (q.x > under.x1 && q.y < p.y + BETWEEN))) {
     if (q.x > under.x1 && q.x - under.x1 < WIRE_ROOM) {
       const x = (under.x1 + q.x) / 2;
@@ -471,10 +442,13 @@ function routeOf(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = [], wa
   // (going on, the curve; coming back - or too near to turn - round what it leaves and comes into)
   // (the side it passed before set aside: what it has to go round is found from the way it would go now, the same whichever side it
   //  passed before - else each side, kept, would find others in its way than the other does, and each frame take the other side)
-  const back = q.x - p.x < WIRE_TURNS ? roundWay(p, q, ends) : undefined;
+  const back = right || q.x - p.x < WIRE_TURNS ? roundWay(p, q, ends) : undefined;
   // (going on, but steeply - up or down more than twice as far as across - not the curve, whose long middle would run slanting and bowed:
   //  across, straight up or down halfway to its input, and across into it, only its two turns rounded)
-  const steep = !back && Math.abs(q.y - p.y) > 2 * (q.x - p.x) ? turnsOf([p, { x: (p.x + q.x) / 2, y: p.y }, { x: (p.x + q.x) / 2, y: q.y }, q]) : undefined;
+  // (one of several lines out of a step's exits to its sets beside it: so too however little it falls, in a lane of its own beside theirs)
+  const lane = back || Math.abs(q.y - p.y) <= WORD_TURN || (ends.lane?.kept && laneIn(p.x, q.x, ends.lane) >= q.x) ? undefined : ends.lane;
+  const half = laneIn(p.x, q.x, lane);
+  const steep = !back && (lane || Math.abs(q.y - p.y) > 2 * (q.x - p.x)) ? turnsOf([p, { x: half, y: p.y }, { x: half, y: q.y }, q]) : undefined;
   const shape = back ? rounded(back.corners, WIRE_ROOM, DENSE) : steep ? rounded(steep, WIRE_ROOM, DENSE) : curve;
   const others = around.filter((f) => !same(f, ends.from) && !same(f, ends.to));
   // (each grown by half a bond once, not for every point it is looked at for)
@@ -516,7 +490,7 @@ function routeOf(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = [], wa
   // (straight across at the level of the one end or the other: up or down where it leaves, across at its input's level; or across at the
   //  level it leaves at, and up or down a bond before its input - where that runs on one way across)
   const straightWays = (): WireRouted[] =>
-    [q.y, p.y].flatMap((y) => {
+    (right ? [] : [q.y, p.y]).flatMap((y) => {
       const w = roundWay(p, q, ends, "between", others, y);
       const leg = y === q.y ? w.corners[1].x : w.corners[3].x;
       if (!(leg > p.x && leg < q.x)) return [];
@@ -565,9 +539,9 @@ function routeOf(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = [], wa
   }
   // (what it would run behind standing so close to what it comes into that no way half a bond clear lies between them - a step's questions,
   //  beside the set the step gives: down between the two, midway, not round them both)
-  const tight = q.x > p.x && ends.to ? Math.max(...crossed.filter((f) => f.x1 < q.x && f.x1 > p.x && q.x - f.x1 < BETWEEN - 1e-9).map((f) => f.x1)) : -Infinity;
-  if (Number.isFinite(tight)) {
-    const x = (tight + q.x) / 2;
+  const tight = q.x > p.x && ends.to ? Math.max(...crossed.filter((f) => f.x1 < q.x && f.x1 > p.x && q.x - f.x1 <= BETWEEN + 1e-9).map((f) => f.x1)) : -Infinity;
+  if (Number.isFinite(tight) || lane) {
+    const x = laneIn(tight, q.x, lane);
     const corners = turnsOf([p, { x, y: p.y }, { x, y: q.y }, q]);
     const pts = rounded(corners, WIRE_ROOM, DENSE);
     if (!pts.some((pt) => others.some((f) => within(f, pt)))) return { pts, way: "straight", corners };
@@ -621,6 +595,9 @@ function routeOf(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = [], wa
   return straight({ pts: best.pts, way: best.side, corners: best.corners });
 }
 
+/** Where a run up or down goes in the room from `x0` to `x1`: midway - or in its lane (`WireEnds` `lane`), in the room all of them share, the lanes half a bond apart, or less where the room is less, as far from each other as from its sides. */
+const laneIn = (x0: number, x1: number, lane: WireEnds["lane"]): number => (lane ? (lane.x0 + lane.x1) / 2 + (lane.k - (lane.of - 1) / 2) * Math.min(BETWEEN, (lane.x1 - lane.x0) / (lane.of + 1)) : (x0 + x1) / 2);
+
 /** A way's corners with those it does not turn at left out: one where the one before is, or on the line on from it. */
 function turnsOf(corners: readonly Pt[]): Pt[] {
   const c = corners.filter((pt, i) => i === 0 || Math.hypot(pt.x - corners[i - 1].x, pt.y - corners[i - 1].y) > 1e-9);
@@ -663,7 +640,7 @@ function touchedBefore(others: readonly Side[], p: Pt, q: Pt): Side[] {
 }
 
 /** How long a line through `pts` is. */
-const lengthOf = (pts: readonly Pt[]) => pts.reduce((k, pt, i) => (i ? k + Math.hypot(pt.x - pts[i - 1].x, pt.y - pts[i - 1].y) : 0), 0);
+export const lengthOf = (pts: readonly Pt[]) => pts.reduce((k, pt, i) => (i ? k + Math.hypot(pt.x - pts[i - 1].x, pt.y - pts[i - 1].y) : 0), 0);
 
 /** How much a turn counts for, as a length (`byTurn`): a radian of it as much as 48 px of straight - a quarter turn about 75 px of points. */
 const TURN = 48 * PX;
@@ -702,23 +679,6 @@ export function byTurn(given: readonly Pt[], n: number): Pt[] {
 }
 
 /**
- * How many points a wire through `pts` is drawn through at `zoom` (screen
- * pixels to a page unit): about one every 3 screen pixels of it, and every
- * 2 degrees it turns - 48 at the least, 800 at the most.
- */
-export function pointsFor(pts: readonly Pt[], zoom: number): number {
-  let turn = 0;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const a = Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x);
-    const b = Math.atan2(pts[i + 1].y - pts[i].y, pts[i + 1].x - pts[i].x);
-    let t = Math.abs(b - a);
-    if (t > Math.PI) t = 2 * Math.PI - t;
-    turn += t;
-  }
-  return Math.min(800, Math.max(48, Math.ceil((lengthOf(pts) * zoom) / 3 + (turn * 180) / Math.PI / 2)));
-}
-
-/**
  * A wire from `p` to `q` round what it leaves and comes into (`ends`) and
  * what stands in its way (`past`): out a bond to the right of the one, up
  * or down to a level clear of all - above all, below all, or between the
@@ -726,9 +686,12 @@ export function pointsFor(pts: readonly Pt[], zoom: number): number {
  * nothing stands there - across, and down or up into the other from a bond
  * to its left (`WIRE_ROOM`); each way up or down stepped aside, past what
  * stands in it. The side it passes (`prefer`) kept where it still can be,
- * else the shorter way. Its corners, before they are rounded (`rounded`).
+ * else the shorter way. Into a port on its card's right side (`right`) it
+ * comes from a bond to the right of that, past the port's name; and beside
+ * a card with such ports it turns in its port's lane (`WireLane.kept`).
+ * Its corners, before they are rounded (`rounded`).
  */
-function roundWay(p: Pt, q: Pt, ends: { from?: Side; to?: Side }, prefer?: WireSide, past: readonly Side[] = [], at?: number): { corners: Pt[]; side: WireSide } {
+function roundWay(p: Pt, q: Pt, ends: WireEnds, prefer?: WireSide, past: readonly Side[] = [], at?: number): { corners: Pt[]; side: WireSide } {
   const from = ends.from ?? { x0: p.x, x1: p.x, y0: p.y, y1: p.y };
   const to = ends.to ?? { x0: q.x, x1: q.x, y0: q.y, y1: q.y };
   const levels = levelsFor(p, q, ends, past);
@@ -754,8 +717,10 @@ function roundWay(p: Pt, q: Pt, ends: { from?: Side; to?: Side }, prefer?: WireS
     }
     return x;
   };
-  const out = aside(Math.max(p.x, from.x1), p.y, level, 1, from);
-  const into = aside(Math.min(q.x, to.x0), q.y, level, -1, to);
+  const [mine, theirs] = [ends.lane?.kept ? laneIn(p.x, p.x, ends.lane) : -Infinity, ends.right?.lane ? laneIn(q.x, q.x, ends.right.lane) : undefined];
+  const into = ends.right ? (theirs ?? aside(Math.max(q.x + (ends.lead ?? 0), to.x1), q.y, level, 1, to)) : aside(Math.min(q.x, to.x0), q.y, level, -1, to);
+  // (level with the one end already, on from it: no way out and back)
+  const out = ends.right && level === p.y ? into : mine > p.x ? mine : aside(Math.max(p.x, from.x1), p.y, level, 1, from);
   return { corners: [p, { x: out, y: p.y }, { x: out, y: level }, { x: into, y: level }, { x: into, y: q.y }, q], side };
 }
 
@@ -764,9 +729,11 @@ function roundWay(p: Pt, q: Pt, ends: { from?: Side; to?: Side }, prefer?: WireS
  * into (`ends`) and what stands in its way (`past`) may cross at: a bond
  * above all of them, a bond below all, and - between - the middle of each
  * gap between them, across from the one end to the other, that leaves half
- * a bond either side (`BETWEEN`).
+ * a bond either side (`BETWEEN`). Into a port on its card's right side none
+ * above that port, where what the card gives leaves it - and its own level,
+ * or the one it leaves at, where nothing it leaves is in the way.
  */
-function levelsFor(p: Pt, q: Pt, ends: { from?: Side; to?: Side }, past: readonly Side[]): [WireSide, number][] {
+function levelsFor(p: Pt, q: Pt, ends: WireEnds, past: readonly Side[]): [WireSide, number][] {
   const from = ends.from ?? { x0: p.x, x1: p.x, y0: p.y, y1: p.y };
   const to = ends.to ?? { x0: q.x, x1: q.x, y0: q.y, y1: q.y };
   const all = [from, to, ...past];
@@ -783,152 +750,13 @@ function levelsFor(p: Pt, q: Pt, ends: { from?: Side; to?: Side }, past: readonl
     if (y0 > top) levels.push(["between", (top + y0) / 2]);
     top = Math.max(top, y1);
   }
-  return levels;
+  if (!ends.right) return levels;
+  if (p.x < q.x ? p.y <= q.y : q.y <= from.y0 - BETWEEN || q.y >= from.y1 + BETWEEN) levels.push(["between", p.x < q.x ? p.y : q.y]);
+  return levels.filter(([, y]) => y <= q.y + 1e-9);
 }
-
-/**
- * Time to work wires out in, frame by frame: `ms` of each - the rest left
- * for drawing them. Each frame is said as it begins (`frame`), by its time
- * as the drawing has it, the same for all that is done in it. What waits
- * for time is served the longest waiting first, so that none waits behind
- * others for ever.
- */
-export class FrameBudget {
-  private at: number | undefined;
-  private used = 0;
-  /** What waits for time, by who waits - in the order they came: the longest waiting first. */
-  private readonly line = new Map<object, () => void>();
-  constructor(private readonly ms: number) {}
-  /** The frame at `at` begun - its time given anew - where it is not the one begun already. */
-  frame(at: number): void {
-    if (at === this.at) return;
-    this.at = at;
-    this.used = 0;
-  }
-  /** Whether there is time left in this frame. */
-  left(): boolean {
-    return this.used < this.ms;
-  }
-  /** `ms` of this frame's time spent. */
-  spend(ms: number): void {
-    this.used += ms;
-  }
-  /** How many wait. */
-  get waiting(): number {
-    return this.line.size;
-  }
-  /** `who` waits for time, to be served by `serve` - in its place, where it waits already. */
-  wait(who: object, serve: () => void): void {
-    if (!this.line.has(who)) this.line.set(who, serve);
-  }
-  /** `who` no longer waits. */
-  leave(who: object): void {
-    this.line.delete(who);
-  }
-  /** Those waiting served, the longest waiting first, while this frame has time. */
-  serve(): void {
-    for (const [who, serve] of this.line) {
-      if (!this.left()) return;
-      this.line.delete(who);
-      serve();
-    }
-  }
-}
-
-/**
- * How far a wire's shape moved from `from` to `to` - the same number of
- * points - its ends aside: each point's move less its ends' moves, eased
- * from the one end's into the other's along it. A wire dragged by its end
- * moves none; one gone round something else now, as far as that.
- */
-export function shapeMoved(from: readonly Pt[], to: readonly Pt[]): number {
-  let most = 0;
-  for (let i = 0; i < to.length; i++) {
-    const r = offEnds(from, to, i);
-    most = Math.max(most, Math.hypot(r.x, r.y));
-  }
-  return most;
-}
-
-/**
- * A wire on its way from `from` to `to` - the same number of points - `k`
- * of the way (0 to 1): its ends where `to`'s are, always, so that a wire
- * never comes away from its port; the rest `k` of the way from where it was
- * - its ends' moves taken with it - to where it goes.
- */
-export function wireToward(from: readonly Pt[], to: readonly Pt[], k: number): Pt[] {
-  return to.map((pt, i) => {
-    const r = offEnds(from, to, i);
-    return { x: pt.x - (1 - k) * r.x, y: pt.y - (1 - k) * r.y };
-  });
-}
-
-/** How far a wire's point `i` moved from `from` to `to` less its ends' moves, eased from the one into the other by how far along it is. */
-function offEnds(from: readonly Pt[], to: readonly Pt[], i: number): Pt {
-  const n = to.length - 1;
-  const s = n > 0 ? i / n : 0;
-  const ex = (to[0].x - from[0].x) * (1 - s) + (to[n].x - from[n].x) * s;
-  const ey = (to[0].y - from[0].y) * (1 - s) + (to[n].y - from[n].y) * s;
-  return { x: to[i].x - from[i].x - ex, y: to[i].y - from[i].y - ey };
-}
-
-/**
- * A wire as drawn (Workflow2D `useEasedPoints`): where it is to be - and
- * where its shape changed by more than `jump` at once (it went round
- * something else now, or its ends came to be one above the other), eased
- * there from where it was over `ms` with `ease`, its ends where they are to
- * be all the way (`wireToward`). Worked out for the moment it is drawn at,
- * from where it is to be then: never from where it was to be a frame
- * before, so that it is never drawn off its ports, however slow the
- * frames, or however late what was worked out for them.
- */
-export class WireEasing {
-  private from: { pts: readonly Pt[]; at: number } | null = null;
-  private was: readonly Pt[] | null = null;
-  private shown: readonly Pt[] | null = null;
-  constructor(
-    private readonly ms: number,
-    private readonly ease: (u: number) => number,
-  ) {}
-  /** Whether it is on its way. */
-  get going(): boolean {
-    return this.from !== null;
-  }
-  /** Its points drawn at `now` (ms), on their way to `target` - eased where its shape moved further than `jump` at once. */
-  at(target: readonly Pt[], jump: number, now: number): readonly Pt[] {
-    if (this.was !== target) {
-      // (as many points as it is drawn through now: where that changed - zoomed, or grown - what it is eased from spread over as many)
-      const spread = (pts: readonly Pt[]) => (pts.length === target.length ? pts : byTurn(pts, target.length - 1));
-      const going = this.from;
-      if (going) this.from = { pts: spread(going.pts), at: going.at };
-      else if (this.shown) {
-        const prior = spread(this.shown);
-        this.from = shapeMoved(prior, target) > jump ? { pts: prior, at: now } : null;
-      }
-      this.was = target;
-    }
-    const f = this.from;
-    const u = f ? Math.min(1, (now - f.at) / this.ms) : 1;
-    if (u >= 1) this.from = null;
-    this.shown = f && u < 1 ? wireToward(f.pts, target, this.ease(u)) : target;
-    return this.shown;
-  }
-}
-
-/**
- * How far apart wires running side by side are kept (`wireLanes`): half a
- * bond, as the page draws it - the room a wire keeps from a frame
- * (`BETWEEN`, docs/LOOK.md *Room*), so that two wires side by side read
- * as two at any zoom, as a wire beside a frame does, never as one line
- * drawn double.
- */
-export const WIRE_LANE = BETWEEN;
-
-/** Further than any page reaches, in page units: where the order of lanes is measured from (`wireLanes`). */
-const FAR = 1e7;
 
 /** A wire's straight run, in a lane of its own among others (`wireLanes`). */
-type Run = {
+export type Run = {
   wire: number;
   /** Which of its corners it runs from: to the next. */
   at: number;
@@ -949,214 +777,6 @@ type Run = {
 };
 
 /**
- * Wires going round (`WireRouted` `corners`) moved apart where they would
- * run on one another: each straight run up or down, or across, that runs
- * within a lane's width (`WIRE_LANE`) of another wire's, along the same
- * stretch, is given a lane of its own, the lanes at least `WIRE_LANE` apart
- * and as near where they ran as that lets them be - as far as half a bond
- * from every frame of `frames` lets them (`BETWEEN`), and no further than
- * halfway to the corners either side, so that a wire keeps its way. A
- * wire's first and last runs, into its ends, are never moved: its ends are
- * where they were, and others take lanes beside them. The order of the
- * lanes is by where each turns in and out of them - one turning off to a
- * side the nearer that side the later it turns in, or the sooner it turns
- * out - so that wires in a lane cross each other no more than they must;
- * and by the order the wires are given, where that says nothing. Where
- * there is no room for lanes so far apart, they are left as they ran.
- * Moving some into lanes may bring them alongside others: those are then
- * given lanes together, three times at most. A wire `held` - one not on a
- * card being dragged - is held where it is given there, others put in
- * lanes beside it. A wire that would come nearer a frame than its way
- * (`ways`) went - its turn under a frame's corner - is taken only as far
- * into its lane as keeps that room, else left as its way went. The
- * corners of each wire, as many as it had.
- */
-export function wireLanes(ways: readonly (readonly Pt[])[], frames: readonly Side[], held: readonly (readonly Pt[] | null | undefined)[] = []): Pt[][] {
-  // (each wire from where it is held, else from its way)
-  const wires = ways.map((c, w) => held[w] ?? c);
-  const runs: Run[] = [];
-  wires.forEach((c, w) => {
-    for (let i = 0; i + 1 < c.length; i++) {
-      const [a, b] = [c[i], c[i + 1]];
-      const dir = Math.abs(a.x - b.x) < 1e-9 ? "v" : Math.abs(a.y - b.y) < 1e-9 ? "h" : null;
-      if (!dir) continue;
-      const along = (pt: Pt) => (dir === "v" ? pt.y : pt.x);
-      const side = (pt: Pt) => (dir === "v" ? pt.x : pt.y);
-      if (Math.abs(along(a) - along(b)) < 1e-9) continue;
-      const pos = side(a);
-      const [before, after] = [c[i - 1], c[i + 2]];
-      // (a run between two that turn off it may be moved - they then run longer or shorter; one into an end, or on in line with the next, not)
-      const turns = (o: Pt | undefined) => !!o && Math.abs(side(o) - pos) > 1e-9;
-      const fixed = !!held[w] || !turns(before) || !turns(after);
-      // (its ends in order along it, and which way it turns off at each: towards the greater side, or the less - or not at all)
-      const [first, last, off0, off1] = along(a) <= along(b) ? [a, b, before, after] : [b, a, after, before];
-      const turn0 = turns(off0) ? Math.sign(side(off0!) - pos) : 0;
-      const turn1 = turns(off1) ? Math.sign(side(off1!) - pos) : 0;
-      // (a run turning off to a side goes to that side the later it turns in, and the sooner it turns out - one turning in later, or out
-      //  sooner, than another turning the other way, to its side before the other to the other's: measured from far off, `FAR`)
-      const order = turn0 * (FAR + along(first)) + turn1 * (FAR - along(last));
-      let room: [number, number] = [pos, pos];
-      let span: [number, number] = [pos, pos];
-      if (!fixed) {
-        // (half a bond clear of every frame along it, and no more than halfway to the corners either side)
-        let [lo, hi] = [-Infinity, Infinity];
-        for (const f of frames) {
-          const [f0, f1, g0, g1] = dir === "v" ? [f.y0, f.y1, f.x0, f.x1] : [f.x0, f.x1, f.y0, f.y1];
-          if (f1 <= along(first) || f0 >= along(last)) continue;
-          if (g1 + BETWEEN <= pos) lo = Math.max(lo, g1 + BETWEEN);
-          else if (g0 - BETWEEN >= pos) hi = Math.min(hi, g0 - BETWEEN);
-          else [lo, hi] = [Math.max(lo, pos), Math.min(hi, pos)];
-        }
-        span = [-Infinity, Infinity];
-        for (const o of [side(before!), side(after!)]) {
-          if (o < pos) [lo, span[0]] = [Math.max(lo, (o + pos) / 2), Math.max(span[0], (o + pos) / 2)];
-          else [hi, span[1]] = [Math.min(hi, (o + pos) / 2), Math.min(span[1], (o + pos) / 2)];
-        }
-        room = [lo, hi];
-      }
-      runs.push({ wire: w, at: i, dir, was: pos, pos, lo: along(first), hi: along(last), room, span, order });
-    }
-  });
-  // (wires out of one port are one signal: where their runs lie on one another - the way out of the port they share - those are one run,
-  //  a bus, moved together as the first of them, never put in lanes apart; and runs of theirs near one another are never parted either.
-  //  Lanes part wires out of different ports)
-  const port = (w: number) => wires[w][0];
-  const samePort = (a: number, b: number) => Math.hypot(port(a).x - port(b).x, port(a).y - port(b).y) < 1e-9;
-  //  Those within a lane of one another, out of one port along the same stretch, are drawn onto one: the one nearest the port, where the
-  //  others keep their ways moved there - however near the frames beside the port, which that one is as near)
-  const leaderOf = new Map<Run, Run>();
-  const leaders = new Set<Run>();
-  const portSide = (r: Run) => Math.abs(r.pos - (r.dir === "v" ? port(r.wire).x : port(r.wire).y));
-  for (const r of [...runs].sort((a, b) => portSide(a) - portSide(b))) {
-    if (leaders.has(r)) continue;
-    const lead = [...leaders].find(
-      (o) => o.dir === r.dir && o.wire !== r.wire && samePort(o.wire, r.wire) && Math.abs(o.pos - r.pos) < WIRE_LANE - 1e-9 && r.span[0] <= o.pos + 1e-9 && o.pos <= r.span[1] + 1e-9 && Math.min(o.hi, r.hi) > Math.max(o.lo, r.lo),
-    );
-    if (!lead) {
-      leaders.add(r);
-      continue;
-    }
-    leaderOf.set(r, lead);
-    [lead.lo, lead.hi] = [Math.min(lead.lo, r.lo), Math.max(lead.hi, r.hi)];
-    lead.room = [Math.max(lead.room[0], r.room[0]), Math.min(lead.room[1], r.room[1])];
-    if (lead.room[0] > lead.room[1]) lead.room = [lead.pos, lead.pos];
-  }
-  for (let round = 0; round < 3; round++) {
-    let moved = false;
-    for (const dir of ["v", "h"] as const) {
-      const these = runs.filter((r) => r.dir === dir && !leaderOf.has(r)).sort((a, b) => a.pos - b.pos);
-      // (runs of different wires within a lane of one another, along the same stretch: one lane each - and those of them within a lane of others, the same)
-      const group = these.map((_, i) => i);
-      const top = (i: number): number => (group[i] === i ? i : (group[i] = top(group[i])));
-      for (let i = 0; i < these.length; i++)
-        for (let j = i + 1; j < these.length && these[j].pos - these[i].pos < WIRE_LANE - 1e-9; j++) {
-          const [a, b] = [these[i], these[j]];
-          if (a.wire !== b.wire && !samePort(a.wire, b.wire) && Math.min(a.hi, b.hi) > Math.max(a.lo, b.lo)) group[top(j)] = top(i);
-        }
-      const groups = new Map<number, Run[]>();
-      these.forEach((r, i) => groups.set(top(i), [...(groups.get(top(i)) ?? []), r]));
-      for (const g of groups.values()) {
-        if (new Set(g.map((r) => r.wire)).size < 2 || g.every((r) => r.room[0] === r.room[1])) continue;
-        // (in the order they turn in and out, else as they lie)
-        const byTurns = [...g].sort((a, b) => a.order - b.order || a.wire - b.wire || a.at - b.at);
-        const asTheyLie = [...g].sort((a, b) => a.pos - b.pos || a.order - b.order || a.wire - b.wire);
-        const put = inLanes(byTurns, WIRE_LANE) ?? inLanes(asTheyLie, WIRE_LANE);
-        if (!put) continue;
-        put.forEach((x, n) => {
-          const r = byTurns === put.of ? byTurns[n] : asTheyLie[n];
-          if (Math.abs(r.pos - x) > 1e-9) moved = true;
-          r.pos = x;
-        });
-      }
-    }
-    if (!moved) break;
-  }
-  for (const [r, lead] of leaderOf) r.pos = lead.pos;
-  const out = wires.map((c) => c.map((pt) => ({ ...pt })));
-  for (const r of runs) {
-    if (r.pos === r.was) continue;
-    for (const i of [r.at, r.at + 1]) if (r.dir === "v") out[r.wire][i].x = r.pos;
-    else out[r.wire][i].y = r.pos;
-  }
-  // (a wire its lane brings nearer a frame than its own way went: as far into its lane as keeps that room - three quarters, half, a quarter - else as it ran)
-  return out.map((c, w) => {
-    const was = ways[w];
-    if (c.every((pt, i) => pt.x === was[i].x && pt.y === was[i].y)) return c;
-    const room = clearOf(roundedWay(was), frames);
-    for (const k of [1, 0.75, 0.5, 0.25]) {
-      const part = k === 1 ? c : was.map((pt, i) => ({ x: pt.x + (c[i].x - pt.x) * k, y: pt.y + (c[i].y - pt.y) * k }));
-      const now = clearOf(roundedWay(part), frames);
-      if (now.every((d, f) => d >= Math.min(BETWEEN, room[f]) - 1e-9)) return part;
-    }
-    return was.map((pt) => ({ ...pt }));
-  });
-}
-
-/**
- * How far a wire through `pts` keeps from each of `frames` - beyond where it
- * meets its ends, as far as its curve's least handle (40 px): what it leaves
- * and comes into it meets at its ends, and is never counted.
- */
-function clearOf(pts: readonly Pt[], frames: readonly Side[]): number[] {
-  const [p, q] = [pts[0], pts[pts.length - 1]];
-  const meet = 40 * PX;
-  const away = pts.filter((pt) => Math.min(Math.hypot(pt.x - p.x, pt.y - p.y), Math.hypot(pt.x - q.x, pt.y - q.y)) > meet);
-  const xs = away.map((pt) => pt.x);
-  const ys = away.map((pt) => pt.y);
-  const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-  return frames.map((f) => {
-    // (one its way ends on - what it leaves or comes into: not counted; one far off: as far as it is)
-    const on = (e: Pt) => e.x >= f.x0 - 1e-9 && e.x <= f.x1 + 1e-9 && e.y >= f.y0 - 1e-9 && e.y <= f.y1 + 1e-9;
-    if (on(p) || on(q)) return Infinity;
-    if (f.x0 > box.x1 + BETWEEN || f.x1 < box.x0 - BETWEEN || f.y0 > box.y1 + BETWEEN || f.y1 < box.y0 - BETWEEN) return Infinity;
-    let d = Infinity;
-    for (const pt of away) d = Math.min(d, Math.hypot(Math.max(f.x0 - pt.x, 0, pt.x - f.x1), Math.max(f.y0 - pt.y, 0, pt.y - f.y1)));
-    return d;
-  });
-}
-
-/**
- * Where runs in one way go, in the order given, each `gap` past the one
- * before at least, each within its room - as near where each is as that
- * lets it be: their places, in order, or none where there is no room for
- * them so.
- */
-function inLanes(runs: readonly Run[], gap: number): (number[] & { of: readonly Run[] }) | null {
-  const k = runs.length;
-  // (as near where each is, each `gap` past the one before: the nearest such, by pooling those that would come too close - Pool Adjacent Violators - on where each is less its place in the order)
-  const blocks: { sum: number; n: number }[] = [];
-  runs.forEach((r, i) => {
-    blocks.push({ sum: r.pos - i * gap, n: 1 });
-    while (blocks.length > 1 && blocks[blocks.length - 2].sum / blocks[blocks.length - 2].n > blocks[blocks.length - 1].sum / blocks[blocks.length - 1].n) {
-      const b = blocks.pop()!;
-      blocks[blocks.length - 1].sum += b.sum;
-      blocks[blocks.length - 1].n += b.n;
-    }
-  });
-  const x: number[] = [];
-  for (const b of blocks) for (let n = 0; n < b.n; n++) x.push(b.sum / b.n + x.length * gap);
-  // (then each into its room, those after it pushed on, and those before it back: as often as it takes, a few times)
-  for (let pass = 0; pass < 2 * k + 2; pass++) {
-    let changed = false;
-    for (let i = 0; i < k; i++) {
-      const [lo, hi] = runs[i].room;
-      let v = Math.min(Math.max(x[i], lo), hi);
-      if (i > 0) v = Math.max(v, x[i - 1] + gap);
-      if (v !== x[i]) [x[i], changed] = [v, true];
-    }
-    for (let i = k - 1; i >= 0; i--) {
-      const [lo, hi] = runs[i].room;
-      let v = Math.min(Math.max(x[i], lo), hi);
-      if (i < k - 1) v = Math.min(v, x[i + 1] - gap);
-      if (v !== x[i]) [x[i], changed] = [v, true];
-    }
-    if (!changed) break;
-  }
-  const fits = x.every((v, i) => v >= runs[i].room[0] - 1e-9 && v <= runs[i].room[1] + 1e-9 && (i === 0 || v - x[i - 1] >= gap - 1e-9));
-  return fits ? Object.assign(x, { of: runs }) : null;
-}
-
-/**
  * The frames of `around` near enough to a wire from `p` to `q` - leaving and
  * coming into `ends` - for it to cross or go round: those that meet the box
  * round its ends, grown by as far as its curve can swing past them (half
@@ -1175,50 +795,15 @@ export function nearWire<F extends Side>(p: Pt, q: Pt, ends: WireEnds | undefine
   };
   return around.filter((f) => f.x0 < box.x1 && f.x1 > box.x0 && f.y0 < box.y1 && f.y1 > box.y0);
 }
-/**
- * What a wire is to go round (`nearWire`), as it is drawn: of the page's sets where the document has them and its cards, `around`, those
- * near it but `own` - the set it leaves or comes into, which `ends` gives as it is drawn. A set on its way to its place
- * (components/useShownFrames) is so gone round where it is going: the wire goes at once the way it goes in the end, and no other
- * while the set passes over it.
- */
-export function goneRound<F extends Side>(p: Pt, q: Pt, ends: WireEnds, around: readonly F[], own?: F): F[] {
-  return nearWire(p, q, ends, around).filter((f) => f !== own);
-}
 /** How much further than its swing a wire looks for what it may go round (`nearWire`): two cards' room. */
 const WIRE_NEAR = 2 * CARD_W;
-
-/** Frames said as one number - each side to a thousandth of a page unit - for what is worked out from them to be kept while they stay where they are: one pass, however many there are. */
-export function framesHash(fs: readonly (Side | undefined)[]): number {
-  let h = fs.length;
-  for (const f of fs) {
-    if (!f) {
-      h = (Math.imul(h, 31) + 7) | 0;
-      continue;
-    }
-    for (const v of [f.x0, f.x1, f.y0, f.y1]) h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0;
-  }
-  return h;
-}
-
-/**
- * What a wire's points are worked out from, said as a key: its ends' points,
- * the frames it leaves and comes into, its lead - and the page's sets and
- * cards near it (`nearWire`), as one number (`framesHash`). The same key,
- * the same points: a wire is worked out again only where it, or something
- * near it, moved.
- */
-export const wireKey = (p: Pt, q: Pt, ends: WireEnds | undefined, around: number): string =>
-  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ...(ends?.words ?? []), ...(ends?.names ?? []), ...(ends?.above ?? [])])},${ends?.lead ?? 0},${around}`;
-
-/** A wire going round's path through its corners (`WireRouted` `corners`, moved into lanes or not): each turn rounded a bond wide (`WIRE_ROOM`), as `wireRoute` draws it. */
-export const roundedWay = (corners: readonly Pt[]): Pt[] => rounded(corners, WIRE_ROOM, DENSE);
 
 /**
  * A line through `corners`, each corner rounded - as far as `r` from it, or
  * half the shorter side - as `n` + 1 points along it, closer at its corners
  * (`byTurn`).
  */
-function rounded(corners: readonly Pt[], r: number, n: number): Pt[] {
+export function rounded(corners: readonly Pt[], r: number, n: number): Pt[] {
   const pts = corners.filter((c, i) => i === 0 || Math.hypot(c.x - corners[i - 1].x, c.y - corners[i - 1].y) > 1e-9);
   const fine: Pt[] = [pts[0]];
   for (let i = 1; i < pts.length - 1; i++) {
@@ -1262,3 +847,9 @@ export function drawnShown(rooms: readonly { x0: number; x1: number; y0: number;
   }
   return n;
 }
+
+/** How far a frame's tab's words start from its left edge: as far as its icon - 14 px, its middle NAME_DOWN down - stands from its top (pageGl/frameParts; a set's name typed anew, SetFrame). */
+export const TAB_INSET = 11 * PX;
+
+/** How large the count of the wires into an input is written, where two or more come in (pageGl/ports `portCount`), in page px. */
+export const COUNT_PX = 9;

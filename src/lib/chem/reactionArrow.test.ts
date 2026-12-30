@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { arrowMeasures, arrowOutline, arrowPath, arrowPieces, cornerAt, halvesOf, pathLength, pointAlong, levelCorner, strokeOutline, type ArrowForm, type ArrowMeasures } from "./reactionArrow";
 import { ACS_1996, MENO, ofBond, pt, resolveStyle } from "./style";
 
@@ -216,7 +216,7 @@ describe("an arrow's kinds, heads, dashes, weight and corners", () => {
     // its head along its last stretch
     const pieces = arrowPieces(from, to, { corners }, plain);
     const head = pieces.find((o) => o.length === 3)!;
-    expect(head).toContainEqual(to);
+    expect(head).toContainEqual({ x: expect.closeTo(to.x, 12), y: expect.closeTo(to.y, 12) });
     expect(Math.max(...ys(head))).toBeGreaterThan(0);
   });
 
@@ -844,5 +844,26 @@ describe("a corner dragged level or plumb", () => {
   });
   it("lets a stretch be plumb from the tail of an arrow that lies level", () => {
     expect(levelCorner({ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 0.2, y: 3 }, near)).toEqual({ x: 0, y: 3 });
+  });
+});
+
+describe("an arrow's outline in every engine", () => {
+  it("has the same digits where an engine's sine, cosine, angle or length ends in another last digit", () => {
+    const m = arrowMeasures(MENO, 1.8);
+    const drawn = () => JSON.stringify([
+      arrowOutline({ x: 0, y: 0 }, { x: 5.4, y: 0.7 }, m),
+      strokeOutline([{ x: 0, y: 0 }, { x: 3, y: 0.4 }, { x: 4, y: 3 }], 0.2, true),
+      arrowPieces({ x: 0, y: 0 }, { x: 5.4, y: 0.7 }, { heads: 1, corners: [{ along: 0.5, off: 0.4 }] } as unknown as ArrowForm, m),
+    ]);
+    const here = drawn();
+    const spies = (["sin", "cos", "atan2", "hypot"] as const).map((f) => {
+      const own = Math[f] as (...x: number[]) => number;
+      return vi.spyOn(Math, f as "sin").mockImplementation(((...x: number[]) => own(...x) * (1 + 2 * Number.EPSILON)) as never);
+    });
+    try {
+      expect(drawn()).toBe(here);
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
   });
 });

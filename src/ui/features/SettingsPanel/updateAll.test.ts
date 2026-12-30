@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CatalogueEntry, Offer } from "../../../lib/plugins/catalogue";
+import type { CatalogueEntry } from "../../../lib/plugins/catalogue";
+import type { Offer } from "../../../lib/plugins/offers";
 import { updatable, updatedSaid, updateEach, updateOne } from "./updateAll";
 
 const entry = (id: string) => ({ id, name: id, version: "2.0.0" }) as CatalogueEntry;

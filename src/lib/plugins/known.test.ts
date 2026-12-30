@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { grammarText, MANIFESTS, newerHere, onPluginsChanged, placeOf, setInstalled, type InstalledPlugin } from "./known";
+import { grammarText, MANIFESTS, newerHere, onPluginsChanged, placeOf, type InstalledPlugin } from "./known";
+import { setInstalled } from "./inPlace";
 import { ALL_PLUGINS, manifestOf, READERS } from "../calc/catalog";
 
 /** A plugin in place, as Meno's backend gives it: its manifest written as JSON. */

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Cut } from "../components/cutOut";
 
 /**
  * The page drawn level by level (utils/pageOrder; docs/EDITOR-2D.md, *Front
@@ -107,6 +108,7 @@ export function renderPage(r: THREE.WebGLRenderer, page: THREE.Scene, camera: TH
   const solids = passes.filter((p) => p.solid).length;
   const on = (p: Pass, is: boolean) => p.objects.forEach((o, i) => (o.layers.mask = is ? p.layers[i] : 0));
   for (const p of passes) on(p, false);
+  let shaded: Pass | null = null;
   const sheets = overSolids.map((o) => ({ o, mask: o.layers.mask, m: o.material as THREE.Material, was: { depthTest: (o.material as THREE.Material).depthTest, depthFunc: (o.material as THREE.Material).depthFunc } }));
   try {
     passes.forEach((p, i) => {
@@ -124,14 +126,15 @@ export function renderPage(r: THREE.WebGLRenderer, page: THREE.Scene, camera: TH
         // (only where this pass drew something deep: a molecule's hollows are not shaded on what covers it)
         Object.assign(s.m, { depthTest: true, depthFunc: THREE.GreaterDepth });
       }
-      const blends = p.level === null ? underInk(p.objects) : [];
+      if (p.level === null && page.userData.noPaper) shaded = shadeOnNoPaper(r, page, camera, p);
+      const blends = p.level === null && !page.userData.noPaper ? underInk(p.objects) : [];
       on(p, true);
       r.render(page, camera);
       on(p, false);
       for (const b of blends) Object.assign(b.m, b.was);
     });
   } finally {
-    for (const p of passes) on(p, true);
+    for (const p of shaded ? [...passes, shaded] : passes) on(p, true);
     for (const s of sheets) {
       s.o.layers.mask = s.mask;
       Object.assign(s.m, s.was);
@@ -143,7 +146,44 @@ export function renderPage(r: THREE.WebGLRenderer, page: THREE.Scene, camera: TH
   }
 }
 
-type Blend = Pick<THREE.Material, "blending" | "blendEquation" | "blendSrc" | "blendDst">;
+type Blend = Pick<THREE.Material, "blending" | "blendEquation" | "blendSrc" | "blendDst" | "blendEquationAlpha" | "blendSrcAlpha" | "blendDstAlpha">;
+
+/** As it was blended, to be put back. */
+const blendOf = (m: THREE.Material): Blend => ({
+  blending: m.blending, blendEquation: m.blendEquation, blendSrc: m.blendSrc, blendDst: m.blendDst,
+  blendEquationAlpha: m.blendEquationAlpha, blendSrcAlpha: m.blendSrcAlpha, blendDstAlpha: m.blendDstAlpha,
+});
+
+/** What is drawn keeps how much of it there is. */
+const KEPT_ALPHA = { blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
+/** Laid under all that is drawn: only where there is room. */
+const LAID_UNDER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstAlphaFactor, blendDst: THREE.OneFactor, blendEquationAlpha: null, blendSrcAlpha: null, blendDstAlpha: null } as const;
+
+/** What of `p` lies under the ink (`UNDER_INK`), on a page with no paper: what is drawn takes its colour as on white (`underInk`), and then it is laid under that, where there is nothing. Taken out of `p`, which goes over it. */
+function shadeOnNoPaper(r: THREE.WebGLRenderer, page: THREE.Scene, camera: THREE.Camera, p: Pass): Pass | null {
+  const under: Pass = { ...p, objects: [], layers: [] };
+  const rest: Pass = { ...p, objects: [], layers: [] };
+  p.objects.forEach((o, i) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+    const to = m?.userData?.underInk ? under : rest;
+    to.objects.push(o);
+    to.layers.push(p.layers[i]);
+  });
+  if (!under.objects.length) return null;
+  const cut = (is: number) => blends.forEach(({ m }) => m.userData.cut && ((m.userData.cut as Cut).value = is));
+  const blends = underInk(under.objects);
+  under.objects.forEach((o, i) => (o.layers.mask = under.layers[i]));
+  for (const { m } of blends) Object.assign(m, KEPT_ALPHA);
+  cut(0);
+  r.render(page, camera);
+  cut(1);
+  for (const { m } of blends) Object.assign(m, LAID_UNDER);
+  r.render(page, camera);
+  for (const { m, was } of blends) Object.assign(m, was);
+  for (const o of under.objects) o.layers.mask = 0;
+  Object.assign(p, { objects: rest.objects, layers: rest.layers });
+  return under;
+}
 
 /**
  * The materials among `objects` that lie under the ink (`UNDER_INK`),
@@ -158,7 +198,7 @@ function underInk(objects: readonly THREE.Object3D[]): { m: THREE.Material; was:
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
     for (const x of Array.isArray(m) ? m : m ? [m] : []) {
       if (!x.userData.underInk || out.has(x)) continue;
-      out.set(x, { blending: x.blending, blendEquation: x.blendEquation, blendSrc: x.blendSrc, blendDst: x.blendDst });
+      out.set(x, blendOf(x));
       Object.assign(
         x,
         x.transparent

@@ -33,6 +33,25 @@ export function FormulaText({ text, counts = false, circled = false }: { text: s
   );
 }
 
+/** Structures named in a sentence by their formulas, with how many of each (Workspace/chem/formulasWritten `structuresNamed`: "2 HCl, C4H8O2 and O4S 2-"): each formula set as one, a number before it left as it is. */
+export function NamedText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(, | and )/).map((piece, i) => {
+        const [, many = "", formula, charge = "", sign = ""] = (i % 2 ? null : /^(\d+ )?(\S+?)(?: (\d+))?([+-])?$/.exec(piece)) ?? [];
+        return formula ? (
+          <span key={i}>
+            {many}
+            <FormulaText text={`${formula}${sign}${charge}`} counts />
+          </span>
+        ) : (
+          <span key={i}>{piece}</span>
+        );
+      })}
+    </>
+  );
+}
+
 /** A molecular formula's runs: its counts low, its charge high. */
 function countedRuns(text: string): TextRun[] {
   const [, formula, sign, many] = /^(.*?)(?:([+-])(\d*))?$/s.exec(text)!;

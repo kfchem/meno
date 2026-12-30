@@ -1,3 +1,4 @@
+import { lookedAt } from "../lookedAt";
 import { appearedNow } from "../../utils/appear";
 import type { StoreApi } from "zustand";
 import { ASK_COPIES } from "../../workflow/copies";
@@ -22,9 +23,9 @@ import { firstTurn, frameUntold } from "../../utils/firstTurn";
 import { lowestFrame } from "../../utils/barsAbove";
 import { inDocument } from "../../utils/shownAs";
 import { signatureOf } from "../../utils/drawnLink";
-import { resultKey } from "../../../../../lib/calc/results";
+import { rowsOfList } from "../../utils/motions";
 import { gridPlaces, middleOf, shownOf, stackMembers, stacksKeptWhole } from "../../utils/stacks";
-import { fitResultSets } from "../../workflow/run";
+import { fitResultSets } from "../../workflow/setsLaid";
 import { heldAt, heldViewId, shownIn } from "../../workflow/heldView";
 import { CHIP } from "../../workflow/look";
 import { conversationRooms, freePlace, offCycles, pageBoxes } from "../../utils/freePlace";
@@ -434,7 +435,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const style = style3dOf(get());
       const { turns3d } = get();
       doc.edit(look === "secondary" ? "use secondary style" : "use primary style", (d) =>
-        fitResultSets(ops.setLook3d(d, ids, look), (m, turn) => reachOverFrames({ ...m, id: 0 }, style, turn), (id) => turns3d[id], new Set(ids)),
+        // (on a page looked at, the frames given stay as wide as they are)
+        lookedAt(doc) ? ops.setLook3d(d, ids, look) : fitResultSets(ops.setLook3d(d, ids, look), (m, turn) => reachOverFrames({ ...m, id: 0 }, style, turn), (id) => turns3d[id], new Set(ids)),
       );
     },
     setMagnified: (atoms: number[], molecules: number[], k: number, gesture?: string) => {
@@ -480,7 +482,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       );
     },
     learnMolecule3d: (id: number, change: (m: Molecule3D) => Molecule3D) => {
-      doc.amend((d) => ops.changeMolecule3d(d, id, change));
+      doc.amend((d) => ops.changeMolecule3d(d, id, change), { learnt: true });
     },
     changeMolecule3d: (label: string, id: number, change: (m: Molecule3D) => Molecule3D) => {
       doc.edit(label, (d) => ops.changeMolecule3d(d, id, change));
@@ -823,8 +825,8 @@ export function heldOf(prev: EditorState, molecules: Molecule3D[], sets: EditorS
   const editStays = !em || (by.get(em.id)?.measures ?? []).some((x) => x.id === em.measure);
   // (a list open for a molecule that has it still, the rows chosen and pointed at among its rows)
   const open = Object.entries(prev.lists3d).filter(([id, l]) => {
-    const list = by.get(Number(id))?.calc?.results?.find((r) => r.on === "list" && resultKey(r) === l.list);
-    const rows = list?.on === "list" ? list.rows.length : 0;
+    const m = by.get(Number(id));
+    const rows = m ? rowsOfList(m, l.list) : 0;
     return rows > 0 && (l.row == null || l.row < rows) && (l.pointed == null || l.pointed < rows);
   });
   const lists3d = open.length === Object.keys(prev.lists3d).length ? prev.lists3d : Object.fromEntries(open);

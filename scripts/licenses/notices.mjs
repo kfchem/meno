@@ -11,6 +11,11 @@
  *
  *   npm run notices
  *
+ * It writes as well the notices of the element that shows a structure in any
+ * page (vite.web.config.ts), read off a build of it in the same way: the npm
+ * packages in the part that shows and in the part that edits, each apart, to
+ * src/web/THIRD-PARTY-NOTICES.txt, which that build puts beside its files.
+ *
  * Nothing is fetched. What is in the window is read off a build of it (into
  * a folder of its own, dist/ untouched): every module that goes into its
  * output, the workers' included, mapped to the package it is in. What is in
@@ -26,7 +31,9 @@
  *
  * Beside the notices, scripts/licenses/bundled.json keeps each package's
  * name, version and licence, and the crates in the lock file that are not
- * built in, for the test to check the lock files against without Cargo.
+ * built in, for the test to check the lock files against without Cargo;
+ * and scripts/licenses/bundledElement.json the element's packages, and which
+ * of the notices kept in files of their own go with it.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -38,6 +45,8 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const LICENSES = join(ROOT, "src-tauri", "resources", "licenses");
 export const NOTICES = join(LICENSES, "THIRD-PARTY-NOTICES.txt");
 export const MANIFEST = join(ROOT, "scripts", "licenses", "bundled.json");
+export const ELEMENT_NOTICES = join(ROOT, "src", "web", "THIRD-PARTY-NOTICES.txt");
+export const ELEMENT_MANIFEST = join(ROOT, "scripts", "licenses", "bundledElement.json");
 
 /**
  * The systems the program is built for. Released: the Mac on Apple silicon
@@ -116,57 +125,91 @@ function npmAuthors(pkg) {
 
 // ---------------------------------------------------------------- npm
 
-/**
- * The npm packages whose code is in Meno's window: the app built as `npm run
- * build` builds it, into a folder of its own, with a plugin that notes every
- * module each output file holds - the main bundle's and each worker's - and
- * the style sheets they bring (Tailwind's, by its `@import`). Each module is
- * the package of the folder after its last `node_modules/`; Vite's and
- * Rolldown's own helpers, which have no file, are theirs.
- */
-export async function bundledNpm(root = ROOT) {
-  const { build } = await import("vite");
-  const modules = new Set();
-  const styles = new Set();
-  const assets = new Set();
+/** What a build holds, before any of it is noted: its modules, its style sheets, and the files its assets were. */
+const nothingYet = () => ({ modules: new Set(), styles: new Set(), assets: new Set() });
+
+/** Plugins that note every module each output file of a build holds - the main bundle's and each worker's - and its assets, each in what `heldFor` gives for the file's name, an asset for those of the files that name it. */
+function recording(heldFor) {
   const recorder = (tag) => ({
     name: `meno-notices-${tag}`,
     generateBundle(_options, bundle) {
       for (const file of Object.values(bundle)) {
+        const held = heldFor(file.fileName);
         if (file.type === "chunk") {
           for (const [id, info] of Object.entries(file.modules)) {
-            if (/\.css(\?|$)/.test(id)) styles.add(id);
-            else if (info.renderedLength > 0) modules.add(id);
+            if (/\.css(\?|$)/.test(id)) held.styles.add(id);
+            else if (info.renderedLength > 0) held.modules.add(id);
           }
         } else {
-          for (const name of file.originalFileNames ?? []) assets.add(name);
+          const by = Object.values(bundle).filter((f) => f.type === "chunk" && f.code.includes(file.fileName.split("/").pop()));
+          for (const to of by.length ? by.map((f) => heldFor(f.fileName)) : [held]) for (const name of file.originalFileNames ?? []) to.assets.add(name);
         }
       }
     },
   });
+  return [
+    recorder("main"),
+    {
+      // (the workers are built with their own plugins: the recorder added to them, after any the config has)
+      name: "meno-notices-workers",
+      config(config) {
+        const theirs = config.worker?.plugins;
+        config.worker = { ...(config.worker ?? {}), plugins: () => [...(theirs ? theirs() : []), recorder("worker")] };
+      },
+    },
+  ];
+}
+
+/** What `configFile` builds, with `plugins` added, into a folder of its own that is gone after. */
+async function builtAside(root, configFile, plugins) {
+  const { build } = await import("vite");
   const out = mkdtempSync(join(tmpdir(), "meno-notices-"));
   try {
-    await build({
+    return await build({
       root,
-      configFile: join(root, "vite.config.ts"),
+      configFile: join(root, configFile),
       logLevel: "silent",
       build: { outDir: out, emptyOutDir: true, reportCompressedSize: false },
-      plugins: [
-        recorder("main"),
-        {
-          // (the workers are built with their own plugins: the recorder added to them, after any the config has)
-          name: "meno-notices-workers",
-          config(config) {
-            const theirs = config.worker?.plugins;
-            config.worker = { ...(config.worker ?? {}), plugins: () => [...(theirs ? theirs() : []), recorder("worker")] };
-          },
-        },
-      ],
+      plugins,
     });
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+}
 
+/** The npm packages whose code is in Meno's window: the app built as `npm run build` builds it, into a folder of its own. */
+export async function bundledNpm(root = ROOT) {
+  const held = nothingYet();
+  await builtAside(root, "vite.config.ts", recording(() => held));
+  return packagesIn(held, root);
+}
+
+/**
+ * What the files of the element for any page hold, built as `npm run
+ * build-web` builds them, into a folder of its own: for the part that shows
+ * (with what copies it) and for the part that edits, its npm packages and the
+ * notices kept in files of their own that go with it (`besideOf`); and the
+ * files themselves, the text of each but the typefaces with it.
+ */
+export async function bundledElement(root = ROOT) {
+  const shows = nothingYet();
+  const edits = nothingYet();
+  // (what copies is a build within that one: vite.web.config.ts gives it the plugins that `api.inApart` brings; a worker built whole is the page's)
+  const apart = { name: "meno-notices-apart", api: { inApart: () => recording(() => shows) } };
+  const { output } = await builtAside(root, "vite.web.config.ts", [...recording((name) => (/^(editing\/|\w+Worker)/.test(name) ? edits : shows)), apart]);
+  for (const [part, held] of Object.entries({ shows, edits })) if (!held.modules.size) throw new Error(`nothing was noted of the part of the element that ${part}`);
+  const part = (held) => ({ npm: packagesIn(held, root), beside: besideOf(held, root) });
+  const text = (o) => (o.type === "chunk" ? o.code : Buffer.from(o.source).toString("utf8"));
+  return { shows: part(shows), edits: part(edits), files: output.map((o) => ({ name: o.fileName, ...(/\.(woff2?|ttf|otf)$/.test(o.fileName) ? {} : { text: text(o) }) })) };
+}
+
+/**
+ * The npm packages of what a build holds, with the style sheets they bring
+ * (Tailwind's, by its `@import`). Each module is the package of the folder
+ * after its last `node_modules/`; Vite's and Rolldown's own helpers, which
+ * have no file, are theirs.
+ */
+function packagesIn({ modules, styles, assets }, root) {
   const nodeModules = realpathSync(join(root, "node_modules"));
   const found = new Map();
   const unplaced = [];
@@ -352,10 +395,27 @@ function standardTexts(crates) {
 const OTHER_NOTICES = [
   { name: "PDFium-*", files: /^PDFium-/, what: "PDFium, and what it is built with" },
   { name: "pdfium-render-*", files: /^pdfium-render-/, what: "pdfium-render, the Rust crate Meno reaches PDFium through" },
-  { name: "IBM-Plex-OFL.txt", files: /^IBM-Plex-/, what: "the IBM Plex typefaces" },
-  { name: "Arimo-OFL.txt", files: /^Arimo-/, what: "Arimo, which the outlines of Arial labels are worked out from" },
-  { name: "ACCeL-MIT.txt", files: /^ACCeL-/, what: "ACCeL, which Meno's reaction atom mapper is ported from" },
+  { name: "IBM-Plex-OFL.txt", files: /^IBM-Plex-/, what: "the IBM Plex typefaces", typeface: /(^|\/)IBMPlex[^/]*$/ },
+  { name: "Arimo-OFL.txt", files: /^Arimo-/, what: "Arimo, which the outlines of Arial labels are worked out from", source: "src/lib/chem/arial.ts" },
+  { name: "ACCeL-MIT.txt", files: /^ACCeL-/, what: "ACCeL, which Meno's reaction atom mapper is ported from", source: "src/lib/chem/accelMapper.ts" },
 ];
+
+/**
+ * Which of the notices in files of their own go with what a build holds: a
+ * typeface's where its files are among the build's, and that of others' work
+ * in Meno's own code where the source file it is in is (`typeface` and
+ * `source` in OTHER_NOTICES). A typeface no notice is kept for stops it, as
+ * does a source file that is no longer where its notice says.
+ */
+function besideOf({ modules, assets }, root) {
+  const own = new Set([...modules].map((id) => relative(realpathSync(root), id.split("?")[0]).split(sep).join("/")));
+  const typefaces = [...assets].filter((a) => /\.(woff2?|ttf|otf)$/i.test(a) && !a.includes("node_modules"));
+  const unknown = typefaces.filter((a) => !OTHER_NOTICES.some((g) => g.typeface?.test(a)));
+  if (unknown.length) throw new Error(`typefaces in the build with no notice kept for them:\n  ${unknown.join("\n  ")}`);
+  const gone = OTHER_NOTICES.filter((g) => g.source && !existsSync(join(root, g.source)));
+  if (gone.length) throw new Error(`${gone.map((g) => `${g.source}, which ${g.name} is kept for,`).join(" ")} is not there: say in OTHER_NOTICES where that code is now`);
+  return OTHER_NOTICES.filter((g) => (g.typeface && typefaces.some((a) => g.typeface.test(a))) || (g.source && own.has(g.source))).map((g) => g.name);
+}
 
 /**
  * What the files of a package leave out, found by reading those that go into
@@ -366,7 +426,7 @@ const OTHER_NOTICES = [
  */
 const NOTES = {
   "@react-three/fiber":
-    "Its build carries React's reconciler (react-reconciler), copyright Meta Platforms, Inc. and affiliates, under the MIT License: the text given for react in Part 1.",
+    "Its build carries React's reconciler (react-reconciler), copyright Meta Platforms, Inc. and affiliates, under the MIT License: the text given for react, below.",
   "motion-utils":
     "Its cubic Bézier easing (dist/es/easing/cubic-bezier.mjs) is modified from Gaëtan Renaudeau's bezier-easing, as a comment in it says, which is under the MIT License: its text is given below.",
   "troika-three-text":
@@ -391,9 +451,8 @@ const carriedBy = (p) => (upstream.carried ?? []).filter((c) => c.in === p.name 
 const RULE = "=".repeat(80);
 const THIN = "-".repeat(80);
 
-/** The notices, and the record the test checks the lock files against. */
-export function compose(npm, { crates, leftOut }) {
-  const standard = standardTexts(crates);
+/** What writes each package's entry in one file of notices: a text already given in it is named, not given again; and what it met on the way. */
+function entries(standard) {
   const firstSeen = new Map();
   const missing = [];
   const copyleft = [];
@@ -471,7 +530,17 @@ export function compose(npm, { crates, leftOut }) {
     lines.push("");
     return lines.join("\n");
   };
+  return { entry, missing, copyleft };
+}
 
+const NOT_AGAIN = ["A text already given in full is not given again: the package names its", "file and where the text was first given."];
+
+/** A package as the records keep it. */
+const recorded = (p) => ({ name: p.name, version: p.version, license: p.license, lock: p.lock });
+
+/** The app's notices, and the record the test checks the lock files against. */
+export function compose(npm, { crates, leftOut }) {
+  const { entry, missing, copyleft } = entries(standardTexts(crates));
   const own = readdirSync(LICENSES).filter((n) => n !== "THIRD-PARTY-NOTICES.txt").sort(byCode);
   const groups = OTHER_NOTICES.filter((g) => own.some((n) => g.files.test(n)));
   const ungrouped = own.filter((n) => !OTHER_NOTICES.some((g) => g.files.test(n)));
@@ -486,8 +555,7 @@ export function compose(npm, { crates, leftOut }) {
     `  Part 1. npm packages in Meno's window (${npm.length})`,
     `  Part 2. Rust crates built into Meno's program (${crates.length})`,
     "",
-    "A text already given in full is not given again: the package names its",
-    "file and where the text was first given.",
+    ...NOT_AGAIN,
     "",
     "These notices come with Meno in files of their own, beside this one:",
     "",
@@ -513,22 +581,69 @@ export function compose(npm, { crates, leftOut }) {
 
   const manifest = {
     targets: TARGETS,
-    npm: npm.map((p) => ({ name: p.name, version: p.version, license: p.license, lock: p.lock })),
+    npm: npm.map(recorded),
     crates: crates.map((c) => ({ name: c.name, version: c.version, license: c.license })),
     cratesLeftOut: leftOut,
   };
   return { text: `${text.replace(/\n+$/, "")}\n`, manifest, missing, copyleft };
 }
 
+/**
+ * The element's notices (`bundledElement`), and the record its test checks
+ * its build against, by which vite.web.config.ts puts the notices kept in
+ * files of their own beside its files. `standard`: the standard texts the
+ * app's crates bring (`standardTexts`), for what a package carries under one.
+ */
+export function composeElement({ shows, edits }, standard) {
+  const { entry, missing, copyleft } = entries(standard);
+  const beside = OTHER_NOTICES.filter((g) => [shows, edits].some((part) => part.beside.includes(g.name)));
+  const where = (g) => (!shows.beside.includes(g.name) ? "the part that edits" : !edits.beside.includes(g.name) ? "the part that shows" : "both parts");
+  const part = (title, { npm }) => [RULE, title, "", ...(npm.length ? npm.map((p) => entry("npm", p)) : ["None.", ""])];
+  const text = [
+    "THIRD-PARTY NOTICES",
+    "",
+    "These are the notices of Meno's element for web pages: meno-workspace.js",
+    "and the files it fetches, in the folders beside it. Meno is licensed under",
+    "the Apache License 2.0 (LICENSE, beside this file). The element's files",
+    "carry software by others, each under its own licence. This file gives, for",
+    "each such package, its name, version and licence, where its source is",
+    "kept, and the licence and notice files that come with it:",
+    "",
+    `  Part 1. npm packages in the part that shows a structure and copies it (${shows.npm.length})`,
+    `  Part 2. npm packages in the part that edits one, in editing/ (${edits.npm.length})`,
+    "",
+    ...NOT_AGAIN,
+    "",
+    "These notices come with the element in files of their own, beside this one:",
+    "",
+    ...beside.map((g) => `  ${g.name.padEnd(20)}${g.what} (${where(g)})`),
+    "",
+    "Written by scripts/licenses/notices.mjs (npm run notices) from a build of",
+    "the element.",
+    "",
+    ...part("Part 1. npm packages in the part that shows a structure and copies it", shows),
+    ...part("Part 2. npm packages in the part that edits one", edits),
+  ].join("\n");
+  const kept = ({ npm, beside }) => ({ npm: npm.map(recorded), beside });
+  return { text: `${text.replace(/\n+$/, "")}\n`, manifest: { shows: kept(shows), edits: kept(edits) }, missing, copyleft };
+}
+
+/** Writes one set of notices and its record, and says what is in it, and what of it wants a look. */
+function write(notices, record, { text, manifest, missing, copyleft }, holds) {
+  writeFileSync(notices, text);
+  writeFileSync(record, `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(`${relative(ROOT, notices)}: ${holds}, ${(Buffer.byteLength(text) / 1024).toFixed(0)} KB`);
+  if (missing.length) console.log(`\nWith no licence file of their own:\n  ${missing.join("\n  ")}`);
+  if (copyleft.length) console.log(`\nUnder a licence that asks more than a notice, or none:\n  ${copyleft.join("\n  ")}`);
+}
+
 async function main() {
   const npm = await bundledNpm();
   const rust = shippedCrates();
-  const { text, manifest, missing, copyleft } = compose(npm, rust);
-  writeFileSync(NOTICES, text);
-  writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`${relative(ROOT, NOTICES)}: ${npm.length} npm packages, ${rust.crates.length} crates, ${(Buffer.byteLength(text) / 1024).toFixed(0)} KB`);
-  if (missing.length) console.log(`\nWith no licence file of their own:\n  ${missing.join("\n  ")}`);
-  if (copyleft.length) console.log(`\nUnder a licence that asks more than a notice, or none:\n  ${copyleft.join("\n  ")}`);
+  write(NOTICES, MANIFEST, compose(npm, rust), `${npm.length} npm packages, ${rust.crates.length} crates`);
+  const element = await bundledElement();
+  console.log("");
+  write(ELEMENT_NOTICES, ELEMENT_MANIFEST, composeElement(element, standardTexts(rust.crates)), `${element.shows.npm.length} npm packages in the part that shows, ${element.edits.npm.length} in the part that edits`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

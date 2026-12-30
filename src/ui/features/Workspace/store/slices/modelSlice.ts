@@ -10,15 +10,15 @@ import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsAsLaid } from "../../utils/arrowWords";
 import { wordsSet } from "../../../../../lib/chem/captions";
-import { labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
+import { carriedPastH, labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
-import { labelSidesIn } from "../../utils/labelSide";
+import { labelSidesIn, rowsOverBondsIn } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
 import { centredAt, drawnInStyle } from "../../utils/copyPaste";
 import { chairDrawing, FIRST_FORM } from "../../projections/chair";
 import { projectionBond } from "../../projections/extend";
 import { CHAIR_CHANGED, withChair } from "../../projections/fromFlat";
-import { sameStereo } from "../../chem/engineLayout";
+import { sameStereo } from "../../chem/sameStereo";
 import { HAWORTH_SCALE, haworthDrawing } from "../../projections/haworth";
 import { withDoubleHydrogens } from "../../configuration/doubleHydrogens";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
@@ -53,7 +53,8 @@ import { atomsTaken, bondsAmong, drawingHeld, marksAtOf, turnedOver, turnedOverA
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
 import { placesIn } from "../../utils/partTaken";
-import { fragmentOf, selectionAdded } from "../../chem/cleanUp";
+import { fragmentOf } from "../../chem/pieces";
+import { selectionAdded } from "../../chem/partSelected";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
 import { drawnDeleted, flowCut } from "../../utils/drawnDeleted";
@@ -85,6 +86,7 @@ import { extentIn } from "../../style3dOf";
 import { hapticStars } from "../../chem/eta";
 import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
+import { lastPut, notePut } from "../putSeen";
 import { noteTurns } from "../turnJournal";
 import { fischerCentres, fischerWedges } from "../../utils/fischer";
 import { sayWords } from "../../utils/noticeWhile";
@@ -790,7 +792,8 @@ export const createModelSlice = (
     const { labels } = laid;
     const { model: before, sel } = get();
     const ready = madeAhead.get(laid);
-    const edited = ready?.on === doc.getState() ? doc.edit("clean up", () => ready.out, { settled: true }) : doc.edit("clean up", (d) => relaid(d, laid));
+    const flat = laid.step === "draw flat";
+    const edited = ready?.on === doc.getState() ? doc.edit(flat ? "draw flat" : "clean up", () => ready.out, { settled: true }) : doc.edit(flat ? "draw flat" : "clean up", (d) => relaid(d, laid));
     if (!edited) return;
     if (labels.length) forgetDeleted(set);
     // (what it draws anew on what is selected, an H to carry a wedge, selected with it)
@@ -948,7 +951,7 @@ export const createModelSlice = (
   },
 
   joinReadings: () => {
-    doc.amend((d) => ops.withReadings(d, useReadings.getState().bySource));
+    doc.amend((d) => ops.withReadings(d, useReadings.getState().bySource), { learnt: true });
   },
 
   openWorkspace: (ws: Workspace, start = false) => {
@@ -1431,6 +1434,7 @@ export const createModelSlice = (
         return empty || !box ? { fitNonce: prev.fitNonce + 1 } : { showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } };
       })(),
     }));
+    if (edited) notePut(doc, before3d, get());
   },
 
   asOneStep: (label: string, put: () => void) => {
@@ -1463,6 +1467,8 @@ export const createModelSlice = (
     doc.edit(label, () => after);
     set((prev: EditorState) => ({ ...prev, ...view, model: shownModel(prev.fullModel, view.recordsShown) }));
     journalTurns(doc, before, turnsWere, get().turns3d);
+    // (the view asked for with the last of them: with the one step now)
+    if (lastPut(doc)?.after === after) notePut(doc, before, get());
   },
 
   addArrow: (
@@ -1608,6 +1614,26 @@ export const createModelSlice = (
       const out = editAtTrueSize(d, (t) => ops.expandAbbreviation(t, id, undefined, undefined, undefined, true), id);
       return out === d ? d : { ...out, expanded: [...run, ...(out.expanded ?? [])] };
     });
+  },
+
+  drawBranchesOut: (ids: readonly number[]) => {
+    const { model, docStyle } = get();
+    // (none but a label with letters of its own: the page is not gone through for an element typed)
+    if (!ids.some((id) => carriedPastH(model.atoms.find((a) => a.id === id)?.el ?? ""))) return null;
+    const over = rowsOverBondsIn(model, ids, editorLayoutOptions(styleOf(docStyle)));
+    let first: number | null = null;
+    if (over.length)
+      doc.edit("expand abbreviation", (d) =>
+        over.reduce((all, id) => {
+          const next = editAtTrueSize(all, (t) => {
+            const out = ops.branchDrawnOut(t, id);
+            if (id === ids[0]) first = out.branch;
+            return out.doc;
+          }, id);
+          return next === all ? all : { ...next, expanded: [...(all === d ? [] : (all.expanded ?? [])), ...(next.expanded ?? [])] };
+        }, d),
+      );
+    return first;
   },
 
   contractToAbbreviation: (ids: ReadonlySet<number>, label: string) => {

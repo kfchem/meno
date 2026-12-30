@@ -6,6 +6,7 @@ import type { ClipItem } from "../../../lib/clipboard";
 import { mixedEntry } from "../../../test/mixedEntry";
 import { connectStoreToDocument, storeOf } from "./store";
 import { addMolecule3d, createWorkspaceDocument } from "./document";
+import "../../../testing/exportingThere";
 
 // A cut of a part of a PDB entry while something changes, or another cut is done, before its copy is on the clipboard (docs/EDITOR-2D.md,
 // *Copy, cut and paste*). Its atoms are taken by their places in the entry: so only from the entry as it was. The hook mounted in a

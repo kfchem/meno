@@ -5,6 +5,7 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import { DOUBLE_CLICK_MS } from "../../constants";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
+import { lookedAt } from "../lookedAt";
 import type { EditorState, TextOf } from "../types";
 
 type SetState = StoreApi<EditorState>["setState"];
@@ -66,7 +67,8 @@ export function createTextsSlice(doc: DocumentStore<WorkspaceDocument>, set: Set
       // (the last read there, shown, with a sheet: back down to it as the column shuts)
       const st = getState();
       const last = st.textsOpen && st.textShown === id && st.pdfShown == null && !st.texts.some((x) => x.id !== id && x.reading !== false);
-      if (t.at) doc.amend((d) => ops.setTextReading(d, id, false));
+      // (on a page looked at none goes: it is of what was given, its tab alone is shut)
+      if (t.at || lookedAt(doc)) doc.amend((d) => ops.setTextReading(d, id, false));
       else doc.edit("close text", (d) => ops.removeText(d, id));
       if (t.at && last) set({ textFlight: { id, to: "page", start: performance.now() } });
     },

@@ -7,7 +7,7 @@ import { hydrogenWritten } from "../../../../lib/layout/metrics";
 import { bondsFromRight, hydrogenSpot, isName, nameBox, rowSideFree, type Box } from "../../../../lib/layout/names";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { measured } from "../../../../testing/timeouts";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { identityOfDrawn } from "../chem/identityOf";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -121,6 +121,15 @@ function byHand(smiles: string, order: readonly number[]): Model {
     m = withChair(m, made);
   }
   return m;
+}
+
+/** `smiles` drawn flat, then its one ring, a carbocycle, drawn as a chair by hand (Draw as chair) at its atom `asked`. */
+function carbocycleByHand(smiles: string, asked = 0): Model {
+  const m = drawnFromSmiles(smiles);
+  const ring = factsOf(smilesInput(smiles)).rings[0].map((i) => i + 1);
+  const made = chairOffered(m, { kind: "atom", id: ring[asked], at: ring[asked] });
+  if (!made || "refused" in made) throw new Error(made ? made.refused : "not offered");
+  return withChair(m, made);
 }
 
 /** How far, in degrees, each group's bond on each chair of `m` stands off its place, as the tools read it (`placeHeld`); NaN where on none. */
@@ -385,3 +394,32 @@ function turnedAbout(m: Model, r: number, x: number, deg: number): Model {
   const [co, si] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
   return { ...m, atoms: m.atoms.map((a) => (side.has(a.id) ? { ...a, x: c.x + co * (a.x - c.x) - si * (a.y - c.y), y: c.y + si * (a.x - c.x) + co * (a.y - c.y) } : a)) };
 }
+
+describe("a chair that is no sugar's, drawn by hand", () => {
+  /** Rings of carbon with labels on neighbouring atoms, which lay on each other. */
+  const CROWDED: [name: string, smiles: string][] = [
+    ["scyllo-inositol", "O[C@H]1[C@H](O)[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"],
+    ["myo-inositol", "O[C@H]1[C@H](O)[C@@H](O)[C@H](O)[C@H](O)[C@@H]1O"],
+    ["an inositol with three neighbouring OH up", "O[C@H]1[C@H](O)[C@@H](O)[C@H](O)[C@H](O)[C@H]1O"],
+    ["cis-2-methoxycyclohexanol", "O[C@H]1CCCC[C@H]1OC"],
+    ["a hexachlorocyclohexane, all equatorial", "Cl[C@H]1[C@H](Cl)[C@@H](Cl)[C@H](Cl)[C@@H](Cl)[C@@H]1Cl"],
+  ];
+  it.each(CROWDED)("%s: no two labels meet, each group on its place still, the compound as given", (_, smiles) => {
+    const m = carbocycleByHand(smiles);
+    expect(leastLabelGap(m, smiles).gap).toBeGreaterThanOrEqual(LABEL_CLEARANCE - 1e-6);
+    const turns = turnsOffPlace(m);
+    expect(turns.every(Number.isFinite)).toBe(true);
+    expect(Math.max(...turns.map(Math.abs))).toBeLessThanOrEqual(GROUP_TURN + 1e-6);
+    statesAsGiven(m, smiles);
+  }, measured(1000));
+
+  it("one whose labels lie on nothing keeps every group on its place: the cyclohexanediols", () => {
+    for (const smiles of ["O[C@@H]1CCCC[C@H]1O", "O[C@@H]1CCCC[C@@H]1O", "O[C@@H]1CCC[C@H](O)C1"])
+      for (const t of turnsOffPlace(carbocycleByHand(smiles))) expect(Math.abs(t), smiles).toBeLessThan(1e-4);
+  }, measured(1000));
+
+  it.each(CROWDED)("%s: one drawing whichever atom of the ring it is asked at", (_, smiles) => {
+    const places = [0, 1, 2, 3, 4, 5].map((k) => carbocycleByHand(smiles, k).atoms.map((a) => [a.id, Math.round(a.x * 1e4) + 0, Math.round(a.y * 1e4) + 0]));
+    for (const place of places.slice(1)) expect(place).toEqual(places[0]);
+  }, measured(3000));
+});

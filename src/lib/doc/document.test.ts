@@ -433,6 +433,27 @@ describe("createDocument", () => {
     expect(doc.getState().atoms).toEqual(["C"]);
   });
 
+  it("leaves nothing to redo of a step dropped, what was done after it and undone among it", () => {
+    const { doc } = withClock();
+    doc.edit("add C", addAtom("C"));
+    doc.actAs("conversation", changeSet("turn:1", "a conversation"), () => void doc.edit("add N", addAtom("N")));
+    doc.edit("add O", addAtom("O"));
+    doc.undo();
+    expect(doc.history().redoDepth).toBe(1);
+    expect(doc.drop("turn:1")).toBe(true);
+    // (the undone O was drawn on the page with the N: put back, it would bring the N with it)
+    expect(doc.history()).toMatchObject({ undoDepth: 1, redoDepth: 0, undoLabel: "add C" });
+    expect(doc.peek("redo")).toBeUndefined();
+    expect(doc.redo()).toBe(false);
+    expect(doc.getState().atoms).toEqual(["C"]);
+    // (what the person did before it, undone and redone as ever)
+    doc.undo();
+    expect(doc.getState().atoms).toEqual([]);
+    doc.redo();
+    expect(doc.getState().atoms).toEqual(["C"]);
+    expect(doc.redo()).toBe(false);
+  });
+
   it("says whose gesture the step on top is, if any's", () => {
     const { doc } = withClock();
     expect(doc.gestureOnTop()).toBeUndefined();
@@ -1097,5 +1118,53 @@ describe("a fork", () => {
     expect(doc.getState()).toBe(before);
     expect(doc.history()).toMatchObject({ undoDepth: 1, redoDepth: 1 });
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("a file only opened onto an empty page (`markOpened`)", () => {
+  const opened = () => {
+    const made = withClock();
+    made.doc.edit("add structure", addAtom("C"));
+    expect(made.doc.history().dirty).toBe(true);
+    made.doc.markOpened();
+    return made;
+  };
+  it("is nothing unsaved, gone back from and forward to; an edit is", () => {
+    const { doc } = opened();
+    expect([doc.history().undoDepth, doc.history().dirty]).toEqual([1, false]);
+    for (const go of [() => doc.undo(), () => doc.redo()]) expect([go(), doc.history().dirty]).toEqual([true, false]);
+    doc.edit("add atom", addAtom("O"));
+    expect(doc.history().dirty).toBe(true);
+    doc.undo();
+    expect(doc.history().dirty).toBe(false);
+  });
+  it("tells who listens, as a tab's mark does", () => {
+    const { doc } = withClock();
+    doc.edit("add structure", addAtom("C"));
+    const heard: boolean[] = [];
+    doc.subscribe(() => heard.push(doc.history().dirty));
+    doc.markOpened();
+    expect(heard).toEqual([false]);
+  });
+  it("stays so by what is learnt of it, and by what its own step states, kept in that step; not by a run begun, nor by an edit of the person's that joins the step", () => {
+    const { doc } = opened();
+    doc.amend((d) => ({ ...d, title: "read" }));
+    expect(doc.history().dirty).toBe(false);
+    doc.amend((d) => ({ ...d, title: "pages known" }), { unsaved: true, learnt: true });
+    expect(doc.history().dirty).toBe(false);
+    doc.edit("kept", (d) => ({ ...d, title: "kept" }), { joinTop: true, onto: doc.getState(), states: true });
+    expect([doc.history().undoDepth, doc.history().dirty]).toEqual([1, false]);
+    doc.amend((d) => ({ ...d, title: "running" }), { unsaved: true });
+    expect(doc.history().dirty).toBe(true);
+    const other = opened().doc;
+    other.edit("typed", addAtom("N"), { joinTop: true, onto: other.getState() });
+    expect([other.history().undoDepth, other.history().dirty]).toEqual([1, true]);
+  });
+  it("is over once the document is saved, or put in anew: only what the file holds is saved then", () => {
+    const { doc } = opened();
+    doc.edit("add atom", addAtom("O"));
+    doc.markSaved();
+    doc.undo();
+    expect(doc.history().dirty).toBe(true);
   });
 });

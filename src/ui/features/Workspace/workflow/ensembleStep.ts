@@ -9,11 +9,12 @@
 import type { Entry } from "../../../../lib/entry";
 import { PROPERTY, symmetryHeld } from "../../../../lib/nodes/base";
 import { ensemble } from "../../../../lib/nodes/ensemble";
-import { compoundLetter, entryOfSet, entryState, FINISHED, notWeighed, weighedOnce, type SetEntry } from "./entries";
+import { compoundLetter, entryOfSet, entryState, FINISHED, type SetEntry } from "./entries";
+import { notWeighed, weighedOnce } from "./entriesMade";
 import { symmetryCounted, weighedSaid, withSymmetry } from "./forms";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 import { whyCounted } from "../../../../lib/whyCounted";
 
 type Values = Record<string, string | number | boolean>;

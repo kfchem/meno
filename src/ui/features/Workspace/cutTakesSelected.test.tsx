@@ -19,6 +19,8 @@ import { setRan, withStepRuns } from "./workflow/model";
 import { partsOf } from "./workflow/parts";
 import { keepRun } from "./workflow/run";
 import { runRows } from "./workflow/runRows";
+import "../../../testing/runsThere";
+import "../../../testing/exportingThere";
 
 // Copy and Cut take what is selected - what is under the pointer only where nothing is - and what a cut takes is on the clipboard
 // (docs/EDITOR-2D.md, *Copy, cut and paste*). The known answer of each case is what is on the page after it, what the clipboard holds, and

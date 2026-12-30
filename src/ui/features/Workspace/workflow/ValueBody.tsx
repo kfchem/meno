@@ -4,7 +4,8 @@ import { numberText } from "../../../../lib/calc/results";
 import { axisLabel, chartSaid, howOf, ticksOf, type Axis, type ChartLeft, type ChartPoint, type ChartValue } from "../../../../lib/chart";
 import { diagramHow, diagramSaid, pointedSaid, relative, type DiagramLevel, type DiagramOther, type DiagramValue } from "../../../../lib/energyDiagram";
 import { usePresence } from "../../../theme/presence";
-import { CHART_PX, TABLE_COLUMN_GAP_PX, TABLE_FOOT_PX, TABLE_GAP_PX, TABLE_HEAD_PX, TABLE_ROW_PX, TABLE_SHOWN_ROWS } from "./look";
+import { CHART_PX, TABLE_FOOT_PX, TABLE_GAP_PX, TABLE_HEAD_PX, TABLE_ROW_PX, TABLE_SHOWN_ROWS } from "./look";
+import { TABLE_COLUMN_GAP_PX } from "./wireLanes";
 import { cellText, decimalsOf, headOf, headTitle } from "./tableText";
 
 /** How many of a table's rows its frame shows. */

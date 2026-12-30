@@ -1,4 +1,5 @@
 import { stereoSaidRows } from "../utils/stereoSaid";
+import { useNoPaper } from "../pageParts";
 import { lowestElsewhere } from "../utils/lowest";
 import { longPressMs } from "../longPress";
 import PageHtml from "./PageHtml";
@@ -60,7 +61,7 @@ import { usePlaced } from "../pageGl/PagePlaced";
 import type { OnItsWay } from "../presenting/moleculesBetween";
 import { FADE_MS } from "../pageGl/presence";
 import type { ChipFacts } from "../utils/chipSaid";
-import { refinedFrame } from "../workflow/takeFrames";
+import { refinedFrame } from "../workflow/entries";
 import MagnifiedMark from "./MagnifiedMark";
 import { magnifiedMarkShift, SIGN_ROOM_PX } from "../utils/cornerMarks";
 import { valueAt } from "../pageGl/valueChip";
@@ -489,6 +490,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const chosenBand = useRef<THREE.Mesh>(null);
   const chosenBandGeo = useMemo(() => new THREE.BufferGeometry(), []);
   useEffect(() => () => chosenBandGeo.dispose(), [chosenBandGeo]);
+  const noPaper = useNoPaper();
   const chosenBandMat = useMemo(() => {
     const mat = grownMaterial(stoodBack, true);
     mat.color.set(blue(CHOSEN_BLUE));
@@ -1578,7 +1580,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
         }
       }
       const k = 1 - (1 - outlineAt(level.current, OUTLINE_BLUE)) * (1 - SELECTED_BLUE * Math.max(selLevel.current, holdMost));
-      const colour = blue(k);
+      // (on no paper it does not come out of white: the least blue it stands at, as strong as it has come)
+      const colour = blue(noPaper ? Math.max(k, SELECTED_BLUE) : k);
+      const strong = noPaper ? Math.min(1, k / SELECTED_BLUE) : 1;
+      for (const m of [atomHull.current.material as THREE.Material, bondHull.current?.material as THREE.Material | undefined, bentHullMat, hullMat]) if (m) m.opacity = strong;
       (atomHull.current.material as THREE.MeshBasicMaterial).color.copy(colour);
       if (bondHull.current) (bondHull.current.material as THREE.MeshBasicMaterial).color.copy(colour);
       bentHullMat.color.copy(colour);
@@ -1867,11 +1872,13 @@ function Molecule3DView(props: Molecule3DViewProps) {
     if (markAnchor.current || magAnchor.current || pill.current || superposition) {
       const at = shown.current;
       const v = new THREE.Vector3();
+      // (moving in a vibration, as it rests: what stands by it stays where it is while its atoms go to and fro)
+      const swung = vib.current.offset;
       for (let i = 0; i < n; i++) {
         // (an atom its look leaves out is not in its outline)
         const r = reachOf(i);
         if (r <= 0) continue;
-        v.set(p[3 * i], p[3 * i + 1], p[3 * i + 2]).applyQuaternion(shownTurn.current!).multiplyScalar(mag);
+        v.set(p[3 * i] - (swung?.[3 * i] ?? 0), p[3 * i + 1] - (swung?.[3 * i + 1] ?? 0), p[3 * i + 2] - (swung?.[3 * i + 2] ?? 0)).applyQuaternion(shownTurn.current!).multiplyScalar(mag);
         const seen = seenAt(at.x + v.x, at.y + v.y, at.z + v.z, eye);
         const round = r * mag * seen.k;
         reach.low = Math.min(reach.low, seen.y - round);
@@ -2376,9 +2383,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
         <group ref={pill}>
           {/* (one of a stack: its stack's chip says which, not its own - StackChip3D; one called by a name of its own says it) */}
           {/* (what goes under the chip - a list of results - in HTML of its own, below the chip WebGL draws, as far down as it is
-              tall now: its controls not yet drawn by WebGL) */}
+              tall now: its controls not yet drawn by WebGL. What holds it lies from the chip's middle on, over half of it, and takes no
+              press: the list alone does) */}
           {chipThere && props.list && (
-            <PageHtml zIndexRange={chip.raised ? CHIP_RAISED_Z : [30, 20]}>
+            <PageHtml zIndexRange={chip.raised ? CHIP_RAISED_Z : [30, 20]} style={{ pointerEvents: "none" }}>
               <div className="meno-control-chip flex flex-col items-center" style={{ transform: `translate(-50%, ${pagePx(FRAMES_CHIP_GAP + chip.heightPx)})` }}>
                 <div className="flex flex-col items-center" style={{ ...SIZED_TOP, pointerEvents: "auto" }}>
                   {props.list}

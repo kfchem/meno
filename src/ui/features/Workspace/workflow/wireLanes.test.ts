@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BETWEEN, PX, WIRE_LANE, roundedWay, wireLanes } from "./look";
+import { BETWEEN, PX } from "./look";
+import { WIRE_LANE, roundedWay, wireLanes } from "./wireLanes";
 
 // (a wire's corners in page units: out level, a run down at `x`, then across and in level)
 const down = (x: number, from: { x: number; y: number }, to: { x: number; y: number }) => [from, { x, y: from.y }, { x, y: to.y }, to];

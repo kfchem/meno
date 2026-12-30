@@ -8,7 +8,7 @@ import { geometryKey, type Property } from "../../../../lib/entry";
 import { orderedAs, orderedInTurns, type Known, type Ordered, type Placed } from "../../../../lib/chem/atomOrder";
 import type { ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import { renumberedEntry } from "../../../../lib/steps/reaction";
-import { keyNow, NUMBERING, oneNumbering, OWN_NUMBERING } from "../../../../lib/steps/restraints";
+import { keyNow, NUMBERING, oneNumbering, OWN_NUMBERING } from "../../../../lib/steps/numbering";
 import { convergedOf } from "./converged";
 import { CALC_CARRIED, calcRenumbered, compoundLetter, entryOfSet, keptRenumbered, numberingKey, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
 
@@ -44,7 +44,8 @@ export function entryRenumbered(was: SetEntry, order: readonly number[], written
   const bonds = (written?.bonds ?? made.bonds).map((b) => ({ ...b }));
   const bondAt = new Map(bonds.map((b, i) => [pairOf(b.a1, b.a2), i]));
   const bondNow = was.bonds.map((b) => bondAt.get(pairOf(now[b.a1], now[b.a2])) ?? -1);
-  const carried = Object.fromEntries(CALC_CARRIED.flatMap((key) => (r.properties[key] ? [[key, r.properties[key]]] : [])));
+  // (its vibrations' displacements where it carries them itself: a calculation it keeps has its own, renumbered below)
+  const carried = Object.fromEntries(CALC_CARRIED.flatMap((key) => (r.properties[key] && (key !== "modes" || was.properties?.modes) ? [[key, r.properties[key]]] : [])));
   const properties = { ...made.properties, ...carried };
   const converged = convergedOf(was);
   const ran = was.calc ? calcRenumbered(was.calc, order) : undefined;

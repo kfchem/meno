@@ -7,6 +7,7 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { addSet, addStep, connect } from "./model";
 import { inputKey, resultOf, stateOf, stepOf } from "./flow";
 import { runStep, type RunWith } from "./run";
+import "../../../../testing/runsThere";
 
 // A workflow run whole, saved and opened again (docs/WORKFLOWS.md, *Saving and sharing*): each step done as it was - what
 // comes into it read back as it was written, so that its key is the one it ran on.

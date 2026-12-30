@@ -11,6 +11,7 @@ import { processFileContent } from "../utils/io";
 import { setMolecules } from "../workflow/entries";
 import { resultOf } from "../workflow/flow";
 import { inputsOf, type StepKind } from "../workflow/kinds";
+import "../../../../testing/runsThere";
 
 /** Water in 3D as a record of an SD file, its second hydrogen `reach` from its oxygen along x, with its `species`. */
 const water = (title: string, reach: number, species: string) =>
@@ -42,7 +43,7 @@ async function run(kind: StepKind, tagged: [boolean, boolean]) {
   return { line: doc.getState().steps!.find((s) => s.id === step)!.ran!.said, matched: out("out").length, why: out("rest").flatMap(why) };
 }
 
-const TAG = "and match on its ID; data items of an SD file are not read";
+const TAG = "and match on its ID; of an SD file's data items only energy, charge and multiplicity are read";
 
 describe("matched on an SD file's data item", () => {
   it("Re-bond: neither input has it, which its line says, with what gives an entry one", async () => {

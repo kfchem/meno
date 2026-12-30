@@ -133,9 +133,11 @@ describe("the canvas's drawing", () => {
   it("is mounted here as the canvas has it: each part drawn within the drawing's layout is one of these, or named as another's", () => {
     const code = readFileSync(new URL("../Workspace.tsx", import.meta.url), "utf8");
     const within = code.slice(code.indexOf("<DrawnLayoutProvider>"), code.indexOf("</DrawnLayoutProvider>"));
-    const parts = [...within.matchAll(/^\s*<([A-Z][A-Za-z0-9]*)/gm)].map((m) => m[1]);
+    // (one of a part that may be fetched stands by its door: `{conversations && <conversations.Ask />}`, named in parts/conversations.ts)
+    const behind = (door: string, name: string) => new RegExp(`^\\s*${name}: (\\w+),$`, "m").exec(readFileSync(new URL(`../parts/${door}.ts`, import.meta.url), "utf8"))?.[1] ?? `${door}.${name}`;
+    const parts = [...within.matchAll(/^\s*(?:<|\{(\w+) && <\1\.)([A-Z][A-Za-z0-9]*)/gm)].map((m) => (m[1] ? behind(m[1], m[2]) : m[2]));
     // (what a PDF, a text, a picture, a slide or a pen draws, a tip, and what only makes shaders ready)
-    const others = ["DrawnLayoutProvider", "PdfPictures", "Pdfs2D", "PdfColumn", "TextSheets2D", "Pictures2D", "InkWriting", "Renders2D", "Suspense", "DrawnAlone", "WarmShaders2D", "PositionTip", "Slides2D", "TalkPage"];
+    const others = ["DrawnLayoutProvider", "PdfPictures", "Pdfs2D", "PdfColumn", "TextSheets2D", "Pictures2D", "InkWriting", "Renders2D", "Suspense", "DrawnAlone", "WarmShaders2D", "PositionTip", "Slides2D", "presenting.TalkPage"];
     expect(parts.filter((p) => !(p in DRAWN_PARTS) && !others.includes(p))).toEqual([]);
     expect(Object.keys(DRAWN_PARTS).filter((p) => !parts.includes(p))).toEqual([]);
     // (and the two that fail by themselves: DrawnAlone)

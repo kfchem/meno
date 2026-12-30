@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import type * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { smilesMadeDrawn } from "../chem/fromSmiles";
 import { styleOf } from "../../../../lib/chem/style";
@@ -7,7 +8,8 @@ import { MOV_PX } from "../constants";
 import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, lineOver, linesOf, proposedHigh, ROWS_SHOWN, soleAnswer, type Offered, type ProposedShown } from "../workflow/askedCard";
 import { answersOn } from "../workflow/answerOn";
 import { answerNamed, askedAs, drawnForAll, drawnNamed, offeredAll, offeredOf, type Answered, type Waiting } from "../workflow/asked";
-import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
+import { PX } from "../workflow/look";
+import { HTML_DISTANCE, onLayer } from "../workflow/wireLanes";
 import { useEasedValues, useFaded } from "../pageGl/faded";
 import type { HitHandlers } from "../pageGl/PageHits";
 import PageLayer from "../pageGl/PageLayer";
@@ -18,6 +20,8 @@ import CardDrawing2D from "./CardDrawing2D";
 import CardFigure2D from "./CardFigure2D";
 import { useLitShade } from "./litShade";
 import PageHtml from "./PageHtml";
+import { viewToSee } from "../utils/writingRoom";
+import { setViewGoal, viewGoalOf } from "./viewGoal";
 import { POINTED_SHADE } from "./selectionShade";
 import SelectionShade2D from "./SelectionShade2D";
 import { useEditorStore, useEditor } from "../store";
@@ -163,7 +167,7 @@ function RowLit({ ids }: { ids: readonly number[] | undefined }) {
  */
 export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, waiting, answered = NONE_ANSWERED, of, order, opacity = 1, going = false, proposed, handed, holding = NO_ONE, onAnswer, onHand, onSettle }: { step?: number; set?: number; rows?: number; x: number; y: number; waiting: readonly Waiting[]; answered?: readonly Answered[]; of: number; order: number; opacity?: number; going?: boolean; proposed?: Readonly<Record<string, ProposedAnswer>>; handed?: number; holding?: readonly number[]; onAnswer: (answers: { key: string; choice: string }[]) => void; onHand?: (conversation: number | null) => void; onSettle?: (how: "keep" | "discard", keys: string[]) => void }) {
   const store = useEditorStore();
-  const invalidate = useThree((st) => st.invalidate);
+  const { camera, size, invalidate } = useThree();
   const model = useEditor((st) => st.model);
   const [from, setFrom] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -356,6 +360,22 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
     going,
   });
   useEffect(() => invalidate());
+  // (a row's answers out past the canvas's edge: once they are all out the view eases along for the row to be seen, as for a menu made larger, and stays)
+  const allOut = open != null && out(open) >= 1 ? open : null;
+  const box = useRef(card.regions);
+  box.current = card.regions;
+  useEffect(() => {
+    const rects = allOut == null ? [] : box.current.flatMap((r) => ("rect" in r && r.part.slice(r.part.indexOf(":") + 1) === allOut ? [r.rect] : []));
+    if (!rects.length) return;
+    const cam = camera as THREE.OrthographicCamera;
+    const seen = { x0: Math.min(...rects.map((r) => r.x0)), y0: Math.min(...rects.map((r) => r.y0)), x1: Math.max(...rects.map((r) => r.x1)), y1: Math.max(...rects.map((r) => r.y1)) };
+    const to = viewToSee(seen, viewGoalOf(cam) ?? { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }, size, store.getState().cover);
+    if (!to) return;
+    setViewGoal(cam, to);
+    invalidate();
+    // (as a row's answers have come out: the page moved after that is where the chemist put it)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allOut]);
 
   // (each row's structure, what is asked about in it lit, made again only as it or the page's drawing changes)
   const parts = useRef(new Map<string, { of: Waiting; model: Model; part: Model }>());

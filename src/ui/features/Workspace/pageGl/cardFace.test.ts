@@ -100,11 +100,24 @@ describe("a step's card, shut, drawn by WebGL", () => {
     expect(cardFace(card({ inputs: [] })).texts.some((t) => t.key.includes(":input:"))).toBe(false);
   });
 
-  it("says its state in full in the page's tip as it is pointed at, and only then", () => {
-    const c = card({ state: { icon: "done", text: "3 of 5 made", tone: "base" }, stateTip: "3 of 5 made\n2 seeds made none" });
-    expect(cardFace(c).tip).toBeNull();
-    expect(cardFace(c).regions.map((r) => r.part)).toEqual(["card", "state"]);
-    expect(cardFace(c, true).tip).toMatchObject({ text: "3 of 5 made\n2 seeds made none" });
+  it("says in the page's tip, as its state is pointed at and only then, what the card has no room for and what its run named, never its own words again", () => {
+    const tipOf = (text: string, more: Partial<Parameters<typeof cardFace>[0]> = {}) => {
+      const c = card({ state: { icon: "done", text, tone: "base" }, ...more });
+      expect(cardFace(c).tip).toBeNull();
+      expect(cardFace(c, true).regions.map((r) => r.part)).toEqual(cardFace(c, true).tip ? ["card", "state"] : ["card"]);
+      return cardFace(c, true).tip?.text;
+    };
+    // (whole on one line, and on two)
+    expect(tipOf("3 of 5 made")).toBeUndefined();
+    expect(tipOf("It takes a table of restraints, not molecules")).toBeUndefined();
+    expect(tipOf("3 of 5 made", { named: "2 seeds made none" })).toBe("2 seeds made none");
+    // (cut)
+    const long = "The program stopped with an error while it read the geometry it was given, which holds two atoms at one place";
+    expect(tipOf(long)).toBe(long);
+    expect(tipOf(long, { named: "2 seeds made none" })).toBe(`${long}\n2 seeds made none`);
+    // (its counts alone on the card)
+    const counted = "0:08 \u00b7 4 conformers of 2 compounds \u00b7 12 of 30 failed (7: not converged; 5: the program stopped with an error)";
+    expect(tipOf(counted)).toBe(counted);
   });
 
   it("is a card's least height with one line each, counts a log's line in its height, and draws its bar from its words' column, never past full", () => {

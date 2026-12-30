@@ -64,7 +64,7 @@ Right-click a step and choose *Run*: it runs, after any step before it that has 
 - A step whose options, or what comes into it, changed since it ran says *Changed · run again*, and keeps its results until it runs again. A structure only drawn another way is no change: its double bonds in a benzene ring shifted, a nitro group drawn out or as a label, a ferrocene's rings bound by a line to each carbon or by one bond to the middle, or the drawing cleaned up. The values a structure carries stay with it in the same way; change its atoms, its bonds or its configuration, and they are taken away.
 - Meno 0.1.37 and earlier versions read some structures with a metal, and some labels, otherwise than Meno does now: ferrocene, for one, with two hydrogens too many. A step run there on such a structure says *Changed · run again* as the workspace opens, and the small mark at its top right says which structures. Its values stay, and their rows in the set's table say *read otherwise since*. Run it again to have them worked out anew.
 - A *Filter* takes its conditions as you write them: *MW < 500 and logP < 5*, or one to a line, or after a comma or a semicolon; *or* in place of *and* where any of them is to be met. A name is read whatever its capitals, and as you write it rather than as a program keys it - *logP*, *MW*, *H-bond donors*. A number without a unit is in the unit that property comes in, and the card then says the unit; what the card says, typed back, is read again. A condition on something nothing coming into it carries says so on the card, with the names there are, before you run it.
-- *Show log* and *Show files* are on a step's menu once it has run.
+- *Show log* and *Show files* are on the menu of a step that has run as a job, as xTB's do. A step worked out without one - Meno's own, or *Conformers* by RDKit from a drawing - writes no log and no files, and its menu has neither.
 - Once a step has run more than once, its card, opened, lists its runs under *Runs*. *Show* brings back what an earlier one gave, and one marked *Keep* stays however often the step runs again. What you changed in a result by hand - a molecule renamed, an atom moved - is kept as a run of its own, *changed since*, when another run takes its place.
 - A step's results come in as one step to undo.
 
@@ -80,7 +80,7 @@ Its card stands at the frame's top left.
 
 - *In*, on its card, takes what comes from outside.
 - *This pass*, inside the frame, gives each pass's entries to the first steps inside.
-- Wire what should go round once more to *Again*, and what is finished to *Done*. Each entry goes round: of a set of conformers, every conformer.
+- Wire what should go round once more to *Again*, and what is finished to *Done*, the two lower ports on the card's right side. Each entry goes round: of a set of conformers, every conformer.
 - *Out* holds all that reached *Done*, over every pass. In a Repeat put down empty, it lies inside the frame, under *This pass*; with *Repeat these steps*, it is put just outside the frame, to its right.
 
 A step is in a Repeat when the middle of its card is inside the frame: drag a card in or out to add it or take it away. Wires cross the frame only through these ports; a wire that would cross it otherwise is not made, and the card says why.

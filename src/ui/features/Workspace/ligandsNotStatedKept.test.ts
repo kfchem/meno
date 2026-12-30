@@ -9,7 +9,7 @@ import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { readWorkspace, workspaceText } from "./utils/workspace";
 import type { Drawn, Model } from "./store/types";
-import { notStatedIn } from "./chem/make3d";
+import { notStatedIn } from "./chem/notStatedIn";
 import { NOT_STATED_CHECK_WHY, NOT_STATED_COMPOSITION_WHY, notStatedAside } from "./store/slices/stepRuns";
 
 // Invented: a methyl on LnPd, Pd with an X drawn on it, and ethane.

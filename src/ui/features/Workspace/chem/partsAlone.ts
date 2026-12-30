@@ -13,8 +13,9 @@
 import type { Conformers } from "../../../../lib/roles/client";
 import type { Configuration } from "../../../../lib/chem/stereoOpen";
 import type { Model } from "../store/types";
-import { fragmentsHolding, partOf } from "./cleanUp";
-import { blockOf, standsForMolecule, type Block } from "./make3d";
+import { fragmentsHolding } from "./pieces";
+import { partOf } from "./structuresIn";
+import { blockOf, standsForMolecule, type Block } from "./blocks3d";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 
 /** A part of a structure, as the plugin is asked about it alone: its block, and where its atoms and bonds stand in the whole's. */

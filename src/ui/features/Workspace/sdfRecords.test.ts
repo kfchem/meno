@@ -8,14 +8,17 @@
 import { describe, expect, it } from "vitest";
 import { readStructures } from "../../../lib/io/structures";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "./document";
-import { exportedDrawn, heldNotWritten, propertiesSaid, structureFileText, withHeld } from "./fileActions";
+import { exportedDrawn, heldNotWritten, propertiesSaid, withHeld } from "./fileActions";
+import { structureFileText } from "./exportMade";
 import type { Drawn, DrawnModel, DrawnRecord } from "./store/types";
-import { BEFORE_THE_EDIT, numberedRecord, recordHow, recordNumber, recordOn, recordWhy, setMembers } from "./workflow/entries";
+import { BEFORE_THE_EDIT, recordNumber, recordOn, setMembers } from "./workflow/entries";
+import { numberedRecord, recordHow, recordWhy } from "./workflow/entriesMade";
 import { resultOf } from "./workflow/flow";
 import { addSet, addStep, connect } from "./workflow/model";
 import { partsOf } from "./workflow/parts";
 import { placeResults, runStep, type RunWith } from "./workflow/run";
 import { template } from "./workflow/testdata/enumerationCases";
+import "../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 

@@ -10,13 +10,13 @@
  */
 import { quietSaid } from "../../../../lib/jobs";
 import { secondsFrom } from "../../../controls/seconds";
-import { clock } from "./programs";
+import { clock } from "./programsKept";
 import type { StepState } from "./flow";
 import type { RanAnew } from "../store/types";
 import { anewSaid } from "../../../../lib/entry";
 
 /** How a step's jobs are getting on: where they wait, their place among those waiting; where they run, since when, how many of how many have ended, how many wait their turn still, and how many minutes the quietest has written nothing, where past what Settings says (lib/jobs `quietFor`). Of a Repeat, the pass it is in. */
-export type RunPlace = { place?: number; since?: number; ended: number; total: number; waiting?: number; quiet?: number; pass?: PassUnderWay };
+export type RunPlace = { left?: true; place?: number; since?: number; ended: number; total: number; waiting?: number; quiet?: number; pass?: PassUnderWay };
 
 /** The pass a Repeat is in: which, of how many - none said where it goes on until none goes again - and whether it makes no more after it. */
 export type PassUnderWay = { pass: number; of?: number; stopping?: true };
@@ -73,6 +73,8 @@ export function cardState(state: StepState, said: string | undefined, run: RunPl
     case "waiting":
       return { icon: "waiting", text: run?.place ? `Waiting · ${ordinal(run.place)}` : "Waiting", tone: "quiet" };
     case "running": {
+      // (nothing turning, no time going on: it is not known whether it runs still)
+      if (run?.left) return { icon: "running", text: "Running", tone: "base" };
       if (run?.pass) return { icon: "running", turning: true, text: run.pass.stopping ? passSaid(run.pass) : `Running \u00b7 ${passSaid(run.pass)}`, tone: "base" };
       const several = run && run.total > 1;
       const words = several ? `Running · ${run.ended} of ${run.total}${run.waiting ? ` · ${run.waiting} waiting` : ""}` : runningFor(run?.since != null ? secondsFrom(run.since, now) : 0);

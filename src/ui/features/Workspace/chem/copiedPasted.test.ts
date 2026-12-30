@@ -11,8 +11,10 @@ import { textPut } from "../utils/textOnPage";
 import { COMPLEXES } from "./arrowsTyped.fixtures";
 import { smilesToCopy } from "./drawnSmiles";
 import { structureOnClipboard } from "./fromClipboard";
-import { structureFromSmiles, withoutStereoOpen, type Arrived } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen, type Arrived } from "./openSaid";
 import { identityOfStructure } from "./identityOf";
+import "../../../../testing/cleaningThere";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({

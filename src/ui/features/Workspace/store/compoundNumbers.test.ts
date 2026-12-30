@@ -5,6 +5,7 @@ import { createWorkspaceDocument } from "../document";
 import { centredAt, partToCopy, readRecord, recordText } from "../utils/copyPaste";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnOf } from "../fileActions";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { compoundNumbers, notNumberedSaid, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { enterGives } from "../utils/menuKeys";
 import { namedDrawn } from "../utils/quickAddSmiles";
@@ -129,6 +130,22 @@ describe("a scheme's compounds numbered", () => {
     expect(doc.history().undoDepth).toBe(depth + 1);
     doc.undo();
     expect(st().captions).toEqual([]);
+  });
+
+  it("go on to a compound that stands five to eight bonds past an arrow's point, in its line: a row put down by hand, not lined up yet", () => {
+    // (the second arrow's point `off` bonds before the third compound)
+    const row = (off: number) => {
+      const s = scheme();
+      const third = Math.min(...s.st().model.atoms.filter((a) => s.C.includes(a.id)).map((a) => a.x));
+      const second = s.st().arrows.find((a) => a.id === s.a2)!;
+      const by = off * NOMINAL_BOND_LENGTH - (third - (second.x + second.length / 2));
+      s.doc.edit("move atoms", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (s.C.includes(a.id) ? { ...a, x: a.x + by } : a)) } }));
+      return [s.a1, s.a2].every((id) => {
+        const of = schemeArrows(s.st(), id, new Set());
+        return compoundNumbers(s.st(), of).some((c) => c.ids.includes(s.C[0]) && c.text === "3");
+      });
+    };
+    expect([2, 4.9, 5.1, 6, 7.9, 8.1, 12].map((off) => [off, row(off)])).toEqual([[2, true], [4.9, true], [5.1, true], [6, true], [7.9, true], [8.1, false], [12, false]]);
   });
 
   it("asked again, are written anew where they stand; a compound drawn twice has one number", () => {

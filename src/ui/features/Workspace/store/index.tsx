@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   type ReactNode,
 } from "react";
@@ -29,6 +30,7 @@ import { createHoverSlice } from "./slices/hoverSlice";
 import { createInteractionSlice, ended as noStroke, noMoveDrag } from "./slices/interactionSlice";
 import { createUiSlice } from "./slices/uiSlice";
 import { createMolecules3dSlice, heldOf } from "./slices/molecules3dSlice";
+import { onceColumnThere } from "./columnOpened";
 import { createTextsSlice } from "./slices/textsSlice";
 import { createCaptionsSlice } from "./slices/captionsSlice";
 import { createPdfsSlice } from "./slices/pdfsSlice";
@@ -54,6 +56,9 @@ import { talkOf } from "../presenting/printFrames";
 import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
 import { sayOfWorkspace } from "../../../notices";
 import { standsOn, usePage } from "../../../page";
+import { usePageUse } from "../pageParts";
+import { drawnFrom } from "../parts/asked";
+import { putToUse } from "./lookedAt";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -426,7 +431,8 @@ export function createEditorStore(
   doc: DocumentStore<WorkspaceDocument>,
 ): EditorStore {
   // (one selection on the page, whatever changes it: ./oneSelection; and structures laid on each other standing as one: ./superposedAsOne)
-  const store = create<EditorState>()(superposedAsOne(oneSelection((set, get) => ({
+  // (and what opens the column done once it is there: ./columnOpened)
+  const store: EditorStore = create<EditorState>()(superposedAsOne(oneSelection((set, get) => onceColumnThere({
     // Document state, mirrored. Never written directly: the slices edit the
     // document and the subscription below brings the change back here.
     ...mirrorOf(doc.getState(), NO_RECORDS),
@@ -606,14 +612,14 @@ export function createEditorStore(
     ...createCaptionsSlice(doc, set),
     ...createPdfsSlice(doc, set, get),
     ...createPicturesSlice(doc, set),
-    ...createWorkflowSlice(doc, set, get),
-    ...createSlidesSlice(doc, set, get),
+    ...createWorkflowSlice(doc, set, get, () => store),
+    ...createSlidesSlice(doc, set, get, () => store),
     ...createShapesSlice(doc, set),
     ...createCyclesSlice(doc, set),
     ...createConversationsSlice(doc, set, get, trialOf),
     ...createInksSlice(doc, set),
     ...createRecordsSlice(doc, set, get),
-  }))));
+  }, () => store))));
 
   return store;
 }
@@ -633,6 +639,7 @@ export function storeOf(doc: DocumentStore<WorkspaceDocument>): EditorStore {
     store = createEditorStore(doc);
     storesOf.set(doc, store);
     docsOf.set(store, doc);
+    drawnFrom(store, doc);
   }
   return store;
 }
@@ -699,6 +706,9 @@ export function EditorProvider({
     standsOn(made, page);
     return made;
   }, [doc, page]);
+  // (edited, or looked at: said to the store and the document before anything reaches them - ./lookedAt)
+  const use = usePageUse();
+  useLayoutEffect(() => putToUse(store, doc, use), [store, doc, use]);
   useEffect(() => connectStoreToDocument(store, doc), [store, doc]);
   return (
     <EditorStoreContext.Provider value={store}>

@@ -103,7 +103,7 @@ each is merged, this file describes what is built.
     as large as what is drawn in it - labels and molecules as they reach;
     no list of entries in a set - a molecule's frames chip says each
     conformer's energy and population; chips on the page grow and shrink
-    with it, as cards and sets do, their words fading out below 75 %
+    with it, as cards and sets do, their words too, at every zoom
     (*How it looks*). The ports stay where they were: a step's level with
     its first lines, a set's half-way down its edge.
 
@@ -198,11 +198,13 @@ They are page items, as an arrow or a molecule in 3D is: they lie on the
 page, at the page's scale, zoom and pan with it, and are saved with it.
 Fit (Ctrl/Cmd+1) takes them in: each set's frame and each step's card,
 closed; each wire as far as it bends out past them - one going back to a
-step on the left loops out either side; and what is drawn over the page
-in HTML - each molecule's frames chip, which may be wider than its set,
-and its notes over it (2026-10-24; components/FitToContent2D, utils/
-fitExtent). A chip and the notes are as large as the page draws them at
-any zoom, so where they lie now is where they lie after.
+step on the left loops out either side; and what hangs by a molecule -
+its frames chip, which says its name and may be wider than its set, a
+stack's, and its notes over it (2026-10-24; components/FitToContent2D,
+utils/fitExtent, pageGl/PagePlaced `usePlacedBoxes`). A chip and the notes
+are as large as the page draws them at any zoom, so where they lie now is
+where they lie after; a molecule just put down, its chip not drawn yet,
+has the room of one kept under it (workflow/selectionSet `chipsUnder`).
 
 ### How it looks
 
@@ -226,9 +228,8 @@ As Meno's own things look (decided: 15), not as the figures here do:
   value - grow and shrink with the
   page, as its cards and sets do (decided: 19), from where they hang, so
   that a chip under a molecule in a set stays within the room the set
-  keeps for it. Below 75 %, where their smallest words would be under
-  about 8 px, they fade out, as a set's name and count do and a card's
-  words; what opens for a moment - a card on pointing, a menu, Quick Add -
+  keeps for it. Their words, a set's name and count and a card's words are
+  scaled with them and never fade out by the zoom; what opens for a moment - a card on pointing, a menu, Quick Add -
   stays the screen's size. The R and S beside atoms are the drawing's, not
   chips. A frames chip opened by a click (2026-10-24) goes down, eased,
   to half a bond below the foot of the set its molecule is in - over none
@@ -266,7 +267,9 @@ pointer does; put back by an undo, they glide back.
    selection changes, and a chemist who never pulls it never meets a
    workflow. Where any of the selection lies in a set already, it shows
    none (`selectionInSet`): a port there is the set's own, not one of
-   what is chosen inside it.
+   what is chosen inside it. It is the page's, drawn with no workflow on
+   it (`components/SelectionPort2D`); a wire is drawn out of it as out of
+   a set's own port (`components/wireDrawn`).
 3. **Pull a wire out of the port.** The selection's frame stays, as an
    *Input* set; a wire follows the pointer.
    - Let go on empty space: Quick Add opens there, at the kinds of step
@@ -328,9 +331,10 @@ pointer does; put back by an undo, they glide back.
   dragged larger is kept** (the maintainer, 2026-11-27; until then, from
   2026-11-11, the frame was its members' room and never sized by hand).
   The room is each member's box as it is drawn - a structure's labels,
-  its record's number below it (Enumerate's #n) and a molecule's frames
-  chip below it included, a molecule in 3D of a step's result set turned
-  as the set was laid out for it (*Results*) - and half a bond about
+  its record's number below it (Enumerate's #n), a molecule's frames chip
+  below it and a stack's included, a molecule in 3D of a step's result set turned
+  as the set was laid out for it (*Results*), one of a set made by hand as it was
+  seen when the set was put round it or it was brought in - and half a bond about
   them, with room for the name above and never narrower than a name needs
   (`workflow/fitFrames`). A frame's sides and corners are dragged to size
   it, as a conversation's frame is - the pointer over an edge says so, and
@@ -1133,9 +1137,11 @@ again, or by Enter - as a molecule's frames chip opens to its slider
 The charge and the unpaired electrons are not on the card: each entry's
 are read as Export reads them (`pluginEntry`), and given with it. *Show
 log* and *Show files* are on the step's menu (right-click), once it has
-run.
+run as jobs. A step worked out without one - by Meno, or in a plugin's
+worker, as a conformer search from a drawing is - has no log and no
+folder, and its menu has neither.
 
-A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open (workflow/cardOpen). Zoomed out, its options stay open and keep their words, scaled with the page. The
+A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open, the caret in the field it asks with (workflow/cardOpen). *Close* closes it at one press whatever is typed in it, and that is kept: the field has the keys until the card goes, and gives them up then. Zoomed out, its options stay open and keep their words, scaled with the page. The
 step's options are its own: it starts with the defaults Settings,
 *Calculations*, has for its kind done by its plugin, and what is changed
 in it changes it alone - the defaults are set in Settings and nowhere
@@ -1158,6 +1164,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   atom is, so that its letters are read (LOOK.md, *Highlights*), and
   said, its number, and one row of choices that opens in place - each
   stereoisomer as a drawing, *Both* or *Every stereoisomer*, *Set aside*.
+  Opened past the canvas's edge, they are not cut off there unseen: the view
+  eases along by what the row lies past it, the zoom as it is, and stays.
   An answer lies on the question's own drawing (workflow/answerOn): its atoms
   where the row has them and as large as they are there, so that only what is
   asked about differs - which N has the H, which way a wedge points, a charge.
@@ -1482,7 +1490,10 @@ any option can name - *Options from a property*).
   stands at its frame's top left. *In* is its input from outside. Inside
   its frame, *This pass* is the set its first steps take, and *Again* and
   *Done* are the inputs what its steps give lands on: *Again* to go round
-  once more, *Done* when an entry is finished. Outside, *Out* holds what
+  once more, *Done* when an entry is finished. They stand on the card's
+  right side, under *This pass* and *Out* (kinds `StepPort.right`): its
+  left side is the frame's edge, and a wire into them from inside would
+  have to leave the frame to come in there. Outside, *Out* holds what
   reached *Done* over all its passes.
 - **The steps it holds** are those whose cards' middles lie inside its
   frame, in reading order: a step dragged in joins it, one dragged out
@@ -1748,7 +1759,7 @@ Conformers go through a workflow as any set does (decided):
 | | *Show log*, *Show files*, *Options…*, *Delete step* |
 | | *Don't keep raw outputs* - a step a plugin does: its jobs' files kept in the workspace's file are what they were given, what Meno read back and their logs (docs/FILE-IO.md, *A step's jobs*) |
 | The menu on empty space | *Run all* - every step on the page that is not done - not run, changed, failed or stopped - and every step after one, in order; no other |
-| | *Stop all* - while any runs |
+| | *Stop all* - while any runs: each stopped as by its own *Stop*; where jobs of theirs are done, how many, and that they are not brought in but taken up by the next run, is said beside it before it is pressed (`stopAllNote`) |
 
 No key starts a run (decided: menus, at first). Steps run in the order
 their wires give; steps that do not depend on one another may run at
@@ -1817,15 +1828,19 @@ no step after it would have anything to work on.
 | Waiting | a clock, grey | *Waiting · 2nd* - its place in the queue. A step whose jobs are being readied and asked for says *Waiting* from the moment it is run, and can be stopped (`stepsReadying`); so does a Repeat, and a step inside one, whose turn has not come (*Repeat*) |
 | Running | turning, the base colour | *Running 1:12*, going on by the second, or *Running · 7 of 81 · 62 waiting* - how many jobs have ended, and how many wait their turn still, where any do; of a Repeat, the pass, *Running · pass 2 of 3*; the log's last line under it (a Render step's: how far it is in Meno's own words, *Rendering 40%...*, never a line of its program's); a thin bar where the program says how far it is |
 | Done | a tick, the base colour | *2:03 · E −42.108710 Eh* (its electronic energy), or *81 of 81*, or *23 kept* - how long, and the number the step is for |
-| Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
+| Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner - over the first exit's name where that takes two lines -, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
 | Cannot run | an exclamation mark, grey | *Cannot run* where it would say *Ready* - its program found nowhere, or an option still needed - and why in the warning sign beside the card, as a failed step's |
 | Stopped | a stop, grey | *Stopped after 0:31*; and, as nothing of a stopped run comes in, whose results stand under it, where any do: *Stopped after 0:31 · results from 14:02* (`earlierRuns.ts` `resultsFrom`). So too *Failed · results from 14:02*, where a run failed with nothing brought in |
 | Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals, isotopes and atom map numbers, their places, its frames), changed since its run; its results stay as they are. Not a structure that is only drawn another way (*Drawn another way*, below). So too a step an earlier version of Meno ran on a structure it read otherwise: which, and how, in the warning sign beside the card, three named and how many more - *Structure 2 is read as C10H10Fe now, C10H12Fe then* (docs/FILE-IO.md, *Files saved by earlier builds*) |
 
 The time goes on by one timer for the page (`ui/controls/seconds`), which
 stands only while something says how long it has gone on; as a second
-passes, that line alone is drawn again (`pageGl/RunningClocks`). It is not
-said again in the tip of the card's state, where it would stand still.
+passes, that line alone is drawn again (`pageGl/RunningClocks`).
+
+The tip of the card's state says what the card has no room for - its line
+whole, where the card cuts it or leaves its reasons out - and what the run
+named; not again what the card says whole, nor how long it has run, which
+would stand still there. None shows while a card is moved.
 
 ### A job that writes nothing
 
@@ -1991,9 +2006,25 @@ beside its edge - being drawn over all of it.
   thermochemistry was dropped"): never carried onto another geometry or
   species. A workspace saved keeps them all, the vibrations too: opened
   again, "none" is still none. (Until 2026-10-24 a conformer set dropped
-  them: a Frequencies step on one gave nothing downstream.) The modes'
-  displacements stay with a molecule of one geometry's calculation, not
-  each frame's;
+  them: a Frequencies step on one gave nothing downstream.) A set of one
+  conformer keeps its calculation whole, so that its menu lists its
+  vibrations as an output's opened does;
+- **And its own motions** (`utils/motions`): each conformer keeps its
+  vibrations' displacements with their frequencies (the property `modes`
+  beside `vibrations`), and *Vibrations* in the set's menu lists and moves
+  those of the conformer in sight. They stay with it through *Rank*,
+  *Filter*, *Energy window* and the rest, in rows taken out of a table, in a
+  copy, and where outputs are joined as conformers, each atom's with the
+  atom where its file lists them in another order. Each vibration is kept
+  with three decimals of its largest number: programs write theirs at
+  lengths of their own, and only how far atoms go beside one another is
+  read. No atom is then more than 0.0006 Å from where every decimal would
+  have it, at the 0.3 Å a vibration is shown at. They add 2.7 MB to the file
+  of a set of 20 conformers of 50 atoms, growing with the square of the
+  atoms; a set whose motions would add more than 20 MB keeps its lowest
+  conformer's, every one's frequencies still, and its mark says whose
+  ("Motions kept for conformer 3 only"). A set saved before they were kept
+  opens as it was: its frequencies listed, nothing moving;
 - **As conformers**: the same entries, as a conformer set, all of a
   compound's in one atom order.
 
@@ -2002,7 +2033,7 @@ molecule for each compound, its conformers its frames: one list of atoms,
 one of bonds, and a list of places for each frame. So the conformers of a
 compound have to have their atoms in one order, and records of one molecule
 need not: another program, or another drawing, lists them otherwise.
-*As conformers* (`workflow/meno.ts` `asConformers`, `workflow/renumbered.ts`
+*As conformers* (`workflow/compoundKeys.ts` `asConformers`, `workflow/renumbered.ts`
 `asFirst`) matches each entry with its compound's first
 (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*) and:
 
@@ -3512,12 +3543,16 @@ one molecule are each turned as their own source was. The set keeps how
 each was turned as it was laid out (`WorkflowSet.turned`, saved with
 it), and its frame is fitted to them so turned at every edit after
 (workflow/fitFrames `memberBoxes`): no molecule lies on the set's name.
-Turned by hand, a molecule moves nothing, then or later. As its step runs
-again, one that what came in says the turn of - passed through, or laid
-over what it was worked out from - is turned as that is now; any other
-the step gives again with its atoms where they were - the same conformers,
-searched for again - stays turned as it is then, by hand or not, and the
-set is laid out for it so (run `asItStood`). A larger look or size lays the
+Turned by hand, a molecule moves nothing, then or later, and stays so
+turned as its step runs again and gives it with its atoms where they were:
+one that what came in says the turn of - passed through, or laid over what
+it was worked out from - until that is turned, and then it is turned as
+that is (run `followed`); any other - the same conformers, searched for
+again - always (run `asItStood`). The set is laid out for it so, and keeps,
+beside a turn made by hand, what its source said then
+(`WorkflowSet.turnSaid`, saved with it), to know a source turned since. A
+run adds no turn of its own to what Undo takes back: undone, what stood
+there before stands as it was turned. A larger look or size lays the
 set out again for each as it is turned then (run `fitResultSets`). A room for
 every turn - the ball about the molecule's middle - would make a set of
 one long molecule two to five times as high (a decane's three), so the
@@ -3537,6 +3572,27 @@ that one turn so that showing another never turns the view; else an
 optimisation's path at its end, the geometry it converged on and
 the frame on screen as its set lands; else one of a single entry among
 its frames at that entry; else its first frame.
+**A symmetric molecule is turned so that no atom of it hides another**
+(utils/atomsApart). Where the spread is alike two or three ways, within
+2%, the axes of the spread do not say which way to look, and along many of
+them atoms lie straight behind others. So its axis of symmetry is tipped 14
+degrees towards the viewer, and it is turned about that axis to where the
+two atoms seen nearest each other are farthest apart. The axis stands
+upright where all three spreads are alike - the axis of highest order, the
+broader end below: methane on three of its H, adamantane on three of its
+CH, SF6 with an S-F bond up, a cube on a face, C60 on a five-ring. One
+alike about its longest extent keeps that across the page (ethane,
+ferrocene, PF5). One alike across a plane keeps facing the viewer, tipped
+(cyclopropane), or, where that still leaves atoms hidden, stands upright
+(a chair of cyclohexane, chloroform, triptycene). These last two kinds are
+left as they were where no atom is seen within 0.3 A of another: benzene
+and every flat molecule face-on, a linear one side-on. Of equal views - one
+the other, or its mirror image - the lowest-numbered atoms choose, those on
+top and nearest the viewer first. Left as the axes of the spread have
+them: a molecule alike by chance, with no axis of order three or more
+(allene's, by turning and reflecting, counts); one of more than 120 atoms,
+where no turn shows every atom apart; and one of the last two kinds that no
+such turn clears. A file saved before keeps the turn it was saved with.
 So a bent three-atom molecule is seen bent and a planar one face-on, the
 same geometry is seen the same way in every card of a run, and *Reset
 turn* on a result just landed changes nothing. Only the view is turned;
@@ -3665,7 +3721,12 @@ Decided while building it, for the maintainer to confirm:
   procedure put down*): as Quick Add does, inside its frame, never
   selected; what a step leaves to the person goes down at its default,
   for them to set; one that needs a plugin not added is refused.
-- **A plugin not here is named as Settings, Plugins names it**, never by
+- **A plugin not here**: a step it did says who did it and how it was set as
+  its card said then, kept with each run (`StepRan` `doer`, workflow/doneBy
+  and doerKept; FILE-IO.md) - the line of a run set as the step is now, and
+  each of *Runs* by its own. A step it has not run is named by another it
+  did. A plugin that is here is asked itself, whatever a run keeps.
+- **One no run names is named as Settings, Plugins names it**, never by
   its id: on a step's card, in a procedure's line and what it needs
   ("Screen - needs Tool: add it in Settings, Plugins"), in what a step
   says when run without it ("Tool is not added: add it in Settings,
@@ -3711,8 +3772,8 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   options its own way (*Choose one*: *Lowest in energy*, *Number 3*).
 - **Chips on the page** (*How it looks*): drawn at the page's scale -
   `--page`, set on the layer the page's HTML is drawn in as the zoom
-  changes - from where each hangs, and faded out below 75 %, with
-  the sets' names and the cards' words (`utils/pageScale`). Each is laid
+  changes - from where each hangs, seen at every zoom, as the sets'
+  names and the cards' words are (`utils/pageScale`). Each is laid
   out at that scale (CSS `zoom`, `pageSized`), its words set at the size
   they are seen at - not drawn at one size and scaled by a transform
   (2026-10-25; so the
@@ -3915,7 +3976,8 @@ port is that exit's set's.
   fit on a card shut, as three inputs do. A kind of four inputs -
   *Optimise to a saddle point*, its *Restraints* the fourth - has a card
   one port's step taller (look `cardHigh`, kinds `cardHighOf`; 2026-11-11):
-  its inputs a plain list down its left edge, each on the card and named,
+  its inputs a plain list down its left edge, each on the card and named -
+  so has a *Repeat*'s, for the four ports on its right side -
   and its card's frame as tall wherever a card is measured - placing,
   wires going round it, fitting the page, choosing by a box.
 - **The line to an exit's set** leaves from that exit's port (place
@@ -4109,9 +4171,11 @@ input's name is in.
   short as a *Repeat*'s *Out*, or out of an exit with a name under it - it
   goes as it would without the set's line.
 - Dragged nearer than that, and for any other wire that crosses there, the
-  wire passes under the name: a piece of the page as long and as high as its
-  letters lies between them (`nameBacks`), and the wire is whole again past
-  it.
+  wire passes behind the name: it is not drawn in a piece of the page as
+  long and as high as its letters (`nameBacks`, `wireRibbon`), and is whole
+  again past it. Nothing is painted there: a drawing under a name is seen
+  whole, its bonds uncut. In a talk, where the names are gone, no wire is
+  left out.
 - **None is cut.** The first is on the lines it needs, each short of where
   its set's frame, or the next step's card, would stand (`GAP` out from the
   card; `nameLines`): broken at its spaces and after a hyphen, and a word
@@ -4381,7 +4445,9 @@ them again*; the maintainer's rulings of 2026-10-22):
   *Failed*, each entry as it came in - or as far as it came - saying why;
   what follows runs on what was done. It fails only where nothing was,
   saying why in the program's own words. The line counts the failures
-  by kind: *1 of 3 failed (1: not converged)*.
+  by kind: *1 of 3 failed (1: not converged)*, and gives the reason where
+  every one of them was refused for the same one: *2 of 3 failed (2:
+  refused: Bond orders unknown)*.
 - **An entry the chemist's answer set aside has not failed** (*A step that
   asks*: how one without hydrogens is protonated, which of several is meant):
   it comes out of the same second exit with why on it (`set_aside`), as out of
@@ -4399,8 +4465,12 @@ them again*; the maintainer's rulings of 2026-10-22):
   them over lines, a chip's cut at 80 characters with an ellipsis, whole
   in its tip and its record; the line says them once, where every such
   failure gave the same words. A conformer table's cell and Filter's
-  states say the kind alone. The other kinds say what happened already:
-  their words are in the record.
+  states say the kind alone. *Refused*, *not started* and *failed* do not
+  say what happened: on the step's line, not on a chip, their words follow
+  where all that failed did so for one reason. A reason too long for the
+  card's two lines is cut there with an ellipsis, what stands after it
+  kept, and is whole in the card's tip. The other kinds say what happened
+  already: their words are in the record.
 - **An optimisation that did not converge is not done** (until
   2026-10-22 it was passed on as a minimum): its path and the last
   geometry it reached go out of *Failed*, the failure on that geometry,
@@ -4621,8 +4691,33 @@ page could not be read after one run.
     that stands there: no wire is drawn in a piece of the page as long as
     its letters, under each input's name (`inputBacks`, `wireRibbon`). That
     is so of the wires alone: nothing is painted there, and a drawing, a set
-    or words under a name are seen whole.
-  - **A lane of its own** (look `wireLanes`). Wires out of one port are
+    or words under a name are seen whole. A wire that only grazes the 2 px
+    kept clear about the letters is drawn whole.
+  - **Inside a Repeat** a wire from *This pass*, or from one of its steps to
+    another, keeps inside the frame (place `withinRepeat`): where it would
+    turn outside it, it turns between the frame's edge and the names beside
+    its input, half a bond in at most, and less where a card or a set lies
+    there. Where every such way would go through one, it runs as it would
+    without the frame. So too a wire into *Again* or *Done*: it comes in from
+    the right, under its port's name, at a level no higher than its port.
+  - **Beside a Repeat's card** each of the four ports on its right side has a
+    lane of its own (place `besideCard`), whichever way its lines go: the
+    lowest port's nearest the card, past the names there, so that no line runs
+    on another port's or through a name. They share the room from the names to
+    what stands beside the card, half a bond each at most. *This pass* and
+    *Out*, first put down, stand far enough from the card for that; put down
+    before, they stay where they are, and the lanes are closer.
+  - **The lines to a step's own sets** beside it, one under another, each
+    turn up or down in a lane of their own (place `exitLane`): of those going
+    down, the lower exit's further left, so that none runs on another,
+    crosses it, or passes through the port it ends at. They share one room,
+    from the card to the nearest of the sets, wherever the others stand: the
+    lanes are as far from each other as from its sides, half a bond at most.
+    A set level with its exit has its lane too, though its line does not turn:
+    the others stay where they are as it is dragged past that level, or move
+    once to the next lane, never aside and back. Beside the card of the step's questions, which stands half a bond short
+    of the sets (askedCard `ASKED_W`), they share that room.
+  - **A lane of its own** (wireLanes `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in
     lanes apart, and they part where their ways do, with no step. Wires
@@ -4673,7 +4768,7 @@ page could not be read after one run.
     shorter, and never back the frame after.
     Placement keeps clear of the same routes, and a change of way on the
     page is eased, never a jump: its ends stay on their ports while it
-    eases, only the rest moving (look `wireToward`), and a wire dragged by
+    eases, only the rest moving (wireLanes `wireToward`), and a wire dragged by
     its card is not eased at all (`shapeMoved`). What is drawn is worked
     out as it is drawn, from where the wire is to be then (look
     `WireEasing`), not set aside for the next frame: an update set aside
@@ -4725,7 +4820,7 @@ page could not be read after one run.
   dozen drug-sized structures, and many more small ones. The rest are
   **held in the set**, after them, off the page
   (`WorkflowSet.drawnCollection`). Its count line says how many it shows of how
-  many: "50 of 120 structures shown" (entries `countSaid`).
+  many: "50 of 120 structures shown" (entriesMade `countSaid`).
 - **Holding is the display alone.** All of them stay the set's, in order:
   the step after it is given each, those on the page then those held
   (flow `inputOf`, run `inputEntries`, and a plugin's step alike); the
@@ -5699,7 +5794,8 @@ it.
   card then says that unit; where they come in two units, which is meant
   is not guessed. A condition that names a property no entry coming in has
   says so on the card, before the run, with the names there are, twelve of
-  them and how many more - and the step does not run. Nothing is said of
+  them and how many more - and the step does not run; of a number the
+  *Descriptors* step works out (MW, logP), that it gives it. Nothing is said of
   the names while nothing comes in yet, or while a step before it is to
   run again: what will come in is not known then. A name of Meno's own
   that says something where no entry has one - a second imaginary

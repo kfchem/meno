@@ -333,7 +333,7 @@ const BY_FIELDS = ["step", "run", "plugin", "version", "program", "method", "bas
 /**
  * A table of numbers as a file gives one, read back: its columns, each a
  * name and a unit; its rows, each a finite number for each column - as a
- * conformer carries its vibrations (workflow/entries `calcProperties`).
+ * conformer carries its vibrations (workflow/entriesMade `calcProperties`).
  * None where any of that does not read.
  */
 function numberTableIn(v: unknown): PropertyValue | undefined {
@@ -390,14 +390,22 @@ function restraintsIn(v: unknown): { restraints: Restraint[]; start?: number[] }
   return { restraints: out, ...(start != null ? { start: [...(start as number[])] } : {}) };
 }
 
+/** Vibrations' modes read back: each a row of numbers, x, y and z of each atom, all of one length; none where any is not. */
+function modesIn(v: unknown): PropertyValue | undefined {
+  if (!Array.isArray(v) || !v.length) return undefined;
+  const long = Array.isArray(v[0]) ? v[0].length : 0;
+  if (!long || long % 3) return undefined;
+  return v.every((m) => Array.isArray(m) && m.length === long && m.every(Number.isFinite)) ? { modes: v as number[][] } : undefined;
+}
+
 /**
  * A property as a file or a plugin gives it, read back: its value - a
- * number, a text, true or false, a table of numbers (`numberTableIn`), or
- * restraints (`restraintsIn`) -
+ * number, a text, true or false, a table of numbers (`numberTableIn`),
+ * restraints (`restraintsIn`), or a vibration's modes (`modesIn`) -
  * its unit, what worked it out and where (each field a text, a temperature
  * and a pressure numbers), and whether it was. None where any of that does
  * not read, or its value is of another kind - a list, a table of other
- * cells, modes - which a molecule on the page does not keep as a property.
+ * cells - which a molecule on the page does not keep as a property.
  * (A workspace saved before restraints were read back kept them only until
  * it was opened again.)
  */
@@ -409,7 +417,9 @@ export function propertyIn(v: unknown): Property | undefined {
       ? p.value
       : typeof p.value === "object" && p.value !== null && "restraints" in p.value
         ? restraintsIn(p.value)
-        : numberTableIn(p.value);
+        : typeof p.value === "object" && p.value !== null && "modes" in p.value
+          ? modesIn(p.value.modes)
+          : numberTableIn(p.value);
   if (value === undefined) return undefined;
   if (!(p.unit === "none" || (typeof p.unit === "string" && isUnit(p.unit)))) return undefined;
   const st = p.status as { failed?: unknown; notApplicable?: unknown } | string | null | undefined;
@@ -515,6 +525,9 @@ function atIn(v: unknown): At | undefined | null {
 /** Properties by name as a file or a plugin gives them, read back (`propertyIn`): those that read; none where none do. */
 export function propertiesIn(v: unknown): Record<string, Property> | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
-  const out = Object.fromEntries(Object.entries(v as Record<string, unknown>).flatMap(([k, p]) => (k && propertyIn(p) ? [[k, propertyIn(p)!]] : [])));
+  const out = Object.fromEntries(Object.entries(v as Record<string, unknown>).flatMap(([k, p]) => {
+    const read = k ? propertyIn(p) : undefined;
+    return read ? [[k, read]] : [];
+  }));
   return Object.keys(out).length ? out : undefined;
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { valueFault, type Entry, type EntryBond, type Restraint } from "../entry";
 import { speciesOf } from "../io/writers";
-import { angleIn, EXACT, isTrans, linearBy, oneNumbering, OWN_NUMBERING, restraintKey, restraintRows, NONE_FOUND, NOTHING_KIND, restraintRowsIn, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, transTorsions, type RestraintRow } from "./restraints";
+import { angleIn, EXACT, isTrans, linearBy, restraintKey, restraintRows, NONE_FOUND, NOTHING_KIND, restraintRowsIn, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, transTorsions, type RestraintRow } from "./restraints";
+import { oneNumbering, OWN_NUMBERING } from "./numbering";
 
 /** Restraints from entries whose distances and dihedrals are set by hand, and radii as published. */
 

@@ -175,6 +175,18 @@ describe("a list of SMILES in a text", () => {
     expect(of("CO.CCO\tSMILES\nCCO\tCO\nCCN\tCCO")).toEqual({ heading: undefined, left: { named: ["CO.CCO"], more: 0 } });
   });
 
+  it("tells a slip from words under a heading that says SMILES as under none: a list where two lines read, whatever the rest are", () => {
+    const rows = ["CCOC(C)=O", "CC(=O)Nc1ccc(O)cc", "THF", "c1ccccc1O"];
+    expect(smilesListIn(["SMILES", ...rows].join("\n"))!.rows.map((r) => !!r.formula)).toEqual([true, false, false, true]);
+    // (THF, a word, among SMILES of no such heading: words)
+    expect(smilesListIn(rows.join("\n"))).toBeNull();
+    expect(smilesListIn(rows.filter((r) => r !== "THF").join("\n"))!.rows.map((r) => !!r.formula)).toEqual([true, false, true]);
+    // (none of its first lines one, nor one with a slip: no list, whatever is far below)
+    const words = Array.from({ length: 40 }, () => "THF");
+    expect(smilesListIn(["SMILES", ...words, "CCOC(C)=O", "c1ccccc1O"].join("\n"))).toBeNull();
+    expect(smilesListIn(["SMILES", ...words.slice(2), "CC(=O)Nc1ccc(O)cc", "CCOC(C)=O", "c1ccccc1O"].join("\n"))!.rows).toHaveLength(41);
+  });
+
   it("is one with a slip in it only where more lines read than do not", () => {
     expect(lines("CCO\nCCN\nC1CC")).toHaveLength(3);
     // (wherever they stand: the first fifty of a hundred and ten)

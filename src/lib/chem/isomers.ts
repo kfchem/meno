@@ -13,9 +13,11 @@
 import { hydrogensFolded } from "./perception/fold";
 import { candidates } from "./perception/stereo/candidates";
 import { identity, placesOpen, type IdentityInput } from "./identity";
-import { LONE_PAIR, tiesOf, volumeOfThree, type Tie } from "./perception/stereo/ties";
+import { heldOnMetals, LONE_PAIR, tiesOf, volumeOfThree, type Tie } from "./perception/stereo/ties";
 import { ringSystemsOf, sharesThreeAtoms, SMALL_RING, smallestRings } from "./perception/rings";
 import { cageAtoms } from "./perception/cages";
+import { partsOf } from "./perception/parts";
+import { metal } from "./perception/elements";
 
 /**
  * The most ways of giving the open places their configurations `isomersOf` writes: two to the tenth, ten open places. MEASURED,
@@ -67,12 +69,23 @@ function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: Ident
   const neighboursOf = (at: number) => g.atoms[at].tetra?.neighbours ?? openAt.get(at)?.neighbours;
   // (and two centres side by side that the small rings through their bond hold one way round to each other: `bondTies`)
   const held = bondTies(g, neighboursOf);
-  if (!ties.length && !held.length) return { open, base: g };
+  // (an atom, or a tied set, that is no place but for how a drawing says a metal's donors stand is left ungiven: ./perception/stereo/open, rule 5)
+  const onMetal = g.arrangements?.length || g.shaped?.length ? heldOnMetals(g, ties) : new Map<number, number>();
+  const places = onMetal.size ? placesOpen(g) : null;
+  const ownHand = (at: number) => !onMetal.has(at) || places!.centre(at) !== null;
+  const choices = open.filter((o) => o.at == null || ownHand(o.at));
+  if (!ties.length && !held.length) return { open: choices, base: g };
   // (a tie whose ends are both centres, given or open)
   const usable = [...ties.filter((t) => neighboursOf(t.a) && neighboursOf(t.b)), ...held];
-  // (a cage's centre left open with no tie to follow: none counted, said - as before)
+  // (a cage's centre left open with no tie to follow: none counted, said - as before; but one held in a cage only by its metal, and no
+  //  place by the core's answer, is turned with nothing lost: the N of tren's or EDTA's complex, the B of a tris(pyrazolyl)borate's)
   const caged = cageAtoms(g);
-  if ([...openAt.keys()].some((at) => caged.has(at) && !usable.some((t) => t.a === at || t.b === at))) return { notCounted: NOT_COUNTED_CAGE };
+  const untied = [...openAt.keys()].filter((at) => caged.has(at) && !usable.some((t) => t.a === at || t.b === at));
+  if (untied.length) {
+    const ownCage = cageAtoms(offMetals(g));
+    const places = untied.some((at) => !ownCage.has(at)) ? placesOpen(g) : null;
+    if (untied.some((at) => ownCage.has(at) || !places || places.centre(at) === "open")) return { notCounted: NOT_COUNTED_CAGE };
+  }
   // (the sets tied together)
   const by = new Map<number, Tie[]>();
   for (const t of usable) for (const x of [t.a, t.b]) by.set(x, [...(by.get(x) ?? []), t]);
@@ -122,7 +135,7 @@ function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: Ident
   //  epoxide), whether they are tied to each other is not decided, so none counted, said - never one structure too few)
   if (sets.length > 1 && !setsApart(g, usable, sets)) return { notCounted: NOT_COUNTED_JOINED };
   let base = g;
-  const left = open.filter((o) => o.at == null || !by.has(o.at));
+  const left = choices.filter((o) => o.at == null || !by.has(o.at));
   for (const all of sets) {
     const x = [...all][0];
     // (a set of tied centres: those given decide it; none given, one place)
@@ -136,17 +149,24 @@ function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: Ident
     const up = follow(x, 1);
     const down = follow(x, -1);
     if (!up || !down) return { notCounted: NOT_COUNTED_CAGE };
+    if (![...all].some(ownHand)) continue;
     left.push({ at: x, set: (h, isUp) => setVolumes(h, isUp ? up : down), of: { atoms: [...all] } });
   }
   return { open: left, base };
 }
 
+/** `g` with no bond of a metal's: its ligands, each by itself, every atom in its place. */
+function offMetals(g: IdentityInput): Pick<IdentityInput, "atoms" | "bonds"> {
+  const isMetal = (i: number) => metal.has(g.atoms[i].el.replace(/[\^.].*$/, ""));
+  return { atoms: g.atoms, bonds: g.bonds.filter((b) => !isMetal(b.a) && !isMetal(b.b)) };
+}
+
 /**
- * Whether the tied `sets` of `g` (joined by `ties`) are each one place apart from the others: none shares a ring system with another,
- * or each that does holds bridgeheads of a cage - a group of rings each sharing three atoms or more with another of them - and no
- * cage of another set. A set's cages are those its bridgeheads' ties span (a tie across a bridge, never one along a bond); two
- * cages joined only by rings fused on a side, as aconitine's two are, stand either way round to each other unless a bond's rings
- * hold them (`bondTies`, already among `ties`).
+ * Whether the tied `sets` of `g` (joined by `ties`) are each one place apart from the others: none shares a ring system with another but
+ * by a metal they are both on (`offMetals`: two ligands of one metal), or each that does holds bridgeheads of a cage - a group of rings
+ * each sharing three atoms or more with another of them - and no cage of another set. A set's cages are those its bridgeheads' ties span
+ * (a tie across a bridge, never one along a bond); two cages joined only by rings fused on a side, as aconitine's two are, stand either
+ * way round to each other unless a bond's rings hold them (`bondTies`, already among `ties`).
  */
 function setsApart(g: IdentityInput, ties: readonly Tie[], sets: readonly Set<number>[]): boolean {
   const rings = smallestRings(g.atoms.length, g.bonds.map((b) => [b.a, b.b] as const));
@@ -166,8 +186,10 @@ function setsApart(g: IdentityInput, ties: readonly Tie[], sets: readonly Set<nu
     return cages;
   });
   const systems = sets.map((all) => systemOf.get([...all][0]));
+  const parts = partsOf(offMetals(g));
+  const ligands = sets.map((all) => parts.findIndex((p) => p.atoms.includes([...all][0])));
   return sets.every((_, j) =>
-    sets.every((_, k) => k <= j || systems[j] == null || systems[j] !== systems[k] || (cagesOf[j].size > 0 && cagesOf[k].size > 0 && ![...cagesOf[j]].some((c) => cagesOf[k].has(c)))),
+    sets.every((_, k) => k <= j || systems[j] == null || systems[j] !== systems[k] || ligands[j] !== ligands[k] || (cagesOf[j].size > 0 && cagesOf[k].size > 0 && ![...cagesOf[j]].some((c) => cagesOf[k].has(c)))),
   );
 }
 

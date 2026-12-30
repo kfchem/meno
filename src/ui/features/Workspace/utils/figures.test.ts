@@ -5,20 +5,21 @@ import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "../../../.
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Model } from "../store/types";
 import { readDrawn } from "./copyPaste";
-import { structureFileText } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import esterification from "../../../../lib/figure/fixtures/esterification-rdkitrxn.json";
 import { WRITTEN_AS_WORDS } from "../../../../lib/figure/scheme";
 import { labelText, wordsOf } from "../../../../lib/figure/read";
-import { readDrawnLabel } from "../../../../lib/figure/structure";
-import { saysChargeTooMuch } from "../../../../lib/figure/structure";
-import { glyphShape, LETTERS, type GlyphShape } from "../../../../lib/figure/glyphs";
+import { readDrawnLabel, saysChargeTooMuch } from "../../../../lib/figure/structure";
+import { glyphShape, type GlyphShape } from "../../../../lib/figure/glyphs";
+import { LETTERS } from "../../../../lib/figure/letters";
 import { plusMeasures, plusOutline } from "../../../../lib/chem/reactionScheme";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
-import { atomAs, atomAtSpot, bondAs, figureFrom, LONE_LINE, LONE_LINES, LONE_TRIPLE_LINE, LONE_TRIPLE_LINES, MARKS_OVER, lettersAsShapes, framedPicture, figureLabels, placedBeside, readMarks, regionOf, wholeLabel, withoutOverBonded, type FigureResult, type Unread } from "./figures";
+import { atomAs, bondAs, figureFrom, LONE_LINE, LONE_LINES, LONE_TRIPLE_LINE, LONE_TRIPLE_LINES, MARKS_OVER, lettersAsShapes, framedPicture, figureLabels, readMarks, wholeLabel, withoutOverBonded } from "./figures";
+import { atomAtSpot, placedBeside, regionOf, type FigureResult, type Unread } from "./figurePlaces";
 import { measured } from "../../../../testing/timeouts";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { identityOfDrawn } from "../chem/identityOf";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { figureRead } from "./structuresRead";
 
 /** What a figure as drawn reads as: its structure, or why there is none. */

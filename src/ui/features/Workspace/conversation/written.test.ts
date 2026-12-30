@@ -3,10 +3,12 @@
  * SVG picture - Export's own text of it, on Export's own path, and nothing of what lies outside the frame. Known answers measured;
  * the scripted model drives the turns - no real service, nothing sent anywhere.
  */
+import "../parts/all";
 import { describe, expect, it } from "vitest";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { exportedDrawn, seenDrawingSvg, structureFileText } from "../fileActions";
+import { exportedDrawn } from "../fileActions";
+import { seenDrawingSvg, structureFileText } from "../exportMade";
 import { style3dOf } from "../style3dOf";
 import { partTaken } from "../utils/partTaken";
 import { drawnWritten } from "../chem/drawnSmiles";

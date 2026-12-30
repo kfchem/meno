@@ -7,6 +7,7 @@
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { readAs } from "../../../../lib/layout/drawingOf";
 import type { Model } from "../store/types";
+import { greatest } from "../../../../lib/chem/lists";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -234,4 +235,9 @@ export function eachOn(model: Model, sets: readonly ReadonlySet<number>[]): Mode
   for (const a of model.atoms) for (const k of inSets.get(a.id) ?? []) out[k].atoms.push(a);
   for (const b of model.bonds) for (const k of new Set([b.a, b.b, ...(b.endpoints ?? [])].flatMap((id) => inSets.get(id) ?? []))) out[k].bonds.push(b);
   return out;
+}
+
+/** The first id no atom or bond of `model` has. */
+export function nextFree(model: Model): number {
+  return Math.max(0, greatest(model.atoms.map((a) => a.id)), greatest(model.bonds.map((b) => b.id))) + 1;
 }

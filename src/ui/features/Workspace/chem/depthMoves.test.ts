@@ -9,7 +9,7 @@ import type { Model } from "../store/types";
 import { turned, turnedOver } from "../utils/selection";
 import { emptyWorkspaceDocument, placeAtoms } from "../document";
 import { identityOfDrawn } from "./identityOf";
-import { blocksOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 import { editorModelOf, processFileContent } from "../utils/io";
 
 /** A drawing in perspective as the document holds it: its ring atoms with their depth, each a stereocentre by the drawing's own say. */

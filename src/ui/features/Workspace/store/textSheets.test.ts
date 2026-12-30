@@ -1,24 +1,12 @@
+import "../parts/all";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
 import * as ops from "../document";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { ICON_HEIGHT, ICON_NAME_WIDTH, POINT } from "../../../../lib/pdf/layout";
-import {
-  drawnSheetBox,
-  iconScaleOf,
-  SHEET_LEAST_COLS,
-  SHEET_LETTER,
-  SHEET_LINE_PT,
-  SHEET_MD_PX,
-  SHEET_MOST_COLS,
-  SHEET_MOST_LINES,
-  SHEET_PAD_PT,
-  SHEET_TYPE_PT,
-  restWords,
-  sheetOf,
-  sheetRoom,
-} from "../utils/textSheets";
+import { SHEET_MD_PX } from "../utils/markdownSheet";
+import { drawnSheetBox, iconScaleOf, SHEET_LEAST_COLS, SHEET_LETTER, SHEET_LINE_PT, SHEET_MOST_COLS, SHEET_MOST_LINES, SHEET_PAD_PT, SHEET_TYPE_PT, restWords, sheetOf, sheetRoom } from "../utils/textSheets";
 
 function editor(data?: unknown) {
   const doc = createWorkspaceDocument(data);

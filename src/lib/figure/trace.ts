@@ -68,6 +68,12 @@ const WEDGE_EVEN = 0.3;
 /** The same for a piece between two joints, both its ends hidden by the lines meeting there: its few widths left tell its way only where they agree better - else it is drawn bold, its way not known. */
 const WEDGE_EVEN_JOINED = 0.4;
 /**
+ * A wedge from a corner to a label is short, and one from a corner to another has both its ends hidden by the lines meeting there: where that
+ * leaves fewer widths than this, in bins a line wide, they are too few and too uneven, by the pixels' grid, to tell its way or how narrow it
+ * comes to its tip. It is measured again in a pixel's bins (`widthsFine`).
+ */
+const WIDTHS_FEW = 8;
+/**
  * A short line, free at both ends, whose ink swells to at least `WEDGE_WIDE` of the figure's line inside it and thins again to
  * `ARROW_THIN` of that at both of its ends - steadily on one side, a head's point; at once on the other, its line - is a line with a
  * filled head: a dative bond's arrow drawn between two labels, traced as one piece. No wedge narrows again at its wide end, nor a line
@@ -735,8 +741,34 @@ function piecesOf(nodes: readonly Node[], chains: readonly Chain[], line: number
   return { vertices, pieces };
 }
 
+/** Whether the ink at a place is a piece's own, not a line's that leaves the same joint beside it (`ownInk`). */
+type Mine = (x: number, y: number) => boolean;
+
+/**
+ * Which ink near a piece, from `a` to `b`, is its own: not what lies nearer the way of another line out of the joint at one of its ends -
+ * a ring's bond 30 degrees off a wedge, at the wedge's tip, whose ink made the narrow end measure as wide as the other. `others`: the
+ * pieces of its patch; one that leaves the joint within `FORK_DEG` of it is a line beside it, a double bond's, and one square to it or
+ * back from it takes nothing. `near`: how far apart two pieces' ends lie at one joint, thinning having left it as two nodes.
+ */
+function ownInk(a: Point, b: Point, others: readonly { a: Point; b: Point }[], near: number): Mine {
+  const cuts: { at: Point; u: Point; v: Point }[] = [];
+  for (const [at, to] of [[a, b], [b, a]] as const) {
+    const l = dist(at, to) || 1;
+    const u = { x: (to.x - at.x) / l, y: (to.y - at.y) / l };
+    for (const o of others)
+      for (const [p, q] of [[o.a, o.b], [o.b, o.a]] as const) {
+        const d = dist(p, q);
+        if (d <= near || dist(p, at) > near) continue;
+        const v = { x: (q.x - p.x) / d, y: (q.y - p.y) / d };
+        const deg = between(u, v);
+        if (deg >= FORK_DEG && deg < 90) cuts.push({ at, u, v });
+      }
+  }
+  return (x, y) => cuts.every(({ at, u, v }) => (x - at.x) * (v.x - u.x) + (y - at.y) * (v.y - u.y) <= 0);
+}
+
 /** Ink across a straight piece, along it: how wide it is drawn at points along it, from how much ink lies across it there - only its own patch's, clear of where it meets others. */
-function widthsAlong(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point, reach: number, clearA: number, clearB: number, step: number): { t: number; w: number }[] {
+function widthsAlong(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point, reach: number, clearA: number, clearB: number, step: number, mine: Mine): { t: number; w: number }[] {
   const { width, height, cover } = ink;
   const l = dist(a, b);
   if (!l) return [];
@@ -755,7 +787,7 @@ function widthsAlong(ink: Ink, patch: Int32Array, own: number, a: Point, b: Poin
       if ((patch[i] !== own && patch[i] >= 0) || !cover[i]) continue;
       const [dx, dy] = [x + 0.5 - a.x, y + 0.5 - a.y];
       const t = dx * u.x + dy * u.y;
-      if (t < 0 || t >= l || Math.abs(dx * u.y - dy * u.x) > reach) continue;
+      if (t < 0 || t >= l || Math.abs(dx * u.y - dy * u.x) > reach || !mine(x + 0.5, y + 0.5)) continue;
       sum[Math.min(bins - 1, Math.floor(t / size))] += cover[i];
     }
   const out: { t: number; w: number }[] = [];
@@ -771,7 +803,7 @@ function widthsAlong(ink: Ink, patch: Int32Array, own: number, a: Point, b: Poin
  * How wide a line is drawn along it, a pixel at a time: in each step along it the ink within `reach` of it, by the paper it covers there -
  * no step's width counting a row of pixels twice, as steps a pixel and a bit long do.
  */
-function widthsFine(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point, reach: number): { t: number; w: number }[] {
+function widthsFine(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point, reach: number, mine: Mine): { t: number; w: number }[] {
   const { width, height, cover } = ink;
   const l = dist(a, b);
   const bins = Math.floor(l);
@@ -791,7 +823,7 @@ function widthsFine(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point
       const k = Math.min(bins - 1, Math.floor(t / size));
       area[k]++;
       const i = y * width + x;
-      if ((patch[i] === own || patch[i] < 0) && cover[i]) sum[k] += cover[i];
+      if ((patch[i] === own || patch[i] < 0) && cover[i] && mine(x + 0.5, y + 0.5)) sum[k] += cover[i];
     }
   const out: { t: number; w: number }[] = [];
   for (let k = 0; k < bins; k++) if (area[k]) out.push({ t: (k + 0.5) * size, w: (sum[k] / area[k]) * 2 * reach });
@@ -931,19 +963,28 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     if (p.b.free) b = inkEnd(ink, patch, p.patch, b, u, 4 * line0 + 4);
     return { piece: p, a, b, length: dist(a, b) };
   });
-  // (how wide each is drawn along it)
-  const profiles = laid.map(({ piece, a, b }) => {
-    const deepest = Math.max(...piece.inner!.map((q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0));
-    const reach = 2 * deepest + 2;
-    const clear = (v: Vertex) => (v.free ? line0 : reach + line0);
-    return widthsAlong(ink, patch, piece.patch, a, b, reach, clear(piece.a), clear(piece.b), line0);
+  // (how wide each is drawn along it, `line0` and the reach of its own ink clear of the lines meeting it)
+  const reachOf = ({ inner }: Piece) => 2 * Math.max(...inner!.map((q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0)) + 2;
+  const clear = (v: Vertex, reach: number) => (v.free ? line0 : reach + line0);
+  const ofPatch = new Map<number, Laid[]>();
+  for (const l of laid) (ofPatch.get(l.piece.patch) ?? ofPatch.set(l.piece.patch, []).get(l.piece.patch)!).push(l);
+  const ownOf = laid.map((l) => ownInk(l.a, l.b, ofPatch.get(l.piece.patch)!.filter((o) => o !== l), 2 * line0));
+  const profiles = laid.map(({ piece, a, b }, i) => {
+    const reach = reachOf(piece);
+    return widthsAlong(ink, patch, piece.patch, a, b, reach, clear(piece.a, reach), clear(piece.b, reach), line0, ownOf[i]);
   });
+  // (the same in a pixel's bins, each with the two beside it: along a line aslant the pixels' rows come in turn to one side and to the other)
+  const clearFine = (i: number) => {
+    const { piece, a, b, length } = laid[i];
+    const reach = reachOf(piece);
+    const fine = widthsFine(ink, patch, piece.patch, a, b, reach, ownOf[i]).filter(({ t }) => t >= clear(piece.a, reach) && t <= length - clear(piece.b, reach));
+    return fine.slice(1, -1).map(({ t }, k) => ({ t, w: (fine[k].w + fine[k + 1].w + fine[k + 2].w) / 3 }));
+  };
   // (a short line free at both ends, measured finely - a pixel's bins - for a head on it: its line and its head, where it has one)
   const headed = (i: number): { stroke: Stroke; head: Wedge } | null => {
     const { piece, a, b, length } = laid[i];
     if (!piece.a.free || !piece.b.free || piece.a === piece.b || length > ARROW_LONG * bond) return null;
-    const deepest = Math.max(...piece.inner!.map((q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0));
-    return arrowOf(widthsFine(ink, patch, piece.patch, a, b, 2 * deepest + 2), a, b, line);
+    return arrowOf(widthsFine(ink, patch, piece.patch, a, b, reachOf(piece), ownOf[i]), a, b, line);
   };
   const line = median(laid.flatMap((_, k) => (profiles[k].length ? [median(profiles[k].map((s) => s.w))] : []))) || line0;
   // (a line closed on itself, meeting nothing, cut at many points and round: a circle - told first, its many short pieces no bonds)
@@ -973,9 +1014,13 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
   const structural = (k: number) => extent(k) >= BOND_PATCH * sized;
   const bond = figureBond({ strokes: asStrokes(lines.filter((l) => structural(l.piece.patch))), ...empty }, []) || figureBond({ strokes: asStrokes(lines), ...empty }, []) || largest;
   const wedgeOf = (i: number): { tip: Point; base: Point; w: number; at: "a" | "b" } | null => {
-    const { a, b } = laid[i];
-    const wedge = profiles[i].length >= 3 ? widening(profiles[i], dist(a, b), laid[i].piece.a.free || laid[i].piece.b.free ? WEDGE_EVEN : WEDGE_EVEN_JOINED) : null;
-    if (!wedge || Math.max(wedge.wa, wedge.wb) < WEDGE_WIDE * line || Math.min(wedge.wa, wedge.wb) > WEDGE_NARROW * Math.max(wedge.wa, wedge.wb)) return null;
+    const { piece, a, b } = laid[i];
+    const by = (widths: readonly { t: number; w: number }[]) => {
+      const wedge = widths.length >= 3 ? widening(widths, dist(a, b), piece.a.free || piece.b.free ? WEDGE_EVEN : WEDGE_EVEN_JOINED) : null;
+      return wedge && Math.max(wedge.wa, wedge.wb) >= WEDGE_WIDE * line && Math.min(wedge.wa, wedge.wb) <= WEDGE_NARROW * Math.max(wedge.wa, wedge.wb) ? wedge : null;
+    };
+    const wedge = by(profiles[i]) ?? (!(piece.a.free && piece.b.free) && profiles[i].length < WIDTHS_FEW ? by(clearFine(i)) : null);
+    if (!wedge) return null;
     return wedge.wa < wedge.wb ? { tip: a, base: b, w: wedge.wb, at: "b" } : { tip: b, base: a, w: wedge.wa, at: "a" };
   };
   const gone = closedJoints(laid, bond, widePieces(laid, (i) => wedgeOf(i)?.at ?? null, bond));

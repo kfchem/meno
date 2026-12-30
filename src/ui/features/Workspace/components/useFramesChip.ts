@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { heardAt } from "../../../page";
 import { useEasedTo, useOpening, GROW_MS, SHOW_MS } from "../../../theme/opening";
 import { useEditorStoreIfAny } from "../store";
+import { boxBegun } from "../store/gesture";
 import { chipCopy, chipEnergies, chipSeen, isSingle, type ChipFacts } from "../utils/chipSaid";
 import { CHIP, CHIP_SHUT } from "../pageGl/chips";
 import { barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars, frameAtSlider, liveChip, type ChipState, type LiveDrawn } from "../pageGl/liveChip";
@@ -113,7 +115,7 @@ export function useFramesChip({
       setPinned(false);
     };
     const onPress = (e: PointerEvent) => {
-      const onCanvas = e.target instanceof HTMLCanvasElement;
+      const onCanvas = heardAt(e) instanceof HTMLCanvasElement;
       if (!onCanvas || hitNow.current({ x: e.clientX, y: e.clientY })?.key !== key) shut();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -218,13 +220,15 @@ export function useFramesChip({
   };
   const sliderFrame = (x: number) => {
     const s = last.current?.slider;
-    return s ? frameAtSlider(facts.count, s.width, (x - s.left) / PAGE_PX) : null;
+    return s ? frameAtSlider(facts.count, s.width, (x - s.left) / PAGE_PX, s.bars) : null;
   };
   /** A drag from `e` along the bars or the slider: each move read on the page, the frame under it shown, till the button comes up. */
   const dragFrom = (e: PagePointer, at: (x: number) => number | null) => {
     const first = at(e.page.x);
     if (first != null) onFrame(first);
     const id = (e.event as PointerEvent).pointerId;
+    // (its own on a page looked at too, where a drag else moves the view)
+    boxBegun.by = id;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return;
       const f = at(e.page.x + (ev.clientX - e.screen.x) / e.zoom);

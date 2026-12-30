@@ -12,6 +12,9 @@ import { style3dOf } from "../style3dOf";
 import { reachOverFrames } from "../utils/molecule3d";
 import { asItStood, firstSeen, seenAs, viewKept, viewKeptOrFirst } from "../workflow/run";
 import type { SetEntry } from "../workflow/entries";
+import { readWorkflow } from "../workflow/saved";
+import { readWorkspace, workspaceText } from "../utils/workspace";
+import "../../../../testing/runsThere";
 
 /** Two waters in a set, wired into a Filter that keeps both; the first turned to be seen face-on. */
 function page() {
@@ -38,7 +41,7 @@ function page() {
   const f = st().addStep("filter", "meno", 400, 0);
   st().updateStep(f, { options: { conditions: "number ≥ 1", match: "all" } });
   st().connect({ set: input }, f);
-  return { st, f };
+  return { st, f, doc };
 }
 
 describe("a step's results, seen as what they came from", () => {
@@ -51,6 +54,45 @@ describe("a step's results, seen as what they came from", () => {
     const out = setMolecules(st(), st().sets.find((b) => b.made?.step === f && b.made.exit === "out")!);
     expect(out).toHaveLength(2);
     expect(out.map((m) => st().turns3d[m.id])).toEqual([faceOn, undefined]);
+  });
+
+  it("keeps one turned by hand through every run again, and an opened file, until its source is turned: then it follows that", async () => {
+    const { st, f, doc } = page();
+    const [first, second] = st().molecules3d.map((m) => m.id);
+    const [faceOn, mine, other]: Turn3D[] = [[Math.SQRT1_2, 0, 0, Math.SQRT1_2], [0, 0, Math.SQRT1_2, Math.SQRT1_2], [0, Math.SQRT1_2, 0, Math.SQRT1_2]];
+    const setOf = () => st().sets.find((b) => b.made?.step === f && b.made.exit === "out")!;
+    const turned = () => setMolecules(st(), setOf()).map((m) => st().turns3d[m.id]);
+    st().setTurn3d(first, faceOn);
+    await st().runStep(f);
+    setMolecules(st(), setOf()).forEach((m) => st().setTurn3d(m.id, mine));
+    const again = async (conditions: string) => {
+      st().updateStep(f, { options: { conditions, match: "all" } });
+      await st().runStep(f);
+    };
+    await again("number ≥ 0");
+    expect(turned()).toEqual([mine, mine]);
+    // (and again: what is remembered is what the source said, not the turn by hand)
+    await again("number ≥ 1");
+    expect(turned()).toEqual([mine, mine]);
+    expect(Object.values(setOf().turnSaid!)).toEqual([faceOn, [0, 0, 0, 1]]);
+    // (in the file by its molecules' places, and by their ids once opened)
+    const opened = readWorkspace(workspaceText(st()))!.workflow!.sets.find((b) => b.id === setOf().id)!;
+    expect(opened.turnSaid).toEqual(Object.fromEntries(opened.members!.map((m, i) => ["molecule" in m && m.molecule, [faceOn, [0, 0, 0, 1]][i]])));
+    // (one that does not read is none)
+    expect(readWorkflow({ sets: [{ ...setOf(), turnSaid: { 0: faceOn, 1: "no turn" } }], steps: st().steps, wires: [] })!.sets[0].turnSaid).toEqual({ 0: faceOn });
+    // (one source turned: its own result follows it, the other stays)
+    st().setTurn3d(second, other);
+    await again("number ≥ 0");
+    expect(turned()).toEqual([mine, other]);
+    expect(Object.values(setOf().turnSaid!)).toEqual([faceOn]);
+    st().setTurn3d(first, other);
+    await again("number ≥ 1");
+    expect(turned()).toEqual([other, other]);
+    expect(setOf().turnSaid).toBeUndefined();
+    // (undone, the run alone goes: what stood there stands as it was turned, and what the person turned is as they left it)
+    doc.undo();
+    expect(turned()).toEqual([mine, other]);
+    expect([st().turns3d[first], st().turns3d[second]]).toEqual([other, other]);
   });
 });
 
@@ -66,7 +108,7 @@ describe("a molecule its step gives again, turned as it stands (asItStood)", () 
   const stood = (ys: number[], step = 5) => asItStood(page, step, ys.map((y) => m(0, y)), (id) => turns[id]);
 
   it("is of the sets of that step, its atoms where they were: copies each its own, one turned to no turn so too; a new geometry is not one", () => {
-    expect(stood([0.97, 0.96, 0.96])).toEqual([{ turn: undefined }, { turn: A }, { turn: B }]);
+    expect(stood([0.97, 0.96, 0.96])).toEqual([{ turn: undefined, said: undefined }, { turn: A, said: undefined }, { turn: B, said: undefined }]);
     expect(stood([0.98, 0.99])).toEqual([undefined, undefined]);
     expect(stood([0.96], 6)).toEqual([]);
   });

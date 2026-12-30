@@ -10,10 +10,12 @@ import { STYLE_PRESETS } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Model } from "../store/types";
-import { namedArriving, namedDrawn } from "../utils/quickAddSmiles";
+import { namedDrawn } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { structureFromSmiles } from "./fromSmiles";
 import { liesOnItself } from "./namedWhereCrossed";
-import { cleanUp, partFormula } from "./cleanUp";
+import { cleanUp } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
 import { labelsDrawnOut } from "./identityOf";
 import { resolve } from "./resolve";
 
@@ -148,7 +150,6 @@ describe("a salt or a complex typed is one drawing with what Clean up makes of i
     ["trans-PdCl2(PPh3)2", 6],
     ["trans-PtCl2(PPh3)2", 6],
     ["NiBr2(PPh3)2", 6],
-    ["trans-RhCl(CO)(PPh3)2", 6],
     ["trans-PdCl2(AsPh3)2", 6],
   ])("%s: its phenyls lie flat, and none has a bold edge", async (text, phenyls) => {
     const m = await typed(text);
@@ -159,6 +160,14 @@ describe("a salt or a complex typed is one drawing with what Clean up makes of i
     expect(m.bonds.filter((b) => b.display)).toEqual([]);
     // (and so when it is cleaned up with every group drawn out)
     expect((await cleaned(m, "drawnOut")).now.bonds.filter((b) => b.display)).toEqual([]);
+  }, 60000);
+
+  it("trans-RhCl(CO)(PPh3)2: its CO would stand between the phenyls, so its phosphines are by name, and stay so by the key", async () => {
+    const m = await typed("trans-RhCl(CO)(PPh3)2");
+    const names = (of: Model) => of.atoms.map((a) => a.el).filter((el) => el.length > 2);
+    expect(names(m)).toEqual(["PPh3", "PPh3"]);
+    expect(partFormula(labelsDrawnOut(m))).toBe("C37H30ClOP2Rh");
+    expect(names((await cleaned(m, "auto")).now)).toEqual(["PPh3", "PPh3"]);
   }, 60000);
 
   // (three phenyls turned on their bonds; two Cp face-on to the metal, beside a group drawn out where its name stands)

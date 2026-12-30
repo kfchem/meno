@@ -1374,6 +1374,18 @@ pub struct Found {
     pub processes: bool,
 }
 
+/// What is said where a plugin's own program is not found in its environment
+/// (a set-up that did not come whole, or files of it taken away since), the
+/// plugin called by its name: what puts it there again. Removing a plugin
+/// takes its environment away, and adding it makes that anew from its lock;
+/// a plugin whose record says it is set up is not set up again otherwise
+/// (src/lib/pyEnv `needSetup`). In the words of a worker's start that failed
+/// so (src/lib/plugins/failureSaid).
+fn program_missing(manifest: &serde_json::Value, id: &str, name: &str) -> String {
+    let plugin = manifest.get("name").and_then(|v| v.as_str()).unwrap_or(id);
+    format!("The program {name} is missing from the {plugin} plugin: its set-up is not whole. Remove the plugin and add it again in Settings, Plugins.")
+}
+
 /// The program `name` of plugin `id` (its folder `plugin_dir`), from the
 /// plugin's environment in Meno's data folder `data`: one its manifest
 /// names, never a shell, found in its environment's own folders - and, where
@@ -1411,7 +1423,9 @@ pub fn plugin_program(data: &Path, plugin_dir: &Path, id: &str, name: &str, args
         let folders = vec![uv.join("bin"), uv.join("Scripts")];
         (uv, None, folders)
     } else {
-        return Err(format!("{id} is not set up"));
+        // (by the plugin's name, as plugfiles says it: a person reads it where a step could not start)
+        let plugin = manifest.get("name").and_then(|v| v.as_str()).unwrap_or(id);
+        return Err(format!("{plugin} is not set up"));
     };
     let root = env_dir.canonicalize().map_err(|e| format!("{id}'s environment: {e}"))?;
     let files: Vec<String> = if cfg!(windows) { vec![format!("{name}.exe"), name.to_string()] } else { vec![name.to_string()] };
@@ -1419,11 +1433,11 @@ pub fn plugin_program(data: &Path, plugin_dir: &Path, id: &str, name: &str, args
         .iter()
         .flat_map(|f| files.iter().map(move |n| f.join(n)))
         .find(|p| p.is_file())
-        .ok_or_else(|| format!("{name} is not in {id}'s environment"))?;
+        .ok_or_else(|| program_missing(&manifest, id, name))?;
     // (its folder, not the file: a venv's python is a link to one outside it)
     let dir = program.parent().and_then(|p| p.canonicalize().ok());
     if !dir.is_some_and(|d| d.starts_with(&root)) {
-        return Err(format!("{name} is not in {id}'s environment"));
+        return Err(program_missing(&manifest, id, name));
     }
     let stem = program.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_ascii_lowercase();
     if stem.starts_with("python") {
@@ -4940,11 +4954,29 @@ mod tests {
         assert!(plugin_program(&data, &dir, "demo", "CMD.EXE", &[]).unwrap_err().contains("not a program a job runs"));
         assert!(plugin_program(&data, &dir, "demo", "../xtb", &[]).is_err());
         assert!(plugin_program(&data, &dir, "../demo", "xtb", &[]).is_err());
-        // named, but not in its environment
-        let (empty, dir2) = plugin(r#"["xtb"]"#, &[]);
-        assert!(plugin_program(&empty, &dir2, "demo", "xtb", &[]).unwrap_err().contains("not in"));
         let _ = fs::remove_dir_all(data.parent().unwrap());
-        let _ = fs::remove_dir_all(empty.parent().unwrap());
+    }
+
+    #[test]
+    fn says_what_puts_a_plugin_s_missing_program_there_again() {
+        let said = |plugin: &str| format!("The program xtb is missing from the {plugin} plugin: its set-up is not whole. Remove the plugin and add it again in Settings, Plugins.");
+        // named, but not in its environment: the plugin by its name - by its id, where it gives none
+        let (data, dir) = plugin(r#"["xtb"]"#, &[]);
+        assert_eq!(plugin_program(&data, &dir, "demo", "xtb", &[]).unwrap_err(), said("demo"));
+        fs::write(dir.join("manifest.json"), r#"{"id": "demo", "name": "Made up", "steps": [{"kinds": ["optimise"], "programs": ["xtb"]}]}"#).unwrap();
+        assert_eq!(plugin_program(&data, &dir, "demo", "xtb", &[]).unwrap_err(), said("Made up"));
+        // in a folder that leads out of its environment: not its own
+        #[cfg(unix)]
+        {
+            let bin = data.join("uv/plugin-demo/venv/bin");
+            let outside = data.join("outside");
+            fs::create_dir_all(&outside).unwrap();
+            fs::write(outside.join("xtb"), "").unwrap();
+            fs::remove_dir_all(&bin).unwrap();
+            std::os::unix::fs::symlink(&outside, &bin).unwrap();
+            assert_eq!(plugin_program(&data, &dir, "demo", "xtb", &[]).unwrap_err(), said("Made up"));
+        }
+        let _ = fs::remove_dir_all(data.parent().unwrap());
     }
 
     /// A job's spec as `job_start` makes it, for what was found.
@@ -5208,6 +5240,17 @@ mod tests {
         let found = plugin_program(&data, &dir, "demo", "blender", &[]).unwrap();
         assert_eq!(found.program, program);
         assert!(found.activation.is_none() && found.env.is_empty());
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn says_a_plugin_not_set_up_by_its_name() {
+        let base = temp();
+        let dir = base.join("plugins").join("demo");
+        fs::create_dir_all(&dir).unwrap();
+        let manifest = serde_json::json!({"id": "demo", "name": "Demo", "roles": [{"role": "optimize", "programs": ["xtb"]}]});
+        fs::write(dir.join("manifest.json"), manifest.to_string()).unwrap();
+        assert_eq!(plugin_program(&base.join("data"), &dir, "demo", "xtb", &[]).unwrap_err(), "Demo is not set up");
         let _ = fs::remove_dir_all(base);
     }
 

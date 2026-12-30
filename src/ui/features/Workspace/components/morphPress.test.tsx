@@ -14,6 +14,7 @@ import type { Thing } from "../store/types";
 import { Atoms2D } from "./Atoms2D";
 import BondsPick2D from "./BondsPick2D";
 import StepPairs2D from "./StepPairs2D";
+import "../../../../testing/slidesThere";
 
 // A structure waits for the one it becomes (docs/PRESENTING.md, *One thing becoming another*): what is lit under the pointer is what a
 // click takes, through the real Atoms2D and BondsPick2D, their hit areas met by the renderer's own picking and events.

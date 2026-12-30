@@ -11,17 +11,18 @@ import type { CalcInfo } from "../../../../lib/calc/output";
 import type { Result } from "../../../../lib/calc/results";
 import { howOf } from "../../../../lib/chart";
 import { geometryKey, type Property, type PropertyValue } from "../../../../lib/entry";
-import { oneNumbering } from "../../../../lib/steps/restraints";
+import { oneNumbering } from "../../../../lib/steps/numbering";
 import { propertyHead } from "../../../../lib/propertyHeads";
 import { propertyColumns, type Cell, type Table, type TableColumn } from "../../../../lib/table";
 import type { Molecule3D } from "../store/types";
 import { barsAbove } from "../utils/barsAbove";
 import { elsewhereSaid, energiesFrom, lowestElsewhere, lowestKept, lowestKnown } from "../utils/lowest";
 import { sharesOnceKnown } from "../utils/molecule3d";
-import { heldList, rowAtSaid } from "./converged";
+import { heldList, rowAtSaid } from "./convergedSaid";
 import { formsShown, symmetryToAsk } from "./forms";
 import { copiesOf } from "./copies";
-import { calcFrame, compoundLetter, foundOf, frameMarks, frameXyz, framesOf, marksOf, nameGiven, nameOf, numberingOf } from "./entries";
+import { calcFrame, compoundLetter, frameXyz, framesOf, nameOf, numberingOf, vibrationsAt } from "./entries";
+import { foundOf, frameMarks, marksOf, nameGiven } from "./entriesMade";
 import { FAILURE_WORDS, UNREAD_STATE } from "./failures";
 import { headOf } from "./tableText";
 
@@ -273,6 +274,8 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
   const energies = each(m.energies);
   const frameNames = each(m.frameNames);
   const given = frames.map((f) => nameGiven(m, f));
+  // (a molecule of one frame keeps its calculation whole: `calcOfFrames`)
+  const moving = n === 1 && m.calc?.results ? undefined : frames.map((f) => vibrationsAt(m, f));
   const numbers = each(m.numbers) ?? (m.conformerSet ? frames.map((f) => f + 1) : undefined);
   const degeneracies = each(m.degeneracies);
   const part = m.partOf || frames.length < n;
@@ -302,7 +305,10 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
     ...(m.made ? { made: m.made } : {}),
     ...(nameOf(m) ? { name: nameOf(m) } : {}),
     // (and the name given with its compound, as it carried it: among its properties, of which it keeps no other)
-    ...(given.some(Boolean) ? { properties: given.map((name): Record<string, Property> => (name ? { name: { value: name, unit: "none", status: "computed" } } : {})) } : {}),
+    //  - and each frame's own vibrations, which its calculation left behind does not list for it (utils/motions)
+    ...(given.some(Boolean) || moving?.some((p) => p.vibrations)
+      ? { properties: given.map((name, k): Record<string, Property> => ({ ...(name ? { name: { value: name, unit: "none", status: "computed" } } : {}), ...moving?.[k] })) }
+      : {}),
     ...(m.madeOf?.length ? { madeOf: [...m.madeOf] } : {}),
     ...(m.drawnFrom ? { drawnFrom: m.drawnFrom } : {}),
     ...(m.drawnAs ? { drawnAs: m.drawnAs } : {}),

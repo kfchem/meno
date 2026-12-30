@@ -4,12 +4,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COLORS } from "../../../theme/colors";
 import { DURATION } from "../../../theme/motion";
-import { checkName, exitChip, exitNames, exitWords, gapPast, nameBacks, nameLines, EXIT_CHIP_OUT, EXIT_NAME_LINE, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE, EXIT_NAME_ROOM, NAME_CLEAR } from "./exitNames";
+import { checkName, exitChip, exitNames, exitWords, gapPast, markTop, nameBacks, nameLines, EXIT_CHIP_OUT, EXIT_NAME_LINE, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE, EXIT_NAME_ROOM, NAME_CLEAR } from "./exitNames";
 import { exitsOf, KINDS, type StepKind } from "./kinds";
 import { cardFrameOf, placeFor } from "./place";
 import type { WorkspaceDocument } from "../document";
 import { pagePx } from "../pageGl/units";
 import { textWidth } from "../pageGl/texts";
+import { NOTES_MARK_PX } from "../utils/molecule3d";
 import { CARD_W, GAP, PORT_STEP, portDown, PX, lineCrosses, setTakes, wirePath, wireRoute } from "./look";
 
 describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () => {
@@ -52,6 +53,20 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
     }
   });
 
+  it("is under the mark beside the card's top right corner, on one line or two: the mark over it where it reaches the corner, else level with the card's top", () => {
+    const s = { id: 2, x: 20, y: -10, kind: "optimise" as const };
+    for (const [name, lines] of [["Kept", 1], ["Within the window", 2]] as const) {
+      const named = (_: number, exit: string) => (exit === exitsOf("optimise")[0].id ? name : null);
+      const names = exitNames([s], named);
+      expect(names).toHaveLength(lines);
+      const top = markTop(s, named);
+      const foot = top - NOTES_MARK_PX * PX;
+      expect(foot, name).toBeGreaterThanOrEqual(Math.max(...names.map((t) => t.y)) + (EXIT_NAME_PX / 2) * PX);
+      if (lines === 1) expect(top).toBe(s.y);
+      else expect((top - s.y) / PX).toBeLessThan(NOTES_MARK_PX);
+    }
+  });
+
   it("is never cut: the first on the lines it needs, over its port and short of where its frame would stand; those under it on one", () => {
     const s = { id: 2, x: 20, y: -10, kind: "stereoisomers" as const };
     const at = (name: string) => exitNames([s], (_, exit) => (exit === "out" ? name : null));
@@ -90,7 +105,8 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
     // (as long as its letters, and as high)
     expect(back.x0).toBeLessThan(names[0].x);
     expect((back.x1 - names[0].x) / PX).toBeGreaterThanOrEqual(textWidth("Set aside", EXIT_NAME_PX));
-    expect([back.fill, back.fillAlpha]).toEqual([COLORS.background, 1]);
+    // (a room alone, with nothing to paint: a drawing's bonds under it are seen whole)
+    expect(Object.keys(back).sort()).toEqual(["x0", "x1", "y0", "y1"]);
     // (its own wire, level with its port, and the one level above: neither touched, a wire a page pixel and a half wide)
     const own = s.y - portDown(1);
     expect((back.y0 - own) / PX).toBeGreaterThan(0.75);
@@ -109,7 +125,8 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
       expect(inside(letters).every((q) => inside(back).includes(q))).toBe(true);
     }
     const layer = readFileSync(join(__dirname, "..", "components", "Workflow2D.tsx"), "utf8");
-    expect(layer).toMatch(/shapes: \[\.\.\.nameBacks\(items\)/);
+    expect(layer).not.toMatch(/shapes: \[\.\.\.nameBacks/);
+    expect(layer).toMatch(/const behind = \[\.\.\.inputBacks\(steps, wiresAt\), \.\.\.\(talking \? \[\] : nameBacks\(names\)\)\];/);
   });
 
   it("is drawn by WebGL, as the page's words are, from the sets on the page (Workflow2D)", () => {
@@ -183,8 +200,9 @@ describe("the wires of a card past the names beside its ports (docs/WORKFLOWS.md
 
   it("is so on the page: each wire out of a step's exit, and each line to its result set, given the names beside that card (Workflow2D)", () => {
     const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
-    expect(layer).toMatch(/by \? \{ from: cardFrame\(by\), words: words\.get\(by\.id\) \}/);
-    expect(layer).toMatch(/\{ from: cardFrame\(s\), to: shownOf\(b\), words: words\.get\(s\.id\) \}/);
+    expect(layer).toMatch(/by \? \{ from: cardFrame\(by\), \.\.\.beside\(by, exitPlace\(by\.kind, from!\.made!\.exit\)\) \}/);
+    expect(layer).toMatch(/const beside = [^\n]* besideCard\(s, row, around, words\.get\(s\.id\), /);
+    expect(layer).toMatch(/\{ from: cardFrame\(s\), to: shownOf\(b\), \.\.\.exitLane\(gaveBeside\.get\(s\.id\) \?\? \[\], s, b, around\), \.\.\.beside\(s, exitPlace\(s\.kind, b\.made!\.exit\)\) \}/);
     expect(layer).toMatch(/wireRoute\(it\.p, it\.q, it\.ends && \{[^}]*words: it\.ends\.words \}/);
   });
 

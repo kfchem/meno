@@ -181,6 +181,11 @@ export class ViewOf {
     return { width: Math.floor(this.width * this.ratio), height: Math.floor(this.height * this.ratio) };
   }
 
+  /** Its canvas in the page as large as it draws. */
+  protected sized(): void {
+    if (this.canvas) Object.assign(this.canvas.style, { width: `${this.width}px`, height: `${this.height}px` });
+  }
+
   /** `r` set as this view has it, but for the shadows', set as it draws. */
   settle(r: Renderer): void {
     Object.assign(r, this.settings);
@@ -234,7 +239,7 @@ export class ViewOf {
         // (its canvas as large at its next drawing, not before: made another size it would be blank until then)
         this.width = width;
         this.height = height;
-        if (this.canvas && updateStyle) Object.assign(this.canvas.style, { width: `${width}px`, height: `${height}px` });
+        if (updateStyle) this.sized();
       },
       getSize: (to: THREE.Vector2) => to.set(this.width, this.height),
       setPixelRatio: (ratio: number | undefined) => {

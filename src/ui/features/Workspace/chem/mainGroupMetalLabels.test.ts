@@ -8,7 +8,7 @@ import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
 import { emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import type { Model } from "../store/types";
-import { partFormula } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
 import { identityOfDrawn } from "./identityOf";
 import { drawnFromSmiles } from "./testdata/identityCases";
 

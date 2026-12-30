@@ -1,48 +1,34 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin, type Rolldown } from "vite";
-
-/** How `chem/layOut.ts` writes the address of its worker: what the app's build takes for a worker to be bundled whole, by itself. */
-const WORKER_WRITTEN = 'new URL("./layoutWorker.ts", import.meta.url)';
-
-/**
- * The layout's worker built as one more entry of these modules rather than apart from them, so that it imports the files the page has
- * fetched, and the engine is one file for both.
- */
-const workerOfTheseModules: Plugin = {
-  name: "meno:worker-of-these-modules",
-  enforce: "pre",
-  transform: {
-    filter: { id: /\/chem\/layOut\.ts$/ },
-    handler(code) {
-      if (!code.includes(WORKER_WRITTEN)) this.error(`layOut.ts no longer writes its worker's address as ${WORKER_WRITTEN}`);
-      const id = fileURLToPath(new URL("src/ui/features/Workspace/chem/layoutWorker.ts", import.meta.url));
-      const worker = this.emitFile({ type: "chunk", id, name: "layoutWorker", preserveSignature: false });
-      return { code: code.replace(WORKER_WRITTEN, `new URL(import.meta.ROLLUP_FILE_URL_${worker})`), map: null };
-    },
-  },
-};
+import { sharedFirst } from "./vite.shared.ts";
+import { wholeFile, workersOfThesePages } from "./vite.workers.ts";
 
 /** The parts built apart from those that show: how `element.ts` asks for each, its file, and the folder it is built into. */
 const APART = [
-  { written: 'import("./editor")', input: { editor: "src/web/structure/editor.tsx" }, folder: "editing" },
-  { written: 'import("./copying")', input: { copying: "src/web/structure/copying.ts" }, folder: "copying" },
+  { written: 'import("./copying")', name: "copying", from: "src/web/workspace/copying.ts", folder: "copying" },
 ];
 
 /**
- * The part that edits, the app's page, and the part that copies what is only looked at, each built by itself into a folder of its own as the
- * app builds its own (its workers whole, beside it), and fetched by the element from there. Built with the parts that show, they would share
- * their modules, and each would carry what only the other calls of them: a page that shows a structure would fetch a quarter more for an
- * editor nobody opened.
+ * The part that copies what is only looked at, built by itself into a folder of its own and fetched by the element from there: few ever
+ * copy, and built with the rest it would have what it shares with the page cut into files of their own, one more to ask for in every page.
+ *
+ * A plugin added to this build that has something to do in it too brings it by `api.inApart`, told the folder (scripts/licenses/notices.mjs,
+ * which notes what each holds).
  */
+let addedApart: ((folder: string) => Plugin[])[] = [];
 const builtApart: Plugin = {
   name: "meno:built-apart",
   enforce: "pre",
+  configResolved(config) {
+    addedApart = config.plugins.flatMap((p) => (p.api as { inApart?: (folder: string) => Plugin[] } | undefined)?.inApart ?? []);
+  },
   transform: {
-    filter: { id: /\/web\/structure\/element\.ts$/ },
+    filter: { id: /\/web\/workspace\/element\.ts\?first$/ },
     async handler(code) {
-      for (const { written, input, folder } of APART) {
+      for (const { written, name, from, folder } of APART) {
         if (!code.includes(written)) this.error(`element.ts no longer asks for a part built apart as ${written}`);
         const names = { entryFileNames: `${folder}/[name]-[hash].js`, chunkFileNames: `${folder}/[name]-[hash].js`, assetFileNames: `${folder}/[name]-[hash][extname]` };
         const { output } = (await build({
@@ -51,23 +37,73 @@ const builtApart: Plugin = {
           base: "./",
           publicDir: false,
           logLevel: "error",
-          plugins: [react(), tailwindcss()],
-          worker: { rolldownOptions: { output: names } },
+          plugins: [react(), tailwindcss(), workersOfThesePages(), ...addedApart.flatMap((added) => added(folder))],
+          worker: { rolldownOptions: { output: { ...names, entryFileNames: wholeFile(folder) } } },
           build: {
             write: false,
             assetsInlineLimit: 0,
             modulePreload: false,
             reportCompressedSize: false,
             chunkSizeWarningLimit: 100_000,
-            rolldownOptions: { input, preserveEntrySignatures: "exports-only", output: names },
+            rolldownOptions: { input: { [name]: from }, preserveEntrySignatures: "exports-only", output: names },
           },
         })) as Rolldown.RolldownOutput;
         for (const file of output) this.emitFile({ type: "asset", fileName: file.fileName, source: file.type === "chunk" ? file.code : file.source });
-        // (the element's own file is in `parts/`)
-        code = code.replace(written, `import(/* @vite-ignore */ new URL("../${output[0].fileName}", import.meta.url).href)`);
+        // (the element's own file is in `parts/`; the workers are entries of the same build)
+        const asked = output.find((file) => file.type === "chunk" && file.isEntry && file.name === name)!;
+        code = code.replace(written, `import(/* @vite-ignore */ new URL("../${asked.fileName}", import.meta.url).href)`);
       }
       return { code, map: null };
     },
+  },
+};
+
+const from = (paths: readonly string[], folder: string) => paths.map((path) => fileURLToPath(new URL(`src/${folder}/${path}.ts`, import.meta.url)));
+/**
+ * The parts a picture is shown by (docs/ARCHITECTURE.md, *A structure shown in any page*), each a file: what the element takes itself, what
+ * draws, the layout's engine, which its worker takes too, what reads a file, and of what lays out, what the app's page has from the first
+ * and what it fetches for a Clean-up.
+ */
+const { plugin: picturesShared, partOf } = sharedFirst(
+  [
+    { name: "element", begins: from(["meno-workspace"], "web/workspace") },
+    { name: "picture", begins: from(["picture"], "web/workspace") },
+    { name: "engine", begins: from(["engine", "many", "around", "foldToward"], "lib/layout"), within: true },
+    { name: "reader", begins: from(["reader"], "web/workspace") },
+    { name: "layout", begins: from(["layout"], "web/workspace"), there: "layoutShared" },
+    { name: "writer", begins: from(["writer"], "web/workspace") },
+    { name: "layoutWorker", begins: from(["layoutWorker"], "ui/features/Workspace/chem") },
+  ],
+  { apart: "reader", both: "picture", page: fileURLToPath(new URL("src/web/workspace/editor.tsx", import.meta.url)) },
+);
+/** The files that show, by name: those in `parts/`, one before what imports it, which would take it in. The app's page, all that only it asks for, is in `editing/`. */
+const SHOWS = ["element", "picture", "engine", "reader", "layoutShared", "layout", "writer", "layoutWorker", "complexesKept"];
+const fileOf = ({ name, moduleIds }: { name: string; moduleIds: string[] }) => `${isShown(name, moduleIds) ? "parts" : "editing"}/[name]-[hash].js`;
+/** Whether a file is the part it is named as, and no file of the page's the build named after a module called the same: of those `partOf` tells, by what is in it. */
+const isShown = (name: string, ids: readonly string[]) => SHOWS.includes(name) && (SHOWS.indexOf(name) < 7 && name !== "element" ? ids.some((id) => partOf(id) === name) : ids.length > 0);
+
+/** The line each built script opens with: `!` keeps it where a site's own build makes the script smaller again. */
+const NOTICES_LINE = "/*! Licences: THIRD-PARTY-NOTICES.txt */\n";
+
+const textAt = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+/**
+ * The licences beside the built files, for whoever serves them (docs/RELEASING.md, *Third-party notices*): Meno's own, the notices of the
+ * packages these files hold, and those kept in files of their own that go with them; and in each script, the line that points there. It is
+ * written once all is made smaller, in the workers and the parts built apart as in the rest.
+ */
+const licencesBeside: Plugin = {
+  name: "meno:licences-beside",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!file.fileName.endsWith(".js")) continue;
+      if (file.type === "chunk") file.code = NOTICES_LINE + file.code;
+      else file.source = NOTICES_LINE + (typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source));
+    }
+    const { shows, edits } = JSON.parse(textAt("scripts/licenses/bundledElement.json")) as Record<"shows" | "edits", { beside: string[] }>;
+    const beside = [...new Set([...shows.beside, ...edits.beside])].map((name) => [name, `src-tauri/resources/licenses/${name}`]);
+    for (const [fileName, path] of [["LICENSE", "LICENSE"], ["THIRD-PARTY-NOTICES.txt", "src/web/THIRD-PARTY-NOTICES.txt"], ...beside]) this.emitFile({ type: "asset", fileName, source: textAt(path) });
   },
 };
 
@@ -79,7 +115,8 @@ const builtApart: Plugin = {
 export default defineConfig({
   base: "./",
   publicDir: false,
-  plugins: [workerOfTheseModules, builtApart],
+  plugins: [picturesShared, react(), tailwindcss(), workersOfThesePages(APART.map(({ folder }) => folder)), builtApart, licencesBeside],
+  worker: { rolldownOptions: { output: { entryFileNames: wholeFile("editing"), chunkFileNames: "editing/[name]-[hash].js", assetFileNames: "editing/[name]-[hash][extname]" } } },
   build: {
     outDir: "dist-web",
     emptyOutDir: true,
@@ -88,21 +125,17 @@ export default defineConfig({
     reportCompressedSize: false,
     chunkSizeWarningLimit: 100_000,
     rolldownOptions: {
-      input: { "meno-structure": "src/web/structure/meno-structure.ts" },
+      input: { "meno-workspace": "src/web/workspace/meno-workspace.ts" },
       preserveEntrySignatures: "exports-only",
       output: {
-        entryFileNames: (chunk) => (chunk.name === "meno-structure" ? "[name].js" : "parts/[name]-[hash].js"),
-        // (one part for each tier: what the element takes itself, what draws, what lays out - and of that the engine, which the worker takes too)
+        entryFileNames: (chunk) => (chunk.name === "meno-workspace" ? "[name].js" : fileOf(chunk)),
         codeSplitting: {
           groups: [
-            { name: "element", test: /src\/web\/structure\/meno-structure\.ts$|vite\/(preload-helper|modulepreload)/, priority: 3 },
-            // (with what the reader and the layout both take, so that neither fetches the other for it)
-            { name: "picture", test: /src\/web\/structure\/picture\.ts$|Workspace\/utils\/(renumbered|arrangementInFiles)\.ts$|lib\/chem\/(tableMass|frontEdgeSgroup|quadrupleSgroup)\.ts$/, priority: 2 },
-            { name: "engine", test: /src\/lib\/layout\/(engine|many|around|foldToward)\.ts$/, priority: 1 },
+            ...SHOWS.slice(0, 7).map((name, at) => ({ name, test: (id: string) => partOf(id) === name || (name === "element" && /vite\/(preload-helper|modulepreload)/.test(id)), priority: 8 - at })),
           ],
         },
-        chunkFileNames: "parts/[name]-[hash].js",
-        assetFileNames: (file) => (/\.(woff2|ttf)$/.test(file.names[0] ?? "") ? "fonts/[name][extname]" : "parts/[name]-[hash][extname]"),
+        chunkFileNames: fileOf,
+        assetFileNames: (file) => (/\.(woff2|ttf)$/.test(file.names[0] ?? "") ? "fonts/[name][extname]" : "editing/[name]-[hash][extname]"),
       },
     },
   },

@@ -8,7 +8,7 @@
  * on themselves. Nothing is taken in part.
  */
 import type { Catalogue } from "../../../../lib/plugins/catalogue";
-import { CONTRACTS } from "../../../../lib/plugins/manifest";
+import { CONTRACTS } from "../../../../lib/plugins/declared";
 import { useOnline } from "../../../../lib/plugins/online";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,6 +54,7 @@ import type { ChemClient } from "../../../../lib/roles/client";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { perceiveOrders } from "../chem/bondOrders";
 import { withComponents } from "../utils/completeness";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

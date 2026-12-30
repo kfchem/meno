@@ -14,7 +14,7 @@ import { tag } from "../../../../lib/nodes/tag";
 import { merge } from "../../../../lib/nodes/merge";
 import { matchedOn, noneHasSaid, valuesOn } from "../../../../lib/nodes/match";
 import { rebonded } from "../../../../lib/steps/rebond";
-import { constitutionOf } from "../../../../lib/nodes/group";
+import { constitutionOf } from "../../../../lib/nodes/constitution";
 import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { identityAsked, identityKnown } from "../chem/identityOff";
@@ -24,7 +24,8 @@ import { measured, measurementName, measurementsTyped } from "../../../../lib/st
 import { speciesNeeds, speciesTyped, withSpecies } from "../../../../lib/steps/species";
 import { NONE_FOUND, restraintRows, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, type NothingRow, type RestraintRow } from "../../../../lib/steps/restraints";
 import type { OptionValues } from "../../../../lib/options";
-import { atomMapNeeds, compareTorsionsNeeds, FLOOR_REFUSED, kindInfo, ONE_EXIT, REACH_REFUSED, restraintsTyped, torsionsRead } from "./kinds";
+import { kindInfo, ONE_EXIT } from "./kinds";
+import { atomMapNeeds, compareTorsionsNeeds, FLOOR_REFUSED, REACH_REFUSED, restraintsTyped, torsionsRead } from "./kindSaid";
 import { boundValue, type Bound } from "../../../../lib/boundOptions";
 import { bondChangesTable, CHANGE, CHANGE_WORDS, MAPPED_ENTRY, renumberedEntry } from "../../../../lib/steps/reaction";
 import { MODE_NAMES, modeOnAtomsEntry } from "../../../../lib/steps/modeOnAtoms";
@@ -39,14 +40,13 @@ import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, n
 import { asks, MAPS, nothingAsked, SEVERAL } from "./asked";
 import { mapsAsked, matchesAsked, oneMatchAsked, waitSaid, type Asking, type LeftAsked, type MapsNow, type MatchedNow } from "./matchAsked";
 import { ATOM_MAP_PAIR, MAP_CHOSEN, MATCH_CHOSEN, matchChosen, matchesOf } from "./pairs";
-
-export { MAP_CHOSEN, MATCH_CHOSEN };
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
+import { SET_ASIDE } from "./setAside";
 
+export { MAP_CHOSEN, MATCH_CHOSEN };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const listed = (xs: readonly string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-
 /** What a step's entry held that it no longer does, in words, in this order: what was worked out at its old structure or state (`setEntryOfEntry`). */
 const DROPPABLE: readonly [keyof SetEntry, string][] = [
   ["energy", "energy"],
@@ -62,7 +62,6 @@ const droppedFrom = (was: SetEntry, now: SetEntry) => [
   ...DROPPABLE.filter(([k]) => was[k] != null && now[k] == null).map(([, word]) => word),
   ...(carries(was) && !carries(now) ? ["thermochemistry"] : []),
 ];
-
 /** Each entry given back as a step's entry, as it was placed (its compound and number) and from what it was. */
 function backEach(entries: readonly SetEntry[], made: readonly Entry[]): SetEntry[] {
   return made.map((e) => {
@@ -70,7 +69,6 @@ function backEach(entries: readonly SetEntry[], made: readonly Entry[]): SetEntr
     return setEntryOfEntry(e, { compound: was.compound, number: was.number }, was)!;
   });
 }
-
 /** *Tag* (lib/nodes `tag`): each entry given an ID under the name given. */
 export function taggedSet(entries: readonly SetEntry[], holds: Holds3D, name: string): Outcome3D {
   const out = tag(
@@ -80,7 +78,6 @@ export function taggedSet(entries: readonly SetEntry[], holds: Holds3D, name: st
   if (!out.ok) return out;
   return { ok: true, holds, kept: backEach(entries, out.exits.done), aside: [], said: out.said };
 }
-
 /** *Species* (lib/steps `withSpecies`): each entry with its charge and multiplicity set; one whose electrons cannot have them, or a skeleton, out of *Failed* with the reason. */
 export function speciesSet(entries: readonly SetEntry[], holds: Holds3D, charge: string, multiplicity: string): Outcome3D {
   // (what it still needs, as its card says it: one that does not read, or neither given)
@@ -106,7 +103,6 @@ export function speciesSet(entries: readonly SetEntry[], holds: Holds3D, charge:
   });
   return { ok: true, holds, kept, aside, said: speciesSaid(kept.length, dropped, aside.length) };
 }
-
 /** A Species step's line: how many entries it set, what those it set no longer hold - and why - and how many failed. */
 function speciesSaid(set: number, dropped: readonly string[][], failed: number): string {
   const said = [`${plural(set, "entry", "entries")} set`];
@@ -124,7 +120,6 @@ function speciesSaid(set: number, dropped: readonly string[][], failed: number):
   if (failed) said.push(`${failed} failed`);
   return said.join("; ");
 }
-
 /** *Combine* (lib/steps `combined`): the entries, in the set's order, as one entry - a complex - or why they cannot be. */
 export function combinedSet(entries: readonly SetEntry[]): Outcome3D {
   // (each part without the group and number Meno reads from where it stands in its set, and the state it reads from its marks - its place and standing, not values it held - so that what is said not carried is what it held)
@@ -138,7 +133,6 @@ export function combinedSet(entries: readonly SetEntry[]): Outcome3D {
   if (!made) return { ok: false, said: "The complex has no places in 3D" };
   return { ok: true, holds: "molecules", kept: [made], aside: [], said: [`${plural(entries.length, "part")} as one complex.`, ...out.said].join(" ") };
 }
-
 /** *Measure* (lib/steps `measured`): each entry with its measurements as properties; one that does not apply to it says why on itself. */
 export function measuredSet(entries: readonly SetEntry[], holds: Holds3D, text: string, fromTable?: { table: Table | null; rows: string }): Outcome3D {
   // (the atoms of each entry: typed, the same for all; or each row's of the table - every row on every entry, or those whose
@@ -175,20 +169,16 @@ export function measuredSet(entries: readonly SetEntry[], holds: Holds3D, text: 
     said: `${plural(asked, "measurement")} on ${plural(entries.length, "entry", "entries")}${notDone ? `, ${notDone} not measured` : ""}${none ? `, ${none} with no row of the table` : ""}`,
   };
 }
-
 /** A property written on an entry by a step: a text, of no unit - why it was set aside, how it is bonded, what it matches. */
 const said = (value: string) => ({ value, unit: "none" as const, status: "computed" as const });
 /** An entry with a text property of a step's written on it. */
 export const withSaid = (e: SetEntry, name: string, value: string): SetEntry => ({ ...e, properties: { ...e.properties, [name]: said(value) } });
 /** An entry as a step's line names it: its compound's letter and its number, "b #2". */
 const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
-/** Why an entry was set aside, as the steps of two inputs write it on it (`set_aside`): to read in its set's table, and to filter on. */
-export const SET_ASIDE = "set_aside";
 /** `e` with which entry it was matched with written on it, where that was chosen (workflow/pairs `matchChosen`). */
 const withChosen = (e: SetEntry, m: MatchedNow | undefined, others: readonly SetEntry[]): SetEntry => (m && "index" in m ? matchChosen(e, others[m.index], m.chosen) : e);
 /** How an entry is bonded against its reference, as *Compare bonding* writes it on one that is not the same: its differences, or why it was not compared. */
 export const BONDING = "bonding";
-
 /**
  * *Merge* (lib/nodes `merge`): two sets of one kind made one, *First*'s
  * entries then *Second*'s - all of them, or one for each value of a
@@ -214,7 +204,6 @@ export function mergedSet(first: readonly SetEntry[], second: readonly SetEntry[
   const aside = out.exits.rest.map((e) => withSaid(back(e.id), SET_ASIDE, asideWhy(e).replace(/as (\d+), which was kept/, (_, id) => `as ${named(keptBy.get(id) ?? back(id))}, which was kept`)));
   return { ok: true, holds, kept: out.exits.done.map((e) => back(e.id)), aside, said: out.said };
 }
-
 /**
  * A bonding entry's structure as its key (lib/steps/restructure `structureKey`), each re-bonded entry's that takes its bonds, as
  * the drawing thread may read it: known - asked first (`rebondKeysAsked`) - or small enough to work out here (chem/identityOff
@@ -226,14 +215,12 @@ const rebondKey = (e: Entry): string | undefined => {
 };
 /** Why a geometry is not re-bonded onto an entry whose structure's key did not come. */
 const NO_KEY = "its structure was not worked out in time";
-
 /**
  * The most atoms a bonding entry not yet known may have for its key to be worked out on the drawing thread: a constitution's key
  * costs less than identity, and every structure up to this size that was tried took less than a frame - the slowest of them
  * a palladium with one triphenylphosphine, 35 atoms - where the next tried, a palladium with two, 69 atoms, took several frames.
  */
 export const REBOND_IN_PLACE_MOST = 35;
-
 /**
  * The most atoms `e` may have for its key to be worked out on the drawing thread (`REBOND_IN_PLACE_MOST`) - none where it holds a
  * metal (lib/chem/perception/elements `metal`). What a key costs is not its count of atoms: it is the like atoms it must tell
@@ -243,7 +230,6 @@ export const REBOND_IN_PLACE_MOST = 35;
  * work the key does, so it cannot be had cheaply before it.
  */
 export const rebondInPlaceMost = (e: Pick<Entry, "structure">): number => (e.structure.atoms.some((a) => metal.has(a.el)) ? 0 : REBOND_IN_PLACE_MOST);
-
 /**
  * How long a step waits on what it asks before it runs - Re-bond on its keys,
  * As conformers on which stereoisomer each entry is - before it is shown working: as long as a copy is made before "Copying…" is shown
@@ -251,7 +237,6 @@ export const rebondInPlaceMost = (e: Pick<Entry, "structure">): number => (e.str
  * done sooner flashes nothing.
  */
 export const ASK_WORKING_AFTER_MS = 250;
-
 /**
  * Each of `bonding`'s structures as its key (`rebondKey`) asked off the drawing thread (chem/identityOff `identityAsked`) - a large
  * structure's, a metal's with its phosphines, taking long - `answered` told as each lands: for a caller that may wait before it
@@ -267,14 +252,12 @@ export function rebondKeysAsked(bonding: readonly SetEntry[], answered?: (done: 
     ),
   ).then(() => undefined);
 }
-
 /** Whether each of `bonding`'s structures is known as its key, or small enough to work out here (`rebondKey`): nothing to ask first. */
 export const rebondKeysKnown = (bonding: readonly SetEntry[]): boolean =>
   bonding.every((e, i) => {
     const entry = entryOfSet(e, String(i));
     return identityKnown(constitutionOf(entry), "constitution", rebondInPlaceMost(entry)) != null;
   });
-
 /**
  * *Re-bond* (lib/steps `rebonded`): each entry of *Geometry* given the
  * bonds and charges of an entry of *Bonding* - each with each, or the one
@@ -341,7 +324,6 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
   line.push(...waitSaid(matched));
   return { ok: true, holds, kept, aside, said: [line.join(" \u00b7 "), ...notes].join(". "), ...(left ? { left } : {}) };
 }
-
 /** *Compare bonding*'s options as its card gives them: against which reference, what it writes of the match, what it compares, and what it passes over. */
 export type CompareStep = {
   reference: "each" | "property";
@@ -358,7 +340,6 @@ export type CompareStep = {
   reach: number;
   floor: number;
 };
-
 /**
  * *Compare bonding* (lib/steps `comparedBonding`): whether each entry's
  * geometry is bonded as its reference is - the one of *Reference* with the
@@ -437,14 +418,11 @@ export function comparedSet(entries: readonly SetEntry[], references: readonly S
   const line = [`${kept.length} same`, `${aside.length - notCompared} different`, ...(notCompared ? [`${notCompared} not compared${none ? `: ${none}` : ""}`] : []), ...waits, ...(each && !none ? [each] : [])];
   return { ok: true, holds, kept, aside, said: line.join(" \u00b7 "), ...(left ? { left } : {}) };
 }
-
-
 /** The ID of an entry its rows are made for (`on`), and the numbering it is in (lib/steps `NUMBERING`): none where it has no such ID. */
 function rowIdOf(e: SetEntry, on: string): string | null {
   const p = e.properties?.[on];
   return p?.status === "computed" && (typeof p.value === "string" || typeof p.value === "number") ? String(p.value) : null;
 }
-
 /**
  * *Restraints* (lib/steps `restraintRows`): a table of restraints, a row for
  * each, made of each entry from itself - its coordination bonds at the
@@ -494,7 +472,6 @@ export function restrainedSet(entries: readonly SetEntry[], holds: Holds3D, v: O
   if (aside.length) said.push(`${aside.length} failed`);
   return { ok: true, holds, kept: [], aside, said: said.join(" \u00b7 "), tables: { [ONE_EXIT]: restraintsTable(rows, nothing) } };
 }
-
 /** Each entry's reference among `references`, as the step's *Against* says: the one there is, or the one with the same value of a property - or why not. */
 function referencesOf(es: readonly Entry[], rs: readonly Entry[], property?: string): ReturnType<typeof matchedOn> | { why: string } {
   // (a match's why as a why of its own, as Failed says it: begun with a capital)
@@ -502,7 +479,6 @@ function referencesOf(es: readonly Entry[], rs: readonly Entry[], property?: str
   if (rs.length !== 1) return { why: `Against the one reference, but ${rs.length} came into Reference: match them on a property` };
   return es.map(() => ({ index: 0 }));
 }
-
 /** The strength an entry's property `name` gives a Torsion restraints step, in kcal/mol/rad² (lib/boundOptions) - above 0, or why it cannot be held so. */
 function strengthOf(e: Entry, name: string): { strength: number } | { why: string } {
   const option = kindInfo("torsion-restraints").options?.find((o) => o.id === "strength");
@@ -512,7 +488,6 @@ function strengthOf(e: Entry, name: string): { strength: number } | { why: strin
   const n = Number(got.value);
   return n > 0 ? { strength: n } : { why: `Its ${name}, ${got.value} kcal/mol/rad\u00b2, is no strength: it must be above 0` };
 }
-
 /**
  * *Torsion restraints*: a table of torsion restraints (lib/steps
  * `torsionRowsTyped`, `torsionRowsFromReference`), a row for each, each for
@@ -582,11 +557,9 @@ export function torsionsSet(entries: readonly SetEntry[], references: readonly S
   if (waits) said.push(`${waits} to answer`);
   return { ok: true, holds, kept: [], aside, said: said.join(" \u00b7 "), tables: { [ONE_EXIT]: restraintsTable(rows, nothing) }, ...(left ? { left } : {}) };
 }
-
 /** The properties *Compare torsions* writes on each entry: how many torsions are unlike its reference's, and which. */
 export const TORSIONS_UNLIKE_COUNT = "torsions unlike reference";
 export const TORSIONS_UNLIKE = "torsions unlike";
-
 /**
  * *Compare torsions* (lib/steps `torsionsUnlike`): each entry against its
  * reference - the one of *Reference*, or the one with the same value of a
@@ -625,22 +598,17 @@ export function comparedTorsionsSet(entries: readonly SetEntry[], references: re
   line.push(...waitSaid(matched));
   return { ok: true, holds, kept, aside, said: line.join(" \u00b7 "), ...(left ? { left } : {}) };
 }
-
 /** A step's entry as the atom mapper reads a structure: its atoms where its places are, its bonds. */
 export const moleculeOfEntry = (e: SetEntry): Molecule => ({
   atoms: e.atoms.map((a, i) => ({ ...a, x: e.xyz[3 * i], y: e.xyz[3 * i + 1], z: e.xyz[3 * i + 2] })),
   bonds: e.bonds.map((b) => ({ ...b })),
 });
-
 /** What the atom mapper made of an Atom map's entries (lib/chem/reactionMap `mapOnto`), worked out here or in a worker: of each reference, the sides matched with it. */
 export type EntriesMapped = ReturnType<typeof mapOnto>;
-
 /** An Atom map's mapping, one reference at a time: the reference's side (its entries, by place in *Reference*), and each side mapped onto it (each its entries, by place in *Molecules*). */
 export type AtomMapGroup = { reference: number[]; sides: number[][] };
-
 /** An entry's formal charge as it is in use - given, or as its atoms say it - a bare skeleton's none, counted 0 (an Atom map refuses it first). */
 const chargeIn = (e: SetEntry): number => entryOfSet(e, "").species?.charge ?? 0;
-
 /**
  * What an Atom map maps onto what (`AtomMapGroup`): each input's entries
  * each a side of its own, or all one side together - or, matched on a
@@ -759,7 +727,6 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
   }
   return { groups: [...groups].map(([k, ss]) => ({ reference: refSides[k], sides: ss })), aside, sides: sides.length - waits, waits, chosen, ...(left ? { left } : {}) };
 }
-
 /**
  * *Atom map* (lib/chem/reactionMap `mapOnto`, lib/steps/reaction): each
  * side - an entry of *Molecules*, or all of them together - mapped onto its
@@ -916,10 +883,8 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
   if (replaced) line.push(`the ${MAPPED_ENTRY} ${replaced === 1 ? "an entry" : `${replaced} entries`} carried replaced`);
   return { ok: true, holds, kept: apart.entries, aside, said: line.join(", "), tables: { changes }, ...(plan.left ? { left: plan.left } : {}) };
 }
-
 /** What a conformer's atoms are numbered as: an entry - a reference, or one mapped onto it - how another's are matched with its, and the bonds its map changed. */
 type NumberedAs = { reference: number; entry: SetEntry; order: ReturnType<typeof orderedLike>; changes: BondChangeRow[]; text?: string };
-
 /**
  * The entries of a conformer set, a compound's those whose atoms are in one
  * order and bonded alike (lib/chem/atomOrder `inOneOrder`) - the frames of
@@ -942,7 +907,6 @@ function bondedAlike(entries: readonly SetEntry[]): { entries: SetEntry[]; more:
   });
   return { entries: out, more };
 }
-
 /**
  * Several step's entries as one entry record, their atoms one after another
  * (lib/steps `combined`), or why not - with none of its parts' values: the
@@ -959,7 +923,6 @@ function combinedOf(parts: readonly SetEntry[]): Entry | { failed: string } {
   );
   return "failed" in out ? out : { ...out.entry, properties: {} };
 }
-
 /**
  * *Displace* (lib/steps `displacedEntry`): each entry's geometry moved
  * along its imaginary vibration - the most negative of several, said - or
@@ -994,7 +957,6 @@ export function displacedSet(entries: readonly SetEntry[], holds: Holds3D, o: { 
   if (aside.length) line.push(`${aside.length} not displaced`);
   return { ok: true, holds, kept, aside, said: [line.join(" \u00b7 "), ...notes].join(". ") };
 }
-
 /**
  * *Mode on atoms* (lib/steps `modeOnAtomsEntry`): on each entry, where its
  * lowest vibration ranks the reacting atoms - the window, each one's rank,
@@ -1048,10 +1010,8 @@ export function modeOnAtomsSet(
   if (replaced) line.push(`the mode's values ${replaced === 1 ? "an entry" : `${replaced} entries`} carried replaced`);
   return { ok: true, holds, kept: backEach(entries, made), aside: [], said: [line.join(" · "), ...notes].join(". ") };
 }
-
 /** How far apart the two sides' entries per compound may be, as a share of their sum, for both to pass (`fewerSideSet`): a quarter, as ConfoTS's own rule has it. */
 export const FEWER_SIDE_SHARE = 0.25;
-
 /**
  * *Pass the side with fewer* (docs/WORKFLOWS.md): of two sets, *First* and *Second*, which pass on - *First*'s out of its first exit,
  * *Second*'s out of its second, each as it came or not at all. `pass` "auto" compares their entries per compound (each a species'
