@@ -779,7 +779,7 @@ page, is no matter of parts: it is whose keys they are, asked of the host.
 What a part runs may have a door: one module of its own in `Workspace/parts/` that gives, as one object, the components the page mounts
 of it and the functions the store asks of it. Everything outside the part takes it from the registry (`parts/registry.ts`) and by no
 import: `part(name)`, the door or null and never a promise; `usePart(name)`, the same for what is drawn, drawn anew as the part comes,
-which ends no drag under way: a drag is heard on the window, and by nothing that is drawn;
+which ends no drag on the page: one is heard on the window or by the canvas, and neither is made anew;
 `need(name)`, which fetches it, once however many ask; `whenThere(name, act, lost)`, a gesture done at once where the part is there, else
 kept and done in its order as it comes. Those with a door:
 
