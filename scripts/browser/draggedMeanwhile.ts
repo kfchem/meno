@@ -4,8 +4,9 @@
  * an empty place, of a molecule in 3D and of a step's result ask ahead for four parts, held back till the result is being dragged by its tab.
  */
 import type { Page } from "../figure/still/browser";
-import { CTRL, handsOn, rest } from "./hands";
+import { CTRL, draggedOn, handsOn } from "./hands";
 import { heldBack } from "./rowsPressed";
+import { rest } from "./pace";
 import { until } from "./served";
 import { placeOn, type Framed } from "./stepsShown";
 
@@ -46,9 +47,9 @@ export async function draggedMeanwhile(page: Page, url: string, name: string, by
   const [from, scale] = [await tab(), (await place("dragged", chart.x0 + 1, chart.y1, 24, 9)).x - (await tab()).x];
   const by = (k: number) => ({ x: from.x + 6 * k, y: from.y + 3 * k });
   await mouse("mouseMoved", from);
-  await mouse("mousePressed", from, { button: "left", clickCount: 1 });
+  await draggedOn(page, from, [by(1)]);
   for (let k = 1; k <= 20; k++) {
-    await mouse("mouseMoved", by(k), { button: "left", buttons: 1 });
+    if (k > 1) await mouse("mouseMoved", by(k), { button: "left", buttons: 1 });
     // (one after the other, the pointer going on between them)
     if (k % 4 === 0 && k <= 4 * PARTS.length) {
       await page.send("Fetch.continueRequest", { requestId: asked[k / 4 - 1] });

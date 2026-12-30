@@ -58,7 +58,21 @@ Alone: `npm run browser-element -- left`. A part named alone can be gone through
 slow machine, and more than once: `-- left slow=8 rounds=5` has the page's own thread
 eight times slower and says of each round whether it held. What a line waits for is the
 thing itself, never a time guessed: a picture that stands still or goes on being drawn
-otherwise (`comesToRest`, `goesOn` in `ink.ts`), or a sign on the page (`until`).
+otherwise (`comesToRest`, `goesOn` in `ink.ts`), or a sign on the page (`until`, `once`).
+Each part has such a name (the table in `element.ts`), several can be named at once, and
+each is then gone through on a page of its own.
+
+Two more numbers find a line that holds only on a quick machine (`pace.ts`). `rests=0.2`
+takes each set pause at a fifth of its length: a line falls that looked after a pause
+guessed long enough. `gap=150` waits 150 ms before each command to the page: a line falls
+that needs one to come right after another. A line written anew is held with both, and with
+`slow=6`, before it is kept: `-- <part> rests=0.2`, then `gap=150`, then `slow=6`. So what
+comes of itself is waited for by its own sign; a pause (`rest`) is only what a hand leaves
+between two things; one in which nothing is to happen, or that is itself what is done - a
+key held, a pointer held still -, is `nothingFor`, which keeps its length; and a button that
+goes down and up, or down and on, is sent as one (`clicked`, `draggedOn` in `hands.ts`). The
+lines that measure a time are not affected by these two, the page taking it itself; on a
+page slowed (`slow=6`) what a part may hold it is as many times as long.
 `-- keys` and `-- pasted` are the elements' keys and clipboard alone; `-- parts` reads each part of the page in on a page that has nothing of Meno's yet, so that
 all it needs comes with it: what the longest hold of a page is reckoned from.
 Then (`filesHere.ts`; alone: `npm run browser-element -- files`) a workspace's file with one of

@@ -5,6 +5,8 @@
  */
 import type { Page } from "../figure/still/browser";
 import { heldBack } from "./rowsPressed";
+import { clicked, draggedOn } from "./hands";
+import { nothingFor } from "./pace";
 import { came, until } from "./served";
 
 const el = 'document.getElementById("flow")';
@@ -59,8 +61,7 @@ export async function workflowFetched(page: Page, url: string, name: string, err
   await page.evaluate(`${el}.ready`);
   const box = await page.evaluate<{ x: number; y: number; w: number; h: number }>(`((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height }))(${el}.getBoundingClientRect())`);
   await mouse("mouseMoved", box.x + 90, box.y + 70);
-  await mouse("mousePressed", box.x + 90, box.y + 70, true);
-  await mouse("mouseReleased", box.x + 90, box.y + 70, true);
+  await clicked(page, { x: box.x + 90, y: box.y + 70 });
   await until("the keys on the page", () => page.evaluate<boolean>(`!!${root}.activeElement?.className.includes("shown")`));
   await key("a", process.platform === "darwin" ? 4 : 2);
   const before = asked.length;
@@ -87,8 +88,7 @@ export async function workflowFetched(page: Page, url: string, name: string, err
   held(`the pointer on it asks for what draws a workflow, once (${asked.length})`, asked.length === 1);
   const pull = async () => {
     await mouse("mouseMoved", at.x, at.y);
-    await mouse("mousePressed", at.x, at.y, true);
-    for (const by of [20, 60, 120]) await mouse("mouseMoved", at.x + by, at.y + 90, true);
+    await draggedOn(page, at, [20, 60, 120].map((by) => ({ x: at.x + by, y: at.y + 90 })));
     await mouse("mouseReleased", at.x + 120, at.y + 90, true);
   };
   await pull();
@@ -104,9 +104,9 @@ export async function workflowFetched(page: Page, url: string, name: string, err
   await until("Quick Add shut", async () => !(await page.evaluate<boolean>(QUICK_ADD)));
   const made = await sets();
   // (what a press let go fits, it finds fitted)
-  await mouse("mousePressed", box.x + 60, box.y + 50, true);
-  await mouse("mouseReleased", box.x + 60, box.y + 50, true);
-  await page.evaluate("new Promise((r) => setTimeout(r, 300))");
+  await clicked(page, { x: box.x + 60, y: box.y + 50 });
+  // (no second set comes of it)
+  await nothingFor(300);
   const after = await sets();
   held(`the port pressed twice while the part was awaited made one set (${made.length}), its frame fitted already (${after.join(" ")})`, made.length === 1 && String(after) === String(made));
   await page.evaluate(`${el}.undo()`);
@@ -121,7 +121,7 @@ export async function workflowFetched(page: Page, url: string, name: string, err
   held("and is not shown till it is there", !(await came(() => page.evaluate<boolean>(`!!${SHOWN}`), 1_500)));
   await page.send("Fetch.continueRequest", { requestId: asked[had] });
   await until("the file shown", () => page.evaluate<boolean>(`!!${SHOWN}`));
-  await page.evaluate("new Promise((r) => setTimeout(r, 500))");
+  await nothingFor(500);
   const seen = (await page.evaluate<[boolean, boolean][]>("window.seen")).filter(([is]) => is);
   held(`it is shown with its set from the first frame (${seen.filter(([, set]) => !set).length} of ${seen.length} frames without)`, seen.length > 0 && seen.every(([, set]) => set));
   await end();

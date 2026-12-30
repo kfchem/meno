@@ -5,8 +5,9 @@
  * file that holds slides is shown only once the part is there, with them from the first frame seen.
  */
 import type { Page } from "../figure/still/browser";
-import { CTRL, handsOn, rest, SHIFT, type At } from "./hands";
+import { CTRL, handsOn, SHIFT, type At } from "./hands";
 import { heldBack } from "./rowsPressed";
+import { nothingFor } from "./pace";
 import { came, until } from "./served";
 
 const root = 'document.getElementById("slides").shadowRoot';
@@ -28,7 +29,7 @@ export const slidesPages = (name: string): Record<string, string> =>
 
 export async function slidesFetched(page: Page, url: string, name: string, errors: string[], held: (what: string, is: boolean) => void): Promise<void> {
   const { asked, end } = await heldBack(page, "presenting");
-  const { mouse, press, key, enter, pressOn, has, corner } = handsOn(page);
+  const { mouse, press, key, enter, placed, pressOn, has, corner } = handsOn(page);
   const go = async (folder: string, from = url) => {
     await page.send("Page.navigate", { url: `${from}${folder}/` });
     await until(`the page "${folder}"`, () => page.evaluate<boolean>(`location.pathname === "/${folder}/" && document.readyState === "complete" && !!customElements.get("${name}")`));
@@ -42,8 +43,7 @@ export async function slidesFetched(page: Page, url: string, name: string, error
     const at = await corner("slides");
     await press({ x: at.x + 250, y: at.y + 120 }, "left", 2);
     await pressOn("slides", "Scheme", icon("Scheme"));
-    await rest(500);
-    const slide = await page.evaluate<At>(`((root) => (({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(${icon("Slide")}.getBoundingClientRect()))(${root})`);
+    const slide = await placed("slides", "Slide", icon("Slide"));
     await mouse("mouseMoved", slide);
     return slide;
   };
@@ -59,13 +59,14 @@ export async function slidesFetched(page: Page, url: string, name: string, error
   await page.send("Fetch.fulfillRequest", { requestId: asked[0], responseCode: 404 });
   held("the part refused is said by the page's mark, once", await came(async () => (await lost()) === 1, 10_000));
   await key("Enter", CTRL | SHIFT);
-  await rest(300);
+  await nothingFor(300);
   held("and no slide is there to give a talk from", asked.length === 1 && !(await page.evaluate<boolean>(LAYER)));
   await press(await onSlide());
   held("the next asks for it anew, and waits", (await came(async () => asked.length === 2, 10_000)) && !(await came(() => page.evaluate<boolean>(LAYER), 500)));
   await page.send("Fetch.continueRequest", { requestId: asked[1] });
   held("what draws slides is there as the part comes", await came(() => page.evaluate<boolean>(LAYER), 20_000));
-  await rest(500);
+  // (a second one, were the press made again, comes meanwhile)
+  await nothingFor(500);
   await key("Enter", CTRL | SHIFT);
   held("with the one slide put down, not made again: a talk given from it is of one", await came(() => has("slides", '!!root.querySelector("[data-presenting]") && [...root.querySelectorAll("[aria-live=polite]")].some((e) => e.textContent === "1 / 1")'), 10_000));
   await key("Escape");
@@ -79,7 +80,7 @@ export async function slidesFetched(page: Page, url: string, name: string, error
   held("and is not shown till it is there", !(await came(() => page.evaluate<boolean>(`!!${SHOWN}`), 1_500)));
   await page.send("Fetch.continueRequest", { requestId: asked[had] });
   await until("the file shown", () => page.evaluate<boolean>(`!!${SHOWN}`));
-  await rest(500);
+  await nothingFor(500);
   const seen = (await page.evaluate<[boolean, boolean][]>("window.seen")).filter(([is]) => is);
   held(`it is shown with what draws its slides from the first frame (${seen.filter(([, them]) => !them).length} of ${seen.length} frames without)`, seen.length > 0 && seen.every(([, them]) => them));
   await end();

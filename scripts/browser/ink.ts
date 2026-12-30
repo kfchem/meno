@@ -1,5 +1,6 @@
 /** What is seen on a page in a browser, read off its picture. */
 import type { Page } from "../figure/still/browser";
+import { nothingFor } from "./pace";
 import { came } from "./served";
 
 /** How far apart the red, green and blue of a pixel are that is of a colour: what is grey and lit from the side is a little blue (up to 10 of 255, seen on a slow machine), a mark or a light round a thing far more. */
@@ -40,7 +41,7 @@ const framesDrawn = (page: Page) => page.evaluate("new Promise((go) => requestAn
 export async function comesToRest(page: Page, picture: () => Promise<string>): Promise<boolean> {
   let last = await picture();
   return came(async () => {
-    await new Promise((go) => setTimeout(go, 500));
+    await nothingFor(500);
     await framesDrawn(page);
     const before = last;
     last = await picture();
@@ -54,7 +55,7 @@ export async function goesOn(picture: () => Promise<string>): Promise<boolean> {
     return came(async () => (await picture()) !== first, 10_000);
   };
   if (!(await changes())) return false;
-  await new Promise((go) => setTimeout(go, 1000));
+  await nothingFor(1000);
   return changes();
 }
 /** How much of the ink of `a` is otherwise in `b`, the one's laid on the other's by their corners: near 0 where a thing was moved and is seen as it was, whatever it is a picture of. */

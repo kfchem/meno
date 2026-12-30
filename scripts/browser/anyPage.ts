@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "vite";
 import type { Page } from "../figure/still/browser";
-import { handsOn, rest } from "./hands";
+import { handsOn } from "./hands";
+import { nothingFor, rest } from "./pace";
 import { came, until } from "./served";
 
 const HEAD = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Any page</title><link rel="icon" href="data:,">';
@@ -295,7 +296,7 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
     await ev(`${el("back")}.clear()`);
     await rest(200);
     await ev(`(() => { window.back = ${el("back")}; window.back.remove(); })()`);
-    await rest(1500);
+    await nothingFor(1500);
     await ev('document.getElementById("more").append(window.back)');
     await rest(200);
     await press({ x: at.x + 10, y: at.y + 10 });
@@ -312,7 +313,7 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
     const settled = async () => {
       let now = await seen();
       for (let i = 0; i < 8; i++) {
-        await rest(1500);
+        await nothingFor(1500);
         const next = await seen();
         if (next === now) break;
         now = next;
@@ -327,7 +328,7 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
     await ev("document.activeElement.blur()");
     const before = await settled();
     await ev(`(() => { window.space = ${el("space")}; window.space.remove(); })()`);
-    await rest(1500);
+    await nothingFor(1500);
     await ev('document.getElementById("more").append(window.space)');
     await shown("space");
     held("a molecule in 3D put back is seen as it was left", before !== come && (await settled()) === before);
@@ -347,7 +348,7 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
     }
     at = await box("looked");
     await mouse("mouseMoved", { x: at.x + 100, y: at.y + 90 });
-    await rest(1500);
+    await nothingFor(1500);
     held("a structure only looked at stays its picture, and nothing is said", !(await mark("looked")) && !(await told("looked")) && (await has("looked", '!!root.querySelector(".frame > svg")')) && (await has("edited", '!!root.querySelector(".frame > svg")')));
     await ev("window.none = false");
     at = await box("edited");
