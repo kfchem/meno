@@ -25,7 +25,8 @@
  * a kind its plugin tells, asked (`probe`), is asked about last.
  */
 import { create } from "zustand";
-import { holdsMark, type KindDecl, type Manifest, type Mark, type QuotedEnergyDecl, type XyzEnergyDecl, type XyzStepsDecl } from "../plugins/manifest";
+import { holdsMark } from "../plugins/declared";
+import type { KindDecl, Manifest, Mark, QuotedEnergyDecl, XyzEnergyDecl, XyzStepsDecl } from "../plugins/manifest";
 import type { CatalogueEntry } from "../plugins/catalogue";
 import type { QuotedTables } from "./coordinates";
 import { lettersOf } from "./text";

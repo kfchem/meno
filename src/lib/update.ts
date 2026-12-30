@@ -18,7 +18,7 @@ import { create } from "zustand";
 import { allowAnswered, askToConnect, useNetwork, type ConsentRequest, type NetTask } from "./net/network";
 import { useAppSettings } from "./settings/appSettings";
 import { afterFirstAction } from "./firstAction";
-import { useFirstSetUp } from "./plugins/firstSetUp";
+import { useFirstSetUp } from "./plugins/setUpCard";
 import { useChem } from "./roles/worker";
 import { settingUp, useReaders } from "./calc/workers";
 

@@ -2,19 +2,18 @@
  * The plugins Meno knows of: those in place in Meno's local data folder -
  * each `plugins/<id>/<version>/`, the version in use named by
  * `plugins/<id>/current` (src-tauri/src/installed.rs) - each read as data
- * (./manifest). Only Meno's backend puts them there, from the plugins
+ * (./manifest) by ./inPlace. Only Meno's backend puts them there, from the plugins
  * online (lib/plugins/online; catalogue.rs). Meno carries none, and names
  * none of them.
  *
  * The page is given them as it starts, before anything reads them
- * (`refreshPlugins`, main.tsx), and again after one is put in place or
+ * (./inPlace `refreshPlugins`, main.tsx), and again after one is put in place or
  * taken away. `MANIFESTS` is read as it is now wherever it is read (a live
  * binding); what is worked out from it is worked out again
  * (`onPluginsChanged`: lib/calc/catalog).
  */
 import { create } from "zustand";
-import { acceptManifest, newerOf, type Manifest } from "./manifest";
-import { ofPlugins } from "./ofPlugins";
+import type { Manifest } from "./manifest";
 
 /** Where the plugins' folders are, in Meno's local data folder: a plugin's file is `plugins/<id>/<version>/<file>`. */
 export const PLUGINS_ROOT = "plugins";
@@ -61,36 +60,12 @@ export function onPluginsChanged(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
-/**
- * The plugins in place taken as those Meno knows of: each whose manifest Meno
- * takes, of the id and version its folder says - one that is not, left out.
- */
-export function setInstalled(list: readonly InstalledPlugin[]): void {
-  const taken: Manifest[] = [];
-  const next = new Map<string, { version: string; dir: string; grammars: Record<string, string> }>();
-  const newerNext = new Map<string, { name: string; version: string; why: string }>();
-  for (const p of list) {
-    let raw: unknown;
-    try {
-      raw = JSON.parse(p.manifest);
-    } catch {
-      continue;
-    }
-    // (a newer Meno's: not taken, and said to be so - never added half-read)
-    const why = newerOf(raw);
-    if (why) {
-      const name = (raw as { name?: unknown }).name;
-      newerNext.set(p.id, { name: typeof name === "string" && name.trim() ? name.trim().slice(0, 60) : p.id, version: p.version, why });
-      continue;
-    }
-    const m = acceptManifest(raw);
-    if (!m || m.id !== p.id || m.version !== p.version || next.has(m.id)) continue;
-    taken.push(m);
-    next.set(m.id, { version: m.version, dir: p.dir, grammars: p.grammars });
-  }
-  MANIFESTS = taken.sort((a, b) => a.id.localeCompare(b.id));
-  places = next;
-  newer = newerNext;
+
+/** The plugins Meno knows of from now on, read (./inPlace `setInstalled`): their manifests, where each is, and those of a newer Meno's. */
+export function knownNow(manifests: readonly Manifest[], at: typeof places, newerOnes: typeof newer): void {
+  MANIFESTS = manifests;
+  places = at;
+  newer = newerOnes;
   for (const listener of listeners) listener();
   // (after what is worked out from them is worked out again: lib/calc/catalog)
   usePluginsHere.setState((s) => ({ taken: s.taken + 1 }));
@@ -102,10 +77,6 @@ export function placeOf(id: string): { version: string; dir: string } | undefine
   return place && { version: place.version, dir: place.dir };
 }
 
-/** The plugins in place taken anew from Meno's backend (installed.rs `plugins_installed`). */
-export async function refreshPlugins(): Promise<void> {
-  setInstalled(await ofPlugins((p) => p.inPlace()));
-}
 
 /** A grammar in the folder of a plugin Meno knows of (lib/plugins/manifest `GrammarDecl`): its text, or none where the folder holds no such file. */
 export function grammarText(plugin: string, file: string): string | undefined {

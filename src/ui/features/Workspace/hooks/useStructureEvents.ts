@@ -505,7 +505,7 @@ export function useStructureEvents(
     if (again) sayNoneTold(texts.map((t) => t.file.name), again, async (name) => {
       const file = texts.find((t) => t.file.name === name)?.file;
       return kindOfFile(name, headOf(name), file && (await startOfFile(file, MARK_REACH)).bytes);
-    }, headOf);
+    }, headOf, store);
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */

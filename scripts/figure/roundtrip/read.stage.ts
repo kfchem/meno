@@ -38,7 +38,7 @@ import { resolve } from "node:path";
 import { it } from "vitest";
 import { figuresOf, pageObjectsOf, type Box } from "../../../src/lib/pdf/figures";
 import type { FigureDrawn } from "../../../src/lib/figure/drawn";
-import { structureFileText } from "../../../src/ui/features/Workspace/fileActions";
+import { structureFileText } from "../../../src/ui/features/Workspace/exportMade";
 import { unsureOf } from "../../../src/ui/features/Workspace/chem/drawing";
 import { figureFrom, figureLabels, lettersAsShapes, pictureResult } from "../../../src/ui/features/Workspace/utils/figures";
 import type { GlyphShape } from "../../../src/lib/figure/glyphs";

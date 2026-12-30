@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { checkedStructures, readStructures } from "../../../lib/io/structures";
 import { xyzComment, xyzFrameName } from "../../../lib/chem/xyzWriter";
-import { structureFileText, xyzFileText } from "./fileActions";
+import { xyzFileText } from "./fileActions";
+import { structureFileText } from "./exportMade";
 import { readCarried3D } from "./utils/copyPaste";
 import { sharesOf, sharesWithheld } from "./utils/molecule3d";
 import { chipDetails, chipEnergies, setChipRuns } from "./utils/chipSaid";

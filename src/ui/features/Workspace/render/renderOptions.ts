@@ -9,7 +9,8 @@
  * under it and are the chemist's to change for the one render.
  */
 import type { Option, OptionSection, OptionValues } from "../../../../lib/options";
-import { MENO_MOTIONS, PLAIN_STUDIO, type FixedChoice, type LookDecl, type MotionDecl, type PresetStudio, type Shortest } from "../../../../lib/plugins/manifest";
+import { MENO_MOTIONS, PLAIN_STUDIO } from "../../../../lib/plugins/declared";
+import type { FixedChoice, LookDecl, MotionDecl, PresetStudio, Shortest } from "../../../../lib/plugins/manifest";
 import { entrySteps, SEVERAL, shortestSteps, stepMotions, stepsAmiss, type EntryStep, type FilmStep } from "./filmSteps";
 import { studioOption } from "./presets";
 import type { Finish, Motion, MoleculeMaterial, Outlines, RenderAsk, Shading, Shape, Sticks, SurfaceMaterial } from "./renderScene";

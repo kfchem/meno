@@ -34,6 +34,7 @@ import { acceptOptions, type Option } from "../options";
 import { TONE_NAMES, type Tone } from "../text/tones";
 import { isRole, isRoleOrWas, ROLES, type RoleId } from "./roles";
 import { acceptsOf, type AcceptsDecl } from "./accepts";
+import { CONTRACTS, folded, ID, isId, MENO_MOTIONS, PLAIN_STUDIO, WORKER } from "./declared";
 import { HELD_KINDS, HOLDS_RESTRAINTS, isStepKind, LONE_ATOM_PASSES, MENO_ONLY, VALUE_KINDS, type HeldKind, type StepKind, type ValueKind } from "./steps";
 
 /** Text a file's start holds, which tells a kind: anywhere, or at a line's start; runs of spaces counted as one. */
@@ -411,20 +412,10 @@ export type VersionRule = { args: string[]; after: string; least: string };
 /** What makes a plugin's environment: uv, from PyPI (its requirements.lock), or pixi, where it needs conda-forge (its pixi.toml and pixi.lock). */
 export type Maker = "uv" | "pixi";
 
-/** The lock in a plugin's folder that its environment is made from. */
-export const lockOf = (maker: Maker) => (maker === "pixi" ? "pixi.lock" : "requirements.lock");
-/** A plugin's worker, in its folder. */
-export const WORKER = "worker.py";
 
 /** A program or library a plugin wraps, and the version its lock or pin fixes (a test checks it against them). */
 export type UsesDecl = { name: string; version: string };
 
-/**
- * The plugin contracts this Meno speaks: a manifest says which it is written to (`contract`, unsaid: 1, the contract
- * as docs/PLUGINS.md has it; 2, the same with kinds of file whose reader gives a drawing, `gives`, and may be bytes, `bytes`); one of a contract Meno
- * does not speak is refused, as a catalogue's entry of one is not offered.
- */
-export const CONTRACTS: readonly number[] = [1, 2];
 
 /** A plugin's manifest, as Meno reads it. */
 export type Manifest = {
@@ -480,15 +471,12 @@ export type Manifest = {
   long?: string[];
 };
 
-const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** A file name's end, as a kind says its files go by: lower case, with its dot. */
 export const EXTENSION = /^\.[a-z0-9]{1,12}$/;
 /** A mark shorter than this would claim too much. */
 const MARK_LEAST = 6;
 const MARK_MOST = 200;
 
-/** Whether a string is an id: of a plugin, a kind, a text - lower case, digits and hyphens. Meno's backend takes the same (src-tauri/src/lib.rs, jobs.rs). */
-export const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
 
 const text = (v: unknown, most: number): string | null => (typeof v === "string" && v.trim() && v.length <= most ? v.trim() : null);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -572,18 +560,6 @@ function acceptXyzSteps(v: unknown): XyzStepsDecl[] {
   return out;
 }
 
-/**
- * Whether an XYZ file of more than one frame is the one a plugin's
- * `xyzSteps` names: by its name - `*` any run of characters, the rest as it
- * is, any case - or by its frames' comment lines, each one as the pattern
- * says.
- */
-export function xyzStepsFile(name: string, comments: readonly string[], decl: XyzStepsDecl): boolean {
-  if (decl.file && new RegExp(`^${decl.file.split("*").map((p) => p.replace(/\./g, "\\.")).join(".*")}$`, "i").test(name)) return true;
-  if (!decl.comment || comments.length < 2) return false;
-  const pattern = new RegExp(decl.comment);
-  return comments.every((c) => pattern.test(c));
-}
 /** The ways a plugin says its program writes an XYZ frame's energy: an id, and a pattern that compiles and has one capture group - what is not that is left out. */
 function acceptXyzEnergies(v: unknown): XyzEnergyDecl[] {
   const out: XyzEnergyDecl[] = [];
@@ -707,8 +683,6 @@ function acceptLooks(v: unknown): LookDecl[] {
   return out;
 }
 
-/** The ids Meno's own film motions have (render/renderScene), and several of a plugin's in one film (render/filmSteps): a plugin's motion takes none of them. */
-export const MENO_MOTIONS = ["turn", "frames", "vibration", "several"] as const;
 
 /** A motion's shortest lengths, each a number of seconds from 0 to 600; what is not that is left out, and none of them, none. */
 function shortestOf(v: unknown): Shortest | undefined {
@@ -936,8 +910,6 @@ function presetFileOk(f: unknown): f is string {
 
 /** The most files a preset plugin may hand over, all told. */
 const PRESET_FILES_MOST = 64;
-/** What a studio may not be called: the card's plain scene, "As asked". */
-export const PLAIN_STUDIO = "asked";
 
 /**
  * What a plugin brings another through that one's interface (`PresetsDecl`), checked: through an interface one of its
@@ -1147,7 +1119,7 @@ function read<T>(raw: unknown, one: (v: unknown) => T | null, key: (t: T) => str
  * does not speak, its environment of a kind it does not make, or filling a
  * role or adding a kind of step it does not know - and what, in words; none,
  * where it is not. Such a plugin is not taken (`acceptManifest`): it is said
- * to be for a newer Meno, never added half-read (./known `setInstalled`).
+ * to be for a newer Meno, never added half-read (./inPlace `setInstalled`).
  */
 export function newerOf(raw: unknown): string | null {
   const m = raw as Record<string, unknown> | null;
@@ -1316,24 +1288,3 @@ function longsOf(v: unknown): string[] | null {
   return [...new Set(v as string[])];
 }
 
-/** Text with each run of spaces and tabs one space: how marks, and what a file's start holds, are compared. */
-export function folded(text: string): string {
-  return text.replace(/[ \t]+/g, " ");
-}
-
-/** Where a file's start - folded, its line ends "\n" - first holds a mark; -1 where it does not. */
-export function markAt(head: string, mark: Mark): number {
-  const said = folded(mark.text.trim());
-  const where = mark.anyCase ? head.toLowerCase() : head;
-  const what = mark.anyCase ? said.toLowerCase() : said;
-  if (mark.at !== "line-start") return where.indexOf(what);
-  let at = 0;
-  for (const line of where.split("\n")) {
-    if (line.trimStart().startsWith(what)) return at;
-    at += line.length + 1;
-  }
-  return -1;
-}
-
-/** Whether a file's start - folded, its line ends "\n" - holds a mark. */
-export const holdsMark = (head: string, mark: Mark): boolean => markAt(head, mark) >= 0;

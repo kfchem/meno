@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { checkedStructures, readStructures } from "../../../lib/io/structures";
 import { addMolecule3d, emptyWorkspaceDocument } from "./document";
-import { structureFileText } from "./fileActions";
+import { structureFileText } from "./exportMade";
 import type { Drawn, Molecule3D } from "./store/types";
 import { itemsNotTakenSaid } from "./utils/io";
 import { entryOfSet, nameOf, setEntries } from "./workflow/entries";

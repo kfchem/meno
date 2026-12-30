@@ -22,7 +22,7 @@ import type { LeavingAsked } from "./ui/views/leaving";
 import { askToOpenFiles } from "./ui/layouts/commands";
 import { setFileTaker } from "./ui/views/files";
 import { registerKinds } from "./lib/io/kinds";
-import { setInstalled } from "./lib/plugins/known";
+import { setInstalled } from "./lib/plugins/inPlace";
 
 await (await import("./test/appsFiles")).appsFiles();
 (await import("./test/appsPlugins")).appsPlugins();

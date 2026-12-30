@@ -5,7 +5,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { pointOfStyle } from "../restyle";
 import type { ColumnFrame } from "../store/types";
-import { pictureDrawn } from "../fileActions";
+import { pictureDrawn } from "../exportMade";
 import { readPaper } from "../utils/copyPaste";
 import { selectedBox } from "../utils/extent";
 import { readWorkspace, workspaceText } from "../utils/workspace";

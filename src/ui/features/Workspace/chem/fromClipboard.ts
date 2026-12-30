@@ -3,7 +3,7 @@ import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
 import { isCommonCompound } from "../../../../lib/chem/reagents";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { readClipboard, readDrop, type ClipItem, type Flavor } from "../../../../lib/clipboard";
-import { structureInPicture } from "../picture";
+import { structureInPicture } from "../structureInPicture";
 import type { Drawn } from "../store/types";
 import { readRecord, readMarkedSmiles } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";

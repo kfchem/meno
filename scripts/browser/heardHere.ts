@@ -117,6 +117,14 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
   const first = endOf(given);
   // (selected by a press on it, it has its ends to be drawn by)
   await press({ x: middle().x + given.x * PX, y: first.y });
+  const atEnd = { x: first.x - 14, y: first.y - 14, width: 28, height: 28 };
+  let [seen, still] = [-1, 0];
+  await until("the arrow selected, and its end at rest", async () => {
+    const { coloured, sum } = await inkIn(page, atEnd);
+    still = coloured > 0 && sum === seen ? still + 1 : 0;
+    seen = sum;
+    return still >= 3;
+  });
   await rest(900);
   await drag(first, { x: first.x + 50, y: first.y });
   await rest(700);
