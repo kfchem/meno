@@ -823,7 +823,10 @@ describe("a tab opened from an Office document", () => {
     undo.push(
       setSaver("Office", async () => {
         await Promise.resolve();
-        if (takes.now) (sent.push(1), w.docOf("Office").markSaved());
+        if (takes.now) {
+          sent.push(1);
+          w.docOf("Office").markSaved();
+        }
         return takes.now;
       }),
     );
