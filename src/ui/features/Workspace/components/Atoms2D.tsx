@@ -556,7 +556,7 @@ export function Atoms2D() {
       ref={inst}
       key={remountKey}
       args={[undefined as any, undefined as any, countCap]}
-      userData={{ pageLevelOf: (hit?: number) => levelOf(hit) }}
+      userData={{ anew: "atoms", pageLevelOf: (hit?: number) => levelOf(hit) }}
       {...atomEvents((hit) => hit)}
     >
       <circleGeometry args={[1, 48]} />
@@ -577,7 +577,7 @@ export function Atoms2D() {
       ref={labels}
       key={`labels-${labelled.length}`}
       args={[undefined as any, undefined as any, Math.max(labelled.length, 1)]}
-      userData={{ pageLevelOf: (hit?: number) => levelOf(hit == null ? undefined : labelled[hit]?.idx) }}
+      userData={{ anew: "atoms", pageLevelOf: (hit?: number) => levelOf(hit == null ? undefined : labelled[hit]?.idx) }}
       {...atomEvents((hit) => (hit == null ? undefined : labelled[hit]?.idx))}
     >
       <planeGeometry args={[1, 1]} />

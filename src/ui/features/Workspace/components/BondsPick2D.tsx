@@ -289,7 +289,7 @@ export default function BondsPick2D() {
       args={[undefined as any, undefined as any, countCap]}
       frustumCulled={false}
       // (the level of the page a bond's structure is on: what is over it there takes the pointer - pageGl/PageLevels)
-      userData={{ pageLevelOf: (i?: number) => (i == null ? 0 : (atomLevels(model).get(model.bonds[i]?.a) ?? 0)) }}
+      userData={{ anew: "bonds", pageLevelOf: (i?: number) => (i == null ? 0 : (atomLevels(model).get(model.bonds[i]?.a) ?? 0)) }}
       onDoubleClick={(e) => {
         const idx = (e as any).instanceId as number | undefined;
         if (idx == null || idx < 0) return; // skip if not this mesh

@@ -45,7 +45,9 @@ and in particular:
     offset, so that such a move finds the same place as the system's
     own at any screen scale: Chromium gives a move Meno makes its offset
     divided by the screen's pixel ratio, and at 150 % a wheel's zoom lit
-    another bond (2026-11-02; `utils/pageEvents`).
+    another bond (2026-11-02; `utils/pageEvents`). What the pointer has
+    left goes dark by such a move too, and by a move of the hand, where an
+    atom or a bond came or went elsewhere meanwhile, by Undo say.
 - **Drawing is dragging bonds out of atoms**, and the editor is made for
   that way of drawing rather than for keys to learn: no keyboard shortcut
   builds a structure (agreed 2026-09-27); the bond keys only set a bond's
