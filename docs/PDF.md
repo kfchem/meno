@@ -1936,7 +1936,12 @@ it where it lies out of view.
     cut short; an end line shorter than the line inside it by more than a
     line's width, where the lines grow toward that end, is taken as cut, and
     the line inside it tells that end's width, so the narrow end is still read;
-  - a curve that goes to and fro along a line is a wavy bond;
+  - a curve that goes to and fro along a line is a wavy bond, drawn as one
+    path or piece by piece: twelve lines or more one after another, each
+    from where the last ended, none longer than it is wide, are one curve
+    (`lib/figure/waves`), and are taken so before any of them is left out
+    as lying on another line. A bow turns once and an S twice: neither is
+    one, unless a single step of it crosses from side to side;
   - a bond broken where another passes in front of it - a line, or a wedge
     (a perspective drawing's near edge is often one) - a bridge's, a
     cage's back edge, a double bond's two lines - is joined again, however

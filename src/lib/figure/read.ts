@@ -619,7 +619,15 @@ function wavy(c: Curve, bond: number): Drawn | null {
   if (most > 0.3 * bond || most < 0.02 * bond) return null;
   let turns = 0;
   for (let i = 1; i < offs.length; i++) if (Math.sign(offs[i]) !== Math.sign(offs[i - 1]) && Math.abs(offs[i]) > most * 0.2) turns++;
-  return turns >= 2 ? { a, b, order: 1, stereo: "wavy" } : null;
+  // (drawn in many small steps, no step goes from one side to well over on the other: how often it turns back is counted, each time by
+  //  a third as far as it goes at all - a bow turns once, an S twice)
+  const least = (Math.max(...offs) - Math.min(...offs)) / 3;
+  let [swings, way, top] = [0, 0, offs[0]];
+  for (const o of offs) {
+    if (way * (o - top) > 0 || (!way && Math.abs(o - top) >= least)) [way, top] = [way || Math.sign(o - top), o];
+    else if (way * (top - o) >= least) [swings, way, top] = [swings + 1, -way, o];
+  }
+  return turns >= 2 || swings >= 3 ? { a, b, order: 1, stereo: "wavy" } : null;
 }
 
 /** How thin a round-capped mark is at the most, in bonds, to be a hash's: its line or its dot. */
