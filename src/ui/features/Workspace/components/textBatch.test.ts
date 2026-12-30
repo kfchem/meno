@@ -215,7 +215,7 @@ describe("texts drawn as a batch", () => {
       if (!t._needsSync) return t;
       t._needsSync = false;
       const [glyphAtlasIndices, glyphBounds, blockBounds] = [new Float32Array(1), new Float32Array(4), [0, 0, 1, 1]];
-      t._textRenderInfo = { glyphAtlasIndices, glyphBounds, blockBounds, sdfTexture: sheet, sdfGlyphSize: 64 };
+      t._textRenderInfo = Object.assign({ glyphAtlasIndices, glyphBounds, blockBounds, sdfTexture: sheet }, { sdfGlyphSize: 64 });
       t.geometry.updateGlyphs(glyphBounds, glyphAtlasIndices, blockBounds);
       t.dispatchEvent({ type: "synccomplete" } as never);
       return t;

@@ -167,15 +167,17 @@ async function page() {
   return { doc, st, after, n };
 }
 
+const last = <T,>(of: readonly T[]): T => of[of.length - 1];
+
 describe("a label that changes", () => {
   it("is of letters set before in the very next frame, the bonds with it: no frame without them, none with the old", async () => {
     const { doc, st, after, n } = await page();
     await after(() => st().stepCharge(n, 1), 20);
     for (const edit of [() => doc.undo(), () => doc.redo(), () => doc.undo()]) {
       const frames = await after(edit, 4, 9);
-      expect(frames.map((f) => f.letters)).toEqual(frames.map(() => frames.at(-1)!.laid));
+      expect(frames.map((f) => f.letters)).toEqual(frames.map(() => last(frames).laid));
       expect(new Set(frames.map((f) => f.bonds)).size).toBe(1);
-      expect(frames.at(-1)!.letters).toContain("N");
+      expect(last(frames).letters).toContain("N");
     }
   }, measured(400));
 
@@ -186,9 +188,9 @@ describe("a label that changes", () => {
     expect(st().model.atoms.find((a) => a.id === n)!.el).toBe("Se");
     // (asked for as it is drawn, set after the second frame)
     expect(frames.slice(0, 2)).toEqual([before, before]);
-    for (const f of frames.slice(2)) expect([f.letters, f.laid]).toEqual([frames.at(-1)!.laid, frames.at(-1)!.laid]);
-    expect(frames.at(-1)!.letters).toBe([..."HSe"].filter((c) => frames.at(-1)!.laid.includes(c)).sort().join(""));
-    expect(frames.at(-1)!.bonds).not.toBe(before.bonds);
+    for (const f of frames.slice(2)) expect([f.letters, f.laid]).toEqual([last(frames).laid, last(frames).laid]);
+    expect(last(frames).letters).toBe([..."HSe"].filter((c) => last(frames).laid.includes(c)).sort().join(""));
+    expect(last(frames).bonds).not.toBe(before.bonds);
   }, measured(400));
 
   it("whose letters do not come is drawn all the same soon after, what was there standing where it stood till they do", async () => {
@@ -196,9 +198,9 @@ describe("a label that changes", () => {
     const [before] = await after(() => {}, 1);
     const most = Math.ceil(LETTERS_MOST_MS / (1000 / 60)) + 1;
     const frames = await after(() => st().writeLabel([n], "Se"), most + 6, most + 3);
-    expect(frames.at(most)!.bonds).not.toBe(before.bonds);
+    expect(frames[most].bonds).not.toBe(before.bonds);
     for (const f of frames.slice(0, most + 3)) expect([f.letters, f.at]).toEqual([before.letters, before.at]);
-    expect(frames.at(-1)!.letters).toBe(frames.at(-1)!.laid);
+    expect(last(frames).letters).toBe(last(frames).laid);
   }, measured(400));
 
   it("waits for nothing while the pointer has hold of anything, nor where an atom went with it", async () => {
@@ -207,7 +209,7 @@ describe("a label that changes", () => {
       const [before] = await after(() => {}, 1);
       const [first] = await after(() => {
         if (how === "held") st().beginPanHold(1);
-        else st().deleteAtom(st().model.atoms.at(-1)!.id);
+        else st().deleteAtom(last(st().model.atoms).id);
         st().writeLabel([n], "Se");
       }, 1, 9);
       expect(first.bonds).not.toBe(before.bonds);
@@ -226,6 +228,6 @@ describe("a label that changes", () => {
     face.url = "typeface-b.woff";
     seen.push(...(await after(() => st().toggleRadical(n), 8, 2)));
     for (const f of seen) expect([f.letters.includes("N"), f.least]).toEqual([true, 1]);
-    expect(seen.at(-1)!.letters).toBe("HN");
+    expect(last(seen).letters).toBe("HN");
   }, measured(400));
 });
