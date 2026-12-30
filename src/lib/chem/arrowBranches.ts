@@ -417,7 +417,7 @@ type By = { x: number; y: number; halfW: number; halfH: number };
  * with one head. Words by a stretch square to the shaft draw out nothing.
  * The arrow itself, where they all have room.
  */
-export function drawnOutFor<A extends LaidArrow>(a: A, words: readonly By[], past: number, counts: (w: By, line: SchemeArrow) => boolean): A {
+export function drawnOutFor<A extends LaidArrow, W extends By>(a: A, words: readonly W[], past: (w: W) => number, counts: (w: By, line: SchemeArrow) => boolean): A {
   const lines = arrowLines(a);
   const o = lines.line[0];
   const u = unit(o, lines.line[1]);
@@ -447,7 +447,7 @@ export function drawnOutFor<A extends LaidArrow>(a: A, words: readonly By[], pas
     if (!counts(w, line) && !(head === 0 && whole && counts(w, whole))) continue;
     const v = { x: Math.cos(line.angle), y: Math.sin(line.angle) };
     if (Math.abs(dot(v, u)) < 0.5) continue;
-    const half = Math.abs(u.x) * w.halfW + Math.abs(u.y) * w.halfH + past;
+    const half = Math.abs(u.x) * w.halfW + Math.abs(u.y) * w.halfH + past(w);
     const side = Math.sign(cross(v, less(w, line)));
     const clear = turnsTo(head, side);
     if (head == null && clear) onTo = Math.max(onTo, along(w) + half);

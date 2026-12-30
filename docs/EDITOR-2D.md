@@ -6734,7 +6734,10 @@ All hover-based, as above.
     above).
   - An arrow is drawn as long as its words (the maintainer, 2026-12-26):
     the longest line over it or under it and three quarters of an em more at
-    either end (`lib/chem/captions` `ARROW_PAST_WORDS`), about its middle,
+    either end (`lib/chem/captions` `ARROW_PAST_WORDS`) - an em here, and
+    below, is the size the words are set at, their own or the labels', so
+    that the arrow of words made smaller or larger, as a change of the
+    drawing style makes them, is as long for them as before -, about its middle,
     and nothing beside it moves. It goes as far as its ends keep a bond's
     length from what stands beside it - the least gap *Line up* leaves
     (`lib/chem/schemeRoom` `LEAST_GAP`) - and no nearer to anything it was
@@ -6775,6 +6778,12 @@ All hover-based, as above.
       they would lie on something under it, or right against its own branch,
       and over it would not. The words beyond them on their side stand as
       much further out as they reach.
+    - *Going into other lines*, or back into one, as something comes to
+      stand beside them or goes: each word goes over from where it is
+      drawn, eased, and none through the arrow's line, as it was drawn or
+      as it is now. One that comes to stand on its other side fades where
+      it was as it comes where it is to be, all there in every frame
+      (`components/wordsOnWay` `wayFrom`), as while they are written.
     - *Steps.* Words that name them - "1) ...; 2) ...", "a) b)", "i) ii)",
       "(1) (2)", "a. b." - go on before a step first: "1) KMnO4, NaOH, H2O,
       reflux;" and under it "2) aq. HCl". Only a step wider than the room by
