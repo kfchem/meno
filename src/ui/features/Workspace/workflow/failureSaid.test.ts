@@ -4,7 +4,7 @@
  * already, their why kept in the record.
  */
 import { describe, expect, it } from "vitest";
-import { FAILURE_WORDS, failureSaid, failuresLine, failuresSaid, WHY_SHUT } from "./failures";
+import { FAILURE_WORDS, failureSaid, failuresLine, failuresSaid, WHY_SHUT, type FailureKind } from "./failures";
 import { unfinishedWhy } from "../pageGl/liveChip";
 import { entryState, MARKS_UNREAD } from "./entries";
 import { chipMarks as setMarks, type ChipFacts } from "../utils/chipSaid";
@@ -33,6 +33,21 @@ describe("a failure said", () => {
     expect(failuresSaid([error("A made-up reason.")], 1)).toBe("1 of 1 failed (1: the program stopped with an error: A made-up reason.)");
     expect(failuresSaid([error("A."), error("A.")], 3)).toBe("2 of 3 failed (2: the program stopped with an error: A.)");
     expect(failuresSaid([error("A."), error("B."), { kind: "not-converged", why: "" }], 5)).toBe("3 of 5 failed (2: the program stopped with an error; 1: not converged)");
+  });
+
+  it("counted on the step's line: a refusal, a job not started and any other failure with its reason too, where every one that failed gave the same", () => {
+    const of = (kind: FailureKind, why: string) => ({ kind, why });
+    const no = of("refused", "Bond orders unknown");
+    expect(failuresSaid([no, no], 3)).toBe("2 of 3 failed (2: refused: Bond orders unknown)");
+    expect(failuresSaid([of("not-started", "madeup could not be started")], 3)).toBe("1 of 3 failed (1: not started: madeup could not be started)");
+    expect(failuresSaid([of("failed", "It read back\nno energy")], 3)).toBe("1 of 3 failed (1: failed: It read back no energy)");
+    // (their reasons differ, or another failed of something else: the kinds alone)
+    expect(failuresSaid([no, of("refused", "No hydrogens")], 3)).toBe("2 of 3 failed (2: refused)");
+    expect(failuresSaid([no, no, of("not-converged", "")], 4)).toBe("3 of 4 failed (2: refused; 1: not converged)");
+    // (a kind that says what happened already: not said twice in other words)
+    expect(failuresSaid([of("stopped", "It stopped without finishing")], 3)).toBe("1 of 3 failed (1: stopped before it finished)");
+    // (every job failed: the reason once, in the count)
+    expect(failuresLine([no, no], 2, true)).toEqual(["2 of 2 failed (2: refused: Bond orders unknown)"]);
   });
 
   it("is said so on a set's chip and a molecule's frames chip, cut; whole in the tip over its bar", () => {

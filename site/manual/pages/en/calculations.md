@@ -42,7 +42,7 @@ Right-click a step: the first row of its menu is icons, among them a play button
 
 - *Waiting*, with its place in the queue, as *Waiting · 2nd*.
 - *Running*, with the time since it started, or how many of its jobs have ended and how many wait their turn, as *Running · 3 of 12 · 5 waiting*; and *no output for*, with the minutes, where a job has been quiet past *Say a job is quiet after*.
-- *Done*, *Failed* with why, or *Stopped*.
+- *Done*, with how many of its molecules failed, if any did, and why, if the reason was the same for all of them; *Failed* with why; or *Stopped*.
 
 *Show log*, on the step's right-click menu, opens its log in the column of texts on the right, following it while the job runs. For a step of several jobs, a list at the top of the column shows another, as *Job 2 of 12 · failed*. *Show files* shows the job's folder in Finder or File Explorer.
 

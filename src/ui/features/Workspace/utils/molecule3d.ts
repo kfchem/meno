@@ -1770,22 +1770,33 @@ export const DRAWING_CHANGED = "Its drawing has changed";
 /** What a molecule made by editing a result says of it - an edited result is no longer that result: what it was edited from, said in grey. */
 export const editedFrom = (from: string) => `Edited from ${from}`;
 
+/** How the *Rounds* row of a search for conformers that never came to its end stops (utils/workspace `cutShort`). */
+export const CUT_SHORT = ": cut short while it searched";
+
+/** What a molecule whose search for conformers was cut short says of it - it may have more than those it shows: how far it came, as its *Rounds* row has it. None where its search ended, or goes on. */
+export function searchCutShort(made: Molecule3D["made"]): string | null {
+  const rounds = made?.how.find((r) => r.label === "Rounds")?.text;
+  return rounds?.endsWith(CUT_SHORT) ? `Its search for conformers was cut short: ${rounds.slice(0, -CUT_SHORT.length)}` : null;
+}
+
 /**
  * What a molecule in 3D's one mark says (NotesMark3D, `noticeOf`): what is
  * wrong - its drawing changed since it was made from it (`drawingChanged`),
  * and its notes about its data (`notesOf`) - and what only says how it is:
  * its entries' note where it is no problem (`plainNoteOf`; in a set, where
  * molecules stand close under its name, left to its frames chip, which says
- * its frames), and what it was edited from. Under *Bond orders unknown*,
+ * its frames), its search for conformers cut short (`searchCutShort`; in a
+ * set, left to its chip's rows), and what it was edited from. Under *Bond orders unknown*,
  * what is said of those read with a charge its file does not give
  * (`offered`, chem/ordersOffered).
  */
 export function moleculeSays(m: Molecule3D, solid: Solid, look: Look, at: { drawingChanged?: boolean; inSet?: boolean; offered?: readonly string[] } = {}): { warnings: string[]; info: string[] } {
   const notes = notesOf(m, solid, look);
   const plain = plainNoteOf(m);
+  const cut = at.inSet ? null : searchCutShort(m.made);
   return {
     warnings: [...(at.drawingChanged ? [DRAWING_CHANGED] : []), ...notes.flatMap((t) => (t === plain ? [] : t === ORDERS_MARK && at.offered ? [t, ...at.offered] : [t]))],
-    info: [...(plain && !at.inSet && notes.includes(plain) ? [plain] : []), ...(m.edited ? [editedFrom(m.edited.from)] : [])],
+    info: [...(plain && !at.inSet && notes.includes(plain) ? [plain] : []), ...(cut ? [cut] : []), ...(m.edited ? [editedFrom(m.edited.from)] : [])],
   };
 }
 

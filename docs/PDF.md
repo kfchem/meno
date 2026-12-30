@@ -787,7 +787,7 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 
 - **A sheet on the page** with its first lines, in Meno's monospaced
   type, and its name under it. A text opened, dropped or made new
-  (*New text*) lies on the page as well as being in the column. Seen
+  (*New text file*) lies on the page as well as being in the column. Seen
   nearer, more of it shows, and it is read where it lies.
   - A plain text's sheet is as wide as its longest line among its first
     40, up to 80 letters, and as tall as those lines; a longer line is
@@ -876,7 +876,7 @@ not as its marks (the maintainer asked that Markdown files open formatted,
 to be read). The text keeps that as its own, saved with it, copied and
 pasted with it: its name does not decide, so a Markdown text named "Aim" is
 read formatted, and one named "x.md" that came from plain text is not. A
-new text (*New text*) is plain text. Exported, a Markdown text whose name
+new text (*New text file*) is plain text. Exported, a Markdown text whose name
 has no `.md` is suggested a name ending `.md`, so that it opens formatted
 again.
 

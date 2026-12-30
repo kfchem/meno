@@ -2911,7 +2911,7 @@ interface does under the press, its wider shadow drawn in to half.
     for one; *Make one structure*, for several.
   - The page right-clicked beside a selection of one kind: that
     selection's menu, *Paste* first - *Slide around this* for one thing,
-    *these* for several. The page's own rows (*Select all*, *New text*,
+    *these* for several. The page's own rows (*Select all*, *New text file*,
     fitting, the texts, styles) come after a click on the page, which
     lets the selection go, and by their keys.
   - A picture or a film, a PDF, a slide, a text's sheet and writing by

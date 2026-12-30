@@ -1071,7 +1071,7 @@ scripts/figure/draw, scripts/figure/still, scripts/document
   on the right-click menus, with their keys: what is under the pointer, or
   the selection, has its own (docs/EDITOR-2D.md, *What a right-click
   gives*); on empty space, what the workspace does as a
-  whole - New text, Fit to content (Ctrl/Cmd+1), R/S and E/Z,
+  whole - New text file, Fit to content (Ctrl/Cmd+1), R/S and E/Z,
   the texts, Drawing style, Run all. Undo is a button in the title bar,
   before Save (`ui/layouts/UndoButton`): a click is Edit > Undo's
   (`editFromMenu`), held for the long press (`longPressMs`) or
