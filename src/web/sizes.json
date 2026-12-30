@@ -8,15 +8,15 @@
     "conversations": 85000,
     "exporting": 6080,
     "looks": 16100,
-    "pictureReading": 93000,
+    "pictureReading": 97000,
     "plugins": 9750,
     "presenting": 43700,
     "renders": 21700,
     "workflow": 36000,
-    "editorWorkers": 1056000,
+    "editorWorkers": 1061000,
     "copying": 599500,
     "picture": 294500,
-    "reader": 16500,
+    "reader": 16600,
     "layout": 43900,
     "layoutShared": 47150,
     "writer": 25940,
@@ -36,7 +36,7 @@
     "a drawing cleaned up": 2492000,
     "a drawing copied or exported": 2484000,
     "a molecule looked at": 2415000,
-    "a structure read out of a picture": 2671000
+    "a structure read out of a picture": 2681000
   },
   "files": {
     "editing": 131,
