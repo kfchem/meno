@@ -297,9 +297,12 @@ async function lookedOver(page: Page, asked: string[]): Promise<void> {
     await rest(80);
   };
   await page.send("Browser.setPermission", { permission: { name: "clipboard-read" }, setting: "granted" });
+  const copies = () => asked.some((a) => /\/editing\/exporting-/.test(a));
+  const before = copies();
   await key("c", 67, 2);
   const words = await page.evaluate<string>(`(async () => { for (let i = 0; i < 100; i++) { const text = await navigator.clipboard.readText().catch(() => ""); if (text) return text; await new Promise((go) => setTimeout(go, 50)); } return ""; })()`);
   held(`with nothing selected the Copy key copies the whole (${words})`, words === (await page.evaluate<string>(`document.getElementById("one").get("smiles")`)));
+  held("what makes a copy's picture is asked for by that copy, and by nothing looked at before it", !before && copies());
   await page.send("Browser.resetPermissions");
   await key("a", 65, 2);
   const chosen = await inkIn(page, within(one));
