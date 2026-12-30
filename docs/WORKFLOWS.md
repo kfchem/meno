@@ -332,8 +332,8 @@ pointer does; put back by an undo, they glide back.
   dragged larger is kept** (the maintainer, 2026-11-27; until then, from
   2026-11-11, the frame was its members' room and never sized by hand).
   The room is each member's box as it is drawn - a structure's labels,
-  its record's number below it (Enumerate's #n) and a molecule's frames
-  chip below it included, a molecule in 3D of a step's result set turned
+  its record's number below it (Enumerate's #n), a molecule's frames chip
+  below it and a stack's included, a molecule in 3D of a step's result set turned
   as the set was laid out for it (*Results*) - and half a bond about
   them, with room for the name above and never narrower than a name needs
   (`workflow/fitFrames`). A frame's sides and corners are dragged to size
