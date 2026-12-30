@@ -59,7 +59,7 @@ import { sharesThreeAtoms } from "../chem/perception/rings";
 import { markedInCages } from "../chem/perception/projection/cageMarks";
 import { crossedBehind, crossingsDrawn } from "../chem/perception/projection/crossed";
 import { formFaults, formsView, LABEL_MARGIN, LABELS_NEAR, planarRingIn, seenFormsView, widerReading, type FormFault, type FormsInfo } from "./cageForms";
-import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
+import { cageLeavesOpen, distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
 import { groupDepths as drawnGroupDepths, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -1025,7 +1025,11 @@ function ringFaults(input: LayoutInput, mol: Molecule, out: Layout2D): number[] 
  * miss (`readerCounts`), each count apart - never a drawing that gains a fault for the bridge's sake.
  */
 function layoutInOrder(input: LayoutInput): Layout2D {
-  if (input.ringsFlat) return ringsLaidFlat(input);
+  return input.ringsFlat ? ringsLaidFlat(input) : openCagesFlat(input, laidBridged(input));
+}
+
+/** `input` laid out in its own order, its one-atom bridges inside their rings where that is no worse (`layoutInOrder`). */
+function laidBridged(input: LayoutInput): Layout2D {
   if (!inside.on) return laidInOrder(input);
   const was = { ...inside };
   inside.engaged = false;
@@ -1173,11 +1177,48 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
  */
 function ringsLaidFlat(input: LayoutInput): Layout2D {
   const { ringsFlat: _asked, ...usual } = input;
-  const drawn = layoutInOrder(usual);
-  const { mol, way, inside: within, onChairs } = laidAs.get(drawn)!;
+  const drawn = laidBridged(usual);
+  return systemsLaidFlat(input, drawn, inSpaceIn(drawn));
+}
+
+/**
+ * `drawn` with each lone cage in it, or one with an epoxide on it, that leaves a stereocentre open laid flat, its open centres plain and its given ones marked: in space it
+ * would show one configuration of them (openSolid.ts `cageLeavesOpen`). And with each such cage drawn flat already for its open centres
+ * (`solidStatesOpen`) that has something lying on something else there - scopolamine's N-methyl on the carbon across its ring - laid flat
+ * another way, where one has less. `drawn` itself where there is none, or no flat drawing that reads.
+ */
+function openCagesFlat(input: LayoutInput, drawn: Layout2D): Layout2D {
+  const mol = laidAs.get(drawn)?.mol;
+  if (!mol) return drawn;
+  const seen = (own: Molecule, sys: RingSystem) => (drawnAsCage(own, sys) || loneCageWithThrees(own, sys)) && sys.atoms.some((a) => drawn.solid[a]) && cageLeavesOpen(own, sys);
+  const covered = (own: Molecule, sys: RingSystem, out: Layout2D) => flatRead(input, own, sys, out)[2];
+  let out = drawn;
+  if (mol.systems.some((sys) => seen(mol, sys))) {
+    const flat = systemsLaidFlat({ ...input, ringsFlat: true }, drawn, seen);
+    if (!flat.notFlat) out = flat;
+  }
+  if (out === drawn) {
+    const on = mol.systems.filter((sys) => loneCageWithThrees(mol, sys) && !sys.atoms.some((a) => drawn.solid[a]) && solidStatesOpen(mol, sys) && covered(mol, sys, drawn));
+    if (on.length) {
+      const flat = systemsLaidFlat({ ...input, ringsFlat: true }, drawn, (_, sys) => on.some((s) => s.atoms[0] === sys.atoms[0]));
+      if (!flat.notFlat && on.every((sys) => covered(mol, sys, flat) < covered(mol, sys, drawn))) out = flat;
+    }
+  }
+  return out;
+}
+
+/** Whether a ring system was drawn in space in `drawn`: as a solid, or by its forms. */
+const inSpaceIn = (drawn: Layout2D) => {
   const formed = new Set((drawnByForms.get(drawn) ?? []).flatMap((r) => r.atoms));
-  const inSpace = mol.systems.flatMap((sys, i) => (sys.rings.length > 1 && sys.atoms.some((a) => drawn.solid[a] || formed.has(a)) ? [i] : []));
-  if (!inSpace.length) return drawn;
+  return (_: Molecule, sys: RingSystem) => sys.atoms.some((a) => drawn.solid[a] || formed.has(a));
+};
+
+/** `drawn`, the drawing of `input` without its `ringsFlat`, with each ring system that `which` takes laid flat, those seen in space or others (`ringsLaidFlat`). */
+function systemsLaidFlat(input: LayoutInput, drawn: Layout2D, which: (mol: Molecule, sys: RingSystem) => boolean): Layout2D {
+  const { ringsFlat: _asked, ...usual } = input;
+  const { mol, way, inside: within, onChairs } = laidAs.get(drawn)!;
+  const asked = mol.systems.flatMap((sys, i) => (sys.rings.length > 1 && which(mol, sys) ? [i] : []));
+  if (!asked.length) return drawn;
   const unshown = unread(usual, drawn);
   const was = inside.on;
   inside.on = within;
@@ -1186,7 +1227,7 @@ function ringsLaidFlat(input: LayoutInput): Layout2D {
     const opened = new Map(way.opened);
     let best: LaidOut | null = null;
     let notFlat: NotFlat | undefined;
-    for (const i of inSpace) {
+    for (const i of asked) {
       let least: number[] | null = null;
       let taken: SystemLayout | null = null;
       for (const laid of flatOffers(flat, i)) {
