@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { acrossThree, acrossTwo, smoothedBounds } from "./bounds";
-import { placesFrom } from "./embed";
+import { largest, placesFrom } from "./embed";
 import { errorOf, farthestOut, termsOf, type Volume } from "./errorFunction";
 import { minimise } from "./minimise";
 import { plainReference, structureOf } from "./plainGeometry.fixtures";
@@ -131,6 +131,17 @@ describe("places from distances", () => {
     const n = x.length / 3;
     const back = placesFrom(squared(x, n), n, 3, streamOf(1, 0, 0));
     for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) expect(apart(back, i, j)).toBeCloseTo(apart(x, i, j), 7);
+  });
+
+  it("come from the largest eigenvalues, equal ones each with a vector of its own", () => {
+    const across = [5, -9, 3, 5, 1];
+    const m = new Float64Array(25).map((_, k) => (k % 6 ? 0 : across[k / 6]));
+    const { values } = largest(m, 5, 3, streamOf(2, 0, 0));
+    [5, 5, 3].forEach((v, k) => expect(values[k]).toBeCloseTo(v, 10));
+    // (of a matrix of nothing but 0 every vector is one: three square to each other all the same)
+    const { values: none, vectors } = largest(new Float64Array(25), 5, 3, streamOf(2, 0, 0));
+    expect(none).toEqual([0, 0, 0]);
+    vectors.forEach((v, p) => vectors.forEach((w, q) => expect(v.reduce((sum, c, k) => sum + c * w[k], 0)).toBeCloseTo(p === q ? 1 : 0, 10)));
   });
 
   it("have a fourth coordinate of their own where the distances give none", () => {

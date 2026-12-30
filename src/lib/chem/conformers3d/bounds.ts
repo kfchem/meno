@@ -25,8 +25,8 @@ export type Reference = {
   slack: number;
 };
 
-/** The nearest two atoms come, as a share of their van der Waals radii together: four bonds apart, or farther. Meno's own, for a start only. */
-const SHARE = { four: 0.7, farther: 0.8, hydrogenBond: 0.65 } as const;
+/** The nearest two atoms come, as a share of their van der Waals radii together: two bonds apart round an atom whose angles are not known, four, or farther. Meno's own, for a start only. */
+const SHARE = { two: 0.55, four: 0.7, farther: 0.8, hydrogenBond: 0.65 } as const;
 /** An H on one of these comes nearer to another of them: a hydrogen bond. */
 const POLAR: ReadonlySet<string> = new Set(["N", "O", "F"]);
 /** How far a flat bond's groups may turn out of the plane, and an allene's from square, in radians: 20 degrees. */
@@ -73,7 +73,7 @@ export function boundsOf(structure: Structure3d, { around, turns }: Shape, ref: 
   around.forEach((of, c) => of.forEach((x, k) => of.slice(k + 1).forEach((y) => {
     const [angle, r, s] = [ref.angle(x, c, y), ref.length(x, c), ref.length(c, y)];
     const d = angle == null ? 0 : acrossTwo(r, s, angle);
-    into(two, x, y, angle == null ? [SHARE.four * met(x, y) * 0.8, r + s] : [d - 2 * slack, Math.min(d + 2 * slack, r + s + 2 * slack)]);
+    into(two, x, y, angle == null ? [SHARE.two * met(x, y), r + s] : [d - 2 * slack, Math.min(d + 2 * slack, r + s + 2 * slack)]);
   })));
   // (two ways round a ring of four: what either gives)
   found(two, (rs) => [least(rs), most(rs)]);

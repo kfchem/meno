@@ -72,7 +72,6 @@ export function minimise(f: Objective, x: Float64Array, limits: Limits): Ended {
     if (!(at <= value + ENOUGH * t * slope)) {
       if (!kept.length) return { value, steps: step, why: "stuck" };
       kept.length = 0;
-      f(x, g);
       continue;
     }
     // (the oldest step's arrays are used again for this one)

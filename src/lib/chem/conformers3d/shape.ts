@@ -43,6 +43,9 @@ export function sameSide({ side }: Turn, x: number, y: number): boolean | null {
   return side && (side.cis === (x === side.of[0])) === (y === side.of[1]);
 }
 
+/** A double bond's two refs, the one on `i` first, whichever way its bond is listed. */
+export const byEnd = (around: Shape["around"], i: number, j: number, [p, q]: readonly [number, number]): readonly [number, number] => (p !== j && around[i].includes(p) ? [p, q] : [q, p]);
+
 /** The least ring an acyl group's N is held flat in: in one of four, a penicillin's, it is a pyramid. */
 const ACYL_RING = 5;
 
@@ -92,8 +95,7 @@ export function shapeOf({ atoms, bonds, cumulated = [] }: Structure3d): Shape {
       add([i, j], true, { of: [beside(i, j), beside(j, i)], cis: true });
       continue;
     }
-    const [p, q] = b.stereo?.refs ?? [];
-    add([i, j], true, b.stereo ? { of: p !== j && around[i].includes(p!) ? [p!, q!] : [q!, p!], cis: b.stereo.cis } : null);
+    add([i, j], true, b.stereo ? { of: byEnd(around, i, j, b.stereo.refs), cis: b.stereo.cis } : null);
   }
   return { around, flat, turns };
 }

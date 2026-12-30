@@ -16,11 +16,13 @@ import { clearTurnAt, plainSenseAt, type Place } from "../perception/stereo/from
 import { parity } from "../perception/stereo/geometry";
 import type { Reference } from "./bounds";
 import type { Volume } from "./errorFunction";
-import { sameSide, type Shape, type Structure3d } from "./shape";
+import { byEnd, type Shape, type Structure3d } from "./shape";
 import * as ownMath from "../../ownMath";
 
 /** The share of its reference volume a centre's must be, and the least sine of an axis's turn: well clear of where the readers see neither sense. */
 const [CENTRE_LEAST, AXIS_LEAST] = [0.6, 0.75];
+/** The least volume held, in cubic angstroms, where the caller's lengths and angles give a unit none: a centre's three bonds in one plane, an axis's end straight. */
+const LEAST_HELD = 0.5;
 /** The cosine of an angle not known: a tetrahedron's. */
 const TETRAHEDRAL = -1 / 3;
 
@@ -50,9 +52,10 @@ export function volumesOf(structure: Structure3d, shape: Shape, ref: Reference):
     const [p, q, r] = [cosine(x, c, y), cosine(y, c, z), cosine(x, c, z)];
     return ref.length(c, x) * ref.length(c, y) * ref.length(c, z) * Math.sqrt(Math.max(0, 1 + 2 * p * q * r - p * p - q * q - r * r));
   };
-  const held = (from: number, three: readonly [number, number, number], sense: 1 | -1, least: number): Volume => ({
-    from, three, per: ownMath.pow(least, 2 / 3), ...(sense > 0 ? { least, most: Infinity } : { least: -Infinity, most: -least }),
-  });
+  const held = (from: number, three: readonly [number, number, number], sense: 1 | -1, share: number): Volume => {
+    const least = Math.max(LEAST_HELD, share);
+    return { from, three, per: ownMath.pow(least, 2 / 3), ...(sense > 0 ? { least, most: Infinity } : { least: -Infinity, most: -least }) };
+  };
   const out: Volume[] = [];
   for (const { at, of: [p, q, r, s], sense } of centresOf(structure)) {
     const whole = spanned(at, p, q, r) + (s == null ? 0 : spanned(at, p, q, s) + spanned(at, p, r, s) + spanned(at, q, r, s));
@@ -95,14 +98,10 @@ function degrees(o: Place, p: Place, q: Place): number {
  * centre, double bond, axis and run is as asked. A pyramid with a lone pair is read up to the angles the page reads one by
  * (../lonePairsIn3d `MOST_ANGLE_SUM`).
  */
-export function readerOf(structure: Structure3d, { turns }: Shape): (xyz: Float64Array) => Misread | null {
+export function readerOf(structure: Structure3d, { around }: Shape): (xyz: Float64Array) => Misread | null {
   const { atoms, axes = [], cumulated = [] } = structure;
   const centres = centresOf(structure).map((c) => ({ ...c, over: c.of.flatMap((x, k) => (atoms[x].el === "H" || metal.has(atoms[x].el) ? [k] : [])) }));
-  // (a double bond asked: a bond of the structure with a side given it)
-  const doubles = structure.bonds.flatMap(({ a, b, stereo }) => {
-    const t = stereo && turns.find(({ along: [i, j, more] }) => more == null && ((i === a && j === b) || (i === b && j === a)));
-    return t ? [{ a, b, of: t.along[0] === a ? [t.groups[0][0], t.groups[1][0]] : [t.groups[1][0], t.groups[0][0]], cis: askedSide(t.along[0], t, stereo) }] : [];
-  });
+  const doubles = structure.bonds.flatMap(({ a, b, stereo }) => (stereo ? [{ a, b, of: byEnd(around, a, b, stereo.refs), cis: stereo.cis }] : []));
   return (xyz) => {
     const place = (i: number): Place => [xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]];
     for (const { at, of, sense, over } of centres) {
@@ -115,11 +114,4 @@ export function readerOf(structure: Structure3d, { turns }: Shape): (xyz: Float6
     for (const { atoms: [a, b], refs: [p, q], cis } of cumulated) if (clearTurnAt(place(a), place(b), place(p), place(q)).cis !== cis) return "cumulated run";
     return null;
   };
-}
-
-/** Whether the first groups of a turn's two ends are asked on one side: by the bond's own configuration, never by what the ring made of it. */
-function askedSide(first: number, turn: Shape["turns"][number], { refs, cis }: { refs: readonly [number, number]; cis: boolean }): boolean {
-  const [i, j] = turn.groups;
-  const of: readonly [number, number] = i.includes(refs[0]) && first !== refs[1] ? refs : [refs[1], refs[0]];
-  return sameSide({ ...turn, side: { of, cis } }, i[0], j[0])!;
 }

@@ -166,6 +166,7 @@ describe("the shapes they come in", () => {
     const apart = s.atoms.flatMap((_, i) => (i === chloride ? [] : [Math.hypot(...place(x, i).map((v, d) => v - place(x, chloride)[d]))]));
     expect(Math.min(...apart)).toBeGreaterThan(1.8);
     expect(Math.min(...apart)).toBeLessThan(12);
+    expect(tryAt(ready(structureOf("[Cl-]")), 1, 0, 0).places).toHaveLength(3);
   });
 });
 
