@@ -6,7 +6,7 @@
  * copies and saves them, and leaves out what is not there in a talk (presenting/talkAway).
  */
 import Slides2D from "../components/Slides2D";
-import { columnFile, columnMeasured, columnSaid, cutSaid } from "../presenting/columnPicture";
+import { columnFile, columnMeasured, columnSaid, cutBox, cutSaid } from "../presenting/columnPicture";
 import { besideItsCopy, besideSlide, endsWith, morphOffered, paired, pairingOf, turnedRound, unpaired } from "../presenting/pairs";
 import { partDrawn, partPdf } from "../presenting/partPdf";
 import Presenter from "../presenting/Presenter";
@@ -50,6 +50,7 @@ export const presenting = {
   printFrame,
   writeSlides,
   slideExport,
+  cutBox,
   cutSaid,
   columnMeasured,
   columnSaid,
