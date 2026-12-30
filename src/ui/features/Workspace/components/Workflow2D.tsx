@@ -37,7 +37,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { lookEvery } from "../workflow/lookEvery";
 import { REPEAT_OUT, repeatBox } from "../workflow/repeat";
 import { unseenSets } from "../workflow/onPage";
-import { checkName, exitChip, exitNames, exitWords, nameBacks } from "../workflow/exitNames";
+import { checkName, exitChip, exitNames, exitWords, markTop, nameBacks } from "../workflow/exitNames";
 import { inputBacks, intoNamed } from "../workflow/inputNames";
 import type { Drawn } from "../pageGl/PagePlaced";
 import PagePlaced, { usePlaced } from "../pageGl/PagePlaced";
@@ -1185,7 +1185,7 @@ export default function Workflow2D() {
       //  crossing, the card never paler than it is)
       {
         const line = wireRefused?.step === s.id ? refusedState(wireRefused.said) : cardState(state, s.ran?.said, run?.view, Date.now(), missing, from, s.ran?.anew);
-        if (line.why) whyList.push({ key: s.id, why: line.why, x: s.x + CARD_W, y: s.y });
+        if (line.why) whyList.push({ key: s.id, why: line.why, x: s.x + CARD_W, y: markTop(s, (step, exit) => { const b = exitSets.get(`${step}:${exit}`); return b ? setName(b, steps) : null; }) });
         const inputs = inputsFor(s.kind, byOf(s));
         // (under its opened HTML: its inputs' names are the HTML's, and its state's icon still - nothing drawn twice, nothing turning unseen)
         const under = openStep === s.id || shutting === s.id;

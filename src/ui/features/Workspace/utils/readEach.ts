@@ -118,7 +118,7 @@ export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, 
   if (!whole) return putAndShown(store, put);
   put();
   store.getState().requestFit();
-  store.getState().keepFit();
+  store.getState().viewWithStep();
 }
 
 /**

@@ -54,7 +54,7 @@ export function recordText(given: Drawn): string {
     ...(part.structureMaps?.length ? { structureMaps: part.structureMaps.map(({ map }) => ({ map })) } : {}),
     // (PDFs as they lie, by their SHA-256 - not where they were read; texts' sheets with their words, each as large as it is laid)
     ...(part.pdfs?.length ? { pdfs: part.pdfs.map(({ id: _, reading: _r, ...p }) => p) } : {}),
-    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t) })) } : {}),
+    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), ...(t.crlf ? { crlf: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t) })) } : {}),
   });
 }
 

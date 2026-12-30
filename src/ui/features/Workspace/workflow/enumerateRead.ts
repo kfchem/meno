@@ -1,6 +1,6 @@
 /** *Enumerate*'s lists read as they are typed, line by line: what its option says beside each. What is made of them is `enumerate`'s. */
 import type { LineRead } from "../../../../lib/options";
-import { resolve } from "../chem/resolve";
+import { formulaCharged, resolve } from "../chem/resolve";
 import type { OptionRead, OptionProblem } from "./enumerate";
 
 /**
@@ -69,7 +69,7 @@ export function listsReadAs(text: string): LineRead[] {
       if (had.includes(sameAs(read))) return { said: `${sameAs(read)} is in R${at}'s list already`, problem: true };
       had.push(sameAs(read));
       // (the group's formula; and its label, where it reads as other than typed: otbs as OTBS)
-      said.push(read.as === "label" && read.label !== typed ? `${read.label} \u00b7 ${read.formula}` : read.formula);
+      said.push(read.as === "label" && read.label !== typed ? `${read.label} \u00b7 ${formulaCharged(read)}` : formulaCharged(read));
     }
     return { said: said.join(", ") };
   });

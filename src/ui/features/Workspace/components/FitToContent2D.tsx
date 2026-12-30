@@ -15,6 +15,7 @@ import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { boxFitted, eyeOf, middleAfterPan } from "../utils/page";
 import { besideColumn, letViewGoalGo, setViewGoal, setViewOpened, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
 import { canvasSeen } from "../utils/seenFrom";
+import { useViewBack } from "./viewBack";
 import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
 import { largerThanView, viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
@@ -85,6 +86,8 @@ export default function FitToContent2D({
   const fitted = useRef(false);
   // (whether it has held anything yet: what it is first given is opened)
   const held = useRef(false);
+  // (told of each move of the view to show what was put down: undone, the view goes back with it)
+  const went = useViewBack(store, camera, invalidate);
   useEffect(() => {
     const cam = camera as THREE.OrthographicCamera;
     if (autoFitSuspended) return; // skip while suspended
@@ -268,7 +271,8 @@ export default function FitToContent2D({
         maxX = Math.max(maxX, chips.x + chips.wide / 2);
         minY = Math.min(minY, b.minY - chips.high);
       }
-      return boxFitted({ x0: minX, y0: minY, x1: maxX, y1: maxY }, space, maxFitZoom(style));
+      const box = { x0: minX, y0: minY, x1: maxX, y1: maxY };
+      return { ...boxFitted(box, space, maxFitZoom(style)), box };
     };
     let seen = fitFrom();
     if (!isFinite(seen.cx)) return;
@@ -287,16 +291,24 @@ export default function FitToContent2D({
     const cx = seen.cx + cover / 2 / z;
     const cy = seen.cy + space.lift / z;
     if (fitted.current) {
+      went("fit", viewGoalOf(cam) ?? now, { zoom: z, x: cx, y: cy });
       setViewGoal(cam, { zoom: z, x: cx, y: cy });
     } else {
+      // (a structure's file put on an empty page, its atoms in the middle of the view: that middle kept where all of it is seen there, else moved as
+      //  little as shows it with its margin. The fit's own, which counts the handle and buttons round it too, would have it stand off the middle)
+      const was = { x: cam.position.x, y: cam.position.y, zoom: z };
+      const least = !firstView && store.getState().fitKept !== trigger;
+      const toShow = (margin: number) => viewToShow(was, { w: size.width, h, cover }, { ...seen.box, y1: seen.box.y1 + (2 * space.lift) / z }, margin);
+      const to = least ? (toShow(0) && toShow(pad)) ?? was : { x: cx, y: cy };
       cam.zoom = z;
       cam.updateProjectionMatrix();
-      cam.position.set(cx, cy, cam.position.z);
+      cam.position.set(to.x, to.y, cam.position.z);
+      went("fit", now, { zoom: z, x: to.x, y: to.y });
       // (made with this to show: with the column over it from the first, whole beside that too - ./coverLayer)
       if (firstView) setViewOpened(cam);
       // (PanZoom2D hears of a fit from the store, before this canvas is told of it: it has the view's middle as it was, and would set it back
-      //  there at its next frame, the zoom kept - what reaches further to one side than the other then cut off. A drawing's file: taken up from here)
-      if (store.getState().fitKept === trigger) setViewRelaid(cam);
+      //  there at its next frame: taken up from here)
+      setViewRelaid(cam);
       fitted.current = true;
     }
     invalidate();
@@ -373,6 +385,7 @@ export default function FitToContent2D({
     const rest = viewAfterMenus(menuRoom.current, { at, goal: viewGoalOf(cam), stopped: viewStopOf(cam) }, goingBack.current);
     const to = from(rest) ?? (from(at) ? rest : null);
     if (!to) return;
+    went("show", rest === at ? (viewGoalOf(cam) ?? at) : rest, to);
     // (with the column, where it is still on its way: one move)
     setViewGoal(cam, Math.abs(cover - st.cover) > 0.5 ? besideColumn(to) : { zoom: to.zoom, x: to.x, y: to.y });
     invalidate();

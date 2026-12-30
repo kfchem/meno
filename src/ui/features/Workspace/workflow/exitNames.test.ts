@@ -4,12 +4,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COLORS } from "../../../theme/colors";
 import { DURATION } from "../../../theme/motion";
-import { checkName, exitChip, exitNames, exitWords, gapPast, nameBacks, nameLines, EXIT_CHIP_OUT, EXIT_NAME_LINE, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE, EXIT_NAME_ROOM, NAME_CLEAR } from "./exitNames";
+import { checkName, exitChip, exitNames, exitWords, gapPast, markTop, nameBacks, nameLines, EXIT_CHIP_OUT, EXIT_NAME_LINE, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE, EXIT_NAME_ROOM, NAME_CLEAR } from "./exitNames";
 import { exitsOf, KINDS, type StepKind } from "./kinds";
 import { cardFrameOf, placeFor } from "./place";
 import type { WorkspaceDocument } from "../document";
 import { pagePx } from "../pageGl/units";
 import { textWidth } from "../pageGl/texts";
+import { NOTES_MARK_PX } from "../utils/molecule3d";
 import { CARD_W, GAP, PORT_STEP, portDown, PX, lineCrosses, setTakes, wirePath, wireRoute } from "./look";
 
 describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () => {
@@ -49,6 +50,20 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
       // (a wire a page pixel and a quarter wide, and as much of the page between)
       expect((last.y - (s.y - portDown(0))) / PX - foot(last.text), name).toBeGreaterThanOrEqual(1.25 / 2 + 1);
       expect(NAME_CLEAR.under).toBeGreaterThanOrEqual(foot(last.text));
+    }
+  });
+
+  it("is under the mark beside the card's top right corner, on one line or two: the mark over it where it reaches the corner, else level with the card's top", () => {
+    const s = { id: 2, x: 20, y: -10, kind: "optimise" as const };
+    for (const [name, lines] of [["Kept", 1], ["Within the window", 2]] as const) {
+      const named = (_: number, exit: string) => (exit === exitsOf("optimise")[0].id ? name : null);
+      const names = exitNames([s], named);
+      expect(names).toHaveLength(lines);
+      const top = markTop(s, named);
+      const foot = top - NOTES_MARK_PX * PX;
+      expect(foot, name).toBeGreaterThanOrEqual(Math.max(...names.map((t) => t.y)) + (EXIT_NAME_PX / 2) * PX);
+      if (lines === 1) expect(top).toBe(s.y);
+      else expect((top - s.y) / PX).toBeLessThan(NOTES_MARK_PX);
     }
   });
 

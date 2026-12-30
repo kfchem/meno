@@ -12,7 +12,8 @@ import { _roots, createRoot, extend } from "@react-three/fiber";
 import { Part, PointerPage } from "../../../../test/pointerPage";
 import { currentForm, RECORD } from "../../../../lib/fileForms";
 import { createWorkspaceDocument } from "../document";
-import { connectStoreToDocument, EditorProvider, storeOf, useEditor } from "../store";
+import { connectStoreToDocument, documentOf, EditorProvider, storeOf, useEditor } from "../store";
+import { flatMolfile } from "../chem/testdata/flatSeed";
 import { readRecord } from "../utils/copyPaste";
 import { processFileContent } from "../utils/io";
 import { putPointed } from "../utils/arrivalView";
@@ -145,6 +146,33 @@ describe("a file opened onto an empty page", () => {
   });
 });
 
+/** A structure's file of `smiles` opened onto an empty page: the view as soon as it is there, and at rest. */
+async function structureOpened(smiles: string) {
+  const { store, rest, seen } = await page();
+  const result = await processFileContent("one.mol", flatMolfile(smiles), { id: "mol" } as never);
+  await act(async () => putStructure(store.getState(), result, { x: 0, y: 0 }, "opened"));
+  const first = seen();
+  await rest();
+  return { first, view: seen(), atoms: store.getState().model.atoms };
+}
+
+describe("a structure's file opened onto an empty page", () => {
+  it("a chain of 26 with three rings at its end, the middle of its atoms far from the middle of what it reaches: no atom past the view's edge, nor nearer to it than the margin, from the first", async () => {
+    const { first, view, atoms } = await structureOpened(`${"C".repeat(27)}(c1ccccc1)(c1ccccc1)c1ccccc1`);
+    const xs = atoms.map((a) => a.x);
+    // (48 px round it: on the view's middle as it was, its last atom lay 35 px past the edge)
+    expect((Math.min(...xs) - view.x0) * view.zoom).toBeGreaterThan(47);
+    expect((view.x1 - Math.max(...xs)) * view.zoom).toBeGreaterThan(47);
+    expect(first).toEqual(view);
+  });
+
+  it.each([["benzene", "c1ccccc1"], ["ethanol", "CCO"], ["caffeine", "Cn1cnc2c1c(=O)n(C)c(=O)n2C"]])("%s, all of it seen about the middle it was put at: the middle kept", async (_, smiles) => {
+    const { view } = await structureOpened(smiles);
+    expect(view.x0 + view.x1).toBeCloseTo(0, 9);
+    expect(view.y0 + view.y1).toBeCloseTo(0, 9);
+  });
+});
+
 /** One bond, 1.8 long once on the page, as a structure's file. */
 const BOND = ["", "  made up", "", "  2  1  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.0000 C   0  0", "    1.5000    0.0000    0.0000 C   0  0", "  1  2  1  0", "M  END", ""].join("\n");
 /** The same bond as a drawing, in a frame 1.8 out from its atoms on every side: the box a structure's file of that bond is shown by. */
@@ -182,6 +210,54 @@ const AMONG: [string, Put][] = [
   ["a structure's", async (store, at) => putSeveral(store.getState, [await structure()], at, quiet)],
   ["a drawing's", (store, at) => putSeveral(store.getState, [{ kind: "record", name: "one.doodle", drawn: framed, given: true }], at, quiet)],
 ];
+
+describe("undone, a file opened takes the view back with it", () => {
+  const mid = (v: { x0: number; x1: number; y0: number; y1: number; zoom: number }) => [(v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, v.zoom];
+  const near = (v: readonly number[]) => v.map((n) => expect.closeTo(n, 6));
+
+  it.each([...OPENED, ...AMONG])("%s, the view full: undone, eased back to where it was; redone, to the file again", async (_, open) => {
+    const { store, put, seen, rest } = await page();
+    await put(() => store.getState().pasteModel(holding(true)));
+    const was = seen();
+    await act(async () => void (await open(store, { x: 0, y: 0 })));
+    await rest();
+    const there = seen();
+    expect(mid(there)).not.toEqual(near(mid(was)));
+    await act(async () => void documentOf(store)!.undo());
+    // (eased: not there at once)
+    expect(mid(seen())).toEqual(near(mid(there)));
+    await rest();
+    expect(store.getState().model.atoms).toHaveLength(4);
+    expect(mid(seen())).toEqual(near(mid(was)));
+    await put(() => documentOf(store)!.redo());
+    expect(mid(seen())).toEqual(near(mid(there)));
+  });
+
+  it.each(OPENED)("%s, onto an empty page: undone, the view as the empty page had it", async (_, open) => {
+    const { store, put, seen, rest } = await page();
+    const was = seen();
+    await act(async () => void (await open(store, { x: 0, y: 0 })));
+    await rest();
+    expect(seen().zoom).not.toBeCloseTo(was.zoom, 1);
+    await put(() => documentOf(store)!.undo());
+    expect(mid(seen())).toEqual(near(mid(was)));
+  });
+
+  it("the view fitted by hand since, or another step undone: the view as it is", async () => {
+    const { store, put, seen, rest } = await page();
+    await put(() => store.getState().pasteModel(holding(true)));
+    await act(async () => void (await OPENED[0][1](store, { x: 0, y: 0 })));
+    await rest();
+    const there = seen();
+    await put(() => store.getState().addArrow(there.x0 + 5, there.y0 + 5));
+    await put(() => documentOf(store)!.undo());
+    expect(mid(seen())).toEqual(near(mid(there)));
+    await put(() => store.getState().requestFit());
+    const fitted = seen();
+    await put(() => documentOf(store)!.undo());
+    expect(mid(seen())).toEqual(near(mid(fitted)));
+  });
+});
 
 describe("a file brought onto a page that holds something", () => {
   /** The page holding something, `put` done at `at`, the view before and after, and the two atoms that came. */

@@ -1,5 +1,6 @@
 /** *Enumerate*'s positions and groups read as they are typed: what its options say beside each, and which atoms a template's positions name. What is made of them is `substituents`'. */
 import type { LineRead } from "../../../../lib/options";
+import { formulaCharged } from "../chem/resolve";
 import type { OptionRead } from "./enumerate";
 import { readOption } from "./enumerateRead";
 
@@ -18,6 +19,6 @@ export function groupsReadAs(text: string): LineRead[] {
     if (!line) return { said: "" };
     const read = readOption(line);
     if ("problem" in read) return { said: read.problem, problem: true };
-    return { said: read.as === "label" && read.label !== line ? `${read.label} · ${read.formula}` : read.formula };
+    return { said: read.as === "label" && read.label !== line ? `${read.label} · ${formulaCharged(read)}` : formulaCharged(read) };
   });
 }

@@ -434,7 +434,9 @@ Taken while stage 1 was built, on 2026-10-03:
   - The old viewer's ladder of energies became bars above the slider:
     each frame as high as it is above the lowest, and the chip says by
     how much in kcal/mol. One control serves both a trajectory and a
-    conformer set.
+    conformer set. The slider's thumb lies under the middle of the bar of
+    the frame shown, and a drag shows the frame whose bar is over the
+    pointer; with no energies, so no bars, it goes from end to end.
   - Its atoms go over to another frame rather than jump.
 - **What is the view's.** How a molecule is turned and which frame it
   shows are not undone, save a turn by the selection's handle - and a
@@ -1663,7 +1665,9 @@ what it converts, the style's place and its card, and the molecules in
   open and not drawn in them, is offered to it by a question over its
   canvas, *Settings has a new style*, naming what differs: "Drawing: this
   workspace is drawn in ACS 1996; Settings now has RSC", "3D: this
-  workspace shows Ball and stick and Space-filling; Settings now has …".
+  workspace shows Ball and stick and Space-filling; Settings now has …" -
+  and where two 3D styles of one name differ, the setting that does, by its
+  name in Settings ("Ball and stick (Hydrogens on carbon: Hidden)").
   *Apply to this workspace* (highlighted as it opens; Enter gives the
   highlighted answer, and Tab goes to the other, the highlight with it -
   so for every question of this kind) takes them as one step to
@@ -4700,7 +4704,12 @@ whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`). A record of
+with its words and arrows, however far to one side (`keepFit`), and a
+structure's file about the middle it was put at, or where some of it would
+be past the view's edge there, moved as little as shows it. The step that
+put it there undone, the view eases back to where it was, and to it again
+as that is redone - on an empty page or one that holds something - unless
+anything else has moved the view since (`components/viewBack`). A record of
 Meno's own opened is seen too, the view eased to it no further than shows
 it, on an empty page as on any other. A drawing's file from a reader
 opened or dropped onto a page that holds something is shown as a structure's
@@ -4727,7 +4736,8 @@ a structure, words, a table, a picture, a PDF or another file; and what is
 typed in Space's field and goes to the middle of the view
 (docs/EDITOR-2D.md, *Quick Add's field by Space*). A slide, and a catalytic
 cycle's circle, are places to put such a thing on - a slide not for another
-slide: one pasted or brought by a record so goes clear of those there. A place the person points
+slide: one pasted, a second time too, or brought by a record so goes clear
+of those there. A place the person points
 at - a paste under the pointer, a drop, Quick Add double-clicked open - is
 theirs: a shape there is in the way of nothing, and what is pasted or
 dropped lies over what is there too.

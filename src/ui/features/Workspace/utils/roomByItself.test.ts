@@ -178,6 +178,23 @@ describe("with no shape in it, a place found is as it is without them", () => {
     expect(middleOf(p)).toEqual(MIDDLE);
   });
 
+  it("a slide pasted again and again, the pointer off the drawing: each a bond's length clear of every other", () => {
+    const bringing = { ...drawn(), slides: [{ id: 1, ...MIDDLE, w: 40 * B, h: 22 * B }] } as Drawn;
+    const p = page();
+    let last: PastesAt | null = null;
+    for (let n = 0; n < 4; n++) {
+      const { place, pastes } = pastePlace(last, MIDDLE);
+      last = pastes;
+      const at = unpointedPaste(p.st(), place, bringing, pastes.count > 1);
+      // (as the paste remembers it: clipboardActions)
+      if (pastes.count === 1) last = { ...pastes, off: { x: at.x - place.x, y: at.y - place.y } };
+      p.st().pasteModel(centredAt(bringing, at));
+    }
+    const boxes = p.st().slides.map(boxOf);
+    expect(boxes).toHaveLength(4);
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(apart(a, b)).toBeGreaterThanOrEqual(B - 1e-9);
+  });
+
   it.each([["with a structure on it", drawn()], ["with nothing on it", { atoms: [], bonds: [] }]])("a slide itself, %s: a bond's length clear of the slide there, blank where it would lie or not", async (_what, on) => {
     const sheet = { ...MIDDLE, w: 40 * B, h: 22 * B };
     const bringing = { ...on, slides: [{ id: 1, ...sheet }] } as Drawn;

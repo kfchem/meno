@@ -50,6 +50,8 @@ describe("a list's lines, read", () => {
       ["R2", false],
     ]);
     expect(listsReadAs("Me")[0]).toEqual({ said: "Start with an R number, as R1: Me, Et", problem: true });
+    // (a group with a charge, its formula with it)
+    expect(listsReadAs("R1: *[N+](C)(C)C, *C(=O)[O-], *CC").map((r) => r.said)).toEqual(["C3H9N+, CO2-, C2H5"]);
   });
 
   it("as a label is read on the canvas - its case by smart labels - an element as that atom, a SMILES only with a *", () => {
