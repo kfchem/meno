@@ -3,7 +3,7 @@
     "element": 7740,
     "editor": 1971500,
     "calculations": 70500,
-    "cleaning": 3910,
+    "cleaning": 3950,
     "column": 116500,
     "conversations": 85000,
     "exporting": 6050,
@@ -26,7 +26,7 @@
   },
   "pages": {
     "a picture made beforehand": 7740,
-    "a molfile": 317000,
+    "a molfile": 318500,
     "a SMILES": 591000,
     "a SMILES, no worker let start": 590500,
     "a SMILES, and its molfile taken": 617000,
