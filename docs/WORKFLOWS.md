@@ -3960,7 +3960,8 @@ port is that exit's set's.
   fit on a card shut, as three inputs do. A kind of four inputs -
   *Optimise to a saddle point*, its *Restraints* the fourth - has a card
   one port's step taller (look `cardHigh`, kinds `cardHighOf`; 2026-11-11):
-  its inputs a plain list down its left edge, each on the card and named,
+  its inputs a plain list down its left edge, each on the card and named -
+  so has a *Repeat*'s, for the four ports on its right side -
   and its card's frame as tall wherever a card is measured - placing,
   wires going round it, fitting the page, choosing by a box.
 - **The line to an exit's set** leaves from that exit's port (place
