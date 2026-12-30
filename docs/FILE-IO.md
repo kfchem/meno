@@ -1137,12 +1137,22 @@ How these behave:
   - A workspace opened from a `.meno` file is saved back to it.
   - Anything else asks for a name the first time, so the file it was
     opened from is never overwritten.
+  - In a canvas opened from an Office document (`hooks/useOfficeLink`),
+    Save sends the document what it has not been given yet, at once, and
+    asks nothing: each change goes there by itself 0.25 s after the drawing
+    settles. Save As makes a workspace file of it. The tab is marked as
+    changed until the document has the change, and what it does not take is
+    said. A document holds the drawing and its molecules in 3D: with steps,
+    sets, texts, PDFs, pictures, slides or conversations on the canvas the
+    tab stays marked, and Save says that Save As keeps those.
   - The workspace keeps, for each output, where it was as well as its
     SHA-256. A promise is asked for from there when the file is still
     there and unchanged, and Meno may still read it. Otherwise it asks
     for the file, as now.
 - **Closing a tab with unsaved changes** asks, with Cancel, *Close
-  without saving* and Save.
+  without saving* and Save. One opened from an Office document is sent what
+  is still to go and closed, and asked about only where the document did
+  not take it.
 - **Export…** (on the selection's menu since 2026-10-10: what is
   selected, Select all first for the whole page) offers every kind a
   writer added writes, each written by the one assigned:

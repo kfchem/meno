@@ -4,7 +4,8 @@ import { labelPtOf } from "../restyle";
 import { sendToOffice } from "../../../../lib/ole";
 import { drawnOf } from "../fileActions";
 import { structurePicture } from "../picture";
-import { useEditorStore, type EditorStore } from "../store";
+import { setOfficeSend, type SendNow } from "../officeSend";
+import { documentOf, useEditorStore, type EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { recordText } from "../utils/copyPaste";
 import { carriedOf } from "../utils/workspace";
@@ -31,7 +32,8 @@ const pictureKeyOf = (s: EditorState) =>
  * once the drawing settles - record and picture, drawn in the style the
  * canvas is - so the document shows the structure as it is being drawn.
  * The molecules in 3D go with the drawing, turned as they are; what the
- * document gave the canvas to open is not sent back until it changes.
+ * document gave the canvas to open is not sent back until it changes. Save
+ * sends what is still to go at once (docs/FILE-IO.md, *Save and Export*).
  */
 export function useOfficeLink(officeId: number | undefined) {
   const store = useEditorStore();
@@ -40,41 +42,80 @@ export function useOfficeLink(officeId: number | undefined) {
     // The whole of it in view, however it sat in the document - asked for
     // once the canvas is up: opening asks too, but before there is a view.
     const fit = window.setTimeout(() => store.getState().requestFit(), FIT_AFTER_MS);
-    const stop = linkToOffice(store, (record, emf) => sendToOffice(officeId, record, emf));
+    const link = linkToOffice(
+      store,
+      (record, emf) => sendToOffice(officeId, record, emf),
+      () => store.getState().writing(),
+      (state) => documentOf(store)?.markSaved(state),
+    );
+    const off = setOfficeSend(store, link.sendNow);
     return () => {
       window.clearTimeout(fit);
-      stop();
+      off();
+      link.stop();
     };
   }, [store, officeId]);
 }
 
+/** Whether the canvas holds what no picture in a document does: steps and their sets, PDFs, texts, pictures, slides, conversations. */
+const holdsMore = (s: EditorState): boolean => [s.steps, s.sets, s.pdfs, s.texts, s.pictures, s.slides, s.conversations].some((l) => l?.length);
+
+/** Said of a save where it does. */
+export const HOLDS_MORE_SAID = "the document has the drawing, but holds no steps, sets, files, pictures, slides or conversations. Save As keeps them in a workspace";
+
 /**
  * The link itself, on a canvas's store: each change, once it settles, given
  * to `give` as the record and the EMF - from what there is once the opening
- * has settled on, and not that itself. Returns the way to stop it.
+ * has settled on, and not that itself. `state` is the canvas's workspace, and
+ * `kept` is told of each one the document has all of, so that the tab is
+ * marked as changed only while something is in no document. `sendNow` sends
+ * what is still to go at once; `stop` ends it.
  */
-export function linkToOffice(
+export function linkToOffice<D>(
   store: Pick<EditorStore, "getState" | "subscribe">,
   give: (record: string, emf: Uint8Array) => Promise<unknown>,
-): () => void {
+  state: () => D,
+  kept: (state: D) => void,
+): { stop: () => void; sendNow: SendNow } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   // what the document shows already: what it gave the canvas, as it stands
-  // once the opening has settled, then what was sent
+  // once the opening has settled, then what it took of what was sent
   let shown: string | null = null;
-  const send = () => {
-    const s = store.getState();
+  // what is on its way there, each after the one before it
+  let sending: { key: string; taken: Promise<void> } | null = null;
+  const send = async (): Promise<boolean> => {
+    clearTimeout(timer);
+    const [s, now] = [store.getState(), state()];
+    const has = () => {
+      const all = !holdsMore(s);
+      if (all) kept(now);
+      return all;
+    };
     // (an emptied canvas leaves the document the last picture it had)
-    if (!s.model.atoms.length && !s.molecules3d.length) return;
+    if (!s.model.atoms.length && !s.molecules3d.length) return has();
     const key = pictureKeyOf(s);
-    if (shown == null || key === shown) {
-      shown ??= key;
-      return;
-    }
-    shown = key;
+    if (sending?.key === key) return sending.taken.then(has);
+    shown ??= key;
+    if (!sending && key === shown) return has();
     const style = styleOf(s.docStyle);
-    structurePicture(contentOf(s), s, style)
-      .then(({ record, emf }) => give(record, emf))
-      .catch((e: unknown) => console.warn("the document did not take the structure", e));
+    const picture = structurePicture(contentOf(s), s, style);
+    const mine: NonNullable<typeof sending> = {
+      key,
+      taken: Promise.allSettled([picture, sending?.taken])
+        .then(() => picture)
+        .then(({ record, emf }) => give(record, emf))
+        .then(() => void (shown = key))
+        .finally(() => {
+          if (sending === mine) sending = null;
+        }),
+    };
+    sending = mine;
+    return mine.taken.then(has);
+  };
+  const settled = () => void send().catch((e: unknown) => console.warn("the document did not take the structure", e));
+  const sendNow = async () => {
+    if (await send()) return true;
+    throw new Error(HOLDS_MORE_SAID);
   };
   const stop = store.subscribe((s, prev) => {
     const same =
@@ -95,13 +136,16 @@ export function linkToOffice(
       s.aromaticRings === prev.aromaticRings;
     if (same) return;
     clearTimeout(timer);
-    timer = setTimeout(send, SETTLE_MS);
+    timer = setTimeout(settled, SETTLE_MS);
   });
   // (the opening may be done already, or still settling: either way, what
   // there is once it settles is what the document shows)
-  timer = setTimeout(send, SETTLE_MS);
-  return () => {
-    clearTimeout(timer);
-    stop();
+  timer = setTimeout(settled, SETTLE_MS);
+  return {
+    sendNow,
+    stop: () => {
+      clearTimeout(timer);
+      stop();
+    },
   };
 }
