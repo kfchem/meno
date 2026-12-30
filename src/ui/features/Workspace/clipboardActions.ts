@@ -37,7 +37,7 @@ import { onPageAlone } from "./utils/pictureShown";
 import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { selects } from "./utils/pdfSelection";
-import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, keptOf, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { centredAt, clipItems, levelAt, drawsPicture, hasFlow, holdsAnything, keptOf, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { EVERY_PART, type PartsGiven } from "./pageParts";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
@@ -472,7 +472,9 @@ export function useClipboardActions(
         // (in a conversation's frame, whole there or outside: utils/freePlace `pointedPlace`)
         if (!stepDropped(store, placed, at)) {
           if (unpointed) shown(() => store.getState().pasteModel(placed));
-          else putPointed(store, placed, at);
+          // (a SMILES or a name, laid out here: its rings level where the pointer is, as one typed there - utils/copyPaste `levelAt`; a drawing
+          //  copied, by its box)
+          else putPointed(store, placed, found.opens ? levelAt(placed, at) : at, undefined, false, false, at);
         }
         seenWhole();
         for (const p of next) p.begun!.here();

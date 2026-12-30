@@ -49,12 +49,12 @@ export function pastedSeen(store: Pick<EditorStore, "getState">, was: EditorStat
   if (room) now.requestShow(room, true);
 }
 
-/** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere - or wherever it went (`given`: a drawing a reader gave of a file dropped, as a structure's file is). `unpointed`: a file's, pasted with the pointer off the drawing, `at` the middle of the view: over nothing there (./freePlace `roomByItself`), and seen. */
-export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string, given = false, unpointed = false): void {
+/** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere - or wherever it went (`given`: a drawing a reader gave of a file dropped, as a structure's file is). `by`: the person's own point, where `at` is another by where the drawing's rings lie (./copyPaste `levelAt`). `unpointed`: a file's, pasted with the pointer off the drawing, `at` the middle of the view: over nothing there (./freePlace `roomByItself`), and seen. */
+export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string, given = false, unpointed = false, by = at): void {
   const st = store.getState();
   const style = styleOf(st.docStyle);
   const foot = pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, unpointed);
-  const to = unpointed ? roomByItself(st, foot, at, style, [], drawn) : pointedPlace(st, foot, at, style);
+  const to = unpointed ? roomByItself(st, foot, at, style, [], drawn) : pointedPlace(st, foot, at, style, foot, by);
   const put = () => st.pasteModel(centredAt(drawn, to), step);
   if (to === at && !given && !unpointed) put();
   else putAndShown(store, put);

@@ -29,6 +29,7 @@ import { askToOpenFiles, opensAsWorkspace } from "../../../layouts/commands";
 import { leftOutSaid } from "./readNotes";
 import { readKept, readWorkspace } from "./workspace";
 import { centredAt, drawnInStyle } from "./copyPaste";
+import { NO_OPENING, type Opening } from "./opening";
 import { isBlankDocument, schemeOf } from "../document";
 import type { Drawn, EditorState, Molecule3D } from "../store/types";
 
@@ -196,13 +197,13 @@ type Text = Extract<FileRead, { kind: "text" }>;
  * The files that can be one molecule's frames (utils/framesOfFiles) wait
  * for the question's answer (`ask`, given those of them bonded otherwise): none - the question let go - and none
  * of them is put down. `unpointed`: pasted with the pointer off the drawing,
- * `at` the middle of the view: each over nothing there. Whether anything was.
+ * `at` the middle of the view: each over nothing there. `opening`: that they are opened, not pasted (./opening). Whether anything was.
  */
 export async function putSeveral(
   get: () => EditorState,
   reads: readonly FileRead[],
   at: Pt,
-  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null>; unpointed?: boolean; workspaces?: (files: File[]) => void | Promise<void> },
+  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null>; unpointed?: boolean; workspaces?: (files: File[]) => void | Promise<void>; opening?: Opening },
 ): Promise<boolean> {
   const failed: string[] = [];
   const of = <K extends FileRead["kind"]>(kind: K) => reads.filter((r): r is Extract<FileRead, { kind: K }> => r.kind === kind);
@@ -222,7 +223,8 @@ export async function putSeveral(
   const structures = of("structure");
   const { groups, alone } = framesGroups(structures);
   // what lands on the page without a question: one act of the chemist, one step to undo
-  get().asOneStep("add files", () => {
+  const { put: opened } = to.opening ?? NO_OPENING;
+  opened(() => get().asOneStep("add files", () => {
     // PDFs and pictures put on the page where they were dropped (docs/PDF.md)
     if (heldPdfs?.held.length) putPdfs({ getState: get }, heldPdfs.held, at, to.unpointed);
     if (pictures.length) putPictures({ getState: get }, pictures, at, to.unpointed);
@@ -241,13 +243,13 @@ export async function putSeveral(
     }
     // structures' files that are no group: each in free space, one beside the other
     for (const k of alone) putStructure(get(), structures[k].result, at, to.unpointed ? false : "dropped", to.unpointed);
-  });
+  }));
   const put = !!heldPdfs?.held.length || pictures.length > 0 || workspaces.length > 0 || texts.length > 0 || records.length > 0 || alone.length > 0;
   to.failed(failed);
   // those that can be one molecule's frames: asked about, and put down as answered - its own step
   if (!groups.length) return put;
   const answer = await to.ask(groups, bondedOtherwise(structures, groups));
   if (!answer) return put;
-  putAnswered(get(), groups.map((g) => g.map((k) => structures[k])), answer, at);
+  opened(() => putAnswered(get(), groups.map((g) => g.map((k) => structures[k])), answer, at));
   return true;
 }

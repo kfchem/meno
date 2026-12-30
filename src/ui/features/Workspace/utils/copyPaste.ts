@@ -21,7 +21,7 @@ import { electronsSaid, inCurrentForm, pairsSaid, RECORD } from "../../../../lib
 import { arrangementsSettled } from "./arrangementsSettled";
 import { valuesReadAnew } from "./valuesReadAnew";
 import { handsSettled } from "./handsSettled";
-import { circlesOn, fillsAmong, ringKeyReads } from "./rings";
+import { circlesOn, fillsAmong, ringKeyReads, ringsOf } from "./rings";
 import { atomsTaken } from "./selection";
 import { energiesFrom } from "./lowest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -1474,6 +1474,21 @@ export function drawnInStyle(drawn: Drawn, style: StyleChoice): Drawn {
       return { ...c, x: 2 * c.x - at.x, y: 2 * c.y - at.y };
     }),
   };
+}
+
+/**
+ * Where the middle of the box round a compound goes (`centredAt`), typed or put down at the point `p`: across, there; in height, so far
+ * from it that the middle of its ring or rings - of the box round all their atoms - is at `p`. So compounds put down one after another at
+ * one height have their rings level, whatever each carries above or below them. `p` itself for one with no ring, and for a drawing with
+ * anything but atoms and bonds in it: a reaction's row, words.
+ */
+export function levelAt(drawn: Drawn, p: Pt): Pt {
+  const middle = middleOf(drawn);
+  if (!middle || boundingPoints(drawn).length !== drawn.atoms.length) return p;
+  const ids = new Set(ringsOf(drawn).flatMap((r) => r.ids));
+  if (!ids.size) return p;
+  const ys = drawn.atoms.flatMap((a) => (ids.has(a.id) ? [a.y] : []));
+  return { x: p.x, y: p.y + middle.y - (least(ys) + greatest(ys)) / 2 };
 }
 
 export function centredAt<D extends Drawn>(drawn: D, p: Pt): D {

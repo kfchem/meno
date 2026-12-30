@@ -76,7 +76,7 @@ afterEach(() => {
 });
 
 /** A canvas as the page runs it - opened with file `f`, or empty -, what is done on it, and what is there after. */
-async function canvas(f: { name: string; text: string; kind: string } | null, then: (on: { events: ReturnType<typeof useStructureEvents>; store: ReturnType<typeof storeOf> }) => unknown = () => undefined, draws = false) {
+async function canvas(f: { name: string; text: string; kind: string } | null, then: (on: { events: ReturnType<typeof useStructureEvents>; store: ReturnType<typeof storeOf> }) => unknown = () => undefined, draws = false, ofDocument = false) {
   const doc = createWorkspaceDocument();
   const store = (onPage = storeOf(doc));
   connectStoreToDocument(store, doc);
@@ -84,7 +84,7 @@ async function canvas(f: { name: string; text: string; kind: string } | null, th
   if (draws) doc.markSaved();
   const depth = doc.history().undoDepth;
   let events!: ReturnType<typeof useStructureEvents>;
-  const Page = () => ((events = useStructureEvents(f?.text, f?.name, !!f, f?.kind, f ? `/made/up/${f.name}` : undefined)), null);
+  const Page = () => ((events = useStructureEvents(f?.text, f?.name, !!f, f?.kind, f ? `/made/up/${f.name}` : undefined, false, ofDocument)), null);
   const none = () => undefined;
   const gl: object = new Proxy({ render: none, getPixelRatio: () => 1, domElement: {}, xr: { addEventListener: none, removeEventListener: none, setAnimationLoop: none } }, { get: (o, k) => (k === "then" || typeof k === "symbol" ? undefined : k in o ? (o as Record<string, unknown>)[k as string] : new Proxy(none, { get: () => none, apply: none })) });
   const root = createRoot({ style: {}, width: 800, height: 600, addEventListener: none, removeEventListener: none } as never);
@@ -142,20 +142,24 @@ describe.each(NAMES)("%s", (name) => {
     expect([got.atoms(), got.steps(), got.unsaved()]).toEqual([["C", "O"], 0, false]);
   });
 
-  it.each([["an empty page", false], ["a page with something on it", true]] as const)("opened with Open, or handed to Meno, onto %s: one step to undo, the page changed", async (_, draws) => {
+  it.each([["an empty page", false], ["a page with something on it", true]] as const)("opened with Open, or handed to Meno, onto %s: one step to undo, and unsaved only where there was something on it", async (_, draws) => {
     const got = await canvas(null, ({ events }) => events.openFilesAt([fileOf(name)], { x: 0, y: 0 }, undefined, { path: `/made/up/${FILES[name].name}`, free: true }), draws);
     expect(got.atoms()).toEqual([...(draws ? ["N"] : []), "C", "O"]);
-    expect([got.steps(), got.unsaved()]).toEqual([1, true]);
+    expect([got.steps(), got.unsaved()]).toEqual([1, draws]);
     got.doc.undo();
     expect([got.atoms(), got.unsaved()]).toEqual([draws ? ["N"] : [], false]);
+    got.doc.redo();
+    expect(got.unsaved()).toBe(draws);
   });
 
-  it.each([["an empty page", false], ["a page with something on it", true]] as const)("dropped on %s: one step to undo, the page changed", async (_, draws) => {
+  it.each([["an empty page", false], ["a page with something on it", true]] as const)("dropped on %s: one step to undo, and unsaved only where there was something on it", async (_, draws) => {
     const got = await canvas(null, drop(name), draws);
     expect(got.atoms()).toEqual([...(draws ? ["N"] : []), "C", "O"]);
-    expect([got.steps(), got.unsaved()]).toEqual([1, true]);
+    expect([got.steps(), got.unsaved()]).toEqual([1, draws]);
     got.doc.undo();
     expect([got.atoms(), got.unsaved()]).toEqual([draws ? ["N"] : [], false]);
+    got.doc.redo();
+    expect(got.unsaved()).toBe(draws);
   });
 
   it.each([
@@ -168,6 +172,65 @@ describe.each(NAMES)("%s", (name) => {
     expect(now(got.st())).toEqual([was[0] + 1, was[1]]);
     const { box } = got.st().showRequest!;
     for (const a of got.st().model.atoms.slice(1)) expect(a.x >= box.x0 && a.x <= box.x1 && a.y >= box.y0 && a.y <= box.y1).toBe(true);
+  });
+
+  it("only opened onto an empty page, it is unsaved from the first change on - and no longer, that change undone", async () => {
+    const got = await canvas(null, drop(name));
+    got.st().deleteAtom(got.st().model.atoms[0].id);
+    expect([got.steps(), got.unsaved()]).toEqual([2, true]);
+    got.doc.undo();
+    expect(got.unsaved()).toBe(false);
+    // (moved by a step that goes on with another, too)
+    got.st().pasteModel({ atoms: [{ id: 1, x: 9, y: 9, r: 0.3, el: "N" }], bonds: [] });
+    expect(got.unsaved()).toBe(true);
+  });
+
+  it("several at once, dropped or opened one after another, are only opened too, and each step of them undone is", async () => {
+    const together = await canvas(null, ({ events }) => events.openFilesAt([fileOf(name), fileOf(name)], { x: 0, y: 0 }));
+    expect([together.atoms(), together.steps(), together.unsaved()]).toEqual([["C", "O", "C", "O"], 1, false]);
+    const inTurn = await canvas(null, async ({ events }) => {
+      const opening = events.openingHere();
+      for (let k = 0; k < 2; k++) await events.openFilesAt([fileOf(name)], { x: 0, y: 0 }, undefined, { free: true, opening });
+    });
+    expect([inTurn.atoms(), inTurn.steps(), inTurn.unsaved()]).toEqual([["C", "O", "C", "O"], 2, false]);
+    inTurn.doc.undo();
+    expect([inTurn.steps(), inTurn.unsaved()]).toEqual([1, false]);
+  });
+
+  it("another opened later, onto the page the first is on, is a change to it", async () => {
+    const got = await canvas(null, async (on) => (await drop(name)(on), await drop(name)(on)));
+    expect([got.steps(), got.unsaved()]).toEqual([2, true]);
+    got.doc.undo();
+    expect(got.unsaved()).toBe(false);
+  });
+
+  it("is a change to a page drawn on and emptied, and to a workspace with a file of its own", async () => {
+    const emptied = await canvas(null, async (on) => {
+      on.store.getState().pasteModel({ atoms: [{ id: 1, x: 0, y: 0, r: 0.3, el: "N" }], bonds: [] });
+      on.store.getState().deleteAtom(on.store.getState().model.atoms[0].id);
+      await drop(name)(on);
+    });
+    expect([emptied.atoms(), emptied.unsaved()]).toEqual([["C", "O"], true]);
+    const own = await canvas(null, async (on) => (on.store.getState().markSavedAs("/made/up/empty.meno"), await drop(name)(on)));
+    expect([own.atoms(), own.unsaved()]).toEqual([["C", "O"], true]);
+    // (and to a structure's canvas of a document, which has to be sent it)
+    const sent = await canvas(null, drop(name), false, true);
+    expect([sent.atoms(), sent.unsaved()]).toEqual([["C", "O"], true]);
+  });
+
+  it("pasted as a file it is a change, on an empty page too: a paste is no opening", async () => {
+    const got = await canvas(null, ({ events }) => events.openFilesAt([fileOf(name)], { x: 0, y: 0 }, undefined, { pasted: true }));
+    expect([got.atoms(), got.steps(), got.unsaved()]).toEqual([["C", "O"], 1, true]);
+  });
+
+  it("saved, it is as its file has it; and gone back past that, the page is not what the file holds", async () => {
+    const got = await canvas(null, drop(name));
+    const opened = got.doc.getState();
+    got.st().deleteAtom(got.st().model.atoms[0].id);
+    got.st().markSavedAs("/made/up/kept.meno");
+    expect(got.unsaved()).toBe(false);
+    got.doc.undo();
+    expect([got.doc.getState() === opened, got.unsaved()]).toEqual([true, true]);
   });
 
   it("its text pasted: one step to undo, the page changed", async () => {

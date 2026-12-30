@@ -1346,7 +1346,18 @@ the keys: never with the caret in a field, words typed on the page, a
 button, a reader or any card or menu focused or open, nor in a talk
 (hooks/useSpaceTwice). A structure put down from the field, however it
 was opened, never lies over what is on the page. The point asked for is
-the chemist's and is kept exactly where its box - atoms with half a bond
+the chemist's: across, the middle of the box round the compound's atoms is
+there; in height, the middle of its ring or rings - of the box round all
+their atoms - so that compounds typed one after another at one height,
+o-cresol, methyl salicylate and aspirin, have their rings level, whatever
+each carries above or below them (utils/copyPaste `levelAt`). One with no
+ring has the middle of its box there both ways. So do a compound looked up
+by its name, a group typed at a point, a template of compounds alone, and a
+SMILES or a name pasted with the pointer on the drawing. What goes in a row,
+or has places of its own, goes by the middle of its box: a step put into a
+scheme, a drawing with more in it than compounds, a drawing copied, a file,
+a set, a table's compounds, what a conversation draws. The point is kept
+exactly where the compound's box - atoms with half a bond
 round each, and labels - touches nothing (`pageBoxes`, and the
 conversations' frames), however near. Only where it touches something
 does it go to the nearest free room, a bond's length clear, by the finder
@@ -1770,8 +1781,8 @@ double-clicked too: the second press, as the trace begins and where it
 began, is not the click that ends it (`traceEndedBy`, utils/press;
 before, it ended the chain at its first bond). *SMILES* opens a
 field below the row: Enter draws what is typed there, read by Meno's own
-reader and laid out by its engine, centred where the double-click was and
-selected, as a paste is - no plugin set up, started or asked for it, the
+reader and laid out by its engine, centred where the double-click was, its
+rings level there (above), and selected, as a paste is - no plugin set up, started or asked for it, the
 first time as every time. Text after a space is refused there, naming
 it, as a field a person types in refuses it (FILE-IO.md, item 13 of *What
 is unclear today*). What went wrong is said under the field, in the
