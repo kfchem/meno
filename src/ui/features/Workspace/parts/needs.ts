@@ -16,6 +16,8 @@ const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } =
   // (a text's sheet, and the column where it opens on one, or on a PDF: a set's table, or the slides' steps, by a gesture alone)
   column: (doc) => !!doc.texts?.length || !!doc.textsLost?.length || !!doc.pdfs?.some((p) => p.reading),
   conversations: (doc) => !!doc.conversations?.length,
+  // (asked for by a gesture alone: a file, or what is on the clipboard)
+  exporting: () => false,
   // (its styles, and all drawn in them, are the page's: the panels that change them are opened by a gesture)
   looks: () => false,
   // (asked for by a gesture alone: what was read is a structure like any other)

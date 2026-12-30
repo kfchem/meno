@@ -5,7 +5,7 @@
  * rasters each onto the screen's own pixels, and measures where it and the
  * page part.
  */
-import { seenDrawingSvg, seenDrawingSvgs } from "../../../src/ui/features/Workspace/fileActions";
+import { seenDrawingSvg, seenDrawingSvgs } from "../../../src/ui/features/Workspace/exportMade";
 import { pictureItems, rasterFrame } from "../../../src/ui/features/Workspace/picture";
 import { frameContents, paperSvg } from "../../../src/ui/features/Workspace/presenting/printPage";
 import { partTaken } from "../../../src/ui/features/Workspace/utils/partTaken";

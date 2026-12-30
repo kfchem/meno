@@ -24,8 +24,11 @@ import { levelParts, pictureSvg, svgOfLevels, type PictureLayout } from "../../.
 import type { Layout } from "../../../lib/chem/layout2d";
 import { ACS_1996, MENO } from "../../../lib/chem/style";
 import { registerEmbeddableFace } from "../../../lib/chem/svgFonts";
-import { drawingLayout, drawingSvg, seenDrawingSvg, seenDrawingSvgs } from "./fileActions";
-import { pictureItems, structureInPicture, structurePicture } from "./picture";
+import { drawingLayout, drawingSvg } from "./fileActions";
+import { seenDrawingSvg, seenDrawingSvgs } from "./exportMade";
+import { pictureItems, structurePicture } from "./picture";
+import { structureInPicture } from "./structureInPicture";
+import "../../../testing/exportingThere";
 import type { Drawn } from "./store/types";
 
 const L = NOMINAL_BOND_LENGTH;

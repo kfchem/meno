@@ -6,7 +6,7 @@ import type { Page } from "../figure/still/browser";
 export const HOLD_MOST = 100;
 
 /** The parts the page's own menu, a selection's port or its menu asks for ahead, by what it offers, and a file with a text, a set or a slide in it: not had where a structure or a molecule is only looked at, and held by a check of its own where they are needed (stylesOpened.ts, textsFetched.ts, workflowFetched.ts). */
-export const OFFERED_BY_THE_PAGE: readonly string[] = ["calculations", "cleaning", "column", "looks", "presenting", "workflow"];
+export const OFFERED_BY_THE_PAGE: readonly string[] = ["calculations", "cleaning", "column", "exporting", "looks", "presenting", "workflow"];
 
 /** How long, in ms, the page went without a turn at the longest, left ticking: before, and as `file`, a part's, is fetched and read in; and how long that took. */
 export const ticking = (page: Page, file: string): Promise<number[]> =>

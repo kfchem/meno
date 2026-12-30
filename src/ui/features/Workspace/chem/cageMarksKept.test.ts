@@ -11,7 +11,7 @@ import { readingOf } from "../configuration/changes";
 import { keptFrom, withKept } from "../configuration/kept";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { structureFileText } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import type { Drawn, Model } from "../store/types";
 import { readRecord, recordText } from "../utils/copyPaste";
 import { editorModelOf } from "../utils/io";

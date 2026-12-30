@@ -28,6 +28,7 @@ import { slidesFetched, slidesPages } from "./slidesFetched";
 import { stylesOpened, stylesPage } from "./stylesOpened";
 import { textsFetched, textsPages } from "./textsFetched";
 import { cleaningFetched, cleaningPages } from "./cleaningFetched";
+import { exportingFetched, exportingPages } from "./exportingFetched";
 import { workflowFetched, workflowPages } from "./workflowFetched";
 import { columnHere } from "./columnHere";
 import { heardHere } from "./heardHere";
@@ -1336,7 +1337,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "whole/index.html"), comesWholePage(NAME));
     mkdirSync(join(out, "styles"));
     writeFileSync(join(out, "styles/index.html"), stylesPage(NAME));
-    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME), ...cleaningPages(NAME) })) {
+    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME), ...cleaningPages(NAME), ...exportingPages(NAME) })) {
       mkdirSync(join(out, folder));
       writeFileSync(join(out, folder, "index.html"), html);
     }
@@ -1351,7 +1352,7 @@ async function main(): Promise<number> {
         await errorsHeard(page, errors);
         const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held), steps: () => stepsShown(page, readFileSync(join(out, "files/steps.meno")), read, held) };
         const heard = () => heardHere(page, at.url, read, held);
-        const one = Object.entries({ ...alone, heard, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
+        const one = Object.entries({ ...alone, heard, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), copied: () => exportingFetched(page, at.url, NAME, errors, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
           await page.send("Page.navigate", { url: at.url });
           await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
@@ -1379,6 +1380,7 @@ async function main(): Promise<number> {
         await workflowFetched(page, at.url, NAME, errors, read, held);
         await slidesFetched(page, at.url, NAME, errors, held);
         await cleaningFetched(page, at.url, NAME, errors, held);
+        await exportingFetched(page, at.url, NAME, errors, held);
         await heard();
         await laidOutAnyway(page, out, own, errors, built);
         await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });

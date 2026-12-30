@@ -84,6 +84,8 @@ async function workspace() {
   const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
   const { EditorProvider, storeOf } = await import("../../ui/features/Workspace/store");
   const { useFileActions } = await import("../../ui/features/Workspace/fileActions");
+  // (what makes an exported file, there from the start in the app: Workspace/parts/all)
+  await import("../../testing/exportingThere");
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const doc = createWorkspaceDocument();
   storeOf(doc).getState().addBondedPair({ x: -1, y: 0 }, { x: 1, y: 0 });

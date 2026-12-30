@@ -80,7 +80,6 @@ import { chainFrom } from "./components/chainFrom";
 import { cleaningThere, cleanUp, drawnFlatOn, molblockArriving, namedArriving, opensDrawn, smilesArriving } from "./chem/cleaningAsked";
 import { smilesSaid, withoutStereoOpen, type Arrived } from "./chem/openSaid";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
-import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import { apartFromArrowSaid, leftOutOfFileSaid, saidOnCard } from "./utils/leftOutOfFile";
 import { sdRecordsSaid } from "./utils/sdRecords";
@@ -202,7 +201,7 @@ import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
-import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
+import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
 import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
@@ -1611,6 +1610,9 @@ function WorkspaceContent({
   const quickAdd = useEditor((s) => s.quickAdd);
   // (what is typed there is laid out)
   useAhead("cleaning", !!quickAdd && edited);
+  // (Copy and Export are likely next: a copy goes on the clipboard within a moment of its press, or a browser refuses it)
+  const anySelectedNow = useEditor(anySelected);
+  useAhead("exporting", (!!menu || anySelectedNow) && edited);
   // the pen's card, while writing with a mouse or a trackpad (docs/PRESENTING.md, *Handwriting*)
   const inkMode = useEditor((s) => s.inkMode);
   const endInk = useCallback(() => store.getState().setInkMode(null), [store]);
@@ -2369,6 +2371,7 @@ function WorkspaceContent({
   useAhead("workflow", useEditor((s) => s.sets.length > 0 || s.steps.length > 0));
   // (slides and print frames, the talk given from them, and what is written for paper: likewise)
   const presenting = usePart("presenting");
+  const exportingHere = usePart("exporting");
   useAhead("presenting", useEditor((s) => s.slides.length > 0));
   // (the texts' sheets, and what the column shows of them: there wherever a page holds one)
   const column = usePart("column");
@@ -2415,7 +2418,9 @@ function WorkspaceContent({
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column && presenting ? { cut: presenting.cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) });
+    const card: typeof exporting = { writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column && presenting ? { cut: presenting.cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) };
+    // (of what was selected as it was asked, where the card itself is still to come)
+    doWith("exporting", store, () => setExporting(card));
   };
   // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
   const exportAsk = useEditor((s) => s.exportAsk);
@@ -2809,8 +2814,8 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {exporting && (
-          <ExportCard
+        {exporting && exportingHere && (
+          <exportingHere.ExportCard
             key="export"
             writers={exporting.writers}
             from={exporting.from}
@@ -2844,16 +2849,16 @@ function WorkspaceContent({
               // (an RXN file: the structures apart from the arrow; a column of the page as a picture: what its edge cuts)
               ...(id === "rxn" ? apartFromArrowSaid(exporting.part.part, () => seenDrawing(exportedDrawn(store.getState(), exporting.part.part))) : []),
               ...(id === "svg" || id === "png" || id === "pdf" ? (exporting.cut ?? []) : []),
-              ...(id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
+              ...(id === "pdb" ? exportingHere.pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
             ]}
             measure={(id) => {
               const state = store.getState();
               const style = styleOf(state.docStyle);
               // (a column: its own size, and the typefaces its words are set in)
-              if (exporting.part.part.column && presenting) return presenting.columnMeasured(exporting.part.part.column, pictureDrawn(exporting.part.part, state, style));
+              if (exporting.part.part.column && presenting) return presenting.columnMeasured(exporting.part.part.column, exportingHere.pictureDrawn(exporting.part.part, state, style));
               // (a PDF as far as the pages of PDFs among it reach, which no other picture holds)
-              const itsPdf = (door: Doors["presenting"] | null) => (door ? door.partDrawn : pictureDrawn)(exporting.part.part, state, style, learnPrinting);
-              return id !== "pdf" ? pictureDrawn(exporting.part.part, state, style) : presenting ? itsPdf(presenting) : doorFor("presenting", store).then(itsPdf);
+              const itsPdf = (door: Doors["presenting"] | null) => (door ? door.partDrawn : exportingHere.pictureDrawn)(exporting.part.part, state, style, learnPrinting);
+              return id !== "pdf" ? exportingHere.pictureDrawn(exporting.part.part, state, style) : presenting ? itsPdf(presenting) : doorFor("presenting", store).then(itsPdf);
             }}
             ownWidth={exporting.part.part.column && presenting?.columnSaid(exporting.part.part.column)}
             onCancel={() => setExporting(null)}

@@ -800,6 +800,12 @@ kept and done in its order as it comes. Those with a door:
   draws, what reads what a drawing states, and what is asked before: which structures a Clean-up is of (`chem/piecesAsked`,
   `partSelected`, `mappedSteps`), what of a drawing a 3D structure is made of (`chem/blocks3d`), whether two drawings say the same
   (`chem/sameStereo`), and the engine itself where a label's group is placed by it (`lib/chem/abbreviationPlace`);
+- `exporting`, what is written of the page for other programs: the card *Export* opens, the pictures of a drawing (`exportMade`, `picture`,
+  `render3d`), a PDB file, and the pictures a copy has with it, Office's among them. In a browser it is asked for as something is selected on
+  a page being edited or a menu opens, so that a copy finds it there: a browser lets a page write its clipboard only for a few seconds after
+  the press. A copy made before it has come waits for it; where it cannot be had, the structure is copied without its picture, and that is
+  said. The page keeps a drawing's text as a MOL, SD, RXN or XYZ file (`fileActions` `drawnFileText`), what a copy holds for Meno, the
+  reading of a PNG pasted (`structureInPicture`), and the saving of a workspace, which needs none of it;
 - `column`, the texts and their column: the column at the page's side with all it shows (texts, PDFs, sets' tables, the slides' steps), what
   the canvas draws of it, the texts' sheets on the page, and the grammars both are read by. In a browser a document that holds a text, or a
   PDF read in the column, is shown once it is there; else it is asked for as a menu that offers a text, a table or the slides' steps opens,

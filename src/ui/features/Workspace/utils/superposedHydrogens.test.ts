@@ -7,7 +7,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { poseOf, seenOnPage, solidOf } from "./molecule3d";
 import { readStructures } from "../../../../lib/io/structures";
-import { pdbFileText } from "../fileActions";
+import { pdbFileText } from "../exportMade";
 import { carriedOf } from "./workspace";
 
 // The hydrogens of an entry's chains (docs/WORKSPACE.md, *A protein's hydrogens*) given to one of two entries laid on each other: the

@@ -7,6 +7,7 @@ const FETCHED: { [N in PartName]: () => Promise<Doors[N]> } = {
   cleaning: () => Promise.all([import("./cleaning"), import("../chem/layOut").then((m) => m.layoutWorkersFound())]).then(([m]) => m.cleaning),
   column: () => import("./column").then((m) => m.column),
   conversations: () => import("./conversations").then((m) => m.conversations),
+  exporting: () => import("./exporting").then((m) => m.exporting),
   looks: () => import("./looks").then((m) => m.looks),
   pictureReading: () => import("./pictureReading").then((m) => m.pictureReading),
   presenting: () => import("./presenting").then((m) => m.presenting),
