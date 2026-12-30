@@ -57,9 +57,10 @@ describe("the labels of three chelates at one metal", () => {
 });
 
 describe("a group at the end of one bond", () => {
+  // (a ring's bond comes near it as the drawing is set: it is turned a little off that, lib/layout/endsAside, and reads as before)
   it("is written on its row, not over or under itself, where a bond comes near and does not touch it: phorbol's OH", async () => {
     const m = await smilesDrawing("C[C@@H]1[C@H]([C@@]2([C@@H](C2(C)C)[C@H]3[C@]1([C@@H]4C=C(C(=O)[C@]4(CC(=C3)CO)O)C)O)O)O", MENO);
-    expect(near(m)).toHaveLength(1);
+    expect(near(m)).toEqual([]);
     expect(m.atoms.filter((a) => a.reads === "above" || a.reads === "below")).toEqual([]);
   });
 });

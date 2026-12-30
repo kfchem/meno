@@ -2,6 +2,7 @@ import { programEntries } from "../workflow/programs";
 import { jobStateSaid } from "../utils/texts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STOPPED_ALONE, type Job, type JobAsk } from "../../../../lib/jobs";
+import { skeletonWhy } from "../../../../lib/chem/skeleton";
 
 /** The jobs, as the test has them: each one's record, its log and its files; and what was asked. */
 const jobs = new Map<string, Job & { log: string; files: Record<string, string> }>();
@@ -1958,7 +1959,7 @@ describe("a step that runs a plugin's program", () => {
     end(1);
     await st().lookAtJobs();
     await ran;
-    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused)" });
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused: It ran in the gas phase, not in CONT(water) as asked)" });
     const failedOnes = setMembers(st(), resultOf(st(), step, "failed")!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
     expect(failedOnes.map((m) => m.failed)).toEqual([[{ kind: "refused", why: "It ran in the gas phase, not in CONT(water) as asked" }]]);
 
@@ -1980,7 +1981,7 @@ describe("a step that runs a plugin's program", () => {
     end(1, "done", { log: "Tightbind's output" });
     await other.st().lookAtJobs();
     await again;
-    expect(other.st().steps.find((s) => s.id === other.step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused)" });
+    expect(other.st().steps.find((s) => s.id === other.step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused: It ran in CONT(acetone), not in CONT(water) as asked)" });
     const refused = setMembers(other.st(), resultOf(other.st(), other.step, "failed")!).molecules.map((id) => other.st().molecules3d.find((m) => m.id === id)!);
     expect(refused.map((m) => m.failed)).toEqual([[{ kind: "refused", why: "It ran in CONT(acetone), not in CONT(water) as asked" }]]);
   });
@@ -1996,7 +1997,7 @@ describe("a step that runs a plugin's program", () => {
     end(2);
     await st().lookAtJobs();
     await ran;
-    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 1 of 3 \u00b7 2 of 3 failed (2: not started)" });
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 1 of 3 \u00b7 2 of 3 failed (2: not started: tightbind could not be started)" });
     expect(st().molecules3d).toHaveLength(3 + 1 + 2);
     // (where it did not: the plugin's, for each entry of the job)
     worker.prepare.mockImplementationOnce(async () => ({ jobs: [{ entries: [0, 1], ...two }, { entries: [2], ...two }] }) as never);
@@ -2095,7 +2096,7 @@ describe("a step that runs a plugin's program", () => {
     end(2);
     await st().lookAtJobs();
     await ran;
-    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused)" });
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: `0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused: ${why})` });
     const failedSet = resultOf(st(), step, "failed")!;
     const failedOnes = setMembers(st(), failedSet).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
     expect(failedOnes.map((m) => m.failed)).toEqual([[{ kind: "refused", why }]]);
@@ -2115,7 +2116,7 @@ describe("a step that runs a plugin's program", () => {
     end(2);
     await st().lookAtJobs();
     await ran;
-    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused)" });
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: `0:01 \u00b7 2 of 3 \u00b7 1 of 3 failed (1: refused: ${skeletonWhy()})` });
     const failedOnes = setMembers(st(), resultOf(st(), step, "failed")!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
     expect(failedOnes.map((m) => [m.atoms.length, m.failed?.[0]?.kind, m.failed?.[0]?.why])).toEqual([[1, "refused", expect.stringMatching(/^This molecule has no hydrogens/)]]);
   });
@@ -2924,8 +2925,8 @@ describe("a plugin's conformer search, and its duplicates", () => {
       const made = st().sets.find((b) => b.made?.step === step && b.made.holds === "conformers")!;
       return [st().steps.find((s) => s.id === step)!.ran?.said, countSaid(made, countOf(st(), made))];
     };
-    expect(await said([0, 2], [1])).toEqual(["0:08 \u00b7 4 conformers of 2 compounds \u00b7 1 of 3 failed (1: refused)", "4 conformers of 2 compounds"]);
-    expect(await said([1], [0, 2])).toEqual(["0:08 \u00b7 2 conformers \u00b7 2 of 3 failed (2: refused)", "2 conformers of 1 compound"]);
+    expect(await said([0, 2], [1])).toEqual(["0:08 \u00b7 4 conformers of 2 compounds \u00b7 1 of 3 failed (1: refused: Bond orders unknown)", "4 conformers of 2 compounds"]);
+    expect(await said([1], [0, 2])).toEqual(["0:08 \u00b7 2 conformers \u00b7 2 of 3 failed (2: refused: Bond orders unknown)", "2 conformers of 1 compound"]);
   });
 
   it("asks a search run as jobs for half its tries free of its own rules for torsions, with each molecule, where its plugin takes them so - and as it was where not", async () => {
