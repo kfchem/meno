@@ -27,8 +27,8 @@
   "pages": {
     "a picture made beforehand": 8280,
     "a molfile": 320000,
-    "a SMILES": 593000,
-    "a SMILES, no worker let start": 592500,
+    "a SMILES": 595000,
+    "a SMILES, no worker let start": 594500,
     "a SMILES, and its molfile taken": 619500,
     "the app's page by itself, no part fetched": 2290000,
     "a structure looked at": 2463000,
@@ -36,7 +36,7 @@
     "a drawing cleaned up": 2504000,
     "a drawing copied or exported": 2495500,
     "a molecule looked at": 2426500,
-    "a structure read out of a picture": 2681000
+    "a structure read out of a picture": 2687000
   },
   "files": {
     "editing": 131,
