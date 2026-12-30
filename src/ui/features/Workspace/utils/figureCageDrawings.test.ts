@@ -90,4 +90,19 @@ describe("a cage's own drawing read back", () => {
     expect(bonded(read)).toBe(bonded(model));
     expect([...read.atoms, ...read.bonds].flatMap((x) => x.unsure?.said ?? [])).toEqual([]);
   }, measured(3000));
+
+  // (its wide end meets the bridge's next bond aslant, and at its tip a ring's bond leaves the corner 30 degrees off it: that bond's ink, counted
+  // as the wedge's, hid which way it widens, and its wide corner was read as an atom of its own - a CH2 too many)
+  it.each([
+    ["morphine", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O", "meno"],
+    ["morphine", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O", "wiley"],
+    ["morphine", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O", "nature"],
+    ["codeine", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)OC)O[C@H]3[C@H](C=C4)O", "acs1996"],
+    ["bilobalide", "CC(C)(C)[C@@]1(C[C@H]2[C@@]3([C@]14[C@H](C(=O)O[C@H]4OC3=O)O)CC(=O)O2)O", "rsc"],
+  ])("h of a bridge as a wedge in a picture, its end no atom of its own: %s, %s", (_, smiles, style) => {
+    const { model, read } = fromPicture(smiles, style);
+    expect(read.atoms.length).toBe(model.atoms.length);
+    expect(identityOfDrawn(read).text).toBe(identityOfDrawn(model).text);
+    expect([...read.atoms, ...read.bonds].flatMap((x) => x.unsure?.said ?? [])).toEqual([]);
+  }, measured(3000));
 });

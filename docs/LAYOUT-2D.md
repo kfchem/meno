@@ -2732,6 +2732,23 @@ its own wedge, and its NH2 in the open. And a chain's bare end that stops
 within a quarter of a bond of a label not its own, as if bonded to it, is
 turned to the other side of its chain where it is clear there
 (`endsTurned`): a methionine's CH3 under the H2N of the chain's N end.
+Last, a group of one atom - an OH, a methyl - whose label is still met by
+a bond or another label, or whose bond meets a label, is turned about the
+atom it hangs from, at its own length, by the least angle that frees that
+place (`endsAside.ts`): tacrolimus's OH on the hemiketal carbon stood
+upright with its H 0.11 of a bond from the wedge of the methyl on the
+next carbon, and leans seven degrees off it now; phorbol's OH beside its
+five-membered ring the same, and forskolin's 9-OH four degrees off the
+wedge of the methyl beside it. It is turned for twice the room the page
+keeps round a label, for half as much again where there is not that, or
+for that room itself, and by 20 degrees at most (`ASIDE_MOST`); it comes
+no nearer than 35 degrees to another bond at its atom, unless it stood
+nearer. Nothing else is moved: no ring, no chain, no group in depth, on
+a metal or in a cross of four bonds (tetrafluorobromate, whose charge
+stands close to a fluorine), and no other place may come as near for it,
+no centre read otherwise, no fault or crowding be added. Where one such turn does not
+free the place, or what is met ends in no single atom - polymyxin B1's
+NH beside a phenylalanine's ring - the drawing stays as it is.
 `layout-drawings` writes each drawing's readings and its bonds through
 labels, lists every drawing with one, and counts a change in them as a
 difference.

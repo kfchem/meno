@@ -92,7 +92,11 @@ const laidOf = new WeakMap<readonly Caption[], { by: readonly unknown[]; laid: L
 /** An arrow as it is drawn out, by the arrow as it was made: given again while it is drawn so. */
 const drawnAs = new WeakMap<Arrow, Arrow>();
 
-/** The longest an arrow is drawn out for its words, in ems of the labels: conditions of the usual length on one line ("DMP (1.2 equiv), NaHCO3,"), half a printed column. */
+/**
+ * The longest an arrow is drawn out for its words, in ems of theirs: conditions of the usual length on one line ("DMP (1.2 equiv), NaHCO3,"),
+ * half a printed column. (As every length worked out from words here is: a change of the drawing style changes their size by the ratio the
+ * page changes by, and the labels' by another - ../restyle `wordsBy` -, and the arrow is to be as many bonds long after it as before.)
+ */
 export const ARROW_MOST = 12;
 
 /** A page's arrows and captions as they are drawn. */
@@ -152,7 +156,6 @@ export function wordsLaidAmong(page: ArrowWordsPage, words: Caption, opts: Layou
 
 function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: LayoutOptions): LaidPage {
   const set = labelSetOf(opts);
-  const gap = ARROW_CLEAR * opts.fontPx;
   const out = new Map<Caption, Laid>();
   for (const c of captions) if (c.stands) out.set(c, asItStands(c, opts));
   // (what stands on the page, gathered once some words are too long for their arrow)
@@ -165,12 +168,14 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
     // (one that turns, drawn as it was made: each of its words by an arm of it - ./arrowArms)
     if (arrow.corners?.length && headsOf(arrow) === 1) {
       const words = own.map((c) => toLay(c, opts));
+      const em = Math.max(...own.map((c) => wordsFontPx(c, opts)));
+      const gap = ARROW_CLEAR * em;
       let near: Ink[] | undefined;
       const ink = () => {
         if (near) return near;
         boxes ??= inkOf(page, opts, captions);
         const span = spanOf(arrow);
-        const [w, h] = [2 * Math.max(...words.map((s) => s.halfW)) + gap, 2 * Math.max(...words.map((s) => s.halfH + opts.fontPx * (s.words + 1))) + gap];
+        const [w, h] = [2 * Math.max(...words.map((s) => s.halfW)) + gap, 2 * Math.max(...words.map((s) => s.halfH + em * (s.words + 1))) + gap];
         return (near = [
           ...boxes,
           ...structureInk(arrow, span, page, opts, span.halfW + w, span.halfH + h),
@@ -178,7 +183,7 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
           ...wordsInk(captions, arrow.id, page.arrows, opts, out),
         ]);
       };
-      laidByArms(inkPoints(arrow), words, { clear: gap, between: BETWEEN_WORDS * opts.fontPx, most: ARROW_MOST * opts.fontPx, ink }).forEach((way, i) => {
+      laidByArms(inkPoints(arrow), words, { clear: gap, between: BETWEEN_WORDS * em, most: ARROW_MOST * em, ink }).forEach((way, i) => {
         if (way) out.set(own[i], laidSo(own[i], { breaks: way.breaks, by: way.by, parts: [way] }, opts));
       });
       return;
@@ -186,7 +191,7 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
     const need = (words: readonly Laid[], ways?: ReadonlyMap<Caption, Way>) =>
       words.map((c) => {
         const parts = ways?.get(c)?.parts ?? [sizeOf(c, opts)];
-        return { arrow: arrow.id, x: c.x, y: c.y, halfW: Math.max(...parts.map((p) => p.halfW)), halfH: Math.max(...parts.map((p) => p.halfH)) };
+        return { arrow: arrow.id, x: c.x, y: c.y, halfW: Math.max(...parts.map((p) => p.halfW)), halfH: Math.max(...parts.map((p) => p.halfH)), em: wordsFontPx(c, opts) };
       });
     // (all its words fit it as it was made)
     const wanted = drawnFor(arrow, need(own), opts);
@@ -216,12 +221,14 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
         let nearer = false;
         for (const c of here.filter((c) => (across(c) >= 0 ? 1 : -1) === side).sort((p, q) => Math.abs(across(p)) - Math.abs(across(q)))) {
           const typed = sizeOf(c, opts);
+          const em = wordsFontPx(c, opts);
+          const gap = ARROW_CLEAR * em;
           const along = (l: SchemeArrow) => Math.abs((c.x - l.x) * ux + (c.y - l.y) * uy);
           const over = (l: SchemeArrow) => Math.abs(ux) * (l.length - 2 * along(l));
           // (as wide as the arrow as it was made, whatever stands beside them; at the most, as it is drawn out)
           const least = over(line);
           // (one with several heads is drawn out from its tail and at its points, not about the words: they have as much of what they ask as it goes)
-          const asked = Math.min(2 * typed.halfW, ARROW_MOST * opts.fontPx);
+          const asked = Math.min(2 * typed.halfW, ARROW_MOST * em);
           // (nor is one that turns)
           const widest = arrow.corners?.length ? Math.max(least, asked) : lines.length > 1 ? least + Math.max(0, asked - least) * share : over(mostLines[k]);
           // (in lines beginning so, all on their side of the arrow: each part's middle, and how far it reaches)
@@ -244,7 +251,7 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
           if (!c.width && 2 * typed.halfW > least) {
             const wide = partWide(c, opts, set);
             // (all that may stand beside them, however many lines they come to)
-            const tall = typed.halfH + 2 * opts.fontPx * c.text.split(/\s+/).length;
+            const tall = typed.halfH + 2 * em * c.text.split(/\s+/).length;
             const ink = [...boxes!, ...structureInk(c, c, page, opts, typed.halfW + gap, further + tall), ...arrowInk(arrows, arrow, line), ...wordsInk(captions, arrow.id, page.arrows, opts, out)];
             const turns = arrowInk([arrow], arrow, line);
             // (never narrower than the arrow as it was made - but clear of its own arms, where it turns)
@@ -309,21 +316,20 @@ export function asItStands(c: Caption, opts: LayoutOptions): Laid {
 }
 const stoodAs = new WeakMap<Caption, { opts: LayoutOptions; laid: Laid }>();
 
-type Words = { arrow: number } & Pt & Half;
+type Words = { arrow: number; em: number } & Pt & Half;
 
 /**
- * `arrow` as long as `words` over it and under it need, up to `ARROW_MOST` ems - with nothing beside it: itself, where it is as long - or
+ * `arrow` as long as `words` over it and under it need, each up to `ARROW_MOST` of its ems - with nothing beside it: itself, where it is as long - or
  * where it turns: its corners are where a person put them, and one stretch drawn out would take them from there.
  */
 function drawnFor(arrow: Arrow, words: readonly Words[], opts: LayoutOptions): Arrow {
   if (arrow.corners?.length) return arrow;
   const lines = wordsLines(arrow);
-  const most = (ARROW_MOST / 2 - ARROW_PAST_WORDS) * opts.fontPx;
   const held = words.map((w) => {
     const l = lines.length === 1 ? lines[0] : (lines[(wordsHead(arrow, w) ?? -1) + 1] ?? lines[0]);
     const [ux, uy] = [Math.cos(l.angle), Math.sin(l.angle)];
     const reach = Math.abs(ux) * w.halfW + Math.abs(uy) * w.halfH;
-    const k = Math.min(1, Math.max(0, most - Math.abs((w.x - l.x) * ux + (w.y - l.y) * uy)) / reach);
+    const k = Math.min(1, Math.max(0, (ARROW_MOST / 2 - ARROW_PAST_WORDS) * w.em - Math.abs((w.x - l.x) * ux + (w.y - l.y) * uy)) / reach);
     return k < 1 ? { ...w, halfW: w.halfW * k, halfH: w.halfH * k } : w;
   });
   return drawnOutForWords([arrow], held, opts.fontPx)[0];
