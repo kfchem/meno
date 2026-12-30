@@ -630,6 +630,11 @@ function wavy(c: Curve, bond: number): Drawn | null {
   return turns >= 2 || swings >= 3 ? { a, b, order: 1, stereo: "wavy" } : null;
 }
 
+/** A label that writes its own charge: Fe2+, NH3+, O-. */
+const SAYS_CHARGE = /[+\-\u2212]\d*$/;
+/** How far from the ring's middle, in its radius, the label a charge drawn in a ring is set by stands at most: it touches the ring, or nearly. */
+const BY_RING = 2.5;
+
 /** How thin a round-capped mark is at the most, in bonds, to be a hash's: its line or its dot. */
 const THIN_MARK = 0.16;
 
@@ -2604,12 +2609,14 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
       ION_LETTERS.set(w.box, w.letters);
     } else left.push(...w.letters);
   });
-  // (each charge drawn in a ring, the nearest atom's - a labelled one's measured from its label, as the ring is set by it)
+  // (each charge drawn in a ring, the nearest atom's - a labelled one's measured from its label, as the ring is set by it - but not that of a
+  //  label that writes its charge itself, a metal's 2+ over its ligand's N, while another is within reach: a label says its charge once)
   const from = (a: ReadAtom, p: Point) => (a.box ? fromBox(p, a.box) : dist(a, p));
   for (const m of marks) {
-    let best = -1;
-    for (let i = 0; i < atoms.length; i++) if (from(atoms[i], m.at) < 1.2 * full && (best < 0 || from(atoms[i], m.at) < from(atoms[best], m.at))) best = i;
-    if (best >= 0) atoms[best] = { ...atoms[best], marked: (atoms[best].marked ?? 0) + m.charge };
+    const near = atoms.flatMap((a, i) => (from(a, m.at) < 1.2 * full ? [i] : [])).sort((i, j) => from(atoms[i], m.at) - from(atoms[j], m.at));
+    const writes = (i: number) => SAYS_CHARGE.test(atoms[i].label ?? "");
+    const best = near.length && writes(near[0]) ? (near.find((i) => atoms[i].label && !writes(i) && from(atoms[i], m.at) < BY_RING * m.r) ?? near[0]) : near[0];
+    if (best != null) atoms[best] = { ...atoms[best], marked: (atoms[best].marked ?? 0) + m.charge };
   }
   // (a radical's electron: a small round dot by an atom, alone - two side by side for a pair - not a letter's, a hash's, nor a
   // line's round end or joint: a dot is drawn half as wide again as a line, or more, and lies at no line's end. Round: curved, or
