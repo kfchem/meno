@@ -46,7 +46,13 @@ export const ticking = (page: Page, file: string): Promise<{ still: number; hold
     let least = 0;
     for (const address of [own, ...brought]) {
       const times = [];
-      for (const k of [1, 2, 3]) times.push(await readIn(address + "?" + k));
+      for (const k of [1, 2, 3]) {
+        // (the 3D engine marks the page and warns of a second of its kind there, which is a fault of a part's: these are ours, and unmarked)
+        const mark = window.__THREE__;
+        delete window.__THREE__;
+        times.push(await readIn(address + "?" + k));
+        window.__THREE__ = mark ?? window.__THREE__;
+      }
       least += Math.min(...times);
     }
     on = false;
