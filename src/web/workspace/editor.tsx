@@ -460,7 +460,8 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   let waited = () => {};
   /** How often it was shown or put by. */
   let turns = 0;
-  const wholeDrawn = () => whole();
+  /** One of its own to each time it is shown: put by and shown again before it was drawn in between, the page still tells it (WholeFrame). */
+  let wholeDrawn = () => whole();
   let drawnNow: [on: boolean, seenBeside: boolean] | null = null;
   const draw = (on: boolean, seenBeside = false) => {
     drawnNow = [on, seenBeside];
@@ -531,6 +532,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
           turned.drawn(true);
           go();
         };
+        wholeDrawn = () => whole();
         draw(true);
       });
     },

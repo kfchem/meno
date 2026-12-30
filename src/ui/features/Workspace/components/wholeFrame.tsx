@@ -27,7 +27,10 @@ export function allCome(page: Object3D): boolean {
   return all;
 }
 
-/** Tells `drawn` once each time the page comes in front (`active`): after the first frame of it that is whole, never before. */
+/**
+ * Tells `drawn` once each time the page comes in front (`active`): after the first frame of it that is whole, never before. Another `drawn`
+ * is another who waits, told as well: a page put by and brought in front again before it was drawn in between was never seen to go.
+ */
 export function WholeFrame({ active, drawn }: { active: boolean; drawn: () => void }) {
   const { growing, leaving, held } = useDrawnLayout();
   const scene = useThree((s) => s.scene);
@@ -37,7 +40,7 @@ export function WholeFrame({ active, drawn }: { active: boolean; drawn: () => vo
   useLayoutEffect(() => {
     waiting.current = active;
     if (active) invalidate();
-  }, [active, invalidate]);
+  }, [active, drawn, invalidate]);
   useFrame(() => {
     if (!waiting.current) return;
     if (growing?.size || leaving?.size || held?.size || viewGoalOf(camera) || !allCome(scene)) return invalidate();
