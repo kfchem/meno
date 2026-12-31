@@ -428,8 +428,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   is said by a bond, a bracket or a structure, shown the first time or put
   back. Each is known by what it is said of, not by its place in the list
   (`utils/textNames`): one that stays, moves or becomes another number has no
-  new fade, and with a structure coming into view they are as strong as it. **The light and the shade behind words are as strong as the
-  words**, coming and going (`Captions2D` `LitAndShaded`).
+  new fade, and with a structure coming into view they are as strong as it.
+  **The light and the shade behind words are as strong as the words**, coming
+  and going (`Captions2D` `LitAndShaded`), while their typeface is still
+  being read too.
 - **What moves for as long as it lasts** (a running step's turning icon,
   its wire's moving dashes) moves only while the page is seen, and goes
   on where it stood when seen again; where the system asks for less
