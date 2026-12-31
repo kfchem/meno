@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DURATION, EASE, EASE_LEAVE, FADE, LEAVE, RISE, eased } from "./motion";
 
@@ -30,5 +31,18 @@ describe("what comes into view by a fade of its own", () => {
 
   it("rises by Meno's curve, as any move", () => {
     expect(RISE.transition).toMatchObject({ duration: DURATION.base, ease: EASE });
+  });
+});
+
+describe("what only fades", () => {
+  it("does so evenly wherever it is: none on the curve of what moves, a third of its way in its first frame", () => {
+    const ui = fileURLToPath(new URL("../", import.meta.url));
+    const files = readdirSync(ui, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && !/\.test\.tsx$/.test(f));
+    expect(files.length).toBeGreaterThan(100);
+    const found = files.flatMap((f) => {
+      const text = readFileSync(ui + f, "utf8");
+      return [...text.matchAll(/<motion\.\w+[^>]*?initial=\{\{ opacity: 0 \}\}[\s\S]*?>/g)].filter((m) => /ease: EASE\b/.test(m[0])).map(() => f.split("\\").join("/"));
+    });
+    expect(found).toEqual([]);
   });
 });
