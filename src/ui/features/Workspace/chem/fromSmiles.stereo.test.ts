@@ -19,35 +19,6 @@ vi.mock("../../../../lib/roles/worker", () => ({
   },
 }));
 
-/** `input` with each H written as an atom taken as its centre's own: an implicit H, -1 in the configuration. */
-function withoutH(input: LayoutInput): LayoutInput {
-  const degree = degreesOf(input);
-  const isH = (i: number) => input.atoms[i].el === "H" && degree[i] === 1;
-  const kept = input.atoms.map((_, i) => i).filter((i) => !isH(i));
-  const at = new Map(kept.map((i, k) => [i, k]));
-  const extra = input.atoms.map(() => 0);
-  for (const b of input.bonds) {
-    if (isH(b.a)) extra[b.b]++;
-    else if (isH(b.b)) extra[b.a]++;
-  }
-  const centres = centresOf(input);
-  return {
-    atoms: kept.map((i, k) => {
-      const { tetra: _t, ...a } = input.atoms[i];
-      return { ...a, hs: (a.hs ?? 0) + extra[i], ...(centres[k] ? { tetra: centres[k] } : {}) };
-    }),
-    bonds: input.bonds
-      .filter((b) => !isH(b.a) && !isH(b.b))
-      .map(({ stereo, ...b }) => ({
-        ...b,
-        a: at.get(b.a)!,
-        b: at.get(b.b)!,
-        // (a double bond's cis or trans, against the atoms kept: none of these molecules has one against an H)
-        ...(stereo && at.has(stereo.refs[0]) && at.has(stereo.refs[1]) ? { stereo: { ...stereo, refs: [at.get(stereo.refs[0])!, at.get(stereo.refs[1])!] as const } } : {}),
-      })),
-  };
-}
-
 const degreesOf = (input: LayoutInput) => {
   const degree = input.atoms.map(() => 0);
   for (const b of input.bonds) {
