@@ -75,7 +75,8 @@ export function crownOnMetal(input: LayoutInput, laid: Layout2D, m: number, draw
   if (pairs.length > 1) return null;
   const pair = pairs[0] ?? [];
   const chelate = pair.length ? reached(near, pair[0], new Set([m])) : new Set<number>();
-  if ([...chelate].some((a) => laid.depth[a] != null) || laid.wedges.some((w) => chelate.has(w.from))) return null;
+  // (one with rings turned out of the page, a diphosphine's phenyls, or with wedges of its own is turned about the metal, never over)
+  const oneWay = [...chelate].some((a) => laid.depth[a] != null) || laid.wedges.some((w) => chelate.has(w.from));
   const angle = (v: number) => ownMath.atan2(laid.y[v] - laid.y[m], laid.x[v] - laid.x[m]);
   // (undrawn, each of the ring's three has one of the other three across: the way that is straightest over all, not the nearest of each, which two may share)
   const facing = new Map(drawn);
@@ -92,7 +93,20 @@ export function crownOnMetal(input: LayoutInput, laid: Layout2D, m: number, draw
   const rank = (v: number) => near[m].filter((o) => order(o, v) < 0).length;
   const waysOf = (ring: readonly number[]) => [0, 3, 6].flatMap((k) => [1, -1].map((s) => ring.map((_, i) => ring[(k + s * i + 9) % 9])));
   const cost = (r: number[]) => [r[3], r[0], r[6]].flatMap((d) => [rank(across(d)), rank(d)]);
-  const chosen = rings.flatMap(waysOf).filter((r) => !pair.length || pair.includes(across(r[3]))).reduce((p, q) => {
+  const from = (a: number): Pt => ({ x: laid.x[a], y: laid.y[a] });
+  const centre = from(m);
+  const at = (p: Pt): Pt => ({ x: centre.x + p.x, y: centre.y + p.y });
+  /** Where the chelate goes below the crown `r`: as wide as it is, its two donors as far out as they are apart, and the rest of it away from the metal; null where that would turn it over and it may not be. */
+  const chelateBelow = (r: readonly number[]): ((p: Pt) => Pt) | null => {
+    const [p, q] = pair.map(from);
+    const [P, Q] = pair.map((d) => at(way(ownMath.hypot(p.x - q.x, p.y - q.y), [-30, -90, -150][[0, 3, 6].findIndex((i) => across(r[i]) === d)])));
+    const far = (to: (a: Pt) => Pt) => [...chelate].reduce((t, a) => t + ownMath.hypot(to(from(a)).x - centre.x, to(from(a)).y - centre.y), 0);
+    const [asIs, over] = [false, true].map((mirror) => onto(p, q, P, Q, mirror));
+    return far(over) <= far(asIs) ? asIs : oneWay ? null : over;
+  };
+  const ways = rings.flatMap(waysOf).filter((r) => !pair.length || (pair.includes(across(r[3])) && !!chelateBelow(r)));
+  if (!ways.length) return null;
+  const chosen = ways.reduce((p, q) => {
     const [a, b] = [cost(p), cost(q)];
     const k = a.findIndex((c, i) => c !== b[i]);
     return k >= 0 && b[k] < a[k] ? q : p;
@@ -101,9 +115,6 @@ export function crownOnMetal(input: LayoutInput, laid: Layout2D, m: number, draw
   const x = [...laid.x];
   const y = [...laid.y];
   let hydrogens = laid.hydrogens;
-  const from = (a: number): Pt => ({ x: laid.x[a], y: laid.y[a] });
-  const centre = from(m);
-  const at = (p: Pt): Pt => ({ x: centre.x + p.x, y: centre.y + p.y });
   const put = (which: ReadonlySet<number>, to: (p: Pt) => Pt) => {
     for (const a of which) ({ x: x[a], y: y[a] } = to(from(a)));
     hydrogens = hydrogens.map((h) => (which.has(h.on) ? { ...h, at: to(h.at) } : h));
@@ -124,16 +135,7 @@ export function crownOnMetal(input: LayoutInput, laid: Layout2D, m: number, draw
   const below = rings.find((r) => !r.includes(chosen[0]));
   if (below) crowned(waysOf(below).find((r) => [0, 3, 6].every((i) => r[i] === across(chosen[i])))!, -1);
   else [0, 3, 6].forEach((i, k) => pair.includes(across(chosen[i])) || put(reached(near, across(chosen[i]), new Set([m])), onto(centre, from(across(chosen[i])), centre, at(way(1, [-30, -90, -150][k])), false)));
-  if (pair.length) {
-    // (as wide as it is, its two donors as far out as they are apart, and the rest of it away from the metal)
-    const [p, q] = pair.map(from);
-    const [P, Q] = pair.map((d) => at(way(ownMath.hypot(p.x - q.x, p.y - q.y), [-30, -90, -150][[0, 3, 6].findIndex((i) => across(chosen[i]) === d)])));
-    const out = [false, true].map((mirror) => onto(p, q, P, Q, mirror)).reduce((one, other) => {
-      const far = (to: (a: Pt) => Pt) => [...chelate].reduce((s, a) => s + ownMath.hypot(to(from(a)).x - centre.x, to(from(a)).y - centre.y), 0);
-      return far(other) > far(one) ? other : one;
-    });
-    put(chelate, out);
-  }
+  if (pair.length) put(chelate, chelateBelow(chosen)!);
   return { ...laid, x, y, hydrogens };
 }
 

@@ -202,6 +202,7 @@ describe("a ring that caps a metal another ligand holds by two donors", () => {
     ["a phenanthroline", "[OH2]->[Ru+2]123(<-n4cccc5ccc6cccn->1c6c54)<-[NH]4CC[NH]->2CC[NH]->3CC4"],
     ["an acetylacetonate, a methyl on each N", "Cl[Ru+]123(OC(C)=CC(C)=O->1)<-N4(C)CCN->2(C)CCN->3(C)CC4"],
     ["a diphosphine with its phenyls", "Cl[Ru+]123(<-P(c4ccccc4)(c4ccccc4)CCP->1(c4ccccc4)c4ccccc4)<-[NH]4CC[NH]->2CC[NH]->3CC4"],
+    ["a diphosphine of one carbon, a ring of four with the metal", "Cl[Ru+]123(<-P(c4ccccc4)(c4ccccc4)CP->1(c4ccccc4)c4ccccc4)<-[NH]4CC[NH]->2CC[NH]->3CC4"],
   ])("%s: its two donors side by side below, one across from the ring's middle donor, nothing on anything but the one bridge; and nothing refused", async (_name, smiles) => {
     const m = await smilesDrawing(smiles, MENO);
     const s = seen(m);
@@ -214,11 +215,11 @@ describe("a ring that caps a metal another ligand holds by two donors", () => {
     const metal = at.get(s.metal)!;
     expect(Math.abs(alone.x - metal.x)).toBeGreaterThan(0.5 * NOMINAL_BOND_LENGTH);
     expect(alone.y).toBeLessThan(metal.y);
-    expect(identityOfDrawn(m).text).toBe(identityText(smilesUnplaced(smiles).input));
+    // (a phenyl by its name read as the group it is, here and below)
+    expect(identityText(structureInputOf(m).input)).toBe(identityText(smilesUnplaced(smiles).input));
     const { said, now } = await pageCleaned([m]);
     expect(said).toBeNull();
     expect(seen(now[0]).ways).toEqual(lines);
-    // (a phenyl by its name read as the group it is)
     const [was, is] = [m, now[0]].map((d) => identityText(structureInputOf(d).input));
     expect(is).toBe(was);
   });
