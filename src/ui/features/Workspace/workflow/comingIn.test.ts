@@ -1,0 +1,115 @@
+/** What a step says it lacks before it runs: a property nothing before it gives (./comingIn, ./filterAsks). */
+import { describe, expect, it } from "vitest";
+import type { Property } from "../../../../lib/entry";
+import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
+import type { Molecule3D } from "../store/types";
+import { matchNeeds } from "./comingIn";
+import { filterAsks } from "./filterAsks";
+import { resultOf } from "./flow";
+import type { StepKind } from "./kinds";
+import { addSet, addStep, connect } from "./model";
+import { runStep, type RunWith } from "./run";
+import "../../../../testing/runsThere";
+
+const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
+
+/** Water in 3D about `x`, with `properties` of its own. */
+const water = (x: number, properties?: Record<string, Property>): Omit<Molecule3D, "id"> => ({
+  at: { x, y: 0 },
+  title: "water",
+  atoms: [
+    { el: "O", x: 0, y: 0, z: 0 },
+    { el: "H", x: 0.96, y: 0, z: 0 },
+    { el: "H", x: -0.24, y: 0.93, z: 0 },
+  ],
+  bonds: [
+    { a1: 0, a2: 1, order: 1 },
+    { a1: 0, a2: 2, order: 1 },
+  ],
+  ...(properties ? { properties: [properties] } : {}),
+});
+
+const id = (value: string): Property => ({ value, unit: "none", label: true, status: "computed" });
+
+/** A page with two sets, a molecule in each - the second's with `given` -, and `kinds` one after another from the first. */
+function page(kinds: readonly [StepKind, Record<string, string>?][], given?: Record<string, Property>): WorkspaceDocument {
+  let doc = addMolecule3d(emptyWorkspaceDocument(), water(0));
+  doc = addMolecule3d(doc, water(20, given));
+  doc = addSet(doc, { x0: -3, y0: -3, x1: 3, y1: 3 });
+  doc = addSet(doc, { x0: 17, y0: -3, x1: 23, y1: 3 });
+  let from = doc.sets![0].id;
+  kinds.forEach(([kind, options], k) => {
+    doc = addStep(doc, kind, 40 * (k + 1), 0, options ?? {});
+    const step = doc.steps![doc.steps!.length - 1].id;
+    doc = connect(doc, { set: from }, step);
+    from = resultOf(doc, step)?.id ?? from;
+  });
+  return doc;
+}
+const last = (doc: WorkspaceDocument) => doc.steps![doc.steps!.length - 1];
+const asks = (doc: WorkspaceDocument) => filterAsks(doc, last(doc), W.byOf).needs;
+
+describe("a Filter behind steps that have not run", () => {
+  const MW = { conditions: "MW < 500 and logP < 5" };
+  it("says before the run that no entry has the MW it asks for, and that the Descriptors step gives it", () => {
+    expect(asks(page([["optimise"], ["rank", { keep: "1" }], ["filter", MW]]))).toBe('No entry has "MW": the Descriptors step gives it');
+    expect(asks(page([["conformers"], ["filter", { conditions: "energy < 3; h-bond donors < 5" }]]))).toBe('No entry has "h-bond donors": the Descriptors step gives it');
+  });
+  it("says nothing where a step before it gives it: Descriptors, a model, a step that writes a value of that name", () => {
+    expect(asks(page([["optimise"], ["descriptors"], ["filter", MW]]))).toBeUndefined();
+    expect(asks(page([["descriptors"], ["optimise"], ["rank", { keep: "1" }], ["filter", MW]]))).toBeUndefined();
+    expect(asks(page([["add", { as: "mw" }], ["filter", { conditions: "MW < 500" }]]))).toBeUndefined();
+  });
+  it("says nothing of any other name a step to be run may give, nor where nothing is wired in yet", () => {
+    expect(asks(page([["optimise"], ["filter", { conditions: "energy < 3 and nll < 30" }]]))).toBeUndefined();
+    let doc = page([]);
+    doc = addStep(doc, "optimise", 40, 0);
+    doc = addStep(doc, "filter", 80, 0, MW);
+    doc = connect(doc, { set: resultOf(doc, doc.steps![0].id)!.id }, last(doc).id);
+    expect(asks(doc)).toBeUndefined();
+  });
+  it("reads the names through steps that hand their entries on, a Tag's own among them", () => {
+    expect(asks(page([["tag", { name: "start" }], ["rank", { keep: "1" }], ["filter", { conditions: "nll < 30" }]]))).toMatch(/^No entry has "nll"\. They have .*\bstart\b/);
+    expect(asks(page([["tag", { name: "start" }], ["filter", { conditions: "start = start-1" }]]))).toBeUndefined();
+  });
+});
+
+describe("a step that matches its two inputs on a property", () => {
+  /** Re-bond (or `kind`) with the first set - through `before` - and the second set wired in. */
+  const matched = (kind: StepKind, ports: [string, string], options: Record<string, string>, before: readonly [StepKind, Record<string, string>?][] = [], given?: Record<string, Property>) => {
+    let doc = page(before, given);
+    const from = before.length ? resultOf(doc, last(doc).id)!.id : doc.sets![0].id;
+    doc = addStep(doc, kind, 200, 0, options);
+    const step = last(doc).id;
+    doc = connect(doc, { set: from }, step, ports[0]);
+    return connect(doc, { set: doc.sets![1].id }, step, ports[1]);
+  };
+  const REBOND = ["rebond", ["geometry", "bonding"], { pairs: "property", property: "species" }] as const;
+  const needs = (doc: WorkspaceDocument) => matchNeeds(doc, last(doc), W.byOf);
+  const SAID = "Put a Tag before each and match on its ID; of an SD file's data items only energy, charge and multiplicity are read";
+
+  it("says before the run which input has none with it, in the words its run says", () => {
+    const doc = matched("rebond", ["geometry", "bonding"], REBOND[2]);
+    expect(needs(doc)).toBe(`No entry of Geometry or Bonding has species. ${SAID}`);
+    const said = last(runStep(doc, last(doc).id, W)).ran!.said;
+    expect(said).toContain(needs(doc)!.slice(1));
+    // (one side has it: the other alone is named)
+    expect(needs(matched("rebond", ["geometry", "bonding"], REBOND[2], [], { species: id("a") }))).toBe(`No entry of Geometry has species. ${SAID.replace("each", "it")}`);
+  });
+  it("says so of each kind that matches so, by its inputs' names - and nothing where it matches otherwise", () => {
+    const on = { property: "species" };
+    expect(needs(matched("compare-bonding", ["molecules", "reference"], { reference: "property", ...on }))).toMatch(/^No entry of Molecules or Reference has species\./);
+    expect(needs(matched("atom-map", ["molecules", "reference"], { reference: "property", ...on }))).toMatch(/^No entry of .* or Reference has species\./);
+    expect(needs(matched("path-search", ["start", "end"], { pairs: "property", ...on }))).toMatch(/^No entry of Start or End has species\./);
+    expect(needs(matched("barrier", ["saddles", "starts"], { pairs: "property", ...on }))).toMatch(/^No entry of Saddle points or Starts has species\./);
+    expect(needs(matched("join", ["onto", "from"], { on: "species", carry: "energy" }))).toMatch(/^No entry of Onto or From has species\./);
+    expect(needs(matched("path-search", ["start", "end"], { pairs: "order", ...on }))).toBeUndefined();
+    expect(needs(matched("rebond", ["geometry", "bonding"], { pairs: "each", ...on }))).toBeUndefined();
+  });
+  it("is ready behind a Tag of that name that has not run, and says nothing of a name a program may give", () => {
+    const both = { species: id("species-1") };
+    expect(needs(matched("rebond", ["geometry", "bonding"], REBOND[2], [["tag", { name: "species" }]], both))).toBeUndefined();
+    expect(needs(matched("rebond", ["geometry", "bonding"], REBOND[2], [["tag", { name: "start" }]], both))).toMatch(/^No entry of Geometry has species\./);
+    expect(needs(matched("rebond", ["geometry", "bonding"], REBOND[2], [["optimise"]], both))).toBeUndefined();
+  });
+});

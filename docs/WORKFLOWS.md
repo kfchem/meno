@@ -5851,8 +5851,14 @@ it.
   says so on the card, before the run, with the names there are, twelve of
   them and how many more - and the step does not run; of a number the
   *Descriptors* step works out (MW, logP), that it gives it. Nothing is said of
-  the names while nothing comes in yet, or while a step before it is to
-  run again: what will come in is not known then. A name of Meno's own
+  the names while nothing comes in yet. While a step before it is to run
+  first, only what is sure is said (workflow/comingIn): a number of
+  *Descriptors*' that no entry the chain starts from has and no step before
+  the Filter gives - "No entry has "MW": the Descriptors step gives it" -
+  so that it is not found out at the end of a long run. Any other name is
+  one a program or a model may give, and nothing is said of it; a *Tag*, a
+  *Filter*, a *Rank* and an *Energy window* hand their entries on as they
+  came, so behind those alone every name is known. A name of Meno's own
   that says something where no entry has one - a second imaginary
   frequency, why one failed - is never refused so.
 - **A property against another of the same entry** (2026-10-30): "its"

@@ -53,7 +53,14 @@ export function matchedOn(entries: readonly Entry[], others: readonly Entry[], n
  * all. Null where each input has one, or holds none.
  */
 export function noneHasSaid(inputs: readonly { called: string; entries: readonly Entry[] }[], name: string): string | null {
-  const without = inputs.filter(({ entries }) => entries.length > 0 && !entries.some((e) => e.properties[name])).map((i) => i.called);
+  return noneHasWords(
+    inputs.filter(({ entries }) => entries.length > 0 && !entries.some((e) => e.properties[name])).map((i) => i.called),
+    name,
+  );
+}
+
+/** `noneHasSaid` of the inputs `without` the property `name`, by what each is called: what a step's card says before it runs too. Null where there is none. */
+export function noneHasWords(without: readonly string[], name: string): string | null {
   if (!without.length) return null;
   return `no entry of ${without.join(" or ")} has ${propertyWords(name)}. Put a Tag before ${without.length > 1 ? "each" : "it"} and match on its ID; of an SD file's data items only energy, charge and multiplicity are read`;
 }

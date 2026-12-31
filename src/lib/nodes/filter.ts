@@ -124,6 +124,9 @@ export function namesIn(entries: readonly Pick<Entry, "properties">[], into = ne
 /** How many of the names there are a refusal says; the rest are counted. */
 const NAMES_SAID = 12;
 
+/** That no entry has a property typed so; and of a number the Descriptors step works out, that it gives it. */
+export const noneHasNamed = (typed: string): string => `No entry has "${typed}"${givenByDescriptors(typed) ? ": the Descriptors step gives it" : ""}`;
+
 /** The property a name typed is, of those there are: as it is, else whatever its capitals or as a chemist writes it (`propertyHead`), where one alone is so; else why none is. */
 function nameOf(typed: string, there: Named, sometimes: readonly string[]): { name: string } | { why: string } {
   if (there.has(typed) || sometimes.includes(typed)) return { name: typed };
@@ -133,7 +136,7 @@ function nameOf(typed: string, there: Named, sometimes: readonly string[]): { na
   if (fits.length) return { why: `"${typed}" may be ${fits.join(" or ")}: write it as one of them is` };
   const names = [...there.keys()].map(propertyHead);
   const more = names.length - NAMES_SAID;
-  return { why: `No entry has "${typed}"${givenByDescriptors(typed) ? ": the Descriptors step gives it" : ""}. They have ${names.slice(0, NAMES_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}` };
+  return { why: `${noneHasNamed(typed)}. They have ${names.slice(0, NAMES_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}` };
 }
 
 /**
