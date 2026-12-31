@@ -1108,8 +1108,7 @@ V3000's CFG=2. What RDKit is asked about takes a query bond as the bond it
 is drawn as.
 
 A molecule in 3D - an SD file's records, a copy of molecules in 3D alone,
-and what is sent to the RDKit plugin to draw as a formula or to find bond
-orders and hydrogens for - is written by `writeMolfile3d`, its header
+and what is sent to a plugin chosen to draw it as a formula - is written by `writeMolfile3d`, its header
 saying 3D: V2000 wherever it can be, and V3000 past 999 atoms or bonds, a
 coordinate or a symbol wider than V2000's field, or a coordination or
 hydrogen bond (types 9 and 10). V3000 gives a charge, a radical and an
