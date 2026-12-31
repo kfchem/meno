@@ -69,10 +69,10 @@ describe("conformers sought on the page, in Settings", () => {
 });
 
 describe("Settings, Chemistry: who does what", () => {
-  it("lists the roles plugins fill for a drawing and for molecules in 3D, and nothing Meno does itself", () => {
+  it("lists the roles a plugin can fill for a drawing and for molecules in 3D", () => {
     const html = renderToString(<ChemistrySettings />);
     const at = (where: string) => Object.values(ROLES).flatMap((r) => (r.where === where ? [r.name] : []));
-    expect(at("chemistry")).toEqual(["Structures from SMILES Meno cannot lay out", "Structures read from pictures", "A structure found by its name, in a database outside Meno", "A structure found by its name, in a dictionary on this computer"]);
+    expect(at("chemistry")).toEqual(["Structures from SMILES", "Structures read from pictures", "A structure found by its name, in a database outside Meno", "A structure found by its name, in a dictionary on this computer"]);
     for (const name of [...at("chemistry"), ...at("molecules3d")]) expect(html).toContain(`>${name}<`);
     expect(html).not.toMatch(/Hydrogens, valence|aromatic rings/);
   });
