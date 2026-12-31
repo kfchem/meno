@@ -1,5 +1,6 @@
 import { readSmiles, type SmilesRead } from "../../../../lib/chem/smiles";
 import { unheldSaid, withBlock, type BlockRadical } from "../../../../lib/chem/smilesBlock";
+import { rAtomTyped } from "../../../../lib/chem/rNumbers";
 import { pageCounts } from "../../../../lib/chem/smilesCounts";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { pairedAsDrawn } from "../../../../lib/chem/perception/lonePairs";
@@ -69,8 +70,14 @@ export async function drawnFromSmilesOff(smiles: string, sugars: "flat" | "chair
 export function smilesUnplaced(smiles: string): { model: Model; input: SmilesInput; atoms: number[] } {
   const { model, laid, labels } = toLay(smiles, "flat", true);
   const { sugarsFlat: _flat, ...input } = laid;
-  const r = <A extends { el: string }>(a: A, i: number): A => (a.el === "*" ? { ...a, el: labels?.get(i) ?? "R" } : a);
-  return centresHydrogensFolded({ ...model, atoms: model.atoms.map(r) }, { ...input, atoms: input.atoms.map(r) });
+  // (R1 is the R of group 1, as one typed or a file's is, its number raised: `rAtomTyped`)
+  const named = (a: { el: string }, i: number): { el: string; rgroups?: number[] } => {
+    if (a.el !== "*") return { el: a.el };
+    const label = labels?.get(i) ?? "R";
+    const rgroups = rAtomTyped(label);
+    return rgroups ? { el: "R#", rgroups } : { el: label };
+  };
+  return centresHydrogensFolded({ ...model, atoms: model.atoms.map((a, i) => ({ ...a, ...named(a, i) })) }, { ...input, atoms: input.atoms.map((a, i) => ({ ...a, el: named(a, i).el })) });
 }
 
 /**

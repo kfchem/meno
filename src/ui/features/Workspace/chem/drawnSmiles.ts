@@ -18,6 +18,7 @@ import { readIn, undrawnHydrogens } from "./drawing";
 import { boundByAtoms, facesShown, onlyInRing, ringsBound } from "./facesDrawn";
 import { linesToMiddles, MIDDLE_WHY, middleLeft } from "./etaLines";
 import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { rAtomTyped } from "../../../../lib/chem/rNumbers";
 import { unitsWritten } from "./repeatUnits";
 import { faceOnInputOf, identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
@@ -188,13 +189,16 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   // (the block's atoms, by their places in the text: each centre written in its group, each R its number)
   const place = new Map(written.order.map((i, k) => [i, k]));
   const said = new Set([...inBlock].filter((i) => !written.unwritten.centres.includes(i) && atoms[i].tetra));
-  const rs = new Map(block ? drawn.atoms.flatMap((a, i) => (NUMBERED_R.test(a.el) ? [[place.get(i)!, Number(a.el.slice(1))] as const] : [])) : []);
+  const rs = new Map(block ? drawn.atoms.flatMap((a, i) => (numberOfR(a) ? [[place.get(i)!, numberOfR(a)!] as const] : [])) : []);
   const beside = blockWritten(written.order.length, { groups: groups.map((g) => ({ kind: g.kind, atoms: g.atoms.flatMap((i) => (said.has(i) ? [place.get(i)!] : [])) })), rs });
   return { smiles: beside ? `${written.text} ${beside}` : written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
 }
 
-/** An R group's own number, as a chemist writes it: R1, R12. */
-const NUMBERED_R = /^R[1-9]\d{0,2}$/;
+/** The number of an R atom that has one, R1 or R12; none for a plain R, and none for one that is either of two, which the block has no word for. */
+const numberOfR = (a: Pick<Model["atoms"][number], "el" | "rgroups">): number | null => {
+  const numbers = a.rgroups ?? rAtomTyped(a.el) ?? [];
+  return numbers.length === 1 && numbers[0] > 0 ? numbers[0] : null;
+};
 
 /**
  * The double bonds of the alkenes and chains `m` has on a metal, by their atoms' places in the text (`index`), with the cis or trans the
