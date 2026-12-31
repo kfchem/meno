@@ -2568,9 +2568,9 @@ function Molecule3DView(props: Molecule3DViewProps) {
           {lists.length > 0 && (
             <PageHtml zIndexRange={chip.raised ? CHIP_RAISED_Z : [30, 20]} style={{ pointerEvents: "none" }}>
               <div className="meno-control-chip flex flex-col items-center" style={{ transform: `translate(-50%, ${pagePx(FRAMES_CHIP_GAP + chip.heightPx)})` }}>
-                <div className="relative flex flex-col items-center" style={SIZED_TOP}>
+                <div className="relative flex flex-col items-center" style={{ ...SIZED_TOP, pointerEvents: "auto" }}>
                   {lists.map(({ key, item, leaving }) => (
-                    <div key={key} data-leaving={leaving || undefined} inert={leaving} className={leaving ? "meno-fade-out absolute top-0" : undefined} style={{ pointerEvents: leaving ? "none" : "auto" }}>
+                    <div key={key} data-leaving={leaving || undefined} inert={leaving} className={leaving ? "meno-fade-out pointer-events-none absolute top-0" : undefined}>
                       {item}
                     </div>
                   ))}

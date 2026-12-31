@@ -26,7 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Has = { children?: ReactNode; className?: string; inert?: boolean; style?: { pointerEvents?: string }; title?: string; list?: { label: string } };
+type Has = { children?: ReactNode; className?: string; inert?: boolean; title?: string; list?: { label: string } };
 /** Each list in the HTML last asked for that has any, and what holds it. */
 function lists(): { label: string; goes: boolean; held: Has }[] {
   const found: { label: string; goes: boolean; held: Has }[] = [];
@@ -66,13 +66,13 @@ it("a molecule's list closed, or another opened in its place, fades where it was
   const gone = () => page.does(() => new Promise<void>((r) => setTimeout(r, 200)));
   await page.does(() => page.store.setState((s) => ({ ...s, molecules3d: [molecule] })));
   await open("modes");
-  expect(lists().map((l) => [l.label, l.goes, l.held.style?.pointerEvents])).toEqual([["Vibrations", false, "auto"]]);
+  expect(lists().map((l) => [l.label, l.goes])).toEqual([["Vibrations", false]]);
   await open("orbitals");
   expect(lists().map((l) => [l.label, l.goes])).toEqual([["Vibrations", true], ["Orbitals", false]]);
   await gone();
   expect(lists().map((l) => l.label)).toEqual(["Orbitals"]);
   await open(null);
-  expect(lists().map((l) => [l.label, l.goes, l.held.inert, l.held.style?.pointerEvents])).toEqual([["Orbitals", true, true, "none"]]);
+  expect(lists().map((l) => [l.label, l.goes, l.held.inert, l.held.className!.includes("pointer-events-none")])).toEqual([["Orbitals", true, true, true]]);
   await gone();
   expect(lists()).toEqual([]);
   await page.unmount();
