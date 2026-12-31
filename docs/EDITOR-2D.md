@@ -6030,9 +6030,9 @@ All hover-based, as above.
     where it is sharper than 29 degrees (a mitre's point more than four
     half widths out). Round the outside of a corner that sharp a double
     arrow's outer line goes straight across, as far off as beside the arms.
-  - **Dashed**, any kind - a line with a half head from a dash that runs
-    into the head to a dash at its other end, so that no gap comes beside
-    the head; **thin, regular or thick** - six tenths and
+  - **Dashed**, any kind - a line with a head, whole or half, from a dash
+    that runs into the head to a dash at its other end, its gaps spread a
+    little for that, so that no gap comes beside the head; **thin, regular or thick** - six tenths and
     twice the regular, as a shape's lines are - its heads growing with a
     thick line; and **a colour**, from the colour card its menu opens, as
     an electron-pushing arrow's.
