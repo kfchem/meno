@@ -18,8 +18,8 @@ export type Contacts = { first: Int32Array; others: Int32Array; distance: Float6
 /** A centre's offset, those of the atoms it is held in the middle of, and by how much. */
 export type Centres = readonly { star: number; atoms: readonly number[]; constant: number }[];
 
-/** An atom's offset, those of its neighbours, the two numbers of `freeEnergy` and by how much. */
-export type Free = readonly { centre: number; atoms: readonly number[]; square: number; along: number; constant: number }[];
+/** An atom's offset, those of its neighbours, the numbers of `freeEnergy`, three for each neighbour, and by how much. */
+export type Free = readonly { centre: number; atoms: readonly number[]; square: number; along: readonly (readonly [number, number, number])[]; constant: number }[];
 
 /** Under this square of a sine an angle at a torsion's middle atoms is a straight one, and the torsion says nothing (0.6 degrees). */
 const STRAIGHT = 1e-4;
@@ -101,8 +101,8 @@ export function angleEnergy({ at, of }: Angles, x: Float64Array, g: Float64Array
 
 /**
  * The energy of the bonds round an atom with pairs of electrons among them, by the sum of the bonds' directions: the constant times the square
- * of what the sum's own square is out of `square` by, and times that of each direction's product with the sum by what it is out of `along`,
- * so that each is none or `along`.
+ * of what the sum's own square is out of `square` by, and times that of each direction's own polynomial in its product with the sum (`along`, the
+ * lowest power first), whose roots are what the product may be.
  */
 export function freeEnergy(terms: Free, x: Float64Array, g: Float64Array | null): number {
   let energy = 0;
@@ -115,10 +115,10 @@ export function freeEnergy(terms: Free, x: Float64Array, g: Float64Array | null)
     const sum = [0, 1, 2].map((k) => bonds.reduce((t, { u }) => t + u[k], 0));
     const out = sum[0] ** 2 + sum[1] ** 2 + sum[2] ** 2 - square;
     const on = bonds.map(({ u }) => u[0] * sum[0] + u[1] * sum[1] + u[2] * sum[2]);
-    energy += constant * (out * out + on.reduce((t, p) => t + (p * (p - along)) ** 2, 0));
+    energy += constant * (out * out + on.reduce((t, p, n) => t + (along[n][0] + p * (along[n][1] + p * along[n][2])) ** 2, 0));
     if (!g) continue;
     // (by each direction: through the sum, the same for all, and through its own product)
-    const slopes = on.map((p) => 2 * p * (p - along) * (2 * p - along));
+    const slopes = on.map((p, n) => 2 * (along[n][0] + p * (along[n][1] + p * along[n][2])) * (along[n][1] + 2 * p * along[n][2]));
     const all = [0, 1, 2].map((k) => 4 * out * sum[k] + bonds.reduce((t, { u }, n) => t + slopes[n] * u[k], 0));
     bonds.forEach(({ i, per, u }, n) => {
       const by = all.map((v, k) => v + slopes[n] * sum[k]);

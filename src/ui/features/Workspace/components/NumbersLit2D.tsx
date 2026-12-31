@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import type { CaptionPlaces } from "../../../../lib/chem/captions";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { useEditor } from "../store";
 import { letterBoxes, type NumbersLit } from "../utils/numbersLit";
 import { useLitShade } from "./litShade";
@@ -47,14 +47,10 @@ function NumberLit({ boxes, on, gone }: { boxes: ReturnType<typeof letterBoxes>;
   const light = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => light.dispose(), [light]);
   useEffect(() => invalidate(), [on, invalidate]);
+  const lit = useRef(restingAt(0));
   usePartFrame((_, dt) => {
-    const to = on ? LETTERS : 0;
-    if (Math.abs(light.opacity - to) < 1e-3) {
-      light.opacity = to;
-      if (!on) gone();
-      return;
-    }
-    light.opacity = follow(light.opacity, to, frameStep(dt), TAU.quick);
+    if (!levelStep(lit.current, on ? LETTERS : 0, dt)) return on ? undefined : gone();
+    light.opacity = lit.current.at;
     invalidate();
   });
   return (

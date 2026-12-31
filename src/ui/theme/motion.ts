@@ -139,9 +139,12 @@ const ONE_FRAME = 1 / 60;
  * time counts as long as it was, so that an ease lasts as long on a slow machine; one after a wait counts the less the longer the wait,
  * down to a single frame's worth, from 0.15 s on, so that an ease is seen from its start. In between, a page that draws steadily slower
  * than 20 frames a second goes on at more than a frame's worth at a time: at 15 a second an ease takes 1.8 times as long, not four times.
+ * The frame a way `begins` in is a single frame's worth at most, however soon after the last: the time it is told of was before the way,
+ * and is none of it - a page drawing on, the change itself 40 ms at work, had half of a way over in its first frame.
  */
-export function frameStep(dt: number): number {
+export function frameStep(dt: number, begins = false): number {
   const s = Math.max(dt, 0);
+  if (begins) return Math.min(s, ONE_FRAME);
   return s <= IN_TIME ? s : Math.max((IN_TIME * IN_TIME) / s, ONE_FRAME);
 }
 

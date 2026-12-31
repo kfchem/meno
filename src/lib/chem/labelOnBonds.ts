@@ -38,6 +38,7 @@
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, chainWith, labelUnits, reversedLabel, RING_TOO, smilesGroup, wholeIon, writtenFromBond } from "./abbreviations";
 import { chargeWritten, ionsBeside } from "./chargeWritten";
+import { countPastMost } from "./countsWritten";
 import { ligandByFace, ligandStructure, namedLigand, sameStructure, type GroupStructure } from "./ligands";
 import { linkerOf, type Linker } from "./labelBetween";
 import { movedAtom, movedBond } from "./structureBonds";
@@ -166,8 +167,12 @@ function fromItsAtom(ion: string, orders: number): string {
 
 /** The label read on these bonds, as it is written - not turned round -, or null where it says nothing there. */
 export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds | null {
+  // (one that counts more than a formula has is written out by nothing; a name the dictionary has, or the chemist, counts nothing)
+  if (countPastMost(lettersOf(label)) && !abbreviationOf(lettersOf(label))) return null;
   const beside = bonds.length && !chargeOf(label) ? ionsBeside(lettersOf(label)) : null;
-  if (beside) return groupAndIons(beside, bonds) ?? groupAndIons(lastFirst(beside), bonds);
+  const salt = beside && (groupAndIons(beside, bonds) ?? groupAndIons(lastFirst(beside), bonds));
+  // (ions with no space between them that are none here may be a group with charges of its own: NH2+CH2CO2-)
+  if (salt || (beside && /\s/.test(lettersOf(label)))) return salt;
   const ion = chargeSet(label);
   if (ion) {
     const read = readOnBonds(ion, bonds);

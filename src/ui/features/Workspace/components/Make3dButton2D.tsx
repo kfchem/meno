@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS, colourMix } from "../../../theme/colors";
-import { TAU, follow, frameStep } from "../../../theme/motion";
+import { DURATION, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { eyeOf, pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
@@ -98,7 +99,7 @@ export default function Make3dButton2D({ make3d, labels, asking = false, beside 
   useEffect(() => invalidate(), [target, shown, invalidate]);
   useEffect(() => () => setMake3dButtonHit(store, null), [store]);
 
-  const seen = useRef<{ level: number; grown: Grown; at: { x: number; y: number } | null; pointed: number; pressed: number }>({ level: 0, grown: { scale: GROWN_FROM, velocity: 0 }, at: null, pointed: 0, pressed: 0 });
+  const seen = useRef<{ level: Level; grown: Grown; at: { x: number; y: number } | null; pointed: Level; pressed: Level }>({ level: restingAt(0), grown: { scale: GROWN_FROM, velocity: 0 }, at: null, pointed: restingAt(0), pressed: restingAt(0) });
   const over = useRef(false);
   const down = useRef(false);
   const press = useRef<THREE.Group>(null);
@@ -127,20 +128,20 @@ export default function Make3dButton2D({ make3d, labels, asking = false, beside 
   };
 
   // (where it first comes into view, there at once: it does not fly in from elsewhere)
-  if (target && (!seen.current.at || seen.current.level < 0.01)) seen.current.at = placeOf(zoomOf());
+  if (target && (!seen.current.at || seen.current.level.at < 0.01)) seen.current.at = placeOf(zoomOf());
   // (its structures on their way into view, or out of it: as strong as they are, and as near their middle - leaving, from as far as it had
   //  come and where it stood; and gone with them)
   const went = useRef<{ level: number; at: { x: number; y: number } | null; k: number } | null>(null);
   const withThem = beside && (beside.left ? !shown : shown) ? beside : null;
   if (withThem) {
     const s = seen.current;
-    const from = withThem.left ? (went.current ??= { level: s.level, at: s.at, k: withThem.k }) : null;
+    const from = withThem.left ? (went.current ??= { level: s.level.at, at: s.at, k: withThem.k }) : null;
     const place = from ? from.at : placeOf(zoomOf());
-    s.level = withThem.strength * (from?.level ?? 1);
+    s.level = restingAt(withThem.strength * (from?.level ?? 1));
     s.at = place && besidePlace(place, { mid: withThem.mid, k: withThem.k / (from?.k ?? 1) });
   } else if (went.current) {
     went.current = null;
-    if (!shown) seen.current.level = 0;
+    if (!shown) seen.current.level = restingAt(0);
   }
 
   // (it takes a press before a frame's tab or edge under it, as the turn handle does)
@@ -153,11 +154,7 @@ export default function Make3dButton2D({ make3d, labels, asking = false, beside 
     if (g !== gesture) setGesture(g);
     let moving = false;
     const to = shown && !g ? 1 : 0;
-    if (!withThem && s.level !== to) {
-      const n = follow(s.level, to, d, TAU.base);
-      s.level = Math.abs(n - to) < 0.01 ? to : n;
-      moving = true;
-    }
+    if (!withThem && levelStep(s.level, to, dt, DURATION.base)) moving = true;
     const want = withThem ? null : placeOf(zoomOf());
     // (the selection moved by the arrow keys: with it at once - utils/arrowMove)
     if (want && s.at && (s.at.x !== want.x || s.at.y !== want.y) && movedByKeys()) s.at = want;
@@ -170,22 +167,17 @@ export default function Make3dButton2D({ make3d, labels, asking = false, beside 
     }
     const pointedTo = over.current && to ? 1 : 0;
     const pressedTo = down.current && over.current && to ? 1 : 0;
-    for (const [key, aim] of [["pointed", pointedTo], ["pressed", pressedTo]] as const) {
-      if (s[key] === aim) continue;
-      const n = follow(s[key], aim, d, TAU.quick);
-      s[key] = Math.abs(n - aim) < 0.01 ? aim : n;
-      moving = true;
-    }
+    for (const [l, aim] of [[s.pointed, pointedTo], [s.pressed, pressedTo]] as const) if (levelStep(l, aim, dt)) moving = true;
     setMake3dButtonHit(store, to && s.at ? { x: s.at.x, y: s.at.y, reach: reach(zoomOf()) } : null);
     // (how large it has grown: coming into view, a small swell past its size that settles; going, back down without one - with structures
     //  leaving the page, as large as it was, as the turn handle is, till they are gone)
-    if ((s.level > 0 || to) && !withThem?.left) {
+    if ((s.level.at > 0 || to) && !withThem?.left) {
       const was = s.grown;
       s.grown = make3dGrown(was, to === 1, d, pageMotion.still());
       if (s.grown !== was) moving = true;
     }
-    if (s.level === 0 && !to) s.grown = { scale: GROWN_FROM, velocity: 0 };
-    const k = s.grown.scale * mix(1, PRESSED_SCALE, s.pressed);
+    if (s.level.at === 0 && !to) s.grown = { scale: GROWN_FROM, velocity: 0 };
+    const k = s.grown.scale * mix(1, PRESSED_SCALE, s.pressed.at);
     for (const part of [press.current, look.current]) {
       if (!part || !s.at) continue;
       part.position.set(s.at.x, s.at.y, 0.006);
@@ -229,17 +221,17 @@ export default function Make3dButton2D({ make3d, labels, asking = false, beside 
   };
 
   const s = seen.current;
-  if (!s.at || (!shown && s.level === 0)) return null;
+  if (!s.at || (!shown && s.level.at === 0)) return null;
   // (the face twice over, each with one layer of its shadow - a shape has one - the wider one under: each shadow drawn outside the
   //  disc, never through it, so the two lie one over the other round it as a CSS box-shadow's layers do; no line round it)
-  const fill = colourMix(colourMix(COLORS.background, COLORS.ground, s.pointed), COLORS.hairline, s.pressed);
-  const disc = { kind: "box", x0: -r, y0: -r, x1: r, y1: r, radiusPx: MAKE3D_BUTTON_PX, fill, opacity: s.level } as const;
+  const fill = colourMix(colourMix(COLORS.background, COLORS.ground, s.pointed.at), COLORS.hairline, s.pressed.at);
+  const disc = { kind: "box", x0: -r, y0: -r, x1: r, y1: r, radiusPx: MAKE3D_BUTTON_PX, fill, opacity: s.level.at } as const;
   const faces: Shape[] = [
-    { ...disc, key: "make3d:ambient", shadow: shadowMix(shadowMix(AMBIENT_SHADOW.rest, AMBIENT_SHADOW.pointed, s.pointed), AMBIENT_SHADOW.pressed, s.pressed), z: 0 },
+    { ...disc, key: "make3d:ambient", shadow: shadowMix(shadowMix(AMBIENT_SHADOW.rest, AMBIENT_SHADOW.pointed, s.pointed.at), AMBIENT_SHADOW.pressed, s.pressed.at), z: 0 },
     { ...disc, key: "make3d:contact", shadow: CONTACT_SHADOW, z: 1 },
   ];
   // (the menu's own "3D", its ink centred on its square, on the button's middle)
-  const letters: PageIcon = { key: "make3d", icon: "make3d", x: 0, y: 0, sizePx: ICON_PX, color: COLORS.ink, opacity: s.level };
+  const letters: PageIcon = { key: "make3d", icon: "make3d", x: 0, y: 0, sizePx: ICON_PX, color: COLORS.ink, opacity: s.level.at };
   const at: [number, number, number] = [s.at.x, s.at.y, 0.006];
   return (
     <>

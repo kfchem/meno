@@ -1,4 +1,5 @@
 import type { Axial } from "../layout/stereo";
+import { WRITTEN_OUT_MOST } from "./countsWritten";
 import { axesWith, shownAs, splitDescriptor, withConfiguration, type Enantiomers } from "./enantiomers";
 import { anionOf, chargedBrackets, longestGroup, partsOf } from "./formula";
 import { kekuleOrders } from "./kekulize";
@@ -570,6 +571,18 @@ type Item =
   | { kind: "counter"; ion: GroupStructure; name: string; n: number }
   | { kind: "unit"; items: Item[]; n: number };
 
+/**
+ * The most groups bound to one metal in a compound: twelve, as the six chelating nitrates of [Ce(NO3)6]2- bind by their O's. The formula of
+ * more - Ni(CO)99 - is no compound, and how its donors would stand took the longer the more there were.
+ */
+const BOUND_MOST = 12;
+
+/** Whether a part of a formula counts more ligands and groups than its metals can hold. */
+const boundPastMost = (items: readonly Item[]): boolean => {
+  const counted = (kinds: readonly Item["kind"][]) => items.reduce((sum, it) => sum + (kinds.includes(it.kind) ? it.n : 0), 0);
+  return counted(["ligand", "x"]) > BOUND_MOST * Math.max(1, counted(["metal"])) || items.some((it) => it.kind === "unit" && boundPastMost(it.items));
+};
+
 /** The index of the bracket that closes the one opened at `i`, or -1. */
 function closing(text: string, i: number): number {
   const open = text[i];
@@ -721,6 +734,8 @@ function itemsOf(text: string, names: Names): Item[] | null {
     // (the count of a phosphate's or a sulfate's last O - OPO3Na2, no metal with three O-P=O: a group on its atom, read by its own rule)
     if (count && item.kind === "x" && /^O[SP]O$/.test(text.slice(at, i))) return null;
     if (count) {
+      // (more than a formula has: ./countsWritten)
+      if (Number(count[0]) > WRITTEN_OUT_MOST) return null;
       // (a copy counted: what a text was read as is kept as it was read)
       item = { ...item, n: Number(count[0]) };
       i += count[0].length;
@@ -1016,7 +1031,7 @@ export function complexStructure(
   if (hydroxide && usualStates(hydroxide[1]).includes(Number(hydroxide[2]))) names.sphere = true;
   let items = itemsOf(text, names);
   if (items && !names.counters) items = itemsOf(text, { ...names, counters: true });
-  if (!items) return null;
+  if (!items || boundPastMost(items)) return null;
   const atoms: SmilesAtom[] = [];
   const bonds: StructureBond[] = [];
   const haptic: { star: number; atoms: number[] }[] = [];

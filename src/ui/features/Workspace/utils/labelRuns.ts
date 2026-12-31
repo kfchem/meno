@@ -42,3 +42,24 @@ export function lettersGoing(was: TextItem, at: { x: number; y: number }, now: T
   for (const key of runs.keys()) gone.delete(key);
   return { now: runs, came: new Set([...runs.keys()].filter((key) => !then.has(key) || before?.came.has(key))), gone };
 }
+
+/** Whether a charge's sign is among what was typed of a label. */
+export const signTyped = (typed: string): boolean => /[+\-\u2212]/.test(typed);
+
+/**
+ * A label just written, `typed` what was typed of it, as one on its way to being whole: what was typed stands as it was written, and what
+ * Meno adds - hydrogens, how many, a charge - comes as what comes to a label does. None, where all of it was typed.
+ */
+export function lettersAdded(now: TextItem, typed: string, set: LabelSet): Going | null {
+  const said = (now.runs ?? [{ text: now.text }]).map((r) => r.text);
+  const runs = runsOf(now, set);
+  const added = (i: number) => {
+    const t = said[i];
+    // (a hydrogen, not the first letter of He, Hg or a group)
+    if (t === "H") return !/H(?![a-z])/.test(typed);
+    if (/^\d+$/.test(t) && said[i - 1] === "H") return !typed.includes(`H${t}`);
+    return /^\d*[+\-\u2212]$/.test(t) && !signTyped(typed);
+  };
+  const came = new Set([...runs].flatMap(([key, i]) => (key !== "" && added(i) ? [key] : [])));
+  return came.size ? { now: runs, came, gone: new Map() } : null;
+}

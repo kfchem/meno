@@ -1248,9 +1248,9 @@ Taken on 2026-10-13:
     order.* Where they are not one compound they are not
     joined, and why is said in one plain sentence of the molecules
     selected - not all one compound; not all the same stereoisomer; nothing added tells which
-    stereoisomer they are; one's stereoisomer could not be told; one has
-    a stereocentre or double bond left unspecified; from different
-    calculations; energies from different sources; stereo labels that
+    stereoisomer they are; one's stereoisomer could not be told; what
+    one's geometry does not clearly show, a stereocentre, a double bond or
+    an axis; from different calculations; energies from different sources; stereo labels that
     differ - never a count alone. Undo gives a joined set back as the
     molecules were, each at its place, with its own names and energies,
     and showing the frame it showed. Saved and opened again, a joined set
@@ -4758,9 +4758,14 @@ whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`), and a
-structure's file about the middle it was put at, or where some of it would
-be past the view's edge there, moved as little as shows it. The step that
+with its words and arrows, however far to one side (`keepFit`), as is a
+structure opened from an Office document, wherever on its page it was
+drawn, and a structure's file about the middle it was put at, or where some of it would
+be past the view's edge there, moved as little as shows it. Dropped on one,
+a file of either kind is fitted as that structure's is, about the point it
+was let go at (`fitDropped`). A page is empty where nothing is seen on it
+(`nothingOnPage`): one that holds an arrow, a shape or a stroke alone is
+none, and what comes there leaves its view as it would any other's. The step that
 put it there undone, the view eases back to where it was, and to it again
 as that is redone - on an empty page or one that holds something - unless
 anything else has moved the view since (`components/viewBack`). A record of

@@ -17,7 +17,7 @@ import { flatMolfile } from "../chem/testdata/flatSeed";
 import { readRecord } from "../utils/copyPaste";
 import { processFileContent } from "../utils/io";
 import { putPointed } from "../utils/arrivalView";
-import { openGiven, putOpened, putSeveral, putStructure } from "../utils/readEach";
+import { openGiven, openRecorded, putOpened, putSeveral, putStructure } from "../utils/readEach";
 import type { Drawn } from "../store/types";
 import FitToContent2D from "./FitToContent2D";
 import { PanZoom2D } from "./PanZoom2D";
@@ -146,6 +146,18 @@ describe("a file opened onto an empty page", () => {
     expect(view.x1 - (words.x + HALF)).toBeCloseTo(model.atoms[0].x - view.x0, 0);
   });
 
+  it("a structure of an Office document, drawn far from its page's middle: in the middle of the view from the first, and the fit asked for once the canvas is up moves nothing", async () => {
+    const { store, seen, frames, rest } = await page();
+    // (one bond in a box from 28.2 to 33.6 across and from 8.2 to 11.8 up)
+    const far = { ...framed, atoms: framed.atoms.map((a) => ({ ...a, x: a.x + 30, y: a.y + 10 })), shapes: framed.shapes!.map((b) => ({ ...b, x0: b.x0 + 30, x1: b.x1 + 30, y0: b.y0 + 10, y1: b.y1 + 10 })) };
+    await act(async () => openRecorded(store, far));
+    const first = seen();
+    expect([(first.x0 + first.x1) / 2, (first.y0 + first.y1) / 2]).toEqual([expect.closeTo(30.9, 3), expect.closeTo(10, 3)]);
+    await rest();
+    await act(async () => store.getState().requestFit());
+    for (const v of await frames(30)) for (const k of ["x0", "x1", "y0", "y1", "zoom"] as const) expect(v[k]).toBeCloseTo(first[k], 6);
+  });
+
   it("a structure's: the view as it has been, its middle where the page's was", async () => {
     const { store, put, seen } = await page();
     const mol = ["", "  made up", "", "  3  2  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.0000 C   0  0", "    1.5000    0.0000    0.0000 C   0  0", "    1.5000    1.5000    0.0000 O   0  0", "  1  2  1  0", "  2  3  1  0", "M  END", ""].join("\n");
@@ -250,6 +262,70 @@ describe("the first fit of a page drawn on, none asked for before", () => {
     const { was, asked, view } = await fittedFirst((store) => store.getState().requestFit());
     expect(asked).not.toEqual(was);
     expect(asked).toEqual(view);
+  });
+});
+
+describe("a file dropped on an empty page", () => {
+  /** A page, drawn on, fitted and emptied again where `used`; a file dropped on it at `at`: the view as it is there, and at rest. */
+  async function dropped(put: Put, at: { x: number; y: number }, used = false) {
+    const { store, put: done, seen, rest } = await page();
+    if (used) {
+      await done(() => store.getState().pasteModel(holding(true)));
+      await done(() => store.getState().requestFit(true));
+      await done(() => (store.getState().selectAll(), store.getState().deleteSelection()));
+    }
+    await act(async () => void (await put(store, at)));
+    const first = seen();
+    await rest();
+    return { store, first, view: seen(), atoms: store.getState().model.atoms };
+  }
+
+  it.each([["never drawn on", false], ["drawn on and emptied", true]])("one %s: a drawing's is fitted as a structure's of the same size is, one alone or among several", async (_, used) => {
+    const at = { x: 8, y: 5 };
+    const structures = await dropped(DROPPED[0][1], at, used);
+    // (as near as a fit goes)
+    expect(structures.view.zoom).toBeGreaterThan(40);
+    for (const [name, put] of [DROPPED[1], ...AMONG]) {
+      const { first, view, atoms } = await dropped(put, at, used);
+      expect([(atoms[0].x + atoms[1].x) / 2, atoms[0].y]).toEqual([expect.closeTo(8, 6), expect.closeTo(5, 6)]);
+      expect(view.zoom, name).toBeCloseTo(structures.view.zoom, 6);
+      expect(atoms.every((a) => a.x > view.x0 && a.x < view.x1 && a.y > view.y0 && a.y < view.y1)).toBe(true);
+      // (there from the first on a page that has shown nothing, eased to on one that has)
+      if (!used) expect(first).toEqual(view);
+      else expect(first).not.toEqual(view);
+    }
+  });
+
+  it("one with a text read in the column alone: nothing is on the page, and a file of either kind is fitted as on an empty one", async () => {
+    const empty = await dropped(DROPPED[0][1], { x: 8, y: 5 });
+    for (const [name, put] of DROPPED) {
+      const { store, put: done, seen, rest } = await page();
+      await done(() => store.getState().addTexts([{ name: "a.txt", text: "a" }]));
+      await act(async () => void (await put(store, { x: 8, y: 5 })));
+      await rest();
+      expect(seen().zoom, name).toBeCloseTo(empty.view.zoom, 6);
+    }
+  });
+
+  it("a drawing's larger than the view: all of it seen", async () => {
+    for (const [name, put] of [["alone", (s, at) => putPointed(s, drawing, at, "add structure", true)], ["among several", (s, at) => putSeveral(s.getState, [{ kind: "record", name: "one.doodle", drawn: drawing, given: true }], at, quiet)]] as [string, Put][]) {
+      const { store, first, view, atoms } = await dropped(put, { x: 0, y: 0 });
+      const [words] = store.getState().captions;
+      expect(first, name).toEqual(view);
+      expect(view.x1).toBeGreaterThan(words.x + HALF);
+      expect(view.x0).toBeLessThan(atoms[0].x);
+    }
+  });
+
+  it.each(DROPPED)("%s, undone: the view as the empty page had it", async (_, put) => {
+    const { store, seen, rest } = await page();
+    const was = seen();
+    await act(async () => void (await put(store, { x: 8, y: 5 })));
+    await rest();
+    expect(seen()).not.toEqual(was);
+    await act(async () => void documentOf(store)!.undo());
+    await rest();
+    for (const k of ["x0", "x1", "y0", "y1", "zoom"] as const) expect(seen()[k]).toBeCloseTo(was[k], 6);
   });
 });
 
@@ -374,6 +450,25 @@ describe("a file brought onto a page that holds something", () => {
     const other = await page();
     await other.put(() => putOpened(other.store, framed, { x: 0, y: 0 }));
     expect(other.seen()).toEqual(was);
+  });
+
+  it.each([
+    ["a box", (s) => s.getState().addShape({ kind: "rect", x0: -6, y0: -6, x1: 6, y1: 6 } as never)],
+    ["an arrow", (s) => s.getState().addArrow(-10, -8)],
+  ] as [string, (s: Store) => void][])("a page that holds %s alone holds something: a structure's file dropped there, and a drawing's opened, leave the view, all of it seen", async (_, holds) => {
+    for (const come of [
+      async (s: Store) => putStructure(s.getState(), (await structure()).result, { x: 8, y: 5 }, false),
+      async (s: Store) => putOpened(s, framed, { x: 8, y: 5 }, true),
+    ]) {
+      const { store, put, seen, rest } = await page();
+      await put(() => holds(store));
+      const was = seen();
+      await act(async () => come(store));
+      expect(seen()).toEqual(was);
+      await rest();
+      expect(seen()).toEqual(was);
+      expect(store.getState().model.atoms.length).toBeGreaterThan(0);
+    }
   });
 
   it("a record of Meno's own, and a paste, by the view's edge: the view as it was", async () => {

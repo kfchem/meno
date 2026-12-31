@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { act, useLayoutEffect } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
+import { DURATION, TAU } from "../../../theme/motion";
 import SelectionShade2D from "./SelectionShade2D";
 import { SELECTION_SHADE } from "./selectionShade";
 import type { Model } from "../store/types";
@@ -112,6 +113,37 @@ async function shade(props: Props) {
   const again = async (next: Props) => act(async () => void root.render(drawn(next)));
   return { discs, tints, committed, frame, again };
 }
+
+describe("the shade of what is selected where it stands", () => {
+  it("is one step on in its first frame, in and out, however late that comes: each part by its own way", async () => {
+    const full = new THREE.Color(SELECTION_SHADE);
+    const none = { shown: two(1), atoms: new Set<number>(), bonds: new Set<number>() };
+    const w = await shade(none);
+    const levels = () => w.tints().map((c) => (1 - c[0]) / (1 - full.r));
+    /** A step of 1/60 s, of what is left of a way. */
+    const STEP = 1 - Math.exp(-1 / 60 / TAU.quick);
+    for (let i = 0; i < 5; i++) await w.frame();
+    await w.again({ ...none, atoms: new Set([1]) });
+    // (a frame that took 40 ms, the most of it before anything was selected)
+    await w.frame(0.04);
+    expect(levels()[0]).toBeCloseTo(STEP, 4);
+    // (the next as long as it is: a way lasts as long on a slow machine)
+    await w.frame(0.04);
+    const on = 1 - (1 - STEP) * Math.exp(-0.04 / TAU.quick);
+    expect(levels()[0]).toBeCloseTo(on, 4);
+    // (another selected with it: its first step, the first one's next)
+    await w.again({ ...none, atoms: new Set([1, 2]) });
+    await w.frame(0.04);
+    expect(levels()[1]).toBeCloseTo(STEP, 4);
+    expect(levels()[0]).toBeGreaterThan(on);
+    for (let i = 0; i < 60; i++) await w.frame();
+    expect(levels()).toEqual([1, 1].map((v) => expect.closeTo(v, 6)));
+    // (and let go: evenly, by the same share in each frame)
+    await w.again(none);
+    await w.frame(0.04);
+    expect(levels()).toEqual([1, 1].map((v) => expect.closeTo(v - 1 / 60 / DURATION.quick, 4)));
+  });
+});
 
 describe("the shade of a structure coming into view", () => {
   it("is as strong as the structure is drawn: at a quarter of its size, half way from the page's white to its shade", async () => {

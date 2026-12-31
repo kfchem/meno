@@ -3884,18 +3884,38 @@ All hover-based, as above.
   words they are set as superoxide and disulfide (*Text*, below).
   An ion alone on the page is read (`ionsTyped`): the one the same letters
   in square brackets would be, or one of a short list (`OF_FEW`: Hg22+,
-  I3-, Br3-, CN-, N3-, OH-, SH-); several with a space between, each counted, are
+  I3-, Br3-, CN-, N3-, OH-, SH-), or a group on an O or an S with its minus,
+  written from that atom or to it: OMe- and MeO-, OPh- and PhO-, OAc- and
+  AcO- (`oneIon`); several with a space between, each counted, are
   read together (Na+ Cl-, Ca2+ 2Cl-) - but an O-, an S- or an N- by itself is
   no ion, an electron short nobody wrote. On a bond the first or the last is
   the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and
   one salt is one label however it is typed: Cl- Me3N+ and Cl- NMe3+ are read,
   kept and drawn as NMe3+ Cl- (lib/chem/labelOnBonds `ionsFromBond`); at a
-  left end the group comes last, at its bond. Alone on the page such a label
+  left end the group comes last, at its bond. So is a salt typed with no
+  space: CO2-Na+, NH3+Cl- and N2+BF4- are kept as CO2- Na+, NH3+ Cl- and
+  N2+ BF4-, where the ions are of both signs and what is behind a hyphen is
+  a metal's ion or ammonium; any other hyphen is a bond, CH2-NMe3+
+  (lib/chem/chargeWritten `ionsBeside`). Alone on the page such a label
   has an H where the group's bond would be, as a group's label has:
   trimethylammonium chloride. What is no ion Meno knows stays words, set
   the same, with the mark words have. A label of a page of an earlier
   version that was words and is an ion now is marked once as read otherwise
-  (chem/labelsSince).
+  (chem/labelsSince). Where a label is not read, or is a symbol - Nu-, E+,
+  M2+ -, *Copy as SMILES* writes its charge on the star that stands for it,
+  [*-], [*+], [*+2] (`chargeInAll`), and none where another sign stands
+  within the label, CH(NH3+)X-: what they come to is then not told.
+- **A label's counts** are read up to a formula's (lib/chem/countsWritten
+  `countPastMost`): a text is read by writing out what it counts, so one
+  that counts more than 500 atoms and groups in all - CH2999999, or a
+  hydrate of a hundred thousand waters, each count as often as the bracket
+  round it says - is found so by its figures alone, before anything is
+  written out, and is words: not read, with the mark words have. Quick Add
+  names the count it does not read. The largest formulas there are, a
+  polyoxotungstate's 240 atoms, are far within it, and no name in the
+  dictionary counts so much. Nor is a complex read with more than twelve
+  ligands and groups to each metal its formula has, the most one holds
+  (lib/chem/ligands `boundPastMost`): Rh13(CO)24 is, Ni(CO)99 is not.
 - **A carbon whose bonds run straight through it is written** (`cumulatedShown`):
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide
@@ -4199,7 +4219,9 @@ All hover-based, as above.
   5. What reads as nothing stays exactly as typed - no capital made - and
      is drawn in the order typed at either end of a bond, never turned
      round as a group on a bond's left is (CH2CH2 is CH2CH2 there, not
-     H2CH2C), its counts set as subscripts as they were typed. Typed
+     H2CH2C), its counts set as subscripts as they were typed - but for one
+     that holds a symbol for a kind of group, R2N or OAr (*Labels with an
+     R*, below). Typed
      over an atom that was an element or a group, it takes that atom out
      of the structure, and Meno says so: "CH2CH2 is not an element or a
      group Meno reads, so it is kept as words, and this atom is no longer
@@ -4375,6 +4397,18 @@ All hover-based, as above.
   be a label of the user's own. A word read as no element, group or such
   symbol - Alk, say - is kept whole too: a capital and the small letters
   after it.
+- **Labels with an R.** A label that holds a symbol for a kind of group -
+  R and R', Ar, Alk, X, and those above - states no structure and is kept as
+  it was typed, but it does say which of its atoms has the bond, and that
+  atom stands at the bond on either side of it, as in any other label (IUPAC
+  GR-2.1.6; `symbolsAsGroups`, `lib/chem/labelVariables`): R2N at a bond's
+  right end is NR2, NR2 at its left end R2N, OR RO, CO2R RO2C, OPG PGO. Which
+  atom that is, is known by taking each symbol for a group of one bond: with
+  a methyl for the R, R2N is Me2N, written toward its bond, and CO2R is
+  CO2Me, written from it. Where that group is read from neither end the label
+  is drawn as it was typed: RCO and RCO2, as MeCO and MeCO2 are, and R2O, an
+  O with two R's and no bond to spare. A 1 or a 2 behind an R is a count
+  here; an R atom's number is typed R^2 (*An R atom's number*, above).
 - **Ligands not stated**: LnPd, L2Mg, MgX, PdL4, [Pd]L2 - a metal with
   ligands or a halide the drawing does not state (`lib/chem/ligandsNotStated`).
   Such an atom is the metal, in one state, *ligands not stated*. The
@@ -5571,7 +5605,9 @@ All hover-based, as above.
     `utils/relations`, `PushArrows2D`, `PushDraw2D`; `relations`). What the
     pointer ties an end to is one rule, here and for a curved arrow a file
     draws (`lib/chem/relationEnds`; docs/PLUGINS.md, *Curved arrows*). One
-    tied for a file's has the small mark at the top right of its curve till
+    tied for a file's has the small mark at the top right of its curve - or, where
+    a letter, a bond, an arrow or another mark is there, the nearest place out
+    and up that is clear (`signClear`, `utils/signClear`) - till
     its head, its dots or what it is on is changed, or it is said to have been
     checked; moved, bent or coloured, it keeps it.
 - **Arrows between atoms.** A thin curved arrow tying one atom to another,
@@ -6014,9 +6050,9 @@ All hover-based, as above.
     where it is sharper than 29 degrees (a mitre's point more than four
     half widths out). Round the outside of a corner that sharp a double
     arrow's outer line goes straight across, as far off as beside the arms.
-  - **Dashed**, any kind - a line with a half head from a dash that runs
-    into the head to a dash at its other end, so that no gap comes beside
-    the head; **thin, regular or thick** - six tenths and
+  - **Dashed**, any kind - a line with a head, whole or half, from a dash
+    that runs into the head to a dash at its other end, its gaps spread a
+    little for that, so that no gap comes beside the head; **thin, regular or thick** - six tenths and
     twice the regular, as a shape's lines are - its heads growing with a
     thick line; and **a colour**, from the colour card its menu opens, as
     an electron-pushing arrow's.

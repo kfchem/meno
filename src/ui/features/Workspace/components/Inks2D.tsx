@@ -17,7 +17,7 @@ import { useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import type { Ink, InkLook } from "../store/types";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -326,13 +326,10 @@ function LightRound({ k, pointPx, chosen, to, gone }: { k: Ink; pointPx: number;
   const marker = k.pen === "marker";
   const geometry = useMemo(() => strokesGeometry(k.strokes, width, !marker), [k.strokes, width, marker]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  const lit = useRef(restingAt(0));
   usePartFrame((_, dt) => {
-    if (Math.abs(material.opacity - to) < 1e-3) {
-      material.opacity = to;
-      if (to === 0) gone();
-      return;
-    }
-    material.opacity = follow(material.opacity, to, frameStep(dt), TAU.quick);
+    if (!levelStep(lit.current, to, dt)) return to === 0 ? gone() : undefined;
+    material.opacity = lit.current.at;
     invalidate();
   });
   return <mesh geometry={geometry} material={material} frustumCulled={false} userData={chosen ? OVER_ALL : AS_ITS_OWN} raycast={NO_RAYCAST} />;

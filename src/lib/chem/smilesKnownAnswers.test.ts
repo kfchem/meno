@@ -153,6 +153,13 @@ const ROWS: Row[] = [
   { id: "D5", d: true, smiles: ["FC=CF", "F/C=CF"], expect: { cip: [] } },
   { id: "D6a", d: true, smiles: ["F/C(\\Cl)=C/F"], expect: { refused: "directions-conflict" } },
   { id: "D6b", d: true, smiles: ["F/C(/Cl)=C/F"], expect: { n: [5, 4], cip: ["C1=C3:Z"] } },
+  // (two marks at one end that are the double bonds' beside it, where the bond between has no other end to be cis or trans to: a
+  //  dibenzylideneacetone as it is mostly written, both E; a sulfoxide's; a triene's across; the one Z. Marked at its far end too, it is asked, and they conflict)
+  { id: "D6c", d: true, smiles: ["O=C(/C=C/c1ccccc1)/C=C/c1ccccc1", "O=C(\\C=C\\c1ccccc1)\\C=C\\c1ccccc1", "C(=O)(/C=C/c1ccccc1)/C=C/c1ccccc1"], expect: { same: "O=C(\\C=C\\c1ccccc1)/C=C/c1ccccc1", notSame: "O=C(/C=C\\c1ccccc1)/C=C/c1ccccc1", cipFirst: ["C2=C3:E", "C10=C11:E"] } },
+  { id: "D6d", d: true, smiles: ["O=S(/C=C/C)/C=C/C"], expect: { same: "O=S(\\C=C\\C)/C=C/C", cip: ["C2=C3:E", "C5=C6:E"] } },
+  { id: "D6e", d: true, smiles: ["C=C(/C=C\\C)/C=C/C"], expect: { same: "C=C(\\C=C/C)/C=C/C", cip: ["C2=C3:Z", "C5=C6:E"] } },
+  { id: "D6f", d: true, smiles: ["F/C=C(/C=C/C)/C=C/C"], expect: { refused: "directions-conflict" } },
+  { id: "D6g", d: true, smiles: ["O=C(/F)/C=C/C"], expect: { refused: "directions-conflict" } },
   { id: "D7", d: true, smiles: ["C/C=C/1.C1", "C/C=C1.C\\1"], expect: { same: "C/C=C/C", cip: ["C1=C2:E"] } },
   { id: "D8a", d: true, smiles: ["F/C=C=C=C/F"], expect: { cip: ["C1=..=C4:E"] } },
   { id: "D8b", d: true, smiles: ["F/C=C=C=C\\F"], expect: { cip: ["C1=..=C4:Z"] } },

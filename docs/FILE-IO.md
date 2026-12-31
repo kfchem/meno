@@ -1378,7 +1378,9 @@ How these behave:
     for as the window was asked to close - may leave nothing to ask about:
     the question goes then, and Meno closes once that is written, as asked.
     Where another tab still has changes, the question stays, about that. A
-    tab asked about does the same.
+    tab asked about does the same. So does a change that goes to the Office
+    document its tab was opened from while the question stands, as each does
+    by itself.
   - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once, or as the window
     could not be closed: `goes_now`, `quitask.rs`), its back end sees to what is still being written, for a page that has stopped
     or a computer shutting down asks nothing: each write is given a moment to
