@@ -11,7 +11,7 @@ import "../../../../testing/runsThere";
 import { measured } from "../../../../testing/timeouts";
 import type { Model, Molecule3D } from "./types";
 
-const SKETCHKIT = { id: "sketchkit", name: "Sketchkit", version: "1.2.0", profile: "sketchkit" } as PythonPlugin;
+const SKETCHKIT = { id: "sketchkit", name: "Sketchkit", version: "1.2.0", profile: "sketchkit" } as unknown as PythonPlugin;
 const ONE: Configured = { elements: [], key: "one" };
 const there = vi.hoisted(() => ({ asked: [] as number[], answer: (() => []) as (blocks: string[]) => unknown[], byMeno: 0 }));
 vi.mock("../../../../lib/calc/catalog", async (actual) => ({

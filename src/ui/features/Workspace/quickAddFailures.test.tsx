@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { DrawAs } from "./QuickAdd";
-import { readSmiles, notDrawnSaid, faultInField } from "./quickAddSmiles";
+import { readSmiles, faultInField } from "./quickAddSmiles";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { readSmiles as readOwn, SmilesError } from "../../../lib/chem/smiles";
 import { resolve } from "./chem/resolve";
