@@ -956,8 +956,10 @@ one of the kinds of calculation it does (decided: 16):
   plugin does not do its kind - one put down before the plugin changed -
   says so as it is run, naming the plugin and the kind, before the
   plugin is asked anything; the chemist chooses another.
-- **Steps that run a program** are done by plugins only: Meno runs no
-  program of its own.
+- **Steps that run a program** are done by plugins only, but for one:
+  *Minimise with restraints* is Meno's too (*Minimise with restraints, by
+  Meno*), and a plugin's where one that does it is added. A step stays with
+  who it was put down as, in a file too.
 
 ### A step: from Quick Add
 
@@ -1390,7 +1392,7 @@ stereoisomer is meant, and only of the structures that leave something open.
   the step's second exit. An entry in 3D is known by its atoms, bonds and
   places (workflow/entryRows `entryRow`), so that its answer holds when the
   step before it runs again and gives the same geometry. Where none of the
-  entries is known (no plugin tells stereoisomers apart, say), and inside a
+  entries is known (each has a centre lying flat, say), and inside a
   Repeat, nothing is asked and the step says why it did nothing. Joining
   molecules by hand (utils/asConformers) asks nothing either.
 
@@ -2437,6 +2439,38 @@ and nothing selected (`chem/cleanUpAsked` `askedByKey`).
   ends it there and then with nothing moved. A structure edited meanwhile
   stays as it was made, the others cleaned; what cannot be laid out is left
   as drawn and named, the others cleaned (docs/EDITOR-2D.md).
+
+### Minimise with restraints, by Meno
+
+Meno minimises by itself, with nothing added, in the app and on a page in a
+browser alike (`minimised.ts`; the field and the way down, ARCHITECTURE.md,
+`chem/forcefield`):
+
+- **The force field** is MMFF94 or MMFF94s, as the step says. An entry it
+  has no numbers for goes out of *Failed* as it came, saying what is missing
+  and at which atoms - and, where a plugin that does the step is added, that
+  *Failed* can be wired into a step of that plugin's. A step is one doer's:
+  Meno's hands no entry over by itself. Another force field is a plugin's
+  step.
+- **What is held** is what the *Restraints* wired in say: distances and
+  torsions by their strengths, atoms fixed, which do not move by a digit. A
+  row to be held exactly is refused.
+- **Where it ends**: where no part of the gradient is over 1e-4
+  kcal/mol/Å, in at most the steps given, 5000 unless set. One not at rest
+  by then goes out of *Failed* as far as it came. That the end is a minimum
+  and no saddle is not checked.
+- **Its energy** is the field's own at the places reached, the restraints'
+  not in it; the largest distance and torsion missed stand with the
+  molecule, and how many of the field's numbers its own rules made.
+- **An entry whose stereochemistry changed** - a centre turned inside out, a
+  double bond turned over, an allene's ends drawn into one plane, which no
+  force field hinders - goes out of *Failed*, saying which atoms.
+- **Off the page's thread** (`lib/calc/minimisers`): one entry to a worker,
+  as many workers as the cores Settings, *Calculations*, gives a job where it
+  gives a number; where it gives none, one less than all jobs may use - than
+  the computer has, unless that is set - so that one is the page's. The
+  results come in together, in the order the entries came, however the workers ended.
+  *Stop* ends those at work, and nothing is brought in.
 
 ### Restraints wired in
 
@@ -4284,10 +4318,11 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   of its atoms changing places as may be, by which every hand of the
   geometry reflected is again what it was - at each centre of four
   neighbours, a CH2's two hydrogens so changing places; at a sulfoxide's S
-  or a phosphine's P, no amine's N; at a metal's donors; along an allene -
-  and each double bond's cis and trans. Where no way does, the mirror
+  or a phosphine's P, no amine's N; at a metal's donors; along an allene,
+  and along a biaryl's axis where its drawing states it - and each double
+  bond's cis and trans. Where no way does, the mirror
   image is another compound, and none is counted in, whether or not the
-  perceiving plugin's key tells the two apart. A count above one that a
+  key of its configuration tells the two apart. A count above one that a
   conformer came with, its search's own (CREST's `degen`), holds its
   mirror image already and stands; a second *Remove duplicates* does not
   double what the first counted, and counts 1 where a step between has

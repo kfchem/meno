@@ -6,6 +6,7 @@
  */
 import { CHECK_OPTIONS } from "./checkOptions";
 import { STEREO_OPTIONS } from "./stereoOptions";
+import { MINIMISE_OPTIONS } from "./minimiseOptions";
 import { MOST_PAIRS } from "./mostPairs";
 import { cardHigh, stepGives, stepTakes, type Pt } from "./look";
 import type { Option, OptionValues } from "../../../../lib/options";
@@ -116,9 +117,11 @@ export type KindInfo = {
   gives: ValueKind | "chart" | "same" | "pictures";
   /** Whether it runs a program (a plugin's) or works on entries alone. */
   runs: "program" | "entries";
+  /** Meno does it itself, of those a plugin's program does: a step of it is Meno's or a plugin's, as the chemist chose. */
+  menoToo?: true;
   /** Its options, where Meno does it. */
   options?: readonly Option[];
-  /** What must be known of its entries before it runs, where something must: which stereoisomer each is (`configurations`, workflow/configurations) - asked of the plugin that perceives it, every entry its own. */
+  /** What must be known of its entries before it runs, where something must: which stereoisomer each is (`configurations`, workflow/configurations) - read by Meno, every entry its own. */
   perceives?: "configurations";
   /** Where it needs them known only with some options: whether these do (Duplicates' mirror images counted in). Unsaid, always. */
   perceivesWith?: (v: OptionValues) => boolean;
@@ -220,8 +223,8 @@ export const KINDS: readonly KindInfo[] = [
     others: [{ ...FAILED, gives: "molecules" }],
   },
   { kind: "optimise", name: "Optimise", icon: "curve", family: "energies", takes: ["molecules", "conformers"], gives: "same", runs: "program", made: "Optimised", whole: true, inputs: [MOLECULES_IN, RESTRAINTS_INPUT], others: [FAILED] },
-  // (each entry minimised in a force field with the restraints wired in for it held, as its plugin holds them: docs/PLUGINS.md)
-  { kind: "minimise", name: "Minimise with restraints", icon: "heldMinimum", family: "energies", takes: ["molecules", "conformers"], gives: "same", runs: "program", made: "Minimised", whole: true, inputs: [MOLECULES_IN, RESTRAINTS_INPUT], others: [FAILED] },
+  // (each entry minimised in a force field with the restraints wired in for it held: by Meno itself - ./minimised - or by a plugin, as it holds them: docs/PLUGINS.md)
+  { kind: "minimise", name: "Minimise with restraints", icon: "heldMinimum", family: "energies", takes: ["molecules", "conformers"], gives: "same", runs: "program", menoToo: true, options: MINIMISE_OPTIONS, made: "Minimised", whole: true, inputs: [MOLECULES_IN, RESTRAINTS_INPUT], others: [FAILED] },
   { kind: "energy", name: "Energy", icon: "level", family: "energies", takes: ["molecules", "conformers"], gives: "same", runs: "program", made: "Energies", whole: true, others: [FAILED] },
   { kind: "frequencies", name: "Frequencies", icon: "wave", family: "energies", takes: ["molecules", "conformers"], gives: "same", runs: "program", made: "Frequencies", whole: true, others: [FAILED] },
   // (non-covalent interactions: each molecule with a surface coloured by how they attract or repel - docs/NCI.md)
@@ -1258,8 +1261,8 @@ export type StepFamily = (typeof STEP_FAMILIES)[number];
 /** Whether a step of `kind` takes a set that holds `holds`. */
 export const takes = (kind: StepKind, holds: ValueKind): boolean => takenBy(kindInfo(kind).takes, holds);
 
-/** The kinds Meno does itself (docs/WORKFLOWS.md, *Who does a step*): those on entries alone. */
-export const MENO_DOES: readonly StepKind[] = KINDS.filter((k) => k.runs === "entries").map((k) => k.kind);
+/** The kinds Meno does itself (docs/WORKFLOWS.md, *Who does a step*): those on entries alone, and those of a program's it has a way of its own for. */
+export const MENO_DOES: readonly StepKind[] = KINDS.filter((k) => k.runs === "entries" || k.menoToo).map((k) => k.kind);
 
 /** A step's options' values, its own over the defaults of the options it takes (doers `optionsFor`). */
 export function optionsOf(options: readonly Option[], own: Record<string, string | number | boolean> | undefined): Record<string, string | number | boolean> {

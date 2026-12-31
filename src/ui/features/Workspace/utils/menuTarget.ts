@@ -25,6 +25,15 @@ export function aboutDrawing(target: MenuTarget): boolean {
 }
 
 /**
+ * `then` at each change of the drawing, and at no other; what ends it. Told by the change itself: an effect of the page that ran as the
+ * drawing it was rendered for was another set the page to be rendered a second time for each change, a menu open or none.
+ */
+export const drawingChanged = (store: { subscribe: (told: (s: Pick<EditorState, "model">, was: Pick<EditorState, "model">) => void) => () => void }, then: () => void): (() => void) =>
+  store.subscribe((s, was) => {
+    if (s.model !== was.model) then();
+  });
+
+/**
  * Where an electron-pushing arrow begun from a right-click menu leaves
  * (docs/EDITOR-2D.md, *Electron-pushing arrows*): the atom or the bond the
  * menu is of - the right-click selected it, alone where it was not selected,

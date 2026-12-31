@@ -1,6 +1,7 @@
 /** The energy of MMFF94: each term against its formula worked by hand, and every gradient against a difference of energies. */
 import { describe, expect, it } from "vitest";
-import { mmff, type MmffField, type MmffOptions } from "./index";
+import type { ForceField } from "../field";
+import { mmff, type MmffOptions, type MmffTerm } from "./index";
 import { moleculeOf } from "./molecules.fixtures";
 import { mmffParameters, type Parameters } from "./parameters";
 import { mmffTypes, type Typed } from "./types";
@@ -9,7 +10,7 @@ import { angleEnergy, BEND, bondEnergy, outOfPlaneEnergy, pairEnergy, STRETCH, S
 const RADIAN = Math.PI / 180;
 const none = new Float64Array(1);
 
-function field(smiles: string, options?: MmffOptions): MmffField {
+function field(smiles: string, options?: MmffOptions): ForceField<MmffTerm> {
   const f = mmff(moleculeOf(smiles), options);
   if ("refused" in f) throw new Error(f.refused.join(" "));
   return f;
@@ -161,7 +162,7 @@ describe("a molecule", () => {
     const turned = x.map((_, i) => { const k = i - (i % 3); return [c * x[k] - s * x[k + 1] + 5, s * x[k] + c * x[k + 1] - 3, x[k + 2] + 1][i % 3]; });
     expect(f.energy(turned, new Float64Array(57)) / parts).toBeCloseTo(1, 10);
     const [m, n] = [moleculeOf("CC(=O)N"), 9];
-    const back = mmff({ atoms: [...m.atoms].reverse(), bonds: m.bonds.map((b) => ({ a: n - 1 - b.b, b: n - 1 - b.a, order: b.order })) }) as MmffField;
+    const back = mmff({ atoms: [...m.atoms].reverse(), bonds: m.bonds.map((b) => ({ a: n - 1 - b.b, b: n - 1 - b.a, order: b.order })) }) as ForceField<MmffTerm>;
     const y = places(n, 3);
     const z = Float64Array.from(y, (_, i) => y[3 * (n - 1 - Math.floor(i / 3)) + (i % 3)]);
     expect(back.energy(z, new Float64Array(27)) / field("CC(=O)N").energy(y, new Float64Array(27))).toBeCloseTo(1, 10);

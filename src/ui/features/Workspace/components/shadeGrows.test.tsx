@@ -153,6 +153,25 @@ describe("the shade of a structure coming into view", () => {
     await leaving.frame();
     expect(leaving.discs()).toHaveLength(0);
   });
+  it("of atoms deleted while the drawing goes over goes as they do: with them into the atom that stays, as strong as there is way left, and in no time of its own", async () => {
+    const { discs, tints, frame, again } = await shade({ shown: two(1), atoms: new Set([1, 2]), bonds: new Set([3]) });
+    for (let i = 0; i < 90; i++) await frame();
+    const full = new THREE.Color(SELECTION_SHADE);
+    const strength = () => tints().map((c) => (1 - c[0]) / (1 - full.r));
+    expect(strength()).toEqual([expect.closeTo(1, 4), expect.closeTo(1, 4)]);
+    // (the second drawn back into the first, which is no longer selected: that one's shade goes as any let go)
+    const left = { atoms: [two(1).atoms[0]], bonds: [] } as unknown as Model;
+    for (const e of [0.2, 0.6]) {
+      await again({ shown: left, atoms: new Set(), bonds: new Set(), goes: { e, at: new Map([[2, { x: 1.3 * (1 - e), y: 0.75 * (1 - e), into: 1 }]]) } });
+      expect(discs()[1].x).toBeCloseTo(1.3 * (1 - e), 3);
+      expect(strength()[1]).toBeCloseTo(1 - e, 4);
+      const before = strength()[1];
+      await frame(0.05);
+      expect(strength()[strength().length - 1]).toBeCloseTo(before, 4);
+    }
+    await again({ shown: left, atoms: new Set(), bonds: new Set() });
+    expect(discs().filter((d) => d.x > 0.1)).toEqual([]);
+  });
   it("of a structure that has left the page goes in the commit that takes its last step off the drawing: not a frame on its own after its lines", async () => {
     const leaving = await shade({ shown: two(0.13), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.13], [2, 0.13]]), gone: new Set([1, 2]) });
     await leaving.frame();

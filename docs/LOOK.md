@@ -247,6 +247,26 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   a shape's line, fill and handles, a slide's outline, number and lines to
   the next. Another in the middle of it goes on from what is drawn; a press
   takes each where it lies. With a hand on it, it is as the hand has it.
+- **A picture, a PDF, a cycle and words in a box** go by the same rule. A
+  picture and a PDF put down or taken off come and go, all of one as strong
+  as the rest of it; a picture decoded while it comes comes over the grey it
+  began as. A picture given another size, place or turn by no hand, and a
+  cycle another size, go there over `move`, a picture with its frame, drawn
+  larger or smaller and never decoded again; selected, its frame and the
+  handle it is turned by stand by it as it is drawn, moved whole too, and
+  are pressed where they are to be. A table put down comes from the frame
+  its letters are drawn in, its lines as strong as they are, and goes so. Words given another width
+  by no hand, and by its undo, break into their new lines as words over an
+  arrow do: each word goes from where it was drawn to its place, its light
+  and shade with them (`TAU.quick`); with a hand on their edge they are
+  there at once.
+- **The first frame of a way is one step** (1/60 s), whatever time went by
+  with nothing drawn before it: the frame's own time, of a page that stood
+  still, took words and a table's lines over half their way in one frame.
+- **What does not change is not drawn again.** Where a page may hold
+  hundreds of a kind (pictures, PDFs, cycles), each hears of its own way by
+  itself (`components/markPresence` `useMarksApart`, `useMarkWay`): one that
+  goes asks nothing of the others.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
@@ -263,10 +283,81 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   ones at once, and what was drawn of the label stays as it was, where it
   was, till its new letters are set (`components/textBatch`). So too for
   words on the page, another typeface and another size.
+- **A conversation's words come and go on its card** (`pageGl/cardWords`):
+  what is said comes in over `base` - a bubble with its words, a reply's
+  lines, a step's row, the changes' chips - and a card cleared fades where it
+  stood, over `base` with `EASE_LEAVE`; one deleted goes whole, with its
+  frame. A bubble never stands empty: where its letters were never set, both
+  wait for them, a frame or two, and what they take the place of stands till
+  then. **Of a reply that comes in pieces, what is there stays still**: a line
+  that grows keeps its letters as they are drawn, the new ones coming after
+  them, and in a full card, which goes up as it grows, what stands at its foot
+  does not move. What has to make room goes there with the card's own scroll.
+  All of it goes by the frames drawn, one change in the middle of another on
+  from what is drawn. There at once is what a file opened or a tab chosen
+  shows.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
   *Drawing style*).
+- **A structure drawn otherwise where it stands** goes over from what is
+  drawn to what the document has, in `move`, from the frame of the input, by
+  place and shape: ink is ink in every frame, never a grey
+  (`utils/bondShapes`). What is solid - a line, a wedge, a bold bond - parts
+  into the strokes of a hashed or a dashed bond at the gaps, which open from
+  nothing, while each stroke draws in, or grows across, to what it is at
+  rest. A wave grows out of the straight line, from no height, and a dative
+  bond's head out of the line's end. Two kinds with nothing in common, a wave
+  and hashes, a wedge and the same turned round, go by the plain line, half
+  way and without a stop. A double bond stays two lines: changing sides, or
+  between its middle and one side, both go beside one another by the same
+  step. Moving to the next bond, its second line slides over there, turning;
+  all of a ring's at once, the same way round. A line more comes from the
+  nearest of its bond, a line less closes onto it. A ring's circle grows from
+  its middle as the double bonds close. All of it back again the same way.
+  Only a ring's fill and a highlight come and go by their strength - they
+  are light on the paper, with no line of their own to grow from - and, of
+  what atoms come with or go with (below), letters and a bond that no other
+  stands beside; a colour goes over from the old to the new (`quick`, as a
+  control's colours do). It begins one frame's step on, drawn so by the
+  change itself: the frame that shows it draws nothing of it again, so that
+  no drawing comes later for it. A second
+  change on the way goes on from what is drawn then; Undo and Redo go as
+  the change did. The document is changed at once, and it is the document's
+  drawing that a click finds (`endOf`). A label that is another goes over
+  letter by letter, its symbol staying, and is the new one at once where its
+  symbol is another; the bonds keep the room for the new letters from the
+  first frame on: no line ever runs through letters. While an atom is dragged, the
+  second line of a double bond that changes sides goes across in `quick`, on
+  the bond as the drag has it: the atom under the pointer is never late
+  (`utils/sideOver`). A file opened, a tab chosen, a page not yet
+  seen and what the pointer leads are simply there (`utils/layoutOnWay`).
+- **Atoms that come to a structure, or go from it**, do so the same way: a
+  new bond grows out of the atom it is on, from no length, with all that
+  hangs on it - a group, or a ring on one atom, out of that atom - and the
+  letters of a new atom come with it, faint first; what is deleted draws
+  back into what is left, each bond into the atom of it that stays - gone
+  as it gets there, where that has letters: no dot is left beside them -,
+  and a part cut off stays where it is. The highlight on a bond deleted
+  under the pointer goes with it, and the shade under atoms deleted together
+  goes with each of them, as far and as fast. A ring fused on a bond opens evenly out of
+  that bond: it is the same ring in every frame, only flatter, its circle
+  growing with it and its fill coming. A bridge, or the rest of a ring, whose two ends no
+  bond is between, opens so out of the line between them, and as that shows
+  no bond, in strength too. What stood does not move. The bond that
+  closes a ring between two atoms that stay, and a bond between two that
+  stay, come and go in strength. The symbol of the atom it is on stays
+  as it is, whole in every frame, and what goes or comes of its other
+  letters - the 2 of NH2, the H of OH, one that goes from beside the N to
+  under it - fades where it stands in `quick` (`utils/labelRuns`), and so
+  does a sign by them or by a bare corner, a charge's or a radical's dots;
+  the mark of a wrong valence comes and goes in `quick` too, evenly; a bond
+  is drawn no nearer than beside the letters there are at the end. Undone,
+  deleted or grown on in the middle, it goes on from what is drawn. The
+  first bond on an empty page comes into view as a structure put down does.
+  A bond led out by the pointer grows as a chain's do when it is begun, and
+  its end is never behind the pointer (`utils/chainGrow` `ledShare`); let
+  go, it goes on from where it is drawn.
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.

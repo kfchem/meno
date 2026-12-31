@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { holdsWith, longPressMs } from "../longPress";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { styleOf } from "../../../../lib/chem/style";
@@ -18,7 +18,8 @@ import ReactionArrow2D from "./ReactionArrow2D";
 import { useDrawnZoom } from "./drawnLayoutContext";
 import { holdLight, holdOrMove } from "../utils/holdPress";
 import { pressMovedUnder } from "./viewGoal";
-import { useMarks } from "./markPresence";
+import { useMarksApart, useMarkWay, type MarkWays } from "./markPresence";
+import { placeBetween, type MarkPlace } from "../utils/markPresence";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
@@ -46,9 +47,18 @@ const HANDLE_AT = -Math.PI / 4;
  * a handle at each end of its arrows sets how far that end stops short of
  * what it points at (its menu gives it back the cycle's own).
  */
-/** How a cycle looks (utils/markPresence): one put down or taken off comes and goes; its own changes it eases by itself (`CycleChange`), its size is as it is set. */
+/** How a cycle looks (utils/markPresence): one put down or taken off comes and goes; its own changes it eases by itself (`CycleChange`). */
 const LOOK = { form: "", colour: "" };
 const lookOf = () => LOOK;
+/** Where a cycle lies and how large it is: gone over to by itself, with what lies on it, where no hand sizes it; moved whole, its group goes (utils/thingWays). */
+type Placed = { x: number; y: number; r: number };
+const PLACE: MarkPlace<Cycle, Placed> = {
+  of: ({ x, y, r }) => ({ x, y, r }),
+  between: placeBetween,
+  put: (c, at) => ({ ...c, ...at }),
+  moved: (a, b) => (a.r === b.r ? { x: b.x - a.x, y: b.y - a.y } : null),
+  shifted: (p, by) => ({ ...p, x: p.x + by.x, y: p.y + by.y }),
+};
 
 export default function Cycles2D() {
   const cycles = useEditor((s) => s.cycles);
@@ -60,7 +70,11 @@ export default function Cycles2D() {
   const camera = useThree((st) => st.camera);
   const gl = useThree((st) => st.gl);
   const zoom = useDrawnZoom((z) => z);
-  const things = useMemo(() => cycleThings(model, captions, styleOf(docStyle), cycles), [model, captions, docStyle, cycles]);
+  // (what lies about them, the same as long as it does: a cycle changed, and nothing on any, is no other's to draw again)
+  const about = useMemo(() => cycleThings(model, captions, styleOf(docStyle), cycles), [model, captions, docStyle, cycles]);
+  const word = useMemo(() => JSON.stringify(about), [about]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- word: as `about` says otherwise than it did
+  const things = useMemo(() => about, [word]);
   const toWorld = useCallback(
     (cx: number, cy: number): Pt => {
       const rect = gl.domElement.getBoundingClientRect();
@@ -69,21 +83,25 @@ export default function Cycles2D() {
     },
     [gl, camera],
   );
-  const marks = useMarks("cycle", cycles, lookOf);
+  const { ways, gone: left } = useMarksApart("cycle", cycles, lookOf, {}, PLACE);
   // (one taken off drawn on by what drew it, by the same key: as it was, what lay on it gone or not)
-  const drawn = [...cycles.map((c) => ({ c, strength: marks.wayIn(c.id)?.strength, gone: false })), ...marks.gone.map((g) => ({ c: g.item, strength: g.strength, gone: true }))];
+  const drawn = [...cycles.map((c) => ({ c, gone: undefined })), ...left.map((g) => ({ c: g.item, gone: g.key }))];
   return (
     <group>
-      {drawn.map(({ c, strength, gone }) => (
+      {drawn.map(({ c, gone }) => (
         <ThingGroup key={c.id} thing={`cycle:${c.id}`}>
-          <CycleItem c={c} things={things} selected={!gone && sel.has(c.id)} hovered={!gone && hovered === c.id} zoom={zoom} toWorld={toWorld} strength={strength} gone={gone} />
+          <CycleItem c={c} ways={ways} goneBy={gone} things={things} selected={!gone && sel.has(c.id)} hovered={!gone && hovered === c.id} zoom={zoom} toWorld={toWorld} />
         </ThingGroup>
       ))}
     </group>
   );
 }
 
-function CycleItem({ c, things, selected, hovered, zoom, toWorld, strength = 1, gone }: { /** How strong it is drawn, coming or going; and off the page, going: nothing of it takes the pointer. */ strength?: number; gone: boolean; c: Cycle; things: ReturnType<typeof cycleThings>; selected: boolean; hovered: boolean; zoom: number; toWorld: (cx: number, cy: number) => Pt }) {
+// (drawn again only as it changes, or on its way: one given another size leaves the others as they were)
+const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, hovered, zoom, toWorld }: { c: Cycle; /** The cycles on their way: where each is drawn, and how strong. */ ways: MarkWays<Cycle, Placed>; /** Off the page, going, by this key: nothing of it takes the pointer. */ goneBy?: string; things: ReturnType<typeof cycleThings>; selected: boolean; hovered: boolean; zoom: number; toWorld: (cx: number, cy: number) => Pt }) {
+  const way = useMarkWay(ways, c, goneBy);
+  const { at, strength } = way ?? { at: c, strength: 0 };
+  const gone = goneBy != null;
   const store = useEditorStore();
   const invalidate = useThree((st) => st.invalidate);
   const camera = useThree((st) => st.camera);
@@ -105,13 +123,13 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld, strength = 1, 
     setStep((n) => n + 1);
     invalidate();
   });
-  const arrows = cycleArrows(c, [], NOMINAL_BOND_LENGTH, ease.current.members(), change.current.motion());
+  const arrows = cycleArrows(at, [], NOMINAL_BOND_LENGTH, ease.current.members(), change.current.motion());
   // (a press taken as far off its line on the screen at any zoom; its light along it and its handles as large on the page at every zoom)
   const slack = EDGE_PX / Math.max(zoom, 1e-6);
   const litWide = pageLength(EDGE_PX);
   const handle = pageLength(HANDLE_PX);
   const reach = reachAt(HANDLE_PX, zoom, handle);
-  const hp = { x: c.x + c.r * Math.cos(HANDLE_AT), y: c.y + c.r * Math.sin(HANDLE_AT) };
+  const hp = { x: at.x + at.r * Math.cos(HANDLE_AT), y: at.y + at.r * Math.sin(HANDLE_AT) };
   // (what is drawn on the page over it is pressed, not it)
   const drawingHas = () => {
     const st = store.getState();
@@ -309,6 +327,7 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld, strength = 1, 
     window.addEventListener("pointerup", onUp, true);
   };
   const lit = selected ? 0.35 : hovered ? 0.18 : 0;
+  if (!way) return null;
   return (
     <group position={[0, 0, Z]} userData={atLevel(c.level)}>
       {arrows.map((a, i) => {
@@ -360,4 +379,4 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld, strength = 1, 
       )}
     </group>
   );
-}
+});

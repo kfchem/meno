@@ -1,21 +1,16 @@
 /**
  * *As conformers* asks about an entry whose stereoisomer is not known
  * (workflow/asked, workflow/entryRows): that one waits, in none of the
- * step's exits, and the rest are made conformers. The plugin that tells
+ * step's exits, and the rest are made conformers. The reading that tells
  * stereoisomers apart is stood in for here: it leaves the centre of a
  * bromine compound unspecified, and gives every other molecule one key.
  */
 import "../parts/all";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../../lib/roles/worker", async (actual) => ({
-  ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  rolePlugin: (role: string) => (role === "configurations" ? { id: "invented", version: "1.0.0", name: "Invented" } : undefined),
-  pluginWorker: async () => ({
-    request: async (_op: string, args: { molblocks: string[] }) => ({
-      molecules: args.molblocks.map((b) => (/ Br /.test(b) ? { elements: [{ kind: "centre", atoms: [0], specified: false }], key: "?" } : { elements: [], key: "A" })),
-    }),
-  }),
+vi.mock("../workflow/stereoOff", () => ({
+  stereoRead: async (asked: readonly [readonly { el: string }[]][]) =>
+    asked.map(([atoms]) => (atoms.some((a) => a.el === "Br") ? { elements: [{ kind: "centre", atoms: [0], specified: false }], key: "?" } : { elements: [], key: "A" })),
 }));
 
 import { PLUGINS } from "../../../../lib/calc/catalog";

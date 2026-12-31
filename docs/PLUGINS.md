@@ -66,7 +66,7 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Remove duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
 | Molecules in 3D (core) | a structure in 3D, and its conformers | RDKit (`conformers`) |
-| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below) | RDKit (`configurations`) |
+| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below): Meno's own reading, no plugin asked | RDKit (`configurations`), for an earlier Meno |
 | Molecules in 3D (core) | a drawing of a structure in 3D where Meno's own reading does not settle it (WORKSPACE.md, *A drawing of a molecule in 3D*). A file's bond orders, from its shape or from a SMILES, and its hydrogens, are Meno's own (WORKSPACE.md, *Hydrogens and bond orders*) | RDKit (`drawing_of`; `add_hydrogens` and `orders_from_smiles`, which Meno no longer asks) |
 | Molecules in 3D | pictures and films of them, rendered (RENDER.md) | Blender (a job: Blender, Meno's own copy, fetched as the plugin is set up) |
 | Drawing | 2D layout, Clean-up | Meno (its layout engine) |
@@ -100,6 +100,45 @@ over two stereoisomers, which do not interconvert, is wrong), and of every
 conformer on its own, so that a set holding two configurations is seen to
 hold two. A conformer search on a structure with a centre left open can
 embed both.
+
+Meno reads it itself (`src/lib/chem/stereoIn3d.ts`), in a worker
+(`workflow/stereoOff.ts`), and needs no plugin for it. It reads the
+molecule as a drawing of it is laid out from (docs/WORKSPACE.md, *A
+drawing of a molecule in 3D*): its centres, those of three bonds and a
+lone pair among them, its double bonds, allenes and longer cumulenes, and
+how the donors of a metal stand.
+
+**The axis of a single bond, a biaryl's or an anilide's, counts only
+where the drawing states it.** A 3D structure alone states no such axis:
+every biaryl is twisted, and whether its two hands keep apart is not
+worked out. Where the drawing a molecule was made from states one (its
+signature has it: `utils/drawnLink` `axesStated`), which way each
+conformer is turned there is read from where its atoms are, not taken
+from the drawing: BINOL's two hands are then two stereoisomers, a
+conformer that has gone over to the other hand is another, and one lying
+nearly flat there is left unspecified. Conformers made of BINOL drawn
+flat, or read from a file, are one compound, whichever way each is
+turned.
+
+And, which a drawing does not say:
+
+- **A helicene's hand**, of six rings or more, and that of **a trans
+  double bond in a ring of eight**. [5]Helicene and (E)-cyclononene turn
+  over too easily to be kept apart.
+- **The face of a ring or chain a metal is on**, where the two differ: a
+  ferrocene with two different groups on one ring.
+- Not read, so that two that differ there alone have one key: the plane of
+  a cyclophane, a knot or a catenane.
+
+A C=N that moves with its hydrogen, an amidine's, has no side of its own.
+A place too near flat to show one or the other is left unspecified, and a
+molecule whose bond orders are not known, one of which may be a double bond
+with two sides, is not perceived, saying so. A molecule tied to no drawing
+has no axis stated: one made from a structure its step held off the page,
+or a conformer set gathered from several drawings.
+
+The role stays in the contract, for a Meno before this one, and is filled
+so:
 
 - **Given**: MOL blocks in 3D (`configurations`, `{ molblocks }`), in order.
 - **Gives**, for each: its elements that could be stereogenic - a centre
@@ -140,8 +179,8 @@ embed both.
   - one whose lone pair keeps no configuration - a plain N-alkyl
     aziridine's N - is no centre: it goes from the elements, and its two
     invertomers are one stereoisomer, as conformers are.
-- **Not perceived is not "no stereo".** Where nothing fills the role, or
-  the plugin fails, the entry says so and why; a step that needs it does
+- **Not perceived is not "no stereo".** Where a molecule could not be
+  read, the entry says so and why; a step that needs it does
   not go on as if there were none.
 
 RDKit fills it with `FindPotentialStereo`, after its own geometry has
@@ -777,8 +816,10 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   back every one, as RDKit made them (below): Meno's own page keeps each
   once (WORKSPACE.md, *The page's conformers*), and in a workflow a
   *Remove duplicates* step does.
-- **Minimise with restraints, and a search that holds them.** The RDKit
-  plugin fills *Minimise with restraints*: each entry minimised in MMFF94
+- **Minimise with restraints, and a search that holds them.** Meno does
+  *Minimise with restraints* itself (WORKFLOWS.md, *Minimise with restraints,
+  by Meno*), and a plugin may fill it besides, a step being the one's it was
+  put down as. The RDKit plugin fills it: each entry minimised in MMFF94
   (or MMFF94s, or UFF, as the step asks; where MMFF has no parameters,
   UFF in its place, or the entry refused, as the step's *Where MMFF has no
   parameters* says - UFF unless chosen otherwise; refused, said, where
@@ -797,8 +838,10 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   saying so. Its energy is the force field's own at the places reached,
   the restraints' not in it. How far it missed what its restraints hold -
   the largest distance miss, in Å, and the largest torsion miss, in
-  degrees - comes back as results on the molecule (*Restraints*), so a
-  strength set too weak shows rather than passing in silence. Each energy
+  degrees - comes back as results on the molecule (*Restraints*:
+  `restraint-distance-missed`, `restraint-torsion-missed`, the ids any doer of
+  the step gives them by, Meno too, so that a table has them in one column),
+  so a strength set too weak shows rather than passing in silence. Each energy
   law is tested against energies worked by hand, across ±180° for a
   dihedral (`meno-plugins/tests/test_plugin_rdkit.py`). Asked to start *where its restraints were
   first held*, it starts from the entry's `start`, which Meno writes on its

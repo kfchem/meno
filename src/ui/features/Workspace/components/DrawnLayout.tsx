@@ -7,6 +7,7 @@ import {
   sameAtZooms,
   type Atom as LAtom,
   type Bond as LBond,
+  type LayoutOptions,
 } from "../../../../lib/chem/layout2d";
 import { layingByStructure, layoutByStructure, structureLayouts, type LaidOut } from "../../../../lib/chem/layoutStructures";
 import { editorLayoutOptions, layoutAtomOf, layoutBond } from "../layoutOptions";
@@ -22,13 +23,15 @@ import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, Le
 import { usePageSeen } from "./pageSeen";
 import { atomLevels } from "../utils/pageOrder";
 import { NEW_ATOM, startAlone, type StrokeNode } from "../utils/stroke";
-import { ChainGrow } from "../utils/chainGrow";
+import { ChainGrow, ledShare } from "../utils/chainGrow";
 import { CHAIN_EASE } from "../constants";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DURATION, easeOut, frameClock } from "../../../theme/motion";
 import { glideAt, partsOf, planGlide, type GlidePlan, type Pt } from "../utils/glide";
 import { rowsBegun, rowsKept, type RowsOnWay } from "../utils/rowsOnWay";
-import { layoutOnWay, WAY_LEAST, wayBetween, wayFound, type LaidDrawing, type LayoutWay } from "../utils/layoutOnWay";
+import { atomsOnWay, layoutOnWay, strokeMade, WAY_LEAST, wayBetween, wayFound, type Inks, type LaidDrawing, type LayoutWay } from "../utils/layoutOnWay";
+import { SideOver } from "../utils/sideOver";
+import { labelReach } from "../workflow/selectionSet";
 import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
@@ -56,6 +59,10 @@ const FOLLOWED = 0.35 * NOMINAL_BOND_LENGTH;
 const ARRIVED = 1e-3;
 /** How long the drawing takes to get where it is going, in ms. */
 export const GLIDE_MS = DURATION.move * 1000;
+/** How long a colour takes to go over to another, of the same clock. */
+const TINT_MS = DURATION.quick * 1000;
+/** The first frame of a move is one step on, whatever time went by before it (`DrawnClock.tick`): so far on a structure that goes over where it stands is drawn by the change itself. */
+const FIRST_STEP_MS = 1000 / 60;
 
 /** Whether `atoms` are those of `ids`, in that order. */
 function sameIds(ids: readonly number[], atoms: readonly { id: number }[]): boolean {
@@ -83,6 +90,8 @@ const NO_BONDS: readonly Bond[] = [];
 const NO_IDS: ReadonlySet<number> = new Set();
 const NO_LEVELS: ReadonlyMap<number, number> = new Map();
 const NO_PLACES: ReadonlyMap<number, Pt> = new Map();
+/** Where none of the atoms moves. */
+const STAYS: GlidePlan = { parts: [] };
 const NONE_COMING = { appeared: {}, fresh: [], held: NO_IDS } as const;
 
 /** The share of its size one as strong as what a conversation deleted is drawn has (utils/appear `strengthAt`). */
@@ -116,6 +125,9 @@ type Ahead = {
   /** From where, and how: none where too few atoms move for it. */
   from?: { shown: readonly LAtom[]; from: Map<number, Pt>; was: LaidDrawing; plan: GlidePlan; way: LayoutWay; first: { atoms: LAtom[]; layout: LaidOut } };
 };
+
+/** The colours of what the drawing gives none of its own. */
+const inksOf = (opts: LayoutOptions): Inks => ({ line: opts.bondColor ?? "", label: opts.labelColor ?? "" });
 
 /** An atom of the drawing at `p`, on its way. */
 const movedTo = (a: LAtom, p: Pt): LAtom => ({ ...a, x: p.x, y: p.y, ...(a.z != null && p.z != null ? { z: p.z } : {}) });
@@ -257,6 +269,21 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // (taken again at each frame it is on its way: growStep)
   })();
   void growStep;
+  // (a bond led out by the pointer grows the same way as it is begun, its end never behind the pointer)
+  const ledBirth = useRef<number | null>(null);
+  const ledOut = preview && preview.atomId == null && preview.pathIndex == null && stroke && !stroke.nodes.length ? preview : null;
+  const previewAt = (() => {
+    if (!preview || !ledOut || !basePlace) {
+      if (!stroke) ledBirth.current = null;
+      return preview;
+    }
+    const now = performance.now();
+    // (a frame on already in the one it begins in)
+    ledBirth.current ??= now - 1000 / 60;
+    const k = ledShare(basePlace, ledOut, extend.pointer, now - ledBirth.current, grow.current.ms);
+    if (k < 1) growing.current = true;
+    return { ...ledOut, x: basePlace.x + (ledOut.x - basePlace.x) * k, y: basePlace.y + (ledOut.y - basePlace.y) * k };
+  })();
   // (each atom and bond as the layout takes it, the same object while it is
   // the same: what the layout made of a structure none of whose atoms and
   // bonds changed is taken again - lib/chem/layoutStructures)
@@ -303,7 +330,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       }
     });
     if (preview && preview.atomId == null && preview.pathIndex == null) {
-      out.push({ id: EXTENDING_ATOM_ID - 1000, x: preview.x, y: preview.y, el: "C" });
+      out.push({ id: EXTENDING_ATOM_ID - 1000, x: previewAt!.x, y: previewAt!.y, el: "C" });
     }
     // (what was drawn ahead taken as it is, all that is worked out of it with it: `drawAhead`)
     return ahead.current?.model === model && sameList(ahead.current.atoms, out) ? ahead.current.atoms : out;
@@ -316,7 +343,9 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // (each atom as it was drawn last)
   const shown = useRef<LAtom[]>([]);
   // (`was`: of many structures, the drawing they leave, gone from to the one laid out at the end, `e` of the way - utils/layoutOnWay)
-  const glide = useRef<{ plan: GlidePlan; from: Map<number, Pt>; start: number; sizes?: Map<number, number>; was?: LaidDrawing; e: number; way?: LayoutWay } | null>(null);
+  const glide = useRef<{ plan: GlidePlan; from: Map<number, Pt>; start: number; sizes?: Map<number, number>; was?: LaidDrawing; e: number; way?: LayoutWay; at?: { e: number; tint: number; layout: LaidOut } } | null>(null);
+  // (a structure gone over as it stands, its first step laid out and in no frame yet: the drawing the last frame showed)
+  const unseen = useRef<LaidDrawing | null>(null);
   const planned = useRef<LAtom[] | null>(null);
   // (the whole drawing as it was when last planned: a record of a stack of
   // drawings coming into sight - its stack laid out as a grid - goes from
@@ -407,7 +436,9 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       // (a selection turned by its handle, however far the turn takes the ends of a long structure in one frame: it eases its own steps - Selection2D's turn.
       //  And a copy dragged while what it is of goes back, each moving its own way - to the end of that way, the button let go: both eased by the drag itself - utils/dragSelection)
       const carried = (pressHeld() && shift != null) || selectionMoving.active || selectionMoving.apart;
-      const atOnce = !pageSeen() || carried || (!glide.current && (far <= ARRIVED || (pressHeld() && far <= FOLLOWED)));
+      // (nor is a structure drawn otherwise where it stands on its way anywhere: it goes over from what is drawn of it, in the layout below)
+      const going = glide.current && glide.current.plan !== STAYS;
+      const atOnce = !pageSeen() || carried || (!going && (far <= ARRIVED || (pressHeld() && far <= FOLLOWED)));
       if (atOnce) {
         glide.current = null;
       } else {
@@ -542,6 +573,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     setGrowStep((n) => n + 1);
     invalidate();
   });
+  const sides = useRef<SideOver>(null!);
+  sides.current ??= new SideOver();
   // Coming into view, going, or on the way somewhere: drawn again every frame until there - each frame the next step of it, worked out
   // before the frame is drawn (React's own time for it may come after that frame, which would then show the last step again), all that
   // moves by the same step (`DrawnClock`) - and the clock of what comes and goes a frame on, but for those the frame first draws: it
@@ -553,8 +586,16 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const comes = appearing.current || leavingNow.current;
     const g = glide.current;
     const gap = gapEase.current;
-    const moves = moveClock.tick(dt, g != null || gap != null);
+    const before = moveClock.now();
+    const begun = unseen.current != null;
+    unseen.current = null;
+    const moves = moveClock.tick(dt, g != null || gap != null || sides.current.busy);
     if (!comes && !moves) return;
+    // (a structure that goes over as it stands was laid out a step on as it was changed: this frame shows that, only what else moves going on)
+    if (g?.plan === STAYS && begun) {
+      g.start += moveClock.now() - before;
+      if (!comes && !gap && !sides.current.busy && !moveClock.busy()) return void invalidate();
+    }
     if (comes && !first?.alone) {
       const was = appearClock.now();
       appearClock.tick(dt);
@@ -575,10 +616,10 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     });
     firstUndrawn.current = null;
     // (all there: drawn so by this step, and no frame asked for after it)
-    if (appearing.current || leavingNow.current || glide.current || gapEase.current || moveClock.busy()) invalidate();
+    if (appearing.current || leavingNow.current || glide.current || gapEase.current || sides.current.busy || moveClock.busy()) invalidate();
   });
   useEffect(() => {
-    if (glide.current || appearing.current || leavingNow.current) invalidate();
+    if (glide.current || appearing.current || leavingNow.current || sides.current.busy) invalidate();
   });
   // (the model's bonds as the layout takes them, the same list while the
   // bonds and the atoms' places are: a drag moves atoms and keeps both)
@@ -812,12 +853,38 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const moving = useEditor((s) => s.panHold.active || s.moveDrag.active);
   // (the drawing laid out at the end of the way, once: gone through again only as what it is laid out from changes)
   const endLaid = useRef<{ from: readonly unknown[]; layout: LaidOut } | null>(null);
-  const layout: LaidOut = useMemo(() => {
+  // (how far it has gone over, where it goes over as it stands; and what it was last laid out by - the view's zoom, not the one it was laid out
+  //  at: a wave drawn may ask for another of those while the view stands)
+  const over = glide.current?.plan === STAYS ? glide.current.e : 1;
+  const laidBy = useRef<{ model: Model; given: readonly unknown[]; rings: readonly unknown[] } | null>(null);
+  const laidOut: LaidOut = useMemo(() => {
     const g = glide.current;
+    const by = laidBy.current;
+    const anew = by != null && (by.model !== model || !sameList(by.rings, [aromaticEnabled, aromaticRings, ringFills])) && sameList(by.given, [style, zoom, fonts, abbreviations]);
     // (a structure coming in or leaving, a bond being drawn, a label written, meanwhile: laid out at each frame, as a few are)
-    if (!g?.was || written !== drawnAtoms || drawnAtoms.length !== ended.length || leavingNow.current || appearing.current) {
+    if (!g?.was || (anew && g.plan === STAYS) || written !== drawnAtoms || drawnAtoms.length !== ended.length || leavingNow.current || appearing.current) {
       endLaid.current = null;
-      return layoutByStructure(written, shownBonds, opts, layoutZoom, laid.current, [fonts, abbreviations], moving, atomLevel);
+      const layout = layoutByStructure(written, shownBonds, opts, layoutZoom, laid.current, [fonts, abbreviations], moving, atomLevel);
+      // (a structure drawn otherwise, its atoms where they were: a bond's order, a wedge, a side, a colour, a ring's circle or fill - or atoms
+      //  come to it, or gone from it. It goes over from what is drawn, in this frame - nothing led by the pointer, written or cut short, no
+      //  structure coming or going as a whole, meanwhile. Changed twice before a frame: from what the last frame showed)
+      const was = unseen.current ?? lastLaid.current;
+      if (!anew || !was || (g && g.plan !== STAYS) || moving || pressHeld() || extend.active || !pageSeen() || written !== drawnAtoms || shownBonds !== bonds || drawnAtoms.length !== ended.length || leavingNow.current || appearing.current) return layout;
+      const end: LaidDrawing = { atoms: ended, bonds, layout };
+      const way = wayBetween(strokeMade(was, end), end, STAYS, inksOf(opts), () => labelReach(layout, ended, opts));
+      if (!way.goes) {
+        // (changed back to what is drawn: there already)
+        glide.current = null;
+        return layout;
+      }
+      unseen.current = was;
+      // (its first step at once, the one its first frame would take: that frame is laid out once, not twice)
+      const e = easeOut(FIRST_STEP_MS / GLIDE_MS);
+      const tint = FIRST_STEP_MS / TINT_MS;
+      const first = layoutOnWay(way, e, tint);
+      glide.current = { plan: STAYS, from: new Map(), start: moveClock.now() - FIRST_STEP_MS, was, e, way, at: { e, tint, layout: first } };
+      endLaid.current = { from: [ended, bonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel], layout };
+      return first;
     }
     // (a gap where two bonds cross as it is at the end, too: what is on its way to it goes over with the rest, not a step of the gap's own at each frame)
     const from = [ended, bonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel];
@@ -833,12 +900,31 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     if (g.way?.end !== end) {
       const f = ahead.current?.from;
       const there = f && f.plan === g.plan && f.way.end === end && f.was.layout === g.was.layout && f.was.atoms === g.was.atoms && f.was.bonds === g.was.bonds;
-      g.way = there ? f.way : wayBetween(g.was, { atoms: ended, bonds, layout: end }, g.plan);
+      g.way = there ? f.way : wayBetween(g.was, { atoms: ended, bonds, layout: end }, g.plan, inksOf(opts));
     }
     const f = ahead.current?.from;
-    return g.e === 0 && f?.first && f.way === g.way ? f.first.layout : layoutOnWay(g.way, g.e);
-  }, [written, drawnAtoms, ended, bonds, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel]);
-  lastLaid.current = { atoms: written, bonds: shownBonds, layout };
+    if (g.e === 0 && f?.first && f.way === g.way) return f.first.layout;
+    // (as far on as it is drawn: the same drawing, and nothing of it drawn again)
+    const tint = Math.min(1, (moveClock.now() - g.start) / TINT_MS);
+    if (!g.at || Math.abs(g.at.e - g.e) + Math.abs(g.at.tint - tint) > 1e-9) g.at = { e: g.e, tint, layout: layoutOnWay(g.way, g.e, tint) };
+    return g.at.layout;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- over: a frame of the way; the model and what else is read with it, as a way begins
+  }, [written, drawnAtoms, ended, bonds, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel, over]);
+  // (an atom dragged: a double bond's second line that goes to its other side goes across meanwhile - utils/sideOver)
+  const sidesAt = sides.current.busy ? moveClock.now() : 0;
+  const layout: LaidOut = useMemo(() => {
+    if (moveDrag.active && laidOut !== endLaid.current?.layout && !glide.current && pageSeen()) return sides.current.drawn({ atoms: written, bonds: shownBonds, layout: laidOut }, lastLaid.current, moveClock.now());
+    sides.current.end();
+    return laidOut;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sidesAt: a frame of the way; the atoms and bonds are those it is laid out from
+  }, [laidOut, moveDrag.active, sidesAt]);
+  laidBy.current = { model, given: [style, zoom, fonts, abbreviations], rings: [aromaticEnabled, aromaticRings, ringFills] };
+  // (and the atoms on their way out of another, or into one, where they are drawn)
+  const onWay = layout !== endLaid.current?.layout && glide.current?.way?.end === endLaid.current?.layout ? glide.current?.way : undefined;
+  const atOnWay = onWay && atomsOnWay(onWay, glide.current!.e);
+  lastLaid.current = { atoms: written, bonds: shownBonds, layout, on: atOnWay };
+  const back = atOnWay && [...atOnWay].filter(([, a]) => a.into != null);
+  const goes = back?.length ? { e: glide.current!.e, at: new Map(back) } : undefined;
   // (a page put on that something else was drawn ahead of, or what was, drawn: let go of once the page is that one and its move is over)
   if (ahead.current && (ahead.current.model === model ? !glide.current : drawnFrom.current !== model)) ahead.current = null;
   drawnFrom.current = model;
@@ -873,7 +959,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const places = at(from, new Set(atoms.map((a) => a.id)));
     const plan = planGlide(places, at(atoms, there), partsOf(next.atoms, next.bonds).filter((part) => part.some((id) => moved.has(id))));
     yield;
-    const way = yield* wayFound(was, { atoms: ended, bonds, layout }, plan);
+    const way = yield* wayFound(was, { atoms: ended, bonds, layout }, plan, inksOf(opts));
     // (and its first step, with what is drawn of it cut into triangles)
     const on = glideAt(plan, places, 0);
     const start = atoms.map((a) => (on.has(a.id) ? movedTo(a, on.get(a.id)!) : a));
@@ -884,7 +970,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   };
   const value = useMemo(
     () => {
-      const whole: DrawnLayout = { atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters, way: endLaid.current ? glide.current?.was : undefined };
+      const whole: DrawnLayout = { atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters, way: endLaid.current && glide.current?.plan !== STAYS ? glide.current?.was : undefined, over: endLaid.current && glide.current?.plan === STAYS ? glide.current.way : undefined, goingOver: endLaid.current != null, end: endLaid.current ? { atoms: ended, layout: endLaid.current.layout } : undefined, goes };
       if (!layout.byLevel) return { ...whole, levels: [{ level: 0, drawn: whole }] };
       const levelled = [...layout.byLevel].sort((a, b) => a[0] - b[0]);
       return { ...whole, levels: levelled.map(([level, part]) => ({ level, drawn: { ...whole, layout: part, letters: letters.shareOf(level) } })) };

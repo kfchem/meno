@@ -112,15 +112,17 @@ export function doubleBondSides(atoms: readonly SideAtom[], bonds: readonly Side
     around[b.a2]?.push(b.a1);
   });
   // (the atoms other than H a group holds: all that is reached from `from` not through `end`)
+  const seen = new Int32Array(atoms.length); // (in which going through an atom was reached last)
+  let going = 0;
   const weight = (from: number, end: number) => {
-    const seen = new Set([end, from]);
+    seen[end] = seen[from] = ++going;
     let n = 0;
     for (const todo = [from]; todo.length; ) {
       const v = todo.pop()!;
       if (atoms[v].el !== "H") n++;
       for (const w of around[v]) {
-        if (seen.has(w)) continue;
-        seen.add(w);
+        if (seen[w] === going) continue;
+        seen[w] = going;
         todo.push(w);
       }
     }

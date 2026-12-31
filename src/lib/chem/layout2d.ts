@@ -501,6 +501,8 @@ export type TextItem = {
   color?: string;
   /** How strongly it is drawn on the page while it comes or goes there by itself, a word gone to an arrow's other side: none, whole. In no picture. */
   opacity?: number;
+  /** Of its runs, by their places among them, those drawn: its letters come and go by themselves on the page as it becomes another label (workspace utils/labelRuns). In no picture. */
+  only?: readonly number[];
   /**
    * Set in a typeface of its own, by name, in pictures too, not the
    * labels': words on the page given one (docs/EDITOR-2D.md, *Text*).
@@ -872,7 +874,8 @@ export type LayoutPart = { atom: number; its?: { atoms: readonly number[]; bonds
 
 /**
  * Whose each line, shape and filled circle of a structure's layout is, in their order: a bond's, by its place `k`; an atom's - a join
- * there -, by `-1 - i`; past the end of the list, or `NOBODY`'s, one that is told of none (a bracket's, a label's mark). What a drawing
+ * there -, by `-1 - i`; past the end of the list, or `NOBODY`'s, one that is told of none (a bracket's); past `NOBODY`, a sign beside an
+ * atom's label or its corner - a charge's, a radical's dots -, by `NOBODY + 1 + i`. What a drawing
  * on its way from one shape to another finds each of them again by (Workspace/utils/layoutOnWay).
  */
 export type Whose = { lines: number[]; polys: number[]; fills: number[] };
@@ -1203,10 +1206,17 @@ function labelMarks(
   set: LabelSet,
   lineWorld: number,
   lwPx: number,
-): { lines: LineSeg[]; polys: Poly[]; fills: Circle[] } {
+): { lines: LineSeg[]; polys: Poly[]; fills: Circle[]; whose: Whose } {
   const lines: LineSeg[] = [];
   const polys: Poly[] = [];
   const fills: Circle[] = [];
+  const whose: Whose = { lines: [], polys: [], fills: [] };
+  const drawn = { lines, polys, fills };
+  // (whose what is drawn since is: the atom's of the label `t`)
+  const said = (t: TextItem) => {
+    const i = t.atom ?? t.markOf;
+    for (const kind of ["lines", "polys", "fills"] as const) while (whose[kind].length < drawn[kind].length) whose[kind].push(i == null ? NOBODY : NOBODY + 1 + i);
+  };
   for (const t of texts) {
     // (most labels have neither)
     if (!t.twoElectrons && !t.runs?.some((r) => r.mark)) continue;
@@ -1238,8 +1248,9 @@ function labelMarks(
       lines.push({ x1: c.x - arm, y1: c.y, x2: c.x + arm, y2: c.y, widthPx: lwPx * light, ...color });
       if (run.text === "+") lines.push({ x1: c.x, y1: c.y - arm, x2: c.x, y2: c.y + arm, widthPx: lwPx * light, ...color });
     }
+    said(t);
   }
-  return { lines, polys, fills };
+  return { lines, polys, fills, whose };
 }
 
 /** Whether a label's run `k` is its atom's charge or its radical's dots: set after its symbol, above the line. */
@@ -3092,8 +3103,20 @@ function tailClashes(
   others: readonly OtherBond[],
   toward: readonly Vec2[] = [],
 ): boolean {
-  if (opts.units !== "world" || !ways.length) return false;
-  return signsIn(item, tail, opts).some(({ c, r }) => {
+  return opts.units === "world" && signsClash(signsIn(item, tail, opts), ways, a, opts, others, toward);
+}
+
+/** The same of a charge's `signs`, wherever they are set. */
+function signsClash(
+  signs: readonly Sign[],
+  ways: readonly { dir: Vec2; len: number; order: number }[],
+  a: Atom,
+  opts: LayoutOptions,
+  others: readonly OtherBond[],
+  toward: readonly Vec2[] = [],
+): boolean {
+  if (!ways.length) return false;
+  return signs.some(({ c, r }) => {
     if (toward.some((w) => w.x * (c.x - a.x) + w.y * (c.y - a.y) > 1e-6)) return true;
     return ways.some((w) => {
       const v = { x: c.x - a.x, y: c.y - a.y };
@@ -3135,6 +3158,22 @@ function outOfLetters(hulls: readonly (readonly Vec2[])[], dir: Vec2, room: numb
   let out = 0;
   for (const [from, to] of shut.sort((p, q) => p[0] - q[0])) if (from <= out + 1e-9) out = Math.max(out, to);
   return out;
+}
+
+/**
+ * Where a charge goes that a letter of its own label lies on - the 2 of an NH2+ with its H's over the N, set low, comes down on the sign
+ * after the N: from `at`, its place after the symbol, on along its line to the right until it is `room` clear of every letter (`hulls`);
+ * else as far to the symbol's left, clear of them there. Each only where it is `clear` of all else; none, where neither is. (Its atom at the
+ * origin, as `labelHulls` has it.)
+ */
+function pastItsLetters(at: Vec2, hulls: readonly (readonly Vec2[])[], room: number, clear: (c: Vec2) => boolean): Vec2 | null {
+  for (const side of [1, -1]) {
+    const from = side * at.x;
+    const on = outOfLetters(hulls.map((hull) => hull.map((p) => ({ x: p.x - from, y: p.y - at.y }))), { x: side, y: 0 }, room);
+    const c = { x: from + side * on, y: at.y };
+    if (clear(c)) return c;
+  }
+  return null;
 }
 
 /**
@@ -3505,12 +3544,16 @@ export function buildTextLabels(
       // (its two electrons of its own, a triplet's or a singlet's pair: their sides chosen first, so that a charge set beside keeps clear of them)
       const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => ownMath.atan2(w.dir.y, w.dir.x)));
       const item = two ? { ...given, twoElectrons: two } : given;
-      const clash = tail.length > 0 && (!!nudged || !!taken || tailClashes(item, tail, ways.get(i) ?? [], a, opts, others, toCharged.get(i)));
-      if (!clash) return [item];
+      if (!tail.length) return [item];
+      const set = labelSetOf(opts);
+      const onBond = !nudged && tailClashes(item, tail, ways.get(i) ?? [], a, opts, others, toCharged.get(i));
+      // (where its H's stand over the symbol, their count, set low, may lie where the charge is written)
+      const letters = !nudged && !onBond && item.stack === "above" && opts.units === "world" ? labelHulls(item, opts.fontPx, set, false) : [];
+      const onLetters = letters.length > 0 && signsIn(item, tail, opts).some(({ c, r }) => covering({ signs: [], letters }, { x: c.x - item.x, y: c.y - item.y }, r, opts.lineWidthPx) > 0);
+      if (!nudged && !taken && !onBond && !onLetters) return [item];
       const runs = (item.runs ?? []).filter((r) => !tail.includes(r));
       const bare = { ...item, runs, text: runs.map((r) => r.text).join("") };
       if (nudged) return [bare, { ...besideAt(a, nudged, [...tail], opts), markOf: i }];
-      const set = labelSetOf(opts);
       const size = opts.fontPx * set.subscriptSize;
       // (the marks are set centred where they go, side by side: a charge and
       // a radical's dot are wider than one mark, and the first of them came
@@ -3521,6 +3564,14 @@ export function buildTextLabels(
       // (the sides its two electrons of its own take, as bonds would: the charge kept off them)
       const unit = { up: { x: 0, y: 1 }, down: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } } as const;
       const hulls = labelHulls(bare, opts.fontPx, set, false);
+      if (onLetters) {
+        const { x, y } = markExtent(placeLabel(item, opts.fontPx, set).filter((_, k) => tail.includes((item.runs ?? [])[k])), set);
+        const near = pastItsLetters({ x: x - a.x, y: y - a.y }, hulls, size * (MARK_RADIUS + 0.2) + more, (c) => {
+          const sign = { c: { x: a.x + c.x, y: a.y + c.y }, r: size * MARK_RADIUS + more };
+          return !signsClash([sign], ways.get(i) ?? [], a, opts, others, toCharged.get(i)) && !(taken && covering(taken, sign.c, sign.r, chargeRoom(opts, { order: 1 })));
+        });
+        if (near) return [bare, { ...besideAt(a, { x: near.x / opts.fontPx, y: near.y / opts.fontPx }, [...tail], opts), markOf: i }];
+      }
       /** How far the letters reach along `dir`. */
       const lettersTo = (dir: Vec2) => hulls.reduce((far, hull) => hull.reduce((most, p) => Math.max(most, p.x * dir.x + p.y * dir.y), far), 0);
       // (its own bonds' lines, from where they leave the letters)
@@ -6614,9 +6665,13 @@ export function layoutMolecule(
   const units = opts.units ?? "px";
   const lwPx = Math.max(units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx, leastLinePx(opts));
   const marks = labelMarks(texts, toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts), pxToWorld(lwPx, zoom), lwPx);
-  pushAll(prim.lines, marks.lines);
-  pushAll(prim.polys, marks.polys);
-  pushAll(prim.fills, marks.fills);
+  for (const kind of ["lines", "polys", "fills"] as const) {
+    if (whose && marks[kind].length) {
+      while (whose[kind].length < prim[kind].length) whose[kind].push(NOBODY);
+      pushAll(whose[kind], marks.whose[kind]);
+    }
+    pushAll<LineSeg | Poly | Circle>(prim[kind], marks[kind]);
+  }
   // behind it all, the rings' fills and the parts' highlights
   const under = underOf(atoms, bonds, labels, opts, zoom);
   // A label hangs off its atom, so the drawing is wider than the atoms are:

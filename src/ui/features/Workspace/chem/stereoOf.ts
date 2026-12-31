@@ -41,8 +41,7 @@ export function plainHydrogensOf(part: Model, bonds: readonly { a: number; b: nu
  * ring of eight, as [Pd(OAc)(ppy)]2 is drawn, it would be read as cis or
  * trans, and as the other once its atoms are moved a little.
  */
-export function stereoOf(m: Model): Said {
-  const d = drawingOf(m);
+export function stereoOf(m: Model, d = drawingOf(m)): Said {
   // (the structure's bonds only, as the reader takes them: an H drawn with a hydrogen bond is still its centre's own. An H on a metal
   //  of the d or f block is no plain H, as identity keeps it an atom: the core's test says so)
   const plain = plainHydrogensOf(m, d.bonds.filter(ofTheStructure));

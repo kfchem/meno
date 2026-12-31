@@ -136,17 +136,23 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/calc/workers")>()),
   pluginClient: async () => worker,
 }));
-/** What the plugin that perceives configurations was asked, MOL blocks each time; it answers each a centre, keyed by its molecule (by how long its block is: conformers of one molecule are one stereoisomer here). */
-const configured: string[][] = [];
+/** What was read for which stereoisomer it is, each time: Meno's own reading (workflow/stereoOff), watched. */
+const configured: { asked: number; keys: string[] }[] = [];
+vi.mock("../workflow/stereoOff", async (actual) => {
+  const real = await actual<typeof import("../workflow/stereoOff")>();
+  return {
+    ...real,
+    stereoRead: async (asked: Parameters<typeof real.stereoRead>[0]) => {
+      const read = await real.stereoRead(asked);
+      configured.push({ asked: asked.length, keys: read.map((r) => ("key" in r ? r.key : r.error)) });
+      return read;
+    },
+  };
+});
+// (no plugin fills the role: none is needed)
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  rolePlugin: (role: string) => (role === "configurations" ? { id: "sketchkit", version: "0.1.7", name: "Sketchkit" } : undefined),
-  pluginWorker: async () => ({
-    request: async (_op: string, args: { molblocks: string[] }) => {
-      configured.push(args.molblocks);
-      return { molecules: args.molblocks.map((b) => ({ elements: [{ kind: "centre", atoms: [0], specified: true }], key: `k${b.split("\n").length}` })) };
-    },
-  }),
+  rolePlugin: () => undefined,
 }));
 /** Why the next outputs kept with the workspace fail to be, as the test has it: none, kept as Meno keeps them. */
 const keepFails: string[] = [];
@@ -172,12 +178,12 @@ import { useInstalled } from "../../../../lib/plugins/installed";
 import { createWorkspaceDocument, addMolecule3d, type WorkspaceDocument } from "../document";
 import { readWorkflow } from "../workflow/saved";
 import { jobsToKeep } from "../workflow/keptJobs";
+import { menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { calcLine } from "../../../../lib/calc/output";
 import { heldOutput } from "../../../../lib/calc/asks";
-import { readMenoFile } from "../../../../lib/doc/menoFile";
 import { registerKinds } from "../../../../lib/io/kinds";
-import { MANIFESTS } from "../../../../lib/plugins/known";
+import { MANIFESTS, knownNow } from "../../../../lib/plugins/known";
 import { canWire, resultOf, stateOf } from "../workflow/flow";
 import { MOST_PAIRS } from "../workflow/pairs";
 import { asksHydrogens, waitingAt } from "../workflow/asked";
@@ -507,6 +513,65 @@ describe("a step that runs a plugin's program", () => {
     const out = setMolecules(st(), st().sets.find((b) => b.made?.step === r && b.made.exit === "reached")!);
     expect(out).toHaveLength(1);
     expect(out[0].properties?.[0]?.restraints?.value).toMatchObject({ restraints: [{ kind: "fixed", atoms: [0, 2] }], numbering: expect.any(String) });
+  });
+
+  it("a minimisation stays with who it was put down as - a plugin's the plugin's, Meno's Meno's - saved, opened and run again; the plugin not there, its step says so and Meno does not take it", async () => {
+    useReaders.setState({ state: { sketchkit: "added" }, problem: {} });
+    const made = editor();
+    const water = made.st().sets[0].id;
+    const [theirs, own] = (["sketchkit", "meno"] as const).map((by, i) => {
+      const id = made.st().addStep("minimise", by, 2000, 40 * i);
+      made.st().connect({ set: water }, id);
+      return id;
+    });
+    type St = typeof made.st;
+    const ranOf = (st: St, id: number) => st().steps.find((s) => s.id === id)!.ran;
+    const program = (st: St, id: number) => setMolecules(st(), st().sets.find((b) => b.made?.step === id && b.made.exit === "out")!).map((m) => m.calc?.program);
+    /** Both run: the plugin asked for its own step alone, its job the `n`th, and Meno's done with no job. */
+    const both = async (st: St, n: number) => {
+      worker.prepare.mockClear();
+      const running = st().runStep(theirs);
+      for (let i = 0; i < 20 && asked.started.length < n; i++) await settle();
+      end(n);
+      await st().lookAtJobs();
+      await running;
+      await st().runStep(own);
+      expect(worker.prepare).toHaveBeenCalledTimes(1);
+      expect(asked.started).toHaveLength(n);
+      expect([program(st, theirs), program(st, own)]).toEqual([["tightbind"], ["Meno"]]);
+    };
+    const opened = (from: St): St => {
+      const doc = createWorkspaceDocument();
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      store.getState().openWorkspace(readWorkspace(readMenoFile(menoFileBytes(workspaceText(from()), [])).workspace)!, true);
+      return () => store.getState();
+    };
+    await both(made.st, 1);
+    const again = opened(made.st);
+    expect(again().steps.filter((s) => s.kind === "minimise").map((s) => [s.id, s.by])).toEqual([[theirs, "sketchkit"], [own, "meno"]]);
+    // (as saved, before anything runs: what each made, and by whom)
+    expect([program(again, theirs), program(again, own)]).toEqual([["tightbind"], ["Meno"]]);
+    // (on another computer, say: the job it has not there, so that it is run and not taken from it)
+    jobs.clear();
+    await both(again, 2);
+    // the plugin not there: its results stand, and run again it says what it needs
+    const alone = opened(again);
+    const known = MANIFESTS;
+    knownNow(known.filter((m) => m.id !== "sketchkit"), new Map(), new Map());
+    try {
+      worker.prepare.mockClear();
+      await alone().runStep(theirs);
+      expect(ranOf(alone, theirs)).toMatchObject({ ok: false, said: "Sketchkit is not added: add it in Settings, Plugins" });
+      expect(worker.prepare).not.toHaveBeenCalled();
+      expect(alone().steps.find((s) => s.id === theirs)!.by).toBe("sketchkit");
+      expect(program(alone, theirs)).toEqual(["tightbind"]);
+      await alone().runStep(own);
+      expect(ranOf(alone, own)).toMatchObject({ ok: true });
+      expect(program(alone, own)).toEqual(["Meno"]);
+    } finally {
+      knownNow(known, new Map(), new Map());
+    }
   });
 
   it("holds a distance exactly where its plugin says it can - its molecule no stationary point after - and fails one whose distance ended off its value", async () => {
@@ -2795,9 +2860,10 @@ describe("running a workflow's steps", () => {
     // (asked once, by As conformers, for all three, each its own geometry; Populations' two, the window's, known by then)
     // (the window's kept, held in its set: its exit wired on, workflow/held)
     const kept = setEntries(setMolecules(st(), st().sets.find((x) => x.made?.step === b && x.made.exit === "out")!), "conformers");
-    expect(configured.map((blocks) => blocks.length)).toEqual([3]);
+    expect(configured.map((c) => c.asked)).toEqual([3]);
+    expect(new Set(configured[0].keys).size).toBe(1);
     expect(kept).toHaveLength(2);
-    expect(kept.map((e) => (e.stereo?.perceived ? e.stereo.key : null))).toEqual(kept.map(() => `k${configured[0][0].split("\n").length}`));
+    expect(kept.map((e) => (e.stereo?.perceived ? e.stereo.key : null))).toEqual(kept.map(() => configured[0].keys[0]));
   });
 
   it("runs all that have not run or have changed - and leaves those done as they are", async () => {

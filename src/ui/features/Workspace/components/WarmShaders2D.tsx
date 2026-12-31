@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { labelFont } from "../../../../lib/chem/labelFonts";
@@ -42,6 +43,10 @@ export default function WarmShaders2D() {
  */
 export const WARM_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-\u2212()[]";
 const ITEM = {};
+/** A picture of nothing, for the shader of what has one. */
+const BLANK = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+BLANK.colorSpace = THREE.SRGBColorSpace;
+BLANK.needsUpdate = true;
 
 /** Whether the page has drawn its first frame since it started: what is made after it never in the way of it. */
 function usePageDrawn(): boolean {
@@ -82,6 +87,15 @@ function Warmed({ idle }: { idle: boolean }) {
       <mesh>
         <circleGeometry args={[1, 8]} />
         <meshBasicMaterial transparent />
+      </mesh>
+      {/* (what a picture or a PDF is drawn with while it comes or goes, plain and with its picture: one at a time does, so that nothing else keeps their shaders) */}
+      <mesh>
+        <circleGeometry args={[1, 8]} />
+        <meshBasicMaterial transparent toneMapped={false} />
+      </mesh>
+      <mesh>
+        <circleGeometry args={[1, 8]} />
+        <meshBasicMaterial map={BLANK} transparent toneMapped={false} />
       </mesh>
     </OffPage>
   );
