@@ -1,7 +1,7 @@
 /** A surface on its way into another (surfaceWay), by shapes whose size at every moment is known: spheres, two that join, an orbital and its negative. */
 import { describe, expect, it } from "vitest";
 import { coloursOf, isosurface, type MeshGrid, type Vec3 } from "./isosurface";
-import { coloursIn, gridsOf, kept, SMALLEST, Ways, ways, type Drawn, type Seen, type Shape } from "./surfaceWay";
+import { coloursIn, gridsOf, kept, Ways, ways, type Drawn, type Seen, type Shape } from "./surfaceWay";
 
 /** `f` on `n` points a side of a box from -`half` to `half`. */
 function gridOf(f: (x: number, y: number, z: number) => number, n = 41, half = 5): MeshGrid {
@@ -63,7 +63,7 @@ describe("a surface on its way", () => {
 
   it("from nothing grows from a small one, a fifth of the way from the grid's greatest value, and back to it", () => {
     const drawn = waysOf({ falls });
-    const start = 3 * SMALLEST;
+    const start = 0.6;
     for (const e of [0.2, 0.6]) {
       isSphere(drawn({ was: null, is: at("falls", Math.exp(-3)), e }), start + (3 - start) * e);
       isSphere(drawn({ was: at("falls", Math.exp(-3)), is: null, e }), 3 + (start - 3) * e);
@@ -122,6 +122,7 @@ describe("a surface on its way", () => {
     const xs = Array.from(d!.positions).filter((_, i) => i % 3 === 0);
     expect(Math.min(...xs)).toBeCloseTo(-2 - (1.5 - Math.log(2)), 1);
     expect(Math.max(...xs)).toBeCloseTo(2 + (1.5 - Math.log(2)), 1);
+    expect(pieces(drawn({ was: at("far", Math.exp(-1.5)), is: at("near", Math.exp(-1.5)), e: 0.5 }))).toBe(2);
   });
 
   it("sets off from another way where that is", () => {
@@ -135,17 +136,20 @@ describe("a surface on its way", () => {
 
   it("is a picture's own surface at rest, whole; on its way on fewer points where there are many, and the same to a hundredth", () => {
     const fine = gridOf((x, y, z) => Math.exp(-r(x, y, z)), 61);
-    const drawn = waysOf({ fine }, 31 ** 3);
+    const drawn = waysOf({ fine, twice: gridOf((x, y, z) => 2 * Math.exp(-r(x, y, z)), 61) }, 31 ** 3);
     const rest = drawn(at("fine", Math.exp(-3)))!;
     expect(rest.positions).toEqual(isosurface(fine, Math.exp(-3)).positions);
     const way = drawn({ was: at("fine", Math.exp(-3)), is: at("fine", Math.exp(-3.001)), e: 0.5 })!;
     expect(way.index.length).toBeLessThan(rest.index.length / 3);
     isSphere(way, 3, 0.02);
+    const mixed = drawn({ was: at("fine", Math.exp(-3)), is: at("twice", 2 * Math.exp(-3)), e: 0.5 })!;
+    expect(mixed.index.length).toBeLessThan(rest.index.length / 3);
+    isSphere(mixed, 3, 0.02);
   });
 
   it("draws in, as it goes, by the slope at its surface: a sphere by the logarithm of its smallest over its value", () => {
     const d = waysOf({ falls })(at("falls", Math.exp(-3)))!;
-    expect(d.drawsIn).toBeCloseTo(3 * (1 - SMALLEST), 1);
+    expect(d.drawsIn).toBeCloseTo(2.4, 1);
   });
 });
 

@@ -46,7 +46,7 @@ const samePair = (a: Pair, b: Pair) => a === b || [0, 1, 2].every((x) => a.plus[
 export class SurfaceShape {
   /** The mesh; none, nothing to draw. */
   geometry: THREE.BufferGeometry | null = null;
-  /** How far its points are drawn in, in the page's units (`layeredMaterial`). */
+  /** How far its points are drawn in, in the page's units (`shapeMaterial`). */
   readonly uniforms = { drawnIn: { value: 0 } };
   /** What the mesh is of. */
   private seen: Now = null;
@@ -91,9 +91,7 @@ export class SurfaceShape {
     if (atOnce) {
       this.stop();
       this.stale = true;
-    } else if (this.way && held) {
-      // (what the hand has is where the way goes from now on)
-    } else if (held) this.stale = true;
+    } else if (held) this.stale = !this.way; // (on its way, what the hand has is where it goes from now on)
     else if (this.way && ways(this.seen) >= MOST_WAYS) this.next = true;
     else this.setOff();
     this.ask();

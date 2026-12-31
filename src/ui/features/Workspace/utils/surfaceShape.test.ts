@@ -87,6 +87,8 @@ describe("a surface's way, frame by frame", () => {
     clock.mockImplementation(() => now);
     p.s.become(at(0.02));
     expect(await p.frames(5)).toEqual([0.05, 0.05, 0.05, 0.05, 0.05]);
+    // (the first had its grids to read: it says nothing of the next)
+    now += 100;
     await p.asked[0].give();
     now += 40;
     await p.asked[1].give();
@@ -94,6 +96,7 @@ describe("a surface's way, frame by frame", () => {
     const e = (k: number) => (p.asked[k].seen as { e: number }).e;
     // (the second a frame on, the third 40 ms on)
     const near = e(1) - e(0);
+    expect(near).toBeLessThan(0.05);
     expect(e(2) - e(1)).toBeGreaterThan(2 * near);
     clock.mockRestore();
   });
@@ -118,11 +121,14 @@ describe("a surface's way, frame by frame", () => {
     expect(ways(p.asked.at(-1)!.seen)).toBe(3);
     p.s.become(at(0.01, A));
     p.s.become(at(0.02, A));
-    await p.frames(14);
+    await p.frames(9);
+    expect(Math.max(...p.asked.map((a) => ways(a.seen)))).toBe(3);
+    // (there, at 0.032 of the other grid, and off again from there, by steps)
     p.asked.length = 0;
     await p.frames(20);
     expect(p.z()).toBe(0.02);
-    expect(Math.max(...p.asked.map((a) => ways(a.seen)))).toBeLessThanOrEqual(1);
+    expect(p.asked.filter((a) => ways(a.seen) === 1).length).toBeGreaterThan(9);
+    expect(p.asked.at(-1)!.seen).toEqual(at(0.02, A));
   });
 
   it("is where a hand has it at once, the last asked for winning; a hand that takes it up on its way is where the way goes", async () => {
@@ -135,11 +141,17 @@ describe("a surface's way, frame by frame", () => {
     expect(p.asked.map((a) => a.seen)).toEqual([at(0.04), at(0.02)]);
     const q = await resting();
     q.s.become(at(0.02));
-    const before = (await q.frames(6)).at(-1)!;
-    q.s.become(at(0.03), true);
+    const before = (await q.frames(4)).at(-1)!;
+    q.s.become(at(0.021), true);
     const seen = (await q.frames(9)) as number[];
-    expect(Math.abs(seen[0] - before)).toBeLessThan(0.006);
-    expect(seen.at(-1)).toBe(0.03);
+    expect(before).toBeGreaterThan(0.04);
+    expect(before - seen[0]).toBeLessThan(0.006);
+    expect(seen.at(-1)).toBe(0.021);
+    // (taken up as its last step was asked for already)
+    q.s.become(at(0.02));
+    await q.frames(12);
+    q.s.become(at(0.04), true);
+    expect((await q.frames(4)).at(-1)).toBe(0.04);
   });
 
   it("goes in the next frame, drawn in along its normals till a shape of its way is there, and is gone at its end", async () => {
