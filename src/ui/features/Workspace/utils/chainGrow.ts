@@ -15,6 +15,18 @@ export const STAGGER = 0.55;
 
 const easeOut = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
 
+/**
+ * How much of a bond led out by the pointer is drawn, 0 to 1, `since` ms
+ * after it began, one taking `ms`: it grows as a chain's do, but is never
+ * short of the pointer, which leads its end from `from` towards `to`.
+ */
+export function ledShare(from: Pt, to: Pt, pointer: Pt | null, since: number, ms: number): number {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const d = dx * dx + dy * dy;
+  const led = pointer && d > 0 ? ((pointer.x - from.x) * dx + (pointer.y - from.y) * dy) / d : 0;
+  return Math.min(1, Math.max(easeOut(since / ms), led));
+}
+
 /** A node of the stroke as it is drawn: where it is now, how far out it is, and whether it is on its way back. */
 export type GrownNode = { node: StrokeNode; id: number; x: number; y: number; grown: number; going: boolean };
 

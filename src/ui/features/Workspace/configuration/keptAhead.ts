@@ -5,7 +5,7 @@
 import { gapsLetGo } from "../chem/crossings";
 import type { Model } from "../store/types";
 import { atOnce, type Steps } from "../utils/inTurns";
-import { changedCentres, partsTouched } from "./changes";
+import { changedCentres, partsTouched, structuresHolding, touchedAtoms } from "./changes";
 import { keptFrom, withKept } from "./kept";
 import { readAgainAs, readingAhead, readingOf } from "./readings";
 
@@ -22,8 +22,8 @@ export const isKept = (before: Model, after: Model): boolean => keptFor.get(afte
 
 /** `after` with what the structures an edit from `before` touched state kept on them, and no other changed: the same model where they keep it already. */
 export function keptAfter(before: Model, after: Model): Model {
-  const parts = partsTouched(before, after);
-  return parts ? atOnce(keeping(before, after, parts.now)) : after;
+  const touched = touchedAtoms(before, after);
+  return touched.size ? atOnce(keeping(before, after, structuresHolding(after, touched))) : after;
 }
 
 function* keeping(before: Model, after: Model, now: Model): Steps<Model> {

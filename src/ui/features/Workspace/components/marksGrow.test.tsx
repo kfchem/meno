@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
-import { _roots, createRoot, extend } from "@react-three/fiber";
+import { _roots, advance, createRoot, extend } from "@react-three/fiber";
 import { EditorProvider, storeOf } from "../store";
 import type { Model } from "../store/types";
 import { createWorkspaceDocument } from "../document";
@@ -96,6 +96,25 @@ describe("a mark on a structure pasted", () => {
     // (at its size: nothing grows)
     await act(async () => void root.render(drawn(drawnAt(1))));
     expect(rings()).toBe(1);
+    // (and it comes in evenly from the first frame, however long the page was at rest before it: a step of a sixtieth of a second, not all the time that went by)
+    const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): object } }>).get(canvas)!.store.getState();
+    const strength = () => {
+      let of = 0;
+      scene?.traverse((o) => void ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).userData?.most === 1 && (of = ((o as THREE.Mesh).material as THREE.Material).opacity)));
+      return of;
+    };
+    let t = 5;
+    const seen: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      await act(async () => void advance(t, true, state as never));
+      seen.push(strength());
+      t += 1 / 60;
+    }
+    expect(seen[0]).toBeGreaterThan(0);
+    const whole = seen[11];
+    expect(Math.max(...seen.map((v, i) => v - (seen[i - 1] ?? 0)))).toBeLessThan(0.2 * whole);
+    // (there in eight, as `quick` is)
+    expect(seen.findIndex((v) => v === whole)).toBe(7);
   });
 
   it("of a valence problem is drawn on a structure already at its size while another grows into view", async () => {

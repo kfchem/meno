@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fadeLetters, fadedOpacity, fadingOut } from "./labelFade";
+import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound } from "./labelFade";
 
 describe("labels fading in (Labels2D)", () => {
   it("brings a bold run's thickening up with its letters: words set bold, opened again, drawn bold", () => {
@@ -35,5 +35,14 @@ describe("a label that has gone, fading out", () => {
     expect(fadedOpacity(0)).toBe(0);
     // (a quarter of the way: still nearly whole)
     expect(fadedOpacity(0.75)).toBeGreaterThan(0.9);
+  });
+});
+
+describe("a label turned round on its way", () => {
+  it("goes on from as opaque as it is drawn, either way", () => {
+    for (const level of [0, 0.1, 0.35, 0.6, 0.95, 1]) {
+      expect(fadedOpacity(turnedRound(level, false))).toBeCloseTo(comingOpacity(level), 4);
+      expect(comingOpacity(turnedRound(level, true))).toBeCloseTo(fadedOpacity(level), 4);
+    }
   });
 });

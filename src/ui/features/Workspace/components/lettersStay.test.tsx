@@ -85,8 +85,8 @@ beforeEach(() => {
   });
 });
 
-/** A frame as it is drawn: the letters there, those of the layout the bonds are drawn from, where the N of them stands, and how strong the faintest is. */
-type Seen = { letters: string; laid: string; bonds: string; at: number; least: number };
+/** A frame as it is drawn: the letters there, those of the layout the bonds are drawn from, where the N of them stands, and the letters fainter than whole, each with how strong it is. */
+type Seen = { letters: string; laid: string; bonds: string; at: number; faint: [string, number][] };
 
 async function page() {
   const doc = createWorkspaceDocument();
@@ -122,7 +122,7 @@ async function page() {
       laid: [...layout.texts.map((t) => t.text).join("")].filter((c) => c !== "+").sort().join(""),
       bonds: layout.lines.map((l) => [l.x1, l.y1, l.x2, l.y2].map((v) => v.toFixed(3)).join()).join(" "),
       at: there.find((l) => l.c === "N")?.x ?? NaN,
-      least: Math.min(1, ...there.map((l) => l.level)),
+      faint: there.filter((l) => l.level < 1).map((l) => [l.c, l.level]),
     };
   };
   await act(async () => {
@@ -168,14 +168,21 @@ async function page() {
 const last = <T,>(of: readonly T[]): T => of[of.length - 1];
 
 describe("a label that changes", () => {
-  it("is of letters set before in the very next frame, the bonds with it: no frame without them, none with the old", async () => {
+  // (NH2 whose N loses its charge is NH, and back: the N and the H stay, whole in every frame, and only the 2 fades - utils/labelRuns)
+  it("is of letters set before in the very next frame, the bonds with it: no frame without them, nor one that stays paler; only what goes or comes fades", async () => {
     const { doc, st, after, n } = await page();
     await after(() => st().stepCharge(n, 1), 20);
-    for (const edit of [() => doc.undo(), () => doc.redo(), () => doc.undo()]) {
+    for (const [edit, goes] of [[() => doc.undo(), true], [() => doc.redo(), false], [() => doc.undo(), true]] as const) {
       const frames = await after(edit, 4, 9);
-      expect(frames.map((f) => f.letters)).toEqual(frames.map(() => last(frames).laid));
+      expect(last(frames).laid).toBe(goes ? "HN" : "2HN");
+      expect(frames.map((f) => f.letters)).toEqual(frames.map(() => "2HN"));
+      expect(frames.map((f) => f.faint.map(([c]) => c))).toEqual(frames.map(() => ["2"]));
+      const two = frames.map((f) => f.faint[0][1]);
+      expect(two.every((v, i) => !i || (goes ? v < two[i - 1] : v > two[i - 1]))).toBe(true);
+      // (and there, in as long as a fade takes: nothing of the old left)
+      const [there] = (await after(() => {}, 12)).slice(-1);
+      expect([there.letters, there.faint]).toEqual([there.laid, []]);
       expect(new Set(frames.map((f) => f.bonds)).size).toBe(1);
-      expect(last(frames).letters).toContain("N");
     }
   });
 
@@ -197,7 +204,10 @@ describe("a label that changes", () => {
     seen.push(...(await after(() => st().toggleRadical(n), 3, 9)));
     face.url = "typeface-b.woff";
     seen.push(...(await after(() => st().toggleRadical(n), 8, 2)));
-    for (const f of seen) expect([f.letters.includes("N"), f.least]).toEqual([true, 1]);
+    // (the H goes as the N is given a radical, and comes back: the N itself is whole in every frame, nothing on it paler)
+    for (const f of seen) expect([f.letters, f.faint.every(([c]) => c === "H")]).toEqual(["HN", true]);
+    expect(seen.slice(0, 3).map((f) => f.laid)).toEqual(["N•", "N•", "N•"]);
+    expect(last(seen).faint).toEqual([]);
     expect(last(seen).letters).toBe("HN");
   });
 });
