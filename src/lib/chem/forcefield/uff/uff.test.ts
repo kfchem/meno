@@ -133,7 +133,7 @@ describe("what every force field must do", () => {
       for (const seed of [1, 2]) expect(gradientOff(f.energy, scattered(molecule.atoms.length, seed)), smiles).toBeLessThan(1e-6);
     }
     const complex: FieldMolecule = { atoms: ["Pt", "Cl", "Cl", "Cl", "Cl"].map((el) => ({ el })), bonds: [1, 2, 3, 4].map((b) => ({ a: 0, b, order: 1 })) };
-    expect(gradientOff(made(uff(complex, WITH_METALS)).energy, scattered(5, 3))).toBeLessThan(1e-6);
+    expect(gradientOff(made(uff(complex, { electronegativity: WITH_METALS })).energy, scattered(5, 3))).toBeLessThan(1e-6);
   });
 
   it("gives the energy its parts add up to, each kind there where the molecule has it", () => {
@@ -190,11 +190,12 @@ describe("what every force field must do", () => {
   it("holds a square planar and an octahedral metal at their angles", () => {
     const platinum: FieldMolecule = { atoms: [{ el: "Pt" }, ...["Cl", "Cl", "F", "F"].map((el) => ({ el }))], bonds: [1, 2, 3, 4].map((b) => ({ a: 0, b, order: 1 })) };
     const square = Float64Array.from([0, 0, 0, 2.3, 0.3, 0.2, 0.2, 2.2, -0.3, -2, 0.1, 0.3, 0.3, -2, 0.1]);
-    atRest(made(uff(platinum, WITH_METALS)), square);
-    for (const [i, j, a] of [[1, 2, 90], [2, 3, 90], [3, 4, 90], [4, 1, 90], [1, 3, 180], [2, 4, 180]]) expect(Math.abs(angleAt(square, i, 0, j) - a)).toBeLessThan(0.01);
+    atRest(made(uff(platinum, { electronegativity: WITH_METALS })), square);
+    // (two kinds of ligand push each other unevenly: half a degree)
+    for (const [i, j, a] of [[1, 2, 90], [2, 3, 90], [3, 4, 90], [4, 1, 90], [1, 3, 180], [2, 4, 180]]) expect(Math.abs(angleAt(square, i, 0, j) - a)).toBeLessThan(0.5);
     const cobalt: FieldMolecule = { atoms: [{ el: "Co", charge: -3 }, ...Array.from({ length: 6 }, () => ({ el: "F" }))], bonds: [1, 2, 3, 4, 5, 6].map((b) => ({ a: 0, b, order: 1 })) };
     const eight = Float64Array.from([0, 0, 0, 1.9, 0.2, 0.1, -1.8, 0.1, 0.2, 0.2, 1.9, -0.1, 0.1, -1.9, 0.3, 0.2, -0.1, 1.9, -0.2, 0.2, -1.9]);
-    atRest(made(uff(cobalt, WITH_METALS)), eight);
+    atRest(made(uff(cobalt, { electronegativity: WITH_METALS })), eight);
     for (let i = 1; i <= 6; i++) for (let j = i + 1; j <= 6; j++) expect(Math.abs(angleAt(eight, i, 0, j) - (j === i + 1 && i % 2 ? 180 : 90))).toBeLessThan(0.01);
   });
 
@@ -259,15 +260,13 @@ describe("the atom types", () => {
     expect(told).toHaveLength(1);
   });
 
-  it("refuses what the paper has nothing for, in words", () => {
+  it("refuses only what is no structure, in words", () => {
     const refusal = (m: FieldMolecule) => {
       const f = uff(m);
       return "refused" in f ? f.refused.join(" ") : null;
     };
-    expect(refusal(moleculeOf("ClB(Cl)Cl"))).toMatch(/no complete numbers for B/);
-    expect(refusal({ atoms: [{ el: "Rf" }], bonds: [] })).toMatch(/no atom type for Rf/);
-    expect(refusal({ atoms: [{ el: "Fe" }, { el: "*" }], bonds: [{ a: 0, b: 1, order: 1, endpoints: [2] }] })).toMatch(/bound through all its atoms/);
-    expect(refusal({ atoms: ["C", "H", "H", "H", "H", "H"].map((el) => ({ el })), bonds: [1, 2, 3, 4, 5].map((b) => ({ a: 0, b, order: 1 })) })).toMatch(/no atom type for C with 5 bonds/);
+    expect(refusal({ atoms: [{ el: "C" }, { el: "*" }], bonds: [{ a: 0, b: 1, order: 1 }] })).toMatch(/R group or a dummy atom/);
+    expect(refusal({ atoms: [{ el: "Xx" }], bonds: [] })).toMatch(/no element/);
     expect(refusal(moleculeOf("CCO"))).toBeNull();
   });
 

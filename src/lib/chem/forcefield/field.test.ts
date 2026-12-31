@@ -33,7 +33,7 @@ describe.each(FIELDS)("%s", (name, field) => {
   });
 
   it("refuses in words, with the atoms they are for", () => {
-    const refused = field({ atoms: [...moleculeOf("CB(C)C").atoms, { el: "He" }], bonds: moleculeOf("CB(C)C").bonds });
+    const refused = field({ atoms: [{ el: "C" }, { el: "*" }], bonds: [{ a: 0, b: 1, order: 1 }] });
     if (!("refused" in refused)) throw new Error("made");
     expect(refused.refused.join(" ")).toContain(name.slice(0, 3));
     expect(refused.atoms).toContain(1);

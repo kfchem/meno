@@ -173,7 +173,8 @@ describe("a molecule", () => {
     expect(field("C1CC1=S").told).toEqual(["The size and strength of the angle C2-C3-C1 are made by the rule of MMFF94: its tables have none."]);
     expect(field("C1COSC1", { variant: "MMFF94s" }).told).toEqual(["The turn C2-O3-S4-C5 is made by the rule of MMFF94s: its tables have none."]);
     expect([field("CC").name, field("CC", { variant: "MMFF94s" }).name]).toEqual(["MMFF94", "MMFF94s"]);
-    expect(mmff(moleculeOf("[OH-]"))).toEqual({ refused: ["MMFF94 has no published length for the bond O1-H2."], atoms: [0, 1] });
+    expect(field("[OH-]").told).toContain("The length and strength of the bond O1-H2 are made by the rule of MMFF94: its tables have none.");
+    expect(mmff(moleculeOf("BrCl"))).toEqual({ refused: ["MMFF94 has no published strength for the bond Br1-Cl2."], atoms: [0, 1] });
     expect(mmff(moleculeOf("CB(C)C"))).toMatchObject({ refused: ["MMFF94 has no atom type for boron with a bond."] });
   });
 });
