@@ -55,7 +55,7 @@ function allOf(lists: readonly Named[]): Named {
 }
 
 /** Meno's kinds that hand on the entries they take as they came, some of them set aside: what one gives has the names that came into it, and a Tag's its own. */
-const HANDS_ON: readonly StepKind[] = ["tag", "filter", "rank", "energy-window"];
+export const HANDS_ON: readonly StepKind[] = ["tag", "filter", "rank", "energy-window"];
 
 /**
  * What comes into step `step`'s input `port` - its first where none is named; undefined where nothing does, or where what does is not

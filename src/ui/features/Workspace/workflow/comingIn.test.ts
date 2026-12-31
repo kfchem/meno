@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import type { Property } from "../../../../lib/entry";
 import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
-import { matchNeeds } from "./comingIn";
+import { HANDS_ON, matchNeeds } from "./comingIn";
+import { entryOfSet, setEntries } from "./entries";
 import { filterAsks } from "./filterAsks";
 import { resultOf } from "./flow";
 import type { StepKind } from "./kinds";
-import { addSet, addStep, connect } from "./model";
+import { runMeno } from "./meno";
+import { addSet, addStep, connect, holdMembers } from "./model";
 import { runStep, type RunWith } from "./run";
 import "../../../../testing/runsThere";
 
@@ -68,9 +70,38 @@ describe("a Filter behind steps that have not run", () => {
     doc = connect(doc, { set: resultOf(doc, doc.steps![0].id)!.id }, last(doc).id);
     expect(asks(doc)).toBeUndefined();
   });
+  it("says so of structures drawn, and nothing where one of them has the number already", () => {
+    const from = (record?: Record<string, Property>) => {
+      let doc: WorkspaceDocument = { ...emptyWorkspaceDocument(), model: { atoms: [{ id: 1, el: "O", x: 0, y: 0 }] as never, bonds: [] }, nextId: 2 };
+      doc = holdMembers(addSet(doc, { x0: -2, y0: -2, x1: 2, y1: 2 }), 1, [{ structure: [1], ...(record ? { record: { properties: record, status: "done" as const } } : {}) }]);
+      const chain: [StepKind, Record<string, string>?][] = [["conformers"], ["rank", { keep: "1" }], ["filter", MW]];
+      for (const [kind, options] of chain) {
+        const before = doc.steps?.length ? resultOf(doc, last(doc).id)!.id : 1;
+        doc = addStep(doc, kind, 40 * ((doc.steps?.length ?? 0) + 1), 0, options);
+        doc = connect(doc, { set: before }, last(doc).id);
+      }
+      return doc;
+    };
+    expect(asks(from())).toBe('No entry has "MW": the Descriptors step gives it');
+    expect(asks(from({ mw: { value: 18.02, unit: "g/mol", status: "computed" } }))).toBe('No entry has "logP": the Descriptors step gives it');
+  });
   it("reads the names through steps that hand their entries on, a Tag's own among them", () => {
     expect(asks(page([["tag", { name: "start" }], ["rank", { keep: "1" }], ["filter", { conditions: "nll < 30" }]]))).toMatch(/^No entry has "nll"\. They have .*\bstart\b/);
     expect(asks(page([["tag", { name: "start" }], ["filter", { conditions: "start = start-1" }]]))).toBeUndefined();
+  });
+});
+
+describe("the steps said to hand their entries on as they came", () => {
+  it("give those they keep no property more, a Tag its own alone", () => {
+    const m: Molecule3D = { ...water(0), id: 1, frames: [[0, 0, 0, 0.97, 0, 0, -0.24, 0.93, 0]], energies: [-76.4, -76.399] };
+    const entries = setEntries([m], "conformers");
+    const names = (e: (typeof entries)[number]) => Object.keys(entryOfSet(e, "0").properties).sort();
+    const options: Record<string, Record<string, string | number>> = { tag: { name: "start" }, filter: { conditions: "energy < 0" }, rank: { property: "energy", order: "lowest first", keep: 2, within: "all" }, "energy-window": { window: 3 } };
+    for (const kind of HANDS_ON) {
+      const out = runMeno(kind, entries, "conformers", options[kind]);
+      if (!out.ok) throw new Error(`${kind}: ${out.said}`);
+      expect(out.kept.map(names), kind).toEqual(entries.map((e) => [...names(e), ...(kind === "tag" ? ["start"] : [])].sort()));
+    }
   });
 });
 
