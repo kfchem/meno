@@ -247,6 +247,26 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   a shape's line, fill and handles, a slide's outline, number and lines to
   the next. Another in the middle of it goes on from what is drawn; a press
   takes each where it lies. With a hand on it, it is as the hand has it.
+- **A picture, a PDF, a cycle and words in a box** go by the same rule. A
+  picture and a PDF put down or taken off come and go, all of one as strong
+  as the rest of it; a picture decoded while it comes comes over the grey it
+  began as. A picture given another size, place or turn by no hand, and a
+  cycle another size, go there over `move`, a picture with its frame, drawn
+  larger or smaller and never decoded again; selected, its frame and the
+  handle it is turned by stand by it as it is drawn, moved whole too, and
+  are pressed where they are to be. A table put down comes from the frame
+  its letters are drawn in, its lines as strong as they are, and goes so. Words given another width
+  by no hand, and by its undo, break into their new lines as words over an
+  arrow do: each word goes from where it was drawn to its place, its light
+  and shade with them (`TAU.quick`); with a hand on their edge they are
+  there at once.
+- **The first frame of a way is one step** (1/60 s), whatever time went by
+  with nothing drawn before it: the frame's own time, of a page that stood
+  still, took words and a table's lines over half their way in one frame.
+- **What does not change is not drawn again.** Where a page may hold
+  hundreds of a kind (pictures, PDFs, cycles), each hears of its own way by
+  itself (`components/markPresence` `useMarksApart`, `useMarkWay`): one that
+  goes asks nothing of the others.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
@@ -322,11 +342,27 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   Redo do the same, and a change in the middle of one goes on from what is
   drawn. A molecule fewer than half of whose atoms were there before - a file
   opened, a page shown - is simply there.
+- **A surface on a molecule goes over from one to the next**
+  (`utils/surfaceLayers`): another value set by a press beside the slider's
+  handle or by a key, another orbital chosen, another colouring. The one
+  drawn stays till the next is worked out, and then goes over `base`, evenly
+  (`EASE_LEAVE`), as the next comes. While both are drawn their triangles lie
+  in one order, farthest first, and the two are as strong as lets through
+  together what one alone does, so that where they overlap nothing flashes.
+  Another asked for on the way sets off from what is seen. Under a hand that
+  drags the slider the surface follows the hand, with no ease behind it. One
+  first shown, or hidden, fades as evenly, and no frame waits for its shader:
+  that is made ready as the page starts (`WarmShaders3D`), and a surface that
+  comes before it is there waits undrawn. In a talk, a picture and a print it
+  is there whole.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
 - **Fit asked for by hand** (its key, the menu) is always gone to, eased
   over `move`, the first of a page too; what is opened is simply there,
   shown whole (`components/FitToContent2D`).
+- **A list of results opened under a molecule** asks the view for the room it
+  needs, and the view makes way as it does for a panel beside the canvas:
+  over `move` on `EASE_SLIDE` (`components/viewGoal` `evenly`).
 - **A panel's page chosen** - a section of Settings, Drawing or 3D in
   Styles - goes over the one left in `quick`, both evenly
   (`EASE_LEAVE`), the one left under it till it is there and the panel's

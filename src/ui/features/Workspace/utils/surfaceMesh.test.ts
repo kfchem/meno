@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
 import type { Grid, ListResult } from "../../../../lib/calc/results";
 import type { Carried3D } from "../store/types";
-import { colourSurface, frameCentre, pictureSurface, shownSurface, SURFACE_OPACITY, surfaceGeometry, surfaceOpacity } from "./surfaceMesh";
+import { colourSurface, frameCentre, gridGiven, pictureSurface, shownSurface, SURFACE_OPACITY, surfaceGeometry, surfaceOpacity } from "./surfaceMesh";
 import { ISO_ORBITAL } from "../../../../lib/calc/grids";
 
 /** A grid of f over a cube of side 6 Å about the origin, n points a side, as a result carries it. */
@@ -53,6 +53,14 @@ describe("a surface as a picture draws it", () => {
     expect((min.y + max.y) / 2).toBeCloseTo(20, 0);
     // (worked out once for the room and the drawing)
     expect(pictureSurface(m, STYLE_3D)!.plus).toBe(drawn.plus);
+  });
+
+  it("reads a grid given once: the same one each time it is asked for, and none where nothing drawable is given", () => {
+    const given = gridOf((x) => x, 3);
+    expect(gridGiven(given)).toEqual(given);
+    expect(gridGiven(given)).toBe(gridGiven(given));
+    expect(shownSurface(carrying(given, 0))!.grid).toBe(gridGiven(given));
+    for (const none of [undefined, null, "grid", { ask: "grid:0" }]) expect(gridGiven(none)).toBeUndefined();
   });
 
   it("is placed about the centre of the frame shown", () => {

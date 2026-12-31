@@ -179,9 +179,10 @@ export function changesAgainstKept(
 
 /**
  * Whether `unit` is, in `part`, a place whose configuration sets something (chem/candidatesDrawn: the core's candidates, then
- * identity's units) - a centre by its atom, a double bond by the bond between its ends; an axis or a run is taken to be one. Asked of
- * the structure that holds the unit alone, not of all of them written as one: what stands beside it settles nothing of it, and to write
- * eight molecules for each centre of one takes as many times longer.
+ * identity's units) - a centre by its atom, a double bond by the bond between its ends, a run taken to be one; an axis where neither of
+ * its ends has two groups alike (acetophenone's bond to its phenyl is none, however it is wedged). Asked of the structure that holds
+ * the unit alone, not of all of them written as one: what stands beside it settles nothing of it, and to write eight molecules for each
+ * centre of one takes as many times longer.
  */
 function setsSomethingIn(part: Model): (unit: ConfigurationUnit) => boolean {
   const known = new Map<number, ReturnType<typeof candidatesDrawn>>();
@@ -194,7 +195,7 @@ function setsSomethingIn(part: Model): (unit: ConfigurationUnit) => boolean {
     return places;
   };
   return (unit) => {
-    if (unit.kind === "axis") return true;
+    if (unit.kind === "axis") return placesAt(unit.at[0]).axis(...unit.at);
     if (unit.kind === "centre") return placesAt(unit.at).atom(unit.at);
     const [p, q] = unit.at;
     const bond = part.bonds.find((b) => (b.a === p && b.b === q) || (b.a === q && b.b === p));
@@ -265,9 +266,10 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
     return [...byTurn.map((t) => t.change), ...out.filter((c) => c.unit.kind !== "centre" || !said.has(c.unit.at))];
   }
   // (every unit the structure states turned, two or more: the chemist drew its mirror image - one note, not one for each)
-  const units = was.said.centres.size + was.said.doubles.size + was.said.axes.size;
   const turned = out.filter((c) => c.how === "inverted");
-  if (turned.length >= 2 && turned.length === out.length && turned.length === units) return [{ unit: turned[0].unit, how: "mirror" }];
+  // (its axes but those that can state nothing, of which nothing is said)
+  const units = () => was.said.centres.size + was.said.doubles.size + [...was.said.axes.keys()].filter((key) => before({ kind: "axis", at: key.split(",").map(Number) as [number, number] })).length;
+  if (turned.length >= 2 && turned.length === out.length && turned.length === units()) return [{ unit: turned[0].unit, how: "mirror" }];
   return out;
 }
 

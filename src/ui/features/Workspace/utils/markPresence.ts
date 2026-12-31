@@ -29,7 +29,13 @@ export type MarkPlace<T, P> = {
 };
 
 /** Whether two places are one. */
-const samePlace = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function samePlace(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const [p, q] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  const keys = Object.keys(p);
+  return keys.length === Object.keys(q).length && keys.every((k) => k in q && samePlace(p[k], q[k]));
+}
 
 /** Each number of a place `k` of the way from `a` to `b`: its corners, its middle and its size together. */
 export function placeBetween<P extends Record<string, number>>(a: P, b: P, k: number): P {
@@ -71,6 +77,8 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
   private gone: (Kept<T, P> & { key: string })[] = [];
   private items: readonly T[] | null = null;
   private count = 0;
+  /** The marks on their way as this was last brought up to date: by their ids, those gone by their keys. */
+  onWay: ReadonlySet<number | string> = new Set();
 
   constructor(
     private readonly look: (item: T) => MarkLook,
@@ -86,13 +94,19 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
 
   /** The page's marks `items` at `now`: brought up to date with them as they change. Whether any is on its way. */
   step(items: readonly T[], now: number, how: MarkStep<T>): boolean {
+    const changed = this.items !== items;
     if (how.atOnce || !this.items) {
       this.gone = [];
       if (this.items !== items || [...this.here.values()].some((k) => k.u < 1 || k.way)) this.here = new Map(items.map((item) => [item.id, this.whole(item, now)]));
     } else if (this.items !== items) this.took(items, now, how);
     this.items = items;
     this.gone = this.gone.filter((g) => this.outAt(g, now) > 0);
-    return this.gone.length > 0 || [...this.here.values()].some((k) => (k.u < 1 && this.inAt(k, now) < 1) || (!!k.way && now - k.way.at < MOVE_MS));
+    // (none on its way before, and none changed: nothing to look through)
+    if (!changed && !this.onWay.size) return false;
+    const on = new Set<number | string>(this.gone.map((g) => g.key));
+    for (const [id, k] of this.here) if ((k.u < 1 && this.inAt(k, now) < 1) || (k.way && now - k.way.at < MOVE_MS)) on.add(id);
+    this.onWay = on;
+    return on.size > 0;
   }
 
   private whole(item: T, now: number): Kept<T, P> {
@@ -160,6 +174,12 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
     const k = this.here.get(id);
     if (!k || k.u >= 1) return 1;
     return markStrength(this.inAt(k, now));
+  }
+
+  /** How strong the one gone by the key `key` is drawn at `now`. */
+  strengthGone(key: string, now: number): number {
+    const g = this.gone.find((x) => x.key === key);
+    return g ? markStrength(this.outAt(g, now)) : 0;
   }
 
   /** What is drawn on at `now` of the marks no more there and of how others were. */

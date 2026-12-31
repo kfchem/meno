@@ -97,7 +97,8 @@ describe("a carbon typed with its hydrogens", () => {
       [1, "OH", "O", "OH was typed where the bonds leave oxygen no H: it is drawn O, as its bonds have it."],
       [1, "SH", "S", "SH was typed where the bonds leave sulfur no H: it is drawn S, as its bonds have it."],
       [0, "NH", "H2N", "NH was typed where the bonds leave nitrogen two H: it is drawn NH2, as its bonds have it."],
-      [1, "NH3+", "N+H2", "NH3+ was typed where the bonds leave nitrogen two H: it is drawn NH2+, as its bonds have it."],
+      // (its H's over the N, the charge stands past their 2, a mark of its own)
+      [1, "NH3+", "NH2 +", "NH3+ was typed where the bonds leave nitrogen two H: it is drawn NH2+, as its bonds have it."],
     ] as const) {
       useNotices.setState({ notices: [] });
       const t = typing("CCC");

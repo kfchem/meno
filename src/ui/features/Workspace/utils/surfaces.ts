@@ -1,12 +1,12 @@
 /**
  * A grid's surface at a value, asked of the surfaces' worker
- * (./surfaceWorker): the grid's values read once (lib/calc/results
- * `floatsOf`) and placed as its molecule is - about its centre, in the
- * page's units - then sent once, the worker keeping them while the value
- * changes.
+ * (./surfaceWorker): the grid placed as its molecule is - about its centre,
+ * in the page's units - and sent once, its values as the text they come in,
+ * which the worker reads (lib/calc/results `floatsOf`), off the page's
+ * thread, and keeps while the value changes.
  */
 import { floatsOf, type Grid } from "../../../../lib/calc/results";
-import { coloursOf, isosurface, type Mesh, type MeshGrid, type Vec3 } from "./isosurface";
+import { coloursOf, isosurface, type Mesh, type MeshGrid, type SentGrid, type Vec3 } from "./isosurface";
 import { WORLD_PER_ANGSTROM } from "./molecule3d";
 import { keptWorker } from "../../../../lib/work/keptWorker";
 
@@ -23,15 +23,21 @@ const worker = keptWorker<Record<string, unknown>, Made>(() => new Worker(new UR
   ended: () => sent.clear(),
 });
 
-/** A grid as the mesher takes it: in the page's units, about `centre` (ångströms) - its molecule's, in the frame it belongs to. */
-function placed(grid: Grid, centre: Vec3): MeshGrid {
+/** A grid in the page's units, about `centre` (ångströms) - its molecule's, in the frame it belongs to -, its values as they came. */
+function placed(grid: Grid, centre: Vec3): SentGrid {
   const k = WORLD_PER_ANGSTROM;
   return {
-    values: floatsOf(grid.values),
+    text: grid.values,
     counts: grid.counts,
     origin: [(grid.origin[0] - centre[0]) * k, (grid.origin[1] - centre[1]) * k, (grid.origin[2] - centre[2]) * k],
     axes: grid.axes.map((a) => [a[0] * k, a[1] * k, a[2] * k]) as MeshGrid["axes"],
   };
+}
+
+/** The same as the mesher takes it, its values read here. */
+function readHere(grid: Grid, centre: Vec3): MeshGrid {
+  const { text, ...place } = placed(grid, centre);
+  return { ...place, values: floatsOf(text) };
 }
 
 /** A grid's id with the worker, placed about `centre`. */
@@ -64,7 +70,7 @@ export async function surfaceOf(grid: Grid, centre: Vec3, iso: number, colour?: 
   const byData = colour && by != null ? placed(colour.grid, centre) : undefined;
   const answer = await worker.ask(
     { grid: id, data, iso, signed, ...(scale && byData ? { colour: { grid: by, data: byData, ...scale } } : {}) },
-    { signal, transfer: [data.values.buffer, ...(byData ? [byData.values.buffer] : [])] },
+    { signal },
   );
   sent.add(id);
   if (by != null) sent.add(by);
@@ -84,10 +90,10 @@ export function surfaceNow(grid: Grid, centre: Vec3, iso: number, colour?: { gri
   if (!byKey) now.set(grid, (byKey = new Map()));
   const known = byKey.get(key);
   if (known && (!colour || known.plus.colours)) return known;
-  const data = placed(grid, centre);
+  const data = readHere(grid, centre);
   const plus = isosurface(data, iso, 1);
   // (coloured by another grid: one surface, whatever the sign of its own, as the canvas draws it)
-  if (colour) plus.colours = coloursOf(plus, placed(colour.grid, centre), colour.from, colour.to);
+  if (colour) plus.colours = coloursOf(plus, readHere(colour.grid, centre), colour.from, colour.to);
   const made = { plus, minus: grid.signed && !colour ? isosurface(data, iso, -1) : null };
   byKey.set(key, made);
   return made;

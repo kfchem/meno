@@ -70,8 +70,8 @@ export function RulesInk({ rules }: { rules: readonly RuleSeen[] }) {
   );
 }
 
-/** A table's lines at `rules`, eased there. `fadeIn`: they come as its letters do. `at`: where on the page they are drawn about, where that moves as the table changes. */
-export function TableRules2D({ rules, fadeIn = false, at }: { rules: readonly Rule[]; fadeIn?: boolean; at?: { x: number; y: number } }) {
+/** A table's lines at `rules`, eased there. `fadeIn`: they come by themselves. `strength`: how strong the table is drawn, coming or going. `at`: where on the page they are drawn about, where that moves as the table changes. */
+export function TableRules2D({ rules, fadeIn = false, strength = 1, at }: { rules: readonly Rule[]; fadeIn?: boolean; strength?: number; at?: { x: number; y: number } }) {
   const invalidate = useThree((st) => st.invalidate);
   const easing = useRef<ReturnType<typeof rulesEasing> | null>(null);
   const pageSeen = usePageSeen();
@@ -91,5 +91,6 @@ export function TableRules2D({ rules, fadeIn = false, at }: { rules: readonly Ru
     setSeen(e.seen);
     invalidate();
   });
-  return seen.length ? <RulesInk rules={seen} /> : null;
+  const drawn = useMemo(() => (strength < 1 ? seen.map((r) => ({ ...r, strength: r.strength * strength })) : seen), [seen, strength]);
+  return drawn.length ? <RulesInk rules={drawn} /> : null;
 }
