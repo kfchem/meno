@@ -54,6 +54,7 @@ const CUT = new RegExp(String.raw`Math\.min\((?:[^;\n]*${TIME}[^;\n]*,\s*${MOST}
 const THEIR_OWN: Record<string, [times: number, why: string]> = {
   "theme/motion.ts": [0, "the rule itself"],
   "features/StyleEditor/idleClock.ts": [1, "a sample turning at 30 frames a second on purpose: no ease"],
+  "features/Workspace/utils/angleSpring.ts": [1, "a drag's spring answers the hand: no ease"],
   "features/Workspace/utils/turnedByItself.ts": [1, "a molecule turning at one speed: no ease"],
   "features/Workspace/pageGl/runningTick.ts": [2, "a running mark at one speed, its first frame none: no ease"],
   "features/Workspace/components/PanZoom2D.tsx": [2, "the page gliding on at the hand's speed, from a page already drawing"],

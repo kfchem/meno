@@ -5,8 +5,7 @@
  * once Escape has let the turn go. Pure: the frame's time is passed in, and
  * every function gives the state that follows.
  */
-import { FREE_BLEND_S, SNAP_SPRING, freedAngle, springAngle, springSettled } from "./angleSpring";
-import { frameStep } from "../../../theme/motion";
+import { FREE_BLEND_S, SNAP_SPRING, freedAngle, springAngle, springSettled, springStep } from "./angleSpring";
 import { turnSnapped, type TurnStops } from "./selection";
 
 export type TurnGesture = {
@@ -40,11 +39,11 @@ export const turnWanted = (g: TurnGesture, pointed: number, stops: TurnStops) =>
 
 /**
  * One frame at `now` (ms): the state after it, and whether it is still on its
- * way (the next frame is wanted). Its step is the page's one rule's
- * (theme/motion `frameStep`), which a spring takes without going unstable.
+ * way (the next frame is wanted). The time between frames is kept to what a
+ * spring takes without going unstable (./angleSpring `springStep`).
  */
 export function turnFrame(g: TurnGesture, pointed: number, stops: TurnStops, now: number): { gesture: TurnGesture; onItsWay: boolean } {
-  const dt = frameStep((now - g.before) / 1000);
+  const dt = springStep((now - g.before) / 1000);
   const want = turnWanted(g, pointed, stops);
   if (g.free) {
     const from = g.freedFrom ?? { angle: g.shown, t: 0 };

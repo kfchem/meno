@@ -9,7 +9,7 @@ import { projectionDrop } from "../projections/extend";
 import { mergeTarget } from "../utils/dropMerge";
 import { placeTaken, without } from "../utils/dropOutcome";
 import { bondLengthFrom } from "../utils/magnified";
-import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
+import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint, springStep } from "../utils/angleSpring";
 import { TAU, follow, frameStep } from "../../../theme/motion";
 import { useDragLines, type DragLine } from "./dragLines";
 
@@ -142,7 +142,7 @@ export default function MovePreview2D() {
         // (a projection's group: toward its position, at that position's length, as the drop)
         const R = rest ? Math.hypot(rest.x - nb.x, rest.y - nb.y) : reachAbout(model as any, moving.id, nb, bondL);
         const snapAng = rest ? Math.atan2(rest.y - nb.y, rest.x - nb.x) : snapAngleAbout(model as any, moving.id, nb, ptr, bondL, R);
-        const dt = frameStep(dtRaw || 0.016);
+        const dt = springStep(dtRaw);
         const sprung = springAngle(curAngRef.current, angVelRef.current, snapAng, dt, SNAP_SPRING);
         curAngRef.current = sprung.angle;
         angVelRef.current = sprung.velocity;
@@ -199,7 +199,7 @@ export default function MovePreview2D() {
         targetAngRef.current = Math.atan2(snap.py - C.y, snap.px - C.x);
       }
       // integrate springs and compute snapped endpoint
-      const dt = frameStep(dtRaw || 0.016);
+      const dt = springStep(dtRaw);
       const sprung = springAngle(curAngRef.current, angVelRef.current, targetAngRef.current, dt, MOVE_SPRING);
       curAngRef.current = sprung.angle;
       angVelRef.current = sprung.velocity;
@@ -296,7 +296,7 @@ export default function MovePreview2D() {
       bondVel.current = { x: 0, y: 0 };
       bondFollow.current = null;
     }
-    const dt = frameStep(dtRaw || 0.016);
+    const dt = springStep(dtRaw);
     if (goal.follows) {
       // (going freely: eased from where it was shown onto the pointer's way, then with it - as an atom freed)
       const now = typeof performance !== "undefined" ? performance.now() : Date.now();
