@@ -1,5 +1,6 @@
 import { metal } from "../../../../lib/chem/perception/elements";
 import { readSmiles } from "../../../../lib/chem/smiles";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
 
 /** The most letters of a word taken for a SMILES by its letters alone: one of more is one only where it reads as one. */
 const SMILES_BY_ITS_LETTERS = 5000;
@@ -12,9 +13,12 @@ const SMILES_BY_ITS_LETTERS = 5000;
  * metal in brackets, as a complex mistyped does - what is wrong with it is
  * then said -, and is words else; so is one of nothing but names in letters
  * with an arrow between them, though each reads as an atom or two (I->II).
+ * A SMILES with the block between bars after it (lib/chem/smilesBlock) is one where the SMILES reads.
  */
 export function looksLikeSmiles(text: string): boolean {
   const t = text.trim();
+  const { smiles, block, rest } = withBlock(t);
+  if (block && !rest) return reads(smiles);
   if (!t || !/^[A-Za-z0-9@+\-=#$%:.()[\]/\\*~<>]+$/.test(t)) return false;
   if (!/<|->|=>/.test(t)) return t.length < SMILES_BY_ITS_LETTERS || reads(t);
   if (namesByArrows(t)) return false;

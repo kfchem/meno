@@ -165,6 +165,42 @@ specification writes it, except at these places, each by one rule:
     that valences be checked, and lists no aromatic ring atom a bond
     short; refusing such a ring is Meno's own choice.
 
+### The block between bars after a SMILES
+
+A SMILES may be followed, after a space, by a block between two bars that
+says what a SMILES has no mark for: `C[C@H](F)Cl |&1:1|` is the racemate of
+the hand written. Its form is the published one ("ChemAxon Extended SMILES
+and SMARTS", docs.chemaxon.com); atoms are counted from 0, in the order the
+SMILES writes them. It is read (`lib/chem/smilesBlock.ts`) typed, pasted and
+in a list alike, by the callers that keep what it says (`readSmiles`,
+`block`); to any other it is text after a space.
+
+| Written | Read as |
+| --- | --- |
+| `&1:1,3`, `o1:1`, `a:1` | the AND, the OR, the absolute group of those centres |
+| `^1:0`; `^3:0`, `^4:0` | a radical; a carbene's, a nitrene's singlet, triplet - where the hydrogens written leave the atom those electrons |
+| `$_R1;;OMe$` | the labels of the atoms written `*`, in order: R1, OMe |
+| `r` | with a centre in no group: said, that which hand it is is not known |
+| `c:0,2` | nothing, in rings of seven atoms or fewer, where a double bond is cis |
+
+What Meno does not hold is named in one sentence with the drawing, never
+dropped with no word: the layout (a SMILES is laid out anew), wavy bonds,
+bonds lent to a metal, hydrogen bonds, repeat units' brackets, data, the
+grouping of parts, the R groups' own structures, search conditions, lone
+pairs, labels of atoms that are elements - and a group of a centre with no
+configuration written, or a radical the hydrogens leave no room for.
+A block that names an atom the SMILES does not have, puts one in two groups
+or is not closed is refused, with its place: a racemate is never read as one
+hand for a slip in its block. A bar begins a block only with one of the
+form's features straight after it, so that a table's columns are none.
+
+It is written by Copy as SMILES alone, and only where a structure has a
+centre in an AND or OR group or an R with a number: the groups, numbered by
+their first atoms, and the numbers. Every other structure has the text it
+would have without one. Whatever compares structures by a SMILES or keeps
+one as a key - the structures table, a conversation, a reaction SMILES - has
+the text without a block, and says the group is not written in it.
+
 ### SMARTS
 
 A SMARTS is a pattern: part of a structure, each atom and bond of it a
@@ -467,7 +503,7 @@ finds is kept as its own (`combine`); Meno checks every answer (`checked`,
 | **Save, Save As** (`fileActions.ts`) | main thread, then Meno's writer of documents (`writeDocument`, `src-tauri/src/savefile.rs`) | `.meno` only | everything on the page, with the files it keeps |
 | **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ, SVG, PNG and PDF by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone, an entry's in its residues; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, pictures as they are, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record; PNG the same picture in pixels; PDF one page as large as it, the pages of PDFs among it too; each as wide as asked (*Save and Export*) |
 | **Copy, Cut** (`clipboardActions.ts`) | TS makes each flavour but the DIB, Rust makes the DIB from the PNG (`dib.rs`) and puts them all on the clipboard (`clipboard.rs`) | Mac: the record, MOL, RXN, GVML (with EMF; with the PNG for molecules in 3D alone), PNG. Windows: the record, MDLCT and MOL, RXN, GVML, PNG, EMF, DIB, or an OLE object in place of GVML and PNG | the record carries molecules in 3D and their results; a surface promised stays a promise |
-| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms - one that names a ligand bound to a metal face-on, Cp, Cp*, allyl or cod, bound as the same ligand drawn on its middle is, on a main-group metal too (Cp*Li, Cp2Mg, Cp*2Sn) -, configurations as Meno reads them of the drawing, an allene's hand by an `@` or `@@` on its middle atom (`CC=[C@]=CC`) and a butatriene's cis or trans by a `/` or `\` at each end (`C/C=C=C=C/C`) among them - and where the drawing states stereo that this SMILES does not write (a biaryl's axis, a square pyramid's, an AND or OR group's, one N of a diaziridine's two, a wedge at a centre two of whose groups are alike, such as a tert-butyl's carbon, four donors in a plain cross at a metal a tetrahedral one could be, but not where one ring holds all four, a haem's), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated. A ring, a chain or a double bond bound to a metal at its middle is written with a bond from the metal to each of its atoms, the text the same compound has when it is drawn so (`chem/etaLines`); where the ring's groups make its two faces unlike and the drawing shows which one its metal is on, each atom of that ring is marked `@` or `@@`, and it is read back as the same hand. A bond to some one of several atoms, or to the middle of atoms no metal is on, is refused ("Copy as SMILES: a bond to the middle of several atoms has a SMILES only where a metal is bound to all of them.") | the selection's structure |
+| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms - one that names a ligand bound to a metal face-on, Cp, Cp*, allyl or cod, bound as the same ligand drawn on its middle is, on a main-group metal too (Cp*Li, Cp2Mg, Cp*2Sn) -, configurations as Meno reads them of the drawing, an allene's hand by an `@` or `@@` on its middle atom (`CC=[C@]=CC`) and a butatriene's cis or trans by a `/` or `\` at each end (`C/C=C=C=C/C`) among them - and where the drawing states stereo that this SMILES does not write (a biaryl's axis, a square pyramid's, one N of a diaziridine's two, a wedge at a centre two of whose groups are alike, such as a tert-butyl's carbon, four donors in a plain cross at a metal a tetrahedral one could be, but not where one ring holds all four, a haem's), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; its AND and OR groups and its R groups' numbers in the block after it (*The block between bars after a SMILES*); a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated. A ring, a chain or a double bond bound to a metal at its middle is written with a bond from the metal to each of its atoms, the text the same compound has when it is drawn so (`chem/etaLines`); where the ring's groups make its two faces unlike and the drawing shows which one its metal is on, each atom of that ring is marked `@` or `@@`, and it is read back as the same hand. A bond to some one of several atoms, or to the middle of atoms no metal is on, is refused ("Copy as SMILES: a bond to the middle of several atoms has a SMILES only where a metal is bound to all of them.") | the selection's structure |
 | **Copy as text**, in a table's menu | `tableAsText` (`utils/tableOnClipboard.ts`), then the clipboard | tabbed text and an HTML table | the whole table; raised, lowered, bold and italic letters in the HTML |
 | **Office live link** (Windows) | TS, then Rust `ole_update` | the record and EMF in the object | as `.meno` does, the surface shown included |
 

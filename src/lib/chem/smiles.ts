@@ -13,7 +13,9 @@
 import type { Axial, Cumulated } from "../layout/stereo";
 import { lonePairCentres } from "./lonePairCentres";
 import { bondingPairs, isQuadruple } from "./perception/graph";
+import { smallestRings } from "./perception/rings";
 import { MOST_CHARACTERS, SmilesError, type Place } from "./smilesError";
+import { readBlock, type SmilesBlock } from "./smilesBlock";
 import { smilesGraph } from "./smilesGraph";
 import type { Polyhedral } from "./perception/polyhedral";
 import { plainHydrogens, smilesMeaning, type AromaticRead, type NotShown, type OverBondedRead } from "./smilesMeaning";
@@ -78,6 +80,8 @@ export type SmilesRead = Smiles & {
   orders: number[];
   marks: StereoMark[];
   notShown: NotShown[];
+  /** What the block between bars after it says (./smilesBlock), where it has one and the caller keeps it (`ReadOptions` `block`). */
+  block?: SmilesBlock;
 };
 
 /**
@@ -89,17 +93,18 @@ export type SmilesRead = Smiles & {
 /**
  * How a SMILES is read. `attachmentClasses`: an atom class marks a ligand's atom that binds a metal later, so that atom a bond short is
  * not a radical - for Meno's ligand dictionary's own text alone (./ligands); a person's atom class only numbers its atom, and a person's
- * [c:1] a bond short is refused as [c] is.
+ * [c:1] a bond short is refused as [c] is. `block`: the block between bars after the SMILES is read with it (./smilesBlock) - for a
+ * caller that keeps what it says; to any other it is text after a space, so that none that typed text reaches takes a racemate for one hand.
  */
-export type ReadOptions = { after?: AfterSpace; overBonded?: OverBondedRead; aromatic?: AromaticRead; attachmentClasses?: boolean };
+export type ReadOptions = { block?: boolean; after?: AfterSpace; overBonded?: OverBondedRead; aromatic?: AromaticRead; attachmentClasses?: boolean };
 
 /**
  * A SMILES's atoms and bonds, read whole (OpenSMILES); throws a `SmilesError` - the first fault in the text, its code, place and why -
  * where it is not one. A text that reads like a formula, SnCl4, is told so, with a SMILES for it where one is known.
  */
-export function readSmiles(text: string, { after = "refuse", overBonded = "refuse", aromatic = "refuse", attachmentClasses = false }: ReadOptions = {}): SmilesRead {
+export function readSmiles(text: string, { after = "refuse", overBonded = "refuse", aromatic = "refuse", attachmentClasses = false, block: blocks = false }: ReadOptions = {}): SmilesRead {
   try {
-    const { marks, fault } = smilesText(text, after);
+    const { marks, fault, block } = smilesText(text, after, blocks);
     const g = smilesGraph(text, marks, fault);
     const m = smilesMeaning(text, g, overBonded, aromatic, attachmentClasses);
     return {
@@ -114,11 +119,12 @@ export function readSmiles(text: string, { after = "refuse", overBonded = "refus
       orders: m.orders,
       marks: m.marks,
       notShown: m.notShown,
+      ...(block ? { block: readBlock(text, block, m.atoms.length, (i) => m.atoms[i].el === "*", () => ringDoublesCis(m.atoms.length, m.bonds, m.orders)) } : {}),
     };
   } catch (e) {
     // (a text written as a formula - SnCl4, CO2, N2 - is told so, whatever fault it shows as a SMILES; but an atom with one ring
     //  number twice, C11, which is no formula anyone writes, is the ring's fault)
-    const formula = e instanceof SmilesError && e.code !== "ring-self" && text.length <= MOST_CHARACTERS ? asFormula(text.trim()) : null;
+    const formula = e instanceof SmilesError && e.code !== "ring-self" && e.code !== "block" && text.length <= MOST_CHARACTERS ? asFormula(text.trim()) : null;
     if (!formula) throw e;
     const offered = formulaSmiles(formula);
     const reads = (smiles: string) => {
@@ -132,6 +138,15 @@ export function readSmiles(text: string, { after = "refuse", overBonded = "refus
     const start = text.length - text.trimStart().length;
     throw new SmilesError("formula", formulaSentence(offered && reads(offered) ? offered : null), { at: start, length: text.trim().length });
   }
+}
+
+/** Whether every double bond in a ring is in one of seven atoms or fewer, where it is cis whatever is said. */
+function ringDoublesCis(atoms: number, bonds: readonly SmilesBond[], orders: readonly number[]): boolean {
+  const rings = smallestRings(atoms, bonds.map((b) => [b.a1, b.a2] as const));
+  return bonds.every((b, k) => {
+    const own = orders[k] === 2 ? rings.filter((r) => r.includes(b.a1) && r.includes(b.a2)) : [];
+    return !own.length || own.some((r) => r.length <= 7);
+  });
 }
 
 // --- writing -----------------------------------------------------------------

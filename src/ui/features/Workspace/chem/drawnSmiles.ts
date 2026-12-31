@@ -4,6 +4,7 @@
  * a conversation is told of a structure, take of a drawing.
  */
 import { allylEndsSet } from "../../../../lib/chem/perception/allylEnds";
+import { blockWritten } from "../../../../lib/chem/smilesBlock";
 import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../lib/chem/smiles";
 import { groupsParted, identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import { partsOf } from "../../../../lib/chem/perception/parts";
@@ -68,8 +69,11 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * atoms that no metal is bound to so has none, and why is said; nor has a
  * label whose formula does not say what holds its metals together
  * (`metalsWhy`): Pd2(dba)3 is one compound, never two.
+ * With `block`, a text to be copied: a structure with a centre in an AND or OR group, or with a numbered R, has the block between bars
+ * after it that says so (lib/chem/smilesBlock), and those centres their marks; any other the same text without one. What compares
+ * structures by their SMILES, or keeps one as a key, asks for none.
  */
-export function drawnWritten(given: Model, units: "counted" | "as drawn" = "counted"): DrawnWritten {
+export function drawnWritten(given: Model, units: "counted" | "as drawn" = "counted", block = false): DrawnWritten {
   if (!given.atoms.length) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] } };
   const counted = units === "counted" ? unitsWritten(given) : null;
   if (counted && "why" in counted) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] }, why: counted.why };
@@ -103,7 +107,9 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   const input = nothing.size ? { ...asRead, atoms: asRead.atoms.map((a, i) => (nothing.has(i) && !wedged.has(i) ? { ...a, tetra: undefined } : a)) } : asRead;
   // (the AND and OR groups its centres are drawn in: the atoms' own marks, as a structure's identity takes them)
   const groups = withGroups(input, drawn).groups ?? [];
-  const grouped = new Set(groups.flatMap((g) => g.atoms));
+  // (in a block, a centre's own @ says the one hand drawn, and its group what that stands for: an axis's ends have no @ for a group to be of)
+  const inBlock = new Set(block ? groups.flatMap((g) => g.atoms.filter((i) => input.atoms[i]?.tetra)) : []);
+  const grouped = new Set(groups.flatMap((g) => g.atoms.filter((i) => !inBlock.has(i))));
   const { tells, stands } = standings(input, (m) => squareStated(drawn, m));
   const el = readIn(drawn);
   const atoms: SmilesAtomOut[] = drawn.atoms.map((a, i) => {
@@ -141,7 +147,7 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   const bonds = all.map((b) => ({ ...b, cisTrans: heldByMetals(b.a1) || heldByMetals(b.a2) ? undefined : b.cisTrans }));
   // (each axis and odd cumulene, but where it is to write the drawing again, as a centre's donors)
   const { axes = [], cumulated = [] } = input;
-  const written = smilesWritten(atoms, bonds, 0, { groups, ...(units === "counted" ? { axes, cumulated } : {}) });
+  const written = smilesWritten(atoms, bonds, 0, { groups: inBlock.size ? groups.map((g) => ({ atoms: g.atoms.filter((i) => grouped.has(i)) })) : groups, ...(units === "counted" ? { axes, cumulated } : {}) });
   const runsLeft = units === "counted" ? [...(written.unwritten.axes ?? []).map((k) => axes[k]), ...(written.unwritten.cumulated ?? []).map((k) => cumulated[k])] : [...axes, ...cumulated];
   const order = written.order.map((i) => shownAs(drawn.atoms[i].id));
   // (a ring's marks each say its one face: said by none of them, the ring is not written)
@@ -179,8 +185,16 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     standingLeft.length > 0 ||
     doublesLeft.length > 0 ||
     runsLeft.length > 0;
-  return { smiles: written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
+  // (the block's atoms, by their places in the text: each centre written in its group, each R its number)
+  const place = new Map(written.order.map((i, k) => [i, k]));
+  const said = new Set([...inBlock].filter((i) => !written.unwritten.centres.includes(i) && atoms[i].tetra));
+  const rs = new Map(block ? drawn.atoms.flatMap((a, i) => (NUMBERED_R.test(a.el) ? [[place.get(i)!, Number(a.el.slice(1))] as const] : [])) : []);
+  const beside = blockWritten(written.order.length, { groups: groups.map((g) => ({ kind: g.kind, atoms: g.atoms.flatMap((i) => (said.has(i) ? [place.get(i)!] : [])) })), rs });
+  return { smiles: beside ? `${written.text} ${beside}` : written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
 }
+
+/** An R group's own number, as a chemist writes it: R1, R12. */
+const NUMBERED_R = /^R[1-9]\d{0,2}$/;
 
 /**
  * The double bonds of the alkenes and chains `m` has on a metal, by their atoms' places in the text (`index`), with the cis or trans the
@@ -334,9 +348,9 @@ export const drawnSmiles = (drawn: Model): string => drawnWritten(drawn).smiles;
 /** Whether a structure's drawing carries stereo that its SMILES from the drawing does not write (`drawnWritten`). */
 export const drawnStereo = (drawn: Model): boolean => drawnWritten(drawn).left;
 
-/** A structure drawn as SMILES to be copied (`drawnWritten`), and the atoms at which the drawing states stereo it does not write, a bond by its two ends; `why`, where it has none, in a sentence's end. */
-export function smilesToCopy(drawn: Model): { smiles: string; left: number[]; why?: string } {
-  const { smiles, unwritten, why } = drawnWritten(drawn);
+/** A structure drawn as SMILES to be copied (`drawnWritten`), and the atoms at which the drawing states stereo it does not write, a bond by its two ends; `why`, where it has none, in a sentence's end. `block` false, without the block after it: one of a reaction's, whose atoms a block would count through the whole text. */
+export function smilesToCopy(drawn: Model, block = true): { smiles: string; left: number[]; why?: string } {
+  const { smiles, unwritten, why } = drawnWritten(drawn, "counted", block);
   return { ...(why ? { why } : {}), smiles, left: [...new Set([...unwritten.atoms, ...drawn.bonds.flatMap((b) => (unwritten.bonds.includes(b.id) ? [b.a, b.b] : []))])] };
 }
 

@@ -1,5 +1,6 @@
 /** A SMILES read and laid out by Meno alone, through the one door, as every way of putting one down does (./fromSmiles gives these on) - apart from the plugins and files ./fromSmiles goes to, so that a structure can be drawn where neither is. */
 import { atomSaid } from "../../../../lib/chem/smilesStereo";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
 import { laidOut } from "./cleanUp";
@@ -23,7 +24,7 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import { comparedTo, type Polyhedral } from "../../../../lib/chem/perception/polyhedral";
 import { shapesOfDrawing } from "./shapesOfDrawing";
-import { ownElectrons, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
+import { blockUnshown, ownElectrons, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
 import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 
 /** What follows a space in a SMILES's text: refused, as in a field a person types in, or ignored, as a SMILES pasted, listed or sent with a name after it is (SO-Q4). */
@@ -36,16 +37,12 @@ export const NOT_LAID_OUT_IN_TIME = "It was not laid out in time.";
 export const NOT_LAID_OUT = "It could not be laid out.";
 
 /**
- * The text of a SMILES as it is read: past any spaces at its start, up to the first space after it - all of it, where text after a
- * space is refused (the reader refuses it before this is asked).
+ * The text of a SMILES as it is read: past any spaces at its start, up to the first space after it, and the block between bars after that
+ * where it has one (lib/chem/smilesBlock) - all of it, where text after a space is refused (the reader refuses it before this is asked).
  */
 export function smilesOf(text: string): string {
-  const space = (c: string | undefined) => c === " " || c === "\t" || c === "\n" || c === "\r";
-  let i = 0;
-  while (space(text[i])) i++;
-  let j = i;
-  while (j < text.length && !space(text[j])) j++;
-  return text.slice(i, j);
+  const { smiles, block } = withBlock(text);
+  return block ? `${smiles} ${block}` : smiles;
 }
 
 /**
@@ -57,7 +54,7 @@ export function smilesOf(text: string): string {
 export async function smilesLaidOut(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal, otherwise: Otherwise = notLaidOut): Promise<SmilesLaidOut> {
   let read: SmilesRead;
   try {
-    read = readSmiles(text, { after });
+    read = readSmiles(text, { after, block: true });
   } catch (e) {
     throw e instanceof SmilesError ? new SmilesNotRead(e) : e;
   }
@@ -65,12 +62,14 @@ export async function smilesLaidOut(text: string, style?: DrawingStyle, after: A
   // (a carbene nothing in the text says is a singlet or a triplet: said so, never taken as either unsaid)
   const open = [...ownElectrons(read)].flatMap(([i, own]) => (own === "open" ? [carbeneOpenSaid(i, text.slice(read.places.atoms[i].at, read.places.atoms[i].at + read.places.atoms[i].length))] : []));
   /** `m` with what is said of it: nothing of a mark whose arrangement it shows (`shown`, by the text's atoms). */
-  const said = <M extends Model>(m: M, shown: ReadonlySet<number> = new Set(), across = true): M & { unshown?: string[] } => {
+  const said = <M extends Model>(m: M, shown: ReadonlySet<number> = new Set(), across = true, own = true): M & { unshown?: string[] } => {
     // (`across`: the drawing shows which groups are across, which the sentence of an octahedron's hand says it does)
     const of = (n: MarkNotShown) => (across || !n.said.startsWith("the drawing shows") ? n.said : octahedronUnshownSaid(n.atom, text.slice(n.at, n.at + n.length)));
-    const unshown = [...read.notShown.flatMap((n) => (shown.has(n.atom) ? [] : [of(n)])), ...open].map((x) => endedOnce(x.charAt(0).toUpperCase() + x.slice(1)));
+    const unshown = [...read.notShown.flatMap((n) => (shown.has(n.atom) ? [] : [of(n)])), ...open, ...blockUnshown(read, own)].map((x) => endedOnce(x.charAt(0).toUpperCase() + x.slice(1)));
     return unshown.length ? { ...m, unshown } : m;
   };
+  // (drawn by another than Meno: from the SMILES alone, with no block, what that says being said beside it)
+  const other = async (e: unknown) => said(await otherwise(withBlock(smiles).smiles, style, e), undefined, undefined, false);
   let placed: Awaited<ReturnType<typeof ownLaidOut>>;
   try {
     placed = await ownLaidOut(smiles, style, signal);
@@ -78,11 +77,11 @@ export async function smilesLaidOut(text: string, style?: DrawingStyle, after: A
     // (nobody waits for it any more; or it took longer than any layout may, and is not begun again on another drawing of it)
     if (e instanceof LetGo) throw e;
     if (e instanceof NotInTime) throw new Error(NOT_LAID_OUT_IN_TIME);
-    return said(await otherwise(smiles, style, e));
+    return other(e);
   }
   // (a drawing that leaves out what the text gives - a centre with a lone pair it states no configuration at - is not laid out: drawn as it came where
   //  the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
-  if (placed.lost) return said(await otherwise(smiles, style, new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`)));
+  if (placed.lost) return other(new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`));
   return said(placed.model, placed.shown, placed.across);
 }
 
