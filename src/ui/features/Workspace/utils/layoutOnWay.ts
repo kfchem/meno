@@ -661,7 +661,8 @@ function figureOf(d: Drew, kind: ReturnType<typeof bondKind> | undefined, at: (q
     const [p, q] = [at({ x: l.x1, y: l.y1 }), at({ x: l.x2, y: l.y2 })];
     half = Math.max(half, l.widthPx / zoom / 2);
     if (what(l, kind === "wavy" ? "wave" : undefined) === "wave") {
-      wave.push(...(wave.length && Math.hypot(wave.at(-1)!.x - p.x, wave.at(-1)!.y - p.y) < 1e-6 ? [q] : [p, q]));
+      const last = wave[wave.length - 1];
+      wave.push(...(last && Math.hypot(last.x - p.x, last.y - p.y) < 1e-6 ? [q] : [p, q]));
       continue;
     }
     const round = (c: { x: number; y: number }) => d.fills.some((f) => Math.hypot(f.c.x - c.x, f.c.y - c.y) < 1e-6);
@@ -673,7 +674,7 @@ function figureOf(d: Drew, kind: ReturnType<typeof bondKind> | undefined, at: (q
     if (as === "head") heads.push(points);
     else pieces.push(typeof as === "number" ? { near: points.slice(0, as), far: points.slice(as) } : pieceOf(points));
   }
-  if (wave.length > 1 && wave[0].x > wave.at(-1)!.x) wave.reverse();
+  if (wave.length > 1 && wave[0].x > wave[wave.length - 1].x) wave.reverse();
   return { strands: [...strandsOf(pieces, half || 1e-6), ...(wave.length > 1 ? [{ wave }] : [])], heads };
 }
 

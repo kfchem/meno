@@ -401,7 +401,7 @@ describe("a bond drawn as another kind", () => {
     const out: [number, number][] = [];
     for (let i = 0; i < wide; i++) {
       if (!all.has(row + i)) continue;
-      const last = out.at(-1);
+      const last = out[out.length - 1];
       if (last && i - last[1] === 1) last[1] = i;
       else out.push([i, i]);
     }

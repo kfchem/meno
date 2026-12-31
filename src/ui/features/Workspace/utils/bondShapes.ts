@@ -88,7 +88,7 @@ export function strandsOf(pieces: readonly Piece[], half: number): Strand[] {
   const at = pieces.map((p) => ({ p, y: middle(extent([...p.near, ...p.far], "y")), x: middle(spanOf(p)) })).sort((a, b) => a.y - b.y);
   const out: { y: number; its: typeof at }[] = [];
   for (const q of at) {
-    const last = out.at(-1);
+    const last = out[out.length - 1];
     if (last && q.y - last.y < 2 * half) last.its.push(q);
     else out.push({ y: q.y, its: [q] });
   }
@@ -100,12 +100,12 @@ function matched(a: readonly Vec2[], b: readonly Vec2[], by: "length" | "x"): [V
   const shares = (l: readonly Vec2[]) => {
     const out = [0];
     for (let i = 1; i < l.length; i++) out.push(out[i - 1] + (by === "x" ? Math.max(0, l[i].x - l[i - 1].x) : Math.hypot(l[i].x - l[i - 1].x, l[i].y - l[i - 1].y)));
-    const all = out.at(-1)!;
+    const all = out[out.length - 1];
     return out.map((v, i) => (all > 1e-12 ? v / all : i / Math.max(1, l.length - 1)));
   };
   const [p, q] = [shares(a), shares(b)];
   const all: number[] = [];
-  for (const t of [...p, ...q].sort((x, y) => x - y)) if (!all.length || t - all.at(-1)! > 1e-7) all.push(t);
+  for (const t of [...p, ...q].sort((x, y) => x - y)) if (!all.length || t - all[all.length - 1] > 1e-7) all.push(t);
   const along = (l: readonly Vec2[], s: readonly number[]) => {
     let i = 1;
     return all.map((t): Vec2 => {
@@ -158,7 +158,7 @@ function broader(s: Strand): number {
   if ("wave" in s) return 0;
   const one = s.pieces.length === 1;
   const half = (points: readonly Vec2[]) => span(extent(points, "y")) / 2;
-  const ends = one ? [s.pieces[0].near, s.pieces[0].far] : [s.pieces[0], s.pieces.at(-1)!].map((p) => [...p.near, ...p.far]);
+  const ends = one ? [s.pieces[0].near, s.pieces[0].far] : [s.pieces[0], s.pieces[s.pieces.length - 1]].map((p) => [...p.near, ...p.far]);
   return half(ends[1]) - half(ends[0]);
 }
 
@@ -194,7 +194,7 @@ function strandMoves(a: Strand, b: Strand, when: Move["when"]): Move[] {
       const y = middle(extent(pointsIn(s), "y"));
       const [from, to] = extent(pointsIn(s), "x");
       const by = Math.min(span(extent(pointsIn(s), "y")) / 2, (to - from) / 4);
-      const round = "pieces" in s ? [s.pieces[0].near.length > 2, s.pieces.at(-1)!.far.length > 2] : [false, false];
+      const round = "pieces" in s ? [s.pieces[0].near.length > 2, s.pieces[s.pieces.length - 1].far.length > 2] : [false, false];
       return [{ x: from + (round[0] ? by : 0), y }, { x: to - (round[1] ? by : 0), y }];
     };
     const [p, q] = matched(line(a), line(b), "x");
