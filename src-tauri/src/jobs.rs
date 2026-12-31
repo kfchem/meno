@@ -3320,12 +3320,19 @@ pub async fn jobs_stop(app: AppHandle, ids: Vec<String>) -> Result<BTreeMap<Stri
     Ok(not)
 }
 
+/// `jobs` in the order they are asked to stop in: those no runner was started for first. A runner that ends as it is asked to starts the
+/// next in line (`start_next`), and finds each of these asked to stop before.
+fn in_line_first(jobs: &[(String, PathBuf)]) -> Vec<&(String, PathBuf)> {
+    let (there, line): (Vec<_>, Vec<_>) = jobs.iter().partition(|(_, dir)| dir.join(RUNNER_STARTED).exists());
+    line.into_iter().chain(there).collect()
+}
+
 /// Each of `jobs` asked to stop, and those still in line ended at once (`end_in_line`): asked first, all of them, so that no runner that
 /// ends meanwhile runs one of them. Why not, by its id, of each that could not be.
 fn stop_all(jobs: &[(String, PathBuf)]) -> BTreeMap<String, String> {
     let mut not = BTreeMap::new();
     let mut roots: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
-    for (id, dir) in jobs {
+    for (id, dir) in in_line_first(jobs) {
         match ask_stop(dir) {
             Ok(()) => roots.entry(dir.parent().unwrap_or(dir).to_path_buf()).or_default().push(dir.clone()),
             Err(e) => {
@@ -4075,6 +4082,8 @@ mod tests {
         assert_eq!((state_of(&in_line[4]), current_record(&in_line[4]).unwrap().why.as_deref()), (JobState::Failed, Some(STOPPED_ALONE)));
         assert_eq!(line_of(&root).len(), 16);
         let asked: Vec<(String, PathBuf)> = jobs.iter().map(|d| (d.file_name().unwrap().to_string_lossy().into_owned(), d.clone())).collect();
+        // (those in line asked first, however long it takes to ask them all: a runner that ends meanwhile starts none)
+        assert!(in_line_first(&asked)[17..].iter().map(|(_, d)| d).eq(&jobs[..3]));
         assert_eq!(stop_all(&asked), BTreeMap::new());
         // (as the call comes back: every one in line ended, none of them ever started)
         assert!(in_line.iter().enumerate().all(|(i, d)| i == 4 || read_record(d).unwrap().state == JobState::Stopped));
