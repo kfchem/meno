@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { writeClipboard } from "../../../../lib/clipboard";
 import type { Cell } from "../../../../lib/table";
@@ -7,6 +7,7 @@ import { chooseRows, sortedBy } from "./setTable";
 import SortChevron from "./SortChevron";
 import { ColumnsNeed, columnsWide } from "./columnsNeed";
 import { cellCopied, tableCopied } from "./tableText";
+import { useRowsGo } from "./rowsGo";
 
 /** How tall a row is, in px: the column's text, one line. */
 export const ROW_PX = 24;
@@ -48,6 +49,17 @@ function tipOf<R>(c: ShownColumn<R>, row: R): string | undefined {
   const full = copiedOf(c, row);
   return Number(full) === Number(shown.replace("\u2212", "-")) ? undefined : full;
 }
+
+/** A row's cells: drawn again only for another row or other columns, not as the row moves or is chosen. */
+const Cells = memo(function Cells<R>({ columns, row }: { columns: readonly ShownColumn<R>[]; row: R }) {
+  return columns.map((c) => (
+    <div key={c.key} role="gridcell" className={clsx("min-w-0 px-2 flex items-center", c.numeric && "justify-end", c.quiet && "text-gh-gray")}>
+      <span className="truncate" title={tipOf(c, row)}>
+        {c.text(row)}
+      </span>
+    </div>
+  ));
+}) as <R>(p: { columns: readonly ShownColumn<R>[]; row: R }) => ReactNode;
 
 /**
  * A table read in full in the column (docs/WORKFLOWS.md, *Tables*): every
@@ -106,6 +118,9 @@ export default function ColumnTable<R extends { at: number }>(p: {
   // (the rows in view, under the row of names)
   const first = Math.max(0, Math.floor(view.top / ROW_PX) - 1 - BEYOND);
   const last = Math.min(sorted.length, Math.ceil((view.top + view.height) / ROW_PX) + BEYOND);
+  // (sorted anew, they go to their places: workflow/rowsGo - seen under the row of names, which is as high as one of them)
+  const list = useRef<HTMLDivElement | null>(null);
+  const { drawn, setOff } = useRowsGo({ list, rows, sorted, first, last, seen: { top: view.top, height: view.height - ROW_PX }, high: ROW_PX });
   const grid = columns.map((c) => c.width).join(" ");
   const names = useRef<HTMLDivElement | null>(null);
   const need = useContext(ColumnsNeed);
@@ -156,7 +171,10 @@ export default function ColumnTable<R extends { at: number }>(p: {
                   <div key={c.key} role="columnheader" aria-sort={on ? (sort.down ? "descending" : "ascending") : "none"} className="min-w-0">
                     <button
                       title={c.title}
-                      onClick={() => setSort({ key: c.key, down: on && !sort.down })}
+                      onClick={() => {
+                        setOff();
+                        setSort({ key: c.key, down: on && !sort.down });
+                      }}
                       className={clsx("w-full h-full px-2 flex items-center gap-0.5 whitespace-nowrap hover:text-gh-black transition-colors duration-150 ease-meno", c.numeric && "justify-end", on && "text-gh-black")}
                     >
                       {/* (its room kept whether or not it is sorted by, so that its name does not move as the sort comes and goes - left
@@ -169,24 +187,19 @@ export default function ColumnTable<R extends { at: number }>(p: {
                 );
               })}
             </div>
-            <div className="relative" style={{ height: sorted.length * ROW_PX }}>
-              {sorted.slice(first, last).map((r, k) => (
+            <div ref={list} className="relative" style={{ height: sorted.length * ROW_PX }}>
+              {drawn.map(({ row: r, index }) => (
                 <div
                   key={r.at}
                   role="row"
-                  aria-rowindex={first + k + 2}
+                  aria-rowindex={index + 2}
                   aria-selected={chosen.has(r.at)}
                   onClick={(e) => choose(r, e)}
-                  className={clsx("absolute inset-x-0 grid pr-3 tabular-nums cursor-default select-none", chosen.has(r.at) ? "bg-gh-base" : "hover:bg-gh-base/60")}
-                  style={{ gridTemplateColumns: grid, height: ROW_PX, top: (first + k) * ROW_PX }}
+                  // (on the table's white, so that one going over another covers it; its colour comes and goes as a highlight does)
+                  className={clsx("absolute inset-x-0 grid pr-3 tabular-nums cursor-default select-none transition-colors motion-reduce:transition-none", chosen.has(r.at) ? "bg-gh-base ease-meno" : "bg-white ease-meno-leave hover:bg-gh-base/60 hover:ease-meno")}
+                  style={{ gridTemplateColumns: grid, height: ROW_PX, top: index * ROW_PX, transitionDuration: `${DURATION.quick * 1000}ms` }}
                 >
-                  {columns.map((c) => (
-                    <div key={c.key} role="gridcell" className={clsx("min-w-0 px-2 flex items-center", c.numeric && "justify-end", c.quiet && "text-gh-gray")}>
-                      <span className="truncate" title={tipOf(c, r)}>
-                        {c.text(r)}
-                      </span>
-                    </div>
-                  ))}
+                  <Cells columns={columns} row={r} />
                 </div>
               ))}
             </div>

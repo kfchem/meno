@@ -375,19 +375,23 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   Redo do the same, and a change in the middle of one goes on from what is
   drawn. A molecule fewer than half of whose atoms were there before - a file
   opened, a page shown - is simply there.
-- **A surface on a molecule goes over from one to the next**
-  (`utils/surfaceLayers`): another value set by a press beside the slider's
-  handle or by a key, another orbital chosen, another colouring. The one
-  drawn stays till the next is worked out, and then goes over `base`, evenly
-  (`EASE_LEAVE`), as the next comes. While both are drawn their triangles lie
-  in one order, farthest first, and the two are as strong as lets through
-  together what one alone does, so that where they overlap nothing flashes.
-  Another asked for on the way sets off from what is seen. Under a hand that
-  drags the slider the surface follows the hand, with no ease behind it. One
-  first shown, or hidden, fades as evenly, and no frame waits for its shader:
-  that is made ready as the page starts (`WarmShaders3D`), and a surface that
-  comes before it is there waits undrawn. In a talk, a picture and a print it
-  is there whole.
+- **A surface on a molecule changes its shape into the next one**
+  (`utils/surfaceShape`, `utils/surfaceWay`): it does not fade. Over `move`,
+  as evenly out of the start as into the end (`EASE_LEAVE`), each frame is
+  itself a surface: for another value, the grid's own at a value between; for
+  another grid, the one where the two grids' values, mixed, come to it, so
+  that lobes grow, shrink, join and part, and one that turns into its
+  negative goes through nothing. One first shown grows from a small one round
+  the places of greatest value, and one hidden draws back into them, from the
+  next frame on. Colours, and how far it is seen through, go over on the
+  shape. The one drawn stays till the first step of the way is worked out;
+  another asked for on the way sets off from what is seen, on the move as it
+  is (`easeOut`), so that a key held down on the slider is followed. Under a
+  hand that drags the slider the surface follows the hand, with no ease behind it. No
+  frame waits for its shader: that is made ready as the page starts
+  (`WarmShaders3D`), and a surface that comes before it is there waits
+  undrawn. In a talk, a picture and a print it is there whole; and so it is
+  where the system is asked for less motion.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
 - **Fit asked for by hand** (its key, the menu) is always gone to, eased
@@ -412,6 +416,12 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   Export kind's own rows go over the last kind's, *Reset all* takes its
   room from the field beside it. A drawing style's preview goes over to a
   style chosen or gone back to, and follows a slider as it goes.
+- **A table sorted by a column** has its new order at once, and its rows
+  slide there from where they stood, over `move` with `EASE_SLIDE`: those in
+  view and those coming into it, none further than the view is high, however
+  long the table (`workflow/rowsGo`). Sorted again on the way, they go on
+  from where they stand; a press takes the row under the pointer. Where the
+  system asks for less motion they are there at once.
 - A highlight's strength is eased, not switched: on in `quick` with
   `EASE`, off in `quick` with `EASE_LEAVE`.
 - **What moves for as long as it lasts** (a running step's turning icon,
