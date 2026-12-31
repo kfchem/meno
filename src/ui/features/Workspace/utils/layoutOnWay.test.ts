@@ -375,7 +375,7 @@ describe("a structure that atoms come to, or go from", () => {
     expect([Math.min(...xs), Math.max(...xs)]).toEqual([expect.closeTo(1.5, 1), expect.closeTo(2.25, 1)]);
   });
 
-  it("has a ring fused on a bond grow out of that bond, each half from its nearer end, and go back into it", () => {
+  it("has a ring fused on a bond open evenly out of that bond, whole all the way, and go back into it", () => {
     const y = 1.5;
     const ring = laid([[1, 0, 0], [2, 1.5, 0], [3, 1.5, y], [4, 0, y]], [[1, 2], [2, 3], [3, 4], [4, 1]]);
     for (const [way, e] of [[from(ETHANE, ring), 0.4], [from(ring, ETHANE), 0.6]] as const) {
@@ -383,9 +383,98 @@ describe("a structure that atoms come to, or go from", () => {
       expect(level(now, 0)).toEqual([[0, 1.5]]);
       expect(level(now, y * 0.4).map((l) => l.map((v) => Math.round(v * 1e6) / 1e6))).toEqual([[0, 1.5]]);
       expect(lines(now)).toHaveLength(4);
-      // (the bond that closes it has a length from the start, or to the end: it comes and goes in strength, never at once)
-      expect(now.lines.map((l, i) => (Math.abs(l.y1 - y * 0.4) < 1e-6 && Math.abs(l.y2 - y * 0.4) < 1e-6 ? now.faint!.lines![i] : 1)).filter((v) => v < 1)).toEqual([expect.closeTo(0.4, 6)]);
-      expect(Array.from(now.faint!.lines!).filter((v) => v < 1)).toHaveLength(1);
+      expect(strong(now)).toBe(true);
+    }
+  });
+
+  /** A ring of six standing on the bond of the atoms 1 and 2, the atoms 3 to 6 from 2 round to 1; `more`, what else it is laid out with. */
+  const H = 1.5 * Math.sqrt(3);
+  const SIX: A[] = [[1, 0, 0], [2, 1.5, 0], [3, 2.25, H / 2], [4, 1.5, H], [5, 0, H], [6, -0.75, H / 2]];
+  const ROUND: B[] = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1]];
+  /** Each line and cap drawn, and how strong, with the drawing turned over about the middle of that bond or not. */
+  const told = (l: Layout, over: boolean) => {
+    const x = (v: number) => (over ? 1.5 - v : v);
+    const n = (v: number) => Math.round(v * 1e5) / 1e5 + 0;
+    return [
+      ...l.lines.map((m, i) => JSON.stringify([[[n(x(m.x1)), n(m.y1)], [n(x(m.x2)), n(m.y2)]].sort((a, b) => a[0] - b[0] || a[1] - b[1]), n(l.faint?.lines?.[i] ?? 1)])),
+      ...l.fills.map((m, i) => JSON.stringify([n(x(m.c.x)), n(m.c.y), n(l.faint?.fills?.[i] ?? 1)])),
+    ].sort();
+  };
+
+  it("has a ring of six on a bond the same ring in every frame, only flatter: as wide at its waist as it has come, its far bond level, alike on both sides", () => {
+    const six = laid(SIX, ROUND);
+    for (const [way, back] of [[from(ETHANE, six), false], [from(six, ETHANE), true]] as const) {
+      for (const e of [0.05, 0.3, 0.7, 0.95]) {
+        const now = layoutOnWay(way, back ? 1 - e : e);
+        expect(told(now, true)).toEqual(told(now, false));
+        expect(strong(now)).toBe(true);
+        expect(lines(now)).toHaveLength(6);
+        expect(level(now, H * e).map((l) => l.map((v) => Math.round(v * 1e6) / 1e6))).toEqual([[0, 1.5]]);
+        const on = atomsOnWay(way, back ? 1 - e : e)!;
+        expect(on.get(3)).toMatchObject({ x: expect.closeTo(1.5 + 0.75 * e, 6), y: expect.closeTo((H / 2) * e, 6) });
+        expect(on.get(6)).toMatchObject({ x: expect.closeTo(-0.75 * e, 6), y: expect.closeTo((H / 2) * e, 6) });
+      }
+    }
+    // (back in the middle of it: from where it is drawn)
+    const half = { ...six, layout: layoutOnWay(from(ETHANE, six), 0.5), on: atomsOnWay(from(ETHANE, six), 0.5) };
+    const back = layoutOnWay(from(half, ETHANE), 0.5);
+    expect(told(back, true)).toEqual(told(back, false));
+    expect(level(back, H / 4)).toHaveLength(1);
+  });
+
+  it("has a double bond of it one line at first, its second line parting from it, and the ring's circle and fill open with it from nothing", () => {
+    const six = laid(SIX, [[1, 2], [2, 3], [3, 4], [4, 5, 2], [5, 6], [6, 1]]);
+    const flat = lines(layoutOnWay(from(ETHANE, six), 0.001)).filter((l) => Math.abs(l.y1 - l.y2) < 1e-6);
+    expect(flat).toHaveLength(3);
+    for (const l of flat) expect(Math.abs(l.y1)).toBeLessThan(0.01);
+    const benzene: B[] = ROUND.map(([a, b], i) => [a, b, i % 2 ? 2 : 1]);
+    const base = laid(SIX, benzene);
+    const round = layoutByStructure(base.atoms as Atom[], base.bonds as Bond[], { ...opts, aromaticCircle: true, ringFills: { "1-2-3-4-5-6": "#ffcc00" } }, 40, structureLayouts(), [], false, new Map());
+    expect(round.circles).toHaveLength(1);
+    for (const [way, back] of [[from(ETHANE, { ...base, layout: round }), false], [from({ ...base, layout: round }, ETHANE), true]] as const) {
+      const now = layoutOnWay(way, back ? 0.75 : 0.25);
+      expect(now.circles[0].c).toEqual({ x: expect.closeTo(0.75, 6), y: expect.closeTo(H / 8, 6) });
+      expect(now.circles[0].r).toBeCloseTo(round.circles[0].r / 4, 6);
+      expect(now.faint!.circles![0]).toBeCloseTo(0.25, 6);
+    }
+  });
+
+  it("has a part on two atoms no bond is between come in strength, all of it alike, from flat between them: a bridge, or the rest of a ring", () => {
+    const [bent, mid]: [A[], B[]] = [[[1, 0, 0], [2, 2.6, 0], [7, 1.3, -0.75]], [[1, 7], [7, 2]]];
+    const open = laid(bent, mid);
+    const closed = laid([...bent, [3, 2.6, 1.5], [4, 1.3, 2.25], [5, 0, 1.5]], [...mid, [2, 3], [3, 4], [4, 5], [5, 1]]);
+    for (const [way, back] of [[from(open, closed), false], [from(closed, open), true]] as const) {
+      const now = layoutOnWay(way, back ? 0.8 : 0.2);
+      expect(Array.from(now.faint!.lines!).filter((v) => v < 1)).toEqual([0, 0, 0, 0].map(() => expect.closeTo(0.2, 6)));
+      expect(atomsOnWay(way, back ? 0.8 : 0.2)!.get(4)).toMatchObject({ x: expect.closeTo(1.3, 6), y: expect.closeTo(0.45, 6) });
+      expect(atomsOnWay(way, back ? 0.8 : 0.2)!.get(3)).toMatchObject({ x: expect.closeTo(2.6, 6), y: expect.closeTo(0.3, 6) });
+    }
+  });
+
+  it("has a ring on one atom open out of that atom, the same ring in every frame, and one more atom on a bond open out of the bond's middle", () => {
+    const s = 1.5 / Math.SQRT2;
+    const spiro = laid([[1, 0, 0], [2, 1.5, 0], [3, 1.5 + s, s], [4, 1.5 + 2 * s, 0], [5, 1.5 + s, -s]], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 2]]);
+    const now = layoutOnWay(from(ETHANE, spiro), 0.4);
+    expect(strong(now)).toBe(true);
+    for (const l of lines(now).filter((m) => Math.max(m.x1, m.x2) > 1.5 + 1e-6)) expect(size(l)).toBeCloseTo(0.6, 6);
+    const three = from(ETHANE, laid([[1, 0, 0], [2, 1.5, 0], [3, 0.75, 1.3]], [[1, 2], [2, 3], [3, 1]]));
+    expect(atomsOnWay(three, 0.25)!.get(3)).toMatchObject({ x: expect.closeTo(0.75, 6), y: expect.closeTo(0.325, 6) });
+    expect(strong(layoutOnWay(three, 0.25))).toBe(true);
+  });
+
+  it("has no line of a ring run through the letters it is fused on: it opens out of as much of the bond as they leave drawn", () => {
+    const was = laid([[1, 0, 0, "N"], [2, 1.5, 0]], [[1, 2]]);
+    const six = laid(SIX.map(([id, x, y]) => (id === 1 ? [id, x, y, "N"] : [id, x, y])), ROUND);
+    const cut = level(six.layout, 0)[0][0];
+    expect(cut).toBeGreaterThan(0.3);
+    const to = from(was, six);
+    expect(atomsOnWay(to, 0)!.get(5)).toMatchObject({ x: expect.closeTo(cut, 6), y: 0 });
+    for (const e of [0, 0.05, 0.1, 0.2, 0.4, 0.8]) {
+      for (const l of lines(layoutOnWay(to, e))) {
+        const [dx, dy] = [l.x2 - l.x1, l.y2 - l.y1];
+        const t = Math.max(0, Math.min(1, -(l.x1 * dx + l.y1 * dy) / (dx * dx + dy * dy || 1)));
+        expect(Math.hypot(l.x1 + dx * t, l.y1 + dy * t), `${e}`).toBeGreaterThan(0.6 * cut);
+      }
     }
   });
 

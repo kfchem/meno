@@ -248,10 +248,14 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   seen and what the pointer leads are simply there (`utils/layoutOnWay`).
 - **Atoms that come to a structure, or go from it**, do so the same way: a
   new bond grows out of the atom it is on, from no length, with all that
-  hangs on it - a ring out of its bond, a group out of its atom - and the
+  hangs on it - a group, or a ring on one atom, out of that atom - and the
   letters of a new atom come with it, faint first; what is deleted draws
   back into what is left, each bond into the atom of it that stays, and a
-  part cut off stays where it is. What stood does not move. The bond that
+  part cut off stays where it is. A ring fused on a bond opens evenly out of
+  that bond: it is the same ring in every frame, only flatter, its circle
+  and its fill with it. A bridge, or the rest of a ring, whose two ends no
+  bond is between, opens so out of the line between them, and as that shows
+  no bond, in strength too. What stood does not move. The bond that
   closes a ring between two atoms that stay, and a bond between two that
   stay, come and go in strength. The letters of the atom it is on are the
   new ones at once, and a bond is drawn no nearer than beside them. Undone,

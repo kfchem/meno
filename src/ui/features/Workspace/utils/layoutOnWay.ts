@@ -57,7 +57,7 @@ type Mark = LineSeg | Poly | Circle | Under;
 /** How an atom goes: with which structure (0, none: it stays), about its middle, and what the turn leaves it to move. */
 type Goes = { part: number; x: number; y: number; rx: number; ry: number };
 /** One of the things drawn: as it is at the end - or was, going - its points, by where they begin in the way's lists, and how strong it is, from and to. */
-type Drawn = { mark: Mark; was?: Mark; at: number; n: number; from: number; to: number; /** Going, with none to answer to: whose it is. */ of?: Of; /** It opens from its bond's line: nothing of it there at the start. */ opens?: true };
+type Drawn = { mark: Mark; was?: Mark; at: number; n: number; from: number; to: number; /** Going, with none to answer to: whose it is. */ of?: Of; /** It opens from its bond's line: nothing of it there at the start. */ opens?: true; /** Of a ring's circle that opens or closes with its ring: how large, from and to. */ r?: [number, number] };
 type Label = { text: TextItem; was?: TextItem; /** How strong at the start, of what it is at the end: one coming with its atom. */ seen: number; atom: Goes; x0: number; y0: number; dx: number; dy: number; dx1: number; dy1: number };
 /** The colours of what is given none of its own: the bonds', and the labels'. */
 export type Inks = { line: string; label: string };
@@ -150,7 +150,8 @@ function alike(kind: Kind, a: Mark, b: Mark, wider: number): boolean {
     return k > 0.5 && k < 2;
   }
   if (kind === "polys" || kind === "under") return (a as Poly).points.length === (b as Poly).points.length;
-  const k = (a as Circle).r / (b as Circle).r;
+  // (a ring's own circle, by its key, is that however far its ring has opened)
+  const k = (a as Circle).key && (a as Circle).key === (b as Circle).key ? 1 : (a as Circle).r / (b as Circle).r;
   return k > 0.5 && k < 2 && !(a as Circle).arc === !(b as Circle).arc;
 }
 
@@ -250,6 +251,65 @@ function stemsOf(d: LaidDrawing, stood: (id: number) => boolean, at: ReadonlyMap
     }
   }
   return out;
+}
+
+/** What a part come, or gone, hangs on: one atom that stays, or the two furthest apart; and whether a bond is between those, that it lies on while it is flat - on as much of it, from `least` to `most`, as letters at its ends leave drawn. */
+type Hold = { a: number; b: number; over: boolean; least: number; most: number };
+
+/**
+ * Of each atom that hangs on another (`stems`): what its whole part hangs on.
+ * An atom alone between others that no bond is between is told of none: its
+ * bonds each grow out of their own.
+ */
+function holdsOf(d: LaidDrawing, stems: ReadonlyMap<number, Stem>, at: ReadonlyMap<number, Vec2>, spans: Spans): Map<number, Hold> {
+  const out = new Map<number, Hold>();
+  if (!stems.size) return out;
+  const beside = new Map<number, number[]>();
+  const bound = new Set<number>();
+  for (const b of d.bonds) {
+    const [p, q] = [d.atoms[b.a1].id, d.atoms[b.a2].id];
+    bound.add(named(p, q));
+    if (stems.has(p)) (beside.get(p) ?? beside.set(p, []).get(p)!).push(q);
+    if (stems.has(q)) (beside.get(q) ?? beside.set(q, []).get(q)!).push(p);
+  }
+  const seen = new Set<number>();
+  for (const id of stems.keys()) {
+    if (seen.has(id)) continue;
+    const part = [id];
+    const on = new Set<number>();
+    seen.add(id);
+    for (let i = 0; i < part.length; i++) {
+      for (const to of beside.get(part[i]) ?? []) {
+        if (!stems.has(to)) on.add(to);
+        else if (!seen.has(to)) seen.add(to), part.push(to);
+      }
+    }
+    const its = [...on].filter((k) => at.has(k));
+    let [a, b, far] = [its[0], its[0], -1];
+    for (const p of its) {
+      for (const q of its) {
+        const r = Math.hypot(at.get(p)!.x - at.get(q)!.x, at.get(p)!.y - at.get(q)!.y);
+        if (p < q && r > far) [a, b, far] = [p, q, r];
+      }
+    }
+    if (a == null) continue;
+    const over = a === b || bound.has(named(a, b));
+    if (part.length < 2 && !over) continue;
+    const { cut, cutOut } = stemTo(a, b, at, spans);
+    const hold = { a, b, over, least: far > 0 ? cut / far : 0, most: far > 0 ? 1 - cutOut / far : 1 };
+    for (const k of part) out.set(k, hold);
+  }
+  return out;
+}
+
+/** Where `q` lies on the line through what a part hangs on, within it, those standing at `at`: put there as they stand at `to`. */
+function flatAt({ a, b, least, most }: Hold, q: Vec2, at: ReadonlyMap<number, Vec2>, to: (id: number) => Vec2): Vec2 {
+  const [p, d0] = [at.get(a)!, to(a)];
+  if (a === b) return { x: d0.x, y: d0.y };
+  const [e, d1] = [at.get(b)!, to(b)];
+  const [dx, dy] = [e.x - p.x, e.y - p.y];
+  const t = Math.max(least, Math.min(most, ((q.x - p.x) * dx + (q.y - p.y) * dy) / (dx * dx + dy * dy || 1)));
+  return { x: d0.x + (d1.x - d0.x) * t, y: d0.y + (d1.y - d0.y) * t };
 }
 
 /** How far it is from `p`, along (dx, dy), out of a label that reaches over `f`. */
@@ -368,17 +428,29 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
   };
   const [spanned, spans]: [Spans, Spans] = [new Map(), new Map()];
   const [looked, looks] = [yield* looksOf(was, wasMoves, placeOf, spanned), yield* looksOf(end, endMoves, ends, spans)];
-  // (an atom that came grows out of the one it hangs on, its bond from no length, as far from it as letters at either end need; one that went
+  // (what hangs on two atoms or more - a ring fused on a bond, a bridge - opens evenly out of the line through them, flat at first: each atom
+  //  from its own place along it. What hangs on one:
+  //  an atom that came grows out of the one it hangs on, its bond from no length, as far from it as letters at either end need; one that went
   //  goes back into the one it hung on, the same way. `hung`: from where to where. Of a structure that moves meanwhile, one that came is there,
   //  coming into view, and one that went goes with it, out of view)
   const hung: LayoutWay["hung"] = new Map();
   const comes = stemsOf(end, (id) => placeOf.has(id) || !moving.has(partOf.get(id) ?? -1), ends, spans);
+  const holds = holdsOf(end, comes, ends, spans);
+  const isFlat = (h: Hold | undefined): h is Hold => !!h && h.a !== h.b;
+  const wasAt = (id: number): Vec2 => placeOf.get(id)!;
   for (const [id, stem] of [...comes]) {
     const a = ends.get(id)!;
+    const hold = holds.get(id);
+    if (isFlat(hold) && [hold.a, hold.b].every((k) => placeOf.has(k) && !goes.get(k)!.part)) {
+      hung.set(id, { from: was.on?.get(id) ?? flatAt(hold, a, ends, wasAt), to: a });
+      continue;
+    }
+    if (isFlat(hold)) holds.delete(id);
     const on = was.on?.get(id);
     const root = hung.get(stem.into)?.from ?? placeOf.get(stem.into);
     if (!root || goes.get(stem.into)!.part || (comes.has(stem.into) && !hung.has(stem.into))) {
       comes.delete(id);
+      holds.delete(id);
       continue;
     }
     const far = stem.cut + stem.cutOut;
@@ -387,6 +459,8 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
   }
   for (const [id, on] of was.on ?? []) if (ends.has(id) && placeOf.has(id) && !goes.get(id)!.part) hung.set(id, { from: on, to: ends.get(id)! });
   const leavers = stemsOf(was, (id) => ends.has(id), placeOf, spanned);
+  const held = holdsOf(was, leavers, placeOf, spanned);
+  const staysAt = (id: number): Vec2 => hung.get(id)?.to ?? ends.get(id)!;
   const rooms = leavers.size && relabelled.size ? room?.() : undefined;
   /** `stem`, of a bond that goes, cut back for the letters there are at the end where it hung. */
   const cleared = (stem: Stem): Stem => {
@@ -399,6 +473,12 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     const a = placeOf.get(id)!;
     const g = goes.get(stem.into);
     partOf.set(id, partOf.get(stem.into)!);
+    const hold = held.get(id);
+    if (isFlat(hold) && !goes.get(hold.a)!.part && !goes.get(hold.b)!.part) {
+      hung.set(id, { from: a, to: flatAt(hold, a, placeOf, staysAt), into: hold.a });
+      continue;
+    }
+    if (g?.part || isFlat(hold)) held.delete(id);
     if (g?.part) {
       const { from } = turns[g.part - 1];
       goes.set(id, { part: g.part, x: a.x - from.x, y: a.y - from.y, rx: g.rx, ry: g.ry });
@@ -424,6 +504,29 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     if (a === b || !at.has(of.a) || !at.has(of.b)) return null;
     const stem = stemTo(a ? of.b : of.a, a ? of.a : of.b, at, stems === leavers ? spanned : spans);
     return stems === leavers ? cleared(stem) : stem;
+  };
+  /** A bond of a part that opens flat, its atoms standing at `at`: how each point of it lies on its line as they are all at `to` - cut back at either end as it is, for letters. */
+  const flatIn = (of: Of, at: ReadonlyMap<number, Vec2>, to: (id: number) => Vec2, leaves: boolean): ((q: Vec2) => Vec2) => {
+    const [p, r] = hung.has(of.a) && !hung.has(of.b) ? [of.b, of.a] : [of.a, of.b];
+    const own = stemTo(p, r, at, leaves ? spanned : spans);
+    const { dx, dy, cut, cutOut } = leaves ? cleared(own) : own;
+    const [a, b, a0, b0] = [at.get(p)!, at.get(r)!, to(p), to(r)];
+    const long = Math.hypot(b0.x - a0.x, b0.y - a0.y);
+    const [ex, ey] = long > 1e-6 ? [(b0.x - a0.x) / long, (b0.y - a0.y) / long] : [dx, dy];
+    const k = Math.max(0, long - cut - cutOut) / Math.max(1e-6, Math.hypot(b.x - a.x, b.y - a.y) - cut - cutOut);
+    return (q) => {
+      const s = cut + Math.max(0, (q.x - a.x) * dx + (q.y - a.y) * dy - cut) * k;
+      return { x: a0.x + ex * s, y: a0.y + ey * s };
+    };
+  };
+  const flatOf = (of: Of, all: ReadonlyMap<number, Hold>): Hold | undefined => [all.get(of.a), all.get(of.b)].find(isFlat);
+  /** Of a ring's circle, or its fill: what the part hangs on that it is a ring of - it opens and closes with that, from nothing. */
+  const ringOf = (kind: Kind, m: Mark, all: ReadonlyMap<number, Hold>, at: ReadonlyMap<number, Vec2>): Hold | undefined => {
+    if (!all.size || (kind !== "circles" && kind !== "under")) return undefined;
+    const near = (kind === "circles" ? 1.2 : 0.3) * NOMINAL_BOND_LENGTH;
+    const points = pointsOf(kind, m);
+    for (const [id, hold] of all) if (points.some((q) => Math.hypot(q.x - at.get(id)!.x, q.y - at.get(id)!.y) < near)) return hold;
+    return undefined;
   };
   /** Where a point `q` of what is drawn by `of`, its atoms standing at `at`, is as they are all at `to`: of a bond that an atom hangs on (`stem`), where that bond has no length. */
   const drawnIn = (of: Of, q: Vec2, at: ReadonlyMap<number, Vec2>, to: (id: number) => Vec2, stem: Stem | null): Vec2 => {
@@ -534,7 +637,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     const met = new Map<End, { s: Start; first: number; way: number }>();
     for (const [name, its] of byName) {
       // (of a bond on its way in already: its own, however far it has come)
-      const least = hangs(its[0].of) ? Infinity : byLines(name) ? ACROSS : LEAP;
+      const least = hangs(its[0].of) || typeof name === "string" ? Infinity : byLines(name) ? ACROSS : LEAP;
       const pairs = (starts.get(name) ?? []).flatMap((s) =>
         its.flatMap((e) => {
           const m = alike(kind, s.mark, e.mark, wider) ? apart(s, e.points, least) : null;
@@ -599,15 +702,26 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
         }
         continue;
       }
+      const ring = ringOf(kind, mark, holds, ends);
+      if (ring) {
+        for (const q of points) {
+          const g = flatAt(ring, q, ends, startOf);
+          put(0, g.x, g.y, q.x - g.x, q.y - g.y, g.x, g.y);
+        }
+        answered.set(i, { mark, at, n, from: 0, to: 1, ...(kind === "circles" ? { r: [0, (mark as Circle).r] } : {}) });
+        continue;
+      }
       // (what is drawn at an atom whose label is another, there with its letters)
       if (lost(of)) continue;
       if (hangs(of)) {
-        const stem = stemOf(of, ends, comes);
+        const flat = flatOf(of, holds);
+        const stem = flat ? null : stemOf(of, ends, comes);
+        const onLine = flat && of.a !== of.b ? flatIn(of, ends, startOf, false) : null;
         for (const q of points) {
-          const g = drawnIn(of, q, ends, startOf, stem);
+          const g = onLine ? onLine(q) : drawnIn(of, q, ends, startOf, stem);
           put(0, g.x, g.y, q.x - g.x, q.y - g.y, g.x, g.y);
         }
-        const line = ofLine(kind, mark, of, ends) && !spansGap(of, stem, startOf);
+        const line = ofLine(kind, mark, of, ends) && (flat ? flat.over : !spansGap(of, stem, startOf));
         answered.set(i, { mark, at, n, from: line ? 1 : 0, to: 1, ...(line ? { opens: true } : {}) });
         continue;
       }
@@ -633,17 +747,20 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       const [a, b] = [goes.get(s.of.a)!, goes.get(s.of.b)!];
       const at = part.length;
       const n = s.points.length;
-      if (hangs(s.of) && !byName.has(s.of.name)) {
-        const stem = stemOf(s.of, placeOf, leavers);
+      const ring = ringOf(kind, s.mark, held, placeOf);
+      if (ring || (hangs(s.of) && !byName.has(s.of.name))) {
+        const flat = ring ?? flatOf(s.of, held);
+        const stem = flat ? null : stemOf(s.of, placeOf, leavers);
+        const onLine = ring ? (q: Vec2) => flatAt(ring, q, placeOf, endOf) : flat && s.of.a !== s.of.b ? flatIn(s.of, placeOf, endOf, true) : null;
         for (const q of s.points) {
-          const g = drawnIn(s.of, q, placeOf, endOf, stem);
+          const g = onLine ? onLine(q) : drawnIn(s.of, q, placeOf, endOf, stem);
           // (not in the letters that are there at once where it was: from beside them)
           const r = stem && relabelled.has(stem.into) ? startOf(stem.into) : null;
           const short = r ? Math.max(0, stem!.cut - (q.x - r.x) * stem!.dx - (q.y - r.y) * stem!.dy) : 0;
           const [x, y] = [q.x + short * (stem?.dx ?? 0), q.y + short * (stem?.dy ?? 0)];
           put(0, x, y, g.x - x, g.y - y, x, y);
         }
-        const d: Drawn = { mark: s.mark, was: s.mark, at, n, from: s.strength, to: ofLine(kind, s.mark, s.of, placeOf) && !spansGap(s.of, stem, endOf) ? 1 : 0, of: s.of };
+        const d: Drawn = { mark: s.mark, was: s.mark, at, n, from: s.strength, to: ofLine(kind, s.mark, s.of, placeOf) && (flat ? flat.over : !spansGap(s.of, stem, endOf)) ? 1 : 0, of: s.of, ...(ring && kind === "circles" ? { r: [(s.mark as Circle).r, 0] } : {}) };
         const here = leaves.get(to);
         if (here) here.push(d);
         else leaves.set(to, [d]);
@@ -784,9 +901,9 @@ export function layoutOnWay(way: LayoutWay, e: number, tint = e): LaidOut {
   };
   const circle = (d: Drawn): Circle => {
     const m = d.mark as Circle;
-    const r0 = (d.was as Circle | undefined)?.r ?? m.r;
+    const [r0, r1] = d.r ?? [(d.was as Circle | undefined)?.r ?? m.r, m.r];
     const color = inked(d);
-    return { ...m, c: { x: xAt(d.at), y: yAt(d.at) }, r: r0 + (m.r - r0) * e, ...(color === m.color ? {} : { color }) };
+    return { ...m, c: { x: xAt(d.at), y: yAt(d.at) }, r: r0 + (r1 - r0) * e, ...(color === m.color ? {} : { color }) };
   };
   const shape = (d: Drawn): Poly => {
     const points = new Array<Vec2>(d.n);
