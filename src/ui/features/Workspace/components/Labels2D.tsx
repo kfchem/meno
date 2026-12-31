@@ -15,7 +15,7 @@ import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoving } from "../utils/dragSelection";
 import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound, yielding } from "./labelFade";
-import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
+import { cutsIn, cutsKnown, drawnLetters, lettersOf } from "./letterCuts";
 import { useInkAway, type InkAway } from "./inkAway";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { keepsSymbol, lettersAdded, lettersGoing, signTyped, type Going } from "../utils/labelRuns";
@@ -424,7 +424,7 @@ function EachText2D({
   // label in some other font that then jumps.
   const family = own ?? opts.fontFamily ?? "Arial";
   // (a letter no typeface of Meno's has drawn as a white square - as the layout measured it: lib/chem/labelFonts `STAND_IN`)
-  const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
+  const fallback = useMemo(() => needsFallback(items.map(lettersOf)), [items]);
   const font = useLabelFontUrl(family, fallback);
   // (and the files of the typefaces some of their letters are set in, those of their own)
   const families = useMemo(() => runFamilies(items), [items]);
@@ -571,7 +571,7 @@ function EachText2D({
 function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, sooner, arriving, fades, opacity, strength, scale, waiting, away, family: own, seenAs, behind }: TextsProps) {
   const { opts, growing, held: holding } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
-  const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
+  const fallback = useMemo(() => needsFallback(items.map(lettersOf)), [items]);
   // (another file being read - of a typeface chosen, or of the letters this one lacks as the first of them comes: drawn from the one
   // they are drawn from meanwhile, and those that need the new one as they were)
   const read = useLabelFontUrl(family, fallback);
@@ -582,7 +582,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const runFonts = useRunFontUrls(families);
   // (and those of the bold and italic of either that some are set in)
   const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
-  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts) && (read !== null || !needsFallback([t.text]));
+  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts) && (read !== null || !needsFallback([lettersOf(t)]));
   const pageSeen = usePageSeen();
   const seen = useRef<{ font: string | null; level: number }>({ font: null, level: 0 });
   // (faded in as the first file is read; as another is, each is drawn as it was till its letters of that one are set)

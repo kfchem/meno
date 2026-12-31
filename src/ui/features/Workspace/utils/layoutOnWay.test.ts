@@ -655,6 +655,20 @@ describe("a structure that atoms come to, or go from", () => {
       expect(near[near.length - 1] - within(end.layout)).toBeLessThanOrEqual(2);
     });
 
+  it("has a sign that comes to stand elsewhere by its label go and come whole, no piece of its circle on its way from the one to the other", () => {
+    const chain = (more: object): LaidDrawing => {
+      const { atoms, bonds } = laid([[1, 0, 0], [2, 1.3, 0.75, "N", 1], [3, 2.6, 0]], [[1, 2], [2, 3]]);
+      const as = atoms.map((x) => (x.id === 2 ? { ...x, ...more } : x));
+      return { atoms: as, bonds, layout: layoutByStructure(as, bonds, opts, 40, structureLayouts(), [], false, new Map()) };
+    };
+    const [a, b] = [chain({}), chain({ radical: "doublet" })];
+    const places = (l: Layout) => [...l.lines.flatMap((m) => [[m.x1, m.y1], [m.x2, m.y2]]), ...l.polys.flatMap((m) => m.points.map((p) => [p.x, p.y])), ...[...l.fills, ...l.circles].map((m) => [m.c.x, m.c.y])].map((p) => p.map((v) => v.toFixed(4)).join());
+    const known = new Set([...places(a.layout), ...places(b.layout)]);
+    // (the two stand apart by less than a piece of the one may lie from a piece of the other)
+    expect(new Set(places(a.layout))).not.toEqual(new Set(places(b.layout)));
+    for (const [from_, to] of [[a, b], [b, a]]) for (const e of [0.2, 0.5, 0.8]) expect(places(layoutOnWay(from(from_, to), e)).filter((p) => !known.has(p))).toEqual([]);
+  });
+
   it("asks no letters to go sooner where no bond is to run through them, and leaves what stays as the end has it", () => {
     const [nh2, nh] = [laid([[1, 0, 0], [2, 1.5, 0, "NH2"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "NH"]], [[1, 2]])];
     const way = from(nh2, nh);
