@@ -1172,7 +1172,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   where the row has them and as large as they are there, so that only what is
   asked about differs - which N has the H, which way a wedge points, a charge.
   A double bond's two sides differ by one end's groups turned over, and one
-  drawn straight on is bent. One that cannot be laid so - a structure with a
+  drawn straight on is bent; a stereoisomer is drawn so by the step's own
+  rule (*Each stands as the drawing stands*). One that cannot be laid so - a structure with a
   label written out in the answer, more than five places open, atoms that
   would lie on each other - is drawn as a SMILES is, no larger than the
   question. R and S are not shown. Its drawing pressed, the view goes to the structure
@@ -5034,10 +5035,24 @@ Meno's candidates read from the structure itself; how many
 stereoisomers it has, by Meno's count (lib/chem/isomers `isomersOf`, and
 `isomersOfGroups` where it has AND or OR groups;
 docs/WORKFLOWS-FOUNDATION.md); and each one's configuration, its SMILES and
-its drawing, laid out from that configuration (chem/isomersDrawn,
-chem/fromSmiles `madeDrawn`). No plugin is needed (2027-01). The count runs
+its drawing, on the drawing it was made from (*Each stands as the drawing
+stands*, below; chem/isomersDrawn, chem/fromSmiles `madeDrawn`). No plugin is needed (2027-01). The count runs
 in a worker (chem/decidingWorker), so the page is never held by it.
 
+- **Each stands as the drawing stands** (chem/isomersOnDrawing): every atom
+  where the chemist has it, and only the wedges changed, so that the set is
+  compared at a glance. A centre the drawing states keeps its marks on the
+  bonds they are on, turned where the isomer has it the other way; one left
+  open is marked as the layout marks one, by a wedge or an H drawn to carry it.
+  A double bond left open and drawn the other way has its smaller side turned
+  over about it. A bridge drawn across flat rings goes behind them where it was
+  in front, if the isomer has its bridgeheads so. Laid out anew only where that
+  cannot be: a double bond drawn straight on, or in a ring; a side that would
+  lie on something; a centre of a cage or chair seen in space, which its place
+  shows and no mark is put on; one that would not read back as that isomer, or
+  only by luck. Those laid out anew stand on one new drawing where they can,
+  alike among themselves; the others keep the chemist's. What a plugin gives,
+  and a structure in no drawing, is laid out as before.
 - **What cannot be is left out, and said.** A ring system leaves some ways
   of turning its centres no room: a bridgehead turned into its cage, a
   small ring joined trans where it cannot close. Each rule and its ground is

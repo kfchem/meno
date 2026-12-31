@@ -13,6 +13,7 @@ import { allylsLeft } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { blockOf } from "./blocks3d";
+import { isomersDrawnOn, statedOnDrawing, type WrittenFrom } from "./isomersOnDrawing";
 import { keepGiven } from "./givenKept";
 import { type AfterSpace, smilesOf, smilesLaidOut, type SmilesLaidOut, turn, ownSmilesPlaced, type NotShown } from "./smilesLaidOut";
 import { type SmilesDrawn, OPEN_NOT_TOLD, type Arrived, type Opens, withoutStereoOpen, STEREO_ASK_MS, type StereoOpen } from "./openSaid";
@@ -210,11 +211,33 @@ export async function drawingOf(molblock: string, style?: DrawingStyle, given?: 
 }
 
 /**
- * The structures a step's plugin made (a `DrawnAnswer`'s `made`), each drawn as Meno draws a SMILES's: laid out from the configuration it
- * was made with, the `k`th's its own, where the plugin sends them.
+ * The structures a step made (a `DrawnAnswer`'s `made`), each drawn as Meno draws a SMILES's: laid out from the configuration it
+ * was made with, the `k`th's its own, where that is sent. `from`: the drawing they are stereoisomers of, by Meno's own count - each then on
+ * that drawing, only its wedges changed, wherever it can be stated there (./isomersOnDrawing `isomersDrawnOn`), and laid out only where not.
  */
-export function madeDrawn(answer: { made: readonly string[]; configurations?: readonly (IsomerConfiguration | undefined)[] }, style?: DrawingStyle): Promise<(Model & { asCame?: string; notShown?: NotShown })[]> {
-  return Promise.all(answer.made.map((block, k) => drawingOf(block, style, givenOf(undefined, answer.configurations?.[k]))));
+export async function madeDrawn(
+  answer: { made: readonly string[]; configurations?: readonly (IsomerConfiguration | undefined)[] },
+  style?: DrawingStyle,
+  from?: WrittenFrom,
+): Promise<(Model & { asCame?: string; notShown?: NotShown })[]> {
+  const { made, configurations } = answer;
+  const laid = (k: number) => drawingOf(made[k], style, givenOf(undefined, configurations?.[k]));
+  if (!from || !configurations?.every(Boolean)) return Promise.all(made.map((_, k) => laid(k)));
+  const el = new Map(from.drawn.atoms.map((a) => [a.id, a.el]));
+  // (of one laid out: its atoms and bonds in the blocks' order, its H's drawn after them - none, where a block's own H may have been taken away)
+  const written = (m: Model): WrittenFrom | null =>
+    from.atoms.some((id) => el.get(id) === "H") || m.atoms.length < from.atoms.length ? null : { drawn: m, atoms: m.atoms.slice(0, from.atoms.length).map((a) => a.id), bonds: m.bonds.slice(0, from.bonds.length).map((b) => b.id) };
+  return isomersDrawnOn(
+    from.drawn,
+    made.length,
+    (k, base) => {
+      const by = base ? written(base) : from;
+      return by && statedOnDrawing(configurations[k]!, by);
+    },
+    laid,
+    (m) => !m.asCame && !m.notShown,
+    turn,
+  );
 }
 
 /**

@@ -23,7 +23,7 @@ import { styleOf } from "../../../../../lib/chem/style";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import { arrangementRows, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows } from "../../chem/make3d";
+import { arrangementRows, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows, writtenFrom } from "../../chem/make3d";
 import { bareAtomsOf, bareNames, blocksOf, leftWhy, notStatedWhy, blockOf } from "../../chem/blocks3d";
 import { FaceNotMade, facesMade } from "../../chem/facesMade";
 import { stereoAsked } from "../../chem/asked3d";
@@ -1511,8 +1511,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         }
         // (each made one drawn as Meno draws a SMILES's - one that cannot be, its structure set aside whole, saying so)
         try {
-          // (each laid out from the configuration it was made with, where the plugin sends it)
-          const models = await madeDrawn(a, style);
+          // (each laid out from the configuration it was made with, where the plugin sends it - and Meno's own stereoisomers of a
+          //  drawing on that drawing, wherever each can be stated there: chem/isomersOnDrawing)
+          const models = await madeDrawn(a, style, step.kind === "stereoisomers" && maker.id === MENO_COUNTS.id ? writtenFrom(entries[i].drawn) : undefined);
           // (one of Meno's that its engine could not lay out has the places of the structure it was made of: where those show another
           //  configuration than its own, that is no drawing of it)
           if (maker.id === MENO.id && models.some((m) => m.asCame && m.notShown)) throw new Error("not drawn as it is");

@@ -68,6 +68,21 @@ const answer = (p: Awaited<ReturnType<typeof page>>, row: number, choice: (choic
   return { key: q.key, choice: choice(q.choices) };
 };
 
+describe("Stereoisomers making every one", () => {
+  it("puts each down as the drawing it was made from stands, turned as the chemist has it", async () => {
+    const p = await page([PROPANEDIOL], "every");
+    const [c, s] = [Math.cos(0.65), Math.sin(0.65)];
+    p.doc.edit("turn", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: c * (a.x + 20_000) - s * a.y - 20_000, y: s * (a.x + 20_000) + c * a.y })) } }));
+    const lies = (atoms: readonly Atom[]) => atoms.map((a) => [a.el, (a.x - atoms[0].x).toFixed(3), (a.y - atoms[0].y).toFixed(3)]);
+    const was = lies(p.doc.getState().model.atoms);
+    await p.run();
+    const d = p.doc.getState();
+    const made = resultOf(d, p.step, "out")!;
+    const drawings = [...(made.drawnCollection ?? []).map((x) => x.atoms as readonly Atom[]), ...setMembers(d, made).structures.map((ids) => d.model.atoms.filter((a) => ids.includes(a.id)))];
+    expect(drawings.map(lies)).toEqual([was, was]);
+  }, measured(1_100));
+});
+
 describe("Stereoisomers set to ask", () => {
   it("asks about the three of seven that are open and lets the four go on; answered, they go on at the next run; undone, they wait again", async () => {
     const p = await page(SEVEN);

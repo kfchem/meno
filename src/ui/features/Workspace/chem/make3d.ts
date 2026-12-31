@@ -5,6 +5,7 @@
  * it - and comes to rest beside it, tied to it atom by atom
  * (docs/WORKSPACE.md, stage 2).
  */
+import type { WrittenFrom } from "./isomersOnDrawing";
 import { repeatsWhy, WRITTEN_MOST } from "./repeatUnits";
 import { placesOf } from "../utils/edit3d";
 import * as THREE from "three";
@@ -95,6 +96,12 @@ export function asDrawn(part: Model): boolean {
 /** The parts of a structure drawn, as a step on structures drawn is asked about them (`asDrawn`): a bare atom's too. */
 export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
   return blocksOf(model, atoms, asDrawn);
+}
+
+/** A structure drawn and which of its atoms and bonds each of its blocks' is, one block after another (`drawnBlocksOf`): none where a block has more than its drawing, a repeat unit written out. */
+export function writtenFrom(drawn: Model): WrittenFrom | undefined {
+  const blocks = drawnBlocksOf(drawn, drawn.atoms.map((a) => a.id));
+  return blocks.some((b) => b.copies?.length) ? undefined : { drawn, atoms: blocks.flatMap((b) => b.atoms), bonds: blocks.flatMap((b) => b.bonds) };
 }
 
 /**
