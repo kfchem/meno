@@ -3,7 +3,7 @@ import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { DURATION, TAU, follow, frameStep } from "../../../theme/motion";
+import { DURATION, frameStep } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { needsFallback, useCutUrls, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
@@ -391,7 +391,7 @@ function EachText2D({
   // (and those of the bold and italic of either that some are set in)
   const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
   const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts);
-  // Once the font is in, the labels fade in (TAU.quick) rather than appear - on a page that is seen (./pageSeen):
+  // Once the font is in, the labels fade in, evenly over DURATION.base, rather than appear - on a page that is seen (./pageSeen):
   // each label's own opacity brought up a frame at a time, not the labels
   // drawn again - a drawing can have thousands.
   const pageSeen = usePageSeen();
@@ -431,8 +431,8 @@ function EachText2D({
       return;
     }
     if (s.level === 1) return tellSeen(seenAs, 1);
-    const n = pageSeen() ? follow(s.level, 1, frameStep(dt), TAU.quick) : 1;
-    s.level = n > 0.99 ? 1 : n;
+    // (evenly, as each of them comes: `comingOpacity`)
+    s.level = pageSeen() ? Math.min(1, s.level + frameStep(dt) / DURATION.base) : 1;
     tellSeen(seenAs, s.level);
     if (moved) return;
     group.current?.traverse((o) => fadeLetters(o, s.level));
@@ -697,8 +697,8 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     // (words with a light behind them: they begin to come in the frame their letters are there, whatever these took to be set - and
     //  their typeface to be read, before which the batch holds nothing of them)
     if (seenAs && pageSeen() && items.length && b.unseen()) return;
-    const n = pageSeen() ? follow(s.level, 1, frameStep(dt), TAU.quick) : 1;
-    s.level = n > 0.99 ? 1 : n;
+    // (evenly, as each of them comes: `comingOpacity`)
+    s.level = pageSeen() ? Math.min(1, s.level + frameStep(dt) / DURATION.base) : 1;
     for (const t of b.members()) fadeLetters(t, s.level);
     tellSeen(seenAs, s.level);
     invalidate();

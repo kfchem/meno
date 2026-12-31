@@ -257,13 +257,13 @@ describe("a tab's icon and words as what it says changes - a session waited for,
     expect(tabSaidOf(said, "conversation:1", 0)).toEqual({ tabIn: 1, was: [] });
     said = tabSaidAt(said, [t("Joined to Scripted client")], 1000);
     expect(tabSaidOf(said, "conversation:1", 1000)).toEqual({ tabIn: 0, was: [{ icon: "this-computer", status: "Waiting for a session", opacity: 1 }] });
-    // (halfway, 80 ms of 160: in by EASE, out by EASE_LEAVE)
+    // (halfway, 80 ms of 160: in by the same share in each frame, out by EASE_LEAVE)
     const half = tabSaidOf(tabSaidAt(said, [t("Joined to Scripted client")], 1000 + FADE_MS / 2), "conversation:1", 1000 + FADE_MS / 2);
     expect(FADE_MS).toBe(160);
-    expect(half.tabIn).toBeCloseTo(eased(EASE, 0.5));
+    expect(half.tabIn).toBeCloseTo(0.5);
     expect(half.was[0].opacity).toBeCloseTo(1 - eased(EASE_LEAVE, 0.5));
-    // (measured: the new words 0.946 there, the old 0.500)
-    expect([half.tabIn, half.was[0].opacity].map((v) => Number(v.toFixed(3)))).toEqual([0.946, 0.5]);
+    // (the new words half there, the old half gone)
+    expect([half.tabIn, half.was[0].opacity].map((v) => Number(v.toFixed(3)))).toEqual([0.5, 0.5]);
     // (done: the old dropped)
     said = tabSaidAt(said, [t("Joined to Scripted client")], 1000 + FADE_MS);
     expect(tabSaidOf(said, "conversation:1", 1000 + FADE_MS)).toEqual({ tabIn: 1, was: [] });
