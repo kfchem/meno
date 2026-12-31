@@ -2461,9 +2461,11 @@ browser alike (`minimised.ts`; the field and the way down, ARCHITECTURE.md,
   the set has a column of energies for each. Energies of two fields are two
   methods': *Rank*, *Relative*, *Populations* and *Remove duplicates* never
   put them in one order (lib/nodes `workedOutAs`).
-- **What UFF is good for** is shapes, not energies: it was fitted to
-  structures. A metal's bonds are as long as the two covalent radii make
-  them, so a carbonyl's come out some 0.1 Å too long.
+- **What UFF is good for** is shapes, not energies: its numbers are made by
+  rule from a few of each element's own, for structures. A metal's bond is
+  about as long as the two atoms' radii make it, shorter by its order as
+  drawn: a metal's to a carbonyl comes out up to 0.1 Å too long where the
+  carbonyl is drawn C≡O, and up to 0.2 Å too short where it is drawn M=C=O.
 - **A ring, a chain or a double bond a metal holds at its middle** (`centres`)
   is given to the field so: each of its atoms at one distance from the metal.
 - **What is held** is what the *Restraints* wired in say: distances and
