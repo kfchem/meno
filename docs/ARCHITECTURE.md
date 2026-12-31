@@ -1071,6 +1071,13 @@ src/
   lib/scene/              gltf.ts: a scene written as glTF 2.0, for a renderer; shapes.ts: the ball and stick it is made of (docs/RENDER.md)
   utils/structureParsers  parseSDF (V2000/V3000), parseXYZ (multi-frame, distance-based bonds)
   utils/importers         readMoleculesFromText, RXN grouping/layout, EditorModel conversion
+  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places; no field is here, and nothing in the app calls it. lbfgs.ts is the
+                          minimiser (limited-memory BFGS, numbers in and out) and lineSearch.ts its step (the Wolfe conditions; by the slope alone where the value's change is lost in rounding). It ends where no part of the
+                          gradient is over 1e-4 kcal/mol/A - measured with a molecular force field, places are then within 0.001 A of where a limit a thousand times smaller leaves them, a tenth of what Meno calls the
+                          same conformer - or says why not: out of steps, stopped, no lower place found, no energy at the start. restraints.ts adds a distance, an angle or a dihedral held by a strength, as an entry's
+                          restraints state it (lib/entry.ts); settle.ts puts these together, leaves the places of fixed atoms out of what is varied, moves every other coordinate by up to 0.001 A first, so that a start of
+                          perfect symmetry does not come to rest at the top of a pass, and gives nothing of a higher energy than it was given. That the end is a minimum is not checked. stereoKept.ts names each
+                          centre, double bond, allene and cumulene that is no longer as asked, by Meno's own reading in 3D: a field does not hold them.
   lib/chem/perception/projection/  the solids the projection tools draw and read (pure geometry, bond length 1): solids.ts - the ideal chair and its flip, boat,
                           half-chair, envelope, Haworth ring, Newman pair, rings fused on a chair - and views.ts - the standard views, the textbook's
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
