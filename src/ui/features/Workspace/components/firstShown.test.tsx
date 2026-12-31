@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { Text } from "troika-three-text";
 import { act, useMemo, type ReactNode } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
-import { EditorProvider, storeOf } from "../store";
+import { EditorProvider, storeOf, useEditor } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -214,6 +214,88 @@ describe("the label of an atom that stood bare", () => {
     await lettersSet();
     await p.frame();
     expect(strong("S")).toBe(1);
+  }, 60_000);
+
+  /** The drawing with its last atom, a carbon bare till then, another: a nitrogen says NH2. */
+  const ended = (el: string, more: object = {}): DrawnLayout => {
+    const d = drawing({});
+    const atoms = d.atoms.map((a, i) => (i === 2 ? { ...a, el, ...more } : a)) as unknown as Atom[];
+    return { ...d, atoms, layout: layoutMolecule(atoms, bonds, opts, 40) } as unknown as DrawnLayout;
+  };
+  const written = (text: string, more: object = {}) => ({ labelLeft: { atomId: 12, n: 1, text, ...more } });
+  /** The drawing the store is told of: with what else it is told, in one commit, as a label kept is. */
+  const Told = () => labels(useEditor((s) => (s as unknown as { told: DrawnLayout }).told));
+  /** The page with the last atom bare, its letters at hand. */
+  const bare = async () => {
+    const p = await atRest();
+    const tell = (told: DrawnLayout, more: object = {}) => act(async () => p.st().setState({ told, ...more } as object));
+    await tell(ended("C"));
+    await p.show(<Told />);
+    for (let i = 0; i < 20; i++) await p.frame();
+    return { ...p, tell };
+  };
+  /** What is drawn of `of` in each of `n` frames, its letters set. */
+  const each = async (p: Awaited<ReturnType<typeof bare>>, of: string[], n: number) => {
+    await lettersSet();
+    const out: Record<string, (number | null)[]> = Object.fromEntries(of.map((t) => [t, []]));
+    for (let i = 0; i < n; i++) {
+      await p.frame();
+      for (const t of of) out[t].push(strong(t));
+    }
+    return out;
+  };
+
+  it("written and kept, has the letters typed there at once, and what nobody typed comes evenly", async () => {
+    const p = await bare();
+    await p.tell(ended("N"), written("N"));
+    const seen = await each(p, ["N", "H", "2"], 12);
+    expect(seen.N.every((s) => s === 1)).toBe(true);
+    for (const t of ["H", "2"]) {
+      fades(seen[t]);
+      // (a tenth a frame and a little: over DURATION.base)
+      expect(Math.max(...seen[t].map((s, i) => s! - (i ? seen[t][i - 1]! : 0)))).toBeLessThan(0.11);
+    }
+    // (laid out again once they are there, whole again in the frame)
+    await p.tell(ended("N"), { labelLeft: null });
+    expect(strong("NH2")).toBe(1);
+  }, 60_000);
+
+  it("all of it typed, is there at once, in whatever order it is drawn", async () => {
+    for (const text of ["NH2", "H2N"]) {
+      const p = await bare();
+      await p.tell(ended("N"), written(text));
+      await lettersSet();
+      await p.frame();
+      expect(strong("NH2"), text).toBe(1);
+    }
+  }, 60_000);
+
+  it("written on several atoms at once, comes so on each", async () => {
+    const p = await bare();
+    const d = ended("N");
+    const atoms = d.atoms.map((a, i) => (i ? a : { ...a, el: "S" })) as unknown as Atom[];
+    await p.tell({ ...d, atoms, layout: layoutMolecule(atoms, bonds, opts, 40) } as unknown as DrawnLayout, written("N", { atomId: 10, atoms: [10, 12] }));
+    const seen = await each(p, ["S", "N", "H"], 12);
+    expect([...seen.S, ...seen.N].every((s) => s === 1)).toBe(true);
+    fades(seen.H);
+  }, 60_000);
+
+  it("undone in the middle, its hydrogens go from as far as they had come, and done again come on from there", async () => {
+    const p = await bare();
+    await p.tell(ended("N"), written("N"));
+    const come = await each(p, ["H"], 5);
+    const had = come.H[4]!;
+    expect(had).toBeGreaterThan(0.3);
+    expect(had).toBeLessThan(0.7);
+    await p.tell(ended("C"), { labelLeft: null });
+    const [gone] = await p.frames(1, "H");
+    expect(gone!).toBeLessThan(had);
+    expect(had - gone!).toBeLessThan(0.25);
+    const now = strong("H")!;
+    await p.tell(ended("N"));
+    const [back] = await p.frames(1, "H");
+    expect(Math.abs(back! - now)).toBeLessThan(0.15);
+    expect((await p.frames(14, "H"))[13]).toBe(1);
   }, 60_000);
 
   it("is simply there on another page", async () => {

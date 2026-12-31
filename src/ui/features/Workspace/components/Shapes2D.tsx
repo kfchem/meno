@@ -28,6 +28,7 @@ import { useEditor, useEditorStore } from "../store";
 import type { Shape } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { TAU, easeOut, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import { setCursor, type CursorName } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
@@ -284,7 +285,7 @@ export default function Shapes2D() {
   const chosen = useMemo(() => shapes.flatMap((s, i) => (selShapes.has(s.id) ? [{ s: asDrawn(s), z: SHAPES_Z + i * SHAPES_STEP, on: boxOf(s) }] : [])), [shapes, selShapes, asDrawn, marks.on && marks]);
   // (their handles, in sets that come and go as one, each as strong as its shape's light: utils/gripSets. One gone keeps them where it was drawn last)
   const lastChosen = useRef(new Map<string, Chosen>()).current;
-  const gripLevels = useRef(new Map<number, number>()).current;
+  const gripLevels = useRef(new Map<number, Level>()).current;
   const gripKey = useRef(0);
   for (const c of chosen) lastChosen.set(`${c.s.id}`, c);
   const [gripsWere, setGrips] = useState<readonly GripSet[]>([]);
@@ -637,13 +638,12 @@ export function LightAlong({ along, made, width, chosen, to, strength = 1, gone 
     [made, width],
   );
   useEffect(() => () => band.dispose(), [band]);
-  const lit = useRef(0);
-  useLayoutEffect(() => void (material.opacity = lit.current * strength), [material, strength]);
+  const lit = useRef(restingAt(0));
+  useLayoutEffect(() => void (material.opacity = lit.current.at * strength), [material, strength]);
   usePartFrame((_, dt) => {
-    const there = Math.abs(lit.current - to) < 1e-3;
-    lit.current = there ? to : follow(lit.current, to, frameStep(dt), TAU.quick);
-    material.opacity = lit.current * strength;
-    if (!there) invalidate();
+    const moving = levelStep(lit.current, to, dt);
+    material.opacity = lit.current.at * strength;
+    if (moving) invalidate();
     else if (to === 0) gone();
   });
   return <mesh geometry={band} material={material} position={[0, 0, -SHAPES_STEP / 4]} frustumCulled={false} userData={chosen ? OVER_ALL : AS_ITS_OWN} raycast={NO_RAYCAST} />;
@@ -674,7 +674,7 @@ const ROUNDS = "r";
  * one step. The set comes and goes as the light of its shapes does
  * (`LightAlong`); going, it takes no press, and once gone says so (`gone`).
  */
-function Handles({ set, chosen, last, levels, gone, toWorld, pointPx }: { set: GripSet; chosen: Chosen[]; last: ReadonlyMap<string, Chosen>; levels: Map<number, number>; gone: (key: number) => void; toWorld: (cx: number, cy: number) => Pt; pointPx: number }) {
+function Handles({ set, chosen, last, levels, gone, toWorld, pointPx }: { set: GripSet; chosen: Chosen[]; last: ReadonlyMap<string, Chosen>; levels: Map<number, Level>; gone: (key: number) => void; toWorld: (cx: number, cy: number) => Pt; pointPx: number }) {
   const host = useHost();
   const store = useEditorStore();
   // (this document's corners, as its canvas draws them: shapeRounds)
@@ -701,12 +701,11 @@ function Handles({ set, chosen, last, levels, gone, toWorld, pointPx }: { set: G
   useEffect(() => () => (inks.fill.dispose(), inks.line.dispose()), [inks]);
   useEffect(() => invalidate(), [set, invalidate]);
   usePartFrame((_, dt) => {
-    const to = set.on ? 1 : 0;
-    const was = levels.get(set.key) ?? (set.from != null ? (levels.get(set.from) ?? 1) : 0);
-    const level = Math.abs(was - to) < 1e-3 ? to : follow(was, to, frameStep(dt), TAU.quick);
+    const level = levels.get(set.key) ?? (set.from != null ? { ...(levels.get(set.from) ?? restingAt(1)) } : restingAt(0));
     levels.set(set.key, level);
-    inks.fill.opacity = inks.line.opacity = level;
-    if (level !== to) invalidate();
+    const moving = levelStep(level, set.on ? 1 : 0, dt);
+    inks.fill.opacity = inks.line.opacity = level.at;
+    if (moving) invalidate();
     else if (!set.on) gone(set.key);
   });
   // each handle an instance - what a press takes, never drawn; its white; its ring - room kept for more as more are selected

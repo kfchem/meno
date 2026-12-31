@@ -2882,9 +2882,10 @@ export type EditorState = {
   /**
    * A label just written, drawn as it was written until the drawing's own is
    * drawn in its place (LabelTyping2D), so that it never goes from the page
-   * for a frame: its atom, its edit's number, what it says.
+   * for a frame: its atom, its edit's number, what it says; and, written on
+   * several atoms, all of them.
    */
-  labelLeft: { atomId: number; n: number; text: string } | null;
+  labelLeft: { atomId: number; n: number; text: string; atoms?: readonly number[] } | null;
   /**
    * A label just kept by Enter (`commitLabelEdit`): an Enter straight after
    * draws it out, as *Expand abbreviation* does - nothing in between, the

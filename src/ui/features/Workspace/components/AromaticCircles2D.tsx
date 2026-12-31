@@ -14,6 +14,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import JoinedGroup from "../presenting/AwayGroup";
 import { strengthOf } from "../utils/appear";
 import { circleAtoms } from "./structureStrength";
@@ -37,8 +38,8 @@ export default function AromaticCircles2D() {
   // last place, with how far it is in view
   const circleSeen = useRef(new Map<string, { level: number; c: any; atom: number; gone: boolean; byWay?: boolean }>());
   const circleOn = useRef(new Set<string>());
-  const previewSeen = useRef<{ level: number; on: boolean; last: { x: number; y: number; inner: number; outer: number } | null }>({
-    level: 0,
+  const previewSeen = useRef<{ level: Level; on: boolean; last: { x: number; y: number; inner: number; outer: number } | null }>({
+    level: restingAt(0),
     on: false,
     last: null,
   });
@@ -63,12 +64,7 @@ export default function AromaticCircles2D() {
       if (e.level === 0 && to === 0) circleSeen.current.delete(k);
     }
     const p = previewSeen.current;
-    const pTo = p.on ? 1 : 0;
-    if (p.level !== pTo) {
-      const n = follow(p.level, pTo, d, TAU.quick);
-      p.level = Math.abs(n - pTo) < 0.01 ? pTo : n;
-      moving = true;
-    }
+    if (levelStep(p.level, p.on ? 1 : 0, dt)) moving = true;
     if (moving) {
       setFrame((f) => f + 1);
       invalidate();
@@ -334,13 +330,13 @@ export default function AromaticCircles2D() {
         );
       })}
       {/* hover preview ring (gray), opening out as it fades in */}
-      {lastPreview && previewSeen.current.level > 0 && (
+      {lastPreview && previewSeen.current.level.at > 0 && (
         <mesh position={[lastPreview.x, lastPreview.y, 0]} renderOrder={24}>
           <ringGeometry args={[lastPreview.inner, lastPreview.outer, 64]} />
           <meshBasicMaterial
             color="#999"
             transparent
-            opacity={0.85 * previewSeen.current.level}
+            opacity={0.85 * previewSeen.current.level.at}
             depthTest={false}
             depthWrite={false}
           />

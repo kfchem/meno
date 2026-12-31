@@ -269,6 +269,20 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - **The first frame of a way is one step** (1/60 s), whatever time went by
   with nothing drawn before it: the frame's own time, of a page that stood
   still, took words and a table's lines over half their way in one frame.
+  So is that of a page drawing on whose next frame came late for the change
+  itself (`frameStep`'s `begins`): every light and shade of a selection,
+  each by its own way, in or out.
+- **The lights and shades of a selection have one way**
+  (`components/ringTiming` `levelStep`): what lies behind a structure's
+  atoms and bonds, words, an arrow, a shape, a picture, strokes, a cycle, an
+  orbital, the light round a molecule in 3D, and the handles of each. A level
+  at rest that has another place to go to begins its way in the frame that is
+  drawn next, one step on; one going already keeps its pace, on a slow
+  machine too, and is never held back while what it goes to moves on. It
+  comes quick (`TAU.quick`) and goes evenly over `quick`, as the pointer's
+  own blue does, so that no part of a selection is further than another. No
+  part of the page follows such a strength by itself
+  (`components/lightsSetOut.test.tsx`).
 - **What does not change is not drawn again.** Where a page may hold
   hundreds of a kind (pictures, PDFs, cycles), each hears of its own way by
   itself (`components/markPresence` `useMarksApart`, `useMarkWay`): one that
@@ -370,7 +384,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   `RISE` by its strength - comes evenly over `base`, as marks on the page
   do (`evenly`); its rise, and any height, keeps Meno's curve. The label of
   an atom that stood bare, its element or mass number set, undone or done
-  again, comes so too, but where it was just written, and an
+  again, comes so too. Of one just written, what was typed stands as it was
+  written, neither moving nor paler for a frame, and what nobody typed of
+  it - the hydrogens Meno adds, a charge the atom had - comes evenly over
+  `base` (`utils/labelRuns` `lettersAdded`): N typed and kept is N in every
+  frame, its H2 coming beside it; NH2 typed is there whole. An
   electron-pushing arrow taken off has its light and handles go with it.
 - **A molecule in 3D holds still as it is changed** (`utils/heldStill`): it
   is drawn and turned about the middle of its atoms, and an atom more or
@@ -461,7 +479,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   new fade, and with a structure coming into view they are as strong as it.
   **The light and the shade behind words are as strong as the words**, coming
   and going (`Captions2D` `LitAndShaded`), while their typeface is still
-  being read too.
+  being read too. **The light round words being written** goes out evenly
+  over `quick` as they are kept or let go, as the pointer's lights do
+  (`CaptionTyping2D` `WordsLight`): it stays till it is out where the words
+  written are gone, their caption's own drawn in their place in one frame.
+  Written on or opened again meanwhile, they have it from where it is.
 - **What moves for as long as it lasts** (a running step's turning icon,
   its wire's moving dashes) moves only while the page is seen, and goes
   on where it stood when seen again; where the system asks for less

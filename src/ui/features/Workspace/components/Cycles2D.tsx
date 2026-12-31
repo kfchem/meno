@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { holdsWith, longPressMs } from "../longPress";
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { styleOf } from "../../../../lib/chem/style";
@@ -15,6 +15,7 @@ import { carriedByCycle, CycleChange, CycleEase, cyclePointed, cycleThings, memb
 import { DOUBLE_CLICK_MS } from "../constants";
 import { COLORS } from "../../../theme/colors";
 import { frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import ReactionArrow2D from "./ReactionArrow2D";
 import { useDrawnZoom } from "./drawnLayoutContext";
 import { holdLight, holdOrMove } from "../utils/holdPress";
@@ -116,11 +117,15 @@ const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, h
   // (and the cycle's own changes: turned round, an arrow coming in or going out put there or taken away)
   const change = useRef(new CycleChange());
   change.current.take(c);
+  // (its light, more of it selected than under the pointer, and its handles: they come and go as every light of a selection does)
+  const light = useRef(restingAt(0));
+  const grips = useRef(restingAt(0));
+  useEffect(() => invalidate(), [selected, hovered, invalidate]);
   const [, setStep] = useState(0);
   useFrame((_, dt) => {
     const d = frameStep(dt);
-    const moving = ease.current.step(d);
-    if (!change.current.step(d) && !moving) return;
+    const moving = [ease.current.step(d), change.current.step(d), levelStep(light.current, selected ? 0.35 : hovered ? 0.18 : 0, dt), levelStep(grips.current, selected ? 1 : 0, dt)];
+    if (!moving.some(Boolean)) return;
     setStep((n) => n + 1);
     invalidate();
   });
@@ -289,7 +294,7 @@ const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, h
     window.addEventListener("pointerup", onUp, true);
   };
   // (each end of its arrows, while it is selected: where it is, and what it stops short of)
-  const ends = selected
+  const endsNow = selected
     ? ease.current.members().flatMap((m) => {
         const t = things[m.index];
         if (m.passing || !t?.ink) return [];
@@ -327,7 +332,12 @@ const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, h
     window.addEventListener("pointermove", onMoveDrag);
     window.addEventListener("pointerup", onUp, true);
   };
-  const lit = selected ? 0.35 : hovered ? 0.18 : 0;
+  // (let go of: the handles as they were, going, no press taken by them)
+  const lastEnds = useRef(endsNow);
+  if (selected) lastEnds.current = endsNow;
+  const lit = light.current.at;
+  const grip = grips.current.at;
+  const ends = grip > 0 ? lastEnds.current : endsNow;
   if (!way) return null;
   return (
     <group position={[0, 0, Z]} userData={atLevel(c.level)}>
@@ -349,7 +359,7 @@ const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, h
         <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
       </mesh>}
       {ends.map((end) => (
-        <group key={end.key} position={[c.x + c.r * Math.cos(end.at), c.y + c.r * Math.sin(end.at), 0.002]} userData={OVER_ALL} onPointerDown={(e) => onEnd(e, end)}>
+        <group key={end.key} position={[c.x + c.r * Math.cos(end.at), c.y + c.r * Math.sin(end.at), 0.002]} userData={OVER_ALL} onPointerDown={selected ? (e) => onEnd(e, end) : undefined}>
           {/* (what a press takes: the hand's reach on the screen, unseen) */}
           <mesh>
             <circleGeometry args={[reach * 0.8, 20]} />
@@ -357,12 +367,12 @@ const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, h
           </mesh>
           <mesh>
             <circleGeometry args={[handle * 0.8, 20]} />
-            <meshBasicMaterial color={COLORS.highlight} depthTest={false} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial transparent opacity={grip} color={COLORS.highlight} depthTest={false} depthWrite={false} toneMapped={false} />
           </mesh>
         </group>
       ))}
-      {selected && (
-        <group position={[hp.x, hp.y, 0.002]} userData={OVER_ALL} onPointerDown={onHandle}>
+      {(selected || grip > 0) && (
+        <group position={[hp.x, hp.y, 0.002]} userData={OVER_ALL} onPointerDown={selected ? onHandle : undefined}>
           {/* (what a press takes: the hand's reach on the screen, unseen) */}
           <mesh>
             <circleGeometry args={[reach, 24]} />
@@ -370,11 +380,11 @@ const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, h
           </mesh>
           <mesh>
             <circleGeometry args={[handle, 24]} />
-            <meshBasicMaterial color="#ffffff" depthTest={false} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial transparent opacity={grip} color="#ffffff" depthTest={false} depthWrite={false} toneMapped={false} />
           </mesh>
           <mesh position={[0, 0, 0.0005]}>
             <ringGeometry args={[handle * 0.75, handle, 24]} />
-            <meshBasicMaterial color={COLORS.highlight} depthTest={false} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial transparent opacity={grip} color={COLORS.highlight} depthTest={false} depthWrite={false} toneMapped={false} />
           </mesh>
         </group>
       )}

@@ -5,7 +5,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bendThrough, endBase, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { DURATION, EASE, TAU, eased, follow, frameStep } from "../../../theme/motion";
+import { DURATION, EASE, eased } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO, DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore, type Relation } from "../store";
 import { selectedAmong } from "../store/slices/selectionSlice";
@@ -430,10 +431,10 @@ export default function PushArrows2D() {
 
   // how far each arrow's light and handles are in view, going over to it - and, apart, its light alone for a conversation's
   // change waiting to be kept or discarded (no handles: nothing is under the pointer)
-  const level = useRef(new Map<number, number>());
-  const litBy = useRef(new Map<number, number>());
+  const level = useRef(new Map<number, Level>());
+  const litBy = useRef(new Map<number, Level>());
   // (and how far each is shaded as selected)
-  const chosenBy = useRef(new Map<number, number>());
+  const chosenBy = useRef(new Map<number, Level>());
   const chosen = useEditor((s) => s.selPushes);
   const lit = useConversationLit().relations;
   // (whose handles were drawn as they were lit: those of one gone go as they were)
@@ -445,29 +446,18 @@ export default function PushArrows2D() {
   const [, setTick] = useState(0);
   useFrame((_, dt) => {
     let changed = false;
-    const d = frameStep(dt);
     // (let go of once it is gone: one done again is not lit as it was)
     for (const { current: seen } of [level, litBy, chosenBy, gripped]) for (const id of seen.keys()) if (!there.has(id) && !gone.some((x) => x.push.id === id)) seen.delete(id);
     for (const { push } of [...shapes, ...gone]) {
-      const to = there.has(push.id) && (hoveredPush === push.id || moving?.of === push.id || chosen.has(push.id)) ? 1 : 0;
-      const was = level.current.get(push.id) ?? 0;
-      if (was !== to) {
-        const n = follow(was, to, d, TAU.quick);
-        level.current.set(push.id, Math.abs(n - to) < 0.01 ? to : n);
-        changed = true;
-      }
-      const toChosen = chosen.has(push.id) ? 1 : 0;
-      const wasChosen = chosenBy.current.get(push.id) ?? 0;
-      if (wasChosen !== toChosen) {
-        const n = follow(wasChosen, toChosen, d, TAU.quick);
-        chosenBy.current.set(push.id, Math.abs(n - toChosen) < 0.01 ? toChosen : n);
-        changed = true;
-      }
-      const toLit = lit.has(push.id) ? 1 : 0;
-      const wasLit = litBy.current.get(push.id) ?? 0;
-      if (wasLit !== toLit) {
-        const n = follow(wasLit, toLit, d, TAU.quick);
-        litBy.current.set(push.id, Math.abs(n - toLit) < 0.01 ? toLit : n);
+      const goes = [
+        [level.current, there.has(push.id) && (hoveredPush === push.id || moving?.of === push.id || chosen.has(push.id))],
+        [chosenBy.current, chosen.has(push.id)],
+        [litBy.current, lit.has(push.id)],
+      ] as const;
+      for (const [seen, on] of goes) {
+        const l = seen.get(push.id) ?? restingAt(0);
+        if (!levelStep(l, on ? 1 : 0, dt)) continue;
+        seen.set(push.id, l);
         changed = true;
       }
     }
@@ -481,7 +471,7 @@ export default function PushArrows2D() {
   // (the view's zoom as the drawing takes it up, for the handles' size on the screen: drawn again as it changes -
   // drawnLayoutContext `useDrawnZoom` - only while an arrow shows its handles; with none lit, a zoom draws nothing
   // here again: every frame of a zoom, all of it was drawn again for handles not shown, found on Windows, 2026-10-16)
-  const handled = hoveredPush != null || moving != null || [...level.current.values()].some((v) => v > 0);
+  const handled = hoveredPush != null || moving != null || [...level.current.values()].some((v) => v.at > 0);
   const k = HANDLE_PX / Math.max(useDrawnZoom((z) => (handled ? z : 1)), 1e-6);
   // (where an arrow's middle or an end lies near an atom, the two share the place: the nearer centre takes the pointer -
   // utils/pushHandle - and an end leaves the atom it is on the whole of its disc while the arrow is not lit)
@@ -516,7 +506,7 @@ export default function PushArrows2D() {
       ))}
       {/* (an arrow between atoms lit: its two ends ringed, as an atom under the pointer is) */}
       {shapes.flatMap(({ push, from, to }) => {
-        const lv = push.kind === "link" ? (level.current.get(push.id) ?? 0) : 0;
+        const lv = push.kind === "link" ? (level.current.get(push.id)?.at ?? 0) : 0;
         if (lv <= 0) return [];
         return [endBase(from), endBase(to)].map((at, k) => (
           <mesh key={`end-${push.id}-${k}`} position={[at.x, at.y, 0]} renderOrder={5} raycast={() => {}}>
@@ -526,7 +516,7 @@ export default function PushArrows2D() {
         ));
       })}
       {gone.map(({ push, shape }) => {
-        const [lv, ch, lt] = [level, chosenBy, litBy].map(({ current: seen }) => (seen.get(push.id) ?? 0) * strengthGone(push));
+        const [lv, ch, lt] = [level, chosenBy, litBy].map(({ current: seen }) => (seen.get(push.id)?.at ?? 0) * strengthGone(push));
         return (
           <group key={`gone-${push.id}`} name={`push-gone-${push.id}`}>
             <PushLight shape={shape} on={levelNow(push)} level={lv} shade={lt} chosen={ch} />
@@ -545,9 +535,9 @@ export default function PushArrows2D() {
             id={push.id}
             on={levelNow(push)}
             shape={shape}
-            level={(level.current.get(push.id) ?? 0) * strength}
-            shade={(litBy.current.get(push.id) ?? 0) * strength}
-            chosen={(chosenBy.current.get(push.id) ?? 0) * strength}
+            level={(level.current.get(push.id)?.at ?? 0) * strength}
+            shade={(litBy.current.get(push.id)?.at ?? 0) * strength}
+            chosen={(chosenBy.current.get(push.id)?.at ?? 0) * strength}
             handle={k}
             grips={grips}
             moving={moving?.of === push.id ? moving.end : undefined}
