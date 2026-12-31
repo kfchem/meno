@@ -125,7 +125,11 @@ async function page(n: number, beside: ReactNode = null, seen: () => boolean = (
         model: { ...d.model, ...(crossed ? { bonds: d.model.bonds.map((b, i, all) => (i ? b : { ...b, behind: [all[all.length - 1].id] })) } : {}), atoms: d.model.atoms.map((a, i, all) => ({ ...a, x: all[i - (i % 7)].x - (a.y - all[i - (i % 7)].y) + dx, y: all[i - (i % 7)].y + (a.x - all[i - (i % 7)].x) })) },
       })),
     );
-  return { doc, frame, turned, now: () => drawn };
+  const zoomed = async (zoom: number) => {
+    (three.camera as unknown as { zoom: number }).zoom = zoom;
+    for (let i = 0; i < 3; i++) await frame();
+  };
+  return { zoomed, doc, frame, turned, now: () => drawn };
 }
 
 const places = (d: DrawnLayout) => d.layout.lines.map((l) => [l.x1, l.y1, l.x2, l.y2]);
@@ -298,7 +302,7 @@ describe("a structure drawn otherwise where it stands", () => {
   /** The largest step of any line from one drawing to the next, each from the nearest there was. */
   const step = (a: number[][], b: number[][]) => Math.max(...b.map((l) => Math.min(...a.map((m) => Math.max(...l.map((v, k) => Math.abs(v - m[k])))))));
 
-  it("sets off in the frame of the change from what was drawn, the document changed already, and is there in thirteen", async () => {
+  it("sets off in the frame of the change, a step on from what was drawn, the document changed already, and is there in thirteen", async () => {
     const { doc, frame, now } = await page(3);
     const id = doubleOf(now());
     const before = now();
@@ -306,16 +310,22 @@ describe("a structure drawn otherwise where it stands", () => {
     await order(doc, id, 1);
     expect(doc.getState().model.bonds.find((b) => b.id === id)!.order).toBe(1);
     expect(now().end!.layout.lines.length).toBe(before.layout.lines.length - 1);
-    expect(step(drawn(before), drawn(now()))).toBeLessThan(1e-9);
-    const seen = [drawn(now())];
+    // (its first step, as any move's first frame shows it: that frame lays nothing out again)
+    const first = step(drawn(before), drawn(now()));
+    expect(first).toBeGreaterThan(0.01);
+    expect(first).toBeLessThan(0.1);
+    const shown = now().layout;
+    await frame();
+    expect(now().layout).toBe(shown);
+    const seen = [drawn(before), drawn(now())];
     let frames = 0;
     while (now().end && frames < 40) {
       await frame();
       frames++;
       seen.push(drawn(now()));
     }
-    expect(frames).toBeGreaterThanOrEqual(13);
-    expect(frames).toBeLessThanOrEqual(15);
+    expect(frames).toBeGreaterThanOrEqual(12);
+    expect(frames).toBeLessThanOrEqual(14);
     // (laid out once, and the structures not changed no more than handed on)
     expect(laid.out).toBe(1);
     const second = seen.map((s) => s.length);
@@ -352,6 +362,36 @@ describe("a structure drawn otherwise where it stands", () => {
     expect(now().end).toBeUndefined();
   });
 
+  it("changed twice before a frame, sets off from what the last frame showed; changed back before it, is on no way", async () => {
+    const { doc, frame, now } = await page(1);
+    const id = doubleOf(now());
+    const was = drawn(now());
+    await order(doc, id, 1);
+    const once = drawn(now());
+    await order(doc, id, 2);
+    expect(step(was, drawn(now()))).toBeLessThan(1e-9);
+    await order(doc, id, 1);
+    expect(drawn(now())).toEqual(once);
+    await order(doc, id, 2);
+    for (let i = 0; i < 16; i++) {
+      await frame();
+      expect(step(was, drawn(now()))).toBeLessThan(1e-9);
+    }
+    expect(now().goingOver).toBe(false);
+  });
+
+  it("goes over to a wave though the view was zoomed since it was laid out: the wave is laid out for the zoom there is", async () => {
+    const { doc, frame, now, zoomed } = await page(1);
+    await zoomed(90);
+    const was = now();
+    expect(was.laidAt).toBe(40);
+    const id = doc.getState().model.bonds.find((b) => b.order === 1)!.id;
+    await act(async () => doc.edit("bond", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.map((b) => (b.id === id ? { ...b, stereo: "wavy" as const } : b)) } })));
+    expect([now().laidAt, now().goingOver]).toEqual([90, true]);
+    for (let i = 0; i < 16; i++) await frame();
+    expect(now().goingOver).toBe(false);
+  });
+
   it("goes over as it is undone and done again", async () => {
     const { doc, frame, now } = await page(1);
     const id = doubleOf(now());
@@ -361,7 +401,7 @@ describe("a structure drawn otherwise where it stands", () => {
       const was = drawn(now());
       await act(async () => back());
       expect(now().goingOver).toBe(true);
-      expect(step(was, drawn(now()))).toBeLessThan(1e-9);
+      expect(step(was, drawn(now()))).toBeLessThan(0.1);
       for (let i = 0; i < 16; i++) await frame();
       expect(now().goingOver).toBe(false);
     }
@@ -416,13 +456,18 @@ describe("a structure drawn otherwise where it stands", () => {
     const fill = (c: string | null) => act(async () => doc.edit("fill", (d) => ({ ...d, ringFills: c ? { [key]: c } : {} })));
     await fill("#ff0000");
     const under = () => ({ n: now().layout.under?.length ?? 0, c: now().layout.under?.[0]?.color, s: now().layout.faint?.under?.[0] ?? 1 });
-    expect(under()).toEqual({ n: 1, c: "#ff0000", s: 0 });
+    const first = under().s;
+    expect(under()).toEqual({ n: 1, c: "#ff0000", s: first });
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(0.3);
     for (let i = 0; i < 4; i++) await frame();
     const half = under().s;
     expect(half).toBeGreaterThan(0.3);
     expect(half).toBeLessThan(1);
     await fill("#0000ff");
-    expect(under()).toEqual({ n: 1, c: "#ff0000", s: half });
+    // (from the red there was, as strong as it had come and a step stronger)
+    expect(under().s).toBeGreaterThan(half);
+    expect(under().s).toBeLessThan(half + 0.3 * (1 - half));
     for (let i = 0; i < 3; i++) await frame();
     expect(under().c).not.toBe("#ff0000");
     expect(under().c).not.toBe("#0000ff");

@@ -49,10 +49,10 @@ const planned = (a: LaidDrawing, b: LaidDrawing) => {
 };
 const way = wayBetween(was, end, planned(was, end));
 
-/** What is drawn at any strength, each by its numbers. */
+/** What is drawn at any strength and of any size, each by its numbers. */
 const seen = (l: Layout, kind: "lines" | "polys" | "fills") =>
   (l[kind] as object[])
-    .filter((_, i) => (l.faint?.[kind]?.[i] ?? 1) > 0)
+    .filter((x, i) => (l.faint?.[kind]?.[i] ?? 1) > 0 && (x as Circle).r !== 0)
     .map((x) => JSON.stringify("points" in x ? (x.points as { x: number; y: number }[]).map((p) => [p.x, p.y]).sort() : "x1" in x ? [x] : [(x as Circle).c, (x as Circle).r]))
     .sort();
 
@@ -67,9 +67,8 @@ function ink(l: Layout, [x0, y0, x1, y1]: readonly [number, number, number, numb
       for (let i = Math.max(0, Math.floor((Math.min(...xs) - x0) / STEP)); i <= (Math.min(x1, Math.max(...xs)) - x0) / STEP; i++) if (within(x0 + i * STEP, y0 + j * STEP)) out.add(j * wide + i);
   };
   const there = (kind: "lines" | "polys" | "fills", i: number) => {
-    const v = l.faint?.[kind]?.[i] ?? 1;
-    expect(v === 0 || v === 1, `${kind} ${i} is ${v} strong`).toBe(true);
-    return v === 1;
+    expect(l.faint?.[kind]?.[i] ?? 1, `how strong ${kind} ${i} is`).toBe(1);
+    return true;
   };
   l.lines.forEach((m, k) => {
     if (!there("lines", k)) return;
@@ -161,7 +160,8 @@ describe("a drawing on its way between two laid out", () => {
           return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
         }));
       const lines: LineSeg[] = now.lines.slice(0, now.parts![0].lines);
-      expect(lines.length).toBeGreaterThanOrEqual(12);
+      // (the two bonds the wedge goes from and to are outlines meanwhile)
+      expect(lines).toHaveLength(end.layout.parts![0].lines - 1);
       for (const l of lines) for (const p of [{ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }]) expect(off(p)).toBeLessThan(L / 3);
       for (const t of now.texts.filter((x) => at.has(end.atoms[x.atom!].id))) {
         const a = at.get(end.atoms[t.atom!].id)!;
@@ -176,7 +176,7 @@ describe("a drawing on its way between two laid out", () => {
     for (const e of [0.25, 0.75]) {
       const now = layoutOnWay(way, e);
       const there = (kind: "lines" | "polys") => (now[kind] as unknown[]).filter((_, i) => (now.faint?.[kind]?.[i] ?? 1) > 0);
-      for (const kind of ["lines", "polys", "fills"] as const) for (const v of now.faint?.[kind] ?? []) expect(v === 0 || v === 1).toBe(true);
+      expect(now.faint).toBeUndefined();
       expect(there("polys")).toHaveLength(end.layout.polys.length + 1);
       expect(there("lines")).toHaveLength(end.layout.lines.length - 1);
     }
@@ -224,7 +224,7 @@ describe("a drawing on its way between two laid out", () => {
     const [low, high] = [now.byLevel!.get(0)!, now.byLevel!.get(1)!];
     expect(low.lines.length + high.lines.length).toBe(now.lines.length);
     expect(high.lines).toEqual(now.lines.slice(now.parts![0].lines, now.parts![1].lines));
-    expect(low.faint?.lines?.length).toBe(low.lines.length);
+    expect([low.polys.length + high.polys.length, low.fills.length + high.fills.length]).toEqual([now.polys.length, now.fills.length]);
     expect(high.parts).toHaveLength(1);
     expect(high.parts![0].lines).toBe(high.lines.length);
   });
@@ -329,6 +329,10 @@ describe("a structure drawn otherwise where it stands", () => {
     const mid = { atoms: gone.atoms, bonds: gone.bonds, layout: layoutOnWay(from(two, gone), 0.4) };
     const same = { ...gone, layout: layoutByStructure(gone.atoms as Atom[], gone.bonds as Bond[], opts, 40, kept, [], false, new Map()) };
     expect(from(mid, same).goes).toBe(true);
+    // (closing onto its bond's line as it did, though that line is where it was: not a line drawn in to its own middle)
+    const on = layoutOnWay(from(mid, same), 0.5);
+    expect(middle(on).find((v) => v !== 0)).toBeCloseTo(off * 0.3, 3);
+    expect(Math.min(...on.lines.map((l) => Math.hypot(l.x2 - l.x1, l.y2 - l.y1)))).toBeGreaterThan(1.2);
   });
 
   it("is on no way where nothing of it is drawn otherwise, nor where an atom came to it", () => {
@@ -495,7 +499,7 @@ describe("a bond drawn as another kind", () => {
     const [bare, amine] = [chain(KINDS.wedge), chain(KINDS.hashedWedge, "N")];
     const by = [1.7, -0.3, 1.9, 0.3] as const;
     expect(ink(bare.layout, by).size).toBeGreaterThan(20);
-    for (const e of [1e-6, 0.3, 0.8]) expect(ink(layoutOnWay(wayOf(bare, amine), e), [1.7, 0.1, 1.9, 0.3]).size, `at ${e}`).toBe(0);
+    for (const e of [0, 1e-6, 0.3, 0.8]) expect(ink(layoutOnWay(wayOf(bare, amine), e), [1.7, 0.1, 1.9, 0.3]).size, `at ${e}`).toBe(0);
   });
 
   it("has a wedge fold to its line on the one bond while it opens on the next", () => {

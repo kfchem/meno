@@ -1703,13 +1703,16 @@ moves together, in the same time and the same way.
   line parts from the nearest of its bond, closes onto it, or slides over to
   the next bond, and a bond drawn as another kind is carried from the outline
   of the one to that of the other, piece by piece; its marks on the way are of
-  the way alone. Only a fill and a highlight fade (`Layout.faint`, which also
-  says which marks are not there yet, or no more). The first frame is the drawing they
+  the way alone. Only a fill and a highlight fade (`Layout.faint`); what
+  is not there at a moment is in none of its lists. The first frame is the
+  drawing they
   leave and the last the one laid out, to the digit. The same way is gone
   where no atom moves and a structure is only drawn otherwise - an order, a
   wedge, a colour, a ring's circle or fill (docs/LOOK.md, *Motion*): laid
   out once at the change, whatever its size, and `DrawnLayout.end` is that
-  drawing meanwhile, which is what is hit.
+  drawing meanwhile, which is what is hit. Its first step is drawn as it is
+  changed, so that the frame of the input is drawn once, and only the bonds
+  that are drawn otherwise are gone through.
   A layer of many parts - shapes, writing by hand, words on the page - has
   one frame callback for them all (`components/partFrames.ts`): a part has
   work at each frame (`usePartFrame`) only while something of it moves - a

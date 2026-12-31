@@ -59,6 +59,8 @@ const ARRIVED = 1e-3;
 export const GLIDE_MS = DURATION.move * 1000;
 /** How long a colour takes to go over to another, of the same clock. */
 const TINT_MS = DURATION.quick * 1000;
+/** The first frame of a move is one step on, whatever time went by before it (`DrawnClock.tick`). */
+const FIRST_STEP_MS = 1000 / 60;
 
 /** Whether `atoms` are those of `ids`, in that order. */
 function sameIds(ids: readonly number[], atoms: readonly { id: number }[]): boolean {
@@ -325,6 +327,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const shown = useRef<LAtom[]>([]);
   // (`was`: of many structures, the drawing they leave, gone from to the one laid out at the end, `e` of the way - utils/layoutOnWay)
   const glide = useRef<{ plan: GlidePlan; from: Map<number, Pt>; start: number; sizes?: Map<number, number>; was?: LaidDrawing; e: number; way?: LayoutWay } | null>(null);
+  // (a structure gone over as it stands, its first step laid out and in no frame yet: the drawing the last frame showed)
+  const unseen = useRef<LaidDrawing | null>(null);
   const planned = useRef<LAtom[] | null>(null);
   // (the whole drawing as it was when last planned: a record of a stack of
   // drawings coming into sight - its stack laid out as a grid - goes from
@@ -563,8 +567,16 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const comes = appearing.current || leavingNow.current;
     const g = glide.current;
     const gap = gapEase.current;
+    const then = moveClock.now();
+    const begun = unseen.current != null;
+    unseen.current = null;
     const moves = moveClock.tick(dt, g != null || gap != null);
     if (!comes && !moves) return;
+    // (a structure that goes over as it stands was laid out a step on as it was changed: this frame shows that)
+    if (g?.plan === STAYS && begun) {
+      g.start += moveClock.now() - then;
+      if (!comes && !gap && !moveClock.busy()) return void invalidate();
+    }
     if (comes && !first?.alone) {
       const was = appearClock.now();
       appearClock.tick(dt);
@@ -836,14 +848,22 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       const layout = layoutByStructure(written, shownBonds, opts, layoutZoom, laid.current, [fonts, abbreviations], moving, atomLevel);
       // (the same atoms where they were, and a structure of them drawn otherwise: a bond's order, a wedge, a side, a colour, a ring's circle or
       //  fill. It goes over from what is drawn, in this frame - nothing led by the pointer, written or cut short, coming or going, meanwhile)
-      const was = lastLaid.current;
+      // (changed twice before a frame: from what the last frame showed)
+      const was = unseen.current ?? lastLaid.current;
       if (!anew || !was || (g && g.plan !== STAYS) || moving || pressHeld() || extend.active || !pageSeen() || written !== drawnAtoms || shownBonds !== bonds || drawnAtoms.length !== ended.length || leavingNow.current || appearing.current) return layout;
       const end: LaidDrawing = { atoms: ended, bonds, layout };
       const way = wayBetween(was, end, STAYS, inksOf(opts));
-      if (!way.goes) return layout;
-      glide.current = { plan: STAYS, from: new Map(), start: moveClock.now(), was, e: 0, way };
+      if (!way.goes) {
+        // (changed back to what is drawn: there already)
+        glide.current = null;
+        return layout;
+      }
+      unseen.current = was;
+      // (its first step at once, the one its first frame would take: that frame is laid out once, not twice)
+      const e = easeOut(FIRST_STEP_MS / GLIDE_MS);
+      glide.current = { plan: STAYS, from: new Map(), start: moveClock.now() - FIRST_STEP_MS, was, e, way };
       endLaid.current = { from: [ended, bonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel], layout };
-      return layoutOnWay(way, 0);
+      return layoutOnWay(way, e, FIRST_STEP_MS / TINT_MS);
     }
     // (a gap where two bonds cross as it is at the end, too: what is on its way to it goes over with the rest, not a step of the gap's own at each frame)
     const from = [ended, bonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel];
