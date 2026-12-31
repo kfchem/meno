@@ -366,7 +366,12 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   go, it goes on from where it is drawn.
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
-  for what comes and goes.
+  for what comes and goes. What fades in - `meno-fade-in`, `FADE`, and
+  `RISE` by its strength - comes evenly over `base`, as marks on the page
+  do (`evenly`); its rise, and any height, keeps Meno's curve. The label of
+  an atom that stood bare, its element or mass number set, undone or done
+  again, comes so too, but where it was just written, and an
+  electron-pushing arrow taken off has its light and handles go with it.
 - **A molecule in 3D holds still as it is changed** (`utils/heldStill`): it
   is drawn and turned about the middle of its atoms, and an atom more or
   fewer moves that middle. In the frame of the change everything drawn of it
