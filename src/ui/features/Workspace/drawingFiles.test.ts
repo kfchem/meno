@@ -184,7 +184,7 @@ describe("a file of a kind whose reader gives a drawing", () => {
     expect(notices()).toEqual([]);
     expect(runs(st().model)).toBe("NR^2");
     // (its letters alone: an N with two R's)
-    expect(runs((await opened()).st().model)).toBe("R_2N");
+    expect(runs((await opened()).st().model)).toBe("NR_2");
     // (and given with the number raised in its letters, nothing behind it: the one R atom's)
     const said = (await opened(undefined, "R^2N")).st;
     expect(runs(said().model, "R^2N")).toBe("NR^2");

@@ -4199,7 +4199,9 @@ All hover-based, as above.
   5. What reads as nothing stays exactly as typed - no capital made - and
      is drawn in the order typed at either end of a bond, never turned
      round as a group on a bond's left is (CH2CH2 is CH2CH2 there, not
-     H2CH2C), its counts set as subscripts as they were typed. Typed
+     H2CH2C), its counts set as subscripts as they were typed - but for one
+     that holds a symbol for a kind of group, R2N or OAr (*Labels with an
+     R*, below). Typed
      over an atom that was an element or a group, it takes that atom out
      of the structure, and Meno says so: "CH2CH2 is not an element or a
      group Meno reads, so it is kept as words, and this atom is no longer
@@ -4375,6 +4377,18 @@ All hover-based, as above.
   be a label of the user's own. A word read as no element, group or such
   symbol - Alk, say - is kept whole too: a capital and the small letters
   after it.
+- **Labels with an R.** A label that holds a symbol for a kind of group -
+  R and R', Ar, Alk, X, and those above - states no structure and is kept as
+  it was typed, but it does say which of its atoms has the bond, and that
+  atom stands at the bond on either side of it, as in any other label (IUPAC
+  GR-2.1.6; `symbolsAsGroups`, `lib/chem/labelVariables`): R2N at a bond's
+  right end is NR2, NR2 at its left end R2N, OR RO, CO2R RO2C, OPG PGO. Which
+  atom that is, is known by taking each symbol for a group of one bond: with
+  a methyl for the R, R2N is Me2N, written toward its bond, and CO2R is
+  CO2Me, written from it. Where that group is read from neither end the label
+  is drawn as it was typed: RCO and RCO2, as MeCO and MeCO2 are, and R2O, an
+  O with two R's and no bond to spare. A 1 or a 2 behind an R is a count
+  here; an R atom's number is typed R^2 (*An R atom's number*, above).
 - **Ligands not stated**: LnPd, L2Mg, MgX, PdL4, [Pd]L2 - a metal with
   ligands or a halide the drawing does not state (`lib/chem/ligandsNotStated`).
   Such an atom is the metal, in one state, *ligands not stated*. The
