@@ -129,7 +129,7 @@ describe("a molecule's surface on the page", () => {
     expect(way[0][0]).toBeLessThan(0.05);
     expect(way[0][0]).toBeGreaterThan(0.045);
     for (let k = 1; k < 13; k++) expect(way[k][0]).toBeLessThanOrEqual(way[k - 1][0]);
-    expect(way.at(-1)).toEqual([0.02, SURFACE_OPACITY]);
+    expect(way[way.length - 1]).toEqual([0.02, SURFACE_OPACITY]);
     expect(new Set(way.map((w) => w[1]))).toEqual(new Set([SURFACE_OPACITY]));
   });
 
