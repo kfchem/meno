@@ -2,6 +2,7 @@ import type { Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import Molecule3DView from "./Molecule3DView";
 import OffPage from "./OffPage";
+import { WarmSurface } from "./Surface3D";
 import { useIdleStart } from "./warmShaders";
 
 /**
@@ -80,6 +81,7 @@ function Warmed({ style, stereoFont }: { style: Style3D; stereoFont: Parameters<
         stereoShown={null}
         stereoFont={stereoFont}
       />
+      <WarmSurface />
     </OffPage>
   );
 }

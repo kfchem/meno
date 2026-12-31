@@ -69,7 +69,8 @@ export default function CalcList3D({
   iso?: number;
   /** The value it is drawn at at first, as its grid says: what the slider reaches round. */
   isoStart?: number;
-  onIso?: (iso: number) => void;
+  /** Its value set: `dragged`, by a hand moving the slider's handle, which the surface follows; by a press beside the handle or a key, a step it goes over. */
+  onIso?: (iso: number, dragged: boolean) => void;
   /** The scale the surface shown is coloured on, where another grid colours it: what its values run between, and what they are. */
   scale?: { from: number; to: number; label?: string };
   /** Asks for room below it, opened: where its card would end at its full height, in the window's pixels. */
@@ -92,6 +93,8 @@ export default function CalcList3D({
   // were laid out - given back as a column of its own at the right, under
   // the scroll bar
   const [spare, setSpare] = useState(0);
+  // (whether the pointer has moved with its value's slider pressed: a drag, till the next press or key)
+  const dragged = useRef(false);
   const askRoom = useRef(onRoom);
   askRoom.current = onRoom;
   // (measured as the page moves, every frame it is up: the page is moved
@@ -247,7 +250,10 @@ export default function CalcList3D({
             max={ISO_STEPS}
             step={1}
             value={sliderOf(Math.min(bounds.most, Math.max(bounds.least, iso)), bounds)}
-            onChange={(e) => onIso(isoOf(Number(e.target.value), bounds))}
+            onPointerDown={() => void (dragged.current = false)}
+            onPointerMove={(e) => void (dragged.current ||= !!(e.buttons & 1))}
+            onKeyDown={() => void (dragged.current = false)}
+            onChange={(e) => onIso(isoOf(Number(e.target.value), bounds), dragged.current)}
             data-cursor="sideways"
             className="flex-1 min-w-24 h-2 rounded-full appearance-none bg-white/60 border border-gh-line"
           />

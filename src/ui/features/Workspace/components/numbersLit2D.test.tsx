@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot, extend, _roots, type RootState } from "@react-three/fiber";
 import { connectStoreToDocument, EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { captionWords } from "../../../../lib/chem/captions";
@@ -84,13 +84,17 @@ async function page(n: number) {
   const el = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(el);
   const layout = { atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
+  // (what the page's moves are drawn by, told of each frame before it is drawn, as components/DrawnLayout does)
+  const moves = new DrawnClock();
   await act(async () => {
     await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
     root.render(
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutContext.Provider value={layout}>
           <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
-            <Captions2D />
+            <DrawnClockContext.Provider value={moves}>
+              <Captions2D />
+            </DrawnClockContext.Provider>
           </DrawnZoomContext.Provider>
         </DrawnLayoutContext.Provider>
       </EditorProvider>,
@@ -103,6 +107,7 @@ async function page(n: number) {
     for (let i = 0; i < k; i++) {
       clock += 1000 / 60;
       t += 1 / 60;
+      await act(async () => void (moves.tick(1 / 60, false) && moves.tell()));
       await act(async () => three.advance(t, true));
     }
   };

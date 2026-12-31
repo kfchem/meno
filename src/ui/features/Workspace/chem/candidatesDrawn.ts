@@ -23,7 +23,7 @@ import { identityInputOf } from "./identityOf";
 /** A place of identity's input a configuration can be given at. */
 type Place = { kind: "centre"; at: number } | { kind: "bond"; at: number } | { kind: "run"; ends: [number, number]; axis: boolean } | { kind: "biaryl"; atoms: [number, number] };
 
-export function candidatesDrawn(part: Model): { atom: (id: number) => boolean; bond: (id: number) => boolean } {
+export function candidatesDrawn(part: Model): { atom: (id: number) => boolean; bond: (id: number) => boolean; axis: (p: number, q: number) => boolean } {
   const { input, bondAt } = identityInputOf(part);
   const folded = plainHydrogenAtoms(input);
   // (each atom of the folded structure, by its place there: its place in identity's input, which is the drawing's order)
@@ -92,7 +92,14 @@ export function candidatesDrawn(part: Model): { atom: (id: number) => boolean; b
     if (!known.has(place)) known.set(place, place.kind === "centre" && inCage(place.at) ? labelledInCage(place.at) : setsSomething(input, place, alike));
     return known.get(place)!;
   };
-  return { atom: (id) => unit(atoms.get(id)), bond: (id) => unit(bonds.get(id)) };
+  // (an axis between two atoms, stated here or not: none where either has two groups alike besides the other - a phenyl's two sides -,
+  //  its two senses being one structure)
+  const placeOf = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const axis = (p: number, q: number): boolean => {
+    const [i, j] = [placeOf.get(p), placeOf.get(q)];
+    return i != null && j != null && !alike()(i, j) && !alike()(j, i);
+  };
+  return { atom: (id) => unit(atoms.get(id)), bond: (id) => unit(bonds.get(id)), axis };
 }
 
 /**
