@@ -43,6 +43,16 @@ describe("the way of what an undo or an edit moves", () => {
     expect(at(ink([0, 0, 0.5]), ink([4, 2, 0.5], [9, 9, 0.5]))).toEqual([]);
   });
 
+  it("goes on where it is changed otherwise on its way: its size goes over by itself (utils/markPresence); not with a hand on it", () => {
+    for (const hand of [false, true]) {
+      const ways = new ThingWays(100);
+      ways.step(page({ arrows: [arrow(1, 0)] }), 0, false);
+      ways.step(page({ arrows: [arrow(1, 10)] }), 0, false);
+      const off = ways.step(page({ arrows: [arrow(1, 10, { length: 6 })] }), 50, hand).get("arrow:1");
+      expect(off?.x ?? 0).toBeCloseTo(hand ? 0 : -10 * (1 - easeOut(0.5)), 9);
+    }
+  });
+
   it("brings an arrow out of the one like it that it stands on from, as far as a structure went; any other at once", () => {
     const from = (made: object, moved: number) => {
       const ways = new ThingWays(100);

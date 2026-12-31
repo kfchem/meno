@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DURATION, easeOut } from "../../../theme/motion";
-import { MarkPresence, markStrength, markWay, wordOf, type MarkStep } from "./markPresence";
+import { MarkPresence, markStrength, markWay, placeBetween, wordOf, type MarkPlace, type MarkStep } from "./markPresence";
 
 type Mark = { id: number; kind?: string; color?: string; x?: number };
 const HOW: MarkStep<Mark> = { atOnce: false, hand: false };
@@ -111,5 +111,63 @@ describe("a mark's coming, going and changing", () => {
 
   it("`markWay` is `markStrength` the other way round", () => {
     for (const s of [0, 0.28, 0.5, 0.9, 1]) expect(markStrength(markWay(s))).toBeCloseTo(s, 12);
+  });
+
+  describe("another place or size", () => {
+    const MOVE = DURATION.move * 1000;
+    type Box = { x: number; w: number };
+    type Sized = Mark & Box;
+    const PLACE: MarkPlace<Sized, Box> = {
+      of: ({ x, w }) => ({ x, w }),
+      between: placeBetween,
+      put: (m, at) => ({ ...m, ...at }),
+      moved: (a, b) => (a.w === b.w ? { x: b.x - a.x, y: 0 } : null),
+      shifted: (at, by) => ({ ...at, x: at.x + by.x }),
+    };
+    const sized = (x: number, w: number, more: object = {}): Sized => ({ id: 1, x, w, ...more });
+    const on = (item: Sized) => {
+      const p = new MarkPresence<Sized, Box>(() => ({ form: "", colour: "" }), PLACE);
+      p.step([item], 0, { atOnce: false, hand: false });
+      return p;
+    };
+    const how = { atOnce: false, hand: false };
+
+    it("is gone over to over `move`, eased out, all of it together, at its full strength", () => {
+      const p = on(sized(0, 2));
+      const to = sized(10, 6);
+      expect(p.step([to], 100, how)).toBe(true);
+      for (const u of [0, 0.25, 0.5]) expect(p.placed(to, 100 + u * MOVE)).toEqual({ id: 1, x: 10 * easeOut(u), w: 2 + 4 * easeOut(u) });
+      expect([p.strength(1, 100), p.going(100)]).toEqual([1, []]);
+      expect(p.step([to], 100 + MOVE, how)).toBe(false);
+      expect(p.placed(to, 100 + MOVE)).toBe(to);
+    });
+
+    it("goes on from where it is drawn: made another size on the way, moved whole, and taken off", () => {
+      const p = on(sized(0, 2));
+      const [first, next] = [sized(0, 6), sized(0, 1)];
+      p.step([first], 0, how);
+      const half = p.placed(first, MOVE / 2).w;
+      p.step([next], MOVE / 2, how);
+      expect(p.placed(next, MOVE / 2).w).toBeCloseTo(half, 9);
+      // (moved whole, its group is taken there: its size alone goes on)
+      const aside = sized(20, 1);
+      const w = p.placed(next, MOVE).w;
+      p.step([aside], MOVE, how);
+      expect(p.placed(aside, MOVE)).toEqual({ id: 1, x: 20, w });
+      p.step([], MOVE, how);
+      expect(p.going(MOVE)[0].item.w).toBeCloseTo(w, 9);
+    });
+
+    it("is there at once under a hand, on another page, and where only something else of it changed", () => {
+      for (const at of [{ atOnce: false, hand: true }, { atOnce: true, hand: false }]) {
+        const p = on(sized(0, 2));
+        const [first, to] = [sized(0, 4), sized(0, 6)];
+        p.step([first], 0, how);
+        p.step([to], 10, at);
+        expect(p.placed(to, 10)).toBe(to);
+      }
+      const p = on(sized(0, 2));
+      expect(p.step([sized(0, 2, { kind: "b" })], 10, how)).toBe(false);
+    });
   });
 });

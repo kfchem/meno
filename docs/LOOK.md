@@ -234,6 +234,19 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   drawn out is put down as strong as it was seen. There at once are the
   marks of a file opened, of a page or a tab first shown, of a talk, and of
   every drawing of the page made for a picture, a print or a slide.
+- **Slides, catalytic cycles and writing by hand** put down, taken off,
+  undone and done again go by that rule too: a slide's outline, its number
+  and the lines to it as strong as each other in every frame, a stroke by
+  itself, the others of its piece staying as they are. A slide whose place
+  in the talk changes has its new number come as the old one goes. A stroke
+  written by hand is there as it is written, and what is rubbed out is gone
+  as it is rubbed.
+- **An arrow, a shape or a slide given another size, place or direction** by
+  a menu, an undo or a redo goes there whole over `move`, by the same rule
+  (`MarkPlace`) and the drawing's clock: an arrow's line, head and corners,
+  a shape's line, fill and handles, a slide's outline, number and lines to
+  the next. Another in the middle of it goes on from what is drawn; a press
+  takes each where it lies. With a hand on it, it is as the hand has it.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
@@ -250,16 +263,32 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   ones at once, and what was drawn of the label stays as it was, where it
   was, till its new letters are set (`components/textBatch`). So too for
   words on the page, another typeface and another size.
+- **A drawing style chosen** goes over in `move` as one movement: the
+  bonds, the labels and the words, and with them every gap and arrow, by
+  one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
+  *Drawing style*).
 - **A structure drawn otherwise where it stands** goes over from what is
-  drawn to what the document has, in `move`, from the frame of the input: a
-  bond's second line comes from its first, or closes onto it, and goes
-  across as it changes sides; a solid wedge or a bold bond opens from its
-  bond's line, or folds onto it; hashes, dashes and waves fade as the line
-  they stand for does; a ring's circle is as strong as its double bonds are
-  not; a ring's fill and a highlight come and go, and a colour goes over
-  from the old to the new (`quick`, as a control's colours do). It begins
-  one frame's step on, drawn so by the change itself: the frame that shows
-  it draws nothing of it again, so that no drawing comes later for it. A second
+  drawn to what the document has, in `move`, from the frame of the input, by
+  place and shape: ink is ink in every frame, never a grey
+  (`utils/bondShapes`). What is solid - a line, a wedge, a bold bond - parts
+  into the strokes of a hashed or a dashed bond at the gaps, which open from
+  nothing, while each stroke draws in, or grows across, to what it is at
+  rest. A wave grows out of the straight line, from no height, and a dative
+  bond's head out of the line's end. Two kinds with nothing in common, a wave
+  and hashes, a wedge and the same turned round, go by the plain line, half
+  way and without a stop. A double bond stays two lines: changing sides, or
+  between its middle and one side, both go beside one another by the same
+  step. Moving to the next bond, its second line slides over there, turning;
+  all of a ring's at once, the same way round. A line more comes from the
+  nearest of its bond, a line less closes onto it. A ring's circle grows from
+  its middle as the double bonds close. All of it back again the same way.
+  Only a ring's fill and a highlight come and go by their strength - they
+  are light on the paper, with no line of their own to grow from - and, of
+  what atoms come with or go with (below), letters and a bond that no other
+  stands beside; a colour goes over from the old to the new (`quick`, as a
+  control's colours do). It begins one frame's step on, drawn so by the
+  change itself: the frame that shows it draws nothing of it again, so that
+  no drawing comes later for it. A second
   change on the way goes on from what is drawn then; Undo and Redo go as
   the change did. The document is changed at once, and it is the document's
   drawing that a click finds (`endOf`). A label that is another goes over
@@ -280,7 +309,7 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   under the pointer goes with it, and the shade under atoms deleted together
   goes with each of them, as far and as fast. A ring fused on a bond opens evenly out of
   that bond: it is the same ring in every frame, only flatter, its circle
-  and its fill with it. A bridge, or the rest of a ring, whose two ends no
+  growing with it and its fill coming. A bridge, or the rest of a ring, whose two ends no
   bond is between, opens so out of the line between them, and as that shows
   no bond, in strength too. What stood does not move. The bond that
   closes a ring between two atoms that stay, and a bond between two that
@@ -296,10 +325,6 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   A bond led out by the pointer grows as a chain's do when it is begun, and
   its end is never behind the pointer (`utils/chainGrow` `ledShare`); let
   go, it goes on from where it is drawn.
-- **A drawing style chosen** goes over in `move` as one movement: the
-  bonds, the labels and the words, and with them every gap and arrow, by
-  one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
-  *Drawing style*).
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.

@@ -618,6 +618,14 @@ export default function App() {
       void letOfficeGo(officeId);
       leaveIfOnlyForOffice(id);
     },
+    unlink: (id, label) => {
+      act({ type: "PATCH_DATA", id, patch: { officeId: undefined } });
+      if (label) act({ type: "RENAME_TAB", id, label });
+    },
+    closeWithDocument: (id) => {
+      closeTab(id);
+      leaveIfOnlyForOffice(id);
+    },
     show: setPendingClose,
     say: setNotice,
   };
@@ -627,6 +635,8 @@ export default function App() {
       documentOf: (id) => shellNow.current!.documentOf(id),
       select: (id) => shellNow.current!.select(id),
       close: (id) => shellNow.current!.close(id),
+      unlink: (id, label) => shellNow.current!.unlink(id, label),
+      closeWithDocument: (id) => shellNow.current!.closeWithDocument(id),
       show: (what) => shellNow.current!.show(what),
       say: (notice) => shellNow.current!.say(notice),
     }),
@@ -733,16 +743,16 @@ export default function App() {
 
   // Structures from Office documents (Windows, a double-click on one): each
   // opens in a tab of its own - or brings its tab forward if it is open -
-  // and the tab closes when the document is done with it. (Listened for
-  // once; what it does is this render's, as the tabs are now.)
+  // and the tab closes when the document is done with it, unless it has a
+  // file of its own that lacks something: then it stays, that file's
+  // (ui/views/leaving `documentGone`). (Listened for once; what it does is
+  // this render's, as the tabs are now.)
   const office = useRef<{
     openTab: (o: Opened) => boolean;
-    closeTab: (id: string) => void;
     leaveIfOnlyForOffice: (closing?: string) => void;
   } | null>(null);
   useEffect(() => {
     const openTab = (o: Opened) => office.current!.openTab(o);
-    const closeTab = (id: string) => office.current!.closeTab(id);
     const leaveIfOnlyForOffice = (closing?: string) => office.current!.leaveIfOnlyForOffice(closing);
     const tabOf = (officeId: number) =>
       Object.values(stateRef.current.tabsById).find((t) => officeIdOf(t) === officeId);
@@ -764,9 +774,7 @@ export default function App() {
       () => void open(),
       (officeId) => {
         const held = tabOf(officeId);
-        if (!held) return;
-        closeTab(held.meta.id);
-        leaveIfOnlyForOffice(held.meta.id);
+        if (held) void leaving.documentGone(held.meta.id);
       },
       () => leaveIfOnlyForOffice(),
     );
@@ -784,7 +792,7 @@ export default function App() {
       window.clearTimeout(idle);
       stop();
     };
-  }, []);
+  }, [leaving]);
 
   // A Meno Windows started for a document (a double-click on a structure
   // while Meno was not running, or Office wanting its picture) goes again
@@ -799,7 +807,7 @@ export default function App() {
       if (!left.length) void getCurrentWindow().close();
     });
   };
-  office.current = { openTab, closeTab, leaveIfOnlyForOffice };
+  office.current = { openTab, leaveIfOnlyForOffice };
 
   // Workspace files opened from outside Meno - a .meno double-clicked
   // (lib/openedFiles): each in a tab, as Open opens it.

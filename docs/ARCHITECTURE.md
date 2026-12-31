@@ -1103,8 +1103,10 @@ src/
                           field, and nothing in the app calls it yet. bounds.ts - the least and the most two atoms may be apart, by lengths and angles its caller gives - smooth.ts, those bounds by
                           the triangle inequality, random.ts, a stream of numbers for each try, embed.ts, places from distances in four dimensions, errorFunction.ts, how far places are from what is asked,
                           with its gradient, minimise.ts, a small minimiser for it, shape.ts, what lies flat, stereoHeld.ts, the configurations as volumes and as the core's readers read them back - and
-                          tries.ts, the one entry: `readyFor` a structure with its hydrogens as atoms, then `tries`, which hands each back as it is made and counts why others were thrown away. Pure: it makes no worker, and a
-                          try depends on its seed, draw and index alone, so workers can share them out in any way.
+                          tries.ts, the entry: `readyFor` a structure with its hydrogens as atoms, then `tries`, which hands each back as it is made and counts why others were thrown away; a try whose distances come
+                          to nothing starts again from places at random, and says so. canBeMade.ts - whether a stereoisomer can stand in 3D: yes, with places; no, and which bridgeheads or double bond its rings
+                          refuse; or not settled, and why. The two ends of cumulated double bonds are asked for at the end of a try (stereoHeld.ts `runsStand`), and are to be asked for again after a force field, which
+                          does not hold them. Pure: it makes no worker, and a try depends on its seed, draw and index alone, so workers can share them out in any way.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,
@@ -1256,7 +1258,8 @@ scripts/figure/draw, scripts/figure/still, scripts/document
   own, by what it is (`ui/views/openFile`, `lib/io/kinds`), told to the tab
   so that it is not asked again: in place of the tab in front if that is a
   canvas nothing is drawn on (`REPLACE_TAB`). A structure from an Office
-  document opens the same way, as Meno's own record.
+  document opens the same way, as Meno's own record; the document gone, its
+  tab closes, or stays as its own file's (docs/FILE-IO.md, *Save and Export*).
 - **Closing the last tab quits Meno.** Cmd+W (Ctrl+W on Windows and Linux)
   closes the tab in front, as its × does, asking what the × asks, and nothing
   while a question is asked (`lib/doc/closeTab`). On a Mac it is an item of the
@@ -1699,14 +1702,20 @@ moves together, in the same time and the same way.
   go to is laid out once, and between it and the one they leave each line,
   shape, cap and label goes with the atoms it is drawn by
   (`utils/layoutOnWay.ts`, by whose each is: `Whose`, lib/chem/layout2d).
-  What only one of the two has parts from the line of its bond, or closes
-  onto it, where that bond is drawn by whole lines or one shape in both; else
-  it fades out or in (`Layout.faint`). The first frame is the drawing they
+  What only one of the two has goes by its shape (`utils/bondShapes.ts`): a
+  line parts from the nearest of its bond, closes onto it, or slides over to
+  the next bond, and a bond drawn as another kind is carried from the outline
+  of the one to that of the other, piece by piece; its marks on the way are of
+  the way alone. Only a fill and a highlight fade (`Layout.faint`); what
+  is not there at a moment is in none of its lists. The first frame is the
+  drawing they
   leave and the last the one laid out, to the digit. The same way is gone
   where no atom moves and a structure is only drawn otherwise - an order, a
   wedge, a colour, a ring's circle or fill (docs/LOOK.md, *Motion*): laid
   out once at the change, whatever its size, and `DrawnLayout.end` is that
-  drawing meanwhile, which is what is hit.
+  drawing meanwhile, which is what is hit. Its first step is drawn as it is
+  changed, so that the frame of the input is drawn once, and only the bonds
+  that are drawn otherwise are gone through.
   A layer of many parts - shapes, writing by hand, words on the page - has
   one frame callback for them all (`components/partFrames.ts`): a part has
   work at each frame (`usePartFrame`) only while something of it moves - a
