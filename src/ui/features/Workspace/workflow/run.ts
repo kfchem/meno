@@ -696,13 +696,21 @@ function furtherThan(a: Float64Array, b: Float64Array, most: number): boolean {
  * utils/align3d), and turned as that entry's molecule is (`turnOf`). A
  * program may give a molecule turned and moved - Gaussian, in its standard
  * orientation - and it is seen as it went. Unset, where no entry has its
- * atoms.
+ * atoms. Where whoever worked them out says which entry each came from
+ * (`own`, in their order), it is that one, and none is looked for.
  */
 export function laidOver(
   molecules: readonly Pick<Molecule3D, "atoms" | "frames">[],
   entries: readonly SetEntry[],
   turnOf: (e: SetEntry) => Turn3D | undefined,
+  own?: readonly (SetEntry | undefined)[],
 ): (Turn3D | undefined)[] {
+  const over = (xyz: readonly number[], e: SetEntry) => {
+    const fit = turnOver(xyz, e.xyz);
+    const turn = turnOf(e);
+    return turn ? turnAfter(turn, fit) : fit;
+  };
+  if (own && own.length === molecules.length && own.every((e, i) => e && elementsOf(e.atoms) === elementsOf(molecules[i].atoms))) return molecules.map((m, i) => over(frameXyz(m, framesOf(m) - 1), own[i]!));
   // (hundreds against hundreds: each about its centre once, by its atoms' elements - and none turned over another that no turn could bring
   //  nearer than the nearest yet, the first looked at the one after the last found, as a step gives them in the order they came)
   const alike = new Map<string, { of: { e: SetEntry; about: AboutCentre }[]; next: number }>();
@@ -732,10 +740,7 @@ export function laidOver(
       they.next = at + 1;
     }
     const best = they?.of[at]?.e;
-    if (!best) return undefined;
-    const fit = turnOver(xyz, best.xyz);
-    const turn = turnOf(best);
-    return turn ? turnAfter(turn, fit) : fit;
+    return best && over(xyz, best);
   });
 }
 /**

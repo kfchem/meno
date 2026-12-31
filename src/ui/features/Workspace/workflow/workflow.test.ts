@@ -1184,6 +1184,10 @@ describe("results laid over what went in", () => {
       return turnOver(xyz, entries[far.indexOf(Math.min(...far))].xyz);
     });
     expect(laidOver(given as never, entries, () => undefined)).toEqual(nearest);
+    // (each said to be from another: laid over that one; one of other atoms said, each is looked for as ever)
+    const next = entries.map((_, i) => entries[(i + 1) % entries.length]);
+    expect(laidOver(given as never, entries, () => undefined, next)).toEqual(given.map((m, i) => turnOver(m.atoms.flatMap((a) => [a.x, a.y, a.z]), next[i].xyz)));
+    expect(laidOver(given as never, entries, () => undefined, [...into(bent({ x: 0, y: 0 }), 99), ...next.slice(1)])).toEqual(nearest);
     expect(new Set(nearest.map(String)).size).toBe(24);
   });
 

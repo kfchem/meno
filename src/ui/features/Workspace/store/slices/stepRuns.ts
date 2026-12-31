@@ -1075,8 +1075,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    */
   const onDrawnAtOnce = (kind: StepKind, holds: SetKind | undefined) => holds === "structures" && !givesFor(kind, holds);
 
-  /** The results of a step put in, as one edit - what it set aside in its second exit's set - and what it did kept with it; a molecule that is an optimisation's path shown at its end. */
-  function bringIn(id: number, worked: Worked[], holds: Holds3D, ran: StepRan, aside: SetEntry[] = [], asideDrawn: DrawnEntry[] = [], left?: LeftAsked, by?: string) {
+  /** The results of a step put in, as one edit - what it set aside in its second exit's set - and what it did kept with it; a molecule that is an optimisation's path shown at its end. `own`: the entry each came from, of those it made and those it set aside, where that is known. */
+  function bringIn(id: number, worked: Worked[], holds: Holds3D, ran: StepRan, aside: SetEntry[] = [], asideDrawn: DrawnEntry[] = [], left?: LeftAsked, by?: string, own?: readonly (SetEntry | undefined)[]) {
     const d = doc.getState();
     const put = (x: WorkspaceDocument, give: (kept: WorkspaceDocument) => WorkspaceDocument, nothing?: true) =>
       withAsked(x, id, ran.input, (input) => setRan(give(keepRun(x, stepOf(x, id)!)), id, { ...ran, input, ...(nothing ? { nothing } : {}) }), left, by);
@@ -1089,7 +1089,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!worked.length && !aside.length && !asideDrawn.length) return void edit("run step", (x) => put(x, (kept) => kept, true));
     const outcome = { ok: true as const, holds, kept: worked, aside, said: ran.said, ...(asideDrawn.length ? { asideDrawn } : {}) };
     const results = resultsOf(outcome, ran.kind ?? step.kind);
-    const turns = turnsFor(d, id, ran.kind ?? step.kind, results);
+    const turns = turnsFor(d, id, ran.kind ?? step.kind, results, own);
     // (the structures it draws, their identities known first - off the drawing thread, workflow/entriesMade `whenDrawnKnown` - so
     //  that putting them down works none out)
     whenDrawnKnown(recorded(results), () => {
@@ -1132,7 +1132,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * is (`viewKept`) - one a step moved or made seen as it is first seen, along its principal axes (workflow/run `seenAs`), and, given
    * again just so, as it stands on the page, turned by hand maybe (`asItStood`).
    */
-  function turnsFor(d: WorkspaceDocument, id: number, kind: StepKind, results: RunResults): (Turn3D | undefined)[] | undefined {
+  function turnsFor(d: WorkspaceDocument, id: number, kind: StepKind, results: RunResults, own?: readonly (SetEntry | undefined)[]): (Turn3D | undefined)[] | undefined {
     // (every one its exits give - those it made, those it set aside: the turns of all, in the order they are put down)
     const all = moleculesKept(results);
     const input = inputOf(d, id);
@@ -1141,7 +1141,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const entries = setEntries(input.molecules, input.holds);
     const turnOf = (e: SetEntry) => (e.from != null ? turns[e.from] : undefined);
     const stood = stoodOf(d, id, all);
-    return LAID_OVER.includes(kind) ? seenAs(all, laidOver(all, entries, turnOf), stood, turnsSaid) : viewKeptOrFirst(all, entries, turnOf, stood, turnsSaid);
+    return LAID_OVER.includes(kind) ? seenAs(all, laidOver(all, entries, turnOf, own), stood, turnsSaid) : viewKeptOrFirst(all, entries, turnOf, stood, turnsSaid);
   }
 
   /**
@@ -1892,6 +1892,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     working({ done: 0 });
     const inRepeat = repeatHolding(d, id) != null;
     const madeOf = new Map<number, Worked | Failure>();
+    const cameFrom = new Map<SetEntry, SetEntry>();
     let stopped = false;
     let saidAt = at;
     try {
@@ -1941,9 +1942,12 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const made = not ? { kind: not.kind, why: not.why } : madeOf.get(i)!;
       if (isFailure(made)) {
         failures.push({ kind: made.kind, why: made.why });
-        failedOnes.push({ ...e, failed: { kind: made.kind, why: made.why } });
+        const failed = { ...e, failed: { kind: made.kind, why: made.why } };
+        cameFrom.set(failed, e);
+        failedOnes.push(failed);
         return;
       }
+      cameFrom.set(made, e);
       (made.failed ? failedOnes : worked).push(made);
       if (made.failed) failures.push(made.failed);
     });
@@ -1962,7 +1966,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           ];
     const split = splitByFailures(kind, gives, worked, failedOnes);
     const all = [...line, ...(ok ? (wired?.said ?? []) : []), ...(added ? [added] : [])].join(" \u00b7 ");
-    bringIn(id, split.worked, gives, { at, ok, said: all, input: key, took, ...asideOf(aside, failedOnes.length), ...as }, split.failed, [], left, MENO.id);
+    bringIn(id, split.worked, gives, { at, ok, said: all, input: key, took, ...asideOf(aside, failedOnes.length), ...as }, split.failed, [], left, MENO.id, [...split.worked, ...split.failed].map((x) => cameFrom.get(x)));
   }
 
   /** What a step tells of its jobs as it readies them (`readied`): how many there are to be, and each asked for; whether it was stopped, what it waits on given up as it is (`unless`: thrown); and that all are asked for. */
