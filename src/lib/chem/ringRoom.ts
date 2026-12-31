@@ -162,7 +162,8 @@ export function together(g: Rings, system: readonly number[], one: Standing, oth
       }
     const off = forced(withAsked(structure, { centres }));
     if (off != null) return off <= FORCED ? "yes" : "not known";
-    return (comesOut ??= forced(structure) != null) ? "no" : "not known";
+    comesOut ??= forced(structure) != null;
+    return comesOut ? "no" : "not known";
   };
   const answer: Together = { as: asked(false), turned: asked(true) };
   if (found.size >= FOUND_KEPT) found.delete(found.keys().next().value!);
