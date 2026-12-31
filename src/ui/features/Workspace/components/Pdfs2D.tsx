@@ -30,6 +30,7 @@ import { shownUnbroken } from "../../../../lib/pdf/make";
 import * as THREE from "three";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { OnItsWay, useMarksApart } from "./markPresence";
 import Text from "./PageText";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
@@ -854,12 +855,17 @@ export default function Pdfs2D() {
   const now = performance.now();
   const cam = camera as THREE.OrthographicCamera;
   const px = 1 / Math.max(cam.zoom, 1e-6);
+  const { ways, gone: left } = useMarksApart("pdf", pdfs, lookOf);
   return (
     <group position={[0, 0, Z]}>
-      {pdfs.map((p) => (
+      {/* (one put down or taken off comes and goes as any mark does, drawn by the same part till it is gone: ./markPresence) */}
+      {[...pdfs.map((p) => ({ p, gone: undefined })), ...left.map((g) => ({ p: g.item, gone: g.key }))].map(({ p, gone }) => (
         <ThingGroup key={p.id} thing={`pdf:${p.id}`}>
-        <PdfStack
+        <OnItsWay ways={ways} item={p} gone={gone}>
+        {({ strength }) => <PdfStack
           p={p}
+          strength={strength < 1 ? strength : undefined}
+          gone={!!gone}
           now={now}
           px={px}
           hovered={hoveredPdf === p.id}
@@ -888,7 +894,8 @@ export default function Pdfs2D() {
           onTurn={(page) => store.getState().turnPdf(p.id, page)}
           size={size}
           type={{ size: opts.fontPx, font: nameFont, family }}
-        />
+        />}
+        </OnItsWay>
         </ThingGroup>
       ))}
     </group>
@@ -897,6 +904,10 @@ export default function Pdfs2D() {
 
 function PdfStack(props: {
   p: PdfItem;
+  /** How strong it is drawn, coming or going; whole, none said. */
+  strength?: number;
+  /** Off the page, going: nothing of it takes the pointer. */
+  gone: boolean;
   now: number;
   px: number;
   hovered: boolean;
@@ -920,7 +931,11 @@ function PdfStack(props: {
   /** The drawing's type: its labels' size, in the page's units, and its font, once it is had. */
   type: { size: number; font: string | null; family: string };
 }) {
-  const { p, now, px, motion } = props;
+  const { p, now, px, motion, strength, gone } = props;
+  // (its name's letters, set a frame or two after it begins to come: from nothing as they are there, to its strength with it)
+  const lettersAt = useRef<number | null>(strength == null ? 0 : null);
+  const setAt = lettersAt.current;
+  const nameStrength = strength == null ? 1 : gone ? strength : setAt == null || setAt >= 1 ? 0 : Math.max(0, (strength - setAt) / (1 - setAt));
   // (gliding to where it lies, moved by an undo)
   const shift = shifted(motion, now);
   const top = topSheet(p);
@@ -989,6 +1004,8 @@ function PdfStack(props: {
         anchorX={`${50 * iconness}%` as unknown as number}
         anchorY="top"
         color={GRAY}
+        fillOpacity={nameStrength}
+        onSync={() => (lettersAt.current ??= strength ?? 1)}
         maxWidth={nameWidth}
         textAlign={iconness > 0.5 ? "center" : "left"}
       >
@@ -1014,7 +1031,7 @@ function PdfStack(props: {
       return is && was ? 1 : is ? gt : was ? 1 - gt : 0;
     };
     return (
-      <group position={[shift.dx, shift.dy, 0]} userData={atLevel(p.level)} onPointerOver={props.onOver} onPointerOut={props.onOut} onPointerDown={props.onDown} onPointerMove={(e) => props.onHover(e.point)}>
+      <group position={[shift.dx, shift.dy, 0]} userData={atLevel(p.level)} {...(gone ? NO_POINTER : { onPointerOver: props.onOver, onPointerOut: props.onOut, onPointerDown: props.onDown, onPointerMove: (e: { point: THREE.Vector3 }) => props.onHover(e.point) })}>
         {/* (selected: the selection's frame round each page - a page selected alone, round it only) */}
         {sheets.map(({ s }, i) =>
           props.selected || props.selectedPage === i ? <SelectedFrame key={`f${i}`} b={{ x0: s.x - s.w / 2 - pad, x1: s.x + s.w / 2 + pad, y0: s.y - s.h / 2 - pad, y1: s.y + s.h / 2 + pad }} w={2 * pg} z={0.02 * p.pages.length + 0.22} /> : null,
@@ -1023,7 +1040,7 @@ function PdfStack(props: {
         {(g ? g.order : spreadOrder(p)).map((i, n) => {
           const { k, s } = sheets[i];
           const lift = Math.sin(Math.PI * k);
-          return <Page key={i} s={s} pt={p.pages[i]} lift={lift} z={0.02 * n + 0.2 * lift} now={now} px={px} preview={props.previewOf(i)} tiles={props.tilesOf(i)} marks={props.marksOf(i)} ink={inkOnPage(p, i)} notHad={props.notHad} locked={props.locked} />;
+          return <Page key={i} opacity={strength} s={s} pt={p.pages[i]} lift={lift} z={0.02 * n + 0.2 * lift} now={now} px={px} preview={props.previewOf(i)} tiles={props.tilesOf(i)} marks={props.marksOf(i)} ink={inkOnPage(p, i)} notHad={props.notHad} locked={props.locked} />;
         })}
         {/* (lit round each page, not round all of them: they may lie far apart) */}
         {lit > 0.001 &&
@@ -1036,12 +1053,12 @@ function PdfStack(props: {
         {held}
         {name}
         {/* (what is wrong with it - it could not be had - said in the mark beside its pages' top right corner, its words in its tip) */}
-        <NoticeAt at={[greatest(sheets.map(({ s }) => s.x + s.w / 2)), greatest(sheets.map(({ s }) => s.y + s.h / 2)), NOTICE_Z]} notes={props.notHad ? NOT_HAD_WORDS : NO_WORDS} />
+        <NoticeAt at={[greatest(sheets.map(({ s }) => s.x + s.w / 2)), greatest(sheets.map(({ s }) => s.y + s.h / 2)), NOTICE_Z]} notes={props.notHad && !gone ? NOT_HAD_WORDS : NO_WORDS} />
         {/* (a page in a place of its own: its number under it, as the name lies under the rest - over every page, as they may lie over it) */}
         {p.pages.map((_, i) =>
           numberSeen(i) > 0.001 ? (
             <group key={`n${i}`} position={[sheets[i].s.x - sheets[i].s.w / 2, sheets[i].s.y - sheets[i].s.h / 2 - 14 * pg, 0.02 * p.pages.length + 0.21]}>
-              <Text font={props.type.font ?? undefined} fontSize={12 * pg} anchorX="left" anchorY="top" color={GRAY} fillOpacity={sheets[i].k * numberSeen(i)}>
+              <Text font={props.type.font ?? undefined} fontSize={12 * pg} anchorX="left" anchorY="top" color={GRAY} fillOpacity={sheets[i].k * numberSeen(i) * (strength ?? 1)}>
                 {`${i + 1} / ${p.pages.length}`}
               </Text>
             </group>
@@ -1064,14 +1081,14 @@ function PdfStack(props: {
   // (what is drawn made smaller is drawn with a screen's pixel the larger)
   const inPx = px / k;
   return (
-    <group position={[shift.dx, shift.dy, 0]} userData={atLevel(p.level)} onPointerOver={props.onOver} onPointerOut={props.onOut} onPointerDown={props.onDown} onPointerMove={(e) => props.onHover(e.point)}>
+    <group position={[shift.dx, shift.dy, 0]} userData={atLevel(p.level)} {...(gone ? NO_POINTER : { onPointerOver: props.onOver, onPointerOut: props.onOut, onPointerDown: props.onDown, onPointerMove: (e: { point: THREE.Vector3 }) => props.onHover(e.point) })}>
       {props.selected && <SelectedFrame b={{ x0: b.x0 - pad, x1: b.x1 + pad, y0: b.y0 - pad, y1: b.y1 + pad }} w={2 * pg} z={0.45} />}
       {atSize(
         <>
           {under.map((s, i) => (
-            <BlankSheet key={i} s={s} z={0.01 * i} />
+            <BlankSheet key={i} s={s} z={0.01 * i} opacity={strength} />
           ))}
-          <Page s={top} pt={p.pages[p.page]} lift={0} z={0.06} now={now} px={inPx} preview={props.previewOf(p.page)} tiles={props.tilesOf(p.page)} marks={k === 1 ? props.marksOf(p.page) : undefined} ink={inkOnPage(p, p.page)} notHad={props.notHad} locked={props.locked} />
+          <Page opacity={strength} s={top} pt={p.pages[p.page]} lift={0} z={0.06} now={now} px={inPx} preview={props.previewOf(p.page)} tiles={props.tilesOf(p.page)} marks={k === 1 ? props.marksOf(p.page) : undefined} ink={inkOnPage(p, p.page)} notHad={props.notHad} locked={props.locked} />
       {going != null && (
         <Page
           pt={p.pages[going]}
@@ -1097,7 +1114,7 @@ function PdfStack(props: {
       {held}
       {name}
       {/* (what is wrong with it - it could not be had - said in the mark beside its top right corner, its words in its tip) */}
-      <NoticeAt at={[b.x1, b.y1, NOTICE_Z]} notes={props.notHad ? NOT_HAD_WORDS : NO_WORDS} />
+      <NoticeAt at={[b.x1, b.y1, NOTICE_Z]} notes={props.notHad && !gone ? NOT_HAD_WORDS : NO_WORDS} />
     </group>
   );
 }
@@ -1171,20 +1188,27 @@ function litOf(m: Motion | undefined, now: number): number {
 const UNDER = (i: number, p: PdfItem) => Math.min(4, Math.abs(i - p.page)) * 0.7;
 
 /** A sheet with nothing on it yet: white, its edge a hairline. */
-function BlankSheet({ s, z }: { s: Sheet; z: number }) {
+function BlankSheet({ s, z, opacity }: { s: Sheet; z: number; /** How strong, its PDF coming or going. */ opacity?: number }) {
+  const way = opacity != null;
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), []);
   return (
     <group position={[s.x, s.y, z]}>
       <mesh scale={[s.w, s.h, 1]}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial color="#ffffff" toneMapped={false} />
+        {/* (made anew as it comes to be whole: one that lets the page through is told so as it is made) */}
+        <meshBasicMaterial key={way ? "way" : "there"} color="#ffffff" transparent={way} opacity={opacity ?? 1} toneMapped={false} />
       </mesh>
       <lineSegments geometry={edges} scale={[s.w, s.h, 1]}>
-        <lineBasicMaterial color={LINE} toneMapped={false} />
+        <lineBasicMaterial key={way ? "way" : "there"} color={LINE} transparent={way} opacity={opacity ?? 1} toneMapped={false} />
       </lineSegments>
     </group>
   );
 }
+
+const NO_POINTER = {};
+/** A PDF is the same one whatever page is shown of it and however it lies: it comes and goes only. */
+const ALIKE = { form: "", colour: "" };
+const lookOf = () => ALIKE;
 
 /** The corner of the page on top that folds as the stack is hovered: pressed, the next page - or, on the left, the one before - comes on top. */
 function Fold({ s, size, reach, corner, onTurn }: { s: Sheet; size: number; reach: number; corner: "left" | "right"; onTurn: () => void }) {

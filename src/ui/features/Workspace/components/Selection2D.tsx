@@ -28,6 +28,7 @@ import { lookOf, solidOf, standingHeight, turnedInPlane, type Turning3D } from "
 import { eyeOf } from "../utils/page";
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { usePicturesDrawing } from "./picturesDrawn";
 import { selectionMoving } from "../utils/dragSelection";
 import { turnOf } from "../utils/turnBy";
 import { TAU, follow } from "../../../theme/motion";
@@ -627,6 +628,16 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const box = useRef<{ level: number; outline: { line: THREE.LineLoop; fill: THREE.Mesh } | null }>({ level: 0, outline: null });
   const handleSeen = useRef<{ level: number; at: { x: number; y: number } | null; from: number | null }>({ level: 0, at: null, from: null });
   const [, setFrame] = useState(0);
+  // (pictures among it on their way to another place or size: it stands by them as they are drawn; pressed where it is to stand)
+  const picturesDrawing = usePicturesDrawing(picked, () => {
+    ride();
+    paintHandle();
+  });
+  const riding = useRef<{ x: number; y: number } | null>(null);
+  const ride = () => {
+    const now = handleAt && !held && picked.length ? picturesDrawing() : picked;
+    riding.current = now.some((p, i) => p !== picked[i]) ? handleOf(selectionExtent(shownModel, taken, molecules3d, sel3d, turns3d, frames3d, style3d, eyeOf(camera)?.z, now)!) : null;
+  };
   if (handleAt) handleSeen.current.at = handleAt;
   else if (goneAt) handleSeen.current.at = goneAt;
   /** The handle as large on the page at every zoom, growing in and shrinking out; a press taking it from as far on the screen at any zoom. */
@@ -636,17 +647,24 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const grown = 0.6 + 0.4 * h.level;
     const k = pageLength(HANDLE_PX) * grown;
     handle.current.scale.setScalar(k);
-    if (h.at) {
-      const kept = handleKept(h.at);
-      handle.current.position.set(kept.x, kept.y, 0.006);
-    }
+    const kept = handleKept(h.at ?? handle.current.position);
+    const on = riding.current ? handleKept(riding.current) : kept;
+    if (h.at) handle.current.position.set(on.x, on.y, 0.006);
     const reach = reachAt(HANDLE_HIT * HANDLE_PX * grown, (camera as THREE.OrthographicCamera).zoom, k) / (HANDLE_HIT * k);
     handle.current.traverse((o) => {
-      if (o.userData.hit) o.scale.setScalar(reach);
+      if (o.userData.hit) {
+        o.scale.setScalar(reach);
+        o.position.set((kept.x - on.x) / k, (kept.y - on.y) / k, 0);
+      }
       const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
       if (m && m.userData.seen) m.opacity = h.level;
     });
   };
+  useLayoutEffect(() => {
+    if (!picked.length && !riding.current) return;
+    ride();
+    paintHandle();
+  });
   // (written in the same commit as the drawing they stand by: a frame drawn between would show it as it was)
   useLayoutEffect(() => {
     const h = handleSeen.current;

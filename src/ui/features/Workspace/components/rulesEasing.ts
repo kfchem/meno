@@ -6,6 +6,8 @@ export function rulesEasing(first: readonly Rule[], fadeIn: boolean): { seen: Ru
   let from: RuleSeen[] = first.map((r) => ({ ...r, strength: fadeIn ? 0 : 1 }));
   let goal: readonly Rule[] = first;
   let k = fadeIn ? 0 : 1;
+  // (the first frame of a way is one step, whatever time went by with nothing drawn before it)
+  let most = 1 / 60;
   const e = {
     seen: from,
     /**
@@ -23,12 +25,14 @@ export function rulesEasing(first: readonly Rule[], fadeIn: boolean): { seen: Ru
       });
       e.seen = from;
       k = 0;
+      most = 1 / 60;
       return true;
     },
     /** A frame on: whether they are on their way still. */
     step(dt: number): boolean {
       if (k === 1) return false;
-      const n = follow(k, 1, Math.min(dt, 1 / 20), TAU.quick);
+      const n = follow(k, 1, Math.min(dt, most), TAU.quick);
+      most = 1 / 20;
       k = n > 0.995 ? 1 : n;
       e.seen = rulesBetween(from, goal, k);
       return true;
