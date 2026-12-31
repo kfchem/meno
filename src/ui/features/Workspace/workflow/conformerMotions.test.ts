@@ -76,6 +76,17 @@ describe("each conformer's own motions", () => {
     expect(listsAt(m, 1)[0]).toBe(listsAt(m, 1)[0]);
   });
 
+  it("are listed for a molecule by itself too, one conformer or a set of molecules, as its file opened lists them", () => {
+    for (const holds of ["molecules", "conformers"] as const) {
+      const out = resultsOf({ ok: true, holds, kept: [workedFor(1)], aside: [], said: "" }, "frequencies").molecules;
+      expect(out.length).toBe(1);
+      const m = { ...out[0], id: 2, at: { x: 0, y: 0 } } as Molecule3D;
+      expect(listsAt(m, 0).map((l) => [l.group, l.label, l.rows.length]), holds).toEqual([["Vibrations", "Vibrations", 3]]);
+      expect(frequencies(m, 0), holds).toEqual([1001, 2001, 3001]);
+      expect(moves(m, 0)!.every((move) => move?.length === 9), holds).toBe(true);
+    }
+  });
+
   it("a conformer none were worked out for has no list, and shuts none opened on another", () => {
     const m = set([2]);
     expect(listsAt(m, 1)).toEqual([]);
