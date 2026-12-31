@@ -61,13 +61,13 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | Group | Role | Filled today by |
 | --- | --- | --- |
 | Files | read a kind; write a kind | Meno (MOL, SDF, RXN, XYZ, cube; MOL, SDF, RXN, SVG); each program's own plugin, for its program's outputs; cclib, as a reading of its own; PySCF - see FILE-IO.md |
-| Chemistry (core) | Structures from SMILES (Meno writes a structure's SMILES itself: *Copy as SMILES*, docs/FILE-IO.md) | Meno: every SMILES is read by its own reader and laid out by its engine (FILE-IO.md, item 13 of *What is unclear today*). RDKit (its worker's `from_smiles`) draws one only where Meno's engine cannot lay it out and it is at hand already: nothing is set up or asked for it |
+| Chemistry (core) | Structures from SMILES (Meno writes a structure's SMILES itself: *Copy as SMILES*, docs/FILE-IO.md) | Meno: every SMILES is read by its own reader and laid out by its engine (FILE-IO.md, item 13 of *What is unclear today*). Or the plugin chosen for it (*Several plugins, one role*, below): RDKit (its worker's `from_smiles`), whose drawing Meno's engine lays out |
 | Chemistry (core) | stereoisomers: each of Meno's stereoisomers made in 3D, given whole (and a structure with AND or OR groups, its halves) | RDKit (`stereoisomers`; `stereo_elements`, which Meno no longer asks) |
 | Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Remove duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
 | Molecules in 3D (core) | a structure in 3D, and its conformers | RDKit (`conformers`) |
 | Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below): Meno's own reading, no plugin asked | RDKit (`configurations`), for an earlier Meno |
-| Molecules in 3D (core) | a drawing of a structure in 3D where Meno's own reading does not settle it (WORKSPACE.md, *A drawing of a molecule in 3D*). A file's bond orders, from its shape or from a SMILES, and its hydrogens, are Meno's own (WORKSPACE.md, *Hydrogens and bond orders*) | RDKit (`drawing_of`; `add_hydrogens` and `orders_from_smiles`, which Meno no longer asks) |
+| Molecules in 3D (core) | a formula drawn of a structure in 3D: Meno, or the plugin chosen for it (WORKSPACE.md, *A drawing of a molecule in 3D*). A file's bond orders, from its shape or from a SMILES, and its hydrogens, are Meno's own (WORKSPACE.md, *Hydrogens and bond orders*) | RDKit (`drawing_of`; `add_hydrogens` and `orders_from_smiles`, which Meno no longer asks) |
 | Molecules in 3D | pictures and films of them, rendered (RENDER.md) | Blender (a job: Blender, Meno's own copy, fetched as the plugin is set up) |
 | Drawing | 2D layout, Clean-up | Meno (its layout engine) |
 | Conversations | talking with a model, in a conversation on the page (`language-model`, with the hosts it talks to: [CONVERSATIONS.md](CONVERSATIONS.md), *Talking through a plugin*) | a plugin in the catalogue, added in Settings, *Plugins* |
@@ -130,8 +130,24 @@ And, which a drawing does not say:
 - Not read, so that two that differ there alone have one key: the plane of
   a cyclophane, a knot or a catenane.
 
+**A key is one compound's, whichever conformer it is made of.** It holds
+the atoms and their hydrogens, how they are joined, the configuration and
+the charge in all - not the orders of the bonds, nor which atom has the
+charge, but at a double bond with sides and in an allene. A file with no
+bond orders has them read from each conformer's own lengths, and those of
+a guanidinium, an imidazolium or a tetrazolate are nearest one mesomer in
+one conformer and another in the next: they are one compound
+(`src/lib/chem/stereoIn3dConformers.test.ts`, over many conformers of each
+of its compounds). Where a double bond with sides is itself in one mesomer
+and not in the other - an enolate's, an amidate's - such a file can still
+give two. No key is saved with a page: what is compared is read by one
+Meno.
+
 A C=N that moves with its hydrogen, an amidine's, has no side of its own.
-A place too near flat to show one or the other is left unspecified, and a
+A place too near flat to show one or the other is left unspecified, and
+the step that needs it says what its geometry does not clearly show - a
+stereocentre, a double bond, an axis, a cumulene, the groups round an atom
+(`src/lib/entry.ts` `notShown`) - and a
 molecule whose bond orders are not known, one of which may be a double bond
 with two sides, is not perceived, saying so. A molecule tied to no drawing
 has no axis stated: one made from a structure its step held off the page,
@@ -507,6 +523,16 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   ("Choose which"), and asked for, the role says so ("MolNexTR and
   MolScribe each do this: Read pictures - choose which in Settings.") -
   never the first by its name (the maintainer, 2026-11-02).
+- **What Meno does itself, it does unless a plugin was chosen for it.** Some
+  roles need no plugin (`MENO_FILLS` in `lib/plugins/roles`: structures from
+  SMILES, and formulas drawn from molecules in 3D). There nobody's choosing is
+  Meno, whichever plugins are added, and no plugin is asked behind it:
+  what Meno cannot do, it says. *Meno* stands first in the role's list in
+  Settings, then each plugin that fills it. One chosen there does it on every
+  path of the role, first and alone (`filledByMeno` in `lib/roles/worker`,
+  `lib/roles/chosen`): what it cannot do is said by its name in its own
+  words, and Meno's answer is not put in its place. While it is taken away,
+  Meno does it, and the choice is kept for when it is back.
 - **A name is looked up at every plugin that takes it** (the maintainer,
   2026-12-16), not at one assigned: a database of English names and one
   of Japanese names each find what the other does not. Each plugin that
@@ -1456,9 +1482,9 @@ The same for every plugin and for Meno's own parts:
     `smiles_read {smiles}` (what the toolkit makes of a SMILES, as facts:
     whether it reads, whether it parses at all, and the problems its own
     check finds, each with the atoms it names - `{reads, parsed,
-    problems}`) (SMILES). Meno asks `from_smiles` only where its own
-    engine cannot lay a SMILES out and the plugin is at hand already, its
-    drawing then said "Drawn as it came"; it asks `smiles_read` nothing,
+    problems}`) (SMILES). Meno asks `from_smiles` only of a
+    plugin chosen for the role, and says a refusal of one line as the
+    plugin words it; it asks `smiles_read` nothing,
     since its own reader says why a SMILES is not read, in its own words
     and at its place (`lib/chem/smilesWhy`). Both stay in the contract,
     for a plugin that fills the role.

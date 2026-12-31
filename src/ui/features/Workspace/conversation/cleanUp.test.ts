@@ -32,13 +32,9 @@ import { callTool } from "./tools";
 import { scopeOf } from "./turn";
 
 vi.mock("../../../../lib/roles/worker", () => ({
-  chemWorker: async () => ({
-    request: async (op: string, args: { smiles?: string }) => {
-      if (op !== "from_smiles") throw new Error(`not asked here: ${op}`);
-      const { flatMolfile } = await import("../chem/testdata/flatSeed");
-      return { molblock: flatMolfile(args.smiles!) };
-    },
-  }),
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
 }));
 
 const FRAME = { x0: -10, y0: -10, x1: 90, y1: 60 };

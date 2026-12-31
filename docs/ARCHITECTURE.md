@@ -209,7 +209,7 @@ that shows it has the style's typeface itself, or the reader's nearest stands in
 
 What it takes stands in files the app takes too, under `src/ui/features/Workspace`:
 `chem/smilesLaidOut.ts` (a SMILES laid out through the one door; the app's
-`chem/fromSmiles.ts` adds the plugin's drawing, where one is at hand),
+`chem/fromSmiles.ts` adds the plugin's drawing, where one was chosen),
 `utils/ctfileDrawn.ts` (a file's atoms where they are) and `flatLayout.ts` (the
 picture; the app's `drawingLayout.ts` hands in what lays molecules in 3D out).
 Where a page holds a molecule in 3D or a sheet of text, how much room each takes of
@@ -1111,9 +1111,13 @@ src/
                           atoms, from a star or from a bond to each: every atom is held at one distance from the metal, the star in their middle, and the ring takes the place of as many bonds as it lends pairs. An atom
                           with more bonds than any type has, or a metal whose only type has another shape, has the angles of types.ts `Round`: a line, a square at d8, a tetrahedron, an octahedron, or its bonds as far
                           apart as they can be. A main-group atom below the second period with five or more places for its bonds and its own pairs of electrons stands as a trigonal bipyramid or an octahedron with the
-                          pairs' places left free - a seesaw, a T, a square pyramid, a square - and its most electronegative atoms across from each other. A metal in the plane of a porphyrin's or a salen's four atoms is a
+                          pairs' places left free - a seesaw, a T, a square pyramid, a square - and its most electronegative atoms across from each other. The bonds beside a pair lean from it, by one number
+                          for each angstrom the ligand is smaller than the atom, set by seven molecules measured in the gas (iodine pentafluoride's are at 83 degrees, 82 measured); two pairs and five bonds are a flat pentagon, one pair and six
+                          bonds an octahedron opened at one face where the atom has room for the pair, as xenon and iodine have among fluorines, and a regular one where it has not. A metal in the plane of a porphyrin's or a salen's four atoms is a
                           square whatever its electrons, and two atoms of one small ring on it are at a right angle. A radical carbon of three neighbours is flat. An element past lawrencium has the numbers of the one above it, a pair lent to boron or its like is half a bond. What a field of this kind does not know: the lengthening of a
-                          d9 octahedron, the influence of one ligand on the one across from it, and a metal's spin state - a d8 metal of four bonds is always taken as square, tetrachloronickelate too. A
+                          d9 octahedron, the influence of one ligand on the one across from it, and a metal's spin state: a d8 metal of four bonds is a square, but nickel(II) goes by its donors, as
+                          complexes are measured - a tetrahedron where two or more are halides and the others amines, oxygen donors or triarylphosphines, or where all four are single thiolates, else a square; those with one alkyl on each phosphorus are found as
+                          both and taken as square - and which it was taken as is told. Where three metals, or two and the atom that bridges them, are bonded each to the others, their lengths say the angles. Six donors of one small macrocycle on a large metal, as gadolinium, reach no octahedron. A
                           trigonal atom in a ring of three or four is pushed far by its angle term, which has its lowest energy at 120 degrees only and nothing in the paper for such a ring. fieldFor.ts is the one entry
                           for a caller: the field chosen, or, where it refuses, UFF for the whole molecule and never two in one, with the name of the one used and why. lib/calc/minimiseWork.ts asks it, and nothing else in the app asks `mmff` or `uff` itself.
   lib/chem/conformers3d/  places in space for a structure from the distances its bonds allow, every configuration asked of it held: the first half of a structure in 3D, which needs no force
@@ -2752,9 +2756,8 @@ face it is on in 3D (`chem/facesDrawn` `facesInSpace`); it says whether it found
 `conformers` gives of a drawing, those with the metal on the face drawn
 are kept (`chem/facesMade`). A formula is drawn without it:
 Meno reads the molecule itself (`lib/chem/drawingFrom3d`), and asks
-`drawing_of` only where its own reading does not settle the bonds'
-orders or its engine refuses the layout, and the plugin is at hand
-(`chem/make3d` `formulaOf`). Its reading takes a bond to the middle of a
+`drawing_of` only of a plugin chosen for that, which then reads it alone
+(`chem/make3d` `formulaOf`, `lib/roles/chosen`). Meno's reading takes a bond to the middle of a
 ring as one to each of the ring's atoms, and either way the layout is given
 the faces the molecule's places show: a drawing with a metal on the other
 face is never taken. Which atom of the drawing each atom of the

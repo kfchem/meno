@@ -249,6 +249,9 @@ export function isBlankDocument(doc: PageHeld): boolean {
   );
 }
 
+/** Whether nothing is seen on its page: it holds nothing (`isBlankDocument`), or only what is not on the page itself - a text read in the column alone. A file brought there is fitted, as a canvas opens; anywhere else it is shown where it went. */
+export const nothingOnPage = (doc: PageHeld): boolean => isBlankDocument({ ...doc, texts: doc.texts?.filter((t) => t.at), textsLost: [] });
+
 let pages = 0;
 /** A page's id, new (`pageId`). */
 export const newPageId = (): number => ++pages;

@@ -3,6 +3,7 @@ import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "../../../../lib
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { ORDERS_NOT_KNOWN, stereoIn3d } from "../../../../lib/chem/stereoIn3d";
 import { measured } from "../../../../testing/timeouts";
+import { in3d, isomersOf, MAIN_GROUP, numbers, OCTAHEDRAL, SQUARE } from "./testdata/arrangedIsomers";
 import { seedIn3d } from "./testdata/flatSeed";
 
 // Which stereoisomer a molecule in 3D is, against known answers: every geometry made up here, by hand or from a SMILES (lib/chem/geometries.fixtures; ./testdata/flatSeed, which keeps the configuration the SMILES writes).
@@ -240,6 +241,27 @@ describe("which stereoisomer a molecule in 3D is", () => {
     expect(key(solid(round("Rh", eight, [cl, n, cl, cl, n, n], 0.08, 3)))).toBe(keys.fac);
   });
 
+  // (one by one in ./testdata/arrangedIsomers, counted by hand; each isomer's atoms in another order, and shaken, every time)
+  it.each([["square-planar complex", SQUARE], ["octahedral complex", OCTAHEDRAL], ["main-group atom of six bonds", MAIN_GROUP]] as const)("gives every isomer of each %s one key of its own over many geometries", (_, compounds) => {
+    const keys = compounds.map((compound) => {
+      const each = isomersOf(compound).map((placed, k) => {
+        const next = numbers(k + 1);
+        return new Set(Array.from({ length: 12 }, () => {
+          const m = in3d(placed, next);
+          return key({ ...m, xyz: m.xyz.map((v) => v + 0.3 * (next() - 0.5)) });
+        }));
+      });
+      return [compound.name, each.map((of) => of.size), new Set(each.flatMap((of) => [...of])).size];
+    });
+    expect(keys).toEqual(compounds.map((compound) => [compound.name, compound.isomers.map(() => 1), compound.isomers.length]));
+  }, measured(800));
+
+  it("tells the two hands of an octahedron: a complex Ma2b2cd is one of eight, two pairs of them mirror images", () => {
+    const next = numbers(1);
+    const six = isomersOf(OCTAHEDRAL.find((c) => c.name === "IrH2Cl(CO)(PMe3)2")!).map((placed) => in3d(placed, next));
+    expect(new Set(six.flatMap((m) => [key(m), key(mirrored(m))])).size).toBe(8);
+  });
+
   /** Ferrocene, `on` at the five places of its upper ring, the lower one turned `turn` degrees under it. */
   const ferrocene = (on: string[], turn = 0) => {
     const at = (radius: number, k: number, z: number, by = 0) => `${radius * Math.cos(((72 * k + by) * Math.PI) / 180)} ${radius * Math.sin(((72 * k + by) * Math.PI) / 180)} ${z}`;
@@ -256,6 +278,8 @@ describe("which stereoisomer a molecule in 3D is", () => {
     expect(key(m(36))).toBe(key(m()));
     expect(key(renumbered(m()))).toBe(key(m()));
     expect(key(mirrored(alike))).toBe(key(alike));
+    // (nor is the ferrocenium ion, of the same atoms and bonds, the ferrocene)
+    expect(key({ ...alike, atoms: alike.atoms.map((a) => (a.el === "Fe" ? { ...a, charge: 1 } : a)) })).not.toBe(key(alike));
   });
 
   it("reads bonds given all single by their places, and says where their orders are not known and one may have two sides", () => {

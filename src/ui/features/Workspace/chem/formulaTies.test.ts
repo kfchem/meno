@@ -1,6 +1,6 @@
 /**
  * A formula drawn of a molecule in 3D and what is tied by its atoms: the numbers and the state its drawing shows, and the configuration
- * of an allene, read from the molecule's places - by Meno's own reading, and by the plugin's answer. The plugin is stood in for as it answers: the heavy atoms in their order, and among them
+ * of an allene, read from the molecule's places - by Meno's own reading, and by the answer of a plugin chosen for it. The plugin is stood in for as it answers: the heavy atoms in their order, and among them
  * the hydrogens a drawing keeps as atoms - H2's, and the one on an imine's nitrogen.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,7 @@ import { ownOrder } from "../utils/drawnNumbers";
 import { drawingOf } from "./drawing";
 import { formulaOf } from "./make3d";
 
-// (Meno's own reading refused, where a test says so: the formula is then the plugin's answer, laid out)
+// (Meno's own reading refused, where a test says so: the formula of the plugin chosen for it does not rest on it)
 const own = vi.hoisted(() => ({ refused: false }));
 vi.mock("./fromSmiles", async (actual) => {
   const all = await actual<typeof import("./fromSmiles")>();

@@ -196,6 +196,27 @@ describe("an arrow's kinds, heads, dashes, weight and corners", () => {
     expect(pieces.filter((o) => o.length === 3)).toHaveLength(1);
   });
 
+  it("ends a dashed line in a dash at each whole head, never in a gap, whatever its length, its gaps alike", () => {
+    const t = plain.thickness / 2;
+    const forms: ArrowForm[] = [{}, { heads: 2 }, { kind: "noReaction" }, { kind: "equilibrium", full: true }];
+    for (const form of forms)
+      for (let long = 6; long < 12; long += 0.13) {
+        const end = { x: long, y: 0 };
+        const all = arrowPieces(from, end, { ...form, dash: true }, plain);
+        // (the dashes of the line, or of the upper of two: flat boxes as high as the line is wide)
+        const flat = all.filter((o) => Math.max(...ys(o)) - Math.min(...ys(o)) < 2 * t + 1e-9);
+        const top = Math.max(...flat.flatMap(ys));
+        const line = flat.filter((o) => Math.abs(Math.max(...ys(o)) - top) < 1e-9).sort((p, q) => Math.min(...xs(p)) - Math.min(...xs(q)));
+        const said = JSON.stringify({ form, long });
+        expect(line.length, said).toBeGreaterThan(1);
+        const gaps = line.slice(1).map((o, i) => [Math.max(...xs(line[i])), Math.min(...xs(o))]);
+        // (behind the head at its end a good part of a dash is seen, and behind the one at its start, where it has one)
+        expect(long - plain.headLength - gaps[gaps.length - 1][1], said).toBeGreaterThan(3 * 2 * t);
+        expect(gaps[0][0] - (form.heads === 2 ? plain.headLength : 0), said).toBeGreaterThan(3 * 2 * t);
+        for (const [a, b] of gaps) expect(b - a, said).toBeCloseTo(gaps[0][1] - gaps[0][0], 9);
+      }
+  });
+
   it("weighs its line: thin and thick as shares of the regular", () => {
     const wide = (o: P[]) => Math.max(...ys(o)) - Math.min(...ys(o));
     const line = (w: "thin" | "thick") => arrowPieces(from, to, { weight: w }, plain)[0];
@@ -743,7 +764,8 @@ describe("an arrow's line where it turns", () => {
     let turned = 0;
     for (const start of [null, 0, 0.03, 0.06, 0.1, 0.14, 0.2]) {
       const at = [{ x: -(start ?? 0), y: 0 }, ...path.slice(1)];
-      const pieces = drawn(at, start === null ? {} : { dash: true }, measures);
+      // (its dashes counted from its start: an arrow with a head has them set from the head)
+      const pieces = drawn(at, start === null ? {} : { dash: true, heads: 0 }, measures);
       for (const [k, c] of at.slice(1, -1).entries()) {
         // (a dash turns there: four and a half times the line's width long, three from the next)
         const u = way(side * (180 - angle));

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { ensurePyEnv, pyEnvReady } from "../pyEnv";
 import { pluginById, pluginsFilling, type PythonPlugin } from "../calc/catalog";
-import { ROLES, type RoleId } from "../plugins/roles";
+import { MENO_FILLS, ROLES, type RoleId } from "../plugins/roles";
 import { useAppSettings } from "../settings/appSettings";
 import { onWorkerStopped, workerOf, workerRunning } from "../plugins/process";
 import { useReaders } from "../calc/workers";
@@ -56,6 +56,12 @@ export function rolePlugin(role: RoleId): PythonPlugin | undefined {
   const added = addedFilling(role);
   if (picked && removed.includes(picked.id) && added.length === 1) return added[0];
   return picked ?? (added.length ? (added.length === 1 ? added[0] : undefined) : can.length === 1 ? can[0] : undefined);
+}
+
+/** Whether Meno itself does what a role is for: one it can fill (lib/plugins/roles `MENO_FILLS`), and nobody chose a plugin that is here to. */
+export function filledByMeno(role: RoleId): boolean {
+  const { roles, removed } = useAppSettings.getState().plugins;
+  return MENO_FILLS.includes(role) && !pluginsFilling(role).some((p) => p.id === roles[role] && !removed.includes(p.id));
 }
 
 /**

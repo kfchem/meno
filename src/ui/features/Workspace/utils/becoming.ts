@@ -140,7 +140,7 @@ function laidOut(part: Part, opts: LayoutOptions, zoom: number): Laid {
     const ring = (c.key ?? "").split("-").flatMap((id) => (index.has(Number(id)) ? [index.get(Number(id))!] : []));
     const owner: Owner = ring.length ? { ring } : { atom: nearest(c.c) };
     const color = "ring" in owner ? c.color && colour({ bond: bonds.findIndex((b) => ring.includes(b.a1) && ring.includes(b.a2)) }) : c.color;
-    const widthPx = opts.units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx;
+    const widthPx = (opts.units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx) * (c.times ?? 1);
     const on = circlePoints(c, ROUND);
     for (let k = 0; k < ROUND; k++) {
       const [p, q] = [on[k], on[k + 1]];

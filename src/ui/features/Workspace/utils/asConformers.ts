@@ -19,7 +19,7 @@ import { frameXyz, howUnlike, recordOfSet, setEntries, vibrationsAt } from "../w
 import { countMatched, matchedSaid, noneMatched, orderedLike } from "../workflow/renumbered";
 import { motionsFitting } from "./motions";
 import { inOneOrder } from "../../../../lib/chem/atomOrder";
-import { geometryKey, stereoIdentity } from "../../../../lib/entry";
+import { geometryKey, notShown, stereoIdentity } from "../../../../lib/entry";
 import { NO_ANSWER, NOT_ASKED, perceiveStereo, type Asker } from "../workflow/configurations";
 
 type Framed = Pick<Molecule3D, "atoms" | "bonds" | "frames"> & Partial<Pick<Molecule3D, "bondsFrom" | "atomsDiffer" | "path">>;
@@ -109,7 +109,7 @@ export const JOIN_REFUSED = {
   stereoisomers: "Not joined as conformers: the selected molecules are not all the same stereoisomer.",
   nothingTells: "Not joined as conformers: no plugin added tells which stereoisomer the selected molecules are.",
   notTold: "Not joined as conformers: the stereoisomer of one of the selected molecules could not be worked out.",
-  unspecified: "Not joined as conformers: one of the selected molecules has a stereocentre or double bond left unspecified.",
+  unspecified: "Not joined as conformers: the geometry of one of the selected molecules does not clearly show",
   calculations: "Not joined as conformers: the selected molecules come from different calculations.",
   sources: "Not joined as conformers: the selected molecules' energies come from different sources.",
   labels: "Not joined as conformers: the selected molecules' stereo labels differ, so they may be different stereoisomers.",
@@ -142,7 +142,8 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
   if (unknown) {
     if ("none" in asker) return JOIN_REFUSED.nothingTells;
     const st = unknown.stereo;
-    if (st?.perceived) return JOIN_REFUSED.unspecified;
+    const open = st?.perceived ? notShown(st.elements) : null;
+    if (st?.perceived) return open ? `${JOIN_REFUSED.unspecified} ${open}.` : JOIN_REFUSED.notTold;
     // (its own words: what it answered for the molecule, or what went wrong asking it - none where it gave no answer)
     const own = !st || st.why === NO_ANSWER ? "" : st.why.startsWith(NOT_ASKED) ? st.why.slice(NOT_ASKED.length) : st.why;
     const who = "read" in asker ? "" : `${asker.name || asker.plugin}: `;

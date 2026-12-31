@@ -18,6 +18,8 @@ import { handleTakes } from "../utils/pushHandle";
 import { pushTargetAt, sideOf } from "../../../../lib/chem/relationEnds";
 import { nearlyOfThing, relationNow } from "../utils/nearlyRead";
 import { NearlyMarks, type Said } from "./NearlyNotes2D";
+import { SIGN_REACH, signBox, signClear } from "../utils/signClear";
+import { labelHulls, labelSetOf } from "../../../../lib/chem/layout2d";
 import { carriedShapes, carriedTo, endPlaces, laidKey, pushShapes } from "../utils/pushes";
 import { drawnHydrogenEnds, linkMiddle, linkShapes, linkTargetAt, linkWords, type LinkLaidOut } from "../utils/links";
 import { useHydrogensSaid } from "../chem/useHydrogensSaid";
@@ -28,7 +30,7 @@ import { bySize, relationLevels, useRelationsGoing, type RelationLevel } from ".
 import { relationLook, useMarks } from "./markPresence";
 import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { arrowsGeometry } from "./arrowsInk";
-import { shapesGeometry } from "./pushInk";
+import { relationOutlines, shapesGeometry } from "./pushInk";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
 import { partUnder } from "../utils/labelHits";
@@ -221,16 +223,29 @@ export default function PushArrows2D() {
   shownLast.current = shown.now;
   // (as they are drawn, for a box or a lasso to take: utils/pushesShown)
   useEffect(() => showPushes(store, shown.now.map((x) => ({ id: x.push.id, shape: x.shape }))), [store, shown]);
-  // (those tied for a file's curved arrows, near to what it has: their mark at the top right of the curve - NearlyNotes2D)
+  // (those tied for a file's curved arrows, near to what it has: their mark at the top right of the curve - NearlyNotes2D -, off the letters, the bonds, the arrows and the other marks there)
   const near = useMemo((): readonly Said[] => {
     if (!shown.now.some((x) => x.push.nearly)) return NONE_SAID;
+    // (all the arrows there, each outline once, as the lines it is of)
+    const inked = shown.now.map(({ push, shape }) =>
+      relationOutlines(push, shape, m, lm).flatMap((points) => points.map((p, i) => ({ x1: p.x, y1: p.y, x2: points[(i + 1) % points.length].x, y2: points[(i + 1) % points.length].y }))),
+    );
+    const signs: P[][] = [];
     return shown.now.flatMap(({ push, shape }): Said[] => {
       const notes = nearlyOfThing(push.nearly, () => relationNow(push));
       if (!notes.length) return [];
       const along = Array.from({ length: 17 }, (_, i) => pointAt(shape, i / 16));
-      return [{ kind: "push", id: push.id, at: [Math.max(...along.map((p) => p.x)), Math.max(...along.map((p) => p.y)), 0], notes }];
+      const corner = { x: Math.max(...along.map((p) => p.x)), y: Math.max(...along.map((p) => p.y)) };
+      // (a label's letters reach as far from its atom as it is long)
+      const texts = layout.texts.filter((t) => Math.hypot(t.x - corner.x, t.y - corner.y) < SIGN_REACH * 2 + t.text.length * opts.fontPx);
+      const at = signClear(corner, {
+        letters: [...texts.flatMap((t) => labelHulls(t, opts.fontPx, labelSetOf(opts)).map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + p.y })))), ...signs],
+        lines: [...layout.lines, ...inked.flat().filter((l) => Math.hypot(l.x1 - corner.x, l.y1 - corner.y) < SIGN_REACH * 2)],
+      });
+      signs.push(signBox(at));
+      return [{ kind: "push", id: push.id, at: [at.x, at.y, 0], notes }];
     });
-  }, [shown]);
+  }, [shown, layout, opts, m, lm]);
   // (one mesh for each colour they are drawn in: the bonds' ink, unless an arrow is given its own - an arrow between atoms, the
   // style's for them where it sets one - and, settling, one for those fading out and one for those coming in, each as opaque as
   // it has come)

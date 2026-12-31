@@ -31,7 +31,7 @@
  * *failed* exit.
  */
 import { boltzmann, weightsOf } from "../boltzmann";
-import { stereoIdentity, type Entry, type EntryStereo, type Property } from "../entry";
+import { notShown, stereoIdentity, type Entry, type EntryStereo, type Property } from "../entry";
 import { failedWith, groups, inGroups, numberIn, PROPERTY, symmetryHeld, symmetryOf, tally, workedOutUnlike, type NodeOutcome } from "./base";
 
 /** How near a free energy's temperature must be to the node's to be the same, in kelvin. */
@@ -75,7 +75,8 @@ function configurationUnknown(e: Entry): string | null {
       const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
       return `${list} ${names.length > 1 ? "are" : "is"} too close to flat to have a configuration`;
     }
-    return "a configuration of it (R/S, E/Z) is left unspecified";
+    const unclear = notShown(stereo.elements);
+    return `${unclear ? `its geometry does not clearly show ${unclear}` : "it is not said what read its configuration (R/S, E/Z)"}, so stereoisomers could not be told apart`;
   }
   return null;
 }
