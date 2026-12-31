@@ -1578,8 +1578,8 @@ Orbitals and densities drawn as surfaces. Agreed with the maintainer on
   list's row can carry a surface, as one can carry a motion: chosen, Meno
   draws it.
 - **Drawn by Meno.** The surface where the grid takes a value (marching
-  cubes, worked out off the main thread), going over to another as the
-  value changes. An orbital's two phases in two colours, a density's in
+  cubes, worked out off the main thread), its shape changing into the next
+  one's as the value, or the row, changes. An orbital's two phases in two colours, a density's in
   one, seen through - a lobe behind another, of either phase, showing
   through it as it lies (since 2026-10-11: before, the positive
   phase was laid over the negative wherever they crossed on the screen).

@@ -179,7 +179,9 @@ export class SurfaceShape {
       this.ready = [];
       if (last) this.show(last);
     } else {
-      let u = Math.min(1, way.u + Math.min(Math.max(dt, 0), FRAME) / DURATION.move);
+      let u = way.u + Math.min(Math.max(dt, 0), FRAME) / DURATION.move;
+      // (within half a frame of its end it is there)
+      if (u > 1 - FRAME / DURATION.move / 2) u = 1;
       const goes = !this.goal && !!this.geometry;
       // (no further than the step that comes next: one late is waited for)
       u = Math.min(u, goes && !way.shown ? Math.max(way.asked, (DRAWN_IN_FRAMES * FRAME) / DURATION.move) : way.asked);
