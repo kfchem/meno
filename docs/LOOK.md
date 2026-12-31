@@ -476,7 +476,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - **What goes, goes as it came**: Quick Add's groups open and shut in
   `base`, evenly both ways, so that it stays as high as it is as one
   takes another's place; an icon's name fades out where it stood; a
-  tab of the column gives its room up as it fades. Going, none of them
+  tab of the column gives its room up as it fades. A list of a
+  molecule's results closed, or another opened in its place, fades where it
+  hung; and a tab of the page closed gives up all of its room, those after
+  it closing up at one pace. Going, none of them
   takes a click or a key, nor is read out.
 - **A row, a form or a button that comes or goes** makes its room eased,
   what lies by it going along: a row or a form of a card or a panel

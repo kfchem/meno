@@ -5,7 +5,7 @@ import { longPressMs } from "../longPress";
 import PageHtml from "./PageHtml";
 import MeasureField from "./MeasureField";
 import { useFrame, useThree } from "@react-three/fiber";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
 import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
 import { DURATION, TAU, frameStep } from "../../../theme/motion";
@@ -315,7 +315,7 @@ export type Molecule3DViewProps = {
   /** Its atoms marked, as its drawing's atom under the pointer is: a list's row pointed at, or chosen. */
   marked?: number[];
   /** One of its calculation's lists, open under it (CalcList3D). */
-  list?: ReactNode;
+  list?: ReactElement;
   /** The surface it shows - a list's row chosen - and the value it is drawn at; none, none (or one fading out). */
   surface?: Grid | null;
   surfaceIso?: number;
@@ -2190,6 +2190,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // (one of a stack: its stack's chip says which, not its own - StackChip3D)
   const count = solid.frames.length;
   const chipThere = (count > 1 || !!m.conformerSet || !!m.calc || named3d(m) || !!m.failed?.some(Boolean)) && !props.stacked && !props.rising;
+  // (its list closed, or another opened in its place, fades where it was, as it came; it does nothing more meanwhile)
+  const lists = usePresence(chipThere && props.list ? [props.list] : [], (l) => String(l.key));
   const chipKey = `chip:${m.id}`;
   const facts = useMemo<ChipFacts>(
     () => ({
@@ -2563,11 +2565,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
           {/* (what goes under the chip - a list of results - in HTML of its own, below the chip WebGL draws, as far down as it is
               tall now: its controls not yet drawn by WebGL. What holds it lies from the chip's middle on, over half of it, and takes no
               press: the list alone does) */}
-          {chipThere && props.list && (
+          {lists.length > 0 && (
             <PageHtml zIndexRange={chip.raised ? CHIP_RAISED_Z : [30, 20]} style={{ pointerEvents: "none" }}>
               <div className="meno-control-chip flex flex-col items-center" style={{ transform: `translate(-50%, ${pagePx(FRAMES_CHIP_GAP + chip.heightPx)})` }}>
-                <div className="flex flex-col items-center" style={{ ...SIZED_TOP, pointerEvents: "auto" }}>
-                  {props.list}
+                <div className="relative flex flex-col items-center" style={SIZED_TOP}>
+                  {lists.map(({ key, item, leaving }) => (
+                    <div key={key} data-leaving={leaving || undefined} inert={leaving} className={leaving ? "meno-fade-out absolute top-0" : undefined} style={{ pointerEvents: leaving ? "none" : "auto" }}>
+                      {item}
+                    </div>
+                  ))}
                 </div>
               </div>
             </PageHtml>
