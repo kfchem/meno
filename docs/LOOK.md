@@ -239,7 +239,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   bond's line, or folds onto it; hashes, dashes and waves fade as the line
   they stand for does; a ring's circle is as strong as its double bonds are
   not; a ring's fill and a highlight come and go, and a colour goes over
-  from the old to the new (`quick`, as a control's colours do). A second
+  from the old to the new (`quick`, as a control's colours do). It begins
+  one frame's step on, drawn so by the change itself: the frame that shows
+  it draws nothing of it again, so that no drawing comes later for it. A second
   change on the way goes on from what is drawn then; Undo and Redo go as
   the change did. The document is changed at once, and it is the document's
   drawing that a click finds (`endOf`). A label that is another goes over
@@ -254,9 +256,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   new bond grows out of the atom it is on, from no length, with all that
   hangs on it - a group, or a ring on one atom, out of that atom - and the
   letters of a new atom come with it, faint first; what is deleted draws
-  back into what is left, each bond into the atom of it that stays, and a
-  part cut off stays where it is. The highlight on a bond deleted under the
-  pointer goes with it. A ring fused on a bond opens evenly out of
+  back into what is left, each bond into the atom of it that stays - gone
+  as it gets there, where that has letters: no dot is left beside them -,
+  and a part cut off stays where it is. The highlight on a bond deleted
+  under the pointer goes with it, and the shade under atoms deleted together
+  goes with each of them, as far and as fast. A ring fused on a bond opens evenly out of
   that bond: it is the same ring in every frame, only flatter, its circle
   and its fill with it. A bridge, or the rest of a ring, whose two ends no
   bond is between, opens so out of the line between them, and as that shows
@@ -265,7 +269,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   stay, come and go in strength. The symbol of the atom it is on stays
   as it is, whole in every frame, and what goes or comes of its other
   letters - the 2 of NH2, the H of OH, one that goes from beside the N to
-  under it - fades where it stands in `quick` (`utils/labelRuns`); a bond
+  under it - fades where it stands in `quick` (`utils/labelRuns`), and so
+  does a sign by them or by a bare corner, a charge's or a radical's dots;
+  the mark of a wrong valence comes and goes in `quick` too, evenly; a bond
   is drawn no nearer than beside the letters there are at the end. Undone,
   deleted or grown on in the middle, it goes on from what is drawn. The
   first bond on an empty page comes into view as a structure put down does.
