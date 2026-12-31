@@ -818,8 +818,8 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   *Remove duplicates* step does.
 - **Minimise with restraints, and a search that holds them.** Meno does
   *Minimise with restraints* itself (WORKFLOWS.md, *Minimise with restraints,
-  by Meno*), and a plugin may fill it besides, a step being the one's it was
-  put down as. The RDKit plugin fills it: each entry minimised in MMFF94
+  by Meno*), in the same three force fields under the same names, and a plugin
+  may fill it besides, a step being the one's it was put down as. The RDKit plugin fills it: each entry minimised in MMFF94
   (or MMFF94s, or UFF, as the step asks; where MMFF has no parameters,
   UFF in its place, or the entry refused, as the step's *Where MMFF has no
   parameters* says - UFF unless chosen otherwise; refused, said, where
