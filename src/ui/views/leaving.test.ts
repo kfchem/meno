@@ -64,6 +64,8 @@ function windowOf(tabs: Record<string, string[]>, office?: { of: string; id: num
       seen.closed.push(id);
       dispatch({ type: "CLOSE_TAB", id });
     },
+    unlink: () => undefined,
+    closeWithDocument: () => undefined,
     show: (what) => void (seen.shown = what),
     say: (notice) => void seen.said.push(notice),
   });

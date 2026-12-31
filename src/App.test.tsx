@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import App from "./App";
+import type { TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
 import { beingWritten } from "./lib/doc/beingWritten";
 import { IS_MAC } from "./lib/doc/shortcuts";
@@ -23,9 +24,13 @@ import { askToOpenFiles } from "./ui/layouts/commands";
 import { setFileTaker } from "./ui/views/files";
 import { registerKinds } from "./lib/io/kinds";
 import { setInstalled } from "./lib/plugins/inPlace";
+import { platform, setPlatform } from "./lib/platform";
+import { office } from "./lib/platform/app/office";
+import { desktop } from "./lib/platform/app/transport";
 
 await (await import("./test/appsFiles")).appsFiles();
 (await import("./test/appsPlugins")).appsPlugins();
+setPlatform({ ...platform(), office: office(desktop) });
 
 // (the shell as its parts have it: the tabs' controller, the tabs and their documents, the question drawn; the window's own closing; and how it came out)
 const app = vi.hoisted(() => ({
@@ -46,12 +51,15 @@ const app = vi.hoisted(() => ({
   /** Who hears the app menu's items, and how often the window was told to close. */
   menu: new Set<(e: { payload: unknown }) => void>(),
   windowClosed: 0,
+  /** The structures Office has asked to have opened, and who hears of Office. */
+  pending: [] as { id: number; record: string; name: string }[],
+  ole: {} as Record<string, (e: { payload: unknown }) => void>,
 }));
 // (Meno's back end has nothing to say: no page before this one that stopped, Meno not started from inside another app, no file opened, no plugin set up)
 vi.mock("@tauri-apps/api/core", async (real) => ({
   ...(await real<object>()),
   isTauri: () => true,
-  invoke: async (what: string, given?: { path?: string }) => (what === "true_path_of" ? given!.path : what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : what === "opened_files" ? app.given.splice(0) : what === "page_hold_opens" ? null : []),
+  invoke: async (what: string, given?: { path?: string }) => (what === "ole_take_pending" ? app.pending.splice(0) : what === "ole_started_for_office" ? true : what === "true_path_of" ? given!.path : what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : what === "opened_files" ? app.given.splice(0) : what === "page_hold_opens" ? null : []),
 }));
 vi.mock("@tauri-apps/plugin-fs", async (real) => ({ ...(await real<object>()), readFile: async (path: string) => new TextEncoder().encode(app.disk[path]) }));
 vi.mock("./lib/net/network", async (real) => ({ ...(await real<object>()), startNetwork: async () => undefined, applyNetworkSettings: async () => undefined }));
@@ -59,6 +67,7 @@ vi.mock("@tauri-apps/api/event", async (real) => ({
   ...(await real<object>()),
   listen: async (name: string, run: (e: { payload: unknown }) => void) => {
     if (name === "edit-menu") app.menu.add(run);
+    if (name.startsWith("ole-")) app.ole[name] = run;
     return () => void app.menu.delete(run);
   },
 }));
@@ -387,5 +396,33 @@ describe("a workspace file that is its JSON alone, no zip", () => {
     await w.waits(50);
     expect(tabs(w).map(([name]) => name)).not.toContain("early.meno");
     expect(app.said).toBe("early.meno could not be read: it is not a workspace Meno reads.");
+  });
+});
+
+describe("structures of an Office document, in a Meno started for it, as the document closes", () => {
+  it("one whose file lacks something stays as that file's tab, and Meno with it; the others close, and Meno once none is left", async () => {
+    for (const drawn of [true, false]) {
+      app.windowClosed = 0;
+      app.pending = [7, 8].map((id) => ({ id, record: "{}", name: "Report.docx" }));
+      const w = await shell();
+      await w.waits(20);
+      const labels = () => w.ctl().tabOrder.map((id) => (app.deck!.tabs[id] as { meta: { label: string } }).meta.label);
+      expect(labels()).toEqual(["Report.docx - Office", "Report.docx - Office"]);
+      const [own, none] = w.ctl().tabOrder;
+      await w.does(() => storeOf(w.docOf(own) as unknown as DocumentStore<WorkspaceDocument>).getState().markSavedAs("C:\\w\\scheme.meno"));
+      if (drawn) await w.changes(own);
+      await w.changes(none);
+      await w.does(() => (app.ole["ole-close"]({ payload: 7 }), app.ole["ole-close"]({ payload: 8 }), app.ole["ole-idle"]({ payload: null })));
+      await w.waits(20);
+      expect([labels(), app.drawn, app.said, app.windowClosed > 0]).toEqual([drawn ? ["scheme.meno"] : [], null, null, !drawn]);
+      if (drawn) {
+        expect((app.deck!.tabs[own] as TabInstance).content.data).toMatchObject({ officeId: undefined });
+        // (its × asks as any tab's, and tells no document)
+        await w.does(() => w.ctl().close(own));
+        expect(w.asked()!.title).toBe('Close "scheme.meno"?');
+        await w.does(() => w.asked()!.onCancel());
+      }
+      await unmount();
+    }
   });
 });

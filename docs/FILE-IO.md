@@ -1167,8 +1167,17 @@ How these behave:
   is still to go and closed, and asked about only where the document did
   not take it. Saved to a file since, it is sent to the document likewise,
   its file not written by that, and then asked about as any other where the
-  file lacks something (`documentSendOf`, `lib/doc/savers.ts`). A document
-  closed in Office closes the tab with it, and nothing is asked.
+  file lacks something (`documentSendOf`, `lib/doc/savers.ts`).
+- **The Office document closed, or its object deleted there** (`documentGone`,
+  `ui/views/leaving.ts`), the tab closes with it, and nothing is asked - but
+  where it has a `.meno` of its own that lacks something, as the tab's mark
+  says once the document counts no more: then it stays, an ordinary tab of
+  that file, named after it and marked. Nothing is said of it, the page stays
+  as it was, and nothing is sent to the document or asked of it any more
+  (`endOfficeLink`, `Workspace/officeSend.ts`). A save under way is waited for
+  first, and so is Save As asking where; and, with a file, so is what is in
+  hand on the page - a bond being drawn out, a label being typed -, as what
+  the file lacks is known only then.
   - **A file only opened is no change.** What Open puts on an empty page, and
     what is dropped on one - a structure's file, a drawing's, a text, a PDF, a
     picture, one or several dropped together - leaves the tab without its mark,

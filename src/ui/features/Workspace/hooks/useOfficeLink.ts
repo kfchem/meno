@@ -44,11 +44,11 @@ export function useOfficeLink(officeId: number | undefined) {
     if (officeId == null || !doc) return;
     // The whole of it in view, however it sat in the document - asked for
     // once the canvas is up: opening asks too, but before there is a view.
-    const fit = window.setTimeout(() => store.getState().requestFit(), FIT_AFTER_MS);
+    const fit = setTimeout(() => store.getState().requestFit(), FIT_AFTER_MS);
     const link = linkToOffice(store, (record, emf) => sendToOffice(officeId, record, emf), doc);
-    const off = setOfficeSend(store, link.sendNow);
+    const off = setOfficeSend(store, link.sendNow, link.end);
     return () => {
-      window.clearTimeout(fit);
+      clearTimeout(fit);
       off();
       link.stop();
     };
@@ -78,13 +78,15 @@ const sameGiven = (was: WorkspaceDocument, now: WorkspaceDocument): boolean => {
  * changed only while something is in no document. Once it has a file of its
  * own, that is what it is saved in, and the document only another place that
  * is to have it: the tab is marked while either lacks something. `sendNow`
- * sends what is still to go at once; `stop` ends it.
+ * sends what is still to go at once; `stop` ends it, and `end` does as the
+ * document is gone: what is on its way there is then neither given nor
+ * missed, and the tab is marked for what its file lacks alone.
  */
 export function linkToOffice(
   store: Pick<EditorStore, "getState" | "subscribe">,
   give: (record: string, emf: Uint8Array) => Promise<unknown>,
   doc: Pick<DocumentStore<WorkspaceDocument>, "getState" | "markSaved" | "markBehind">,
-): { stop: () => void; sendNow: SendNow } {
+): { stop: () => void; end: () => void; sendNow: SendNow } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   // what the document shows already: what it gave the canvas, as it stands
   // once the opening has settled, then what it took of what was sent
@@ -94,6 +96,7 @@ export function linkToOffice(
   // the workspace as the document has it, as far as it takes one
   let taken: WorkspaceDocument | null = null;
   let stopped = false;
+  let gone = false;
   const tellBehind = () => {
     const s = store.getState();
     // (an emptied canvas leaves the document the last picture it had: nothing is still to go)
@@ -125,7 +128,7 @@ export function linkToOffice(
       of: now,
       taken: Promise.allSettled([picture, sending?.taken])
         .then(() => picture)
-        .then(({ record, emf }) => give(record, emf))
+        .then(({ record, emf }) => (gone ? undefined : give(record, emf)))
         .then(() => void ((shown = key), (taken = now)))
         .finally(() => {
           if (sending === mine) sending = null;
@@ -136,10 +139,15 @@ export function linkToOffice(
   };
   const settled = () => void send().catch((e: unknown) => console.warn("the document did not take the structure", e));
   const sendNow = async (restKept = false) => {
-    if ((await send()) || restKept) return true;
+    try {
+      if ((await send()) || restKept) return true;
+    } catch (e) {
+      if (!gone) throw e;
+    }
+    if (gone) return true;
     throw new Error(HOLDS_MORE_SAID);
   };
-  const stop = store.subscribe((s, prev) => {
+  const unsubscribe = store.subscribe((s, prev) => {
     tellBehind();
     const same =
       s.model === prev.model &&
@@ -164,13 +172,18 @@ export function linkToOffice(
   // (the opening may be done already, or still settling: either way, what
   // there is once it settles is what the document shows)
   timer = setTimeout(settled, SETTLE_MS);
+  const stop = () => {
+    clearTimeout(timer);
+    unsubscribe();
+    stopped = true;
+    tellBehind();
+  };
   return {
     sendNow,
-    stop: () => {
-      clearTimeout(timer);
+    stop,
+    end: () => {
+      gone = true;
       stop();
-      stopped = true;
-      tellBehind();
     },
   };
 }
