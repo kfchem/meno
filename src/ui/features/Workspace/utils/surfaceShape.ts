@@ -6,7 +6,7 @@
  * counted by who draws them.
  */
 import * as THREE from "three";
-import { DURATION, EASE_LEAVE, eased } from "../../../theme/motion";
+import { DURATION, EASE_LEAVE, eased, easeOut } from "../../../theme/motion";
 import { backToFront } from "./backToFront";
 import type { Vec3 } from "./isosurface";
 import { menoShader } from "./menoShader";
@@ -54,8 +54,12 @@ export class SurfaceShape {
   private drawsIn = 0;
   /** What it is to be. */
   private goal: Shape<PlacedGrid> | null = null;
-  /** The way it is on: what it set off from, and how much of its time is gone, asked for and seen, 0 to 1. */
-  private way: { was: Now; u: number; asked: number; shown: number } | null = null;
+  /**
+   * The way it is on: what it set off from, how far it is gone by how much of its time is, and how much of that is gone, asked for and seen,
+   * 0 to 1. As gentle out of its start as into its end; one set off in the middle of another is on the move already, and goes on at once - a
+   * key held down on the slider is so followed as it repeats.
+   */
+  private way: { was: Now; gone: (u: number) => number; u: number; asked: number; shown: number } | null = null;
   /** Another waits till this way is gone. */
   private next = false;
   /** Whether what is wanted is to be put in the place of what is seen, no way between. */
@@ -107,9 +111,10 @@ export class SurfaceShape {
   }
 
   private setOff(): void {
+    const moves = !!this.way?.shown && this.way.shown < 1;
     this.stop();
     this.cost = 0;
-    if (this.seen || this.goal) this.way = { was: this.seen, u: 0, asked: 0, shown: 0 };
+    if (this.seen || this.goal) this.way = { was: this.seen, gone: moves ? easeOut : (u) => eased(EASE_LEAVE, u), u: 0, asked: 0, shown: 0 };
   }
 
   /** The next step asked for, where one is wanted and none is being worked out. */
@@ -128,7 +133,7 @@ export class SurfaceShape {
       way.asked = u;
     } else if (this.stale) this.stale = false;
     else return;
-    const seen: Now = way && u < 1 ? { was: way.was, is: goal, e: eased(EASE_LEAVE, u) } : goal;
+    const seen: Now = way && u < 1 ? { was: way.was, is: goal, e: way.gone(u) } : goal;
     const { pair, look } = this;
     const come = (drawn: Drawn | null) => {
       this.ready.push({ u, drawn, pair, look, seen: drawn?.iso != null && isWay(seen) && coloursIn(seen).length === 1 ? { ...(seen.is ?? lastOf(seen))!, iso: drawn.iso } : seen });
@@ -195,7 +200,7 @@ export class SurfaceShape {
           else if (this.goal !== now.seen) this.stale = true;
         }
       }
-      this.uniforms.drawnIn.value = this.way === way && goes ? (eased(EASE_LEAVE, u) - eased(EASE_LEAVE, way.shown)) * this.drawsIn : 0;
+      this.uniforms.drawnIn.value = this.way === way && goes ? (way.gone(u) - way.gone(way.shown)) * this.drawsIn : 0;
     }
     this.ask();
     return !!this.way || !!this.ready.length;

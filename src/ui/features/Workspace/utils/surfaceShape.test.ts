@@ -107,8 +107,8 @@ describe("a surface's way, frame by frame", () => {
     const midway = (await p.frames(6)).at(-1)!;
     p.s.become(at(0.05));
     const back = (await p.frames(14)) as number[];
-    expect(back[0]).toBeGreaterThan(midway);
-    expect(back[0] - midway).toBeLessThan(0.002);
+    // (on the move already: a fifth of the way in its first frame, 1 - (1 - 1 / 13.2) ** 3, not a hundredth)
+    expect(back[0]).toBeCloseTo(between(midway, 0.05, 0.2105), 3);
     expect(back.at(-1)).toBe(0.05);
   });
 

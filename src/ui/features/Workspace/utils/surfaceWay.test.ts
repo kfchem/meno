@@ -61,10 +61,10 @@ describe("a surface on its way", () => {
     }
   });
 
-  it("from nothing grows from a small one, a fifth of the way from the grid's greatest value, and back to it", () => {
+  it("from nothing grows from a small one, a tenth of the way from the grid's greatest value, and back to it", () => {
     const drawn = waysOf({ falls });
-    const start = 0.6;
-    for (const e of [0.2, 0.6]) {
+    const start = 0.3;
+    for (const e of [0.3, 0.6]) {
       isSphere(drawn({ was: null, is: at("falls", Math.exp(-3)), e }), start + (3 - start) * e);
       isSphere(drawn({ was: at("falls", Math.exp(-3)), is: null, e }), 3 + (start - 3) * e);
     }
@@ -149,7 +149,7 @@ describe("a surface on its way", () => {
 
   it("draws in, as it goes, by the slope at its surface: a sphere by the logarithm of its smallest over its value", () => {
     const d = waysOf({ falls })(at("falls", Math.exp(-3)))!;
-    expect(d.drawsIn).toBeCloseTo(2.4, 1);
+    expect(d.drawsIn).toBeCloseTo(2.7, 1);
   });
 });
 

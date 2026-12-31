@@ -294,8 +294,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   the places of greatest value, and one hidden draws back into them, from the
   next frame on. Colours, and how far it is seen through, go over on the
   shape. The one drawn stays till the first step of the way is worked out;
-  another asked for on the way sets off from what is seen. Under a hand that
-  drags the slider the surface follows the hand, with no ease behind it. No
+  another asked for on the way sets off from what is seen, on the move as it
+  is (`easeOut`), so that a key held down on the slider is followed. Under a
+  hand that drags the slider the surface follows the hand, with no ease behind it. No
   frame waits for its shader: that is made ready as the page starts
   (`WarmShaders3D`), and a surface that comes before it is there waits
   undrawn. In a talk, a picture and a print it is there whole; and so it is

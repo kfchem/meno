@@ -35,7 +35,7 @@ export const MOST_ON_THE_WAY = 96 ** 3;
  * How far from its grid's greatest value to its own the value is of the smallest surface seen of one that comes or goes, 0 to 1: at the
  * greatest itself there is nothing to be seen, and a surface that grew from there would show itself some frames late.
  */
-export const SMALLEST = 0.2;
+export const SMALLEST = 0.1;
 
 export const isWay = <G>(s: Seen<G>): s is Way<G> => !!s && "was" in s;
 
