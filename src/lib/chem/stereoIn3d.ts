@@ -85,8 +85,7 @@ export function stereoIn3d(atoms: readonly SolidAtom[], bonds: readonly SolidBon
 
 /** The hands its shape keeps besides (./unreadHands), each as an axis with its sense: a long helicene's, across the bonds of its inner rim, and a small ring's trans double bond's. */
 function handsHeld(input: IdentityInput, places: readonly Place[]): Axial[] {
-  const near: number[][] = input.atoms.map(() => []);
-  for (const b of input.bonds) (near[b.a].push(b.b), near[b.b].push(b.a));
+  const near = aroundIn(input);
   const trans = input.atoms.map(() => -1);
   for (const b of input.bonds) if (b.order === 2 && b.stereo) [trans[b.a], trans[b.b]] = [b.b, b.a];
   const out: Axial[] = [];
@@ -109,8 +108,7 @@ function handsHeld(input: IdentityInput, places: readonly Place[]): Axial[] {
 
 /** The key of its centres and of the faces its metals are on, as one: each atom of such a ring or chain a centre, the metal its fourth neighbour. Its bonds all single, for a double bond's end is no centre. */
 function facedKey(input: IdentityInput, places: readonly Place[], faces: readonly { metal: number; atoms: readonly number[] }[]): string {
-  const near: number[][] = input.atoms.map(() => []);
-  for (const b of input.bonds) (near[b.a].push(b.b), near[b.b].push(b.a));
+  const near = aroundIn(input);
   const metals = new Set(faces.map((x) => x.metal));
   const seen = new Map(faces.flatMap(({ metal, atoms }) => atoms.flatMap((c) => {
     const [p, q, r = -1] = near[c].filter((x) => !metals.has(x));
@@ -119,6 +117,16 @@ function facedKey(input: IdentityInput, places: readonly Place[], faces: readonl
     return [[c, { neighbours: [p, q, r, metal], volume: signedVolume(to(p), to(q), to(metal)) > 0 ? (1 as const) : (-1 as const) }] as const];
   })));
   return identityKey({ atoms: input.atoms.map((a, i) => (seen.has(i) ? { ...a, tetra: seen.get(i)! } : a)), bonds: input.bonds.map((b) => ({ a: b.a, b: b.b, order: 1 })) });
+}
+
+/** Each atom's neighbours. */
+function aroundIn(input: IdentityInput): number[][] {
+  const near: number[][] = input.atoms.map(() => []);
+  for (const b of input.bonds) {
+    near[b.a].push(b.b);
+    near[b.b].push(b.a);
+  }
+  return near;
 }
 
 /** The fewest bonds from one atom to another through none of `not`. */
@@ -131,8 +139,7 @@ function steps(near: readonly (readonly number[])[], from: number, to: number, n
 
 /** Whether a bond of a molecule whose orders are not known stands as a double bond with two sides may: two flat ends in one plane, in no small ring, the one side another compound than the other. */
 function mayBeDouble(input: IdentityInput, places: readonly Place[]): boolean {
-  const near: number[][] = input.atoms.map(() => []);
-  for (const b of input.bonds) (near[b.a].push(b.b), near[b.b].push(b.a));
+  const near = aroundIn(input);
   const bare = (i: number) => near[i].length + (input.atoms[i].hs ?? 0) <= 3 && near[i].length > 1 && ["C", "N"].includes(input.atoms[i].el);
   return input.bonds.some((b, k) => {
     if (!bare(b.a) || !bare(b.b) || inSmallRing(input, k)) return false;
