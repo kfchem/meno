@@ -16,7 +16,7 @@ import { NOT_SHOWN, whereToCome } from "../parts/needs";
 import { toCome } from "../parts/registry";
 import { readRecord } from "./copyPaste";
 import { drawingOfFile } from "./drawingFiles";
-import { putAndShown } from "./arrivalView";
+import { putAndShown, putFileShown } from "./arrivalView";
 import { putPdfs, putPictures } from "./putRows";
 import { footOf, freeRoomFor, importedScheme, placeOpened, pointedFoot, pointedPlace, roomByItself } from "./freePlace";
 import { style3dOf } from "../style3dOf";
@@ -30,7 +30,7 @@ import { leftOutSaid } from "./readNotes";
 import { readKept, readWorkspace } from "./workspace";
 import { centredAt, drawnInStyle } from "./copyPaste";
 import { NO_OPENING, type Opening } from "./opening";
-import { isBlankDocument, schemeOf } from "../document";
+import { isBlankDocument, nothingOnPage, schemeOf } from "../document";
 import type { Drawn, EditorState, Molecule3D } from "../store/types";
 
 /** One file, read as what it is - as Open reads it - not yet on the page. */
@@ -113,7 +113,7 @@ export function putStructure(st: EditorState, result: ProcessedFileResult, at: P
 /** A drawing opened, a record's or one read from a file: in free space near `at`, never on a shape or in one, nor in a conversation's frame (./freePlace `roomByItself`), selected, one step to undo - and seen, the view eased to it as little as shows it (./arrivalView): one a reader gave of its file (`given`), on a page with nothing on it, whole, as a structure's file opened there is. */
 export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, at: Pt, given = false): void {
   const st = store.getState();
-  const whole = given && isBlankDocument(st.writing());
+  const whole = given && nothingOnPage(st.writing());
   const style = styleOf(st.docStyle);
   const put = () => st.pasteModel(centredAt(drawn, roomByItself(st, pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, true), at, style, [], drawn)), "add structure");
   if (!whole) return putAndShown(store, put);
@@ -239,7 +239,7 @@ export async function putSeveral(
       const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
       // (one a reader gave of its file: shown where it was dropped too, as a structure's file is; pasted where nobody pointed, any)
       if (place === at && !r.given && !to.unpointed) put();
-      else putAndShown({ getState: get }, put);
+      else (r.given ? putFileShown : putAndShown)({ getState: get }, put);
     }
     // structures' files that are no group: each in free space, one beside the other
     for (const k of alone) putStructure(get(), structures[k].result, at, to.unpointed ? false : "dropped", to.unpointed);
