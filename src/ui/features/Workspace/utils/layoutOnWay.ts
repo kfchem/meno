@@ -52,6 +52,9 @@ const ACROSS = 0.5 * NOMINAL_BOND_LENGTH;
 /** What reaches along this share of its bond is one of the bond's own lines, or the shape it is drawn as: a dash, a hash and a piece of a wave are all shorter. */
 const WHOLE = 0.3;
 
+/** Over the last of its way, as much as this is of it, what is drawn back to beside letters goes: evenly in time (its root, as the way slows down by its cube - theme/motion `easeOut`). */
+const SHUTS = 0.25;
+
 const KINDS = ["lines", "polys", "fills", "circles", "under"] as const;
 type Kind = (typeof KINDS)[number];
 type Mark = LineSeg | Poly | Circle | Under;
@@ -59,7 +62,7 @@ type Mark = LineSeg | Poly | Circle | Under;
 /** How an atom goes: with which structure (0, none: it stays), about its middle, and what the turn leaves it to move. */
 type Goes = { part: number; x: number; y: number; rx: number; ry: number };
 /** One of the things drawn: as it is at the end - or was, going - its points, by where they begin in the way's lists, and how strong it is, from and to. */
-type Drawn = { mark: Mark; was?: Mark; at: number; n: number; from: number; to: number; /** Going, with none to answer to: whose it is. */ of?: Of; /** It opens from its bond's line: nothing of it there at the start. */ opens?: true; /** Of a ring's circle that opens or closes with its ring: how large, from and to. */ r?: [number, number]; /** Of a label: as quick as its letters. */ quick?: true };
+type Drawn = { mark: Mark; was?: Mark; at: number; n: number; from: number; to: number; /** Going, with none to answer to: whose it is. */ of?: Of; /** It opens from its bond's line: nothing of it there at the start. */ opens?: true; /** Of a ring's circle that opens or closes with its ring: how large, from and to. */ r?: [number, number]; /** Of a label: as quick as its letters. */ quick?: true; /** Drawn back to beside letters, where no line hides the end of it: gone as it is there. */ shuts?: true };
 type Label = { text: TextItem; was?: TextItem; /** How strong at the start, of what it is at the end: one coming with its atom. */ seen: number; atom: Goes; x0: number; y0: number; dx: number; dy: number; dx1: number; dy1: number };
 /** The colours of what is given none of its own: the bonds', and the labels'. */
 export type Inks = { line: string; label: string };
@@ -640,6 +643,12 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     const a = at.get(of.a);
     return kind === "fills" && !!a && Math.hypot((m as Circle).c.x - a.x, (m as Circle).c.y - a.y) < 1e-6;
   };
+  /** Whether what is drawn by `of` goes back into an atom that has letters, or into one that does. */
+  const besideLetters = (of: Of): boolean => {
+    let stem = leavers.get(of.b) ?? leavers.get(of.a);
+    while (stem && leavers.has(stem.into)) stem = leavers.get(stem.into);
+    return !!stem && stem.cut > 1e-6;
+  };
   const byLines = (name: number | string) => looked.get(name) === "lines" && looks.get(name) === "lines";
   // (the ends of the lines on their way, by their bonds: where each is to be, or was, and which point it is - a cap there goes with it)
   type Tip = Vec2 & { k: number };
@@ -851,7 +860,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
           const [x, y] = [q.x + short * (stem?.dx ?? 0), q.y + short * (stem?.dy ?? 0)];
           put(0, x, y, g.x - x, g.y - y, x, y);
         }
-        const d: Drawn = { mark: s.mark, was: s.mark, at, n, from: s.strength, to: ofLine(kind, s.mark, s.of, placeOf) && (flat ? flat.over : !spansGap(s.of, stem, endOf)) ? 1 : 0, of: s.of, ...(ring && kind === "circles" ? { r: [(s.mark as Circle).r, 0] } : {}) };
+        const d: Drawn = { mark: s.mark, was: s.mark, at, n, from: s.strength, to: ofLine(kind, s.mark, s.of, placeOf) && (flat ? flat.over : !spansGap(s.of, stem, endOf)) ? 1 : 0, of: s.of, ...(!flat && besideLetters(s.of) ? { shuts: true } : {}), ...(ring && kind === "circles" ? { r: [(s.mark as Circle).r, 0] } : {}) };
         const here = leaves.get(to);
         if (here) here.push(d);
         else leaves.set(to, [d]);
@@ -980,7 +989,7 @@ export function layoutOnWay(way: LayoutWay, e: number, tint = e): LaidOut {
       }
       out[i] = make(d);
       if (d.of) going.set(out[i], d.of);
-      const strength = still && d.opens ? 0 : d.from + (d.to - d.from) * (d.quick ? tint : e);
+      const strength = still && d.opens ? 0 : (d.from + (d.to - d.from) * (d.quick ? tint : e)) * (d.shuts ? Math.min(1, Math.cbrt((1 - e) / SHUTS)) : 1);
       if (strength < 1) (strengths ??= new Float32Array(list.length).fill(1))[i] = strength;
     }
     if (strengths) faint[kind] = strengths;

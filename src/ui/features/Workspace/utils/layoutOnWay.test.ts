@@ -544,6 +544,27 @@ describe("a structure that atoms come to, or go from", () => {
   const midway = (b: LaidDrawing, way: ReturnType<typeof from>, e: number): LaidDrawing => ({ ...b, layout: layoutOnWay(way, e), on: atomsOnWay(way, e) });
   const sorted = (l: Layout) => lines(l).map((x) => [x.x1, x.y1, x.x2, x.y2].map((v) => Math.round(v * 1e6) / 1e6 + 0)).sort((p, q) => p[0] - q[0] || p[2] - q[2]);
 
+  it("has a bond drawn back to beside letters gone as it is there, evenly: no dot of it left standing by them; one drawn back into a bare corner stays whole", () => {
+    const chain = (el: string, n: number) => laid([[1, 0, 0], [2, 1.3, 0.75, el], ...([[3, 2.6, 0], [4, 3.9, 0.75]] as A[])].slice(0, n) as A[], ([[1, 2], [2, 3], [3, 4]] as B[]).slice(0, n - 1));
+    // (the frames of a way, as the page takes them)
+    const steps = Array.from({ length: 14 }, (_, k) => 1 - (1 - Math.min(1, (k + 1) / 13.2)) ** 3);
+    for (const n of [3, 4]) {
+      const [whole, left] = [chain("N", n), chain("N", 2)];
+      const way = from(whole, left);
+      /** How strong each thing right of the N is drawn. */
+      const right = (l: Layout) => [...l.lines.map((x, i) => [Math.max(x.x1, x.x2), l.faint?.lines?.[i] ?? 1]), ...l.fills.map((f, i) => [f.c.x, l.faint?.fills?.[i] ?? 1])].filter(([x]) => x > 1.35).map(([, v]) => v);
+      expect(right(layoutOnWay(way, 0.5)).length).toBeGreaterThan(0);
+      expect(right(layoutOnWay(way, 0.5)).every((v) => v === 1)).toBe(true);
+      const seen = steps.slice(0, -1).map((e) => Math.max(...right(layoutOnWay(way, e))));
+      expect(seen[seen.length - 1]).toBeLessThan(0.05);
+      expect(Math.max(...seen.map((v, i) => (i ? seen[i - 1] - v : 0)))).toBeLessThan(0.15);
+      expect(seen.every((v, i) => !i || v <= seen[i - 1])).toBe(true);
+      const bare = from(chain("C", n), chain("C", 2));
+      expect(right(layoutOnWay(bare, 0.9)).length).toBeGreaterThan(0);
+      expect(right(layoutOnWay(bare, 0.9)).every((v) => v === 1)).toBe(true);
+    }
+  });
+
   it("goes on from what is drawn as it is undone, deleted or grown on in the middle", () => {
     const mid = midway(LONGER, from(ETHANE, LONGER), 0.4);
     const back = from(mid, ETHANE);
