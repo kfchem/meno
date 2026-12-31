@@ -184,6 +184,7 @@ describe("slides, cycles and writing come and go eased", () => {
     expect(high(last(went))).toBe(0);
     const back = await p.after(() => p.doc.redo());
     expect(high(back[0])).toBeCloseTo(coming(0), 6);
+    for (const f of back) expect(low(f)).toBe(1);
     expect(byInk(last(back))).toEqual(byInk(both));
   });
 
