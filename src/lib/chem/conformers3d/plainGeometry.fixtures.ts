@@ -6,7 +6,6 @@
 import { smilesInput } from "../../layout/smilesInput";
 import { elementOf } from "../elements";
 import type { IdentityInput } from "../identity";
-import { smallestRings } from "../perception/rings";
 import { hydrogenCounts } from "../perception/hydrogens";
 import type { Tetrahedral } from "../perception/stereo/types";
 import { lengthOf } from "../placeHydrogens";
@@ -46,15 +45,17 @@ export function plainReference(structure: Structure3d, slack = 0.02): Reference 
   const { atoms, bonds } = structure;
   const { around, flat } = shapeOf(structure);
   const order = new Map(bonds.flatMap(({ a, b, order: o }) => [[`${a},${b}`, o], [`${b},${a}`, o]] as const));
-  const rings = smallestRings(atoms.length, bonds.map((b) => [b.a, b.b] as const)).filter((r) => r.length < 6);
   const straight = (x: number) => around[x].length === 2 && (around[x].some((y) => order.get(`${x},${y}`) === 3) || around[x].every((y) => order.get(`${x},${y}`) === 2));
   const isFlat = (x: number) => flat.includes(x) || (around[x].length <= 2 && around[x].some((y) => order.get(`${x},${y}`) === 2));
-  /** The least ring under six that `a`, `b` and `c` follow each other in: its size. */
-  const ringAt = (a: number, b: number, c: number) => rings.reduce((least, r) => {
-    const k = r.indexOf(b);
-    const [p, q] = [r[(k + 1) % r.length], r[(k + r.length - 1) % r.length]];
-    return k >= 0 && ((p === a && q === c) || (p === c && q === a)) ? Math.min(least, r.length) : least;
-  }, 6);
+  /** The least ring under six that `a`, `b` and `c` follow each other in: its size. (Not from a set of smallest rings, which leaves one of a prismane's squares out.) */
+  const ringAt = (a: number, b: number, c: number) => {
+    let reached = new Set([a]);
+    for (let size = 3; size < 6; size++) {
+      reached = new Set([...reached].flatMap((x) => around[x]).filter((x) => x !== b));
+      if (reached.has(c)) return size;
+    }
+    return 6;
+  };
   return {
     slack,
     length(a, b) {
@@ -81,6 +82,8 @@ export function plainReference(structure: Structure3d, slack = 0.02): Reference 
         const inside = third == null ? 6 : Math.min(ringAt(a, b, third), ringAt(c, b, third));
         return (inside < 6 ? (360 - flatRing(inside)) / 2 : 120) * DEGREES;
       }
+      // (a square with a bond across it is two rings of three on that bond: all sides alike, and a third of a turn between them, cos = 1 - (9/4) / 2)
+      if (ring === 4 && around[b].some((x) => around[x].includes(a) && around[x].includes(c))) return Math.acos(-1 / 8);
       if (ring < 6) return SMALL[ring][0] * DEGREES;
       const beside = Math.min(6, ...others.flatMap((x) => [ringAt(a, b, x), ringAt(c, b, x)]));
       if (beside < 6) return SMALL[beside][1] * DEGREES;
