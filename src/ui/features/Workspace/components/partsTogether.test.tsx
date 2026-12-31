@@ -4,9 +4,10 @@ import { act, useLayoutEffect } from "react";
 import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
 import { EditorProvider, connectStoreToDocument, storeOf, useEditor } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { DrawnLayoutProvider } from "./DrawnLayout";
+import { DrawnLayoutProvider, GLIDE_MS } from "./DrawnLayout";
 import { APPEAR_MOST, appearLevel, leaveLevel, strengthAt, strengthOf } from "../utils/appear";
 import { COLORS } from "../../../theme/colors";
+import { easeOut } from "../../../theme/motion";
 import { SELECTION_SHADE } from "./selectionShade";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { useRidingPort } from "./besideDrawing";
@@ -362,6 +363,20 @@ describe("all that is drawn of a structure, and by it, comes and goes with it", 
     expect(on[1].circle!).toBeLessThan(0.7);
     expect(on[29].circle).toBe(1);
     expect(on[1].fill).toBe(1);
+  });
+
+  it("a circle turned on or off is as strong as the drawing says, in step with the double bonds it stands for, from the frame of the change on", async () => {
+    const { st, after } = await page();
+    await after(() => st().pasteModel({ ...ring, arrows: [], pluses: [] } as unknown as Drawn), 30);
+    const on = await after(() => st().setRingEnabled("1-2-3-4-5-6", true), 30);
+    const off = await after(() => st().setRingEnabled("1-2-3-4-5-6", false), 30);
+    // (the page's way there, a frame at a time: neither the circle's own clock nor a step behind)
+    const ease = (n: number) => easeOut(Math.min(1, ((n + 1) * 1000) / 60 / GLIDE_MS));
+    for (const n of [0, 2, 5, 8]) {
+      expect(on[n].circle!, `on at ${n}`).toBeCloseTo(ease(n), 3);
+      expect(off[n].circle!, `off at ${n}`).toBeCloseTo(1 - ease(n), 3);
+    }
+    expect([on[29].circle, off[29].circle]).toEqual([1, null]);
   });
 });
 

@@ -8,6 +8,7 @@ import { pageMoving } from "../utils/pageMoving";
 import DrawingMarks2D from "./DrawingMarks2D";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { Atoms2D } from "./Atoms2D";
+import { PageSeenContext } from "./pageSeen";
 import { heard } from "./pressHeld";
 import { labelReach } from "../workflow/selectionSet";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
@@ -75,7 +76,7 @@ afterEach(async () => {
 });
 
 /** A page of `n` phenols in rows, drawn; each frame's drawing noted. */
-async function page(n: number, beside: ReactNode = null) {
+async function page(n: number, beside: ReactNode = null, seen: () => boolean = () => true) {
   let clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   const doc = createWorkspaceDocument();
@@ -93,10 +94,12 @@ async function page(n: number, beside: ReactNode = null) {
     await root.configure({ gl: nothing() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 40, position: [0, 0, 100] } });
     root.render(
       <EditorProvider tabId="t" document={doc}>
-        <DrawnLayoutProvider>
-          <Seen />
-          {beside}
-        </DrawnLayoutProvider>
+        <PageSeenContext.Provider value={seen}>
+          <DrawnLayoutProvider>
+            <Seen />
+            {beside}
+          </DrawnLayoutProvider>
+        </PageSeenContext.Provider>
       </EditorProvider>,
     );
   });
@@ -362,6 +365,39 @@ describe("a structure drawn otherwise where it stands", () => {
       for (let i = 0; i < 16; i++) await frame();
       expect(now().goingOver).toBe(false);
     }
+  });
+
+  it("has its letters the new ones at once: the labels are told of no way to fade along", async () => {
+    const { doc, frame, now } = await page(1);
+    const was = now().layout.texts.map((t) => t.text);
+    await order(doc, doubleOf(now()), 1);
+    expect([now().goingOver, now().way]).toEqual([true, undefined]);
+    expect(now().layout.texts.map((t) => t.text)).toEqual(now().end!.layout.texts.map((t) => t.text));
+    expect(now().layout.texts.map((t) => t.text)).toEqual(was);
+    await frame();
+    expect(now().way).toBeUndefined();
+  });
+
+  it("is there at once on a page not seen, and seen again goes over", async () => {
+    let seen = true;
+    const { doc, frame, now } = await page(1, null, () => seen);
+    const id = doubleOf(now());
+    seen = false;
+    await order(doc, id, 1);
+    expect(now().goingOver).toBe(false);
+    expect(now().layout.lines.length).toBe(now().bonds.length + now().bonds.filter((b) => b.order === 2).length);
+    seen = true;
+    await order(doc, id, 2);
+    expect(now().goingOver).toBe(true);
+    for (let i = 0; i < 16; i++) await frame();
+    expect(now().goingOver).toBe(false);
+  });
+
+  it("leaves a style chosen with it to the style's own ease", async () => {
+    const { doc, now } = await page(1);
+    const id = doubleOf(now());
+    await act(async () => doc.edit("both", (d) => ({ ...d, style: { ...d.style, changes: { ...d.style.changes, lineThickness: { value: 3, unit: "pt" } } }, model: { ...d.model, bonds: d.model.bonds.map((b) => (b.id === id ? { ...b, order: 1 } : b)) } })));
+    expect(now().goingOver).toBe(false);
   });
 
   it("is there at once while a button is held: what is led is never on a way", async () => {
