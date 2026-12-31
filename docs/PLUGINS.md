@@ -130,8 +130,24 @@ And, which a drawing does not say:
 - Not read, so that two that differ there alone have one key: the plane of
   a cyclophane, a knot or a catenane.
 
+**A key is one compound's, whichever conformer it is made of.** It holds
+the atoms and their hydrogens, how they are joined, the configuration and
+the charge in all - not the orders of the bonds, nor which atom has the
+charge, but at a double bond with sides and in an allene. A file with no
+bond orders has them read from each conformer's own lengths, and those of
+a guanidinium, an imidazolium or a tetrazolate are nearest one mesomer in
+one conformer and another in the next: they are one compound
+(`src/lib/chem/stereoIn3dConformers.test.ts`, over many conformers of each
+of its compounds). Where a double bond with sides is itself in one mesomer
+and not in the other - an enolate's, an amidate's - such a file can still
+give two. No key is saved with a page: what is compared is read by one
+Meno.
+
 A C=N that moves with its hydrogen, an amidine's, has no side of its own.
-A place too near flat to show one or the other is left unspecified, and a
+A place too near flat to show one or the other is left unspecified, and
+the step that needs it says what its geometry does not clearly show - a
+stereocentre, a double bond, an axis, a cumulene, the groups round an atom
+(`src/lib/entry.ts` `notShown`) - and a
 molecule whose bond orders are not known, one of which may be a double bond
 with two sides, is not perceived, saying so. A molecule tied to no drawing
 has no axis stated: one made from a structure its step held off the page,
