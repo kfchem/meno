@@ -31,7 +31,9 @@ const io = vi.hoisted(() => ({
   sent: [] as number[],
   sends: undefined as Promise<void> | undefined,
   refuses: false,
+  left: [] as string[],
 }));
+vi.mock("../../lib/update", async (real) => ({ ...(await real<object>()), windowLeft: async (how: string) => void io.left.push(how) }));
 vi.mock("../../lib/ole", async (real) => ({
   ...(await real<object>()),
   sendToOffice: async (id: number) => {
@@ -64,7 +66,7 @@ afterEach(async () => {
   await unmount?.();
   unmount = undefined;
   Object.assign(io, { picked: "", picks: undefined, writes: undefined, fails: false, sends: undefined, refuses: false });
-  io.written.length = io.sent.length = 0;
+  io.written.length = io.sent.length = io.left.length = 0;
 });
 
 /** What is waited for, till it is let go on. */
@@ -192,6 +194,24 @@ describe("an Office document that goes", () => {
     expect(w.seen.shown).toEqual({ kind: "tab", id: "whole", after: "failed" });
     await w.gone("none", "whole");
     expect([w.there(), w.seen.closed.sort(), w.seen.shown]).toEqual([[], ["none, with its document", "whole, with its document"], null]);
+  });
+
+  it("the window's question, about that tab alone, goes with it, and Meno goes on to close; about another tab too, it stays", async () => {
+    for (const others of [false, true]) {
+      const w = await windowOf("a", "b");
+      io.refuses = true;
+      await w.of("a").draws();
+      if (others) await w.of("b").draws();
+      await act(async () => w.leaving.closing.asked());
+      expect(w.seen.shown?.kind).toBe("window");
+      await w.gone("a");
+      await passes(20);
+      expect([w.there(), w.seen.shown?.kind, io.left]).toEqual([["b"], others ? "window" : undefined, others ? [] : ["none"]]);
+      if (others) await act(async () => w.leaving.closing.cancel());
+      await unmount!();
+      unmount = undefined;
+      io.left.length = 0;
+    }
   });
 
   it("with several objects in it, does with each tab as is right for that one", async () => {
