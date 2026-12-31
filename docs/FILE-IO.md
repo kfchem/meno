@@ -165,6 +165,82 @@ specification writes it, except at these places, each by one rule:
     that valences be checked, and lists no aromatic ring atom a bond
     short; refusing such a ring is Meno's own choice.
 
+### SMARTS
+
+A SMARTS is a pattern: part of a structure, each atom and bond of it a
+test. Meno reads one (`lib/chem/smartsText.ts` `readSmarts`) and finds it
+in a structure (`lib/chem/smarts.ts` `smartsFound`) by itself, from the
+language's published manual (Daylight Theory Manual, chapter 4, *SMARTS -
+A Language for Describing Molecular Patterns*) and, for what the two
+languages share, OpenSMILES. Read are every atom test of the manual's table
+(`*`, `a`, `A`, `D`, `H`, `h`, `R`, `r`, `v`, `X`, `x`, charges, `#n`, mass
+numbers, `@`, `@@`, the classes and `?`), every bond test (`-`, `=`, `#`,
+`:`, `~`, `@`, `/`, `\`, `/?`, `\?`, and OpenSMILES's `$`), `!`, `&`, `,`
+and `;` in their order, patterns inside a pattern, `$(...)`, components in
+parentheses, `(C).(C)`, and maps, `[C:1]` and `[C:?1]`, which are no
+condition on a structure that is no reaction. A bond not written is single
+or aromatic.
+
+The manual leaves some of the answer to the program. Meno's answers, each
+decided once (`lib/chem/smartsTarget.ts`):
+
+1. **Aromatic** is Meno's own rule (`perception/aromatic`): 4n + 2 pi
+   electrons round a ring of the smallest set, or round two of them fused at
+   a bond, whichever Kekule structure is drawn. A 2-pyridone's ring is
+   aromatic and a quinone's is not. A bond is aromatic where it is one of
+   such a ring's, or of the outer ring of such a pair: the bond azulene's two
+   rings share is single, and so are the two that join a fluoranthene's
+   benzene to its naphthalene.
+2. **`R<n>`** counts the rings of a smallest set and every other as small
+   that could stand in the place of one (`Facts.everyRing`). The manual
+   counts those of a smallest set, which for a cage is not one set: five of
+   cubane's six faces make one, and which five would go by the order the
+   atoms were drawn in. Each atom of cubane is in three rings to Meno, and a
+   bridgehead of bicyclo[2.2.2]octane too. Of ring systems with one smallest
+   set, which nearly all have, the count is the manual's. `r<n>`, the
+   smallest ring an atom is in, and `x<n>`, its ring bonds, are the same by
+   any set.
+3. **A plain hydrogen** - no mass number, no charge, one single bond to an
+   atom neither a hydrogen nor a metal of the d or f block - is its atom's,
+   drawn or not: `H`, `h`, `X` and `v` count it, `D` does not, so that one
+   compound has one answer however it is drawn. It is an atom only to an atom
+   of the pattern that asks for hydrogen by name, `[H]` or `[#1]`: `[H]O`
+   finds an alcohol's O-H, and `*` finds no hydrogen. Any other hydrogen, a
+   deuterium or a bridging one, is an atom like any.
+4. **`H` is the element** where the bracket is a hydrogen as a SMILES writes
+   one, `[H]`, `[2H]`, `[H+]`, `[H:1]`, and a count everywhere else: `[*H]`,
+   `[!H]`, `[H,Cl]` (one hydrogen, or a chlorine). In a longer test the
+   element is `#1`.
+5. **A symbol of two letters** is read before two tests of one: `[Rh]` is
+   rhodium, and `[R&h]` a ring atom with a hydrogen.
+6. **A hand** is asked of a centre whose configuration is stated. One not
+   stated has neither hand; `@?` takes it too. Where three atoms are written
+   round a centre, the fourth stands where a SMILES's H does, after the atom
+   before the centre, or first where none is. The centres of an AND or OR
+   group are found as drawn or all turned over, together. `@SP`, `@TB` and
+   `@OH` are asked with every neighbour written.
+7. **`/` and `\`** say sides where a double bond, or an odd run of them, has
+   one at each end; at one end alone they are single bonds and no more. A
+   double bond in a ring of seven atoms or fewer is cis in its ring. One
+   whose sides are not stated is found where the marks at one end all have
+   their `?`.
+8. **A pair lent to a metal** is a single bond. A metal bound face-on is
+   joined to each atom of its ligand by a bond that `~` alone finds, and
+   that no count and no ring takes in: ferrocene has one answer, drawn with a
+   line to each carbon or to the middle of each ring.
+
+Refused, with its place, and never read as something else: an extension some
+program or other has made to the language, `^2` or `{2-4}`; a mass number
+after its element, `[Cr6]`, which the grammar reads as chromium of mass 6
+and which is written for a carbon in a ring of six, `[C;r6]`; a hand with
+fewer than three atoms written round it; an arrow for a lent bond; and the
+pattern of a reaction, with its `>`.
+
+A search gives each set of atoms once, every way the pattern lies on them,
+or the first. It counts its steps, those of patterns inside patterns too,
+and one that has taken a million stops and says it did not finish: what it
+found is found, and what it did not is not known.
+
 Everything else follows the specification - the quadruple bond `$` among
 it, read and written between any two atoms (docs/EDITOR-2D.md, *A quadruple
 bond*).
