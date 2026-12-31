@@ -21,7 +21,7 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
       `${W}parts/calculations.ts`,
       `${W}store/slices/stepRuns.ts`,
       `${W}chem/mapProducts.ts`,
-      ...["beside3d", "checkOff", "doneBy", "enumerateChecks", "enumerateOff", "heldRows", "hydrogensAsked", "matchAsked", "meno", "mirrorImage", "ontoStructures", "programs", "repeatRun", "run", "runTime", "structureSteps", "valueSteps"].map((name) => `${W}workflow/${name}.ts`),
+      ...["beside3d", "checkOff", "doneBy", "enumerateChecks", "enumerateOff", "heldRows", "hydrogensAsked", "matchAsked", "meno", "minimised", "mirrorImage", "ontoStructures", "programs", "repeatRun", "run", "runTime", "structureSteps", "valueSteps"].map((name) => `${W}workflow/${name}.ts`),
     ],
     // (the acts of a run, there whether or not it is; and what the page asks of the files a run is made of, each kept apart from it)
     page: [`${W}store/slices/runs.ts`, ...["checkOptions", "compoundKeys", "programsKept", "setsLaid"].map((name) => `${W}workflow/${name}.ts`)],

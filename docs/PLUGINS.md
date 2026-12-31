@@ -816,8 +816,10 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   back every one, as RDKit made them (below): Meno's own page keeps each
   once (WORKSPACE.md, *The page's conformers*), and in a workflow a
   *Remove duplicates* step does.
-- **Minimise with restraints, and a search that holds them.** The RDKit
-  plugin fills *Minimise with restraints*: each entry minimised in MMFF94
+- **Minimise with restraints, and a search that holds them.** Meno does
+  *Minimise with restraints* itself (WORKFLOWS.md, *Minimise with restraints,
+  by Meno*), and a plugin may fill it besides, a step being the one's it was
+  put down as. The RDKit plugin fills it: each entry minimised in MMFF94
   (or MMFF94s, or UFF, as the step asks; where MMFF has no parameters,
   UFF in its place, or the entry refused, as the step's *Where MMFF has no
   parameters* says - UFF unless chosen otherwise; refused, said, where
@@ -836,8 +838,10 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   saying so. Its energy is the force field's own at the places reached,
   the restraints' not in it. How far it missed what its restraints hold -
   the largest distance miss, in Å, and the largest torsion miss, in
-  degrees - comes back as results on the molecule (*Restraints*), so a
-  strength set too weak shows rather than passing in silence. Each energy
+  degrees - comes back as results on the molecule (*Restraints*:
+  `restraint-distance-missed`, `restraint-torsion-missed`, the ids any doer of
+  the step gives them by, Meno too, so that a table has them in one column),
+  so a strength set too weak shows rather than passing in silence. Each energy
   law is tested against energies worked by hand, across ±180° for a
   dihedral (`meno-plugins/tests/test_plugin_rdkit.py`). Asked to start *where its restraints were
   first held*, it starts from the entry's `start`, which Meno writes on its

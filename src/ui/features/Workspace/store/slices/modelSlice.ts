@@ -347,6 +347,8 @@ export const createModelSlice = (
     second: { x: number; y: number; el?: string },
     order: Bond["order"] = 1,
   ) => {
+    // (come into view as every structure put down does - marked first: utils/appear)
+    set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, doc.getState().nextId, 2, performance.now()) }));
     doc.edit("draw bond", (d) => ops.addBondedPair(d, first, second, order));
   },
 

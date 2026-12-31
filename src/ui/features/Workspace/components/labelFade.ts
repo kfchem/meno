@@ -1,3 +1,4 @@
+import { EASE, eased } from "../../../theme/motion";
 /**
  * A label's letters, as the labels fade in (Labels2D): drawn as opaque as
  * the fade has come - and a bold run's thickening with them, the outline
@@ -26,4 +27,21 @@ export function fadingOut(level: number, dt: number, seconds: number): number {
 export function fadedOpacity(level: number): number {
   const gone = 1 - level;
   return 1 - gone * gone;
+}
+
+/** How opaque a label coming in is drawn at `level` (0 as it begins, 1 there): on Meno's curve, as an element's meno-fade-in does. */
+export const comingOpacity = (level: number): number => eased(EASE, level);
+
+/** The level at which one coming in (`comes`), or fading out, is as opaque as one going the other way is at `level`: turned round on its way, it goes on from as it is drawn. */
+export function turnedRound(level: number, comes: boolean): number {
+  if (level <= 0 || level >= 1) return level;
+  if (!comes) return 1 - Math.sqrt(1 - comingOpacity(level));
+  const seen = fadedOpacity(level);
+  let [a, b] = [0, 1];
+  for (let i = 0; i < 20; i++) {
+    const m = (a + b) / 2;
+    if (comingOpacity(m) < seen) a = m;
+    else b = m;
+  }
+  return (a + b) / 2;
 }

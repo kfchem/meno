@@ -39,7 +39,7 @@ import { findSet, repeatHolding, stepsBefore, type Flow } from "./flow";
 import { kindInfo, RESTRAINTS_INPUT, type StepKind } from "./kinds";
 import { numberingOf, type SetEntry } from "./entries";
 
-/** What a minimisation's plugin holds where its manifest names none: what *Minimise with restraints* is for - distances and torsions by their strengths, atoms fixed (docs/PLUGINS.md). Every other kind holds only what its plugin names. */
+/** What a minimisation of Meno's own holds, and a plugin's where its manifest names none: what *Minimise with restraints* is for - distances and torsions by their strengths, atoms fixed (docs/PLUGINS.md). Every other kind holds only what its plugin names. */
 const MINIMISE_HOLDS: readonly HeldKind[] = ["fixed", "distance", "dihedral"];
 
 /** What a step of `kind` done by a plugin that declares `declared` holds (lib/plugins/manifest `StepDecl.restraints`). */
@@ -80,6 +80,9 @@ function idOf(e: SetEntry, on: string): string | null {
 /** Two rows that hold alike: the same target and strength, or both exact - one held, nothing to choose. */
 const alike = (a: Restraint, b: Restraint) => a.value === b.value && a.strength === b.strength && !!a.exact === !!b.exact && (a.kind !== "fixed" || a.atoms.length === b.atoms.length);
 
+/** Who does the step where Meno does it itself, by name: no plugin. */
+const MENO = "Meno";
+
 const KIND_ORDER: readonly Restraint["kind"][] = ["distance", "dihedral", "fixed"];
 /** Rows by kind - distances, torsions, atoms fixed - then by their atoms. */
 function byKindAndAtoms(a: Restraint, b: Restraint): number {
@@ -93,17 +96,18 @@ function byKindAndAtoms(a: Restraint, b: Restraint): number {
 function notHeld(r: Restraint, holds: readonly HeldKind[], name: string): string | null {
   const k = heldKindOf(r);
   if (holds.includes(k)) return null;
-  if (r.kind === "fixed") return `The ${name} plugin holds no atoms fixed: ${restraintSaid(r)}`;
+  const who = name === MENO ? MENO : `The ${name} plugin`;
+  if (r.kind === "fixed") return `${who} holds no atoms fixed: ${restraintSaid(r)}`;
   const what = r.kind === "distance" ? "distance" : "torsion";
   const other = r.exact ? r.kind : (`${r.kind}-exact` as HeldKind);
-  if (holds.includes(other)) return r.exact ? `The ${name} plugin holds a ${what} only by a strength, not exactly: ${restraintSaid(r)} is to be held exactly` : `The ${name} plugin holds a ${what} only exactly, not by a strength: ${restraintSaid(r)} has a strength`;
-  return `The ${name} plugin holds no ${what}s: ${restraintSaid(r)}`;
+  if (holds.includes(other)) return r.exact ? `${who} holds a ${what} only by a strength, not exactly: ${restraintSaid(r)} is to be held exactly` : `${who} holds a ${what} only exactly, not by a strength: ${restraintSaid(r)} has a strength`;
+  return `${who} holds no ${what}s: ${restraintSaid(r)}`;
 }
 
 /**
  * What step `step` holds of the restraints wired into its *Restraints*
  * input for each of `entries` - their rows, or why each is refused - as its
- * plugin, called `name`, holds them (`holds`); none where nothing is wired
+ * plugin, or Meno, called `name`, holds them (`holds`); none where nothing is wired
  * in there. Why, where what is wired in is no restraints table.
  */
 export function heldRows(doc: Flow, step: number, entries: readonly SetEntry[], holds: readonly HeldKind[], name: string): HeldRows | { why: string } | null {

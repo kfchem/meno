@@ -21,6 +21,12 @@ vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.rej
 vi.mock("../pageGl/PageIcons", () => ({ default: () => null }));
 vi.mock("../pageGl/PageShapes", () => ({ default: () => null }));
 
+const asked = vi.hoisted(() => ({ made: 0 }));
+vi.mock("../chem/blocks3d", async (own) => {
+  const real = await own<typeof import("../chem/blocks3d")>();
+  return { ...real, structuresMade: (...of: Parameters<typeof real.structuresMade>) => (asked.made++, real.structuresMade(...of)) };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
 
@@ -147,7 +153,7 @@ async function benzeneSelected(part = false, kept = false) {
     if (x !== 400) fire("pointermove", x);
     fire("pointerup", x);
   };
-  return { st, selected, make3d, press, seen: () => py };
+  return { st, store, selected, make3d, press, seen: () => py };
 }
 
 describe("a press on the 3D button of a selection", () => {
@@ -178,5 +184,14 @@ describe("a press on the 3D button of a selection", () => {
     const { make3d, press } = await benzeneSelected(false, true);
     press();
     expect(make3d).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks which structures it stands for once, however often its place is worked out anew", async () => {
+    const { st, store } = await benzeneSelected();
+    const was = asked.made;
+    for (let k = 0; k < 3; k++) await act(async () => store.setState({ frames3d: { ...st().frames3d } }));
+    expect(asked.made).toBe(was);
+    await act(async () => void st().addAtom(20, 20, "C"));
+    expect(asked.made).toBeGreaterThan(was);
   });
 });

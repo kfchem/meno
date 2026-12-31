@@ -56,8 +56,8 @@ function read(part: Model): Reading {
     kept.set(part.atoms[0], was);
     return was.reading;
   }
-  const said = stereoOf(part);
   const drawing = drawingOf(part);
+  const said = stereoOf(part, drawing);
   const stereo = readStereoOnce(drawing.atoms, drawing.bonds);
   const unread = new Map(unreadWedges(drawing, stereo).map((i) => [part.atoms[i].id, unreadWhy(drawing.atoms, drawing.bonds, i)]));
   const open = new Set<number>();

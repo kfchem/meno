@@ -104,7 +104,10 @@ export default function HoverOverlay2D() {
     const margin = Math.max(0, settledHalf - lineHalf);
     const ext = 0.04 * L;
     for (const [id, band] of bands.current) {
-      const inward = id === hovered.bondId;
+      // the bond where it is drawn: one deleted under the pointer is not, and its band goes with it, where it was
+      const { i1, i2, k } = find(band, id);
+      const there = i1 >= 0 && i2 >= 0;
+      const inward = there && id === hovered.bondId;
       // (its own time, not the frame's: a first frame after a zoom or a pause starts it, and never takes it in at once)
       const dt = bandStep(band.clock, now, (inward ? band.u < 1 : band.u > 0) || band.pulse > 0);
       const u = Math.min(1, Math.max(0, band.u + (inward ? dt / DUR_IN : -dt / DUR_OUT)));
@@ -124,14 +127,16 @@ export default function HoverOverlay2D() {
       }
       const mesh = band.mesh;
       if (!mesh) continue;
-      // the bond where it is drawn, and how far its drawing reaches off its
-      // line at each end: the band follows that, so neither a wedge's broad
-      // end nor a double bond's second line stands out past it
-      const { i1, i2, k } = find(band, id);
-      if (i1 < 0 || i2 < 0) {
-        mesh.visible = false;
+      if (!there) {
+        const strength = markStrength(band.u);
+        (mesh.material as THREE.MeshBasicMaterial).opacity = strength;
+        mesh.position.z = markDepth(strength);
+        mesh.visible = band.drawnAt !== "" && strength > 0.005;
         continue;
       }
+      // (how far its drawing reaches off its line at each end: the band
+      // follows that, so neither a wedge's broad end nor a double bond's
+      // second line stands out past it)
       const a1 = drawn.atoms[i1];
       const a2 = drawn.atoms[i2];
       let reach: BondReach = { left1: lineHalf, right1: lineHalf, left2: lineHalf, right2: lineHalf };

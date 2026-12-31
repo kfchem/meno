@@ -1086,7 +1086,7 @@ src/
   lib/scene/              gltf.ts: a scene written as glTF 2.0, for a renderer; shapes.ts: the ball and stick it is made of (docs/RENDER.md)
   utils/structureParsers  parseSDF (V2000/V3000), parseXYZ (multi-frame, distance-based bonds)
   utils/importers         readMoleculesFromText, RXN grouping/layout, EditorModel conversion
-  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places (the fields are in mmff/ and uff/); nothing in the app calls it. lbfgs.ts is the
+  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places: UFF's in uff/, which nothing in the app asks yet, and MMFF94's and MMFF94s's in mmff/, asked by the step *Minimise with restraints* (lib/calc/minimisers, WORKFLOWS.md). lbfgs.ts is the
                           minimiser (limited-memory BFGS, numbers in and out) and lineSearch.ts its step (the Wolfe conditions; by the slope alone where the value's change is lost in rounding). It ends where no part of the
                           gradient is over 1e-4 kcal/mol/A - measured with a molecular force field, places are then within 0.001 A of where a limit a thousand times smaller leaves them, a tenth of what Meno calls the
                           same conformer - or says why not: out of steps, stopped, no lower place found, no energy at the start. restraints.ts adds a distance, an angle or a dihedral held by a strength, as an entry's
@@ -1864,6 +1864,7 @@ kept for one kind of job goes by one rule, written once
 | `lib/pdf/decodeWorker.ts` | a tile of a PDF's page | 10 s | - | that one tile is decoded on the drawing thread: a page is never left without its pictures |
 | `lib/doc/menoFileWorker.ts` | the workspace file written | 5 min | - | the save fails, saying why; the file on disk as it was |
 | `lib/calc/builtinWorker.ts` | a calculation's output read | 10 min | - | the reading fails, saying why |
+| `lib/calc/minimiseWorker.ts` | a molecule minimised by Meno's own step, one to a worker, several workers (`minimisers.ts`) | 10 min | - | that molecule goes out of *Failed*, saying why |
 | `lib/text/grammarWorker.ts` | a plugin's grammar tried | 5 s | - | the text is shown without colours |
 | `chem/atomMapWorker.ts`, `chem/productsMapWorker.ts`, `chem/roundsWorker.ts`, `chem/growingWorker.ts`, `workflow/enumerateWorker.ts` | a step's or a card's own work | none | its step stopped, its card closed: the worker ended with it | the step or card says why |
 

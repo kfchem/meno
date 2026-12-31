@@ -431,6 +431,7 @@ const SET_BY = Object.keys({
   family: 0,
   halo: 0,
   among: 0,
+  only: 0,
 } satisfies Record<keyof Omit<TextItem, "x" | "y" | "opacity" | "atom" | "markOf" | "by" | "overBond">, 0>) as (keyof TextItem)[];
 
 /** Whether two items are set the same but for where they stand: every letter of one where the other's is, taken along. */

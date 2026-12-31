@@ -1,0 +1,44 @@
+/**
+ * A label that becomes another where it stands, letter by letter: NH2 whose
+ * nitrogen takes a bond more is NH, OH is O. The symbol both have on their
+ * atom is one, and stays; of the rest, what stands in both where it stood
+ * stays too, and only what goes or comes fades. A letter that takes another
+ * place - the H of NH from beside the N to under it - is one gone and one
+ * come. Drawn by components/Labels2D, for as long as the drawing goes over
+ * from the one to the other (utils/layoutOnWay); whole before and after.
+ */
+import { placeLabel, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
+
+/** The symbol of a label, on its atom: the run it is anchored by. */
+const symbolIn = (t: TextItem) => (t.runs ?? [{ text: t.text }])[Math.min(t.anchorRun ?? 0, (t.runs?.length ?? 1) - 1)];
+
+/** Whether a label that becomes another keeps its symbol, set the same on its atom: only then does it go over letter by letter. */
+export function keepsSymbol(was: TextItem, now: TextItem): boolean {
+  if (was.beside || now.beside || was.by || now.by || was.fontPx !== now.fontPx || !was.centreSymbol !== !now.centreSymbol) return false;
+  const [a, b] = [symbolIn(was), symbolIn(now)];
+  return !a.mark && a.text === b.text && a.bold === b.bold && a.italic === b.italic && a.family === b.family;
+}
+
+/** The runs of a label by what each is and where it stands from its atom, `""` its symbol: their places among them. Not a charge's sign, drawn with the bonds. */
+export function runsOf(t: TextItem, set: LabelSet): Map<string, number> {
+  const out = new Map<string, number>();
+  const symbol = Math.min(t.anchorRun ?? 0, (t.runs?.length ?? 1) - 1);
+  const n = (v: number) => Math.round(v * 1e3);
+  placeLabel({ ...t, x: 0, y: 0 }, t.fontPx, set).forEach((r, i) => {
+    if (!r.mark) out.set(i === symbol ? "" : `${r.text}@${n(r.x / t.fontPx)},${n(r.y / t.fontPx)},${n(r.size / t.fontPx)}${r.bold ? "b" : ""}${r.italic ? "i" : ""}${r.family ?? ""}`, i);
+  });
+  return out;
+}
+
+/** A label on its way to being another: what is drawn of it now, and what has gone and fades - each letter by its key, as it stands from the atom. */
+export type Going = { now: Map<string, number>; came: Set<string>; gone: Map<string, { item: TextItem; dx: number; dy: number }> };
+
+/** The label `was`, its atom at `at`, becoming `now` - itself on its way there from another still (`before`). */
+export function lettersGoing(was: TextItem, at: { x: number; y: number }, now: TextItem, set: LabelSet, before?: Going): Going {
+  const runs = runsOf(now, set);
+  const then = before?.now ?? runsOf(was, set);
+  const gone = new Map(before?.gone);
+  for (const [key, i] of then) gone.set(key, { item: { ...was, only: [i] }, dx: was.x - at.x, dy: was.y - at.y });
+  for (const key of runs.keys()) gone.delete(key);
+  return { now: runs, came: new Set([...runs.keys()].filter((key) => !then.has(key) || before?.came.has(key))), gone };
+}
