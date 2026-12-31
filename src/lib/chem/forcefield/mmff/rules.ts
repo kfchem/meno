@@ -2,11 +2,15 @@
  * What MMFF94 does where its tables list nothing (T. A. Halgren, J. Comput. Chem. 1996, 17, 616): a bond's length and force constant, an
  * angle's size and force constant, a torsion's three numbers. By an atom's element, or by the properties of its numeric type.
  */
+import { elementOf } from "../../elements";
+import { SIZED, singleLength, type Sized } from "../singleLength";
 import { BOND_RULE } from "./tables/text/bondRule";
 import { numbers, once, properties } from "./tables";
 
-/** Covalent radii (A) of a single bond, by atomic number: the two the paper prints (p. 625). For the others it names other papers' tables, which are not here: a bond that needs one is refused. */
-const RADIUS: ReadonlyMap<number, number> = new Map([[1, 0.33], [6, 0.77]]);
+/** The elements the field has atom types with bonds for, by atomic number, with their radii and electronegativities (../singleLength), but hydrogen's and carbon's radii, which the field has as its own (0.33 and 0.77 A; p. 625). */
+const ATOM: ReadonlyMap<number, Sized> = new Map(
+  (["H", "C", "N", "O", "F", "Si", "P", "S", "Cl", "Br", "I"] as const).map((el) => [elementOf(el)!.number, { ...SIZED.get(el)!, ...(el === "H" ? { radius: 0.33 } : el === "C" ? { radius: 0.77 } : {}) }]),
+);
 
 /** How much shorter a radius is in a bond of index 2 to 5: a double and a triple bond, one between two half ones (4), between a half one and a whole one (5). */
 const SHORTER = [0, 0, 0.1, 0.17, 0.075, 0.04];
@@ -22,14 +26,18 @@ export function shortened(p: number, q: number, order: number, aromatic: boolean
   return [by(a.multiple), by(b.multiple)];
 }
 
-/** The length (A) of a bond between two numeric types, `aromatic` where it is in an aromatic ring (equation 18); undefined where a radius is not known. */
+/**
+ * The length (A) of a bond between two numeric types, `aromatic` where it is in an aromatic ring (equation 18); undefined where an element's
+ * radius is not known. The paper takes 0.008 off every length and a type's part for multiple bonds off a hydrogen's too, but both rows the
+ * field's table has from this rule (N-H, 1.019) are made without either, so neither is taken here.
+ */
 export function lengthByRule(p: number, q: number, order: number, aromatic: boolean): number | undefined {
-  const [a, b] = [properties().get(p)!.element, properties().get(q)!.element];
-  const [r, s] = [RADIUS.get(a), RADIUS.get(b)];
-  // (between unlike atoms it takes electronegativities too, of another paper)
-  if (r === undefined || s === undefined || a !== b) return undefined;
-  const [first, second] = shortened(p, q, order, aromatic);
-  return r - first + s - second - 0.008;
+  const elements = [properties().get(p)!.element, properties().get(q)!.element];
+  const [a, b] = elements.map((z) => ATOM.get(z));
+  if (!a || !b) return undefined;
+  const toHydrogen = elements.includes(1);
+  const [first, second] = toHydrogen ? [0, 0] : shortened(p, q, order, aromatic);
+  return singleLength(a, b, toHydrogen) - first - second;
 }
 
 /** The force constant (md/A) of a bond of `length`, by the sixth power of a known bond's between the same elements (equation 19). */
