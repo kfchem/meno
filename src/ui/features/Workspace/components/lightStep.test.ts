@@ -6,6 +6,7 @@ import { RING_OUT, easeOutCubic, lightStep, lit, unlit } from "./ringTiming";
 const F = 1 / 60;
 /** How strong a light is after each of `n` frames, come or gone. */
 const over = (l: ReturnType<typeof unlit>, inward: boolean, n: number) => Array.from({ length: n }, () => lightStep(l, inward, F).s);
+const last = (a: readonly number[]) => a[a.length - 1];
 const steps = (from: number, to: readonly number[]) => to.map((s, i) => (i ? to[i - 1] : from) - s);
 
 describe("a light of the pointer's (components/ringTiming `lightStep`)", () => {
@@ -18,7 +19,7 @@ describe("a light of the pointer's (components/ringTiming `lightStep`)", () => {
 
   it.each([1, 2, 4, 20])("goes out evenly over its time from the strength it has, after %i frames of coming", (n) => {
     const l = unlit();
-    const had = over(l, true, n).at(-1)!;
+    const had = last(over(l, true, n));
     const down = steps(had, over(l, false, Math.ceil(RING_OUT / F) + 1));
     // (`quick` at 60 frames a second: 7.2 of them, each the same share, the last what is left)
     for (const d of down.slice(0, 7)) expect(d).toBeCloseTo((had * F) / RING_OUT, 9);
@@ -27,14 +28,14 @@ describe("a light of the pointer's (components/ringTiming `lightStep`)", () => {
 
   it("goes on from as it is drawn when it is turned round, either way", () => {
     const l = lit();
-    const low = over(l, false, 3).at(-1)!;
+    const low = last(over(l, false, 3));
     const wide = l.u;
     lightStep(l, true, 1e-9);
     expect(l.s).toBeCloseTo(low, 6);
     expect(l.u).toBeCloseTo(wide, 6);
     const up = over(l, true, 8);
     expect(up.every((s, i) => s >= (i ? up[i - 1] : low))).toBe(true);
-    expect(up.at(-1)).toBe(1);
+    expect(last(up)).toBe(1);
     lightStep(l, false, 1e-9);
     expect(l.s).toBeCloseTo(1, 6);
   });

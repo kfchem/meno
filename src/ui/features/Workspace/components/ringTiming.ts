@@ -9,8 +9,8 @@ import { DURATION } from "../../../theme/motion";
  */
 
 /** How long a ring takes to come in, and to go, in seconds. */
-export const RING_IN = DURATION.quick;
-export const RING_OUT = DURATION.quick;
+export const RING_IN: number = DURATION.quick;
+export const RING_OUT: number = DURATION.quick;
 /** How far the ring overshoots as it comes in, bouncing to its size. */
 const BACK = 1.25;
 /** A ring's size as it comes in: past its size and back (0 out, 1 in). */
