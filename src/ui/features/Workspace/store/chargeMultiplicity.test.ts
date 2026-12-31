@@ -127,8 +127,8 @@ const SPECIES: readonly Species[] = [
   { name: "aminium", charge: 1, multiplicity: 2, atoms: [{ el: "N", x: 0, y: 0, z: 0, charge: 1, radical: "doublet" }, H(1.02, 0, 0), H(-0.51, 0.883, 0), H(-0.51, -0.883, 0)], bonds: fromFirst(4) },
 ];
 const species = (name: string) => SPECIES.find((s) => s.name === name)!;
-/** Those MMFF94 has no numbers for - an unpaired electron, an open shell, a bond of hydroxide or hydrazinium -, which Meno's own Minimise with restraints refuses: each goes out of its *Failed*. */
-const NOT_IN_MMFF94: ReadonlySet<string> = new Set(["hydroxide", "methyl", "methyl cation", "methyl anion", "dioxygen", "superoxide", "singlet methylene", "triplet methylene", "aminium", "hydrazinium"]);
+/** Those MMFF94 has no numbers for - an unpaired electron, an open shell -, which Meno's own Minimise with restraints refuses: each goes out of its *Failed*. */
+const NOT_IN_MMFF94: ReadonlySet<string> = new Set(["methyl", "methyl cation", "methyl anion", "dioxygen", "superoxide", "singlet methylene", "triplet methylene", "aminium"]);
 const minimisedHere = ([kind, by]: readonly [StepKind, string]) => kind === "minimise" && by === "meno";
 
 /** A seeded pseudo-random generator (mulberry32): numbers in [0, 1), the same for the same seed. */

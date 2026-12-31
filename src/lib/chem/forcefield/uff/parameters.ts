@@ -3,12 +3,21 @@
  * taken as printed, and its own printed results say which way:
  * - equation 2 adds the electronegativity's correction, which must be taken away: Si-O in (Cl3Si)2O is 1.592 A, 1.117 + 0.528 - 0.0533.
  * - equation 10 for a linear atom (n = 1) has its highest value at 180 degrees: its sign is turned, so that it has its lowest there.
+ *
+ * **Where the paper has no number.** A bond's length wants both elements' electronegativities, in print for sixteen elements (./electronegativities).
+ * A bond of any other is as long as the caller says (`lengths`: what is measured, by the elements, the order and how many bonds each has). Where
+ * nothing is said, boron and the main groups have the length of ../singleLength, by published radii and electronegativities, and what is left, the
+ * metals and whole double and triple bonds, that of the core's covalent radii; no electronegativity is made up. Its force constant follows from
+ * the length by the paper's own equation, so nothing else is wanting. An atom's bonds that no type of the field describes lie as ./types `Round` says.
  */
 import { elementOf } from "../../elements";
+import { covalentLength, etaLength } from "../../metalHolds";
 import { transitionMetal } from "../../perception/elements";
-import type { FieldMolecule, Refused } from "../field";
+import type { FieldMolecule } from "../field";
+import { SIZED, singleLength } from "../singleLength";
+import { PERIOD_ENDS, type Bound } from "./bound";
 import { CHALCOGEN_BARRIER, TETRAHEDRAL_BARRIER, TRIGONAL_BARRIER, type UffType } from "./table";
-import type { Typed } from "./types";
+import type { Round, Typed } from "./types";
 
 /** How a bond's length falls with its order's logarithm (equation 3). */
 const BY_ORDER = 0.1332;
@@ -41,16 +50,53 @@ export function bending(a: UffType, at: UffType, c: UffType, p: number, q: numbe
 /**
  * An angle's energy for a force constant of 1, as a polynomial in its cosine, the lowest power first: so its gradient has no exception
  * where three atoms lie in a line. At an atom whose bonds lie evenly round it - linear, trigonal, square planar, octahedral - it is
- * equation 10; at any other, equations 11 and 12.
+ * equation 10; at any other, and at all of them where `general`, equations 11 and 12.
  */
-export function bendOf({ lies, angle }: UffType): readonly [number, number, number, number, number] {
+export function bendOf({ lies, angle }: UffType, general = false): readonly [number, number, number, number, number] {
   if (angle === 180) return [1, 1, 0, 0, 0];
-  if (angle === 120) return [1 / 9, 3 / 9, 0, -4 / 9, 0];
+  if (angle === 120 && !general) return [1 / 9, 3 / 9, 0, -4 / 9, 0];
   if (lies === "4" || lies === "6") return [0, 0, 8 / 16, 0, -8 / 16];
   const cos = Math.cos(angle * DEGREES);
   const c2 = 1 / (4 * (1 - cos * cos));
   return [c2 * (2 * cos * cos + 1) - c2, -4 * c2 * cos, 2 * c2, 0, 0];
 }
+
+/**
+ * The same where the bonds do not lie as a type says (./types `Round`). `apart`, ours: ((1 + cos) / 2)^4, 0 for two bonds across from each
+ * other and higher the nearer they are, so that five bonds end as a trigonal bipyramid and eight as a square antiprism. `face`, for bonds
+ * at 90 degrees: cos^2 (1 + cos) / 2, low at 90 and 180 and highest at 0, where the paper's equation 10 is as low again - from a rough start
+ * two ligands would end on one place, and nothing else of the field keeps two atoms on one atom apart. `square` and `octahedron`: the same and
+ * (1 + cos) / 4, which comes to one sum over all pairs wherever the bonds balance each other and to more where they do not: without it four
+ * ligands at the corners of an octahedron with two beside each other missing are as low as the square.
+ */
+export const ROUND: Readonly<Record<Round, { size: number; form: readonly [number, number, number, number, number] }>> = {
+  line: { size: 180, form: [1, 1, 0, 0, 0] },
+  square: { size: 90, form: [1 / 4, 1 / 4, 1 / 2, 1 / 2, 0] },
+  octahedron: { size: 90, form: [1 / 4, 1 / 4, 1 / 2, 1 / 2, 0] },
+  face: { size: 90, form: [0, 0, 1 / 2, 1 / 2, 0] },
+  pyramid: { size: 90, form: [0, 0, 1 / 2, 1 / 2, 0] },
+  seesaw: { size: 90, form: [0, 0, 1 / 2, 1 / 2, 0] },
+  T: { size: 90, form: [0, 0, 1 / 2, 1 / 2, 0] },
+  tetrahedron: { size: 109.47, form: bendOf({ lies: "3", angle: 109.47 } as UffType) },
+  apart: { size: 180, form: [1 / 16, 4 / 16, 6 / 16, 4 / 16, 1 / 16] },
+};
+
+/**
+ * Where pairs of electrons keep places among the bonds, the bonds lie at right angles or in line, as `face` has them, and the sum of the bonds'
+ * directions says which of the octahedron's corners are left free, where there is a choice: the stem of a T lies `along` it by 1, a
+ * seesaw's waist by 1 + cos 104.5 degrees each, half way between an octahedron's right angle and a bipyramid's 120 degrees (102 are measured of SF4); all
+ * others lie across it; and `square` is what they come to together. No pair has a place of its own to be kept, so the energy is smooth.
+ */
+export const FREE: Readonly<Partial<Record<Round, { square: number; along: number }>>> = { T: { square: 1, along: 1 }, seesaw: { square: 1.5, along: 0.75 } };
+
+/**
+ * A trigonal atom's angle by the paper's equations 11 and 12, as it has every other atom's: as stiff at 120 degrees as its equation 10, which is
+ * as low again at 0, so that an allyl's two hydrogens on one carbon could end on one place.
+ */
+const WIDE = bendOf({ lies: "3", angle: 120 } as UffType, true);
+
+/** Two bonds that do not lie across from each other (./types `notAcross`): cos^2, low at 90 degrees alone; at a bipyramid `apart` and cos^2 (cos + 1/2)^2, which adds nothing at its 90 and 120 degrees. */
+const NOT_ACROSS = { octahedron: [0, 0, 1, 0, 0], bipyramid: [1 / 16, 4 / 16, 6 / 16 + 1 / 4, 4 / 16 + 1, 1 / 16 + 1] } as const;
 
 /** Turning about a bond: its barrier (kcal/mol), how many times it repeats in a turn, and the cosine of that many times its best angle. */
 export type Turning = { barrier: number; fold: 2 | 3 | 6; best: 1 | -1 };
@@ -58,8 +104,6 @@ export type Turning = { barrier: number; fold: 2 | 3 | 6; best: 1 | -1 };
 const tetrahedral = (t: UffType) => t.lies === "3";
 const trigonal = (t: UffType) => t.lies === "2" || t.lies === "R";
 const chalcogen = (t: UffType) => CHALCOGENS.has(t.el);
-/** The atomic numbers the periods end at. */
-const PERIOD_ENDS = [2, 10, 18, 36, 54, 86, 118];
 const trigonalBarrier = (t: UffType) => TRIGONAL_BARRIER[1 + PERIOD_ENDS.findIndex((z) => (elementOf(t.el)?.number ?? 0) <= z)] ?? 0;
 
 /** The barrier between two trigonal atoms, by their bond's order (equation 17). */
@@ -114,36 +158,95 @@ export type AngleTerm = { atoms: Atoms<3>; size: number; constant: number; form:
 export type TorsionTerm = Turning & { atoms: Atoms<4> };
 /** The first atom is the centre, the last the one whose bond is measured against the plane of the others; the constant this one's third. */
 export type InversionTerm = Inverting & { atoms: Atoms<4> };
-export type Parameters = { bonds: BondTerm[]; angles: AngleTerm[]; torsions: TorsionTerm[]; inversions: InversionTerm[] };
+/** The centre of a ring or chain bound through all its atoms: held in the middle of them. */
+export type CentreTerm = { star: number; atoms: readonly number[]; constant: number };
+/** The bonds round an atom that has pairs of electrons among them: its neighbours, and what the sum of the bonds' directions is held to (`FREE`). */
+export type FreeTerm = { centre: number; atoms: readonly number[]; square: number; along: number; constant: number };
+export type Parameters = { free: FreeTerm[]; bonds: BondTerm[]; angles: AngleTerm[]; torsions: TorsionTerm[]; inversions: InversionTerm[]; centres: CentreTerm[]; told: string[] };
 
-/** Every bonded term's numbers for a molecule's types; or which elements' electronegativity (eV, by element) is wanting for a bond to another element. */
-export function uffParameters({ atoms, bonds: drawn }: FieldMolecule, { types, orders }: Typed, electronegativity: Readonly<Record<string, number>>): Parameters | Refused {
-  const without = new Set<number>();
-  const chiOf = (a: number, b: number): readonly [number, number] | null => {
+/** A bond whose length the paper's numbers do not give: its two elements, its order, how many bonds each atom has, and whether it is a lent pair. */
+export type AskedLength = { elements: readonly [string, string]; order: number; bonds: readonly [number, number]; dative: boolean };
+/** How long (A) a bond is, as measured; undefined where it is not known. */
+export type Lengths = (bond: AskedLength) => number | undefined;
+
+/** A centre's hold on the middle of its ring (kcal/mol/A^2): what the field's authors hold theirs to a ring's carbons by. */
+const CENTRE_HOLD = 700;
+
+/** Every term's numbers for a molecule's types. */
+export function uffParameters({ atoms, bonds: drawn }: FieldMolecule, { types, orders, round, wide, notAcross, bound }: Typed, electronegativity: Readonly<Record<string, number>>, lengths?: Lengths): Parameters {
+  const told = new Set<string>();
+  const count = atoms.map(() => 0);
+  for (const { a, b } of drawn) for (const i of [a, b]) count[i]++;
+  /** The ring or chain atom `i` is one of, on `metal`. */
+  const boundAt = (metal: number, i: number): Bound | undefined => bound.find((r) => r.metal === metal && r.atoms.includes(i));
+  const lengthOf = (a: number, b: number, order: number, dative: boolean): number => {
     const [p, q] = [atoms[a].el, atoms[b].el];
-    if (p === q) return null;
-    for (const i of [a, b]) if (!(atoms[i].el in electronegativity)) without.add(i);
-    return [electronegativity[p], electronegativity[q]];
+    const own = types[a].el === p && types[b].el === q;
+    if (own && p === q) return naturalLength(types[a], types[b], order, null);
+    if (own && p in electronegativity && q in electronegativity) return naturalLength(types[a], types[b], order, [electronegativity[p], electronegativity[q]]);
+    const given = lengths?.({ elements: [p, q], order, bonds: [count[a], count[b]], dative });
+    if (given !== undefined) return given;
+    // (the published rule is for single bonds: by the field's own way with an order it is good between them, and makes S=O's like and B=N 0.08 A too short)
+    const whole = order === 2 || order === 3;
+    const [first, second] = [SIZED.get(p), SIZED.get(q)];
+    const single = first && second && !whole ? singleLength(first, second, p === "H" || q === "H") : null;
+    const known = whole ? covalentLength(p, q, order) : (single ?? covalentLength(p, q, 1) ?? 0) * (1 - BY_ORDER * Math.log(order));
+    const length = known || naturalLength(types[a], types[b], order, null);
+    told.add(`The length of ${p}-${q} is taken from the two covalent radii${single === null ? "" : " and electronegativities"}, ${length.toFixed(2)} A${order === 1 ? "" : ` at the order ${Number(order.toFixed(2))}`}: UFF's own needs an electronegativity that is not in print.`);
+    return length;
   };
-  const bonds = drawn.map(({ a, b }, i): BondTerm => {
-    const length = naturalLength(types[a], types[b], orders[i], chiOf(a, b));
-    return { atoms: [a, b], length, constant: stretching(types[a], types[b], length) };
-  });
-  if (without.size)
-    return {
-      refused: [...new Set([...without].map((i) => atoms[i].el))].map((el) => `UFF as published has no complete numbers for ${el}: how long its bonds to another element are needs an electronegativity that is not in print.`),
-      atoms: [...without],
-    };
+  /** A ring's or chain's atom to its metal. */
+  const heldAt = (metal: number, i: number, order: number): number =>
+    lengths?.({ elements: [atoms[metal].el, atoms[i].el], order, bonds: [count[metal], count[i]], dative: true }) ?? etaLength(atoms[metal].el, atoms[i].el) ?? naturalLength(types[metal], types[i], 1, null);
 
+  const bonds = drawn.flatMap(({ a, b, endpoints, dative }, i): BondTerm[] => {
+    const ring = endpoints?.length ? bound.find((r) => r.star === a || r.star === b) : boundAt(a, b) ?? boundAt(b, a);
+    if (!ring) {
+      const length = lengthOf(a, b, orders[i], !!dative || orders[i] < 1);
+      return [{ atoms: [a, b], length, constant: stretching(types[a], types[b], length) }];
+    }
+    // (one bond's worth of force for each place the ring fills, shared among its atoms)
+    const { metal, star, atoms: run, places } = ring;
+    // (two atoms drawn by a plain bond each are a ring of three with the metal: its bonds are plain ones)
+    const plain = star < 0 && run.length === 2;
+    return (star < 0 ? [a === metal ? b : a] : run).map((k) => {
+      const length = plain ? lengthOf(metal, k, orders[i], !!dative) : heldAt(metal, k, orders[i]);
+      return { atoms: [metal, k], length, constant: (stretching(types[metal], types[k], length) * places) / run.length };
+    });
+  });
+  const centres = bound.flatMap(({ star, atoms: run }): CentreTerm[] => (star < 0 ? [] : [{ star, atoms: run, constant: CENTRE_HOLD }]));
+
+  // (a bond to a ring or chain bound through all its atoms is none of the ring's own: it bends and turns nothing there)
   const near: { to: number; length: number }[][] = atoms.map(() => []);
   for (const { atoms: [a, b], length } of bonds) {
+    if (boundAt(a, b) || boundAt(b, a)) continue;
     near[a].push({ to: b, length });
     near[b].push({ to: a, length });
   }
-  const angles = near.flatMap((es, j) => {
-    if (es.length < 2) return [];
-    const [form, size] = [bendOf(types[j]), types[j].angle];
-    return es.flatMap((p, k) => es.slice(k + 1).map((q): AngleTerm => ({ atoms: [p.to, j, q.to], size, constant: bending(types[p.to], types[j], types[q.to], p.length, q.length), form })));
+  const angles = near.flatMap((es, j): AngleTerm[] => {
+    const way = round.get(j);
+    const { form, size } = way ? ROUND[way] : { form: wide.has(j) ? WIDE : bendOf(types[j]), size: types[j].angle };
+    const at = way ? { ...types[j], angle: way === "apart" ? 90 : size } : types[j];
+    const angle = (p: { to: number; length: number }, q: { to: number; length: number }, by = 1, as = form): AngleTerm => ({ atoms: [p.to, j, q.to], size, constant: by * bending(types[p.to], at, types[q.to], p.length, q.length), form: as });
+    const rings = bound.filter((r) => r.metal === j);
+    // (where three atoms are bonded each to the others, as in a cluster, the three lengths say the angle)
+    const closed = (p: number, q: number) => way === "apart" && near[p].some((e) => e.to === q);
+    const kept = notAcross.get(j) ?? [];
+    const lies = (p: number, q: number) => (kept.some((k) => k.includes(p) && k.includes(q)) ? (way === "apart" ? NOT_ACROSS.bipyramid : NOT_ACROSS.octahedron) : form);
+    if (!rings.length) return es.flatMap((p, k) => es.slice(k + 1).flatMap((q) => (closed(p.to, q.to) ? [] : [angle(p, q, 1, lies(p.to, q.to))])));
+    // (a ring pushes with the places it fills: from its centre, or, where it is drawn by its atoms, from each of them for its share)
+    const sites = [
+      ...es.map((e) => [{ ...e, by: 1 }]),
+      ...rings.map(({ star, atoms: run, places }) => (star < 0 ? run : [star]).map((to, _, all) => ({ to, length: heldAt(j, run[0], 1), by: places / all.length }))),
+    ];
+    // (a ring on an octahedron's face lies along none of its bonds: it only pushes)
+    const as = (site: number, other: number) => (way === "face" && [site, other].some((k) => k >= es.length) ? ROUND.apart.form : form);
+    return sites.flatMap((site, k) => sites.slice(k + 1).flatMap((other, l) => site.flatMap((p) => other.map((q) => angle(p, q, p.by * q.by, as(k, k + 1 + l))))));
+  });
+  const free = [...round].flatMap(([centre, way]): FreeTerm[] => {
+    const held = FREE[way];
+    const of = angles.filter((a) => a.atoms[1] === centre);
+    return !held ? [] : [{ centre, atoms: near[centre].map((e) => e.to), ...held, constant: of.reduce((s, a) => s + a.constant, 0) / of.length }];
   });
   const torsions = drawn.flatMap(({ a: j, b: k }, bond) => {
     const [flat, other] = trigonal(types[j]) ? [j, k] : [k, j];
@@ -151,12 +254,14 @@ export function uffParameters({ atoms, bonds: drawn }: FieldMolecule, { types, o
     const turns = near[j].flatMap(({ to: i }) => near[k].flatMap(({ to: l }) => (i !== k && l !== j && i !== l ? [[i, l] as const] : [])));
     return turns.flatMap(([i, l]): TorsionTerm[] => {
       const turning = turningOf(types[i], types[j], types[k], types[l], orders[bond], besideFlat);
+      // (nothing turns about a bond at an atom whose shape is not its type's)
+      if (round.has(j) || round.has(k)) return [];
       return turning?.barrier ? [{ ...turning, atoms: [i, j, k, l], barrier: turning.barrier / turns.length }] : [];
     });
   });
   const inversions = near.flatMap((es, o) => {
-    const inverting = es.length === 3 ? invertingOf(types[o], es.some((e) => types[e.to].name === "O_2")) : null;
+    const inverting = es.length === 3 && !round.has(o) ? invertingOf(types[o], es.some((e) => types[e.to].name === "O_2")) : null;
     return inverting ? [[0, 1, 2], [0, 2, 1], [1, 2, 0]].map(([i, j, k]): InversionTerm => ({ ...inverting, atoms: [o, es[i].to, es[j].to, es[k].to], constant: inverting.constant / 3 })) : [];
   });
-  return { bonds, angles, torsions, inversions };
+  return { bonds, angles, free, torsions, inversions, centres, told: [...told] };
 }

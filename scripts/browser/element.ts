@@ -44,7 +44,7 @@ import { talkHere } from "./talkHere";
 import { comesToRest, inkIn, pictureIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { atPace, given, nothingFor, paced, rest, restIn } from "./pace";
-import { came, errorsHeard, once, served, until } from "./served";
+import { came, errorsHeard, goneFrom, once, served, until } from "./served";
 import { pageFilesHeld, readFetched } from "./pageFiles";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -1055,7 +1055,7 @@ async function copiedAndPasted(page: Page): Promise<void> {
   // On a page of its own, which knows nothing of the copy but what the browser hands it: the first page's element left, the site opened anew
   const away = await stands("from");
   await leave("denied");
-  await page.evaluate("location.reload()");
+  await goneFrom(page, "location.reload()");
   await until("the page anew", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}") && !document.getElementById("to")`));
   await page.evaluate(`(async () => {
     const more = document.getElementById("more");
@@ -1092,7 +1092,7 @@ async function copiedAndPasted(page: Page): Promise<void> {
   held("what is no drawing is not put on the page, and that is said", (await has(`!to.smiles`)) && said.includes("nothing on the clipboard that reads as a drawing"));
 
   // Only looked at, on a page that has fetched nothing yet: the key after a click, and the page's own button
-  await page.evaluate("location.reload()");
+  await goneFrom(page, "location.reload()");
   await until("the page anew, to look at", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}") && !document.getElementById("to")`));
   await page.evaluate(`(async () => {
     const more = document.getElementById("more");
@@ -1279,9 +1279,9 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
   /** Its atoms' places, from the first of them: a file read is put in the middle of the page. */
   const lies = () => page.evaluate<string>(`${el}.get("molfile").then((text) => { const at = text.split("\\n").map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")); return at.map((w) => [0, 1].map((i) => (w[i] - at[0][i]).toFixed(3)).join(" ")).join(", "); })`);
   const before = await lies();
-  await page.evaluate(`location.href = "/"`);
+  await goneFrom(page, `location.href = "/"`);
   await until("another page", () => page.evaluate<boolean>(`location.pathname === "/" && document.readyState === "complete"`));
-  await page.evaluate("history.back()");
+  await goneFrom(page, "history.back()");
   await opened();
   const [again, after] = [(await sent()).compound, await lies()];
   held(`gone back to, the form is filled in again: it has what was drawn (${again}), as it lay (${after})`, again === "CCC" && after === before && after.split(", ").length === 3);
@@ -1290,7 +1290,7 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
   await until("what the page gives", async () => (await sent()).compound === "CC");
   await page.evaluate(`${el}.ready`);
   await page.evaluate(`(() => { ${el}.value = "CCN"; return ${el}.ready; })()`);
-  await page.evaluate(`document.getElementById("form").requestSubmit()`);
+  await goneFrom(page, `document.getElementById("form").requestSubmit()`);
   const wanted = () => asked.find((a) => a.startsWith("/form/?"));
   await until("the form to be sent", async () => !!wanted());
   const got = new URL(wanted()!, url).searchParams;

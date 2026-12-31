@@ -382,7 +382,7 @@ export function mmffTypes(molecule: FieldMolecule): Typed | Refused {
   const symbols = drawn.el.map((el, i) => (el === "H" || !sound[i] ? null : byBonds(a, i)));
   inRings(a, symbols);
   drawn.el.forEach((el, i) => {
-    if (el === "H" && sound[i]) symbols[i] = hydrogenTypes().get(symbols[a.near(i)[0].to] ?? "") ?? null;
+    if (el === "H" && sound[i]) symbols[i] = hydrogenTypes().get(symbols[a.near(i)[0]?.to ?? -1] ?? "") ?? null;
   });
   const types = symbols.map((s) => (s === null ? undefined : numericTypes().get(s)));
   // (a hydrogen has none where the atom it is on has none: that atom's reason says it)

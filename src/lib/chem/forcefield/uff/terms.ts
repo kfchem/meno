@@ -15,6 +15,12 @@ export type Inversions = { at: Int32Array; of: Float64Array };
 /** For each atom `i`, its partners' indices from `first[i]` to `first[i + 1]`; each atom's distance and the root of its depth. */
 export type Contacts = { first: Int32Array; others: Int32Array; distance: Float64Array; depth: Float64Array };
 
+/** A centre's offset, those of the atoms it is held in the middle of, and by how much. */
+export type Centres = readonly { star: number; atoms: readonly number[]; constant: number }[];
+
+/** An atom's offset, those of its neighbours, the two numbers of `freeEnergy` and by how much. */
+export type Free = readonly { centre: number; atoms: readonly number[]; square: number; along: number; constant: number }[];
+
 /** Under this square of a sine an angle at a torsion's middle atoms is a straight one, and the torsion says nothing (0.6 degrees). */
 const STRAIGHT = 1e-4;
 /** The least cosine an inversion's gradient divides by: at a bond square to the plane the energy has an edge. */
@@ -39,6 +45,21 @@ export function bondEnergy({ at, of }: Bonds, x: Float64Array, g: Float64Array |
     g[j + 1] -= f * dy;
     g[j + 2] -= f * dz;
   }
+  return sum;
+}
+
+export function centreEnergy(centres: Centres, x: Float64Array, g: Float64Array | null): number {
+  let sum = 0;
+  for (const { star, atoms, constant } of centres)
+    for (let k = 0; k < 3; k++) {
+      let middle = 0;
+      for (const i of atoms) middle += x[i + k];
+      const out = x[star + k] - middle / atoms.length;
+      sum += (constant / 2) * out * out;
+      if (!g) continue;
+      g[star + k] += constant * out;
+      for (const i of atoms) g[i + k] -= (constant * out) / atoms.length;
+    }
   return sum;
 }
 
@@ -76,6 +97,40 @@ export function angleEnergy({ at, of }: Angles, x: Float64Array, g: Float64Array
     g[j + 2] -= pz + qz;
   }
   return sum;
+}
+
+/**
+ * The energy of the bonds round an atom with pairs of electrons among them, by the sum of the bonds' directions: the constant times the square
+ * of what the sum's own square is out of `square` by, and times that of each direction's product with the sum by what it is out of `along`,
+ * so that each is none or `along`.
+ */
+export function freeEnergy(terms: Free, x: Float64Array, g: Float64Array | null): number {
+  let energy = 0;
+  for (const { centre: j, atoms, square, along, constant } of terms) {
+    const bonds = atoms.map((i) => {
+      const d = [x[i] - x[j], x[i + 1] - x[j + 1], x[i + 2] - x[j + 2]];
+      const per = 1 / (Math.hypot(d[0], d[1], d[2]) || 1);
+      return { i, per, u: d.map((v) => v * per) };
+    });
+    const sum = [0, 1, 2].map((k) => bonds.reduce((t, { u }) => t + u[k], 0));
+    const out = sum[0] ** 2 + sum[1] ** 2 + sum[2] ** 2 - square;
+    const on = bonds.map(({ u }) => u[0] * sum[0] + u[1] * sum[1] + u[2] * sum[2]);
+    energy += constant * (out * out + on.reduce((t, p) => t + (p * (p - along)) ** 2, 0));
+    if (!g) continue;
+    // (by each direction: through the sum, the same for all, and through its own product)
+    const slopes = on.map((p) => 2 * p * (p - along) * (2 * p - along));
+    const all = [0, 1, 2].map((k) => 4 * out * sum[k] + bonds.reduce((t, { u }, n) => t + slopes[n] * u[k], 0));
+    bonds.forEach(({ i, per, u }, n) => {
+      const by = all.map((v, k) => v + slopes[n] * sum[k]);
+      const inLine = by[0] * u[0] + by[1] * u[1] + by[2] * u[2];
+      for (let k = 0; k < 3; k++) {
+        const f = constant * per * (by[k] - inLine * u[k]);
+        g[i + k] += f;
+        g[j + k] -= f;
+      }
+    });
+  }
+  return energy;
 }
 
 export function torsionEnergy({ at, of }: Torsions, x: Float64Array, g: Float64Array | null): number {
