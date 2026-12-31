@@ -1622,7 +1622,6 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!read.made.length) return void (fail(id, [read.said, ...(seedLine ? [seedLine] : [])].join(" \u00b7 "), at, key), nameAll(id, named));
     // (what made them: the plugin, its version - and the program, the model and how, as the plugin says)
     const by: By = { ...read.by, plugin: plugin.id, version: plugin.version, ...(read.by.program ? { program: [read.by.program, read.by.version].filter(Boolean).join(" ") } : {}) };
-    const stereoBy: By = { plugin: rolePlugin("stereoisomers")?.id ?? "" };
     const computed = (value: number | string | boolean, of: By): Property => ({ value, unit: "none", status: "computed", by: of });
     const style = styleOf(get().docStyle);
     const kept: DrawnEntry[] = [];
@@ -1631,7 +1630,6 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     let open = 0;
     let unexamined = 0;
     try {
-      const stereo = await chemWorker("stereoisomers");
       for (const g of read.made) {
         // (read by Meno's own reader and laid out by its engine, as a SMILES pasted is - a name after it, past a space, its own)
         let drawn: Model;
@@ -1641,11 +1639,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           notRead.push({ smiles: g.smiles, why: unreadWhy(message(e)) });
           continue;
         }
-        // (only whether stereo is left open, and where: none of its stereoisomers tried in 3D, which Stereoisomers and Conformers do -
+        // (only whether stereo is left open, and where, by Meno's own reading: no plugin asked, none of its stereoisomers tried in 3D, which Stereoisomers and Conformers do -
         //  a structure it cannot be asked of is kept, its stereo said not examined, and the run goes on)
         let unset: number | null = null;
         try {
-          const { left } = await openStereo(stereo, [blockOf(drawn).molblock]);
+          const { left } = await openStereo(null, [blockOf(drawn).molblock]);
           unset = left.atoms.length + left.bonds.length;
         } catch {
           unexamined++;
@@ -1654,7 +1652,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         const properties: Record<string, Property> = {
           smiles: computed(g.smiles, by),
           ...Object.fromEntries(Object.entries(g.properties).map(([name, p]) => [name, { value: p.value, unit: p.unit, status: "computed" as const, by }])),
-          ...(unset ? { stereo_open: computed(unset, stereoBy) } : {}),
+          ...(unset ? { stereo_open: { value: unset, unit: "none" as const, status: "computed" as const } } : {}),
         };
         // (made from a seed: what that one was made from, and its values as that one's - never as this one's own)
         const seed = g.seed != null ? seeds[g.seed]?.record : undefined;
