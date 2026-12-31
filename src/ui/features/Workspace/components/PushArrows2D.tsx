@@ -231,9 +231,9 @@ export default function PushArrows2D() {
       const along = Array.from({ length: 17 }, (_, i) => pointAt(shape, i / 16));
       const corner = { x: Math.max(...along.map((p) => p.x)), y: Math.max(...along.map((p) => p.y)) };
       // (a label's letters reach as far from its atom as it is long)
-      const near = layout.texts.filter((t) => Math.hypot(t.x - corner.x, t.y - corner.y) < SIGN_REACH * 2 + t.text.length * opts.fontPx);
+      const texts = layout.texts.filter((t) => Math.hypot(t.x - corner.x, t.y - corner.y) < SIGN_REACH * 2 + t.text.length * opts.fontPx);
       const at = signClear(corner, {
-        letters: near.flatMap((t) => labelHulls(t, opts.fontPx, labelSetOf(opts)).map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + p.y })))),
+        letters: texts.flatMap((t) => labelHulls(t, opts.fontPx, labelSetOf(opts)).map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + p.y })))),
         lines: layout.lines,
       });
       return [{ kind: "push", id: push.id, at: [at.x, at.y, 0], notes }];
