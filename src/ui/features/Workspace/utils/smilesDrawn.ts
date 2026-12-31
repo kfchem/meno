@@ -1,4 +1,5 @@
 import { readSmiles, type SmilesRead } from "../../../../lib/chem/smiles";
+import { unheldSaid, withBlock, type BlockRadical } from "../../../../lib/chem/smilesBlock";
 import { pageCounts } from "../../../../lib/chem/smilesCounts";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { pairedAsDrawn } from "../../../../lib/chem/perception/lonePairs";
@@ -37,7 +38,8 @@ export { centresStatingNothingDropped };
  * (chem/fromSmiles `smilesDrawing`) - each atom class its atom's map number
  * ([CH3:1]: *Atom Class* numbers its atom), and a bracket atom left one or
  * two short of the H's the page counts there a radical (`ownElectrons`),
- * as a MOL file's RAD gives them; more, none ([C]).
+ * as a MOL file's RAD gives them; more, none ([C]) - and what the block between bars after it says of its atoms (lib/chem/smilesBlock):
+ * the AND, OR or absolute group of a centre, which spin a carbene has. What of it is not kept is said by `blockUnshown`.
  */
 export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "flat", typed = false): Model {
   const { model, laid, job } = toLay(smiles, sugars, typed);
@@ -59,15 +61,15 @@ export async function drawnFromSmilesOff(smiles: string, sugars: "flat" | "chair
  * door): the drawing it becomes - `drawnFromSmiles`'s, typed, every atom on one point - and the engine's input it stands for, atom for
  * atom (its bonds Kekule, each centre's and double bond's configuration, its axes, odd cumulenes and metals' marks as the reader reads
  * them). Its `*` is an R - a group left open, as a chemist draws one and the templates number them (OpenSMILES, *The Wildcard '*' Atomic
- * Symbol*, says only that its atom is unknown). A plain H written on a centre the text marks ([H][C@@](C)(O)CC) is that centre's own H,
+ * Symbol*, says only that its atom is unknown) -, or what the block after it calls it, R1 or a label's words. A plain H written on a centre the text marks ([H][C@@](C)(O)CC) is that centre's own H,
  * folded into it - as Clean-up reads one drawn on a stereocentre (chem/engineLayout `layoutJob`), and as the drawing a SMILES's
  * configuration is drawn by puts one back only where a wedge needs it; every other H written stays an atom. `atoms`: each of the
  * drawing's atoms' places among the SMILES's.
  */
 export function smilesUnplaced(smiles: string): { model: Model; input: SmilesInput; atoms: number[] } {
-  const { model, laid } = toLay(smiles, "flat", true);
+  const { model, laid, labels } = toLay(smiles, "flat", true);
   const { sugarsFlat: _flat, ...input } = laid;
-  const r = <A extends { el: string }>(a: A): A => (a.el === "*" ? { ...a, el: "R" } : a);
+  const r = <A extends { el: string }>(a: A, i: number): A => (a.el === "*" ? { ...a, el: labels?.get(i) ?? "R" } : a);
   return centresHydrogensFolded({ ...model, atoms: model.atoms.map(r) }, { ...input, atoms: input.atoms.map(r) });
 }
 
@@ -131,7 +133,8 @@ export async function setOutOff(model: Model, input: LayoutInput, signal?: Abort
  * electron unpaired ([O] of TEMPO, [CH3]); two short a singlet, the two paired, where the drawing says so (perception/lonePairs
  * `pairedAsDrawn`: an N-heterocyclic carbene's [C]), a triplet for any other element than carbon ([O], [NH]), and "open" for a carbon
  * where nothing says which it is ([CH2], a dialkylcarbene). None for one more than two short, and none for a carbon on a metal: a
- * carbene there, its pair the metal's, with no electron of its own.
+ * carbene there, its pair the metal's, with no electron of its own. An atom two short that the block after the SMILES calls a singlet or a
+ * triplet (`^3:`, `^4:`, lib/chem/smilesBlock) is that.
  */
 export function ownElectrons(s: SmilesRead): Map<number, Radical | "open"> {
   const atoms = s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) }));
@@ -150,13 +153,14 @@ export function ownElectrons(s: SmilesRead): Map<number, Radical | "open"> {
     const written = atoms.map((a, k) => ({ ...a, hs: s.hydrogens[k] }));
     own.set(i, pairedAsDrawn(i, written, bonds) ? "singlet" : el === "C" ? "open" : "triplet");
   });
+  s.block?.radicals.forEach((named, i) => void ((named === 3 || named === 4) && radicalFits(named, own.get(i)) && own.set(i, named === 3 ? "singlet" : "triplet")));
   return own;
 }
 
 /** What `drawnFromSmiles` lays out: its model, the engine's input and the job that reads the engine's answer back onto the model. */
 function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
-  const s = readSmiles(smiles);
-  const asLaid = smilesInput(smiles);
+  const s = readSmiles(smiles, { block: typed });
+  const asLaid = smilesInput(typed ? withBlock(smiles).smiles : smiles);
   // (its quadruple bonds, which the engine's own input takes for triple ones, said of the bonds compared below)
   const read: LayoutInput = { ...asLaid, bonds: asLaid.bonds.map((b, k) => ({ ...b, ...bondChem({ quadruple: s.bonds[k].quadruple }) })) };
   // (the H's the page counts on each atom of the drawing, as it counts them on any drawing - the core's one count over its bonds, a P's
@@ -188,12 +192,37 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   // - and which donors of a metal its mark puts across, for the engine to lay a chelated metal out so, where it can (lib/layout/ringSystem),
   //  and the donors of an octahedron or a trigonal bipyramid by their corners, for identity: a centre may be one only through them
   const marked: SmilesInput = centresStatingNothingDropped({ ...read, ...(s.arrangements ? { arrangements: s.arrangements } : {}), ...(s.shaped ? { shaped: s.shaped } : {}) }, atoms);
+  // (a centre's group, as the block after the SMILES gives it: only where it has a configuration for the group to be of)
+  s.block?.groups.forEach((stereoGroup, i) => void (marked.atoms[i].tetra && (atoms[i] = { ...atoms[i], stereoGroup })));
   const model: Model = { atoms, bonds: marked.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3, ...kindOf(k) })) };
   const laid = sugars === "flat" ? { ...marked, sugarsFlat: true as const } : marked;
   // (a metal its mark gives the arrangement of is not marked as one nobody gave: chem/engineLayout `relayoutFrom`)
   const arranged = new Set((s.arrangements ?? []).map((x) => x.metal + 1));
   const job = { input: laid, ids: model.atoms.map((a) => a.id), folded: new Map<number, number[]>(), ...(arranged.size ? { arranged } : {}) };
-  return { model, laid, job };
+  return { model, laid, job, labels: s.block?.labels };
+}
+
+/** Whether a radical the block after a SMILES names is one the atom's own electrons, `own`, can be. */
+const radicalFits = (named: BlockRadical, own: Radical | "open" | undefined): boolean => (named === 1 ? own === "doublet" : named <= 4 && own != null && own !== "doublet");
+
+/**
+ * What the block between bars after the SMILES `s` says that its drawing does not hold, a sentence each: what Meno has no form of; a
+ * group of a centre with no configuration written; a radical at an atom whose hydrogens leave it no such electrons; and a configuration
+ * said to be relative. `placed` false, the drawing is a plugin's (chem/fromSmiles `smilesByPlugin`) and holds nothing of the block.
+ */
+export function blockUnshown(s: SmilesRead, placed = true): string[] {
+  if (!s.block) return [];
+  const { groups, radicals, labels, relative, unheld } = s.block;
+  const own = radicals.size ? ownElectrons(s) : null;
+  const all = [
+    ...((placed ? [...groups.keys()].some((i) => !s.atoms[i].tetra) : groups.size) ? ["groups of centres with no configuration written"] : []),
+    ...([...radicals].some(([i, named]) => !placed || !radicalFits(named, own!.get(i))) ? ["radicals"] : []),
+    ...(!placed && labels.size ? ["labels"] : []),
+    ...unheld,
+  ];
+  const left = unheldSaid(placed ? all : all.map((x) => (x.startsWith("groups") ? "AND and OR groups" : x)));
+  const alone = relative && s.atoms.some((a, i) => a.tetra && !groups.has(i));
+  return [...(left ? [left] : []), ...(alone ? ["The text says that its configuration is relative, which hand it is not being known: it is drawn as written."] : [])];
 }
 
 /**

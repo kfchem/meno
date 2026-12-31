@@ -61,7 +61,7 @@ import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } f
 import { withStepsGone } from "./changesSaid";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
-import { search, searchAsked } from "./search";
+import { search, searchAsked, searchMatching, type Found } from "./search";
 import { argumentsOf, formRefusal, type Form } from "./takes";
 import { thingsTold } from "./thingsTold";
 import { callTool, COMPOUNDS_MOST, type View3D } from "./tools";
@@ -229,17 +229,22 @@ export const TABLE: readonly Entry[] = [
   {
     tool: "search",
     right: "read",
-    takes: object({ smiles: text(2000), how: { type: "string", enum: ["same", "holds"] } }, ["smiles", "how"]),
-    does: 'The structures in scope that are the compound a SMILES names, or hold it: {"smiles", "how": "same" | "holds"}. Use it to find a compound or a part among the structures drawn.',
+    takes: object({ smiles: text(2000), smarts: text(2000), how: { type: "string", enum: ["same", "holds", "matches"] } }, ["how"]),
+    does: 'The structures in scope that are the compound a SMILES names, or hold it: {"smiles", "how": "same" | "holds"}; or that a SMARTS pattern is found in: {"smarts", "how": "matches"}, as {"smarts": "[NX3;H1]C=O", "how": "matches"} for an N-H beside a carbonyl. Use it to find a compound, a part or a pattern among the structures drawn.',
     example: '{"smiles": "c1ccccc1", "how": "holds"}',
     plan: async (c, args) => {
-      const smiles = args.smiles as string;
-      const how = args.how as "same" | "holds";
+      const { smiles, smarts } = args as { smiles?: string; smarts?: string };
+      const how = args.how as "same" | "holds" | "matches";
+      const given = (f: Found | { why: string }) => ("why" in f ? { ok: false as const, why: f.why } : { ok: true as const, answer: f, gave: f.found.map((id) => ({ id, chars: id.length })) });
+      if (how === "matches") {
+        if (smarts === undefined || smiles !== undefined) return { ok: false, why: 'a search "matches" takes "smarts", a pattern, and no "smiles"' };
+        return given(await searchMatching(c.page(), inScope(c.page(), c.scope()), smarts));
+      }
+      if (smiles === undefined || smarts !== undefined) return { ok: false, why: `a search "${how}" takes "smiles", and no "smarts": a pattern is asked with "how": "matches"` };
       // (its identities asked of the worker first: answering it then works none out on the drawing thread)
       await searchAsked(c.page(), inScope(c.page(), c.scope()), smiles, how);
-      const found = search(c.page(), inScope(c.page(), c.scope()), smiles, how);
       // (a search that stopped at its limit: it could not tell - never "no")
-      return "why" in found ? { ok: false, why: found.why } : { ok: true, answer: found, gave: found.found.map((id) => ({ id, chars: id.length })) };
+      return given(search(c.page(), inScope(c.page(), c.scope()), smiles, how));
     },
     said: SAID.search,
   },
