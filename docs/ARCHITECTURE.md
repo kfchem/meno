@@ -1077,7 +1077,7 @@ src/
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
-  lib/chem/forcefield/mmff/  the first half of MMFF94 and MMFF94s (Halgren, J. Comput. Chem. 1996, 17, 490 to 641; 1999, 20, 720): every atom's type and charge; its energy terms are not written, and nothing in the
+  lib/chem/forcefield/mmff/  MMFF94 and MMFF94s (Halgren, J. Comput. Chem. 1996, 17, 490 to 641; 1999, 20, 720): every atom's type and charge, every term's numbers, the energy and its gradient; nothing in the
                           app calls it. molecule.ts puts a nitro group, an N-oxide, an azide and a sulfilimine in one form, however drawn; rings.ts says which rings the field's types take as aromatic (of five and
                           six, six pi electrons; used for the types alone, never shown: Meno's own rule is perception/aromatic.ts); types.ts gives each atom its symbolic type by its neighbours, then what an
                           aromatic ring makes of it, a hydrogen its own by the atom it is on, and the numeric type of each, or says in words why an atom has none; charges.ts shares each formal charge, adds the bond
@@ -1085,6 +1085,12 @@ src/
                           type names. Three readings are the tables', where the paper's list of types leaves a choice or says otherwise: a hydrazone's N-N=C nitrogen has an amine's type, since the field lists bonds
                           between those two types; a phosphonamide's nitrogen has a type of its own only on a phosphorus with two end oxygens; an amide's nitrogen on a sulfone is a sulfonamide's. A type depends on
                           how a cation or an anion is drawn where the forms are not alike: an aminopyridinium drawn with its charge on the amine, an amidinium drawn through a C=C.
+                          parameters.ts looks up the numbers of every bond, angle, stretch-bend, out-of-plane centre, torsion and pair, by the types and then by the plainer types that stand for them, and says at which
+                          level each was found; rules.ts makes what the tables have not (an angle's size and force constant, a torsion, a bond between two carbons). A bond not listed between other elements is refused,
+                          its atoms named: the paper takes the radii and electronegativities its rule needs from two others. terms.ts holds the terms on flat typed arrays, energy and gradient in one pass and nothing
+                          made in a call; index.ts puts them together as a field with `energy(x, g)` and `parts(x)`, the variant and the dielectric its options. Read from the tables where the text is silent or says
+                          otherwise: a torsion has the class of a single bond beside it only about a single bond that is not aromatic, and the class of a ring of five only where no bond gives it another; a ring of four
+                          with a bond across it is two rings of three; an atom whose type has four neighbours has no out-of-plane term with three; sulfur's V in the torsion rule is 0.48.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,

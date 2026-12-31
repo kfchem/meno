@@ -12,7 +12,7 @@ export const rows = (text: string): string[][] => text.split(",").map((r) => r.s
 /** A table's rows, each its numbers. */
 export const numbers = (text: string): number[][] => rows(text).map((r) => r.map(Number));
 
-function once<T>(make: () => T): () => T {
+export function once<T>(make: () => T): () => T {
   let made: { of: T } | undefined;
   return () => (made ??= { of: make() }).of;
 }
