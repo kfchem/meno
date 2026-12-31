@@ -301,7 +301,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
             family={f.font}
             fadeIn={fadeIn}
             opacity={f.opacity ?? (eased ? strong : undefined)}
-            onDrawn={f.n === face.n && !gone ? (t) => (begins(), store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t)) : undefined}
+            onDrawn={f.n === face.n && !gone ? (t) => (begins(), store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t), over.drawn(t)) : undefined}
           />
         ))}
         {anew?.layers.map((l) => <WholeTexts2D key={l.key} texts={l.items} family={c.font} opacity={l.opacity} onDrawn={l.drawn} />)}
@@ -337,14 +337,16 @@ type Set = { c: InLines; out: number; aside: number };
 type ArrowsDrawn = { readonly current: { now: readonly Arrow[]; was: readonly Arrow[] } };
 
 /** The words of a caption as they go over from the lines they were in to those they are laid in now - none through the line of their arrow, as it was drawn or is (./wordsOnWay) -, and what moves them on: its own (`laid`), and nothing, where they are there. */
-function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: LayoutOptions, set: LabelSet, arrows: ArrowsDrawn): { items: readonly TextItem[]; /** The room they are drawn in, on its way with them. */ room: Room; way: ReactNode } {
+function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: LayoutOptions, set: LabelSet, arrows: ArrowsDrawn): { items: readonly TextItem[]; /** The room they are drawn in, on its way with them. */ room: Room; /** Told what is drawn of `items`. */ drawn: (items: readonly TextItem[]) => void; way: ReactNode } {
   const own = useMemo<Room>(() => ({ x: 0, y: 0, halfW: laid.halfW, halfH: laid.halfH }), [laid]);
   const stood = useRef(own);
   useLayoutEffect(() => {
     stood.current = own;
   });
   const [now, setNow] = useState<Set>({ c, out, aside });
-  const [on, setOn] = useState<{ way: WordsWay; n: number } | null>(null);
+  /** `waits`: made as wide, the letters it was drawn in stay till each word's own are drawn, and it sets out then (./textBatch). */
+  const [on, setOn] = useState<{ way: WordsWay; n: number; waits: readonly TextItem[] | null } | null>(null);
+  const given = useRef<readonly TextItem[]>([]);
   const [fs, letters] = [wordsFontPx(c, opts), wordsLabelSet(c, set)];
   // (about where they are kept: the page's things about them dragged with them are none of their way)
   const stand = (w: Set, room = own, past: Lines = []) =>
@@ -365,7 +367,7 @@ function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: Lay
       // (made as wide by a menu or an undo, their box's middle elsewhere: from where that was)
       const from = wide ? { x: now.c.x - now.aside - c.x + aside, y: now.c.y - now.out - c.y + out } : { x: 0, y: 0 };
       const was = { ...now, out: now.out + from.y, aside: now.aside + from.x };
-      setOn({ way: wayFrom(on?.way ?? null, stand(was, stood.current), stand({ c, out, aside }, own, past)), n: (on?.n ?? 0) + 1 });
+      setOn({ way: wayFrom(on?.way ?? null, stand(was, stood.current), stand({ c, out, aside }, own, past)), n: (on?.n ?? 0) + 1, waits: wide && !on ? given.current : null });
     } else if (on && (wide || now.c.text !== c.text)) setOn(null);
   }
   const items = useMemo(() => {
@@ -374,8 +376,14 @@ function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: Lay
     return itemsOnWay(on.way, stand({ c, out, aside }), c.font ? words.map((t) => ({ ...t, family: c.font })) : words);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- where the letters are, by the same words, options and lines as here
   }, [on, laid.items, c, out, aside, opts, set]);
-  const way = on ? <Eased key={`lines-${on.n}`} from={1} to={0} onStep={(left) => setOn((f) => (f && left > 0 ? { ...f, way: { ...f.way, left } } : null))} /> : null;
-  return { items, room: roomNow(on?.way ?? null, own), way };
+  useLayoutEffect(() => {
+    given.current = items;
+  });
+  const drawn = (t: readonly TextItem[]) => {
+    if (on?.waits && t !== on.waits) setOn((f) => f && { ...f, waits: null });
+  };
+  const way = on && !on.waits ? <Eased key={`lines-${on.n}`} from={1} to={0} onStep={(left) => setOn((f) => (f && left > 0 ? { ...f, way: { ...f.way, left } } : null))} /> : null;
+  return { items, room: roomNow(on?.way ?? null, own), drawn, way };
 }
 
 /** A table's cells as they go over from the places they had to those they have now - on the page: a table is kept by its middle, which moves as it grows - and what moves them on; `useRelaid`'s, for a table. The letters of a row or a column taken out fade where they stood, and those of one brought back come where they are to be (`fading`), as a number's do that is written anew (`useNumbersOver`). Its letters are set about one place on the page for as long as the table is not moved, its middle `by` from there, and `there` are its own about it: those before new ones are seen (WholeTexts2D) stay where they are meanwhile. */

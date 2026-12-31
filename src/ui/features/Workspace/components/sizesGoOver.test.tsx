@@ -5,6 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import { DURATION, easeOut } from "../../../theme/motion";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import Captions2D from "./Captions2D";
@@ -19,11 +21,18 @@ import { heard } from "./pressHeld";
 vi.mock("../../../fonts/typefaces", async (real) => ({ ...(await real<object>()), useLabelFontUrl: () => "a.woff", useCutUrls: () => ({ "": "a.woff" }), useTypefaces: () => 0 }));
 vi.mock("@react-three/drei", () => ({ Text: () => null }));
 /** The words as they are given to be drawn, the last told. */
-const words = vi.hoisted(() => ({ now: [] as { text: string; x: number; y: number }[] }));
+const words = vi.hoisted(() => ({ late: 0, now: [] as { text: string; x: number; y: number }[] }));
 vi.mock("./Labels2D", async (real) => ({
   ...(await real<object>()),
-  WholeTexts2D: ({ texts }: { texts: { x: number; y: number; runs?: { text: string }[]; text?: string }[] }) => {
-    words.now = texts.map((t) => ({ text: t.text ?? (t.runs ?? []).map((r) => r.text).join(""), x: t.x, y: t.y }));
+  WholeTexts2D: ({ texts, onDrawn }: { texts: { x: number; y: number; runs?: { text: string }[]; text?: string }[]; onDrawn?: (t: unknown) => void }) => {
+    // (their letters set `words.late` frames after they are given, as new ones are)
+    const since = useRef({ of: texts.length, frames: 0 });
+    if (since.current.of !== texts.length) since.current = { of: texts.length, frames: words.late };
+    useFrame(() => {
+      if (since.current.frames-- > 0) return;
+      words.now = texts.map((t) => ({ text: t.text ?? (t.runs ?? []).map((r) => r.text).join(""), x: t.x, y: t.y }));
+      onDrawn?.(texts);
+    });
     return null;
   },
 }));
@@ -156,17 +165,22 @@ describe("what is given another size goes over to it", () => {
     const id = p.st().addCaption("A line of words long enough to break", 0, 0);
     const drawn = () => words.now;
     const [was] = (await p.after(() => undefined, drawn)).slice(-1);
-    const sized = await p.after(() => p.st().updateCaption(id, { width: 4 }), drawn, 40);
-    const there = sized[39];
+    words.late = 3;
+    const sized = (await p.after(() => p.st().updateCaption(id, { width: 4 }), drawn, 44)).filter((f) => f.length !== was.length).slice(0, 40);
+    const there = last(sized);
     expect(new Set(there.map((t) => t.y)).size).toBeGreaterThan(1);
     const c = p.st().captions[0];
     // (the page's place of the last word: drawn about the words' middle)
     const far = Math.hypot(last(was).x - c.x - last(there).x, last(was).y - c.y - last(there).y);
     const off = (f: typeof there) => Math.hypot(last(f).x - last(there).x, last(f).y - last(there).y);
-    expect(off(sized[0])).toBeGreaterThan(0.6 * far);
-    expect(off(sized[0])).toBeLessThanOrEqual(far + 1e-6);
-    for (let k = 1; k < 12; k++) expect(off(sized[k])).toBeLessThan(off(sized[k - 1]) + 1e-9);
+    // (seen first where they were, not part of the way on: they wait for their letters)
+    expect(Math.abs(off(sized[0]) - far)).toBeLessThan(0.01 * far);
+    for (let k = 1; k < 12; k++) {
+      expect(off(sized[k])).toBeLessThan(off(sized[k - 1]) + 1e-9);
+      expect(off(sized[k - 1]) - off(sized[k])).toBeLessThan(0.45 * far);
+    }
     heard({ type: "pointerdown", buttons: 1 });
+    words.late = 0;
     const held = await p.after(() => p.st().updateCaption(id, { width: 8 }), drawn, 30);
     expect(held[0]).toEqual(held[29]);
   });
