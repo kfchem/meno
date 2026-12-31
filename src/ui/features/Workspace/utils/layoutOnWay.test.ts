@@ -280,6 +280,21 @@ describe("a structure drawn otherwise where it stands", () => {
     expect(start.fills.every((f, i) => (start.faint?.fills?.[i] ?? 1) === 0 || Math.hypot(f.c.x - 3.12, f.c.y) > 0.3)).toBe(true);
   });
 
+  it("has its bonds cut back at once too where one symbol is another in as many letters", () => {
+    const [o, s] = [zigzag({}, "O"), zigzag({}, "S")];
+    const cut = (l: Layout) => l.lines.flatMap((x) => [Math.hypot(x.x1 - 3.12, x.y1), Math.hypot(x.x2 - 3.12, x.y2)]).filter((d) => d < 1);
+    const [was, end] = [cut(o.layout), cut(s.layout)];
+    expect(Math.abs(was[0] - end[0])).toBeGreaterThan(0.005);
+    expect(cut(layoutOnWay(from(o, s), 0))).toEqual(end.map((d) => expect.closeTo(d, 6)));
+  });
+
+  it("has how far a bond's drawing reaches beside it go with its second line", () => {
+    const [one, two] = [zigzag({}), zigzag({ order: 2, doubleMode: "left" })];
+    const [a, b, half] = [one.layout, two.layout, layoutOnWay(from(one, two), 0.5)].map((l) => l.reach[1]!);
+    expect(Math.abs(a.left1 - b.left1)).toBeGreaterThan(0.01);
+    for (const k of ["left1", "right1", "left2", "right2"] as const) expect(half[k]).toBeCloseTo((a[k] + b[k]) / 2, 6);
+  });
+
   it("changed again on the way, goes on from what is drawn then, each line known by its bond", () => {
     const [one, two] = [zigzag({ order: 1 }), zigzag({ order: 2, doubleMode: "left" })];
     const off = middle(two.layout).find((v) => Math.abs(v) > 0.1)!;
@@ -478,6 +493,17 @@ describe("a structure that atoms come to, or go from", () => {
     }
   });
 
+  it("has a ring open so between two letters too that stay as they are, their bond drawn as it was", () => {
+    const pair: A[] = [[1, 0, 0, "N"], [2, 1.5, 0, "N"], [7, -1, -1], [8, 2.5, -1]];
+    const tied: B[] = [[1, 2], [1, 7], [2, 8]];
+    const ringed = laid([...pair, ...SIX.slice(2)], [...ROUND, [1, 7], [2, 8]]);
+    const [[x0, x1]] = level(ringed.layout, 0);
+    expect(x0).toBeGreaterThan(0.1);
+    const start = lines(layoutOnWay(from(laid(pair, tied), ringed), 0.001)).filter((l) => Math.max(Math.abs(l.y1), Math.abs(l.y2)) < 0.05);
+    expect(start.length).toBeGreaterThan(1);
+    for (const l of start) for (const x of [l.x1, l.x2]) expect(x > x0 - 0.02 && x < x1 + 0.02, `${x}`).toBe(true);
+  });
+
   it("has an atom that goes out of a ring draw its two bonds back into it", () => {
     const at = (k: number): A => [k + 1, 1.5 * Math.cos((k * Math.PI) / 3), 1.5 * Math.sin((k * Math.PI) / 3)];
     const six = laid([0, 1, 2, 3, 4, 5].map(at), [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1]]);
@@ -624,7 +650,7 @@ describe("a structure that atoms come to, or go from", () => {
     const four: B[] = [[1, 2], [1, 3], [3, 4], [4, 2]];
     const full = laid([...ring, [5, -1.06, 2.56]], [...four, [3, 5]]);
     const square = laid(ring, four);
-    const mid = midway(full, from(full, square), 0.4);
+    const mid = midway(square, from(full, square), 0.4);
     const way = from(mid, ETHANE);
     expect(sorted(layoutOnWay(way, 0))).toEqual(sorted(mid.layout));
     // (the ring flat on the bond it was on, half way there at a height of what is left; and the bond of the atom that went first ends at its corner)
@@ -636,6 +662,32 @@ describe("a structure that atoms come to, or go from", () => {
     expect(last).toHaveLength(1);
     expect(Math.min(Math.hypot(last[0].x1, last[0].y1 - 0.75), Math.hypot(last[0].x2, last[0].y2 - 0.75))).toBeLessThan(1e-6);
     expect(layoutOnWay(way, 1)).toBe(ETHANE.layout);
+  });
+
+  it("goes on where a piece of a chain goes too that one on its way out hung on, between two atoms that stay: what went first closes into it still", () => {
+    const chain: A[] = [[1, 0, 0], [2, 1.3, 0.75], [3, 2.6, 0], [4, 3.9, 0.75], [5, 5.2, 0], [6, 6.5, 0.75], [7, 7.8, 0], [8, 9.1, 0.75], [9, 1.3, 2.25], [10, 10.4, 0], [11, -1.3, 0.75]];
+    const bonds: B[] = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [2, 9], [8, 10], [1, 11]];
+    const cut = laid(chain.filter(([id]) => ![5, 6, 7].includes(id)), bonds.filter((b) => ![5, 6, 7].some((id) => b.includes(id))));
+    const mid = midway(cut, from(laid(chain, bonds), cut), 0.2);
+    const left = laid(chain.filter(([id]) => [1, 8, 9, 10, 11].includes(id)), [[8, 10], [1, 11]]);
+    const way = from(mid, left);
+    expect(sorted(layoutOnWay(way, 0))).toEqual(sorted(mid.layout));
+    for (const l of layoutOnWay(way, 0.5).lines) for (const v of [l.x1, l.y1, l.x2, l.y2]) expect(Number.isFinite(v)).toBe(true);
+    expect(layoutOnWay(way, 1)).toBe(left.layout);
+  });
+
+  it("has a line of which only the far end is elsewhere go there, and a ring's circle go on as its ring's, whichever atom it is nearest to", () => {
+    const before = laid([[1, 0, 0], [2, 1.5, 0], [3, 3, 0]], [[1, 2], [2, 3]]);
+    const [first, ...rest] = before.layout.lines;
+    const half = layoutOnWay(from({ ...before, layout: { ...before.layout, lines: [{ ...first, x2: first.x2 - 0.2 }, ...rest] } }, LONGER), 0.5);
+    expect(lines(half).filter((l) => Math.abs(l.x1 - first.x1) < 1e-6).map((l) => l.x2)).toEqual([expect.closeTo(first.x2 - 0.1, 6)]);
+    const base = laid(SIX, ROUND.map(([a, b], i) => [a, b, i % 2 ? 2 : 1]));
+    const round = () => layoutByStructure(base.atoms as Atom[], base.bonds as Bond[], { ...opts, aromaticCircle: true }, 40, structureLayouts(), [], false, new Map());
+    const [ring] = round().circles;
+    for (const off of [-0.4, 0.4]) {
+      const was = { ...base, layout: { ...round(), circles: [{ ...ring, c: { x: ring.c.x + off, y: ring.c.y + off } }] } };
+      expect(layoutOnWay(from(was, { ...base, layout: round() }), 0.5).circles.map((o) => o.c)).toEqual([{ x: expect.closeTo(ring.c.x + off / 2, 6), y: expect.closeTo(ring.c.y + off / 2, 6) }]);
+    }
   });
 
   it("has an atom put where another was grow out while that one goes back, though what is drawn is the same", () => {
