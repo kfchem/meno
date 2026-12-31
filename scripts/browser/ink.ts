@@ -37,6 +37,17 @@ export const pictureIn = async (page: Page, box: Box) => (await page.send<{ data
 
 /** Two frames drawn by the page, however long it takes to draw them. */
 export const framesDrawn = (page: Page) => page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(null))))");
+
+/**
+ * All of the window drawn anew: a browser that draws without a graphics card draws only what changed, and can leave a line at the edge of
+ * that as it was a frame before, till something else changes there.
+ */
+export const allDrawnAnew = async (page: Page) => {
+  await page.evaluate(`void document.body.append(Object.assign(document.createElement("div"), { id: "all-drawn-anew", style: "position: fixed; inset: 0; z-index: 2147483647; background: white; pointer-events: none" }))`);
+  await framesDrawn(page);
+  await page.evaluate(`document.getElementById("all-drawn-anew").remove()`);
+  await framesDrawn(page);
+};
 /** Whether what `picture` takes comes to stand still: twice the same, half a second and two frames between. What never stands is waited for no longer than 10 s. */
 export async function comesToRest(page: Page, picture: () => Promise<string>): Promise<boolean> {
   let last = await picture();
