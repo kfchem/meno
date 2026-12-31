@@ -17,7 +17,8 @@ const hand = (k: number): Hand => (hands[k] ??= keptWorker(() => new Worker(new 
 /** Each of `asked` minimised, `atOnce` at a time; one that went wrong, by what did. `done`: told how many are, as each is. Left (`signal`), refused as `LetGo`, what was at work ended. */
 export async function minimiseEach(asked: readonly MinimiseAsked[], { atOnce, signal, done }: { atOnce: number; signal: AbortSignal; done: (many: number) => void }): Promise<(MinimiseSaid | Error)[]> {
   const said: (MinimiseSaid | Error)[] = [];
-  const inPlace = typeof Worker === "undefined" ? (await import("./minimiseWork")).minimiseAsked : null;
+  // (a build has none of this: a browser has workers, and the field's tables would be in its files twice)
+  const inPlace = !import.meta.env?.PROD && typeof Worker === "undefined" ? (await import("./minimiseWork")).minimiseAsked : null;
   let next = 0;
   let ended = 0;
   const one = async (k: number) => {
