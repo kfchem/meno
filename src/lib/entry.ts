@@ -221,6 +221,26 @@ export function stereoIdentity(stereo: EntryStereo | undefined): string | null {
   return JSON.stringify([stereo.by.plugin, stereo.by.version, stereo.key]);
 }
 
+/** Each kind of element, as what a geometry should show of it. */
+const SHOWN: Readonly<Record<StereoElement["kind"], string>> = {
+  centre: "the configuration of a stereocentre",
+  double: "whether a double bond is E or Z",
+  axis: "which way an axis is turned, an allene's or a biaryl's",
+  cumulene: "whether a row of double bonds is E or Z",
+  other: "how the groups round an atom stand",
+};
+
+/**
+ * What an entry's geometry does not clearly show of which stereoisomer it
+ * is, in words: its elements left unspecified, each kind once - an allene
+ * lying flat is no stereocentre, and is not said to be one. None where
+ * nothing is left so.
+ */
+export function notShown(elements: readonly StereoElement[]): string | null {
+  const kinds = (Object.keys(SHOWN) as StereoElement["kind"][]).filter((k) => elements.some((e) => !e.specified && e.kind === k)).map((k) => SHOWN[k]);
+  return kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")}, or ${kinds[kinds.length - 1]}` : (kinds[0] ?? null);
+}
+
 /** An entry's status: done, failed (why), or set aside (why). */
 export type EntryStatus = "done" | { failed: string } | { aside: string };
 
