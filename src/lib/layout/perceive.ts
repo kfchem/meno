@@ -659,6 +659,46 @@ export function etaBondedAtomByAtom(input: LayoutInput): { metal: number; ring: 
 }
 
 /**
+ * The C=C a drawing binds to a metal by a bond to each of their two atoms, where one ligand is so bound by two of them or more -
+ * norbornadiene's, cod's: each with its metal, its atoms and the two bonds to them (by index), as `etaBondedAtomByAtom` gives a ring's.
+ * Only a double bond whose atoms have their four bonds without the metal: so written each is an alkene bound by its face, and no
+ * metallacycle, whose carbons have a bond of their own to the metal. One C=C alone so bound is left as drawn, and so are those whose bonds
+ * are `taken` already: butadiene's four atoms are one system.
+ */
+export function dienesBondedAtomByAtom(input: LayoutInput, taken: ReadonlySet<number> = new Set()): { metal: number; ring: number[]; bonds: number[] }[] {
+  const { atoms, bonds } = input;
+  const at = atoms.map(() => [] as { to: number; bond: number }[]);
+  bonds.forEach(({ a, b }, bond) => {
+    at[a].push({ to: b, bond });
+    at[b].push({ to: a, bond });
+  });
+  const toMetal = (a: number) => at[a].filter(({ to }) => isMetal(atoms[to].el));
+  const full = (a: number) => atoms[a].el === "C" && atoms[a].hs + at[a].reduce((s, { to, bond }) => s + (isMetal(atoms[to].el) ? 0 : bonds[bond].order), 0) === 4;
+  const held = bonds.flatMap(({ a, b, order }) => {
+    if (order !== 2 || !full(a) || !full(b)) return [];
+    const [p, q] = [toMetal(a), toMetal(b)];
+    return p.length === 1 && q.length === 1 && p[0].to === q[0].to && !taken.has(p[0].bond) ? [{ metal: p[0].to, ring: [a, b], bonds: [p[0].bond, q[0].bond] }] : [];
+  });
+  if (held.length < 2) return [];
+  // (what each is one ligand with, not through a metal)
+  const ligand = (from: number) => {
+    const seen = new Set([from]);
+    for (const todo = [from]; todo.length; ) {
+      for (const { to } of at[todo.pop()!]) {
+        if (seen.has(to) || isMetal(atoms[to].el)) continue;
+        seen.add(to);
+        todo.push(to);
+      }
+    }
+    return seen;
+  };
+  return held.filter((h) => {
+    const own = ligand(h.ring[0]);
+    return held.some((o) => o !== h && o.metal === h.metal && own.has(o.ring[0]));
+  });
+}
+
+/**
  * Whether an atom is a metal's: one ligands are drawn round (docs/LAYOUT-2D.md, section 7) - the core's `drawnRoundMetal`, under the name its
  * importers use. This file asks the core's set itself; the name is handed on for those importers until each asks the core.
  */

@@ -73,7 +73,8 @@ export function crownsRoom(input: LayoutInput, laid: Layout2D, drawn: (m: number
     const crown = crownOnMetal(input, out, m, drawn(m, round));
     if (!crown) return;
     const whole = [...reached(near, m, new Set())].filter((a) => a !== m);
-    const on = lyingOn(input, near, crown, whole);
+    // (a chelate below it is judged as it will be drawn, given its room)
+    const on = lyingOn(input, near, chelatesRoom(input, crown), whole);
     // (each cap has its one crossing; what else would lie on it, only where more did before)
     if (on <= 1 || on < lyingOn(input, near, out, whole)) out = crown;
   });

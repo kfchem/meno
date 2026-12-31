@@ -63,23 +63,36 @@ const neighbours = (input: LayoutInput): number[][] => {
   return near;
 };
 
-/** `laid` with the ring of nine that caps `m` drawn as a crown over it and `m`'s other three ligands - or a second such ring, turned half round - below, or null where there is no such ring, two of the others are one ligand of another kind, or a ring is drawn in depth or with a configuration of its own. `drawn`, which donor of `m` is across from which in the chemist's drawing: kept; else as `laid` has them. */
+/** `laid` with the ring of nine that caps `m` drawn as a crown over it and `m`'s other three ligands - or a second such ring, turned half round - below, or null where there is no such ring, the others are one ligand of another kind, or a ring is drawn in depth or with a configuration of its own. `drawn`, which donor of `m` is across from which in the chemist's drawing: kept; else as `laid` has them. */
 export function crownOnMetal(input: LayoutInput, laid: Layout2D, m: number, drawn?: ReadonlyMap<number, number>): Layout2D | null {
   const near = neighbours(input);
   const rings = near[m].length === 6 && isMetal(input.atoms[m].el) ? crownRings(near, m) : [];
   const held = (a: number) => laid.depth[a] != null || laid.hydrogens.some((h) => h.on === a) || laid.wedges.some((w) => w.from === a && rings.some((r) => r.includes(a) && r.includes(w.to)));
   if (!rings.length || rings.flat().some(held)) return null;
   const others = (ring: readonly number[]) => near[m].filter((v) => !ring.includes(v));
-  if (rings.length === 1 && others(rings[0]).some((v) => others(rings[0]).some((o) => o !== v && reached(near, v, new Set([m])).has(o)))) return null;
+  // (a chelate of two below it, a bipyridine: its donors on two neighbouring spokes, so one of them across from the donor in the middle)
+  const pairs = rings.length > 1 ? [] : others(rings[0]).flatMap((v) => others(rings[0]).flatMap((o) => (v < o && reached(near, v, new Set([m])).has(o) ? [[v, o]] : [])));
+  if (pairs.length > 1) return null;
+  const pair = pairs[0] ?? [];
+  const chelate = pair.length ? reached(near, pair[0], new Set([m])) : new Set<number>();
+  if ([...chelate].some((a) => laid.depth[a] != null) || laid.wedges.some((w) => chelate.has(w.from))) return null;
   const angle = (v: number) => ownMath.atan2(laid.y[v] - laid.y[m], laid.x[v] - laid.x[m]);
-  const across = (d: number) => drawn?.get(d) ?? near[m].reduce((p, q) => (ownMath.cos(angle(q) - angle(d)) < ownMath.cos(angle(p) - angle(d)) ? q : p));
+  // (undrawn, each of the ring's three has one of the other three across: the way that is straightest over all, not the nearest of each, which two may share)
+  const facing = new Map(drawn);
+  if (!drawn && rings.length === 1) {
+    const [a, b, c] = others(rings[0]);
+    const ways = [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]].map((o) => ({ o, straight: o.reduce((t, v, i) => t + ownMath.cos(angle(v) - angle(rings[0][3 * i])), 0) }));
+    const { o } = ways.reduce((p, q) => (q.straight < p.straight - 1e-9 ? q : p));
+    o.forEach((v, i) => facing.set(rings[0][3 * i], v).set(v, rings[0][3 * i]));
+  }
+  const across = (d: number) => facing.get(d) ?? near[m].reduce((p, q) => (ownMath.cos(angle(q) - angle(d)) < ownMath.cos(angle(p) - angle(d)) ? q : p));
   if (rings.some((ring) => [0, 3, 6].some((i) => ring.includes(across(ring[i]))))) return null;
   // (which donor is in the middle and which way round the ring goes, by the structure alone: what is across from it, then what it is itself)
   const order = byStructure(perceive(input));
   const rank = (v: number) => near[m].filter((o) => order(o, v) < 0).length;
   const waysOf = (ring: readonly number[]) => [0, 3, 6].flatMap((k) => [1, -1].map((s) => ring.map((_, i) => ring[(k + s * i + 9) % 9])));
   const cost = (r: number[]) => [r[3], r[0], r[6]].flatMap((d) => [rank(across(d)), rank(d)]);
-  const chosen = rings.flatMap(waysOf).reduce((p, q) => {
+  const chosen = rings.flatMap(waysOf).filter((r) => !pair.length || pair.includes(across(r[3]))).reduce((p, q) => {
     const [a, b] = [cost(p), cost(q)];
     const k = a.findIndex((c, i) => c !== b[i]);
     return k >= 0 && b[k] < a[k] ? q : p;
@@ -110,7 +123,17 @@ export function crownOnMetal(input: LayoutInput, laid: Layout2D, m: number, draw
   crowned(chosen, 1);
   const below = rings.find((r) => !r.includes(chosen[0]));
   if (below) crowned(waysOf(below).find((r) => [0, 3, 6].every((i) => r[i] === across(chosen[i])))!, -1);
-  else [0, 3, 6].forEach((i, k) => put(reached(near, across(chosen[i]), new Set([m])), onto(centre, from(across(chosen[i])), centre, at(way(1, [-30, -90, -150][k])), false)));
+  else [0, 3, 6].forEach((i, k) => pair.includes(across(chosen[i])) || put(reached(near, across(chosen[i]), new Set([m])), onto(centre, from(across(chosen[i])), centre, at(way(1, [-30, -90, -150][k])), false)));
+  if (pair.length) {
+    // (as wide as it is, its two donors as far out as they are apart, and the rest of it away from the metal)
+    const [p, q] = pair.map(from);
+    const [P, Q] = pair.map((d) => at(way(ownMath.hypot(p.x - q.x, p.y - q.y), [-30, -90, -150][[0, 3, 6].findIndex((i) => across(chosen[i]) === d)])));
+    const out = [false, true].map((mirror) => onto(p, q, P, Q, mirror)).reduce((one, other) => {
+      const far = (to: (a: Pt) => Pt) => [...chelate].reduce((s, a) => s + ownMath.hypot(to(from(a)).x - centre.x, to(from(a)).y - centre.y), 0);
+      return far(other) > far(one) ? other : one;
+    });
+    put(chelate, out);
+  }
   return { ...laid, x, y, hydrogens };
 }
 

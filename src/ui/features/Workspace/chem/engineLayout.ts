@@ -24,7 +24,7 @@ import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
 import { againstLowest, compared, type Alike, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
 import { arrangedCentre, pairingDrawn, pairsDrawnAcross } from "../../../../lib/chem/arrangement";
 import { labelsClear, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
-import { etaBondedAtomByAtom, isMetal, perceive, squarePlanarMetal, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
+import { dienesBondedAtomByAtom, etaBondedAtomByAtom, isMetal, perceive, squarePlanarMetal, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
 import { byStructure } from "../../../../lib/layout/ranks";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
@@ -418,7 +418,9 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   // bonded to the metal, and laid out face-on (the maintainer, 2026-10-13);
   // laid out, the bonds to its atoms become that one bond (chem/eta, the
   // maintainer, 2026-10-17).
-  const bound = etaBondedAtomByAtom(input);
+  // (and the two C=C of one ligand, a norbornadiene's or a cod's, each a star of its own as by the ligand's name)
+  const byFace = etaBondedAtomByAtom(input);
+  const bound = [...byFace, ...dienesBondedAtomByAtom(input, new Set(byFace.flatMap((r) => r.bonds)))];
   const hBonds = new Set(drawing.bonds.flatMap((b) => (!ofTheStructure(b) && at.has(b.a) && at.has(b.b) ? [pairKey(at.get(b.a)!, at.get(b.b)!)] : [])));
   const hydrogen = hBonds.size ? { hydrogenBonds: hBonds } : {};
   const placed = unplaced ? { unplaced: true as const } : {};
@@ -1759,6 +1761,13 @@ export function oppositesKept(
       }
     };
     choose(0, [], new Set(), donors.map(() => -1));
+    // (four donors that none of the layout's places has within 30 degrees of a line - norbornadiene's two C=C, whose stars it sets wide of
+    // them - and that read as the pairs drawn all the same, each star at its C=C's middle, where it is drawn: nothing to turn)
+    if (!best && n === 4 && across.length === 2) {
+      const middle = (from: readonly number[], d: number) => (input.atoms[d].pi ? input.atoms[d].pi!.reduce((t, a) => t + from[a], 0) / input.atoms[d].pi!.length : from[d]);
+      const [px, py] = [x, y].map((from) => from.map((_, d) => middle(from, d)));
+      if (shownAcross({ x: px, y: py }, { metal: m, pairs: across.map(([p, q]) => [donors[p], donors[q]] as const) })) continue;
+    }
     if (!best) throw refused();
     const chosen: Move[] = (best as { moves: Move[] }).moves;
     if (chosen.every((v) => !v.turn && !v.mirror)) continue;
