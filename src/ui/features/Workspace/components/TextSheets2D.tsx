@@ -181,10 +181,10 @@ function Sheet({
   // the light round it while the pointer is on it, coming and going
   const lightMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => lightMaterial.dispose(), [lightMaterial]);
-  const lit = useRef(restingAt(0));
+  const light = useRef(restingAt(0));
   useFrame((_, dt) => {
-    if (!levelStep(lit.current, hovered ? LIT : 0, dt)) return;
-    lightMaterial.opacity = lit.current.at;
+    if (!levelStep(light.current, hovered ? LIT : 0, dt)) return;
+    lightMaterial.opacity = light.current.at;
     invalidate();
   });
   // taken hold of by a press held on it: where on the page, lit from there

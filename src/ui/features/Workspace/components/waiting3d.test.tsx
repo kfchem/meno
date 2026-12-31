@@ -189,8 +189,9 @@ describe("a molecule in 3D a conversation's change waits on", () => {
     const going = await p.frames(40);
     // (as much less each frame: four fifths of it left after the first - measured 0.7881 - and gone, not shown, at the end)
     expect(going[0].lit).toBe(true);
-    expect(going[0].wide / full).toBeCloseTo(Math.exp(-1 / 60 / 0.07), 3);
-    expect(going[0].wide / full).toBeCloseTo(0.7881, 4);
+    // (out evenly: by the same share in each frame, over 0.168 s)
+    expect(going[0].wide / full).toBeCloseTo(1 - 1 / 60 / 0.168, 3);
+    expect(going[0].wide / full).toBeCloseTo(0.9008, 4);
     for (let k = 1; k < 10; k++) expect(going[k].wide).toBeLessThan(going[k - 1].wide);
     expect(last(going).lit).toBe(false);
   });

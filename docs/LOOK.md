@@ -270,8 +270,19 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   with nothing drawn before it: the frame's own time, of a page that stood
   still, took words and a table's lines over half their way in one frame.
   So is that of a page drawing on whose next frame came late for the change
-  itself (`frameStep`'s `begins`): the shade of everything selected, each
-  part of it by its own way, in or out.
+  itself (`frameStep`'s `begins`): every light and shade of a selection,
+  each by its own way, in or out.
+- **The lights and shades of a selection have one way**
+  (`components/ringTiming` `levelStep`): what lies behind a structure's
+  atoms and bonds, words, an arrow, a shape, a picture, strokes, a cycle, an
+  orbital, the light round a molecule in 3D, and the handles of each. A level
+  at rest that has another place to go to begins its way in the frame that is
+  drawn next, one step on; one going already keeps its pace, on a slow
+  machine too, and is never held back while what it goes to moves on. It
+  comes quick (`TAU.quick`) and goes evenly over `quick`, as the pointer's
+  own blue does, so that no part of a selection is further than another. No
+  part of the page follows such a strength by itself
+  (`components/lightsSetOut.test.tsx`).
 - **What does not change is not drawn again.** Where a page may hold
   hundreds of a kind (pictures, PDFs, cycles), each hears of its own way by
   itself (`components/markPresence` `useMarksApart`, `useMarkWay`): one that
