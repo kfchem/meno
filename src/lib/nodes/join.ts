@@ -30,16 +30,21 @@ export type JoinOptions = {
  * What to put on, as typed: one to a line, or each after a semicolon - a
  * property's name ("species"), or a name and the one it is put on as
  * ("species as first end"). Why not, where one does not read, or one name
- * is put on twice.
+ * is put on twice. `held`: the property a name typed is, as the other
+ * input's entries hold it (./names) - put on under that name too, where none
+ * is given.
  */
-export function carriedIn(text: string, reserved: ReadonlySet<string> = new Set()): { carry: Carried[] } | { why: string } {
+export function carriedIn(text: string, reserved: ReadonlySet<string> = new Set(), held: (typed: string) => { name: string } | { why: string } = (name) => ({ name })): { carry: Carried[] } | { why: string } {
   const carry: Carried[] = [];
   for (const raw of text.split(/[\n;]/)) {
     const line = raw.trim();
     if (!line) continue;
     const m = /^(.+?)\s+as\s+(.+)$/.exec(line);
-    const from = (m ? m[1] : line).trim();
-    const as = (m ? m[2] : line).trim();
+    const typed = (m ? m[1] : line).trim();
+    const of = held(typed);
+    if ("why" in of) return of;
+    const from = of.name;
+    const as = m && m[2].trim() !== typed ? m[2].trim() : from;
     if (!from || !as) return { why: `"${line}" does not read: a property, or a property "as" a name` };
     if (carry.some((c) => c.as === as)) return { why: `"${as}" is put on twice` };
     // (a name the entries' own records give - an energy, a state - is never put on: it would read as worked out at the entry's own geometry)

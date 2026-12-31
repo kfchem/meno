@@ -198,3 +198,25 @@ describe("a step that matches its two inputs on a property", () => {
     expect(needs(matched("rebond", ["geometry", "bonding"], REBOND[2], [["optimise"]], both))).toBeUndefined();
   });
 });
+
+describe("a name fitted by what comes in, as the steps read it", () => {
+  const num = (value: number): Property => ({ value, unit: "none", status: "computed" });
+  /** A molecule that carries `given`, wired into a step of `kind`. */
+  const with_ = (kind: StepKind, options: Record<string, string>, given: Record<string, Property>) => {
+    let doc = addMolecule3d(emptyWorkspaceDocument(), water(0, given));
+    doc = addSet(doc, { x0: -3, y0: -3, x1: 3, y1: 3 });
+    doc = addStep(doc, kind, 40, 0, options);
+    return connect(doc, { set: doc.sets![0].id }, last(doc).id);
+  };
+  it("a Rank by MW of entries that hold mw is ready, and runs", () => {
+    const doc = with_("rank", { property: "MW" }, { mw: num(18) });
+    expect(propertyNeeds(doc, last(doc), W.byOf)).toBeUndefined();
+    expect(last(runStep(doc, last(doc).id, W)).ran).toMatchObject({ ok: true, said: "1 of 1 entry kept \u00b7 MW read as mw" });
+  });
+  it("one that fits two is asked for on the card, in the run's words", () => {
+    const doc = with_("rank", { property: "Mw" }, { mw: num(18), MW: num(18) });
+    const why = '"Mw" may be mw or MW: write it as one of them is';
+    expect(propertyNeeds(doc, last(doc), W.byOf)).toBe(why);
+    expect(last(runStep(doc, last(doc).id, W)).ran).toMatchObject({ ok: false, said: why });
+  });
+});

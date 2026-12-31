@@ -5867,9 +5867,24 @@ it.
   window* or *Duplicates* group by, a *Merge*'s *One of each*, whose rows a
   table of restraints holds, and an option taken from a property. Said where
   no entry of any of its inputs has it, for its run keeps nothing then, or
-  refuses every entry. These read a name as it is written: one that differs
-  from an entry's in its capitals, or is typed as its head, is not said to be
-  missing.
+  refuses every entry.
+- **One rule finds a property by the name typed, in every step**
+  (lib/nodes/names, workflow/namesRead): the name as it stands first; else
+  whatever its capitals or as its head, where one of the entries' names alone
+  fits; where two do, the step does not run and asks which, in a Filter's
+  words. So a *Rank* by MW behind *Descriptors* ranks by `mw`. It holds for
+  what *Rank*, *Ensemble energy*, *Add* and *Barrier* take, what a step groups
+  or matches by, a *Merge*'s *One of each*, what a *Join* puts on,
+  whose rows a table of restraints holds, the rows of a table
+  *Measure* and *Mode on atoms* read, an *Energy diagram*'s *Levels by* and
+  *Joined by*, and an option taken from a property. Two inputs matched on a
+  property share one name, looked for among the entries of both. What comes
+  out names the property as the entries hold it, never a second one beside
+  it, and the step's line says which was read: "MW read as mw". A name that is
+  there as it is typed gives what it always gave, and nothing is said of it;
+  one that no entry has is said to be missing as it was typed, and an entry
+  that lacks what others have, by the name they hold. *Take frames* alone
+  keeps from its molecule the names as they are typed.
 - **A property against another of the same entry** (2026-10-30): "its"
   and a property's name, in place of a value, is that entry's own ("last
   end = its product": a saddle point kept where its path came down at the

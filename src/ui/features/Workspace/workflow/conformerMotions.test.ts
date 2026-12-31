@@ -83,7 +83,8 @@ describe("each conformer's own motions", () => {
       const m = { ...out[0], id: 2, at: { x: 0, y: 0 } } as Molecule3D;
       expect(listsAt(m, 0).map((l) => [l.group, l.label, l.rows.length]), holds).toEqual([["Vibrations", "Vibrations", 3]]);
       expect(frequencies(m, 0), holds).toEqual([1001, 2001, 3001]);
-      expect(moves(m, 0)!.every((move) => move?.length === 9), holds).toBe(true);
+      // (each move there itself, three numbers an atom - not one still to be asked of its file)
+      expect(moves(m, 0)!.every((move) => Array.isArray(move) && move.length === 9), holds).toBe(true);
     }
   });
 

@@ -7,9 +7,9 @@
  */
 import type { Entry, Property } from "../../../../lib/entry";
 import { PROPERTY } from "../../../../lib/nodes/base";
-import { namesIn, noneHasAmong, noneHasNamed, type Named } from "../../../../lib/nodes/filter";
 import { noneHasWords } from "../../../../lib/nodes/match";
-import { givenByDescriptors, propertyHead } from "../../../../lib/propertyHeads";
+import { fitting, nameOf, namesIn, noneHasAmong, noneHasNamed, type Named } from "../../../../lib/nodes/names";
+import { givenByDescriptors } from "../../../../lib/propertyHeads";
 import type { DrawnRecord, Molecule3D, Wire, WorkflowStep } from "../store/types";
 import { byOf, inputsFor, stepOptions, stepValues, takesNothingBy } from "./doers";
 import { entryOfSet, FINISHED, setEntries } from "./entries";
@@ -109,9 +109,16 @@ function mayGive(s: WorkflowStep, name: string): boolean {
  * other kind; any other name is one it may give, and nothing is said of it.
  */
 export function cannotCome(name: string, { names, unrun }: Coming): boolean {
-  const low = name.toLowerCase();
-  if ([...names.keys()].some((n) => n.toLowerCase() === low || propertyHead(n).toLowerCase() === low)) return false;
+  if (names.has(name) || fitting(name, names.keys()).length) return false;
   return !unrun.length || (givenByDescriptors(name) && !unrun.some((s) => mayGive(s, name)));
+}
+
+/** What is said of a name typed that fits several of what comes in alike (lib/nodes/names `nameOf`), where all that comes in is known; nothing where it does not. */
+function severalFit(name: string, coming: readonly (Coming | undefined)[]): string | undefined {
+  if (coming.some((c) => !c || c.unrun.length)) return undefined;
+  const there = allOf(coming.map((c) => c!.names));
+  const of = nameOf(name, there);
+  return "why" in of && fitting(name, there.keys()).length > 1 ? of.why : undefined;
 }
 
 /** An option that holds a property's name, and the options that say it is read, as they stand then. */
@@ -160,10 +167,15 @@ export function propertyNeeds(flow: Flow, step: WorkflowStep, who: Who = byOf): 
   const on = MATCHES[step.kind];
   const matched = on && nameAt(values, on);
   if (matched) {
-    const without = ports.filter((p) => {
-      const there = comingIn(flow, step.id, who, p.id);
-      // (matched on as it is written, its capitals too: as the step reads it)
-      return there && (there.unrun.length ? cannotCome(matched, there) : !there.names.has(matched));
+    const into = ports.map((p) => comingIn(flow, step.id, who, p.id));
+    const several = severalFit(matched, into);
+    if (several) return several;
+    // (one name for both inputs, as the step reads it: where one has it as it is typed, the other's of other capitals is not it)
+    const there = into.every((c) => c && !c.unrun.length) ? nameOf(matched, allOf(into.map((c) => c!.names))) : undefined;
+    const on = there && "name" in there ? there.name : matched;
+    const without = ports.filter((_, k) => {
+      const c = into[k];
+      return c && (there ? !c.names.has(on) : cannotCome(matched, c));
     });
     const words = noneHasWords(without.map((p) => p.name), matched);
     if (words) return words.charAt(0).toUpperCase() + words.slice(1);
@@ -176,6 +188,8 @@ export function propertyNeeds(flow: Flow, step: WorkflowStep, who: Who = byOf): 
   const coming = ports.map((p) => comingIn(flow, step.id, who, p.id));
   const known = coming.filter((c): c is Coming => !!c);
   if (!known.length || known.length < coming.length) return undefined;
+  const several = names.map((name) => severalFit(name, coming)).find((why) => why);
+  if (several) return several;
   // (a symmetry number is found of an entry as it is summed)
   const lacks = names.find((name) => name !== PROPERTY.symmetryNumber && known.every((there) => cannotCome(name, there)));
   if (lacks == null) return undefined;

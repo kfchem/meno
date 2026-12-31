@@ -5,7 +5,8 @@
  * the names there are. Where what comes in is to be made anew first, it says
  * only what is sure then: a number no step before it gives (./comingIn).
  */
-import { conditionsIn, noneHasNamed, settled } from "../../../../lib/nodes/filter";
+import { conditionsIn, settled } from "../../../../lib/nodes/filter";
+import { noneHasNamed } from "../../../../lib/nodes/names";
 import type { WorkflowStep } from "../store/types";
 import { cannotCome, comingIn } from "./comingIn";
 import { byOf, stepValues } from "./doers";

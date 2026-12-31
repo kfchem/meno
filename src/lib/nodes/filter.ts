@@ -22,9 +22,9 @@
  * and a name none of them has is refused before anything is filtered.
  */
 import type { Entry, Property } from "../entry";
-import { givenByDescriptors, propertyHead } from "../propertyHeads";
 import { unitNamed, type Unit } from "../units";
 import { entries as count, numberIn, setAside, unitLabel, unreadable, type NodeOutcome } from "./base";
+import { nameOf, namesIn, type Named } from "./names";
 
 /** A comparison: less than, at most, more than, at least, equal to, other than. Text and true/false compare by = and ≠ alone. */
 export type Comparison = "<" | "≤" | ">" | "≥" | "=" | "≠";
@@ -105,43 +105,6 @@ export function conditionText(c: Condition): string {
   }
   const unit = typeof c.value === "number" && c.unit && c.unit !== "none" ? ` ${unitLabel(c.unit)}` : "";
   return `${property} ${c.compare} ${c.value}${unit}`;
-}
-
-/** The properties entries carry, by name in the order first met, each with the units its numbers are in ("none" for one without). */
-export type Named = ReadonlyMap<string, ReadonlySet<Unit | "none">>;
-
-export function namesIn(entries: readonly Pick<Entry, "properties">[], into = new Map<string, Set<Unit | "none">>()): Map<string, Set<Unit | "none">> {
-  for (const e of entries) {
-    for (const [name, p] of Object.entries(e.properties)) {
-      let units = into.get(name);
-      if (!units) into.set(name, (units = new Set()));
-      if (typeof p.value === "number" && p.status === "computed") units.add(p.unit);
-    }
-  }
-  return into;
-}
-
-/** How many of the names there are a refusal says; the rest are counted. */
-const NAMES_SAID = 12;
-
-/** That no entry has a property typed so; and of a number the Descriptors step works out, that it gives it. */
-export const noneHasNamed = (typed: string): string => `No entry has "${typed}"${givenByDescriptors(typed) ? ": the Descriptors step gives it" : ""}`;
-
-/** `noneHasNamed`, with the names there are. */
-export function noneHasAmong(typed: string, there: Named): string {
-  const names = [...there.keys()].map(propertyHead);
-  const more = names.length - NAMES_SAID;
-  return `${noneHasNamed(typed)}. They have ${names.slice(0, NAMES_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
-}
-
-/** The property a name typed is, of those there are: as it is, else whatever its capitals or as a chemist writes it (`propertyHead`), where one alone is so; else why none is. */
-function nameOf(typed: string, there: Named, sometimes: readonly string[]): { name: string } | { why: string } {
-  if (there.has(typed) || sometimes.includes(typed)) return { name: typed };
-  const low = typed.toLowerCase();
-  const fits = [...new Set([...there.keys(), ...sometimes])].filter((n) => n.toLowerCase() === low || propertyHead(n).toLowerCase() === low);
-  if (fits.length === 1) return { name: fits[0] };
-  if (fits.length) return { why: `"${typed}" may be ${fits.join(" or ")}: write it as one of them is` };
-  return { why: noneHasAmong(typed, there) };
 }
 
 /**
