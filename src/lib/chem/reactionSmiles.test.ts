@@ -21,7 +21,9 @@ describe("a reaction SMILES", () => {
   it("is told from a structure's by its two >, outside brackets and lent bonds", () => {
     expect(["CCO>>CC=O", "CCO>[Cr]>CC=O", ">>CCO", "CCO>>", ">O>", "A>>B", "C>>C>>C", ">>"].map(isReactionSmiles)).toEqual(Array(8).fill(true));
     expect(["CCO", "CCO>CC=O", "N->[Pt]", "Cl[Pt](Cl)(<-N)<-N", "T > 80 C >> x", "", "I->II"].map(isReactionSmiles)).toEqual(Array(7).fill(false));
-    expect(isReactionSmiles("N->[Pt]>>C")).toBe(true);
+    // (a lent bond's > is none of a reaction's, however many there are)
+    expect(isReactionSmiles("N->[Pd]Cl.N->[Pd]Cl")).toBe(false);
+    expect(sides("N->[Pt](Cl)Cl>>N.Cl[Pt]Cl")).toEqual([["N->[Pt](Cl)Cl"], [], ["N", "Cl[Pt]Cl"]]);
   });
 
   it("gives each side's compounds in their order", () => {

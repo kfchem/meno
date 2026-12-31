@@ -9,14 +9,13 @@ import { smilesArriving, smilesDrawing } from "./fromSmiles";
 import { smilesSaid, withoutStereoOpen, type Arrived } from "./openSaid";
 import { reactionDrawing } from "./reactionDrawn";
 import { drawnSmiles } from "./drawnSmiles";
-import { measured } from "../../../../testing/timeouts";
 
 const drawn = async (text: string): Promise<Drawn> => withoutStereoOpen(await smilesArriving(text));
 const copied = (d: Drawn) => (reactionForSmiles(d) as { smiles: string }).smiles;
 const middle = (atoms: Model["atoms"]) => ({ x: atoms.reduce((t, a) => t + a.x, 0) / atoms.length, y: atoms.reduce((t, a) => t + a.y, 0) / atoms.length });
 
 describe("a reaction SMILES drawn", () => {
-  it("has its reactants, a + between them, the arrow, its agents over it and its products, on one line", measured(20), async () => {
+  it("has its reactants, a + between them, the arrow, its agents over it and its products, on one line", async () => {
     const r = (await reactionDrawing("CC(=O)O.OCC>OS(=O)(=O)O>CC(=O)OCC.O", smilesDrawing))!;
     expect([r.arrows!.length, r.pluses!.length]).toEqual([1, 2]);
     const [arrow] = r.arrows!;
@@ -34,7 +33,7 @@ describe("a reaction SMILES drawn", () => {
     expect(r.atoms.map((a) => a.el).join("")).toBe("CCOO" + "OCC" + "OSOOO" + "CCOOCC" + "O");
   });
 
-  it("is laid out as an RXN file of it is: each atom, the arrow and the + signs where the file's are", measured(20), async () => {
+  it("is laid out as an RXN file of it is: each atom, the arrow and the + signs where the file's are", async () => {
     const ours = await drawn("[CH3:1][C:2](=[O:3])[OH:4].[OH:5][CH2:6][CH3:7]>Cl>[CH3:1][C:2](=[O:3])[O:5][CH2:6][CH3:7].[OH2:4]");
     const file = drawnOf(await processFileContent("reaction.rxn", reactionFileText(ours)));
     // (the file has its reagents last, and four decimals)
@@ -49,7 +48,7 @@ describe("a reaction SMILES drawn", () => {
     file.pluses!.forEach((p, i) => expect(p.x).toBeCloseTo(ours.pluses![i].x, 2));
   });
 
-  it("has an arrow with nothing on a side the text leaves empty", measured(20), async () => {
+  it("has an arrow with nothing on a side the text leaves empty", async () => {
     const made = await drawn(">>CCO");
     expect(made.arrows).toHaveLength(1);
     expect(Math.min(...made.atoms.map((a) => a.x))).toBeGreaterThan(made.arrows![0].x + made.arrows![0].length / 2);
@@ -67,7 +66,7 @@ describe("a reaction SMILES drawn", () => {
     "[OH-].C[C@H](Br)CC>>C[C@@H](O)CC.[Br-]",
     "C/C=C/C.BrBr>>C[C@H](Br)[C@@H](Br)C",
     "OC1=CC=CC=C1.CI>[K+].[K+].[O-]C(=O)[O-].CC(=O)C>COC1=CC=CC=C1",
-  ])("comes back as Copy as SMILES writes it: %s", measured(30), async (text) => {
+  ])("comes back as Copy as SMILES writes it: %s", async (text) => {
     const once = copied(await drawn(text));
     expect(copied(await drawn(once))).toBe(once);
     const compounds = (t: string) => t.split(">").map((side) => side.split(".").filter(Boolean).length);
@@ -75,13 +74,13 @@ describe("a reaction SMILES drawn", () => {
     if (!text.includes("[CH2:1]") && !text.includes("@") && !text.includes("[O-]C(")) expect(once).toBe(text);
   });
 
-  it("says which compound what its marks state and it does not show is of", measured(20), async () => {
+  it("says which compound what its marks state and it does not show is of", async () => {
     const said = smilesSaid(await smilesArriving("C.[CH2]>>CC |(0,0,;1,1,)|"));
     expect(said).toMatch(/^Reactant 2: Its 1st atom, \[CH2\], is a carbene/);
     expect(said).toMatch(/Not drawn, of what the text says between its bars: the layout\.$/);
   });
 
-  it("tells the stereo it leaves open by its atoms' places in all of it", measured(20), async () => {
+  it("tells the stereo it leaves open by its atoms' places in all of it", async () => {
     const r: Arrived = await smilesArriving("CC(F)Cl>>CC(O)Cl");
     expect(await r.opens!()).toMatchObject({ centres: 2, at: [1, 5] });
   });

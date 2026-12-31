@@ -27,8 +27,8 @@ export type ReactionCompound = { smiles: string; read: SmilesRead };
 /** A reaction SMILES as read: each side's compounds in their order, and what the block after it says that no drawing of it holds (`unshown`, in a sentence). */
 export type ReactionRead = Record<ReactionSide, ReactionCompound[]> & { unshown?: string };
 
-/** A side's compound before the block is known: the parts between its dots, by their places in the whole text, and its atoms, by theirs. */
-type Part = { pieces: string[]; atoms: number[]; charge: number; read: SmilesRead };
+/** A part of a side: what stands between two dots - or several such pieces that one ring number bonds -, its atoms by their places in the whole text, and its charge. */
+type Part = { pieces: string[]; atoms: number[]; charge: number };
 
 /** Where the ">" of the reaction in `word` are, from `start` on: outside brackets, a lent bond's "->" none. */
 function arrowsOf(word: string, start = 0): number[] {
@@ -66,8 +66,8 @@ export function readReactionSmiles(text: string, { after = "refuse", block: bloc
   let atoms = 0;
   const sides = REACTION_SIDES.map((side, k) => {
     const [from, to] = [bounds[k] + 1, bounds[k + 1]];
-    if (from === to) return { side, first: parts, of: [] as Part[] };
-    const read = (() => {
+    if (from === to) return { side, first: parts, of: [] as Part[], read: null };
+    const read = ((): SmilesRead => {
       try {
         return readSmiles(" ".repeat(from) + text.slice(from, to));
       } catch (e) {
@@ -126,7 +126,7 @@ function partsOf(text: string, from: number, to: number, read: SmilesRead, first
   }
   return [...new Set(one)].map((k) => {
     const mine = read.atoms.flatMap((_, i) => (one[pieceOf[i]] === k ? [i] : []));
-    return { pieces: pieces.filter((_, i) => one[i] === k), atoms: mine.map((i) => firstAtom + i), charge: mine.reduce((sum, i) => sum + (read.atoms[i].charge ?? 0), 0), read };
+    return { pieces: pieces.filter((_, i) => one[i] === k), atoms: mine.map((i) => firstAtom + i), charge: mine.reduce((sum, i) => sum + (read.atoms[i].charge ?? 0), 0) };
   });
 }
 
