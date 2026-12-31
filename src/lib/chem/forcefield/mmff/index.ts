@@ -2,24 +2,13 @@
  * MMFF94 and MMFF94s for a molecule: its atom types (./types), charges (./charges), every term's numbers (./parameters), and the terms
  * themselves (./terms). The two differ in their out-of-plane and torsion tables alone (T. A. Halgren, J. Comput. Chem. 1999, 20, 720).
  */
+import type { FieldMolecule, ForceField, Refused } from "../field";
 import { mmffCharges } from "./charges";
-import type { MmffMolecule } from "./molecule";
 import { mmffParameters, type Variant } from "./parameters";
 import { angleEnergy, BEND, bondEnergy, COULOMB, outOfPlaneEnergy, pairEnergy, STRETCH, STRETCH_BEND, torsionEnergy } from "./terms";
-import { mmffTypes, type Refused } from "./types";
+import { mmffTypes } from "./types";
 
 export type MmffTerm = "bonds" | "angles" | "stretch-bends" | "out of plane" | "torsions" | "van der Waals" | "charges";
-
-export type MmffField = {
-  /** The field's name, as shown. */
-  name: string;
-  /** What it did that is not plain: each number made by a rule because the tables have none. Each a sentence. */
-  told: readonly string[];
-  /** The energy (kcal/mol) of the atoms at `x` (three coordinates each, in angstroms), its gradient written into `g`. Nothing is made in a call. */
-  energy(x: Float64Array, g: Float64Array): number;
-  /** The energy at `x` by kind of term. */
-  parts(x: Float64Array): Readonly<Record<MmffTerm, number>>;
-};
 
 export type MmffOptions = {
   /** MMFF94s: flatter nitrogens beside a multiple bond. */
@@ -30,7 +19,7 @@ export type MmffOptions = {
 };
 
 /** The field for `molecule`; or why it cannot be made. */
-export function mmff(molecule: MmffMolecule, { variant = "MMFF94", dielectric = 1, growing = false }: MmffOptions = {}): MmffField | Refused {
+export function mmff(molecule: FieldMolecule, { variant = "MMFF94", dielectric = 1, growing = false }: MmffOptions = {}): ForceField<MmffTerm> | Refused {
   const typed = mmffTypes(molecule);
   if ("refused" in typed) return typed;
   const parameters = mmffParameters(typed, variant);

@@ -28,26 +28,16 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
   pluginClient: async () => ({ run, version: "4.8.24" }),
 }));
 
-/**
- * The roles' worker: the elements a block leaves open - a centre for each "?" in it - only those, never its stereoisomers tried
- * ("stereoisomers" is not asked); one with "!" in it cannot be asked. No SMILES is asked of it: Meno reads those itself.
- */
-const asked: { op: string; args: { smiles?: string; molblock?: string } }[] = [];
+/** The roles' workers a run started, by role: Generate starts none. */
+const started: string[] = [];
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
   rolePlugin: () => ({ id: "sketchkit", version: "0.1.8", name: "Sketchkit" }),
-  chemWorker: async () => ({
-    request: async (op: string, args: { smiles?: string; molblock?: string }) => {
-      asked.push({ op, args });
-      if (op === "stereo_elements") {
-        const block = (args as { molblocks: string[] }).molblocks[0];
-        if (block.includes("!")) throw new Error("it could not be asked");
-        const open = (block.match(/\?/g) ?? []).length;
-        return { read: true, elements: Array.from({ length: open }, (_, i) => ({ kind: "centre", at: i, state: "unspecified" })) };
-      }
-      throw new Error(`no ${op} here`);
-    },
-  }),
+  // (no plugin finds stereoisomers here: what is left open is Meno's own reading, and no worker is started for it)
+  chemWorker: async (role: string) => {
+    started.push(role);
+    throw new Error("Needs a plugin: Stereoisomers of what is drawn without a configuration.");
+  },
 }));
 
 /**
@@ -126,7 +116,7 @@ describe("Generate: a step that takes nothing in", () => {
 
   beforeEach(() => {
     run.mockReset();
-    asked.length = 0;
+    started.length = 0;
     read.length = 0;
     useReaders.setState({ state: { molgen: "added", sketchkit: "added" }, problem: {} });
   });
@@ -142,11 +132,10 @@ describe("Generate: a step that takes nothing in", () => {
     expect(run).toHaveBeenCalledWith("generate", [], { count: 3, seed: 7 }, "structures", 600_000);
     // (each SMILES read exactly as the model gave it)
     expect(read).toEqual(["CCO", "CC(O)CC?", "o1cXc"]);
-    expect(asked.some((a) => a.op === "from_smiles")).toBe(false);
+    // (whether stereo is left open is Meno's own reading: no plugin's worker started, so none is needed for it)
+    expect(started).toEqual([]);
     const ran = st().steps.find((s) => s.id === step)!.ran!;
     expect(ran).toMatchObject({ ok: true, said: "3 sampled from molgen.prior, seed 7, CPU · 2 made · 1 with stereo left open · 1 not read", named: "o1cXc: X is no element" });
-    // (only where stereo is left open was asked, never each stereoisomer tried in 3D)
-    expect(asked.some((a) => a.op === "stereoisomers")).toBe(false);
     const out = resultOf(st(), step)!;
     expect(out.made!.holds).toBe("structures");
     const held = setMembers(st(), out);
@@ -163,7 +152,7 @@ describe("Generate: a step that takes nothing in", () => {
         smiles_state: { value: 1, unit: "none", status: "computed", by },
       },
     });
-    expect(held.records[1]!.properties!.stereo_open).toEqual({ value: 1, unit: "none", status: "computed", by: { plugin: "sketchkit" } });
+    expect(held.records[1]!.properties!.stereo_open).toEqual({ value: 1, unit: "none", status: "computed" });
     expect(held.records[0]!.properties!.stereo_open).toBeUndefined();
     // (done, as nothing it runs on has changed; changed once its options do)
     expect(stateOf(st(), st().steps.find((s) => s.id === step)!, "molgen")).toBe("done");

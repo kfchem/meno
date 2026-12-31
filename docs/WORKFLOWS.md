@@ -1390,7 +1390,7 @@ stereoisomer is meant, and only of the structures that leave something open.
   the step's second exit. An entry in 3D is known by its atoms, bonds and
   places (workflow/entryRows `entryRow`), so that its answer holds when the
   step before it runs again and gives the same geometry. Where none of the
-  entries is known (no plugin tells stereoisomers apart, say), and inside a
+  entries is known (each has a centre lying flat, say), and inside a
   Repeat, nothing is asked and the step says why it did nothing. Joining
   molecules by hand (utils/asConformers) asks nothing either.
 
@@ -4284,10 +4284,11 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   of its atoms changing places as may be, by which every hand of the
   geometry reflected is again what it was - at each centre of four
   neighbours, a CH2's two hydrogens so changing places; at a sulfoxide's S
-  or a phosphine's P, no amine's N; at a metal's donors; along an allene -
-  and each double bond's cis and trans. Where no way does, the mirror
+  or a phosphine's P, no amine's N; at a metal's donors; along an allene,
+  and along a biaryl's axis where its drawing states it - and each double
+  bond's cis and trans. Where no way does, the mirror
   image is another compound, and none is counted in, whether or not the
-  perceiving plugin's key tells the two apart. A count above one that a
+  key of its configuration tells the two apart. A count above one that a
   conformer came with, its search's own (CREST's `degen`), holds its
   mirror image already and stands; a second *Remove duplicates* does not
   double what the first counted, and counts 1 where a step between has

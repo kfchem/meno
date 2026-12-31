@@ -13,7 +13,7 @@
  * CH2's among them: its two hydrogens change places), at each of three that
  * keeps its lone pair where it is (lib/chem/lonePairCentres: a sulfoxide's
  * S, no amine's N), at a metal's donors, along an allene, and along an axis
- * the perceiving plugin says is held - and each double bond's cis and trans
+ * its stereo gives (a biaryl's its drawing states) - and each double bond's cis and trans
  * what they were. What turns freely - a single bond, an amine's N through
  * the plane, protonated or not - holds nothing. Where no way does, the mirror image is another
  * compound: a chiral molecule's enantiomer.

@@ -13,6 +13,7 @@ import { openDeciding } from "../../src/lib/chem/isomers";
 import { freeOfCage } from "../../src/lib/chem/perception/projection/cageWords";
 import { mapOnto, mapReaction } from "../../src/lib/chem/reactionMap";
 import { sn2 } from "../../src/lib/chem/reactionMap.fixtures";
+import { stereoIn3d } from "../../src/lib/chem/stereoIn3d";
 import { superposedEach } from "../../src/lib/chem/superpose";
 import { molecule, moved, ring } from "../../src/lib/chem/superpose.fixtures";
 import { menoFileBytes } from "../../src/lib/doc/menoFile";
@@ -59,6 +60,12 @@ const ETHANOL: { atoms: ShapedAtom[]; bonds: { a1: number; a2: number; order: nu
   atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "C", x: 1.52, y: 0, z: 0 }, { el: "O", x: 2.0, y: 1.34, z: 0 }],
   bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }],
 };
+/** Bromochlorofluoromethane, one of its two hands, in angstroms. */
+const CHFCLBR: Parameters<typeof stereoIn3d> = [
+  ["C", "H", "F", "Cl", "Br"].map((el) => ({ el })),
+  [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })),
+  [0, 0, 0, 0.63, 0.63, 0.63, -0.79, -0.79, 0.79, -1.01, 1.01, -1.01, 1.12, -1.12, -1.12],
+];
 const WATER_XYZ = "3\nwater\nO 0 0 0.117\nH 0 0.757 -0.469\nH 0 -0.757 -0.469\n";
 /** Chloroethane's methyl turned by 60 degrees and by none, the first the lower. */
 const TURNED = { frames: [chloroethane([60, 180, 300]), chloroethane([0, 120, 240])], energies: [-539.1, -539.095] };
@@ -167,6 +174,7 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     const { atoms, bonds } = CHLOROETHANE;
     return { sent: [{ kind: "start", atoms, bonds, window: 5 }, { kind: "add", ...TURNED }], answer: { kind: "added", fresh: new RoundsSeen(atoms, bonds, 5).add(TURNED.frames, TURNED.energies) } };
   },
+  stereo: () => ({ sent: [{ asked: CHFCLBR }], answer: { ok: true, stereo: stereoIn3d(...CHFCLBR) } }),
   // (a page Meno drew, its words invented, with four structures and their numbers)
   structures: () => {
     const text: PageText = { codes: Uint32Array.from(page.text.codes), boxes: Float32Array.from(page.text.boxes), bold: Uint8Array.from(page.text.bold) };

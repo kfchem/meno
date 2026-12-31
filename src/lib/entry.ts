@@ -196,12 +196,12 @@ export type PropertyPart = { property: string; value: number; unit: Unit | "none
 export type StereoElement = { kind: "centre" | "double" | "axis" | "cumulene" | "other"; atoms: number[]; specified: boolean; flat?: number };
 
 /**
- * Which stereoisomer an entry is, as the plugin that perceives
- * configurations found it from the entry's own geometry: its elements that
+ * Which stereoisomer an entry is, as Meno (`by.plugin` "meno") - or a
+ * plugin - read it from the entry's own geometry: its elements that
  * could be stereogenic - none, for a molecule with no stereo - and a key,
  * the same for two entries exactly when they are one stereoisomer, as that
- * plugin's version makes it. Or not perceived, and why: no plugin to
- * perceive it, or one that could not read the molecule. Not perceived is
+ * version of the reading makes it. Or not perceived, and why the molecule
+ * could not be read. Not perceived is
  * neither "no stereo" nor "unspecified".
  */
 export type EntryStereo = { perceived: true; elements: StereoElement[]; key: string; by: By } | { perceived: false; why: string };

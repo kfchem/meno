@@ -43,6 +43,7 @@ export default function PageAsk({
   mayJoin,
   opacity,
   noHits,
+  leaving,
   onAsk,
   onStop,
 }: {
@@ -59,6 +60,8 @@ export default function PageAsk({
   mayJoin?: boolean;
   opacity: number;
   noHits?: boolean;
+  /** Its card gone, and seen going: nothing is typed in it any more. */
+  leaving?: boolean;
   /** Enter, with something typed: ask it. Told what was typed; the field is then emptied. */
   onAsk: (text: string) => void;
   onStop: () => void;
@@ -215,7 +218,7 @@ export default function PageAsk({
   return (
     <>
       <PageLayer shapes={parts.shapes} texts={parts.texts} regions={noHits ? [] : parts.regions} on={on} order={FIELD_ORDER} />
-      {active && !running && (
+      {active && !running && !leaving && (
         <group position={[rect.x0 + pagePx(spot.x), rect.y0 + pagePx(area.heightPx) - pagePx(spot.y), 0]}>
           <PageHtml zIndexRange={[40, 30]} style={{ pointerEvents: "none" }}>
             <textarea
