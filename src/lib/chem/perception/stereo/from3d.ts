@@ -93,12 +93,27 @@ export function clearSenseAt(centre: V3, neighbours: readonly V3[]): 1 | -1 | 0 
  * and a writer would agree on. And where one of the four may stand over a flat centre (`over`, their numbers among them), the three others
  * must show the sense by themselves: a hydrogen is most often put there by a program, on the side those three leave, and says no more than
  * they do; a metal stands over the plane of a ring or a double bond that it binds, whose carbons are no centres.
+ *
+ * `fan`: the centre is one that its rings hold with all four bonds to one side (`fanned`). Its neighbours are then read without it: the way
+ * round the four corners they make by their directions, which is the four threes' sum. Moving such a centre in among its neighbours turns
+ * none of them round another, so it is the sense of the plain centre it would be.
  */
-export function plainSenseAt(centre: V3, neighbours: readonly V3[], over: readonly number[] = []): 1 | -1 | 0 {
+export function plainSenseAt(centre: V3, neighbours: readonly V3[], over: readonly number[] = [], fan = false): 1 | -1 | 0 {
   const volumes = volumesAt(centre, neighbours);
   // (of the four threes the last leaves the first neighbour out, and so on)
   if (volumes.length === 4 && over.some((k) => Math.abs(volumes[3 - k]) <= CLEAR_CENTRE)) return 0;
+  if (fan && volumes.length === 4) return senseShown([volumes.reduce((sum, v) => sum + v, 0)], 1);
   return senseShown(volumes, Math.min(volumes.length, 3));
+}
+
+/**
+ * Whether one of the four bonds of `c` is in two rings of three or more: a bridgehead of bicyclobutane, or of [1.1.1]propellane. The others lie
+ * at 60 degrees to that one, so its rings hold all four to one side of it, or nearly. `of` gives an atom's neighbours; none for one that may
+ * stand over a flat centre, a metal's rings with a double bond being no such rings.
+ */
+export function fanned(c: number, of: (x: number) => readonly number[]): boolean {
+  const around = of(c);
+  return around.length === 4 && around.some((x) => around.filter((y) => y !== x && of(x).includes(y)).length >= 2);
 }
 
 /** The sense the places of a centre that does not show it clearly (`clearSenseAt`) lean to: the sign of its volumes' sum, 0 under `LEANS`. */
@@ -192,7 +207,7 @@ export function clearlyConfiguredFrom(bonds: readonly PlacedBond[], places: Read
     // (by the sense its four show together: the first three may be the flat ones, whose own sign is nothing)
     centres: openAtoms.flatMap((c) => {
       const ns = around.get(c) ?? [];
-      const sense = ns.length < 3 || !placed(c) ? 0 : plainSenseAt(places[c], ns.map((n) => places[n]), ns.flatMap((n, k) => (over[n] ? [k] : [])));
+      const sense = ns.length < 3 || !placed(c) ? 0 : plainSenseAt(places[c], ns.map((n) => places[n]), ns.flatMap((n, k) => (over[n] ? [k] : [])), fanned(c, (x) => (over[x] ? [] : (around.get(x) ?? []))));
       return sense ? [{ atom: c, neighbours: ns, sense }] : [];
     }),
     doubles: doubles.filter(({ bond: i, ends: [p, q] }) => clearTurnAt(places[bonds[i].a], places[bonds[i].b], places[p], places[q]).cis != null),
