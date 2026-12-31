@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { drawingFrom3d } from "../../../../lib/chem/drawingFrom3d";
-import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
@@ -15,13 +14,12 @@ import { canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders
 import { guessedSaid } from "./ordersSaid";
 import { offeredWords, takeOffered } from "./ordersOffered";
 
-/** The worker, as these tests have it answer: each request's answer by its name. */
-const answers: Record<string, (args: Record<string, unknown>) => unknown> = {};
+/** A plugin's worker at hand: what it is asked, which is nothing. */
 const asked: string[] = [];
 const fake = {
-  request: async (op: string, args: Record<string, unknown>) => {
+  request: async (op: string) => {
     asked.push(op);
-    return answers[op](args);
+    throw new Error("no plugin is asked for bond orders");
   },
 } as unknown as ChemClient;
 vi.mock("../../../../lib/roles/worker", () => ({ chemWorker: async () => fake, chemAtHand: async () => true }));
@@ -98,12 +96,12 @@ const onMetal = (el: string, n: number, side: number): Omit<Molecule3D, "id"> =>
   };
 };
 
-describe("a molecule in 3D's bond orders, read by Meno where no plugin is at hand", () => {
+describe("a molecule in 3D's bond orders, read by Meno, a plugin at hand or not", () => {
   const learnt = async (m: Omit<Molecule3D, "id">) => {
     const { doc, store, molecule } = editor(m);
     const before = molecule();
     asked.length = 0;
-    await perceiveOrders(store, molecule(), null);
+    await perceiveOrders(store, molecule());
     expect(asked).toEqual([]);
     expect(doc.history().undoLabel).toBe("add");
     const now = molecule();
@@ -122,7 +120,7 @@ describe("a molecule in 3D's bond orders, read by Meno where no plugin is at han
   it("with a charge its file does not give, are not learnt: its mark says the charge, and its press takes them, as one undo step", async () => {
     const { doc, store, molecule } = editor(formate(1.25));
     const before = molecule();
-    await perceiveOrders(store, before, null);
+    await perceiveOrders(store, before);
     expect(molecule()).toBe(before);
     expect(offeredWords(molecule())).toEqual(["Read with charge -1: the file gives none. With none, this is a radical.", "Click to set its bond orders with this charge."]);
     takeOffered(store, molecule().id);
@@ -131,7 +129,7 @@ describe("a molecule in 3D's bond orders, read by Meno where no plugin is at han
     doc.undo();
     expect([molecule().bondOrders, molecule().atoms.some((a) => a.charge)]).toEqual(["unknown", false]);
     // (as it stands again: read again, and said again)
-    await perceiveOrders(store, molecule(), null);
+    await perceiveOrders(store, molecule());
     expect(offeredWords(molecule()).length).toBe(2);
     // (a hydrogen put on it: no longer said, and nothing taken)
     store.getState().changeMolecule3d("add atom", molecule().id, (m) => ({ ...m, atoms: [...m.atoms, { el: "H", x: 1.5, y: 1.1, z: 0 }], bonds: [...m.bonds, { a1: 1, a2: 4, order: 1 }] }));
@@ -149,7 +147,7 @@ describe("a molecule in 3D's bond orders, read by Meno where no plugin is at han
     // (nor asked of a plugin)
     const { store, molecule } = editor(frames(1.24, 2.4));
     asked.length = 0;
-    await perceiveOrders(store, molecule(), fake);
+    await perceiveOrders(store, molecule());
     expect([asked, molecule().bondOrders]).toEqual([[], "unknown"]);
   });
 
@@ -242,20 +240,20 @@ describe("a molecule in 3D's bond orders, read by Meno where no plugin is at han
       };
     };
     const { store, molecule } = editor(ligands(2));
-    await perceiveOrders(store, molecule(), null);
+    await perceiveOrders(store, molecule());
     expect([molecule().bondOrders, molecule().bonds[0].order, stillUnknown(molecule()).length]).toEqual(["unknown", 2, 8]);
     const radical = "the file gives none. With none, this is a radical.";
     expect(offeredWords(molecule())).toEqual([`FMT 102 (A): Read with charge -1: ${radical}`, `FMT 103 (A): Read with charge -1: ${radical}`, "Click to set their bond orders with these charges."]);
     takeOffered(store, molecule().id);
     expect([molecule().bondOrders, sum(molecule().atoms.map((a) => a.charge ?? 0)), stillUnknown(molecule())]).toEqual(["perceived", -2, []]);
     const many = editor(ligands(5));
-    await perceiveOrders(many.store, many.molecule(), null);
+    await perceiveOrders(many.store, many.molecule());
     expect(offeredWords(many.molecule()).slice(3)).toEqual(["2 more ligands read with a charge the file does not give.", "Click to set their bond orders with these charges."]);
   });
 
   it("are not laid on it where it was edited while they were read", async () => {
     const { store, molecule } = editor(acetic);
-    const reading = perceiveOrders(store, molecule(), null);
+    const reading = perceiveOrders(store, molecule());
     store.getState().changeMolecule3d("delete", molecule().id, (m) => ({ ...m, atoms: m.atoms.slice(0, 7), bonds: m.bonds.slice(0, 6) }));
     const edited = molecule();
     await reading;
@@ -290,7 +288,7 @@ describe("a molecule in 3D's bond orders, read by Meno where no plugin is at han
     };
     for (const m of [alone, { ...alone, biopolymer: undefined }]) {
       const { store, molecule } = editor(m);
-      await perceiveOrders(store, molecule(), null);
+      await perceiveOrders(store, molecule());
       expect(molecule().bondOrders).toBe("unknown");
       expect(molecule().bonds.every((b) => b.order === 1)).toBe(true);
       expect(molecule().atoms.some((a) => a.charge || a.radical)).toBe(false);
@@ -302,19 +300,14 @@ describe("a molecule in 3D's bond orders, read by Meno where no plugin is at han
 describe("a molecule in 3D's bond orders, sought from its shape", () => {
   it("are learnt of it where it has hydrogens - no undo step of their own", () => {
     const { doc, store, molecule } = editor(acetic);
-    // (drawing_of's answer: the heavy atoms, the carbonyl double)
-    answers.drawing_of = () => ({
-      perceived: true,
-      molblock: writeMolfile3d(acetic.atoms.slice(0, 4), [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 2 }, { a1: 1, a2: 3, order: 1 }]),
-    });
-    return perceiveOrders(store, molecule(), fake).then(() => {
+    return perceiveOrders(store, molecule()).then(() => {
       expect(molecule().bondOrders).toBe("perceived");
       expect(molecule().bonds.map((b) => b.order)).toEqual([1, 2, 1, 1, 1, 1, 1]);
       expect(doc.history().undoLabel).toBe("add");
     });
   });
 
-  it("are learnt where the answer keeps a hydrogen as an atom: benzaldimine's and benzamidine's =N-H, H2 beside ethene", async () => {
+  it("are learnt with a hydrogen that is an atom of its own in the drawing: benzaldimine's and benzamidine's =N-H, H2 beside ethene", async () => {
     // (a phenyl, its C-7 on it; each bond by the two atoms, double in the Kekule form written by hand)
     const phenyl: [string, number, number, number][] = [["C", 0, 0, 0], ["C", 0, 1.39, 60], ["C", 1, 1.39, 0], ["C", 2, 1.39, -60], ["C", 3, 1.39, -120], ["C", 4, 1.39, 180], ["C", 0, 1.47, 180]];
     const ringHs: [string, number, number, number][] = [["H", 1, 1.08, 120], ["H", 2, 1.08, 60], ["H", 3, 1.08, 0], ["H", 4, 1.08, -60], ["H", 5, 1.08, -120]];
@@ -329,79 +322,48 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
       const apart = (b: { a1: number; a2: number }) => Math.hypot(given.atoms[b.a1].x - given.atoms[b.a2].x, given.atoms[b.a1].y - given.atoms[b.a2].y);
       // (the ring closed; H2 bonded to nothing else)
       const whole = { ...given, bonds: [...given.bonds, ...(kept.length > 4 ? [{ a1: 0, a2: 5, order: 1 }] : [])].filter((b) => apart(b) < 2) };
-      // (drawing_of's answer: the heavy atoms and that hydrogen, in their order, each bond of the molecule between two of them)
-      answers.drawing_of = () => ({
-        perceived: true,
-        molblock: writeMolfile3d(kept.map((i) => whole.atoms[i]), whole.bonds.flatMap((b) => (kept.includes(b.a1) && kept.includes(b.a2) ? [{ a1: kept.indexOf(b.a1), a2: kept.indexOf(b.a2), order: doubles.includes(`${b.a1}=${b.a2}`) ? 2 : 1 }] : []))),
-      });
       const { store, molecule } = editor(whole);
-      await perceiveOrders(store, molecule(), fake);
-      expect([name, molecule().bondOrders, molecule().bonds.flatMap((b) => (b.order === 2 ? [`${b.a1}=${b.a2}`] : [])).sort()]).toEqual([name, "perceived", doubles]);
+      await perceiveOrders(store, molecule());
+      // (a benzene ring's three either way round)
+      const other = ["0=5", "1=2", "3=4"];
+      const got = molecule().bonds.flatMap((b) => (b.order === 2 ? [`${b.a1}=${b.a2}`] : [])).sort();
+      expect([name, molecule().bondOrders, got.includes("0=5") ? got.map((b) => ring[other.indexOf(b)] ?? b).sort() : got]).toEqual([name, "perceived", doubles]);
       expect(molecule().bonds.length).toBe(whole.bonds.length);
     }
   });
 
-  it("are Meno's own reading where the plugin does not find them, or does not answer, and unknown where that is not settled", async () => {
-    const between = flat([["O", 0, 0, 0], ["C", 0, 1.43, 60], ["C", 1, 1.45, 0], ["O", 2, 1.43, 60], ["H", 0, 0.97, 180], ["H", 3, 0.97, 0]]);
-    const silent = () => {
-      throw new Error("the worker stopped");
-    };
-    for (const answer of [(args: Record<string, unknown>) => ({ perceived: false, molblock: args.molblock }), silent]) {
-      answers.drawing_of = answer;
-      const { doc, store, molecule } = editor(acetic);
-      asked.length = 0;
-      await perceiveOrders(store, molecule(), fake);
-      expect([asked, molecule().bondOrders, molecule().bonds.map((b) => b.order)]).toEqual([["drawing_of"], "perceived", [1, 2, 1, 1, 1, 1, 1]]);
-      expect(doc.history().undoLabel).toBe("add");
-      const other = editor(between);
-      const before = other.molecule();
-      await perceiveOrders(other.store, before, fake);
-      expect(other.molecule()).toBe(before);
-    }
+  it("stay unknown where they are not settled, the molecule as it was", async () => {
+    const { store, molecule } = editor(flat([["O", 0, 0, 0], ["C", 0, 1.43, 60], ["C", 1, 1.45, 0], ["O", 2, 1.43, 60], ["H", 0, 0.97, 180], ["H", 3, 0.97, 0]]));
+    const before = molecule();
+    await perceiveOrders(store, before);
+    expect(molecule()).toBe(before);
   });
 
-  it("are the plugin's only with the charge the file, or its run, gives: else Meno's reading, and said", async () => {
+  it("are learnt only with the charge the file, or its run, gives: else said", async () => {
     const formate = flat([["C", 0, 0, 0], ["O", 0, 1.25, 60], ["O", 0, 1.25, 300], ["H", 0, 1.1, 180]]);
-    answers.drawing_of = () => ({ perceived: true, molblock: writeMolfile3d([formate.atoms[0], formate.atoms[1], { ...formate.atoms[2], charge: -1 }], [{ a1: 0, a2: 1, order: 2 }, { a1: 0, a2: 2, order: 1 }]) });
     const { store, molecule } = editor(formate);
-    await perceiveOrders(store, molecule(), fake);
+    await perceiveOrders(store, molecule());
     expect([molecule().bondOrders, offeredWords(molecule()).length]).toEqual(["unknown", 2]);
     const run = editor({ ...formate, calc: { readers: ["meno"], charge: -1, multiplicity: 1 } });
-    await perceiveOrders(run.store, run.molecule(), fake);
+    await perceiveOrders(run.store, run.molecule());
     expect([run.molecule().bondOrders, run.molecule().atoms.map((a) => a.charge ?? 0), offeredWords(run.molecule())]).toEqual(["perceived", [0, 0, -1, 0], []]);
     // (as a neutral radical's run has it: neither)
     const neutral = editor({ ...formate, calc: { readers: ["meno"], charge: 0, multiplicity: 2 } });
-    await perceiveOrders(neutral.store, neutral.molecule(), fake);
+    await perceiveOrders(neutral.store, neutral.molecule());
     expect([neutral.molecule().bondOrders, offeredWords(neutral.molecule())]).toEqual(["unknown", []]);
   });
 
-  it("are Meno's own reading of a molecule that has no hydrogens, which the plugin cannot be asked of", async () => {
-    // (carbon dioxide)
+  it("are learnt of a molecule that has no hydrogens to have: carbon dioxide", async () => {
     const { store, molecule } = editor(flat([["O", 0, 0, 0], ["C", 0, 1.16, 0], ["O", 1, 1.16, 0]]));
-    asked.length = 0;
-    await perceiveOrders(store, molecule(), fake);
-    expect([asked, molecule().bondOrders, molecule().bonds.map((b) => b.order)]).toEqual([[], "perceived", [2, 2]]);
-  });
-
-  it("where it was edited meanwhile, are the plugin's alone, whose answer says which atoms it is of", async () => {
-    const { store, molecule } = editor(acetic);
-    const edit = () => store.getState().changeMolecule3d("move", molecule().id, (m) => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, x: a.x + 1 })) }));
-    answers.drawing_of = (args) => (edit(), { perceived: false, molblock: args.molblock });
-    await perceiveOrders(store, molecule(), fake);
-    expect([molecule().bondOrders, molecule().bonds.every((b) => b.order === 1)]).toEqual(["unknown", true]);
-    answers.drawing_of = () => {
-      edit();
-      return { perceived: true, molblock: writeMolfile3d(acetic.atoms.slice(0, 4), [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 2 }, { a1: 1, a2: 3, order: 1 }]) };
-    };
-    await perceiveOrders(store, molecule(), fake);
-    expect([molecule().bondOrders, molecule().bonds[1].order]).toEqual(["perceived", 2]);
+    await perceiveOrders(store, molecule());
+    expect([molecule().bondOrders, molecule().bonds.map((b) => b.order)]).toEqual(["perceived", [2, 2]]);
   });
 
   it("are not asked for where it has no hydrogens - an X-ray entry's ligand: which is then given them from a SMILES, then its hydrogens", async () => {
     const { doc, store, molecule } = editor(entry);
     asked.length = 0;
     const before = molecule();
-    await perceiveOrders(store, molecule(), fake);
+    await perceiveOrders(store, molecule());
     expect(asked).toEqual([]);
     expect(molecule()).toBe(before);
     expect(stillUnknown(molecule())).toEqual([2, 3]);
@@ -430,7 +392,7 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(doc.history().undoLabel).toBe("add hydrogens");
     expect(canAddHydrogens(molecule(), [2, 3, 4, 5])).toBe(false);
     // (sought again, as an edit of it makes it another: the orders given stay)
-    await perceiveOrders(store, molecule(), fake);
+    await perceiveOrders(store, molecule());
     expect(molecule().bondOrders).toBe("assigned");
     doc.undo();
     expect(molecule().atoms.length).toBe(4);
