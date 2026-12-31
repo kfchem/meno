@@ -49,13 +49,12 @@ export function columnOf(el: string): number {
   return z > 2 && z > end - 6 ? 18 - (end - z) : 0;
 }
 
-/** How many bonds an atom of a column has with no charge and no pair lent. */
-const VALENCE: Readonly<Record<number, number>> = { 15: 3, 16: 2 };
 /** The bonds of N, P, O, S and their like that is a pair lent to an atom of boron's column: the donor has a bond more than its valence. */
 export function lentBonds({ atoms, bonds }: FieldMolecule): ReadonlySet<number> {
   const count = atoms.map(() => 0);
   for (const b of bonds) for (const i of [b.a, b.b]) count[i] += b.order;
-  const valence = (i: number) => VALENCE[columnOf(atoms[i].el)] ?? Infinity;
+  // (with no charge and no pair lent, an atom of nitrogen's or oxygen's column has as many bonds as it is places from the noble gases)
+  const valence = (i: number) => (columnOf(atoms[i].el) === 15 || columnOf(atoms[i].el) === 16 ? 18 - columnOf(atoms[i].el) : Infinity);
   const from = (i: number, to: number) => count[i] > valence(i) && takesPairGroup13.has(atoms[to].el);
   return new Set(bonds.flatMap((b, k) => (!b.endpoints && b.order === 1 && (from(b.a, b.b) || from(b.b, b.a)) ? [k] : [])));
 }
