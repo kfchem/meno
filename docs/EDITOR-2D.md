@@ -3884,7 +3884,9 @@ All hover-based, as above.
   words they are set as superoxide and disulfide (*Text*, below).
   An ion alone on the page is read (`ionsTyped`): the one the same letters
   in square brackets would be, or one of a short list (`OF_FEW`: Hg22+,
-  I3-, Br3-, CN-, N3-, OH-, SH-); several with a space between, each counted, are
+  I3-, Br3-, CN-, N3-, OH-, SH-), or a group on an O or an S with its minus,
+  written from that atom or to it: OMe- and MeO-, OPh- and PhO-, OAc- and
+  AcO- (`oneIon`); several with a space between, each counted, are
   read together (Na+ Cl-, Ca2+ 2Cl-) - but an O-, an S- or an N- by itself is
   no ion, an electron short nobody wrote. On a bond the first or the last is
   the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and

@@ -54,6 +54,31 @@ describe("a salt typed with nothing between its ions", () => {
   });
 });
 
+describe("an alkoxide, a thiolate or an acid's anion alone on the page", () => {
+  /** Each written from its charged atom and to it, with its SMILES by hand. */
+  const IONS: [string, string, string][] = [
+    ["OMe-", "MeO-", "[O-]C"],
+    ["OtBu-", "tBuO-", "[O-]C(C)(C)C"],
+    ["OPh-", "PhO-", "[O-]C1=CC=CC=C1"],
+    ["SPh-", "PhS-", "[S-]C1=CC=CC=C1"],
+    ["OAc-", "AcO-", "[O-]C(C)=O"],
+    ["OTf-", "TfO-", "[O-]S(=O)(=O)C(F)(F)F"],
+  ];
+  it.each(IONS)("%s and %s are one", (from, to, smiles) => {
+    expect(drawnSmiles(typed(from, false))).toBe(smiles);
+    expect(drawnSmiles(typed(to, false))).toBe(smiles);
+    expect(typed(to, false).atoms[0].el).toBe(to);
+  });
+
+  it("stands beside its cation, and is no group on a bond, nor read of a plus or a carbonyl", () => {
+    expect(drawnSmiles(typed("MeO- Na+", false))).toBe("[O-]C.[Na+]");
+    expect(drawnSmiles(typed("Na+ MeO-", false))).toBe("[Na+].[O-]C");
+    expect(drawnSmiles(typed("MeO-"))).toBe("[*-]C");
+    expect(drawnSmiles(typed("MeO+", false))).toBe("[*+]");
+    expect(drawnSmiles(typed("PhCO-", false))).toBe("[*-]");
+  });
+});
+
 describe("a label Meno does not read", () => {
   it("is a star with the charge its letters say, or the one set at it", async () => {
     expect(drawnSmiles(typed("Nu-"))).toBe("[*-]C");

@@ -555,8 +555,13 @@ function oneIon(label: string, element: boolean): GroupStructure | null {
     const anion = anionStructure(label, groupLabels(), groupStructure);
     if (anion) return anion;
   }
-  const g = abbreviationOf(m[1]);
-  const first = g && !g.kind && /^\*([OS])(?![a-z])/.exec(g.smiles);
+  // (as it is written from the atom with the charge, or to it, as an alkoxide mostly is: OMe- and MeO-, OPh- and PhO-, SPh- and PhS-)
+  const byAtom = (text: string) => {
+    const group = abbreviationOf(text);
+    return group && !group.kind && /^\*[OS]/.test(group.smiles) ? group : null;
+  };
+  const g = byAtom(m[1]) ?? (sign === "-" && /[OS]$/.test(m[1]) ? byAtom(reversedLabel(m[1])) : null);
+  const first = g && /^\*([OS])/.exec(g.smiles);
   return first ? wholeOf(`[${first[1]}${sign}]${g.smiles.slice(2)}`) : null;
 }
 
