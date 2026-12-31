@@ -5,10 +5,13 @@
  * it. Dependent places fall out: a meso form's two writings, a centre that sets nothing, are one identity. A biaryl's axis is
  * none to give: only a drawing states one, so atropisomers are not counted (`NOT_COUNTED_AXES`, to say beside a count). A cage's
  * bridgeheads, a small fused bicycle's junctions (`tiesOf`), and two centres side by side whose bond's small rings leave them one
- * way round (`bondTies`) stand only one way to each other: each set tied together is one place, the rest following; given the
- * impossible way round, no count, said (`NOT_COUNTED_TIED`). Two sets in one ring system are a place each where they hold the
- * bridgeheads of two cages (`setsApart`: aconitine's), else not counted, said (`NOT_COUNTED_JOINED`). Past `ASSIGNMENTS_TRIED`
- * ways, none is written and the answer says how many there were.
+ * way round (`bondTies`), and a small ring joined to a bond a cage holds (./ringRoom `heldCis`) stand only one way to each other: each
+ * set tied together is one place, the rest following; given the impossible way round, no count, said (`NOT_COUNTED_TIED`). Two sets in
+ * one ring system are a place each where they hold the bridgeheads of two cages (`setsApart`: aconitine's), or one is a pair whose bond
+ * parts the ring system (norbornene oxide's epoxide, on either face); else the ring system is tried in space both ways (./ringRoom
+ * `together`: homoadamantane's stand one way alone). What a ring system cannot take is left out, saying which (`leftOut`); a
+ * stereoisomer not known to hold is kept, saying why (`Stereoisomer.unsure`). Centres of an AND or OR group are turned as one
+ * (`isomersOfGroups`). Past `ASSIGNMENTS_TRIED` ways, none is written and the answer says how many there were.
  */
 import { hydrogensFolded } from "./perception/fold";
 import { candidates } from "./perception/stereo/candidates";
@@ -18,6 +21,7 @@ import { ringSystemsOf, sharesThreeAtoms, SMALL_RING, smallestRings } from "./pe
 import { cageAtoms } from "./perception/cages";
 import { partsOf } from "./perception/parts";
 import { metal } from "./perception/elements";
+import { heldCis, notKnownTrans, partedBy, together, type Standing } from "./ringRoom";
 
 /**
  * The most ways of giving the open places their configurations `isomersOf` writes: two to the tenth, ten open places. MEASURED,
@@ -27,8 +31,8 @@ import { metal } from "./perception/elements";
  */
 export const ASSIGNMENTS_TRIED = 1024;
 
-/** One stereoisomer: its identity text and the structure, every open place given, that makes it. */
-export type Stereoisomer = { text: string; input: IdentityInput };
+/** One stereoisomer: its identity text and the structure, every open place given, that makes it - and, of one not known to hold in its rings, why (`unsure`). */
+export type Stereoisomer = { text: string; input: IdentityInput; unsure?: string[] };
 
 /** A place `isomersOf` gives a configuration to - a centre by its atom - and how: up or down, cis or trans, one sense of an axis or the other; `of`, what it is in the structure. */
 type Open = { at?: number; neighbours?: readonly number[]; set: (g: IdentityInput, up: boolean) => IdentityInput; of: Place };
@@ -47,6 +51,24 @@ export type Deciding = { atoms: number[]; bonds: number[]; runs: [number, number
 /** `Deciding` as `openDeciding` tells it: `cut` where a search ran out of steps, and some of the places may decide nothing. */
 export type OpenDeciding = Deciding & { cut?: true };
 
+/** A way of standing not known to hold in a ring system: whether a structure, every place given, has it, and what it is, in words. */
+type Unsure = { has: (g: IdentityInput) => boolean; why: string };
+
+/** What is left out of a count, by the rule that leaves it out: what no ring system of its kind can take. */
+const LEFT_OUT = {
+  cage: "a bridgehead turned into its cage",
+  small: "a small ring joined trans",
+  bond: "a small ring that could not close",
+  metal: "a donor turned to the other side of its ring",
+  space: "bridgeheads turned against each other, which their ring system does not take in space",
+} as const;
+
+/** Why a stereoisomer kept is not known to hold (`Stereoisomer.unsure`). */
+const UNSURE = {
+  trans: "a ring of three joined trans to a ring of six",
+  space: "how the parts of its ring system stand to each other",
+} as const;
+
 /** What is said where a cage or a bridged system is left open (`isomersOf`): what the structure has, not how it is counted. */
 export const NOT_COUNTED_CAGE = "Its stereoisomers are not counted: a cage or a bridged ring system in it has a configuration not given";
 
@@ -57,35 +79,39 @@ export const NOT_COUNTED_CAGE = "Its stereoisomers are not counted: a cage or a 
  */
 export const NOT_COUNTED_AXES = "Atropisomers, and a bridged ring's in,in and out,out forms apart, are not counted";
 
+/** The places a structure leaves open once its ties are given (`tiedPlaces`): each, the structure with those given followed into the rest, what is left out, what of the rest is not known to hold, and whether some are tied by ./ringRoom, which the structure's symmetry alone does not know of (`byRoom`). */
+type Tied = { open: Open[]; base: IdentityInput; leftOut: string[]; unsure: Unsure[]; byRoom: boolean };
+
 /**
- * The places `open` left once ties are given (`tiesOf`, `bondTies`): each set of tied centres one place - its first given one way,
- * the rest by their ties - and those given among them followed into the rest (`base`). Where a given set is the impossible way
- * round, a tied centre is no place to give, or two sets in one ring system are not known to stand apart (`setsApart`), none
- * counted, said.
+ * The places `open` left once ties are given (`tiesOf`, `bondTies`, ./ringRoom `heldCis`): each set of tied centres one place - its first
+ * given one way, the rest by their ties - and those given among them followed into the rest (`base`). Two sets in one ring system that
+ * are not known to stand apart (`setsApart`, ./ringRoom `partedBy`) are tried in space (`together`): one place where they stand one way
+ * alone. Where a given set is the impossible way round, none counted, said.
  */
-function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: IdentityInput } | { notCounted: string } {
+function tiedPlaces(g: IdentityInput, open: Open[]): Tied | { notCounted: string } {
   const ties = tiesOf(g);
   const openAt = new Map(open.flatMap((o) => (o.at != null ? [[o.at, o] as const] : [])));
   const neighboursOf = (at: number) => g.atoms[at].tetra?.neighbours ?? openAt.get(at)?.neighbours;
-  // (and two centres side by side that the small rings through their bond hold one way round to each other: `bondTies`)
+  // (a tie whose ends are both centres, given or open)
+  const both = (t: Tie) => !!neighboursOf(t.a) && !!neighboursOf(t.b);
+  // (and two centres side by side that the small rings through their bond hold one way round to each other - `bondTies` - and a small
+  //  ring on a bond a cage holds, joined cis alone: ./ringRoom)
   const held = bondTies(g, neighboursOf);
+  const cis = heldCis(g, ties).filter(both);
   // (an atom, or a tied set, that is no place but for how a drawing says a metal's donors stand is left ungiven: ./perception/stereo/open, rule 5)
   const onMetal = g.arrangements?.length || g.shaped?.length ? heldOnMetals(g, ties) : new Map<number, number>();
   const places = onMetal.size ? placesOpen(g) : null;
   const ownHand = (at: number) => !onMetal.has(at) || places!.centre(at) !== null;
   const choices = open.filter((o) => o.at == null || ownHand(o.at));
-  if (!ties.length && !held.length) return { open: choices, base: g };
-  // (a tie whose ends are both centres, given or open)
-  const usable = [...ties.filter((t) => neighboursOf(t.a) && neighboursOf(t.b)), ...held];
-  // (a cage's centre left open with no tie to follow: none counted, said - as before; but one held in a cage only by its metal, and no
-  //  place by the core's answer, is turned with nothing lost: the N of tren's or EDTA's complex, the B of a tris(pyrazolyl)borate's)
-  const caged = cageAtoms(g);
-  const untied = [...openAt.keys()].filter((at) => caged.has(at) && !usable.some((t) => t.a === at || t.b === at));
-  if (untied.length) {
-    const ownCage = cageAtoms(offMetals(g));
-    const places = untied.some((at) => !ownCage.has(at)) ? placesOpen(g) : null;
-    if (untied.some((at) => ownCage.has(at) || !places || places.centre(at) === "open")) return { notCounted: NOT_COUNTED_CAGE };
-  }
+  const usable = [...ties.filter(both), ...held, ...cis];
+  const tiedAlready = new Set(usable.map((t) => pairKey(t.a, t.b)));
+  const unsure: Unsure[] = notKnownTrans(g).flatMap((t) => (both(t) && !tiedAlready.has(pairKey(t.a, t.b)) ? [{ has: (h: IdentityInput) => broken(h, t), why: UNSURE.trans }] : []));
+  if (!ties.length && !usable.length) return { open: choices, base: g, leftOut: [], unsure, byRoom: false };
+  const leftOut = new Set<string>([
+    ...ties.filter(both).map((t) => (t.metal != null ? LEFT_OUT.metal : t.ta.includes(t.b) ? LEFT_OUT.small : LEFT_OUT.cage)),
+    ...held.map(() => LEFT_OUT.bond),
+    ...cis.map(() => LEFT_OUT.small),
+  ]);
   // (the sets tied together)
   const by = new Map<number, Tie[]>();
   for (const t of usable) for (const x of [t.a, t.b]) by.set(x, [...(by.get(x) ?? []), t]);
@@ -109,50 +135,85 @@ function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: Ident
     }
     return got;
   };
-  const setVolumes = (h: IdentityInput, vs: Map<number, 1 | -1>) => ({
-    ...h,
-    atoms: h.atoms.map((a, i) => (vs.has(i) ? { ...a, tetra: { neighbours: neighboursOf(i)!, volume: vs.get(i)! } } : a)),
-  });
-  // (the sets tied together: ties that share a centre, joined - adamantane's, cubane's and twistane's each one)
-  const sets: Set<number>[] = [];
+  // (the sets, each with its volumes one way - turned over, all of them the other: ties that share a centre, joined - adamantane's,
+  //  cubane's and twistane's each one)
+  const sets: Map<number, 1 | -1>[] = [];
   const seen = new Set<number>();
   for (const x of by.keys()) {
     if (seen.has(x)) continue;
-    const all = new Set<number>([x]);
-    const todo = [x];
-    while (todo.length)
-      for (const t of by.get(todo.pop()!) ?? [])
-        for (const y of [t.a, t.b])
-          if (!all.has(y)) {
-            all.add(y);
-            todo.push(y);
-          }
-    all.forEach((y) => seen.add(y));
-    sets.push(all);
+    const up = follow(x, 1);
+    if (!up) return { notCounted: NOT_COUNTED_CAGE };
+    for (const y of up.keys()) seen.add(y);
+    sets.push(up);
   }
-  // (two sets in one ring system: each one place where each holds a cage's bridgeheads and the cages are two - aconitine's, gibberellic
-  //  acid's, sesquinorbornene's; two in one cage (homoadamantane's), or one that holds no cage's bridgeheads beside another (scopolamine's
-  //  epoxide), whether they are tied to each other is not decided, so none counted, said - never one structure too few)
-  if (sets.length > 1 && !setsApart(g, usable, sets)) return { notCounted: NOT_COUNTED_JOINED };
+  // (a cage's centre with no tie to follow, the bridgehead across from it none - a bridgehead double bond's - is a set of its own)
+  const caged = cageAtoms(g);
+  for (const o of choices) if (o.at != null && caged.has(o.at) && !by.has(o.at)) sets.push(new Map([[o.at, 1]]));
+  // (two sets in one ring system: each one place where they are known to stand apart - each a cage's bridgeheads, the cages two:
+  //  aconitine's, gibberellic acid's, sesquinorbornene's; or one a pair whose bond parts the ring system: an epoxide on norbornane, on
+  //  either face; else as the ring system lets them in space - one place where that is one way alone, homoadamantane's)
+  const standing = (set: ReadonlyMap<number, 1 | -1>): Standing => new Map([...set].map(([at, volume]) => [at, { neighbours: neighboursOf(at)!, volume }]));
+  const systems = sets.length > 1 ? systemsOf(g) : [];
+  const systemOf = (set: ReadonlyMap<number, unknown>) => systems.find((sys) => sys.includes(set.keys().next().value!));
+  for (let j = 0; j < sets.length; j++)
+    for (let k = j + 1; k < sets.length; k++) {
+      const [one, other] = [sets[j], sets[k]];
+      const system = systemOf(one);
+      if (!system || system !== systemOf(other) || setsApart(g, usable, [new Set(one.keys()), new Set(other.keys())])) continue;
+      const pairs = [one, other].map((s) => [...s.keys()]).filter((s) => s.length === 2);
+      if (pairs.some(([u, v]) => partedBy(g, system, u, v))) continue;
+      const found = together(g, system, standing(one), standing(other));
+      if (found.as === "no" || found.turned === "no") {
+        leftOut.add(LEFT_OUT.space);
+        if (found.as !== found.turned) {
+          // (one place, the second set turned over where that is how the two stand)
+          for (const [at, volume] of other) one.set(at, found.as === "no" ? (-volume as 1 | -1) : volume);
+          sets.splice(k, 1);
+          k = j;
+        }
+        continue;
+      }
+      const [p, q] = [[...one][0], [...other][0]];
+      for (const [how, alike] of [["as", true], ["turned", false]] as const) {
+        if (found[how] !== "not known") continue;
+        const same = (h: IdentityInput, [at, volume]: readonly [number, 1 | -1]) => h.atoms[at].tetra?.volume === volume;
+        unsure.push({ has: (h) => (same(h, p) === same(h, q)) === alike, why: UNSURE.space });
+      }
+    }
+  const setVolumes = (h: IdentityInput, vs: ReadonlyMap<number, 1 | -1>, over: boolean): IdentityInput => ({
+    ...h,
+    atoms: h.atoms.map((a, i) => (vs.has(i) ? { ...a, tetra: { neighbours: neighboursOf(i)!, volume: over ? (-vs.get(i)! as 1 | -1) : vs.get(i)! } } : a)),
+  });
+  const inSet = new Set(sets.flatMap((s) => [...s.keys()]));
   let base = g;
-  const left = choices.filter((o) => o.at == null || !by.has(o.at));
-  for (const all of sets) {
-    const x = [...all][0];
+  const left = choices.filter((o) => o.at == null || !inSet.has(o.at));
+  for (const set of sets) {
     // (a set of tied centres: those given decide it; none given, one place)
-    const given = [...all].find((y) => g.atoms[y].tetra);
-    if (given != null) {
-      const vs = follow(given, g.atoms[given].tetra!.volume);
-      if (!vs || [...all].some((y) => g.atoms[y].tetra && g.atoms[y].tetra!.volume !== vs.get(y))) return { notCounted: NOT_COUNTED_TIED };
-      base = setVolumes(base, vs);
+    const given = [...set].find(([y]) => g.atoms[y].tetra);
+    if (given) {
+      const over = g.atoms[given[0]].tetra!.volume !== given[1];
+      if ([...set].some(([y, v]) => g.atoms[y].tetra && (g.atoms[y].tetra!.volume !== v) !== over)) return { notCounted: NOT_COUNTED_TIED };
+      base = setVolumes(base, set, over);
       continue;
     }
-    const up = follow(x, 1);
-    const down = follow(x, -1);
-    if (!up || !down) return { notCounted: NOT_COUNTED_CAGE };
-    if (![...all].some(ownHand)) continue;
-    left.push({ at: x, set: (h, isUp) => setVolumes(h, isUp ? up : down), of: { atoms: [...all] } });
+    const all = [...set.keys()];
+    if (!all.some(ownHand)) continue;
+    left.push({ at: all[0], set: (h, isUp) => setVolumes(h, set, !isUp), of: { atoms: all } });
   }
-  return { open: left, base };
+  return { open: left, base, leftOut: [...leftOut], unsure, byRoom: cis.length > 0 || leftOut.has(LEFT_OUT.space) };
+}
+
+/** Whether a tie does not hold in `g`, both its centres given: the way its ring system does not take, or is not known to. */
+function broken(g: IdentityInput, t: Tie): boolean {
+  const [a, b] = [g.atoms[t.a].tetra, g.atoms[t.b].tetra];
+  return !!a && !!b && volumeOfThree(a.neighbours, a.volume, t.ta) === volumeOfThree(b.neighbours, b.volume, t.tb);
+}
+
+const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
+
+/** The atoms of each ring system of `g`. */
+function systemsOf(g: IdentityInput): number[][] {
+  return ringSystemsOf(g.atoms.length, smallestRings(g.atoms.length, g.bonds.map((b) => [b.a, b.b] as const))).map((s) => [...s.atoms]);
 }
 
 /** `g` with no bond of a metal's: its ligands, each by itself, every atom in its place. */
@@ -263,27 +324,21 @@ export const NOT_COUNTED_TIED =
   "Not counted: its bridgeheads or ring junctions are given in a way the ring system cannot take (in,out, a small bicycle joined trans, or a small ring that could not close)";
 
 /**
- * What is said where one ring system holds two sets of tied centres not known to stand apart (`isomersOf`, `setsApart`): two in one
- * cage (homoadamantane's), or one beside a cage holding no cage's bridgeheads (scopolamine's epoxide).
- */
-export const NOT_COUNTED_JOINED = "Not counted: its cage's bridgeheads are joined in a way the count does not yet take";
-
-/**
  * The stereoisomers of `input` (see the file's header), in the order of their identity texts, and whether every identity was
- * written in full (`identity`'s `complete`), and the open places whose choice changes the compound (`Deciding`) - or, past `most` ways,
- * how many there were.
+ * written in full (`identity`'s `complete`), the open places whose choice changes the compound (`Deciding`), and what is left out, each
+ * way a ring system cannot take in words (`leftOut`) - or, past `most` ways, how many there were.
  */
 export function isomersOf(
   input: IdentityInput,
   most = ASSIGNMENTS_TRIED,
-): { isomers: Stereoisomer[]; complete: boolean; deciding: Deciding } | { tooMany: number } | { notCounted: string } {
+): { isomers: Stereoisomer[]; complete: boolean; deciding: Deciding; leftOut: string[] } | { tooMany: number } | { notCounted: string } {
   const g = hydrogensFolded(input);
   // (a cage's bridgeheads, a small fused bicycle's junctions and centres held by their bond's rings stand only one way to each other
   //  (`tiesOf`, `bondTies`): each set of them tied together is one place, given one way or the other, the rest following; one given
   //  in a way the ring system cannot take, said)
   const tied = tiedPlaces(g, openPlaces(g));
   if ("notCounted" in tied) return tied;
-  const { open, base } = tied;
+  const { open, base, leftOut, unsure } = tied;
   const ways = 2 ** open.length;
   if (ways > most) return { tooMany: ways };
   const found = new Map<string, IdentityInput>();
@@ -296,7 +351,8 @@ export function isomersOf(
     texts.push(w.text);
     if (!found.has(w.text)) found.set(w.text, given);
   }
-  const isomers = [...found].map(([text, made]) => ({ text, input: made })).sort((p, q) => (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
+  const why = (made: IdentityInput) => [...new Set(unsure.flatMap((u) => (u.has(made) ? [u.why] : [])))];
+  const isomers = [...found].map(([text, made]): Stereoisomer => ({ text, input: made, ...(why(made).length ? { unsure: why(made) } : {}) })).sort((p, q) => (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
   // (a place decides where some two ways that differ there alone wrote two identities)
   const deciding: Deciding = { atoms: [], bonds: [], runs: [] };
   open.forEach((o, k) => {
@@ -307,7 +363,38 @@ export function isomersOf(
   });
   deciding.atoms.sort((p, q) => p - q);
   deciding.bonds.sort((p, q) => p - q);
-  return { isomers, complete, deciding };
+  return { isomers, complete, deciding, leftOut };
+}
+
+/** The stereoisomers of a structure with AND or OR groups (`isomersOfGroups`): of each way of turning them, by which are `turned`, those its open places make - none, and `why`, where its rings cannot take it. */
+export type GroupWay = { turned: number[]; isomers: Stereoisomer[]; why?: string };
+
+/**
+ * The stereoisomers of `input` whose AND and OR groups (`groups`: the atoms of each, all of them given) are each as drawn or turned over
+ * as a whole: every way of turning them, the first group the lowest bit, each with what its open places make of it (`isomersOf`) - or,
+ * past `most` ways in all, how many there were. Two ways that are one compound - a meso form's - are both given: which half each is, is
+ * for who asks (Workspace/chem/groupHalves).
+ */
+export function isomersOfGroups(input: IdentityInput, groups: readonly (readonly number[])[], most = ASSIGNMENTS_TRIED): { ways: GroupWay[]; leftOut: string[] } | { tooMany: number } | { notCounted: string } {
+  const turns = 2 ** groups.length;
+  if (turns > most) return { tooMany: turns };
+  const ways: GroupWay[] = [];
+  const leftOut = new Set<string>();
+  for (let way = 0; way < turns; way++) {
+    const turned = groups.flatMap((_, k) => (way & (1 << k) ? [k] : []));
+    const over = new Set(turned.flatMap((k) => groups[k]));
+    const atoms = input.atoms.map((a, i) => (over.has(i) && a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a));
+    const got = isomersOf(way ? { ...input, atoms } : input, Math.floor(most / turns));
+    if ("tooMany" in got) return { tooMany: got.tooMany * turns };
+    if ("notCounted" in got) {
+      if (!way) return got;
+      ways.push({ turned, isomers: [], why: got.notCounted });
+      continue;
+    }
+    got.leftOut.forEach((x) => leftOut.add(x));
+    ways.push({ turned, isomers: got.isomers });
+  }
+  return { ways, leftOut: [...leftOut] };
 }
 
 /**
@@ -380,12 +467,17 @@ export function openDeciding(input: IdentityInput): OpenDeciding | null {
   const g = hydrogensFolded(input);
   const tied = tiedPlaces(g, openPlaces(g));
   if ("notCounted" in tied) return null;
+  // (places ./ringRoom ties, which the symmetry does not know of: found by writing them, where they are few)
+  if (tied.byRoom && 2 ** tied.open.length <= WRITTEN_MOST) return decidingOf(input);
   const places = placesOpen(g);
   const isOpen = ({ atoms, bond, ends }: Place) =>
     atoms ? atoms.some((at) => places.centre(at) === "open") : ends ? places.bond(ends[0], ends[1]) === "open" : bond != null && places.bond(g.bonds[bond].a, g.bonds[bond].b) === "open";
   const left = tied.open.filter((o) => isOpen(o.of));
   return { ...decidingAmong(left), ...(left.length && !places.complete ? { cut: true as const } : {}) };
 }
+
+/** The most ways `openDeciding` writes, of a structure whose places ./ringRoom ties. */
+const WRITTEN_MOST = 64;
 
 /** The most atoms, hydrogens not counted, of a structure told in less than a frame of the page (2 to 8 ms at a hundred, measured): `decidingWaited` waits for nothing there. */
 const AT_ONCE = 100;
