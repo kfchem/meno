@@ -619,6 +619,49 @@ describe("a structure that atoms come to, or go from", () => {
     expect(lines(parting).filter((l) => !one.layout.lines.some((m) => Math.hypot(l.x1 - m.x1, l.y1 - m.y1) + Math.hypot(l.x2 - m.x2, l.y2 - m.y2) < 0.1) && size(l) > 0.1)).toEqual([]);
   });
 
+  it("goes on where the ring goes too that an atom on its way out hung on: that one's bond closes into it, wherever it is meanwhile", () => {
+    const ring: A[] = [[1, 0, 0], [2, 1.5, 0], [3, 0, 1.5], [4, 1.5, 1.5]];
+    const four: B[] = [[1, 2], [1, 3], [3, 4], [4, 2]];
+    const full = laid([...ring, [5, -1.06, 2.56]], [...four, [3, 5]]);
+    const square = laid(ring, four);
+    const mid = midway(full, from(full, square), 0.4);
+    const way = from(mid, ETHANE);
+    expect(sorted(layoutOnWay(way, 0))).toEqual(sorted(mid.layout));
+    // (the ring flat on the bond it was on, half way there at a height of what is left; and the bond of the atom that went first ends at its corner)
+    const half = layoutOnWay(way, 0.5);
+    const top = lines(half).find((l) => [l.y1, l.y2].every((y) => Math.abs(y - 0.75) < 1e-6))!;
+    const [x0, x1] = [Math.min(top.x1, top.x2), Math.max(top.x1, top.x2)];
+    expect([x0, x1]).toEqual([expect.closeTo(0, 6), expect.closeTo(1.5, 6)]);
+    const last = lines(half).filter((l) => [l.y1, l.y2].some((y) => y > 0.76));
+    expect(last).toHaveLength(1);
+    expect(Math.min(Math.hypot(last[0].x1, last[0].y1 - 0.75), Math.hypot(last[0].x2, last[0].y2 - 0.75))).toBeLessThan(1e-6);
+    expect(layoutOnWay(way, 1)).toBe(ETHANE.layout);
+  });
+
+  it("has an atom put where another was grow out while that one goes back, though what is drawn is the same", () => {
+    const way = from(ETHANE, laid([[1, 0, 0], [3, 1.5, 0]], [[1, 3]]));
+    expect(level(layoutOnWay(way, 0.25), 0).sort((p, q) => p[1] - q[1])).toEqual([[0, expect.closeTo(0.375, 6)], [0, expect.closeTo(1.125, 6)]]);
+  });
+
+  it("knows each label by its atom, however many went before it: only those that are another are on their way", () => {
+    const [as, bs]: [A[], B[]] = [[], []];
+    for (let k = 0; k < 40; k++) {
+      as.push([k + 1, 1.3 * k, k % 2 ? 0.75 : 0, k % 2 ? "N" : "C"]);
+      if (k) bs.push([k, k + 1]);
+    }
+    const [was, end] = [laid(as, bs), laid(as.slice(24), bs.slice(24))];
+    const way = from(was, end);
+    expect(way.goes).toBe(true);
+    // (the N the chain is cut beside has one more H: all the others as the end has them, the same objects)
+    const drawn = layoutOnWay(way, 0.5).texts;
+    expect(end.layout.texts.filter((t) => !drawn.includes(t)).length).toBeLessThanOrEqual(1);
+    const coloured = laid(as.slice(24), bs.slice(24));
+    coloured.layout.texts.forEach((t) => (t.color = "#ff0000"));
+    const half = layoutOnWay(from(was, coloured), 0.5).texts.slice(1);
+    expect(half.length).toBeGreaterThan(5);
+    for (const t of half) expect(t.color).toBe("#8a0a0a");
+  });
+
   it("has a bond that ends where it was go with its atoms all the same, where the rest of its structure is turned about it", () => {
     const chain = (turn: number) => laid([[1, -1.5, 0], [2, 0, 0], ...[1, 2, 3, 4, 5].map((k): A => [k + 2, 1.5 * k * Math.cos(turn), 1.5 * k * Math.sin(turn)])], [1, 2, 3, 4, 5, 6].map((k): B => [k, k + 1]));
     const [a, b] = [chain(0.3), chain(1.7)];
