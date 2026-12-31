@@ -247,6 +247,16 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   a shape's line, fill and handles, a slide's outline, number and lines to
   the next. Another in the middle of it goes on from what is drawn; a press
   takes each where it lies. With a hand on it, it is as the hand has it.
+- **A picture, a PDF, a cycle and words in a box** go by the same rule. A
+  picture and a PDF put down or taken off come and go, all of one as strong
+  as the rest of it; a picture decoded while it comes comes over the grey it
+  began as. A picture given another size, place or turn by no hand, and a
+  cycle another size, go there over `move`, a picture with its frame, drawn
+  larger or smaller and never decoded again. Words given another width
+  by no hand, and by its undo, break into their new lines as words over an
+  arrow do: each word goes from where it was drawn to its place, its light
+  and shade with them (`TAU.quick`); with a hand on their edge they are
+  there at once.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
