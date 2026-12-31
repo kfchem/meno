@@ -37,7 +37,8 @@ import { NOT_HAD_COLOR, NOT_HAD_CROSS, pictureSays } from "./notHadCross";
 import { NoticeAt } from "./NotesMark3D";
 import { useNotHad } from "../../../../lib/doc/notHad";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { DURATION, TAU, easeOut, follow, frameStep } from "../../../theme/motion";
+import { DURATION, easeOut } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { NO_RAYCAST } from "./partFrames";
 import { setCursor } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
@@ -573,6 +574,7 @@ function LightRound({ p, on, out }: { p: PictureItem; on: boolean; out: () => vo
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => material.dispose(), [material]);
   const bars = useRef<(THREE.Mesh | null)[]>([]);
+  const lit = useRef(restingAt(0));
   usePartFrame((_px, dt) => {
     // (as wide on the page at every zoom)
     const pad = pageLength(LIT_PAD_PX);
@@ -586,13 +588,8 @@ function LightRound({ p, on, out }: { p: PictureItem; on: boolean; out: () => vo
       b?.position.set(at[k][0], at[k][1], 0);
       b?.scale.set(at[k][2], at[k][3], 1);
     });
-    const to = on ? LIT : 0;
-    if (Math.abs(material.opacity - to) < 1e-3) {
-      material.opacity = to;
-      if (!on) out();
-      return;
-    }
-    material.opacity = follow(material.opacity, to, frameStep(dt), TAU.quick);
+    if (!levelStep(lit.current, on ? LIT : 0, dt)) return on ? undefined : out();
+    material.opacity = lit.current.at;
     invalidate();
   });
   return (

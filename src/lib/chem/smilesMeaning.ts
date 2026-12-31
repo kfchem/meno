@@ -490,16 +490,21 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
   faults.push(...facesConflict(g, hydrogens));
   // A double bond's cis or trans (OpenSMILES, *Cis/Trans Configuration of Double Bonds*): a directional bond on each end; a neighbour
   // written before its end with "/" lies below it, one written after it above, "\" the other way; the two the same side, cis (F/C=C/F
-  // trans, F/C=C\F cis). Two at one end must put its two neighbours on opposite sides: C(/F)(/Cl)=C, F/C(\Cl)=C refused
+  // trans, F/C=C\F cis). Two at one end must put its two neighbours on opposite sides: C(/F)(/Cl)=C, F/C(\Cl)=C refused - but where the
+  // far end has none, so that they state nothing of this bond, and each states a double bond of its own neighbour's: the two of
+  // O=C(/C=C/C)/C=C/C are the C=C bonds' on either side, none the C=O's
   const conflicted = new Set<number>();
-  const side = (end: number, other: number) => {
+  const directedAt = (end: number, other: number) => g.directed.some((d) => (d.from === end && d.to !== other) || (d.to === end && d.from !== other));
+  const ends = [...bonds.filter((b) => b.order === 2).map((b) => [b.a1, b.a2, b.a2, b.a1]), ...(runs?.all ?? []).filter((r) => r.odd).map(({ atoms: run }) => [run[0], run[1], run[run.length - 1], run[run.length - 2]])];
+  const statesItsOwn = (n: number) => ends.some(([a, inA, z, inZ]) => (a === n && directedAt(z, inZ)) || (z === n && directedAt(a, inA)));
+  const side = (end: number, other: number, farMarked: boolean) => {
     const here = g.directed
       .filter((b) => (b.from === end && b.to !== other) || (b.to === end && b.from !== other))
       .map((d) => ({ n: d.from === end ? d.to : d.from, above: d.from === end ? d.up : !d.up, d }));
     if (!here.length) return null;
     if (here.length > 1 && !conflicted.has(end)) {
       const [p, q] = [...here].sort((x, y) => x.d.at - y.d.at);
-      if (p.above === q.above) {
+      if (p.above === q.above && (farMarked || !statesItsOwn(p.n) || !statesItsOwn(q.n))) {
         conflicted.add(end);
         const [s, t] = [p, q].map((x) => (x.d.up ? "/" : "\\"));
         faults.push(new SmilesError("directions-conflict", `${s === t ? `the two ${s}` : `the ${s} and ${t}`} at its ${ordinal(end + 1)} atom put two groups on the same side of the double bond`, { at: q.d.at, length: 1 }, end));
@@ -509,7 +514,7 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
   };
   for (const b of bonds) {
     if (b.order !== 2) continue;
-    const [p, q] = [side(b.a1, b.a2), side(b.a2, b.a1)];
+    const [p, q] = [side(b.a1, b.a2, directedAt(b.a2, b.a1)), side(b.a2, b.a1, directedAt(b.a1, b.a2))];
     if (p && q) b.cisTrans = { refs: [p.n, q.n], cis: p.above === q.above };
   }
   // and an odd cumulene's, likewise, at its two ends (F/C=C=C=C/F trans, F/C=C=C=C\F cis)
@@ -518,7 +523,7 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
     if (!odd) continue;
     const [t1, c1] = [run[0], run[1]];
     const [t2, c2] = [run[run.length - 1], run[run.length - 2]];
-    const [p, q] = [side(t1, c1), side(t2, c2)];
+    const [p, q] = [side(t1, c1, directedAt(t2, c2)), side(t2, c2, directedAt(t1, c1))];
     if (p && q) cumulated.push({ atoms: [t1, t2], refs: [p.n, q.n], cis: p.above === q.above });
   }
   return { axes, cumulated, arrangements, shaped, marks, notShown, faults };

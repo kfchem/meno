@@ -11,7 +11,7 @@ import { columnGap, tableLaid, type WordsGrid } from "../../../../lib/chem/table
 import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { COLORS } from "../../../theme/colors";
 import { holdCursor } from "../../../theme/cursors";
-import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { OVER_ALL } from "../pageGl/levels";
 import { useEditorStore } from "../store";
@@ -76,13 +76,13 @@ export function TableEdges2D({
   const live = active || on != null;
   const inks = useMemo(() => Array.from({ length: columns }, () => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, visible: false, depthTest: false, depthWrite: false, toneMapped: false })), [columns]);
   useEffect(() => () => inks.forEach((m) => m.dispose()), [inks]);
+  const levels = useMemo(() => inks.map(() => restingAt(0)), [inks]);
   useEffect(() => invalidate(), [lit, live, invalidate]);
   usePartFrame((_, dt) => {
     let moving = false;
     inks.forEach((m, k) => {
-      const to = k === lit ? EDGE_STRENGTH : 0;
-      if (m.opacity === to) return;
-      m.opacity = Math.abs(m.opacity - to) < 1e-2 ? to : follow(m.opacity, to, frameStep(dt), TAU.quick);
+      if (!levelStep(levels[k], k === lit ? EDGE_STRENGTH : 0, dt)) return;
+      m.opacity = levels[k].at;
       m.visible = m.opacity > 0;
       moving = true;
     });

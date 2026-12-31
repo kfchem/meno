@@ -234,6 +234,10 @@ describe("a name's letters within a longer label", () => {
     expect(labelUnits("NH2-Naph")).toEqual(["N", "H", "2-Naph"]);
     expect(labelRuns("NH2-Naph").some((r) => r.sub)).toBe(false);
     expect(drawn("NH2-Naph", true)).toEqual({ text: "2-NaphHN", atom: "N" });
+    // (nor where its letters without the figure hold the same atoms, an H being none of them: a chlorine and a trityl)
+    expect(labelUnits("NH2-ClTrt")).toEqual(["N", "H", "2-ClTrt"]);
+    expect(labelRuns("NH2-ClTrt").some((r) => r.sub)).toBe(false);
+    expect(drawn("NH2-ClTrt", true)).toEqual({ text: "2-ClTrtHN", atom: "N" });
     expect(labelUnits("NH2")).toEqual(["N", "H2"]);
   });
 

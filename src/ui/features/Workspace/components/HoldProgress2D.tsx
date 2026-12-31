@@ -3,7 +3,7 @@ import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { frameStep } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { holdProgress } from "./held";
@@ -53,28 +53,28 @@ export default function HoldProgress2D() {
   }, [hold?.atomId, model.bonds]);
   // what is shown, kept to fade once the hold is over
   // (and when the hold was over: let go early, what it showed stays as it was then, fading - a click shows nothing)
-  const shown = useRef<{ hold: NonNullable<typeof hold>; reach: typeof reach; fade: number; ended?: number } | null>(null);
+  const shown = useRef<{ hold: NonNullable<typeof hold>; reach: typeof reach; fade: Level; ended?: number } | null>(null);
   const atomMeshes = useRef(new Map<number, THREE.Mesh>());
   const bondMeshes = useRef(new Map<number, THREE.Mesh>());
   const ring = useRef<THREE.Mesh>(null!);
-  if (hold && shown.current?.hold !== hold) shown.current = { hold, reach, fade: 1 };
+  if (hold && shown.current?.hold !== hold) shown.current = { hold, reach, fade: restingAt(1) };
 
   useFrame((_, dt) => {
     const s = shown.current;
     if (!s) return;
     if (!hold || hold !== s.hold) {
       s.ended ??= performance.now();
-      s.fade = Math.max(0, s.fade - frameStep(dt) / FADE_S);
+      levelStep(s.fade, 0, dt, FADE_S);
     }
     const u = holdProgress(s.hold.start, performance.now(), s.ended);
     if (s.reach) {
       // (the farthest atoms reached just as the hold is done)
       const front = u * (s.reach.deepest + 1);
       const of = (id: number) => Math.min(1, Math.max(0, front - (s.reach!.level.get(id) ?? Infinity)));
-      for (const [id, m] of atomMeshes.current) (m.material as THREE.MeshBasicMaterial).opacity = of(id) * s.fade;
+      for (const [id, m] of atomMeshes.current) (m.material as THREE.MeshBasicMaterial).opacity = of(id) * s.fade.at;
       for (const [id, m] of bondMeshes.current) {
         const b = model.bonds.find((x) => x.id === id);
-        (m.material as THREE.MeshBasicMaterial).opacity = b ? Math.min(of(b.a), of(b.b)) * s.fade : 0;
+        (m.material as THREE.MeshBasicMaterial).opacity = b ? Math.min(of(b.a), of(b.b)) * s.fade.at : 0;
       }
     }
     if (ring.current) {
@@ -82,10 +82,10 @@ export default function HoldProgress2D() {
       if (s.hold.at) {
         ring.current.position.set(s.hold.at.x, s.hold.at.y, 0.5);
         ring.current.scale.setScalar(Math.max(1e-3, 0.4 * NOMINAL_BOND_LENGTH * (1 - Math.pow(1 - u, 3))));
-        (ring.current.material as THREE.MeshBasicMaterial).opacity = ALPHA.highlight * u * s.fade;
+        (ring.current.material as THREE.MeshBasicMaterial).opacity = ALPHA.highlight * u * s.fade.at;
       }
     }
-    if (s.fade <= 0) shown.current = null;
+    if (s.fade.at <= 0) shown.current = null;
     invalidate();
   });
 

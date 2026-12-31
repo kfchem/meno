@@ -3,13 +3,12 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { useEditor } from "../store";
 import { lightSpot, spotLit } from "./figureTie";
 
 /** How long the ring takes to come and go. */
-const TAU = 0.05;
 
 /**
  * The drawing's atom that the atom of a molecule in 3D under the pointer was
@@ -24,7 +23,7 @@ export default function LinkedHover2D() {
   const model = useEditor((s) => s.model);
   const invalidate = useThree((s) => s.invalidate);
   const mesh = useRef<THREE.Mesh>(null!);
-  const level = useRef(0);
+  const level = useRef(restingAt(0));
   const from3d = hovered ? molecules.find((m) => m.id === hovered.id)?.drawnFrom?.[hovered.atom] : undefined;
   const id = from3d ?? figureLit;
   const atom = id == null ? undefined : model.atoms.find((a) => a.id === id);
@@ -39,14 +38,12 @@ export default function LinkedHover2D() {
     invalidate();
   }, [model, hoveredAtom, figureLit, invalidate]);
   useFrame((_, dt) => {
-    const to = atom ? 1 : 0;
-    const v = to + (level.current - to) * Math.exp(-frameStep(dt) / TAU);
-    level.current = Math.abs(v - to) < 0.01 ? to : v;
+    const moving = levelStep(level.current, atom ? 1 : 0, dt);
     const p = last.current;
-    mesh.current.visible = level.current > 0 && !!p;
+    mesh.current.visible = level.current.at > 0 && !!p;
     if (p) mesh.current.position.set(p.x, p.y, 0);
-    (mesh.current.material as THREE.MeshBasicMaterial).opacity = ALPHA.highlight * level.current;
-    if (level.current !== to) invalidate();
+    (mesh.current.material as THREE.MeshBasicMaterial).opacity = ALPHA.highlight * level.current.at;
+    if (moving) invalidate();
   });
   const r = ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   return (

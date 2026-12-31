@@ -14,7 +14,7 @@
  * once that save is written, and a save that is not - it fails, or asks
  * something first - was not let go of with it.
  */
-import { allWritten, namesBeingWritten, watchUnwritten, watchWriting, type Ended, type SaveUnderWay, type Unwritten } from "./beingWritten";
+import { allWritten, namesBeingWritten, watchUnwritten, type Ended, type SaveUnderWay, type Unwritten } from "./beingWritten";
 import type { WindowClosing } from "../update";
 
 /** How long a file is waited for before that is shown, in ms, a default chosen here: most are written by then. */
@@ -51,6 +51,8 @@ export type ClosingWindow = {
   onlyStopped: (then: Goes, now: Goes) => boolean;
   /** The tabs with changes not saved, one whose save is under way among them: what giving that up lets go of. */
   unsaved: () => string[];
+  /** Tells, till stopped, whenever less may be left to lose: as a file begins or ends to be written, and as a tab's document changes - one of an Office document's sent there by itself. */
+  watch: (tell: () => void) => () => void;
   /** Asks about the changes no save has - `anew`, a question of its own, though one stood or was answered -; says that a file is waited for; or neither. */
   show: (what: "ask" | "wait" | null, anew: boolean) => void;
   /** Tab `id` saved, its tab brought forward; whether it was. */
@@ -105,12 +107,12 @@ export function closingOf(w: ClosingWindow): Closing {
   };
   // (while the question stands: a file it says is still being saved that then is not is a question of its own, which names it)
   let stands: ReturnType<typeof watchUnwritten> | undefined;
-  // (and one whose name was still asked for as it came up, saved since: with nothing left to ask about, Meno goes on to close, as asked)
+  // (and one whose name was still asked for as it came up, saved since, or given to its Office document since: with nothing left to ask about, Meno goes on to close, as asked)
   let savedSince: (() => void) | undefined;
   const show = (what: "ask" | "wait" | null, anew = false) => {
     if (what === "ask") {
       stands ??= watchUnwritten(() => show("ask", true));
-      savedSince ??= watchWriting(goOn);
+      savedSince ??= w.watch(goOn);
     } else {
       stands = void stands?.stop();
       savedSince = void savedSince?.();

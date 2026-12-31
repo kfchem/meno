@@ -67,9 +67,12 @@ describe("the shape round an atom that no type of the field describes", () => {
     ["phosphorus pentafluoride, a trigonal bipyramid", around("P", times("F", 5)), [90, 90, 90, 90, 90, 90, 120, 120, 120, 180]],
     ["phosphorus pentachloride, a trigonal bipyramid", around("P", times("Cl", 5)), [90, 90, 90, 90, 90, 90, 120, 120, 120, 180]],
     ["iodine heptafluoride, a pentagonal bipyramid", around("I", times("F", 7)), [...times("", 5).map(() => 72), ...times("", 10).map(() => 90), ...times("", 5).map(() => 144), 180]],
-    ["bromine pentafluoride, a square pyramid", around("Br", times("F", 5)), [...times("", 8).map(() => 90), 180, 180]],
-    ["pentafluoroantimonate(2-), a square pyramid", around("Sb", times("F", 5), -2), [...times("", 8).map(() => 90), 180, 180]],
-    ["chlorine trifluoride, a T", around("Cl", times("F", 3)), [90, 90, 180]],
+    ["pentafluoroxenate(IV), a flat pentagon, a pair of electrons over and under it", around("Xe", times("F", 5), -1), [...times("", 5).map(() => 72), ...times("", 5).map(() => 144)]],
+    ["hexachlorotellurate(IV), an octahedron, its pair without a place", around("Te", times("Cl", 6), -2), [...times("", 12).map(() => 90), 180, 180, 180]],
+    ["hexafluorobromate(V), the same", around("Br", times("F", 6), -1), [...times("", 12).map(() => 90), 180, 180, 180]],
+    ["xenon hexafluoride, an octahedron opened at one face (81 and 113 calculated)", around("Xe", times("F", 6)), [79, 79, 79, ...times("", 6).map(() => 81), 112, 112, 112, 154, 154, 154]],
+    ["xenon oxide tetrafluoride, its bonds not leaning from a pair across from a double bond (91 or 92 measured)", around("Xe", [["O", 2], "F", "F", "F", "F"]), [...times("", 8).map(() => 90), 180, 180]],
+    ["tetrachloronickelate, d8, a tetrahedron", around("Ni", times("Cl", 4), -2), times("", 6).map(() => 109)],
     ["triiodide, a line", around("I", times("I", 2), -1), [180]],
     ["tetrachloroiodate, a square", around("I", times("Cl", 4), -1), [90, 90, 90, 90, 180, 180]],
     ["perchlorate, a tetrahedron", around("Cl", [["O", 2], ["O", 2], ["O", 2], "O"]), times("", 6).map(() => 109)],
@@ -81,9 +84,82 @@ describe("the shape round an atom that no type of the field describes", () => {
     expect(seen.map((a, k) => Math.abs(a - angles[k]) <= 1)).toEqual(angles.map(() => true));
   });
 
+  it.each<[string, Making, number, number]>([
+    // (between a bond beside the pair and one across from it, or the waist's; between two across from each other; as measured, ./types `LEAN`)
+    ["chlorine trifluoride", around("Cl", times("F", 3)), 87.5, 175], ["bromine trifluoride", around("Br", times("F", 3)), 86.2, 172.4],
+    ["bromine pentafluoride", around("Br", times("F", 5)), 85.1, 170.2], ["iodine pentafluoride", around("I", times("F", 5)), 82.1, 164.2],
+    ["sulfur tetrafluoride", around("S", times("F", 4)), 87.8, 173.1], ["selenium tetrafluoride", around("Se", times("F", 4)), 86.5, 169.2],
+  ])("leans from a pair of electrons, more round a larger atom: %s", (_, m, beside, across) => {
+    const seen = anglesOf(shapeOf(m), m.atoms.length - 1);
+    expect(Math.abs(seen[0] - beside)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(seen[seen.length - 1] - across)).toBeLessThanOrEqual(3.5);
+  });
+
+  it.each<[string, Making]>([["pentafluoroxenate(IV)", around("Xe", times("F", 5), -1)], ["an iodine(V) tetrafluoride", around("I", ["C", "F", "F", "F", "F"])]])("has one low, whatever the places it starts from: %s", (_, m) => {
+    const field = made(uff(m));
+    const energies = Array.from({ length: 12 }, (_, k) => settled(field.energy, scattered(6, k + 1))).map((e) => ("refused" in e ? NaN : e.energy));
+    expect(Math.max(...energies) - Math.min(...energies)).toBeLessThan(0.01);
+  });
+
+  it("leans no bond from a pair to a ligand as large as the atom: a diorganyltellurium diiodide", () => {
+    const t = uffTypes(around("Te", ["C", "C", "I", "I"]));
+    expect("refused" in t ? null : t.besidePairs.get(0)?.lean).toBeLessThan(0.5);
+  });
+
+  it("a noble gas's double bonds to oxygen are as short as measured: 1.76 A in the trioxide", () => {
+    expect(Math.abs(between(shapeOf(around("Xe", [["O", 2], ["O", 2], ["O", 2]])), 0, 1) - 1.76)).toBeLessThan(0.02);
+  });
+
+  it("nickel(II) with four bonds: a tetrahedron with weak donors, a square with strong ones, and told", () => {
+    const [ph3, ar] = ["(c1ccccc1)(c1ccccc1)c1ccccc1", "c1ccccc1"];
+    // (each as measured; ./types `weakDonors` has the sources)
+    const known: [string, string][] = [
+      [`Cl[Ni-2](Cl)([P+]${ph3})[P+]${ph3}`, "tetrahedron"], [`Br[Ni-2](Br)(Br)[P+]${ph3}`, "tetrahedron"], ["Br[Ni-2](Br)([n+]1ccccc1)[n+]1ccccc1", "tetrahedron"], ["S=C=N[Ni-2](N=C=S)(N=C=S)N=C=S", "tetrahedron"],
+      [`${ar}S[Ni-2](S${ar})(S${ar})S${ar}`, "tetrahedron"], ["C1CS[Ni-2]2(S1)SCCS2", "square"], ["N#C[Ni-2](C#N)(C#N)C#N", "square"], ["Cl[Ni-2](Cl)([P+](C)(C)C)[P+](C)(C)C", "square"],
+      ["Cl[Ni-2]1(Cl)[P+](c2ccccc2)(c2ccccc2)CC[P+]1(c1ccccc1)c1ccccc1", "square"], ["Cl[Ni-2]1(Cl)[P+](c2ccccc2)(c2ccccc2)c2ccccc2[P+]1(c1ccccc1)c1ccccc1", "square"], [`Br[Ni-2](${ar})([P+]${ph3})[P+]${ph3}`, "square"], ["C1C[NH2][Ni+2]2([NH2]1)[NH2]CC[NH2]2", "square"],
+      // (palladium's four are a square whatever its donors)
+      [`Cl[Pd-2](Cl)([P+]${ph3})[P+]${ph3}`, "square"],
+    ];
+    const seen = known.map(([smiles]) => {
+      const m = moleculeOf(smiles);
+      const t = uffTypes(m);
+      return "refused" in t ? null : [t.round.get(m.atoms.findIndex((a) => a.el === "Ni" || a.el === "Pd")), t.told.some((w) => w.startsWith("Ni(II) with four bonds is a square or a tetrahedron"))];
+    });
+    expect(seen).toEqual(known.map(([smiles, way]) => [way, smiles.includes("Ni")]));
+  });
+
+  it("a square has no second, false shape: one pair of bonds in line, the other two closed to 105 degrees, is higher by far", () => {
+    const field = made(uff(around("Pt", times("Cl", 4), -2)));
+    const at = (angles: readonly (readonly [number, number])[]) => {
+      const x = new Float64Array(15);
+      angles.forEach(([down, round], k) => x.set([Math.sin(down) * Math.cos(round), Math.sin(down) * Math.sin(round), Math.cos(down)].map((v) => 2.22 * v), 3 * (k + 1)));
+      return field.energy(x, new Float64Array(15));
+    };
+    const degrees = (list: readonly (readonly [number, number])[]) => list.map(([p, q]) => [(p * Math.PI) / 180, (q * Math.PI) / 180] as const);
+    const square = at(degrees([[90, 0], [90, 90], [90, 180], [90, 270]]));
+    const bent = at(degrees([[75, 90], [75, 270], [127, 0], [127, 180]]));
+    const falseOne = at(degrees([[14, 0], [166, 0], [90, 130], [90, 235]]));
+    expect(bent).toBeGreaterThan(square + 20);
+    expect(falseOne).toBeGreaterThan(square + 80);
+  });
+
+  it("a cluster's bonds say the angles in it: nonacarbonyldiiron's two irons 2.52 A apart over its bridges, 78 degrees at each", () => {
+    const m: Making = { atoms: [{ el: "Fe" }, { el: "Fe" }], bonds: [{ a: 0, b: 1, order: 1 }] };
+    const carbonyl = (order: number, ...to: number[]) => {
+      const c = m.atoms.length;
+      m.atoms.push({ el: "C" }, { el: "O" });
+      m.bonds.push(...to.map((a) => ({ a, b: c, order: 1 })), { a: c, b: c + 1, order });
+    };
+    for (let k = 0; k < 3; k++) carbonyl(2, 0, 1);
+    for (let k = 0; k < 6; k++) carbonyl(3, k % 2);
+    const x = shapeOf(m);
+    expect(Math.abs(between(x, 0, 1) - 2.52)).toBeLessThan(0.05);
+    for (const c of [2, 4, 6]) expect(Math.abs(angleAt(x, 0, c, 1) - 78)).toBeLessThan(5);
+  });
+
   it("sulfur tetrafluoride: a seesaw, its waist between 90 and 120 degrees (102 measured), its ends across from each other (173)", () => {
     const seen = anglesOf(shapeOf(around("S", times("F", 4))), 4);
-    for (const a of seen.slice(0, 4)) expect(Math.abs(a - 90)).toBeLessThanOrEqual(2);
+    for (const a of seen.slice(0, 4)) expect(Math.abs(a - 88)).toBeLessThanOrEqual(2);
     expect(Math.abs(seen[4] - 102)).toBeLessThanOrEqual(3);
     expect(seen[5]).toBeGreaterThan(172);
   });
@@ -308,7 +384,7 @@ describe("lengths the paper has no numbers for", () => {
 });
 
 it("has the gradient of its energy where a ring, a square, five and nine bonds are, and pairs of electrons among the bonds", () => {
-  for (const m of [around("S", times("F", 4)), around("I", ["C", "F", "F", "F", "F"]), around("I", ["C", "Cl", "Cl"]), around("S", [["O", 2], "F", "F", "F", "F"]), withCarbonyls(withRing(around("Cr", []), 6), 3), withRing(withRing(around("Fe", [], 2), 5, false), 5), around("Pt", times("Cl", 4), -2), around("Ta", times("F", 5)), around("La", times("O", 9), 3)]) {
+  for (const m of [around("S", times("F", 4)), around("Xe", times("F", 5), -1), around("Xe", times("F", 6)), around("Ni", times("Cl", 4), -2), around("I", ["C", "F", "F", "F", "F"]), around("I", ["C", "Cl", "Cl"]), around("S", [["O", 2], "F", "F", "F", "F"]), withCarbonyls(withRing(around("Cr", []), 6), 3), withRing(withRing(around("Fe", [], 2), 5, false), 5), around("Pt", times("Cl", 4), -2), around("Ta", times("F", 5)), around("La", times("O", 9), 3)]) {
     const [field, x] = [made(uff(m)), scattered(m.atoms.length, 4)];
     const [g, unused] = [new Float64Array(x.length), new Float64Array(x.length)];
     field.energy(x, g);

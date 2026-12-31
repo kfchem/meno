@@ -281,7 +281,7 @@ export function createUiSlice(
         labelEdit: { active: false, atomId: null, value: "" },
         labelEnd: labelEdit.n != null ? { n: labelEdit.n, atomId: id, how: changed ? "kept" : "same" } : prev.labelEnd,
         // (written anew: drawn as written until the drawing's own label is)
-        labelLeft: changed && labelEdit.n != null ? { atomId: id, n: labelEdit.n, text: value } : prev.labelLeft,
+        labelLeft: changed && labelEdit.n != null ? { atomId: id, n: labelEdit.n, text: value, ...(ids.length > 1 ? { atoms: ids } : {}) } : prev.labelLeft,
         // (kept by Enter - changed or as it was: a label typed over one that already said it, as a structure read from a
         // figure has its groups - an Enter straight after draws it out, or its branch's label; the drawing and its selection as they are now, to tell nothing came between)
         labelKept: byEnter && atom && !unchanged ? { atomId: branch ?? id, model: prev.model, sel: prev.sel } : null,
@@ -418,6 +418,7 @@ export function createUiSlice(
 
     requestFit: (byHand = false) =>
       set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1, fitKept: prev.fitNonce + 1, ...(byHand ? { fitByHand: prev.fitNonce + 1 } : {}) })),
+    fitDropped: () => set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1 })),
     keepFit: () => set((prev: EditorState) => ({ ...prev, fitKept: prev.fitNonce })),
     viewWithStep: () => {
       const before = doc.peek("undo");

@@ -7,7 +7,7 @@ import { axesOf, type Asker } from "./configurations";
 import { stereoRead } from "./stereoOff";
 
 /** Which way of reading a key was made by: another, should the same molecule's key ever be written otherwise. */
-const READING = "1";
+const READING = "2";
 
 export function askerFor(): Asker {
   return { version: READING, read: (entries) => stereoRead(entries.map((e) => [e.atoms, e.bonds, e.xyz, axesOf(e)])) };

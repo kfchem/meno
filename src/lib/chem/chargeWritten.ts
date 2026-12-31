@@ -54,13 +54,45 @@ export function elementHasCharge(el: string, charge: number): boolean {
 /** The charge an atom of a nonmetal has as an ion in a salt: O 2-, N 3-, Cl -; null for a metal and for one that has none. */
 export const anionCharge = (el: string): number | null => (halogens.has(el) ? -1 : /^(?:O|S|Se|Te)$/.test(el) ? -2 : /^(?:N|P|As)$/.test(el) ? -3 : null);
 
+/** Where an ion ends and the next begins with no space between: behind a sign, before a capital, a bracket or a count. */
+const NEXT_ION = /(?<=[+\-\u2212])(?=(?:[2-9]|[1-9]\d)?[\p{Lu}[(])/u;
+
 /**
- * Ions written side by side, a space between them - Na+ Cl-, Ca2+ 2Cl-, NMe3+ Cl- -: each as it is written, with the figure before it that
- * says how many there are. Null where there is one alone, or anything there is no ion.
+ * The ions of a salt typed with nothing between them - CO2-Na+, NH3+Cl-, N2+BF4- -, each as it is written; or the text whole. Cations and
+ * anions both, and behind a hyphen a metal's ion or ammonium alone: any other hyphen is a bond's, CH2-NMe3+.
  */
-export function ionsBeside(text: string): { ion: string; before: string }[] | null {
-  const written = text.split(" ").reduce<string[]>((out, t) => (out.length && /^(?:[1-9]\d?)?[+\-\u2212]$/.test(t) ? [...out.slice(0, -1), `${out[out.length - 1]} ${t}`] : [...out, t]), []);
+function ionsTouching(text: string): string[] {
+  const ions = text.split(NEXT_ION);
+  const each = ions.map((t) => chargeWritten(t));
+  const salt = each.some((e) => e && e.charge > 0) && each.some((e) => e && e.charge < 0);
+  const bonded = ions.some((t, i) => i > 0 && ions[i - 1].endsWith("-") && !/^\d*NH4\+$/.test(t) && !metal.has(each[i]?.body.replace(/^\d+/, "") ?? ""));
+  return salt && !bonded ? ions : [text];
+}
+
+/** Each of a row of ions as it is written, with the figure before it that says how many there are; null where there is one alone, or anything there is no ion. */
+function eachIon(written: readonly string[]): { ion: string; before: string }[] | null {
   if (written.length < 2) return null;
   const ions = written.map((t) => /^((?:[2-9]|[1-9]\d)?)([\p{Lu}[(].*)$/u.exec(t));
   return ions.every((m) => m && chargeWritten(m[2])) ? ions.map((m) => ({ before: m![1], ion: m![2] })) : null;
+}
+
+/** Ions written side by side, a space between them - Na+ Cl-, Ca2+ 2Cl-, NMe3+ Cl- -: how a label of them is drawn, each with its charge raised. Null of any other text. */
+export function ionsSpaced(text: string): { ion: string; before: string }[] | null {
+  return eachIon(text.split(" ").reduce<string[]>((out, t) => (out.length && /^(?:[1-9]\d?)?[+\-\u2212]$/.test(t) ? [...out.slice(0, -1), `${out[out.length - 1]} ${t}`] : [...out, t]), []));
+}
+
+/** Ions side by side, a space between them (`ionsSpaced`) or none, where they are a salt's (`ionsTouching`): what a text is read as. Null of any other text. */
+export function ionsBeside(text: string): { ion: string; before: string }[] | null {
+  return ionsSpaced(text) ?? (/\s/.test(text) ? null : eachIon(ionsTouching(text)));
+}
+
+/**
+ * The charge the letters of a label Meno does not read say it has in all: the one written at its end - Nu-, M2+ - or those of ions side by
+ * side together. 0 where it says none, and null where another sign stands within it, or a hyphen that may be one (Cl-H3N+): what they come to is then not told.
+ */
+export function chargeInAll(text: string): number | null {
+  const beside = ionsBeside(text);
+  const ions = beside ? beside.map(({ ion, before }) => ({ said: chargeWritten(ion)!, times: Number(before || 1) })) : [{ said: chargeWritten(text), times: 1 }];
+  if (ions.some(({ said }) => said && /[+\u2212]|[\p{L}\d)\]]-(?![\p{Ll}])/u.test(said.body))) return null;
+  return ions.reduce((sum, { said, times }) => sum + times * (said?.charge ?? 0), 0);
 }
