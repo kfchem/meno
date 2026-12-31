@@ -259,6 +259,26 @@ describe("Minimise with restraints, done by Meno", () => {
     expect(m.made!.how).toEqual([{ label: "Force field", text: "UFF: MMFF94 has nothing for a ring or chain bound through all its atoms (Fe1)" }]);
   });
 
+  it("says why once where one step's results go into another", async () => {
+    const { st, step, given } = page([borate(60)]);
+    await st().runStep(step);
+    const next = st().addStep("minimise", "meno", 4000, 0);
+    st().connect({ set: st().sets.find((x) => x.made?.step === step && x.made.exit === "out")!.id }, next);
+    await st().runStep(next);
+    const [again] = setMolecules(st(), st().sets.find((x) => x.made?.step === next && x.made.exit === "out")!);
+    expect(given("out")[0].made!.how.filter((h) => h.label === "Force field")).toHaveLength(1);
+    expect(again.made!.how.filter((h) => h.label === "Force field").map((h) => h.text)).toEqual(["UFF: MMFF94 has no atom type for boron with a bond (B1)"]);
+  });
+
+  it("names the dummy atom alone of a metal complex that has one, not the middle of its ring", async () => {
+    const m = ferrocene();
+    m.atoms[6] = { ...m.atoms[6], el: "*" };
+    const { st, step, given, ran } = page([m]);
+    await st().runStep(step);
+    expect([given("out").length, given("failed").length]).toEqual([0, 1]);
+    expect(ran().said).toMatch(/\(\*7\)/);
+  });
+
   it("takes a ring once that its bonds hold by each atom and its drawing at its middle too", async () => {
     const m = ferrocene();
     m.bonds.push(...m.centres!.flatMap(({ atoms }) => atoms.map((i): [number, number, number] => [0, i, 1])));
