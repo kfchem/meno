@@ -38,6 +38,18 @@ export function glidden(was: Pose, to: Pose, dt: number): Pose | null {
   return there ? null : next;
 }
 
+/** An arrow's pose `k` of the way from `a` to `b`, 0 to 1 (utils/markPresence): the direction the shorter way round, or, with several heads or as many corners, point by point of its lines. */
+export function poseBetween(a: Pose, b: Pose, k: number): Pose {
+  const on = (p: number, q: number) => p + (q - p) * k;
+  const both = a.branches?.length || b.branches?.length || a.corners?.length ? matched(arrowLines(a), arrowLines(b)) : null;
+  if (both) {
+    const step = (points: readonly Pt[], ends: readonly Pt[]) => points.map((p, i) => ({ x: on(p.x, ends[i].x), y: on(p.y, ends[i].y) }));
+    return arrowOfLines({ line: step(both[0].line, both[1].line), branches: both[0].branches.map((l, i) => step(l, both[1].branches[i])) }, true);
+  }
+  const turn = Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle));
+  return { ...b, x: on(a.x, b.x), y: on(a.y, b.y), angle: a.angle + turn * k, length: on(a.length, b.length) };
+}
+
 /** `glidden`, for an arrow with several heads: none, too, where it has more of them, or fewer, than it is to have (components/Arrows2D has those come and go). */
 function gliddenLines(was: Pose, to: Pose, dt: number): Pose | null {
   const both = matched(arrowLines(was), arrowLines(to));

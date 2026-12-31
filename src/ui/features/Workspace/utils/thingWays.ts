@@ -104,7 +104,8 @@ export class ThingWays {
             if (was === t.of) continue;
             // (a hand on it: where it is put, at once)
             const by = atOnce ? null : was ? t.movedFrom(was) : k === "arrows" ? outOf(t.of as Arrow, last.page.arrows, page.arrows, moved) : null;
-            if (!by) this.going.delete(t.key);
+            // (changed otherwise with no hand on it: what is left of its way goes on, under what goes over by itself - utils/markPresence)
+            if (!by) { if (atOnce || !was) this.going.delete(t.key); }
             else if (Math.hypot(by.x, by.y) > SAME) {
               const w = this.going.get(t.key);
               const off = w ? this.offOf(w, now) : { x: 0, y: 0 };
