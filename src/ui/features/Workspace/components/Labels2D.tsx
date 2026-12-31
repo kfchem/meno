@@ -715,7 +715,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     invalidate();
   });
   // the labels gone, faded out - each to naught in DURATION.quick, then let go by what holds them; one back
-  // before then (a redo), or `arriving`, faded in again in as long: its members' opacity, by key
+  // before then (a redo), or `arriving`, comes in evenly over DURATION.base: its members' opacity, by key
   useFrame((_, dt) => {
     const b = batch;
     if (!b) return;
@@ -739,7 +739,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       // (its letters still being set: it comes from the frame they are there - counted from before, the fade was over by then, and it was
       // there at once. The batch asks for that frame)
       if (!b.due(k)) continue;
-      const level = Math.min(1, was + d / DURATION.quick);
+      const level = Math.min(1, was + d / DURATION.base);
       if (level >= 1) {
         out.current.delete(k);
         b.fadeKey(k, most);

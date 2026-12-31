@@ -34,6 +34,7 @@ import { useWayWith } from "./wayWith";
 import { useConversationLit } from "./conversationLit";
 import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow, frameStep } from "../../../theme/motion";
+import { gripStep, unlit, type Light } from "./ringTiming";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { drawnBack } from "../utils/arrowsClear";
@@ -66,6 +67,8 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
 /** How an arrow looks as it lies (utils/markPresence): not where, what it is not seen by, nor how long, which way and by what corners it goes, nor its one line longer than the other, which are gone over to by themselves. */
 const NOT_LOOK = ["id", "x", "y", "angle", "length", "corners", "level", "color", "atomMap", "nearly", "longer"];
 const lookOf = (a: Arrow) => ({ form: wordOf(a, NOT_LOOK), colour: a.color ?? "" });
+/** How one gone, or as it was before a change, lies: a hair under those there. A pixel of ink at one height is painted once (./drawnInk `inkOnce`), and what comes, faint yet, took the pixels of what it was: an arrow given dashes was a quarter as strong at once. */
+const WAS_Z = 0.019;
 /** How an arrow lies, going over to another length, direction or place no hand gives it, its corners with it (utils/markPresence). */
 const PLACE: MarkPlace<Arrow, Pose> = {
   of: poseOf,
@@ -139,7 +142,7 @@ export default function Arrows2D() {
   };
   // how far each arrow's handles are in view: they grow in as it is hovered
   // and shrink out as it is left, rather than appear and vanish
-  const handleLevel = useRef(new Map<number, number>());
+  const handleLevel = useRef(new Map<number, Light>());
   // how long each arrow is drawn, going over to how long it is to be - and
   // the arrow as it was made, when it was last drawn
   const shownLength = useRef(new Map<number, number>());
@@ -206,11 +209,10 @@ export default function Arrows2D() {
       // (none while a head comes or goes: they grow in once it is there)
       // (nor of one selected among others: a press on it is the selection's)
       const to = (reshaping === a.id || (hoveredArrow === a.id && !selectedAmong(store.getState(), "arrow", a.id))) && !goesTo.current.has(a.id) ? 1 : 0;
-      const was = handleLevel.current.get(a.id) ?? 0;
-      if (was === to) continue;
-      const n = follow(was, to, d, TAU.quick);
-      const next = Math.abs(n - to) < 0.01 ? to : n;
-      if (next === 0) handleLevel.current.delete(a.id);
+      const was = handleLevel.current.get(a.id);
+      if ((was?.u ?? 0) === to) continue;
+      const next = gripStep(was ?? unlit(), to === 1, d);
+      if (next.u === 0) handleLevel.current.delete(a.id);
       else handleLevel.current.set(a.id, next);
       moving = true;
     }
@@ -218,7 +220,7 @@ export default function Arrows2D() {
     for (const h of handles.current) {
       if (!h) continue;
       const level = (h.userData.level as number) ?? 1;
-      const grown = 0.6 + 0.4 * level;
+      const grown = 0.6 + 0.4 * ((h.userData.size as number) ?? 1);
       // (as large on the page at every zoom; a press taking it from as far on the screen at any zoom)
       const k = pageLength(HANDLE_PX) * grown;
       h.scale.setScalar(k);
@@ -614,7 +616,7 @@ export default function Arrows2D() {
       {marks.gone.map(({ key, item: a, strength }) => {
         const { from, to } = arrowEnds(a);
         return (
-          <group key={key} position={[0, 0, 0.02]} userData={atLevel(a.level)}>
+          <group key={key} position={[0, 0, WAS_Z]} userData={atLevel(a.level)}>
             <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} strength={strength} />
           </group>
         );
@@ -635,8 +637,8 @@ export default function Arrows2D() {
         const pressed = lies ? [lies.line, ...lies.branches] : lines;
         // (one put down with a structure, coming into view as that does)
         const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }) ?? marks.wayIn(a.id);
-        const level = handleLevel.current.get(a.id) ?? 0;
-        const shown = level > 0;
+        const { s: level, u: size } = handleLevel.current.get(a.id) ?? unlit();
+        const shown = size > 0;
         const places = handlePlaces(a, several);
         const handle = (key: string, drag: (first: PointerEvent) => void, share = 1, at = places.get(key)!) => (
           <group
@@ -644,7 +646,7 @@ export default function Arrows2D() {
             ref={(g) => {
               if (g) handles.current.push(g);
             }}
-            userData={{ level: level * share }}
+            userData={{ level: level * share, size: size * share }}
             // (over the stretches' wider hit areas: a drag of a handle is the handle's)
             position={[at.x, at.y, 0.03]}
             // (its drag alone is the handle's, all else of the press the arrow's: `startMove` - and a stretch's middle's only once it is
@@ -655,7 +657,7 @@ export default function Arrows2D() {
               const p = toWorld(clientX, clientY);
               const is = handlePlaces(made, several).get(key) ?? at;
               grip.current = { x: is.x - p.x, y: is.y - p.y };
-              if (!key.startsWith("mid-") || (handleLevel.current.get(a.id) ?? 0) >= SEEN) startMove(a.id, e, drag);
+              if (!key.startsWith("mid-") || (handleLevel.current.get(a.id)?.s ?? 0) >= SEEN) startMove(a.id, e, drag);
             }}
           >
             {/* (what a press takes, wider than what is seen: the hand's reach on the screen) */}

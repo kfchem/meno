@@ -74,6 +74,7 @@ import { wordOf, placeBetween, type MarkPlace } from "../utils/markPresence";
 import { useWayWith, wayOf, type Way } from "./wayWith";
 import { pairMiddles, ThinStrokes, ThinStrokesContext } from "./drawnInk";
 import { devicePx } from "../pageGl/units";
+import { gripSets, type GripSet } from "../utils/gripSets";
 import { roundHandleAt, roundInOf, roundsOf } from "./shapeRounds";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { pageLength, reachAt } from "../utils/pageScale";
@@ -106,8 +107,8 @@ const PAN_PX = 3;
 const HANDLE_HIT_DISC = new THREE.CircleGeometry(HANDLE_HIT, 20);
 const HANDLE_DISC = new THREE.CircleGeometry(1, 20);
 const HANDLE_RING = new THREE.RingGeometry(0.68, 1, 20);
-const HANDLE_FILL = new THREE.MeshBasicMaterial({ color: "#ffffff", depthTest: false, toneMapped: false });
-const HANDLE_LINE = new THREE.MeshBasicMaterial({ color: COLORS.highlight, depthTest: false, toneMapped: false });
+/** A handle's white, or its ring, for one set of them: as strong as the set is, on its way too drawn before the light over it, as it is at rest (blended by itself: what three takes as see-through is drawn after). */
+const handleInk = (color: string) => new THREE.MeshBasicMaterial({ color, opacity: 0, depthTest: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
 const WHITE = new THREE.Color("#ffffff");
 const ROUND = new THREE.Color(COLORS.highlight);
 
@@ -281,6 +282,22 @@ export default function Shapes2D() {
   // (the selected ones, their handles drawn all together, each shape's where that is drawn)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- boxOf: another in each frame, asked only while any is on its way
   const chosen = useMemo(() => shapes.flatMap((s, i) => (selShapes.has(s.id) ? [{ s: asDrawn(s), z: SHAPES_Z + i * SHAPES_STEP, on: boxOf(s) }] : [])), [shapes, selShapes, asDrawn, marks.on && marks]);
+  // (their handles, in sets that come and go as one, each as strong as its shape's light: utils/gripSets. One gone keeps them where it was drawn last)
+  const lastChosen = useRef(new Map<string, Chosen>()).current;
+  const gripLevels = useRef(new Map<number, number>()).current;
+  const gripKey = useRef(0);
+  for (const c of chosen) lastChosen.set(`${c.s.id}`, c);
+  const [gripsWere, setGrips] = useState<readonly GripSet[]>([]);
+  // (the one that rounds the corners of a rectangle selected alone, by its shape's name and a mark)
+  const grips = gripSets(gripsWere, [...chosen.map((c) => `${c.s.id}`), ...(chosen.length === 1 && chosen[0].s.kind === "rect" ? [`${chosen[0].s.id}${ROUNDS}`] : [])], () => ++gripKey.current);
+  if (grips !== gripsWere) setGrips(grips);
+  const gripsGone = useCallback(
+    (key: number) => {
+      gripLevels.delete(key);
+      setGrips((all) => all.filter((g) => g.key !== key));
+    },
+    [gripLevels],
+  );
   // (one gone is under what lay over it; how one was, under how it is)
   const underOf = (id: number) => {
     const at = shapes.findIndex((s) => s.id >= id);
@@ -308,7 +325,9 @@ export default function Shapes2D() {
             <PairComing pair={draft.pair} width={bondLinePt * pointPx} ink={ink} />
           </group>
         )}
-        {chosen.length > 0 && <Handles chosen={chosen} toWorld={toWorld} pointPx={pointPx} />}
+        {grips.map((set) => (
+          <Handles key={set.key} set={set} chosen={chosen} last={lastChosen} levels={gripLevels} gone={gripsGone} toWorld={toWorld} pointPx={pointPx} />
+        ))}
       </group>
       </ThinStrokesContext.Provider>
     </PartFramesProvider>
@@ -642,14 +661,20 @@ function cursorOf(h: ShapeHandle | "round"): CursorName {
 /** A handle of a selected shape, among all of theirs: the shape, how far over the others it is, which handle and where - the one that rounds a rectangle's corners standing where its curve begins, on the screen. */
 type HandleOf = { s: Shape; /** The box it is drawn in, on its way to its own. */ on?: Box; z: number; handle: ShapeHandle | "round"; at: Pt };
 
+/** A selected shape as its handles are laid by it. */
+type Chosen = { s: Shape; z: number; on?: Box };
+/** What the name of the handle that rounds a rectangle's corners ends with, after its shape's (utils/gripSets). */
+const ROUNDS = "r";
+
 /**
- * The selected shapes' handles, drawn all together, the same size on the
+ * A set of the selected shapes' handles, drawn all together, the same size on the
  * screen at any zoom: a box's at its corners and sides, a line's at its
  * ends, and - a rectangle selected alone - the one that rounds its corners,
  * in the highlight's colour. Dragged, each takes what it is at along, as
- * one step.
+ * one step. The set comes and goes as the light of its shapes does
+ * (`LightAlong`); going, it takes no press, and once gone says so (`gone`).
  */
-function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number; on?: Box }[]; toWorld: (cx: number, cy: number) => Pt; pointPx: number }) {
+function Handles({ set, chosen, last, levels, gone, toWorld, pointPx }: { set: GripSet; chosen: Chosen[]; last: ReadonlyMap<string, Chosen>; levels: Map<number, number>; gone: (key: number) => void; toWorld: (cx: number, cy: number) => Pt; pointPx: number }) {
   const host = useHost();
   const store = useEditorStore();
   // (this document's corners, as its canvas draws them: shapeRounds)
@@ -660,13 +685,30 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number; 
   // (the view's zoom as the drawing takes it up: laid again as it changes - drawnLayoutContext `useDrawnZoom`)
   const px = 1 / useDrawnZoom();
   const all = useMemo<HandleOf[]>(
-    () => [
-      ...chosen.flatMap(({ s, z, on }) => handlesOf(on ? { ...s, ...boxAlone(on) } : s).map(({ handle, at }) => ({ s, z, handle, at }))),
-      // (placed as the zoom is taken up: `lay`)
-      ...(chosen.length === 1 && chosen[0].s.kind === "rect" ? [{ ...chosen[0], handle: "round" as const, at: { x: 0, y: 0 } }] : []),
-    ],
-    [chosen],
+    () =>
+      set.names.flatMap((name): HandleOf[] => {
+        const c = last.get(name.replace(ROUNDS, ""));
+        if (!c) return [];
+        // (placed as the zoom is taken up: `lay`)
+        if (name.endsWith(ROUNDS)) return [{ ...c, handle: "round", at: { x: 0, y: 0 } }];
+        const { s, z, on } = c;
+        return handlesOf(on ? { ...s, ...boxAlone(on) } : s).map(({ handle, at }) => ({ s, z, handle, at }));
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chosen: what `last` was last told by
+    [set, chosen, last],
   );
+  const inks = useMemo(() => ({ fill: handleInk("#ffffff"), line: handleInk(COLORS.highlight) }), []);
+  useEffect(() => () => (inks.fill.dispose(), inks.line.dispose()), [inks]);
+  useEffect(() => invalidate(), [set, invalidate]);
+  usePartFrame((_, dt) => {
+    const to = set.on ? 1 : 0;
+    const was = levels.get(set.key) ?? (set.from != null ? (levels.get(set.from) ?? 1) : 0);
+    const level = Math.abs(was - to) < 1e-3 ? to : follow(was, to, frameStep(dt), TAU.quick);
+    levels.set(set.key, level);
+    inks.fill.opacity = inks.line.opacity = level;
+    if (level !== to) invalidate();
+    else if (!set.on) gone(set.key);
+  });
   // each handle an instance - what a press takes, never drawn; its white; its ring - room kept for more as more are selected
   const room = 2 ** Math.ceil(Math.log2(Math.max(8, all.length)));
   const hit = useRef<THREE.InstancedMesh>(null);
@@ -803,7 +845,7 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number; 
   const cursorAt = (i: number | undefined) => (i != null && all[i] ? cursorOf(all[i].handle) : null);
   return (
     <group>
-      <instancedMesh
+      {set.on && <instancedMesh
         key={room}
         ref={hit}
         args={[HANDLE_HIT_DISC, UNSEEN, room]}
@@ -816,9 +858,9 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number; 
           e.stopPropagation();
           start(all[e.instanceId], e.nativeEvent);
         }}
-      />
-      <instancedMesh key={`fill-${room}`} ref={fill} args={[HANDLE_DISC, HANDLE_FILL, room]} renderOrder={46} frustumCulled={false} raycast={NO_RAYCAST} />
-      <instancedMesh key={`ring-${room}`} ref={ring} args={[HANDLE_RING, HANDLE_LINE, room]} renderOrder={47} frustumCulled={false} raycast={NO_RAYCAST} />
+      />}
+      <instancedMesh key={`fill-${room}`} ref={fill} args={[HANDLE_DISC, inks.fill, room]} renderOrder={46} frustumCulled={false} raycast={NO_RAYCAST} />
+      <instancedMesh key={`ring-${room}`} ref={ring} args={[HANDLE_RING, inks.line, room]} renderOrder={47} frustumCulled={false} raycast={NO_RAYCAST} />
     </group>
   );
 }

@@ -103,6 +103,15 @@ export function eased(curve: readonly [number, number, number, number], u: numbe
   return at(y1, y2, (lo + hi) / 2);
 }
 
+/**
+ * How far something that comes into view by a fade of its own is at `u` of its time - an atom's number, R and S, E and Z, a word by a bond
+ * or a bracket: the same share in every frame (over `DURATION.base`), as the pointer's lights go out. It is seen in its first frame, and
+ * no half of it is there at once, as on `EASE`. What comes as a whole structure grows instead (`utils/appear`).
+ */
+export function evenly(u: number): number {
+  return Math.min(Math.max(u, 0), 1);
+}
+
 /** The easing curve: cubic, out. */
 export function easeOut(u: number): number {
   const t = Math.min(Math.max(u, 0), 1);
