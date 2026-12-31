@@ -47,6 +47,13 @@ vi.mock("./textBatch", async () => {
     keepOnly(keep: ReadonlySet<string>) {
       for (const k of [...batch.held.keys()]) if (!keep.has(k)) batch.held.delete(k);
     }
+    // (letters asked for are set by the next frame, as nearly always)
+    due(key: string) {
+      return this.holds(key);
+    }
+    unseen() {
+      return ![...batch.held.keys()].some((key) => this.shown(key));
+    }
     shown(key: string) {
       return batch.held.has(key) && batch.drawn.has(key);
     }
