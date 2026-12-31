@@ -560,7 +560,9 @@ function oneIon(label: string, element: boolean): GroupStructure | null {
     const group = abbreviationOf(text);
     return group && !group.kind && /^\*[OS]/.test(group.smiles) ? group : null;
   };
-  const g = byAtom(m[1]) ?? (sign === "-" && /[OS]$/.test(m[1]) ? byAtom(reversedLabel(m[1])) : null);
+  // (turned by its last letter alone, not as a label is turned, unit by unit: that asks for the names read here, and two that ask for each
+  //  other keep every table of them in a worker that reads no label)
+  const g = byAtom(m[1]) ?? (sign === "-" && /[OS]$/.test(m[1]) ? byAtom(m[1].slice(-1) + m[1].slice(0, -1)) : null);
   const first = g && /^\*([OS])/.exec(g.smiles);
   return first ? wholeOf(`[${first[1]}${sign}]${g.smiles.slice(2)}`) : null;
 }
