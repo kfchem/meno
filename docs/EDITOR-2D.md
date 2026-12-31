@@ -3843,7 +3843,15 @@ All hover-based, as above.
   hand put it, in a circle or plain. Beside the label it stands as near its
   atom, the way its bonds leave most room, as it is clear of the letters
   there and of the bonds (`outOfLetters`): over the N of NH3+, of NMe3+ and
-  of NMe3+ Cl- alike, whatever else the label says. Nor does it stand on
+  of NMe3+ Cl- alike, whatever else the label says. Where the H's stand
+  over the symbol - the NH2+ of a chain, of piperidinium with its N at the
+  top - their 2 is set low, where the charge after the symbol is written:
+  the charge then goes on along its line, at its own height, past the 2
+  (`pastItsLetters`), toward the upper right of its atom, as IUPAC's
+  recommendations of 2008 prefer (GR-5.1); to the symbol's left where a
+  bond or another label is on that side; and beside the label as above
+  where neither is clear. One H over its symbol, NH+ or OH+, leaves the
+  charge where it is written. Nor does it stand on
   another atom's charge or letters: two atoms near each other may each send
   theirs to one place - the two N+'s of Selectfluor, a cage drawn in space,
   one before the other - and one of the two then goes where it is clear

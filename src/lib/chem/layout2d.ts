@@ -3092,8 +3092,20 @@ function tailClashes(
   others: readonly OtherBond[],
   toward: readonly Vec2[] = [],
 ): boolean {
-  if (opts.units !== "world" || !ways.length) return false;
-  return signsIn(item, tail, opts).some(({ c, r }) => {
+  return opts.units === "world" && signsClash(signsIn(item, tail, opts), ways, a, opts, others, toward);
+}
+
+/** The same of a charge's `signs`, wherever they are set. */
+function signsClash(
+  signs: readonly Sign[],
+  ways: readonly { dir: Vec2; len: number; order: number }[],
+  a: Atom,
+  opts: LayoutOptions,
+  others: readonly OtherBond[],
+  toward: readonly Vec2[] = [],
+): boolean {
+  if (!ways.length) return false;
+  return signs.some(({ c, r }) => {
     if (toward.some((w) => w.x * (c.x - a.x) + w.y * (c.y - a.y) > 1e-6)) return true;
     return ways.some((w) => {
       const v = { x: c.x - a.x, y: c.y - a.y };
@@ -3135,6 +3147,22 @@ function outOfLetters(hulls: readonly (readonly Vec2[])[], dir: Vec2, room: numb
   let out = 0;
   for (const [from, to] of shut.sort((p, q) => p[0] - q[0])) if (from <= out + 1e-9) out = Math.max(out, to);
   return out;
+}
+
+/**
+ * Where a charge goes that a letter of its own label lies on - the 2 of an NH2+ with its H's over the N, set low, comes down on the sign
+ * after the N: from `at`, its place after the symbol, on along its line to the right until it is `room` clear of every letter (`hulls`);
+ * else as far to the symbol's left, clear of them there. Each only where it is `clear` of all else; none, where neither is. (Its atom at the
+ * origin, as `labelHulls` has it.)
+ */
+function pastItsLetters(at: Vec2, hulls: readonly (readonly Vec2[])[], room: number, clear: (c: Vec2) => boolean): Vec2 | null {
+  for (const side of [1, -1]) {
+    const from = side * at.x;
+    const on = outOfLetters(hulls.map((hull) => hull.map((p) => ({ x: p.x - from, y: p.y - at.y }))), { x: side, y: 0 }, room);
+    const c = { x: from + side * on, y: at.y };
+    if (clear(c)) return c;
+  }
+  return null;
 }
 
 /**
@@ -3505,12 +3533,16 @@ export function buildTextLabels(
       // (its two electrons of its own, a triplet's or a singlet's pair: their sides chosen first, so that a charge set beside keeps clear of them)
       const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => ownMath.atan2(w.dir.y, w.dir.x)));
       const item = two ? { ...given, twoElectrons: two } : given;
-      const clash = tail.length > 0 && (!!nudged || !!taken || tailClashes(item, tail, ways.get(i) ?? [], a, opts, others, toCharged.get(i)));
-      if (!clash) return [item];
+      if (!tail.length) return [item];
+      const set = labelSetOf(opts);
+      const onBond = !nudged && tailClashes(item, tail, ways.get(i) ?? [], a, opts, others, toCharged.get(i));
+      // (where its H's stand over the symbol, their count, set low, may lie where the charge is written)
+      const letters = !nudged && !onBond && item.stack === "above" && opts.units === "world" ? labelHulls(item, opts.fontPx, set, false) : [];
+      const onLetters = letters.length > 0 && signsIn(item, tail, opts).some(({ c, r }) => covering({ signs: [], letters }, { x: c.x - item.x, y: c.y - item.y }, r, opts.lineWidthPx) > 0);
+      if (!nudged && !taken && !onBond && !onLetters) return [item];
       const runs = (item.runs ?? []).filter((r) => !tail.includes(r));
       const bare = { ...item, runs, text: runs.map((r) => r.text).join("") };
       if (nudged) return [bare, { ...besideAt(a, nudged, [...tail], opts), markOf: i }];
-      const set = labelSetOf(opts);
       const size = opts.fontPx * set.subscriptSize;
       // (the marks are set centred where they go, side by side: a charge and
       // a radical's dot are wider than one mark, and the first of them came
@@ -3521,6 +3553,14 @@ export function buildTextLabels(
       // (the sides its two electrons of its own take, as bonds would: the charge kept off them)
       const unit = { up: { x: 0, y: 1 }, down: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } } as const;
       const hulls = labelHulls(bare, opts.fontPx, set, false);
+      if (onLetters) {
+        const { x, y } = markExtent(placeLabel(item, opts.fontPx, set).filter((_, k) => tail.includes((item.runs ?? [])[k])), set);
+        const near = pastItsLetters({ x: x - a.x, y: y - a.y }, hulls, size * (MARK_RADIUS + 0.2) + more, (c) => {
+          const sign = { c: { x: a.x + c.x, y: a.y + c.y }, r: size * MARK_RADIUS + more };
+          return !signsClash([sign], ways.get(i) ?? [], a, opts, others, toCharged.get(i)) && !(taken && covering(taken, sign.c, sign.r, chargeRoom(opts, { order: 1 })));
+        });
+        if (near) return [bare, { ...besideAt(a, { x: near.x / opts.fontPx, y: near.y / opts.fontPx }, [...tail], opts), markOf: i }];
+      }
       /** How far the letters reach along `dir`. */
       const lettersTo = (dir: Vec2) => hulls.reduce((far, hull) => hull.reduce((most, p) => Math.max(most, p.x * dir.x + p.y * dir.y), far), 0);
       // (its own bonds' lines, from where they leave the letters)
