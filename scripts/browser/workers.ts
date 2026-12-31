@@ -37,7 +37,9 @@ import { rewritten } from "../../src/ui/features/Workspace/conversation/rewriteD
 import { sharedAsked, sharedIn } from "../../src/ui/features/Workspace/utils/atomsShared";
 import { pictureResult } from "../../src/ui/features/Workspace/utils/figures";
 import page from "../../src/ui/features/Workspace/utils/fixtures/lens-scope-page.json";
-import { isosurface, type SentGrid } from "../../src/ui/features/Workspace/utils/isosurface";
+import type { MeshGrid } from "../../src/ui/features/Workspace/utils/isosurface";
+import { kept, Ways } from "../../src/ui/features/Workspace/utils/surfaceWay";
+import type { SurfaceQuestion } from "../../src/ui/features/Workspace/utils/surfaceWorker";
 import { occlusionOf } from "../../src/ui/features/Workspace/utils/occlusion3d";
 import { drawnFromSmiles } from "../../src/ui/features/Workspace/utils/smilesDrawn";
 import { figureRead } from "../../src/ui/features/Workspace/utils/structuresRead";
@@ -78,7 +80,7 @@ const PLAIN = { open: { drawn: { atoms: [], bonds: [] }, configured: { atoms: {}
 const sphere = () => {
   const values = new Float32Array(9 ** 3);
   for (let i = 0; i < values.length; i++) values[i] = Math.hypot(Math.floor(i / 81) - 4, (Math.floor(i / 9) % 9) - 4, (i % 9) - 4);
-  return { values, counts: [9, 9, 9], origin: [-4, -4, -4], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } as Parameters<typeof isosurface>[0];
+  return { values, counts: [9, 9, 9], origin: [-4, -4, -4], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } as MeshGrid;
 };
 
 /** The question of each, by its file's name before `Worker.ts`. */
@@ -194,7 +196,10 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
   },
   surface: () => {
     const { values, ...place } = sphere();
-    return { sent: [{ grid: 1, data: { ...place, text: floatsText(values as Float32Array) } satisfies SentGrid, iso: 2.5, signed: false }], answer: { ok: true, plus: isosurface(sphere(), 2.5, 1), minus: null } };
+    // (on its way from one value to another, as the page asks for each frame of it)
+    const at = (iso: number) => ({ grid: 1, iso, signed: false });
+    const { seen, sent, pair, look }: SurfaceQuestion = { seen: { was: at(2.5), is: at(3.5), e: 0.5 }, sent: [{ id: 1, data: { ...place, text: floatsText(values as Float32Array) } }], pair: { plus: [1, 0.5, 0], minus: [0, 0.5, 1] }, look: [0, 0, -1] };
+    return { sent: [{ seen, sent, pair, look }], answer: { ok: true, drawn: new Ways<number>(() => kept(sphere())).drawn(seen, pair, look) } };
   },
 };
 

@@ -56,101 +56,158 @@ function dual(axes: [Vec3, Vec3, Vec3]): [Vec3, Vec3, Vec3] {
   return [bc.map((v) => v / det) as Vec3, ca.map((v) => v / det) as Vec3, ab.map((v) => v / det) as Vec3];
 }
 
+/** Points as they are worked out, three numbers each and as many for its normal: kept from one surface to the next, and larger as one needs it. */
+let room = { positions: new Float32Array(3 * 4096), normals: new Float32Array(3 * 4096) };
+/** Room for `n` numbers more after `used`. */
+function grown(used: number, n: number): void {
+  if (used + n <= room.positions.length) return;
+  const larger = (a: Float32Array) => {
+    const out = new Float32Array(Math.max(2 * a.length, used + n));
+    out.set(a.subarray(0, used));
+    return out;
+  };
+  room = { positions: larger(room.positions), normals: larger(room.normals) };
+}
+/** How steeply the values fall where the surface passes, all its points' together, and how many those are. */
+let slopes = { sum: 0, points: 0 };
+/** A cell's crossed edges: where each is crossed, and its normal there. */
+const edgePoint = new Float64Array(12 * 3);
+const edgeNormal = new Float64Array(12 * 3);
+
+/** The surface where `sign` times the values come to `iso`, put into `room` after its first `used` numbers; how many are used then. */
+function march({ values, counts, origin, axes }: MeshGrid, iso: number, sign: 1 | -1, used: number): number {
+  const [nx, ny, nz] = counts;
+  const [da, db, dc] = dual(axes);
+  const [ax, ay, az] = axes;
+  const di = ny * nz;
+  let steep = 0;
+  let crossed = 0;
+  // the slope at a grid point along one index, by its two neighbours (one-sided at the edges): `p` where it is, `d` a step on
+  const along = (p: number, d: number, t: number, hi: number) => {
+    const up = t < hi ? 1 : 0;
+    const down = t > 0 ? 1 : 0;
+    return (sign * values[p + up * d] - sign * values[p - down * d]) / (up + down || 1);
+  };
+  for (let i = 0; i < nx - 1; i++) {
+    for (let j = 0; j < ny - 1; j++) {
+      // the four rows of points the cells lie between, as the tables number a cell's corners: 0, 1, 2 and 3, and a step along them 4 to 7
+      const r0 = (i * ny + j) * nz;
+      const r1 = r0 + di;
+      const r2 = r1 + nz;
+      const r3 = r0 + nz;
+      // (a corner inside - at or above the value - as the tables count it: below)
+      let near = (sign * values[r0] < iso ? 1 : 0) | (sign * values[r1] < iso ? 2 : 0) | (sign * values[r2] < iso ? 4 : 0) | (sign * values[r3] < iso ? 8 : 0);
+      for (let k = 0; k < nz - 1; k++) {
+        const far = (sign * values[r0 + k + 1] < iso ? 1 : 0) | (sign * values[r1 + k + 1] < iso ? 2 : 0) | (sign * values[r2 + k + 1] < iso ? 4 : 0) | (sign * values[r3 + k + 1] < iso ? 8 : 0);
+        const index = near | (far << 4);
+        near = far;
+        const edges = edgeTable[index];
+        if (!edges) continue;
+        for (let e = 0; e < 12; e++) {
+          if (!(edges & (1 << e))) continue;
+          const p0 = CORNER[EDGE[e][0]];
+          const p1 = CORNER[EDGE[e][1]];
+          const i0 = i + p0[0];
+          const j0 = j + p0[1];
+          const k0 = k + p0[2];
+          const i1 = i + p1[0];
+          const j1 = j + p1[1];
+          const k1 = k + p1[2];
+          const at0 = (i0 * ny + j0) * nz + k0;
+          const at1 = (i1 * ny + j1) * nz + k1;
+          const v0 = sign * values[at0];
+          const v1 = sign * values[at1];
+          const t = v1 === v0 ? 0.5 : (iso - v0) / (v1 - v0);
+          const fi = i0 + (p1[0] - p0[0]) * t;
+          const fj = j0 + (p1[1] - p0[1]) * t;
+          const fk = k0 + (p1[2] - p0[2]) * t;
+          for (let x = 0; x < 3; x++) edgePoint[3 * e + x] = origin[x] + fi * ax[x] + fj * ay[x] + fk * az[x];
+          const a0 = along(at0, di, i0, nx - 1);
+          const b0 = along(at0, nz, j0, ny - 1);
+          const c0 = along(at0, 1, k0, nz - 1);
+          const ga = a0 + (along(at1, di, i1, nx - 1) - a0) * t;
+          const gb = b0 + (along(at1, nz, j1, ny - 1) - b0) * t;
+          const gc = c0 + (along(at1, 1, k1, nz - 1) - c0) * t;
+          // (outwards: down the slope, away from where the values are higher)
+          const nxw = -(ga * da[0] + gb * db[0] + gc * dc[0]);
+          const nyw = -(ga * da[1] + gb * db[1] + gc * dc[1]);
+          const nzw = -(ga * da[2] + gb * db[2] + gc * dc[2]);
+          const len = Math.sqrt(nxw * nxw + nyw * nyw + nzw * nzw) || 1;
+          steep += len;
+          crossed++;
+          edgeNormal[3 * e] = nxw / len;
+          edgeNormal[3 * e + 1] = nyw / len;
+          edgeNormal[3 * e + 2] = nzw / len;
+        }
+        // (at most five triangles a cell)
+        grown(used, 45);
+        const { positions, normals } = room;
+        const row = index * 16;
+        for (let t = 0; triTable[row + t] !== -1; t++) {
+          const e = 3 * triTable[row + t];
+          for (let x = 0; x < 3; x++) {
+            positions[used] = edgePoint[e + x];
+            normals[used++] = edgeNormal[e + x];
+          }
+        }
+      }
+    }
+  }
+  slopes = { sum: slopes.sum + steep, points: slopes.points + crossed };
+  return used;
+}
+
 /**
  * The surface where `sign` × the grid's values come to `iso`: for a positive
  * `sign`, round where they are above it; for a negative one, round where
  * they are below its negative - an orbital's other phase.
  */
 export function isosurface(grid: MeshGrid, iso: number, sign: 1 | -1 = 1): Mesh {
-  const { values, counts, origin, axes } = grid;
-  const [nx, ny, nz] = counts;
-  const at = (i: number, j: number, k: number) => sign * values[(i * ny + j) * nz + k];
-  // the slope at a grid point, along each index (one-sided at the edges)
-  const slope = (i: number, j: number, k: number): Vec3 => {
-    const d = (lo: number, hi: number, f: (t: number) => number, t: number) =>
-      (f(Math.min(t + 1, hi)) - f(Math.max(t - 1, lo))) / (Math.min(t + 1, hi) - Math.max(t - 1, lo) || 1);
-    return [
-      d(0, nx - 1, (t) => at(t, j, k), i),
-      d(0, ny - 1, (t) => at(i, t, k), j),
-      d(0, nz - 1, (t) => at(i, j, t), k),
-    ];
-  };
-  const [da, db, dc] = dual(axes);
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const v = new Float64Array(8);
-  const edgePoint = new Float64Array(12 * 3);
-  const edgeNormal = new Float64Array(12 * 3);
-  for (let i = 0; i < nx - 1; i++) {
-    for (let j = 0; j < ny - 1; j++) {
-      for (let k = 0; k < nz - 1; k++) {
-        let index = 0;
-        for (let c = 0; c < 8; c++) {
-          v[c] = at(i + CORNER[c][0], j + CORNER[c][1], k + CORNER[c][2]);
-          // (a corner inside - at or above the value - as the tables count it: below)
-          if (v[c] < iso) index |= 1 << c;
-        }
-        const edges = edgeTable[index];
-        if (!edges) continue;
-        for (let e = 0; e < 12; e++) {
-          if (!(edges & (1 << e))) continue;
-          const [c0, c1] = EDGE[e];
-          const t = v[c1] === v[c0] ? 0.5 : (iso - v[c0]) / (v[c1] - v[c0]);
-          const p0 = CORNER[c0];
-          const p1 = CORNER[c1];
-          const fi = i + p0[0] + (p1[0] - p0[0]) * t;
-          const fj = j + p0[1] + (p1[1] - p0[1]) * t;
-          const fk = k + p0[2] + (p1[2] - p0[2]) * t;
-          for (let x = 0; x < 3; x++) edgePoint[3 * e + x] = origin[x] + fi * axes[0][x] + fj * axes[1][x] + fk * axes[2][x];
-          const g0 = slope(i + p0[0], j + p0[1], k + p0[2]);
-          const g1 = slope(i + p1[0], j + p1[1], k + p1[2]);
-          const g = [g0[0] + (g1[0] - g0[0]) * t, g0[1] + (g1[1] - g0[1]) * t, g0[2] + (g1[2] - g0[2]) * t];
-          // (outwards: down the slope, away from where the values are higher)
-          let nxw = -(g[0] * da[0] + g[1] * db[0] + g[2] * dc[0]);
-          let nyw = -(g[0] * da[1] + g[1] * db[1] + g[2] * dc[1]);
-          let nzw = -(g[0] * da[2] + g[1] * db[2] + g[2] * dc[2]);
-          const len = Math.hypot(nxw, nyw, nzw) || 1;
-          nxw /= len;
-          nyw /= len;
-          nzw /= len;
-          edgeNormal[3 * e] = nxw;
-          edgeNormal[3 * e + 1] = nyw;
-          edgeNormal[3 * e + 2] = nzw;
-        }
-        const row = index * 16;
-        for (let t = 0; triTable[row + t] !== -1; t++) {
-          const e = triTable[row + t];
-          positions.push(edgePoint[3 * e], edgePoint[3 * e + 1], edgePoint[3 * e + 2]);
-          normals.push(edgeNormal[3 * e], edgeNormal[3 * e + 1], edgeNormal[3 * e + 2]);
-        }
-      }
-    }
-  }
-  return { positions: Float32Array.from(positions), normals: Float32Array.from(normals) };
+  const n = march(grid, iso, sign, 0);
+  return { positions: room.positions.slice(0, n), normals: room.normals.slice(0, n) };
 }
 
-/** A grid's value at a point in space, by its eight nearest points (trilinear); none outside it. */
-export function sampleAt(grid: MeshGrid, x: number, y: number, z: number, inverse = dual(grid.axes)): number | null {
-  const { values, counts, origin } = grid;
+/** The surface at `iso`, and - `signed` - at its negative, one mesh, the first `split` of its points the positive's; and how steeply the values fall there, a unit of length, on the mean. */
+export function bothPhases(grid: MeshGrid, iso: number, signed: boolean): Mesh & { split: number; slope: number } {
+  slopes = { sum: 0, points: 0 };
+  const plus = march(grid, iso, 1, 0);
+  const n = signed ? march(grid, iso, -1, plus) : plus;
+  return { positions: room.positions.slice(0, n), normals: room.normals.slice(0, n), split: plus / 3, slope: slopes.sum / (slopes.points || 1) };
+}
+
+/** A grid's value at a point in space, by its eight nearest points (trilinear); NaN outside it. Made once for a grid, asked for each point. */
+export function sampler({ values, counts, origin, axes }: MeshGrid): (x: number, y: number, z: number) => number {
   const [nx, ny, nz] = counts;
-  const px = x - origin[0];
-  const py = y - origin[1];
-  const pz = z - origin[2];
-  // (how far along each axis, in its steps: the axes' reciprocal basis)
-  const u = px * inverse[0][0] + py * inverse[0][1] + pz * inverse[0][2];
-  const v = px * inverse[1][0] + py * inverse[1][1] + pz * inverse[1][2];
-  const w = px * inverse[2][0] + py * inverse[2][1] + pz * inverse[2][2];
-  if (!(u >= 0 && v >= 0 && w >= 0 && u <= nx - 1 && v <= ny - 1 && w <= nz - 1)) return null;
-  const i = Math.min(Math.floor(u), nx - 2);
-  const j = Math.min(Math.floor(v), ny - 2);
-  const k = Math.min(Math.floor(w), nz - 2);
-  const fu = u - i;
-  const fv = v - j;
-  const fw = w - k;
-  const at = (a: number, b: number, c: number) => values[((i + a) * ny + (j + b)) * nz + (k + c)];
-  const along = (b: number, c: number) => at(0, b, c) * (1 - fu) + at(1, b, c) * fu;
-  const across = (c: number) => along(0, c) * (1 - fv) + along(1, c) * fv;
-  return across(0) * (1 - fw) + across(1) * fw;
+  const [ox, oy, oz] = origin;
+  const [da, db, dc] = dual(axes);
+  const di = ny * nz;
+  return (x, y, z) => {
+    const px = x - ox;
+    const py = y - oy;
+    const pz = z - oz;
+    // (how far along each axis, in its steps: the axes' reciprocal basis)
+    const u = px * da[0] + py * da[1] + pz * da[2];
+    const v = px * db[0] + py * db[1] + pz * db[2];
+    const w = px * dc[0] + py * dc[1] + pz * dc[2];
+    if (!(u >= 0 && v >= 0 && w >= 0 && u <= nx - 1 && v <= ny - 1 && w <= nz - 1)) return NaN;
+    const i = Math.min(Math.floor(u), nx - 2);
+    const j = Math.min(Math.floor(v), ny - 2);
+    const k = Math.min(Math.floor(w), nz - 2);
+    const fu = u - i;
+    const fv = v - j;
+    const fw = w - k;
+    const p = (i * ny + j) * nz + k;
+    const q = p + di;
+    const near = (values[p] * (1 - fu) + values[q] * fu) * (1 - fv) + (values[p + nz] * (1 - fu) + values[q + nz] * fu) * fv;
+    const far = (values[p + 1] * (1 - fu) + values[q + 1] * fu) * (1 - fv) + (values[p + nz + 1] * (1 - fu) + values[q + nz + 1] * fu) * fv;
+    return near * (1 - fw) + far * fw;
+  };
+}
+
+/** The same for one point; none outside the grid. */
+export function sampleAt(grid: MeshGrid, x: number, y: number, z: number): number | null {
+  const v = sampler(grid)(x, y, z);
+  return Number.isNaN(v) ? null : v;
 }
 
 /**
@@ -177,15 +234,24 @@ export function scaleColour(value: number | null, from: number, to: number): [nu
 }
 
 /** Each of a mesh's points coloured by a grid's value there, on the scale from `from` to `to`: three numbers a point, linear, as a mesh is drawn. */
-export function coloursOf(mesh: Mesh, by: MeshGrid, from: number, to: number): Float32Array {
-  const inverse = dual(by.axes);
-  const out = new Float32Array(mesh.positions.length);
-  const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  for (let p = 0; p < mesh.positions.length; p += 3) {
-    const [r, g, b] = scaleColour(sampleAt(by, mesh.positions[p], mesh.positions[p + 1], mesh.positions[p + 2], inverse), from, to);
-    out[p] = linear(r);
-    out[p + 1] = linear(g);
-    out[p + 2] = linear(b);
+export function coloursOf({ positions }: Pick<Mesh, "positions">, by: MeshGrid, from: number, to: number): Float32Array {
+  const at = sampler(by);
+  const out = new Float32Array(positions.length);
+  // (the scale's ends, met often, as they are)
+  const linear = (c: number) => (c === 0 || c === 1 ? c : c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const none = scaleColour(null, from, to).map(linear);
+  const last = SCALE_STOPS.length - 1;
+  for (let p = 0; p < positions.length; p += 3) {
+    const value = at(positions[p], positions[p + 1], positions[p + 2]);
+    if (!Number.isFinite(value)) {
+      for (let x = 0; x < 3; x++) out[p + x] = none[x];
+      continue;
+    }
+    const s = Math.min(1, Math.max(0, (value - from) / (to - from))) * last;
+    const a = Math.min(Math.floor(s), last - 1);
+    const c0 = SCALE_STOPS[a];
+    const c1 = SCALE_STOPS[a + 1];
+    for (let x = 0; x < 3; x++) out[p + x] = linear(c0[x] + (c1[x] - c0[x]) * (s - a));
   }
   return out;
 }

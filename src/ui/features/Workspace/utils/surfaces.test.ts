@@ -36,7 +36,7 @@ it("hands over the text and reads nothing on the page; the worker's surface is a
     }
     terminate() {}
   });
-  const { surfaceNow, surfaceOf } = await import("./surfaces");
+  const { placedGrid, surfaceNow, surfaceOf, surfaceSeen } = await import("./surfaces");
   const orbital = grid((x, y, z) => x * Math.exp(-(x * x + y * y + z * z) / 4), true);
   const density = grid((x, y, z) => Math.exp(-(x * x + y * y + z * z) / 4));
   const about: Vec3 = [0.1, 0.2, 0.3];
@@ -44,11 +44,22 @@ it("hands over the text and reads nothing on the page; the worker's surface is a
   const colour = { grid: orbital, from: -1, to: 1 };
   const coloured = await surfaceOf(density, about, 0.4, colour);
   await surfaceOf(density, about, 0.5, colour);
-  expect(read.by).toEqual(["worker", "worker", "worker"]);
-  expect((sent[0].data as { text: string }).text).toBe(orbital.values);
-  expect(sent[2].data).toBeUndefined();
+  expect(read.by).toEqual(["worker", "worker"]);
+  expect((sent[0].sent as { data: { text: string } }[])[0].data.text).toBe(orbital.values);
+  expect(sent[2].sent).toBeUndefined();
   expect(lobes.plus.positions.length).toBeGreaterThan(0);
   expect(lobes).toMatchObject(surfaceNow(orbital, about, 0.3));
   expect(coloured.plus.colours!.length).toBe(coloured.plus.positions.length);
   expect(coloured).toMatchObject(surfaceNow(density, about, 0.4, colour));
+  // on its way from one to the other: the grids the worker has, by their ids; sent again where it has let them go
+  const seen = { was: { grid: placedGrid(orbital, about), iso: 0.3, signed: true }, is: { grid: placedGrid(density, about), iso: 0.4, signed: false }, e: 0.5 };
+  const pair = { plus: [1, 0, 0] as Vec3, minus: [0, 0, 1] as Vec3 };
+  const between = (await surfaceSeen(seen, pair, [0, 0, -1]))!;
+  expect(sent[3].sent).toBeUndefined();
+  expect(between.index.length).toBeGreaterThan(0);
+  expect(Array.from(between.colours.slice(0, 3))).toEqual([1, 0, 0]);
+  for (let k = 0; k < 5; k++) await surfaceOf(grid((x) => x - k), about, 0.4);
+  const asked = sent.length;
+  expect(await surfaceSeen(seen, pair, [0, 0, -1])).toEqual(between);
+  expect(sent.slice(asked).map((q) => (q.sent as unknown[] | undefined)?.length ?? 0)).toEqual([0, 2]);
 });
