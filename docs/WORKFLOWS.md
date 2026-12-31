@@ -498,7 +498,7 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Generate | sparkles | nothing: no input, nothing wired in - or, where its plugin makes from seeds (CReM's), *Seeds*: structures drawn | **structures drawn**, each the SMILES the model gave, read as one pasted is - its stereo as written, what it leaves open counted on its record (`stereo_open`), never chosen - with the model's own values on its record, named (REINVENT 4's `nll` and `smiles_state`), and what made them (PLUGINS.md, *Generate*). How many and with what seed its options say. Nothing is made 3D here, nothing enumerated, nothing refused: the general steps after it do that. It is ready as it is put down, run on its options alone, and changed when they change; made from seeds, it waits for them, and each made one keeps its seed's values as the seed's (`made_from.<name>`). Its line counts what the model gave, what was made, what leaves stereo open, and what could not be read |
 | Conformers | a stack of layers | *Structures*: structures drawn, or molecules in 3D; *Restraints*, where wanted: restraints tables, held on molecules in 3D where its plugin says its search holds them (*Restraints wired in*) | **a conformer set**: each compound's conformers, every one the program gives - no energy window, as a structure made 3D on the canvas has (WORKSPACE.md, *Conformers kept*); only an *Energy window* step sets any aside. Where the program's search takes a number of tries, how many is Meno's, among the step's options: as many as each molecule needs, or a number (*Conformers sought*: PLUGINS.md, *How many conformers are tried is Meno's to say*) - as many as it needs asked in rounds, where the search takes draws, until a round brings no new conformer within the step's window, which has no default (PLUGINS.md, *As many as the molecule needs, in rounds*), each structure drawn's; molecules in 3D, run as jobs, each asked once, said; which of those made are kept is Meno's too (PLUGINS.md, *Which of what was made are kept is Meno's*) |
 | Optimise | a ball at the bottom of an energy well, an arrow down into it (drawn) | *Molecules*: molecules in 3D; *Restraints*, where wanted: restraints tables | each optimised, its path as frames, holding the restraints wired in for it as its plugin holds them (*Restraints wired in*) - the same kind of set |
-| Minimise with restraints | Optimise's well, its floor hatched as Restraints' wall (drawn) | *Molecules*: molecules in 3D, or conformer sets; *Restraints*: restraints tables | each minimised in a force field with the restraints wired in for it held (*Restraints wired in*) from where it is, or from where its restraints were first held; one that does not converge out of *Failed* (PLUGINS.md, RDKit) |
+| Minimise with restraints | Optimise's well, its floor hatched as Restraints' wall (drawn) | *Molecules*: molecules in 3D, or conformer sets; *Restraints*: restraints tables | each minimised in a force field with the restraints wired in for it held (*Restraints wired in*) from where it is, or from where its restraints were first held; one that does not converge out of *Failed* (*Minimise with restraints, by Meno*, below; PLUGINS.md, RDKit) |
 | Energy | a level against an energy axis, measured up to (drawn) | molecules in 3D | each with its energy at its own geometry, kept as it came (its key with it, though the program turned it), and what it carried of the calculation it came from - a Frequencies step's correction to G, its vibrations - each with its own level; one whose atoms moved fails - the same kind of set |
 | Frequencies | two atoms on a spring (drawn) | molecules in 3D | each with its vibrations and thermal corrections - the same kind of set |
 | NCI | a cloud | molecules in 3D | each with its non-covalent interactions as a surface coloured by their strength (NCI.md) - the same kind of set |
@@ -2446,12 +2446,31 @@ Meno minimises by itself, with nothing added, in the app and on a page in a
 browser alike (`minimised.ts`; the field and the way down, ARCHITECTURE.md,
 `chem/forcefield`):
 
-- **The force field** is MMFF94 or MMFF94s, as the step says. An entry it
-  has no numbers for goes out of *Failed* as it came, saying what is missing
-  and at which atoms - and, where a plugin that does the step is added, that
-  *Failed* can be wired into a step of that plugin's. A step is one doer's:
-  Meno's hands no entry over by itself. Another force field is a plugin's
-  step.
+- **The force field** is MMFF94, MMFF94s or UFF, as the step says; MMFF94
+  unless another is chosen. A molecule MMFF94 or MMFF94s has nothing for - a
+  metal's bond, boron, an unpaired electron - goes by UFF, the whole of it:
+  never two fields in one molecule, and one for all its conformers, as the
+  field depends on the atoms and bonds alone (ARCHITECTURE.md, `fieldFor`).
+  Only what is no structure, an R group or a dummy atom, goes out of *Failed*
+  for its atoms, saying so - and a molecule whose bond orders nobody knows
+  (*Bond orders unknown*: a metal complex out of an XYZ file), as each would
+  stand for a single bond, a shape it does not have. *Bond orders from
+  SMILES* or *Estimate bond orders from distances* gives them.
+- **Which one did it is said**: on the step's line, how many went by UFF
+  though another was chosen ("2 of 2 · 1 by UFF"); in what the molecule says
+  of how it was made, why and at which atoms ("UFF: MMFF94 has no atom type
+  for boron with a bond (B1)"); and with its energy, as every calculation's
+  method is, so that a set's table names it in *From*, and a table made of
+  the set has a column of energies for each. Energies of two fields are two
+  methods': *Rank*, *Relative*, *Populations* and *Remove duplicates* never
+  put them in one order (lib/nodes `workedOutAs`).
+- **What UFF is good for** is shapes, not energies: its numbers are made by
+  rule from a few of each element's own, for structures. A metal's bond is
+  about as long as the two atoms' radii make it, shorter by its order as
+  drawn: a metal's to a carbonyl comes out up to 0.1 Å too long where the
+  carbonyl is drawn C≡O, and up to 0.2 Å too short where it is drawn M=C=O.
+- **A ring, a chain or a double bond a metal holds at its middle** (`centres`)
+  is given to the field so: each of its atoms at one distance from the metal.
 - **What is held** is what the *Restraints* wired in say: distances and
   torsions by their strengths, atoms fixed, which do not move by a digit. A
   row to be held exactly is refused.
@@ -2461,10 +2480,11 @@ browser alike (`minimised.ts`; the field and the way down, ARCHITECTURE.md,
   and no saddle is not checked.
 - **Its energy** is the field's own at the places reached, the restraints'
   not in it; the largest distance and torsion missed stand with the
-  molecule, and how many of the field's numbers its own rules made.
+  molecule, and how many of MMFF94's numbers its own rules made.
 - **An entry whose stereochemistry changed** - a centre turned inside out, a
   double bond turned over, an allene's ends drawn into one plane, which no
-  force field hinders - goes out of *Failed*, saying which atoms.
+  force field hinders - goes out of *Failed*, saying which atoms. How the
+  bonds of a metal lie round it is not looked at.
 - **Off the page's thread** (`lib/calc/minimisers`): one entry to a worker,
   as many workers as the cores Settings, *Calculations*, gives a job where it
   gives a number; where it gives none, one less than all jobs may use - than

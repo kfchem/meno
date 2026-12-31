@@ -127,9 +127,6 @@ const SPECIES: readonly Species[] = [
   { name: "aminium", charge: 1, multiplicity: 2, atoms: [{ el: "N", x: 0, y: 0, z: 0, charge: 1, radical: "doublet" }, H(1.02, 0, 0), H(-0.51, 0.883, 0), H(-0.51, -0.883, 0)], bonds: fromFirst(4) },
 ];
 const species = (name: string) => SPECIES.find((s) => s.name === name)!;
-/** Those MMFF94 has no numbers for - an unpaired electron, an open shell -, which Meno's own Minimise with restraints refuses: each goes out of its *Failed*. */
-const NOT_IN_MMFF94: ReadonlySet<string> = new Set(["methyl", "methyl cation", "methyl anion", "dioxygen", "superoxide", "singlet methylene", "triplet methylene", "aminium"]);
-const minimisedHere = ([kind, by]: readonly [StepKind, string]) => kind === "minimise" && by === "meno";
 
 /** A seeded pseudo-random generator (mulberry32): numbers in [0, 1), the same for the same seed. */
 function random(seed: number): () => number {
@@ -456,12 +453,11 @@ const givesFor = (kind: StepKind, holds: SetKind): SetKind => {
  * not that of the entry it came from; a job read back with another's
  * entries; or the step's failing.
  */
-function wrongs(st: () => EditorState, chain: readonly [StepKind, string][], steps: readonly number[], sources: readonly Source[], was: { prepared: number; ran: number }, input: Input): string[] {
+function wrongs(st: () => EditorState, steps: readonly number[], sources: readonly Source[], was: { prepared: number; ran: number }): string[] {
   const out: string[] = [];
   for (const id of steps) {
     const ran = st().steps.find((s) => s.id === id)!.ran;
-    // (Meno's own minimisation, given only what it refuses: all of it in Failed, looked at below)
-    if (!ran?.ok && !(id === steps[steps.length - 1] && minimisedHere(chain[chain.length - 1]) && sources.every((s) => NOT_IN_MMFF94.has(s.species.name)))) out.push(`step ${id} did not run: ${ran?.said}`);
+    if (!ran?.ok) out.push(`step ${id} did not run: ${ran?.said}`);
   }
   const given = [...asked.prepared.slice(was.prepared).flatMap((p) => p.entries.map((e) => ({ e, by: `${p.plugin} ${p.step}` }))), ...asked.ran.slice(was.ran).flatMap((r) => r.map((e) => ({ e, by: "run at once" })))];
   for (const { e, by } of given) {
@@ -474,21 +470,6 @@ function wrongs(st: () => EditorState, chain: readonly [StepKind, string][], ste
   out.push(...asked.crossed);
   const last = steps[steps.length - 1];
   const set = resultOf(st(), last);
-  if (minimisedHere(chain[chain.length - 1])) {
-    const from = (exit: string) => {
-      const made = st().sets.find((x) => x.made?.step === last && x.made.exit === exit);
-      return made ? setEntries(setMembers(st(), made).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!), input.holds) : [];
-    };
-    const [did, refused] = [from("out"), from("failed")];
-    if (steps.length === 1 && did.length + refused.length !== sources.length) out.push(`${did.length} minimised and ${refused.length} refused, of ${sources.length}`);
-    for (const [entries, isRefused] of [[did, false], [refused, true]] as const)
-      for (const e of entries) {
-        const source = sourceOf(sources, e.atoms.map((a) => a.el).join(" "), e.xyz);
-        if (!source || NOT_IN_MMFF94.has(source.species.name) !== isRefused) out.push(`${source?.species.name ?? e.name} ${isRefused ? "refused" : "minimised"}`);
-        else if (isRefused && (stateOf(e).charge !== source.species.charge || stateOf(e).multiplicity !== source.species.multiplicity)) out.push(`${source.species.name} refused as ${said(stateOf(e))}, not ${said(source.species)}`);
-      }
-    if (!did.length) return out;
-  }
   const holds = set?.made?.holds;
   if (!set || (holds !== "molecules" && holds !== "conformers")) return [...out, "no result set of molecules in 3D"];
   const byId = new Map(st().molecules3d.map((m) => [m.id, m]));
@@ -535,7 +516,7 @@ async function trip(input: Input, chain: readonly [StepKind, string][], seed: nu
     steps.push(id);
   });
   await st().runStep(steps[steps.length - 1]);
-  return wrongs(st, chain, steps, sources, was, input).map((w) => `${w} [seed ${seed}; ${chain.map((c) => c.join(" by ")).join(", then ")}; ${input.holds}: ${input.groups.map((g) => g.species.name).join(", ")}; ${saying ? "said" : "unsaid"} back]`);
+  return wrongs(st, steps, sources, was).map((w) => `${w} [seed ${seed}; ${chain.map((c) => c.join(" by ")).join(", then ")}; ${input.holds}: ${input.groups.map((g) => g.species.name).join(", ")}; ${saying ? "said" : "unsaid"} back]`);
 }
 
 /** How many random sets each step is run on. */
@@ -581,8 +562,7 @@ describe("a step keeps each entry's charge and multiplicity", () => {
       // (a search's conformers are not weighed until Remove duplicates has been over them: workflow/copies)
       let copies = false;
       for (let n = between(rng, 2, 4); chain.length < n; ) {
-        // (Meno's own minimisation only where there is one it takes: the next step is given that)
-        const can = DOERS.filter(([k, by]) => takesBy(k, by, holds) && !(minimisedHere([k, by]) && input.groups.every((g) => NOT_IN_MMFF94.has(g.species.name))) && !(copies && (k === "populations" || k === "ensemble")));
+        const can = DOERS.filter(([k, by]) => takesBy(k, by, holds) && !(copies && (k === "populations" || k === "ensemble")));
         if (!can.length) break;
         const next = pick(rng, can);
         chain.push(next);

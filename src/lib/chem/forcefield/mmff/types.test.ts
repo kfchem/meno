@@ -277,6 +277,18 @@ describe("what has no type", () => {
     expect(refused({ atoms: [{ el: "H" }, { el: "H" }], bonds: [{ a: 0, b: 1, order: 1 }] })?.refused).toEqual(["MMFF94 as published does not say which type the atoms of molecular hydrogen have."]);
   });
 
+  it("says which atoms each reason is for", () => {
+    const said = (m: FieldMolecule) => {
+      const t = mmffTypes(m);
+      return "refused" in t ? t.refused.map((why, k) => [why, t.each![k]]) : null;
+    };
+    expect(said(moleculeOf("CB(C)CC[Sn](C)(C)CB(C)C"))).toEqual([["MMFF94 has no atom type for boron with a bond.", [1, 9]], ["MMFF94 has no atom type for tin with a bond.", [5]]]);
+    expect(said({ atoms: ["N", "Pt", "N", "*"].map((el) => ({ el })), bonds: [{ a: 2, b: 1, order: 1, dative: true }, { a: 0, b: 1, order: 1, dative: true }, { a: 1, b: 3, order: 1, endpoints: [0, 2] }] })).toEqual([
+      ["MMFF94 has nothing for a bond made by a lone pair, as N to Pt here.", [0, 1, 2]],
+      ["MMFF94 has nothing for a ring or chain bound through all its atoms.", [1]],
+    ]);
+  });
+
   it("holds for an atom with more or fewer bonds than it can have", () => {
     for (const smiles of ["[CH3+]", "[CH3-]", "CC#[N+][O-]", "O=S=O"]) expect(refused(moleculeOf(smiles)), smiles).not.toBeNull();
     const [five, two] = [{ atoms: "CHHHHH", n: 5 }, { atoms: "CHH", n: 2 }].map(({ atoms, n }) => ({ atoms: [...atoms].map((el) => ({ el })), bonds: Array.from({ length: n }, (_, k) => ({ a: 0, b: k + 1, order: 1 })) }));

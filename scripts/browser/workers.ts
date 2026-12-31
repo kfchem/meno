@@ -99,8 +99,11 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     return { sent: [asked], answer: { ok: true, result: pack(menoAnswer(asked)).packed } };
   },
   minimise: () => {
-    const asked = { atoms: [{ el: "O" }, { el: "H" }, { el: "H" }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }], xyz: [0, 0, 0.117, 0, 0.757, -0.469, 0, -0.757, -0.469], restraints: [], field: "MMFF94", steps: 500 } as const;
-    return { sent: [asked], answer: { ok: true, said: minimiseAsked(asked) } };
+    const asked = { restraints: [], field: "MMFF94", steps: 500 } as const;
+    const water = { ...asked, atoms: [{ el: "O" }, { el: "H" }, { el: "H" }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }], xyz: [0, 0, 0.117, 0, 0.757, -0.469, 0, -0.757, -0.469] };
+    // (one the field asked for has nothing for, done by the other: a silver ion on the middle of ethylene's double bond)
+    const silver = { ...asked, atoms: [{ el: "Ag", charge: 1 }, ...["C", "C", "H", "H", "H", "H"].map((el) => ({ el }))], bonds: [[1, 2, 2], [1, 3, 1], [1, 4, 1], [2, 5, 1], [2, 6, 1]].map(([a1, a2, order]) => ({ a1, a2, order })), centres: [{ metal: 0, atoms: [1, 2] }], xyz: [0, 0, 2.3, 0.67, 0, 0, -0.67, 0, 0, 1.24, 0.93, -0.1, 1.24, -0.93, -0.1, -1.24, 0.93, -0.1, -1.24, -0.93, -0.1] };
+    return { sent: [water, silver], answers: 2, answer: { ok: true, said: minimiseAsked(silver) } };
   },
   cageTip: () => {
     const { atoms, bonds } = drawingOf(drawnFromSmiles(NORBORNANE));

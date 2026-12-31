@@ -307,7 +307,8 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
             key={f.n}
             texts={f.items}
             family={f.font}
-            fadeIn={fadeIn && !whole}
+            // (those that take the place of others come as those go: `opacity` alone)
+            fadeIn={fadeIn && !whole && f.n === 0}
             opacity={f.opacity ?? (eased || table.comes ? strong : undefined)}
             seenAs={f.n === 0 ? seenAs : undefined}
             onDrawn={f.n === face.n && !gone ? (t) => (begins(), table.begins(), store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t), over.drawn(t)) : undefined}
