@@ -283,7 +283,10 @@ function holdsOf(d: LaidDrawing, stems: ReadonlyMap<number, Stem>, at: ReadonlyM
     for (let i = 0; i < part.length; i++) {
       for (const to of beside.get(part[i]) ?? []) {
         if (!stems.has(to)) on.add(to);
-        else if (!seen.has(to)) seen.add(to), part.push(to);
+        else if (!seen.has(to)) {
+          seen.add(to);
+          part.push(to);
+        }
       }
     }
     const its = [...on].filter((k) => at.has(k));

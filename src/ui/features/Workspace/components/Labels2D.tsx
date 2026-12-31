@@ -3,7 +3,7 @@ import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
+import { DURATION, TAU, follow } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { needsFallback, useCutUrls, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
@@ -14,7 +14,7 @@ import OnEachLevel from "./OnEachLevel";
 import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoving } from "../utils/dragSelection";
-import { fadeLetters, fadedOpacity, fadingOut } from "./labelFade";
+import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound } from "./labelFade";
 import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { useInkAway, type InkAway } from "./inkAway";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
@@ -228,7 +228,11 @@ function LevelLabels() {
     items.forEach((t, i) => {
       const key = itemKeys[i];
       const g = labelsGoing.get(key);
-      if (!g) return void (texts.push(t), keys.push(key));
+      if (!g) {
+        texts.push(t);
+        keys.push(key);
+        return;
+      }
       for (const [run, k] of g.now) put({ ...t, only: [k] }, run ? `${key}/${run}` : key, t);
       const a = atomOf(t, atoms)!;
       for (const [run, { item, dx, dy }] of g.gone) {
@@ -547,6 +551,8 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const under = useRef<unknown[]>([]);
   // (how far each label going, or coming back, has come: 1 whole, 0 gone)
   const out = useRef(new Map<string, number>());
+  // (those of them coming in: they and the ones going out go by curves of their own, and one turned round goes on from as it is drawn)
+  const inward = useRef(new Set<string>());
   // (what each label drawn was set by: one set by the same, now elsewhere, is taken along)
   const setBy = useRef(new Map<string, object>());
   const by = useMemo(() => ({ opts, own, labelZoom, labelColor, batch, font, runFonts, cuts }), [opts, own, labelZoom, labelColor, batch, font, runFonts, cuts]);
@@ -563,6 +569,19 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     if (anew) under.current = now;
     const set = setIn(opts, own);
     const keep = new Set<string>();
+    for (const [key, level] of out.current) {
+      const comes = !leaving?.has(key);
+      if (comes === inward.current.has(key)) continue;
+      out.current.set(key, turnedRound(level, comes));
+      if (comes) inward.current.add(key);
+      else inward.current.delete(key);
+    }
+    for (const key of inward.current) if (!out.current.has(key)) inward.current.delete(key);
+    const begin = (key: string) => {
+      out.current.set(key, 0);
+      inward.current.add(key);
+    };
+    const opacityAt = (key: string, level: number) => (leaving?.has(key) ? fadedOpacity(level) : comingOpacity(level));
     items.forEach((t, i) => {
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
       // (as strong as its structure - at none, made still, so that its letters are set: a structure is held till they are drawn)
@@ -574,7 +593,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       const level = Math.min(seen.current.level, opacity?.current ?? 1) * strong;
       if (!anew && b.has(key, t)) {
         // (the same item, its structure's strength changed: let go of its hold, or a frame of it the same size)
-        if (strength) b.fadeKey(key, fading != null ? Math.min(level, fadedOpacity(fading)) : level);
+        if (strength) b.fadeKey(key, fading != null ? Math.min(level, opacityAt(key, fading)) : level);
         return;
       }
       // (letters in a typeface of their own, or a cut, not yet read: what was drawn there kept until it is, not drawn first in another)
@@ -583,13 +602,13 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
         return;
       }
       // (come after the rest: faded in as they were, not there at once)
-      if (late.current.delete(key) && fade && !strength && !out.current.has(key)) out.current.set(key, 0);
+      if (late.current.delete(key) && fade && !strength && !out.current.has(key)) begin(key);
       // (one coming back: from naught, or from as far as it had faded)
-      if (arriving?.has(key) && !b.holds(key) && !out.current.has(key)) out.current.set(key, 0);
+      if (arriving?.has(key) && !b.holds(key) && !out.current.has(key)) begin(key);
       const back = out.current.get(key);
       // (set at its size, drawn as large as its structure is by its own transform: the same letters at every size, set once)
       const k = scale ? scale(t, key) : 1;
-      const strongNow = back != null ? Math.min(level, fadedOpacity(back)) : level;
+      const strongNow = back != null ? Math.min(level, opacityAt(key, back)) : level;
       if (k === 1 && setBy.current.get(key) === by && b.carry(key, t)) return b.fadeKey(key, strongNow);
       setBy.current.set(key, by);
       const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
@@ -695,8 +714,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
         continue;
       }
       out.current.set(k, level);
-      // (coming in on Meno's curve, as an element's meno-fade-in does)
-      b.fadeKey(k, Math.min(most, eased(EASE, level)));
+      b.fadeKey(k, Math.min(most, comingOpacity(level)));
       going = true;
     }
     if (going) invalidate();

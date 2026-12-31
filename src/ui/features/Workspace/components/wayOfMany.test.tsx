@@ -610,7 +610,7 @@ describe("a bond deleted under the pointer", () => {
       return out;
     };
     const st = () => storeOf(doc).getState();
-    const id = st().model.bonds.at(-1)!.id;
+    const id = st().model.bonds[st().model.bonds.length - 1].id;
     await act(async () => storeOf(doc).setState({ hovered: { atomId: null, bondId: id } } as never));
     for (let i = 0; i < 20; i++) await frame();
     const [whole] = band();

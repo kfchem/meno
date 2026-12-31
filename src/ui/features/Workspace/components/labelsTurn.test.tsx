@@ -200,9 +200,9 @@ describe("the labels of a structure being turned", () => {
 
 describe("a label that becomes another where it stands", () => {
   /** An atom `el` with a bond to its left, and, `more`, one out of it to the right: NH2 and NH, OH and O. */
-  const label = (el: string, more: boolean, over?: object): DrawnLayout => {
-    const atoms: Atom[] = [{ id: 10, x: 0, y: 0, el: "C" }, { id: 11, x: L * 0.866, y: L / 2, el }, ...(more ? [{ id: 12, x: 2 * L * 0.866, y: 0, el: "C" }] : [])];
-    const bonds = [{ a1: 0, a2: 1, order: 1 as const }, ...(more ? [{ a1: 1, a2: 2, order: 1 as const }] : [])];
+  const label = (el: string, more: boolean | 2, over?: object): DrawnLayout => {
+    const atoms: Atom[] = [{ id: 10, x: 0, y: 0, el: "C" }, { id: 11, x: L * 0.866, y: L / 2, el }, ...(more ? [{ id: 12, x: 2 * L * 0.866, y: 0, el: "C" }] : []), ...(more === 2 ? [{ id: 13, x: L * 0.866, y: 1.5 * L, el: "C" }] : [])];
+    const bonds = [{ a1: 0, a2: 1, order: 1 as const }, ...(more ? [{ a1: 1, a2: 2, order: 1 as const }] : []), ...(more === 2 ? [{ a1: 1, a2: 3, order: 1 as const }] : [])];
     return { atoms, layout: layoutMolecule(atoms, bonds, opts, 1), bonds, opts, laidAt: 1, over } as unknown as DrawnLayout;
   };
   /** What is drawn, each by its letters and how strong, the symbol first. */
@@ -256,8 +256,24 @@ describe("a label that becomes another where it stands", () => {
     expect(seen()).toEqual([["O", 1], ["H", 1]]);
   });
 
-  it("is the new one at once where its symbol is another, or where no drawing goes over", async () => {
+  it("lets the letters gone before go on fading as it changes once more, none of them there or gone at once", async () => {
     const { render, frame } = await there(label("N", false));
+    await render(label("N", true, {}));
+    for (let i = 0; i < 2; i++) await frame();
+    const [two] = of("2");
+    const both = of("H").sort();
+    await render(label("N", 2, {}));
+    expect(of("N")).toEqual([1]);
+    expect(of("2")).toEqual([two]);
+    expect(of("H").sort()).toEqual(both);
+    for (let i = 0; i < 10; i++) await frame();
+    expect([...of("2"), ...of("H")]).toEqual([0, 0, 0]);
+    await render(label("N", 2));
+    expect(seen()).toEqual([["N", 1]]);
+  });
+
+  it("is the new one at once where its symbol is another, or where no drawing goes over", async () => {
+    const { render } = await there(label("N", false));
     await render(label("O", false, {}));
     expect(seen()).toEqual([["OH", 1]]);
     await render(label("O", true));
