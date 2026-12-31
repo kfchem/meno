@@ -439,6 +439,15 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   ring or a band no frame then takes more than about a fifth, where the curve
   takes up to a third. A pointer drawn across a structure leaves no
   flicker; back on a light still going, it comes up again from where it is.
+- **What comes by a fade of its own comes evenly** (`evenly`), over `base`:
+  an atom's number, R and S, E and Z, a word by a bond or a bracket, a card
+  or a frame drawn on the page - the same share in each frame, seen in the
+  first, no half of it there at once. **Handles, grips and bars come and go
+  with the light they belong to**, as strong as it (`utils/gripSets`:
+  selected more, only the new ones come), and going take no press. A mark
+  that changes in its place lies over what it was till that has gone, or its
+  first faint frame would take that one's ink; an arrow bent by an undo goes
+  from the shape it had to the new one (`utils/arrowGlide`).
 - **What waits for its letters fades in from the frame they are there**, and
   none of its fade is spent before: E and Z, R and S, an atom's number, what
   is said by a bond, a bracket or a structure, shown the first time or put

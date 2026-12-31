@@ -1060,10 +1060,10 @@ function CaptionEdge({
   useEffect(() => invalidate(), [shown, invalidate]);
   usePartFrame((_, dt) => {
     const to = shown ? EDGE_STRENGTH : 0;
-    if (seen.opacity === to) return;
+    // (let go of before a frame of it was drawn: gone too)
+    if (seen.opacity === to) return shown ? undefined : gone?.();
     seen.opacity = Math.abs(seen.opacity - to) < 1e-3 ? to : follow(seen.opacity, to, frameStep(dt), TAU.quick);
     invalidate();
-    if (seen.opacity === 0) gone?.();
   });
   return (
     <group
