@@ -14,7 +14,7 @@ import * as THREE from "three";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { turnable } from "../../../../lib/chem/orbitals";
+import { ORBITAL_SHADE, turnable } from "../../../../lib/chem/orbitals";
 import { sameRef } from "../../../../lib/chem/reference";
 import { isFree, orbitalsOf, type Relation } from "../../../../lib/chem/relation";
 import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
@@ -120,7 +120,7 @@ export default function Lobes2D() {
   const left = going.relations.length ? orbitalsOf(going.relations) : NO_ORBITALS;
   // (those put down, gone or changed by themselves: utils/markPresence. One carried from Quick Add is seen already)
   const carried = useRef(false);
-  const marks = useMarks("relation", relations, relationLook, { from: () => (carried.current ? 1 : null) });
+  const marks = useMarks("relation", relations, relationLook, { from: () => (carried.current ? 1 : null), own: () => [ORBITAL_SHADE] });
   useLayoutEffect(() => void (carried.current = !!draft), [draft]);
   return (
     <>
@@ -361,6 +361,7 @@ function Lobes({ orbitals, draft, marks }: { orbitals: readonly Relation[]; draf
               width={opts.lineWidthPx * k}
               thin={thin}
               phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
+              color={marks.paints(d.orbital.id)?.[0].color}
               there={(shownBy.current.get(d.orbital.id)?.there ?? 1) * strength}
               light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen) * strength}
               chosen={chosen.has(d.orbital.id)}
@@ -402,6 +403,7 @@ function LobesOf({
   width,
   thin,
   phase,
+  color,
   there,
   light,
   chosen,
@@ -420,6 +422,8 @@ function LobesOf({
   thin: ThinStrokes;
   /** How far its first phase is the one filled: one, or none as its phases are swapped; between, as they are on their way. */
   phase: number;
+  /** Its first phase's colour, on its way to its own (utils/markPresence). */
+  color?: string;
   /** How strongly it shows: whole, or paler on its way from Quick Add, when the pointer takes nothing of it. */
   there: number;
   light: number;
@@ -444,7 +448,7 @@ function LobesOf({
           {/* (the depth it leaves keeps it one shade where the two lobes' light meets, at the atom) */}
           <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={light} depthFunc={THREE.LessDepth} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
-        <Inked d={d} made={made} ink={ink} width={width} thin={thin} phase={phase} there={there} />
+        <Inked d={d} made={made} ink={ink} width={width} thin={thin} phase={phase} color={color} there={there} />
         {r.id !== DRAFT_ORBITAL && (
           <mesh
             name={`orbital-${r.id}`}
@@ -506,9 +510,9 @@ function useLobes(d: OrbitalDrawn, width: number): Made {
   return made;
 }
 
-/** An orbital's fills and lines, `phase` of the way to its first phase filled, as strong as `there`. */
-function Inked({ d, made, ink, width, thin, phase, there = 1 }: { d: OrbitalDrawn; made: Made; ink: string; width: number; thin: ThinStrokes; phase: number; there?: number }) {
-  const r = d.orbital;
+/** An orbital's fills and lines, `phase` of the way to its first phase filled, as strong as `there` - its first phase in `color`, on its way to its own. */
+function Inked({ d, made, ink, width, thin, phase, color, there = 1 }: { d: OrbitalDrawn; made: Made; ink: string; width: number; thin: ThinStrokes; phase: number; color?: string; there?: number }) {
+  const r = color ? { ...d.orbital, color } : d.orbital;
   // (each lobe as it is with its first phase filled, and as it is with its phases swapped: one over the other while they change)
   const looks = d.lobes.map((l) => {
     const plain = { ...r, shape: { ...r.shape, swapped: undefined } };

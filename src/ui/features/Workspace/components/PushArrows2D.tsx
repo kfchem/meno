@@ -112,12 +112,15 @@ export default function PushArrows2D() {
   // (those put down, gone or changed by themselves: utils/markPresence - each still laid on its atoms, wherever they go meanwhile; one whose atoms are gone too, as it was last drawn)
   const drawing = useEditor((s) => s.pushDraw != null);
   const drawnOut = useRef(false);
-  const marks = useMarks("relation", useEditor((s) => s.relations), relationLook, { from: () => (drawnOut.current ? 1 : null) });
+  const style = useDrawingStyle();
+  // (the bonds' ink, unless an arrow is given its own - an arrow between atoms, the style's for them where it sets one)
+  const ink = opts.bondColor ?? "black";
+  const linkInk = style.linkArrowColor ?? ink;
+  const marks = useMarks("relation", useEditor((s) => s.relations), relationLook, { from: () => (drawnOut.current ? 1 : null), own: (r) => [r.kind === "link" ? linkInk : ink] });
   useLayoutEffect(() => void (drawnOut.current = drawing), [drawing]);
   const wereOf = marks.gone.filter((g) => g.item.kind !== "orbital");
   // (those on a structure coming into view as large and as strong as it, and those of one leaving the page with it: ./besideDrawing)
   const going = useRelationsGoing(bonds);
-  const style = useDrawingStyle();
   const { camera, gl, invalidate } = useThree();
   const m = useMemo(() => pushMeasures(style, NOMINAL_BOND_LENGTH), [style]);
   const lm = useMemo(() => linkMeasures(style, NOMINAL_BOND_LENGTH), [style]);
@@ -231,11 +234,8 @@ export default function PushArrows2D() {
       return [{ kind: "push", id: push.id, at: [Math.max(...along.map((p) => p.x)), Math.max(...along.map((p) => p.y)), 0], notes }];
     });
   }, [shown]);
-  // (one mesh for each colour they are drawn in: the bonds' ink, unless an arrow is given its own - an arrow between atoms, the
-  // style's for them where it sets one - and, settling, one for those fading out and one for those coming in, each as opaque as
-  // it has come)
-  const ink = opts.bondColor ?? "black";
-  const linkInk = style.linkArrowColor ?? ink;
+  // (one mesh for each colour they are drawn in - one that goes over to another by itself - and, settling, one for those fading out and
+  // one for those coming in, each as opaque as it has come)
   // (in a talk whose things come and go, one for each arrow: one of them may be there and another not)
   const apart = useEditor((s) => s.presenting != null && talkMoves(s.slides));
   // (and one for each level of the page they lie on: utils/pageOrder)
@@ -243,7 +243,9 @@ export default function PushArrows2D() {
   const levelNow = (r: Relation) => relationLevel(r, pageLevels, model);
   const lying = [...shown.now, ...shown.going, ...goingShapes, ...wereShapes].map((x) => levelNow(x.push)).join();
   const drawn = useMemo(() => {
-    const colourOf = (r: Relation) => r.color ?? (r.kind === "link" ? linkInk : ink);
+    const paintsOfGone = new Map(wereOf.map((g) => [g.item, g.paints]));
+    const onWay = (r: Relation) => (paintsOfGone.get(r) ?? marks.paints(r.id))?.[0].color;
+    const colourOf = (r: Relation) => onWay(r) ?? r.color ?? (r.kind === "link" ? linkInk : ink);
     const strengthOfGone = new Map(wereOf.map((g) => [g.item, g.strength]));
     const meshes = (these: readonly { push: Relation; shape: PushShape }[], opacity: number, kind: string) => {
       // (each by itself where a talk's steps bring and take them, one by one; and those on a structure on its way into view, or out of it, apart: each structure at its own size and strength)
@@ -253,7 +255,7 @@ export default function PushArrows2D() {
         const own = kind === "were" ? strengthOfGone.get(one.push) : marks.wayIn(one.push.id)?.strength;
         const level = own == null ? { k, strength } : { k, strength: strength * own };
         const on = levelNow(one.push);
-        const key = `${colourOf(one.push)}:${on}${!apart && level.k === 1 && level.strength === 1 ? "" : `:${one.push.id}`}`;
+        const key = `${onWay(one.push) ? `way-${one.push.id}` : colourOf(one.push)}:${on}${!apart && level.k === 1 && level.strength === 1 ? "" : `:${one.push.id}`}`;
         alike.set(key, { of: [...(alike.get(key)?.of ?? []), one], level, on });
       }
       return [...alike].map(([key, { of: them, level, on }]) => ({

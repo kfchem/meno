@@ -231,4 +231,24 @@ describe("a label that changes", () => {
     expect(last(seen).faint).toEqual([]);
     expect(last(seen).letters).toBe("HN");
   });
+
+  // (utils/labelRuns `lettersApart`)
+  it("a repeat unit's count becomes another by its letters, those both have staying whole; written by hand, it is there at once", async () => {
+    const { doc, st, after } = await page();
+    const carbons = st().model.atoms.filter((a) => a.el === "C").map((a) => a.id);
+    const unit = st().bracketUnit([carbons[2], carbons[3]]) as number;
+    await after(() => st().updateUnit(unit, { count: "12" }), 30);
+    const faint = (f: Seen) => f.faint.map(([c]) => c).sort().join("");
+    for (const [edit, now] of [[() => st().updateUnit(unit, { count: "15" }), "1HN5"], [() => doc.undo(), "12HN"], [() => doc.redo(), "1HN5"]] as const) {
+      const frames = await after(edit, 4);
+      // (one letter goes as the other comes, which is nothing yet in the first frame)
+      for (const f of frames.slice(1)) expect([[...f.letters].sort().join(""), faint(f)]).toEqual(["125HN", "25"]);
+      const [there] = (await after(() => {}, 20)).slice(-1);
+      expect([[...there.letters].sort().join(""), there.faint]).toEqual([[...now].sort().join(""), []]);
+    }
+    await after(() => st().setBracketTyping({ unit } as never), 10);
+    await after(() => { st().updateUnit(unit, { count: "7" }); st().setBracketTyping(null); }, 1);
+    const [typed] = await after(() => {}, 1);
+    expect([typed.letters.includes("7"), typed.faint.filter(([c]) => c === "7")]).toEqual([true, []]);
+  });
 });

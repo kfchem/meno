@@ -232,7 +232,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   took more than a quarter of them. One changed where it lies - an arrow's
   kind, its dashes, its weight, its place where no hand is on it - goes
   over there: what it was goes as what it is comes, the two together never
-  fainter than either; a colour alone, a shape's fill, in `quick`. Words
+  fainter than either. One given another colour alone - an arrow, a shape's
+  line, a cycle, an orbital, writing - is the one mark all the while, its
+  colour going over evenly in `quick` as a bond's does; a fill or a line it
+  is given, or that is taken from it, comes or goes in its own colour in as
+  long (`utils/markPresence`, `Paint`). Words
   given another typeface do so once their new letters are drawn.
   Undo and redo do the same, and a change in the middle of another goes on
   from what is drawn. One on a structure stays on its atoms, wherever they
@@ -379,7 +383,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   the change did. The document is changed at once, and it is the document's
   drawing that a click finds (`endOf`). A label that is another goes over
   letter by letter, its symbol staying, and is the new one at once where its
-  symbol is another; the bonds keep the room for the new letters from the
+  symbol is another. What is written at a bracket - a repeat unit's count, ht -
+  has no symbol on an atom: 12 is 15 by its last letter alone, the 1 staying,
+  and one written by hand is there as it was written (`utils/labelRuns`,
+  `lettersApart`). The bonds keep the room for the new letters from the
   first frame on: no line ever runs through letters. Nor through letters that
   go, faint as they are: where a bond is to run through them - a mass number
   undone, a bond put on NH2 - they go first, by the same share in every

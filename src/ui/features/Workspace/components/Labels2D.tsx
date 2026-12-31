@@ -18,7 +18,7 @@ import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound, yield
 import { cutsIn, cutsKnown, drawnLetters, lettersOf } from "./letterCuts";
 import { useInkAway, type InkAway } from "./inkAway";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
-import { keepsSymbol, lettersAdded, lettersGoing, signTyped, type Going } from "../utils/labelRuns";
+import { BLANK, keepsSymbol, lettersAdded, lettersApart, lettersGoing, signTyped, type Going } from "../utils/labelRuns";
 import { atomOf, isLabel, partAtomOf, partOf, textNames } from "../utils/textNames";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
 import { Coming, type NotWholeYet } from "./wholeFrame";
@@ -55,7 +55,12 @@ const LEAP = 0.25 * NOMINAL_BOND_LENGTH;
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
 function LevelLabels() {
-  const { layout, atoms, opts, growing, faded, leaving: going, held: holding, letters, way, over } = useDrawnLayout();
+  const { layout: whole2d, atoms, opts, growing, faded, leaving: going, held: holding, letters, way, over } = useDrawnLayout();
+  // (what is written at a bracket letter by letter, at rest too: a count that becomes another is one letter gone and one come, each as any
+  //  label that goes or comes - utils/labelRuns `lettersApart`. `whole`, the label each is of, as of a label on its way to being another)
+  const whole = useRef(new WeakMap<TextItem, TextItem>());
+  const apart = useMemo(() => lettersApart(whole2d.texts, setIn(opts, undefined), whole.current), [whole2d.texts, opts]);
+  const layout = useMemo(() => ({ texts: apart?.texts ?? whole2d.texts }), [apart, whole2d.texts]);
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
   const ink = useMemo(
@@ -82,7 +87,10 @@ function LevelLabels() {
   const held = useEditor((s) => s.panHold.active);
   const generation = useRef(new Map<string, number>());
   const ghosts = useRef(new Map<string, { item: TextItem; atom: number; dx: number; dy: number }>());
-  const names = useMemo(() => textNames(layout.texts, atoms), [layout.texts, atoms]);
+  const names = useMemo(() => {
+    const all = textNames(whole2d.texts, atoms);
+    return apart ? apart.from.map((i, k) => all[i] + apart.more[k]) : all;
+  }, [whole2d.texts, apart, atoms]);
   const settled = useRef<{ held: boolean; way?: object; texts: readonly TextItem[]; names: readonly string[]; atoms: readonly { id: number; x: number; y: number }[] }>({ held, texts: layout.texts, names, atoms, way });
   const resetNow = useMemo(() => {
     const was = settled.current;
@@ -188,7 +196,8 @@ function LevelLabels() {
     () => {
       const was = were.current;
       if (!was || was.page !== pageKey) return [];
-      const come = names.filter((n) => !was.names.has(n) && !(growing?.has(partOf(n)!) || holding?.has(partOf(n)!)));
+      // (a count written by hand, blank till then under what was written of it: there as it was written)
+      const come = names.filter((n) => !was.names.has(n) && !was.names.has(n.split("/")[0] + BLANK) && !(growing?.has(partOf(n)!) || holding?.has(partOf(n)!)));
       if (!come.some(isLabel)) return come;
       const stood = new Set(was.atoms.map((a) => a.id));
       return come.filter((n) => !isLabel(n) || (stood.has(partOf(n)!) && (!writtenOn(partOf(n)) || (n.startsWith("mark-") && !signTyped(written!.text)))));
@@ -228,8 +237,7 @@ function LevelLabels() {
   }, [layout.texts, signature, following ? atoms : null]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same
   const itemKeys = useMemo(() => shown.map((e) => e.key), [layout.texts, signature]);
-  // (and each label on its way to being another by its letters: `whole`, the label each is of)
-  const whole = useRef(new WeakMap<TextItem, TextItem>());
+  // (and each label on its way to being another by its letters)
   const { texts, keys, letting } = useMemo(() => {
     if (!labelsGoing.size) return { texts: items, keys: itemKeys, letting: [] as string[] };
     const [texts, keys, letting]: [TextItem[], string[], string[]] = [[], [], []];
