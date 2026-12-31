@@ -228,11 +228,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.
+- **A tab chosen** fades in over the one left, which stays under it till
+  then (`ui/views/Deck`) - Settings, closed, too.
 - **Fit asked for by hand** (its key, the menu) is always gone to, eased
   over `move`, the first of a page too; what is opened is simply there,
   shown whole (`components/FitToContent2D`).
-- **A tab chosen** fades in over the one left, which stays under it till
-  then (`ui/views/Deck`) - Settings, closed, too.
 - **A panel's page chosen** - a section of Settings, Drawing or 3D in
   Styles - goes over the one left in `quick`, both evenly
   (`EASE_LEAVE`), the one left under it till it is there and the panel's
