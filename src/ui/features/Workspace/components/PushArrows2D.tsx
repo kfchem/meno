@@ -5,7 +5,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bendThrough, endBase, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
+import { DURATION, EASE, TAU, eased, follow, frameStep } from "../../../theme/motion";
 import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO, DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore, type Relation } from "../store";
 import { selectedAmong } from "../store/slices/selectionSlice";
@@ -424,7 +424,7 @@ export default function PushArrows2D() {
   const [, setTick] = useState(0);
   useFrame((_, dt) => {
     let changed = false;
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     for (const { push } of shapes) {
       const to = hoveredPush === push.id || moving?.of === push.id || chosen.has(push.id) ? 1 : 0;
       const was = level.current.get(push.id) ?? 0;

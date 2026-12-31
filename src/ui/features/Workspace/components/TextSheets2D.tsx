@@ -26,7 +26,7 @@ import { waitsToSee } from "../utils/pressKeys";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { iconScaleOf, restWords, SHEET_LINE_PT, SHEET_PAD_PT, SHEET_TYPE_PT, sheetBoxAt, sheetNameRoom, sheetOfText } from "../utils/textSheets";
 import { dragSelection } from "../utils/dragSelection";
-import { DURATION, follow, TAU } from "../../../theme/motion";
+import { DURATION, follow, TAU, frameStep } from "../../../theme/motion";
 import { lookShaped, useEasedValues } from "../pageGl/faded";
 import { needsFallback, useLabelFontUrl } from "../../../fonts/typefaces";
 import { DEFAULT_LABEL_FAMILY, labelFont } from "../../../../lib/chem/labelFonts";
@@ -166,7 +166,7 @@ function Sheet({
       invalidate();
       return;
     }
-    pictureIn.current = follow(pictureIn.current, inTo, Math.min(dt, 1 / 20), TAU.move);
+    pictureIn.current = follow(pictureIn.current, inTo, frameStep(dt), TAU.move);
     setTick((n) => n + 1);
     invalidate();
   });
@@ -187,7 +187,7 @@ function Sheet({
       m.opacity = to;
       return;
     }
-    m.opacity = follow(m.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+    m.opacity = follow(m.opacity, to, frameStep(dt), TAU.quick);
     invalidate();
   });
   // taken hold of by a press held on it: where on the page, lit from there

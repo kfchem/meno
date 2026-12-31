@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef } from "react";
-import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+import { EASE, EASE_LEAVE, eased, frameStep } from "../../../theme/motion";
 import { fading, presenceAt, presentAt, type Present } from "./presence";
 
 /**
@@ -47,7 +47,7 @@ export function useEasedValues(targets: ReadonlyMap<string, number>, ms = 150): 
   const last = useRef<number | null>(null);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const t = performance.now();
-  const dt = last.current == null ? 0 : Math.min(t - last.current, 1000 / 30);
+  const dt = last.current == null ? 0 : frameStep((t - last.current) / 1000) * 1000;
   last.current = t;
   let moving = false;
   const out = new Map<string, number>();

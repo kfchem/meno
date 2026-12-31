@@ -6,7 +6,7 @@ import { useEditor, useEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { drawnBox } from "../../../../utils/importers";
 import { recordsOf, shownRecord } from "../utils/stacks";
-import { follow } from "../../../theme/motion";
+import { follow, frameStep } from "../../../theme/motion";
 
 /** How gently a chip follows the foot of the record its stack shows, as one record gives way to the next, in seconds (as StackChip3D's does). */
 const CHIP_TAU = 0.12;
@@ -62,7 +62,7 @@ function StackChip2D({ model, stack, records, index, title, atoms }: { model: Mo
   const at = useRef<{ x: number; y: number } | null>(null);
   const facts = useMemo(() => ({ count: records.length, frame: index, title }), [records.length, index, title]);
   useFrame((_, dt) => {
-    const k = Math.min(dt, 1 / 20);
+    const k = frameStep(dt);
     const was = at.current;
     at.current = was ? { x: follow(was.x, foot.x, k, CHIP_TAU), y: follow(was.y, foot.y, k, CHIP_TAU) } : { ...foot };
     if (Math.abs(at.current.x - foot.x) > 1e-3 || Math.abs(at.current.y - foot.y) > 1e-3) invalidate();

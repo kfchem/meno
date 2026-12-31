@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { frameStep } from "../../../theme/motion";
 import { useEffect, useMemo } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DRAG_DOT_RADIUS_RATIO, dragDotPoints, type DotPoint } from "../utils/dragDots";
@@ -52,7 +53,7 @@ export class DragLines {
       this.pen = pen;
     }
     if (!inward && this.light.u === 0) return false;
-    const { u, s } = lightStep(this.light, inward, Math.min(Math.max(dt || 0.016, 0.001), 0.05));
+    const { u, s } = lightStep(this.light, inward, frameStep(dt || 0.016));
     this.object.visible = u > 0;
     if (u === 0) {
       this.last = { lines: [], ends: [] };

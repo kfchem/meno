@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as THREE from "three";
 import { magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
-import { DURATION, follow } from "../../../theme/motion";
+import { DURATION, follow, frameStep } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import { changesByStructure, notesShown } from "../utils/configurationNotes";
 import { coveredKey, coveredStructures, type InkKept } from "../utils/covered";
@@ -126,7 +126,7 @@ function FigureNote2D({ shown }: { shown: Shown }) {
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
-    const step = Math.min(dt, 1 / 20);
+    const step = frameStep(dt);
     const was = seen.current;
     const near = was != null && Math.abs(was.x - at.x) < 1e-3 && Math.abs(was.y - at.y) < 1e-3;
     const now = !was || near ? { x: at.x, y: at.y } : { x: follow(was.x, at.x, step, MARK_TAU), y: follow(was.y, at.y, step, MARK_TAU) };

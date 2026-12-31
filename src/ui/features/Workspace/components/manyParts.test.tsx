@@ -86,7 +86,7 @@ async function drawn(layer: ReactNode) {
   };
   /** A change to the document or the store, drawn. */
   const change = async (f: () => void) => act(async () => f());
-  return { doc, store, st: () => store.getState(), counts, frames, change };
+  return { doc, store, st: () => store.getState(), counts, frames, change, scene: () => state().scene };
 }
 
 const N = 40;
@@ -153,8 +153,8 @@ describe("many shapes on the page", () => {
     await p.change(() => p.st().selectShapes(p.st().shapes.map((s) => s.id)));
     const c = p.counts();
     expect(c.callbacks).toBe(1);
-    // (a light each; the handles laid as the zoom is taken up, with no work at each frame)
-    expect(c.parts).toBe(N);
+    // (a light each; the handles laid as the zoom is taken up, and one step for the strength of them all)
+    expect(c.parts).toBe(N + 1);
     // (each its line, its light, what a press takes; the handles' three)
     expect(c.meshes).toBe(3 * N + 3);
   });
@@ -230,16 +230,40 @@ describe("many words on the page", () => {
     const p = await page();
     const id = p.st().captions[2].id;
     await p.change(() => p.st().setHoveredCaption(id));
-    // (its light and shade, its two edges, each seen and held)
-    expect(p.counts()).toMatchObject({ callbacks: 1, parts: 1, meshes: N + 2 + 4 });
+    // (its light and shade, its two edges, each seen and held, a step each for the edges' strength)
+    expect(p.counts()).toMatchObject({ callbacks: 1, parts: 3, meshes: N + 2 + 4 });
     await p.change(() => {
       p.st().setHoveredCaption(null);
       p.st().selectCaptions([id]);
     });
+    // (the edges on their way out with the light: seen, and no longer held)
+    expect(p.counts()).toMatchObject({ callbacks: 1, parts: 3, meshes: N + 2 + 2 });
+    await p.frames(20);
     expect(p.counts()).toMatchObject({ callbacks: 1, parts: 1, meshes: N + 2 });
     await p.change(() => p.st().clearSel());
-    await p.frames(20);
+    await p.frames(40);
     expect(p.counts()).toMatchObject({ callbacks: 1, parts: 0, meshes: N });
+  });
+
+  it("the bars at the edges of words come and go by the step of the light on them, not at once", async () => {
+    const p = await page();
+    const id = p.st().captions[2].id;
+    const bars = () => {
+      const seen: number[] = [];
+      p.scene().traverse((o) => {
+        const m = (o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material;
+        if (o.renderOrder === 6 && m.opacity > 0) seen.push(m.opacity / 0.7);
+      });
+      return seen;
+    };
+    for (const on of [true, false]) {
+      await p.change(() => p.st().setHoveredCaption(on ? id : null));
+      await p.frames(1);
+      expect(bars()).toHaveLength(2);
+      for (const s of bars()) expect(on ? s : 1 - s).toBeLessThan(0.7);
+      await p.frames(40);
+      expect(bars()).toEqual(on ? [1, 1] : []);
+    }
   });
 
   it("all deleted and undone: all of them back, as they were, nothing shared thrown away", async () => {

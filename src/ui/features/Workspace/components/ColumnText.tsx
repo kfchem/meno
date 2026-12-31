@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync, useFrame, useThree } from "@react-three/fiber";
 import { CARET, COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { selFrom, selTo } from "../../../../lib/text/editing";
 import { lineComposing } from "../../../../lib/text/field";
 import { colouringFor } from "../../../../lib/text/colouring";
@@ -86,7 +86,7 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     const t = ed.thumbs;
     for (const k of ["v", "h"] as const) {
       const to = t[k] ? 1 : 0;
-      const n = follow(bars.current[k], to, Math.min(dt, 1 / 20), TAU.quick);
+      const n = follow(bars.current[k], to, frameStep(dt), TAU.quick);
       bars.current[k] = Math.abs(n - to) < 0.01 ? to : n;
       const m = barMats.current[k];
       if (m) m.opacity = BAR_SEEN * bars.current[k];

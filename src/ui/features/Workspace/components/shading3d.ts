@@ -1,4 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
+import { frameStep } from "../../../theme/motion";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { bondRadiusOf, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
@@ -192,7 +193,7 @@ export function useShading3d(o: {
     const bonds = o.bonds.current;
     const bondsMat = o.bondsMat.current;
     const f = fill.current ?? 0;
-    const k = o.atOnce?.current ? 1 : 1 - Math.exp(-Math.min(dt, 1 / 30) / SHADE_TAU);
+    const k = o.atOnce?.current ? 1 : 1 - Math.exp(-frameStep(dt) / SHADE_TAU);
     let moving = false;
 
     // the casters: made where there are none, or none for these balls and sticks

@@ -31,7 +31,7 @@ import { useDrawnLayout } from "./drawnLayoutContext";
 import { usePicturesDrawing } from "./picturesDrawn";
 import { selectionMoving } from "../utils/dragSelection";
 import { turnOf } from "../utils/turnBy";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { hiddenInStacks } from "../utils/stacks";
 import SelectionShade2D from "./SelectionShade2D";
 import { selectionShadeOf } from "./selectionParts";
@@ -684,7 +684,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as they come, and go
   }, [beside, turnable, invalidate]);
   useFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     let moving = false;
     const b = box.current;
     const boxTo = b.outline && boxSelect.active ? 1 : 0;

@@ -56,7 +56,7 @@ import { pressMovedUnder } from "./viewGoal";
 import { usePageUse, usePartsGiven } from "../pageParts";
 import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
-import { DURATION, EASE, eased } from "../../../theme/motion";
+import { DURATION, EASE, eased, frameStep } from "../../../theme/motion";
 import { wholeFlow } from "../workflow/wholeFlow";
 import { canWire, entryOnPage, inputOf, newestWire, sameEnd, setsAside, sourcesInto, identityWaited, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
@@ -435,7 +435,7 @@ function WireLine({ target, color, zoom, behind, onHover, onPress, leaving = fal
     hitUniforms.ribbonHalf.value = WIRE_HIT_PX / z / 2;
     const to = running ? 1 : 0;
     if (uniforms.dashed.value !== to) {
-      uniforms.dashed.value = stepToward(uniforms.dashed.value, to, Math.min(dt * 1000, 1000 / 30), DURATION.quick * 1000);
+      uniforms.dashed.value = stepToward(uniforms.dashed.value, to, frameStep(dt) * 1000, DURATION.quick * 1000);
       invalidate();
     }
     if (!moves) return;

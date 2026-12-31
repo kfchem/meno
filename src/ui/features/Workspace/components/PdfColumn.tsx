@@ -19,6 +19,7 @@
  * its own (ColumnText).
  */
 import * as THREE from "three";
+import { frameStep } from "../../../theme/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
@@ -266,7 +267,7 @@ function ColumnPass({
   useFrame(({ gl: r, scene: page, camera }) => {
     const now = performance.now();
     const c = clock.current;
-    const dt = Math.min(0.05, (now - c.last) / 1000);
+    const dt = frameStep((now - c.last) / 1000);
     c.last = now;
     const st = store.getState();
 

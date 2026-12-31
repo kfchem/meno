@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import { ALPHA, COLORS } from "../../../theme/colors";
+import { frameStep } from "../../../theme/motion";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { holdProgress } from "./held";
@@ -63,7 +64,7 @@ export default function HoldProgress2D() {
     if (!s) return;
     if (!hold || hold !== s.hold) {
       s.ended ??= performance.now();
-      s.fade = Math.max(0, s.fade - Math.min(dt, 1 / 30) / FADE_S);
+      s.fade = Math.max(0, s.fade - frameStep(dt) / FADE_S);
     }
     const u = holdProgress(s.hold.start, performance.now(), s.ended);
     if (s.reach) {

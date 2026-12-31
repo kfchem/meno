@@ -146,9 +146,8 @@ export type LabelFade = { v: number; from: number; to: number; t: number };
  * out of it (0), over `time` seconds either way: eased into view as a mark
  * comes (easeOut), and out of it as gently out of its start as into its end
  * (easeInOut), as CSS's `meno-fade-in` and `meno-fade-out` are. It goes by
- * the frames' `dt` as given - the 3D view's, at most a thirtieth of a
- * second, so that a frame slow to come takes it no further than one on time
- * would. One coming into view starts only once
+ * the frames' `dt` as given - the 3D view's, a step of the page's one rule
+ * (theme/motion `frameStep`). One coming into view starts only once
  * `goIn` says so - every label shown with it there to be seen - so that
  * labels shown together come into view together; one going goes at once.
  * Changed in place; whether it is still on its way.

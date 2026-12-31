@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { glidden, type Pose } from "./arrowGlide";
+import { glidden, poseBetween, type Pose } from "./arrowGlide";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import { arrowLines, arrowOfLines } from "../../../../lib/chem/arrowBranches";
 
@@ -77,5 +77,17 @@ describe("an arrow drawn going over to where its end is put", () => {
     const two: Pose = { ...one, branches: [{ leaves: 0.5, to: { along: 1, across: -5 } }] };
     expect(glidden(one, two, 1 / 60)).toBeNull();
     expect(glidden(two, one, 1 / 60)).toBeNull();
+  });
+});
+
+describe("an arrow bent by no hand - by an undo, a redo", () => {
+  it("goes from straight to its corner, and back, point by point", () => {
+    const straight: Pose = { x: 0, y: 0, angle: 0, length: 4 };
+    const bent: Pose = { ...straight, corners: [{ along: 0.5, across: 1.2 }] };
+    const height = (p: Pose) => Math.max(...arrowPoints(p).map((q) => q.y));
+    for (const k of [0.25, 0.5, 0.75]) {
+      expect(height(poseBetween(straight, bent, k))).toBeCloseTo(1.2 * k, 6);
+      expect(height(poseBetween(bent, straight, k))).toBeCloseTo(1.2 * (1 - k), 6);
+    }
   });
 });

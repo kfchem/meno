@@ -10,7 +10,7 @@ import { traceEndedBy } from "../utils/press";
 import { cellOf, cellsWithin, type Honeycomb } from "../utils/honeycomb";
 import { setLinePoints } from "../utils/linePoints";
 import { trailShown } from "../utils/chain";
-import { DURATION, follow } from "../../../theme/motion";
+import { DURATION, follow, frameStep } from "../../../theme/motion";
 import { markStrength } from "../utils/markPresence";
 import { pageLength } from "../utils/pageScale";
 import { useHost } from "../../../../lib/page/host";
@@ -155,7 +155,7 @@ export default function ChainGuide2D() {
   }, [strokeUnderWay, store, invalidate, host]);
 
   useFrame((_, dt) => {
-    const step = Math.min(dt, 1 / 30);
+    const step = frameStep(dt);
     const L0 = chain?.honeycomb.length ?? NOMINAL_BOND_LENGTH;
     let movingHead = false;
     let s = shown.current;
@@ -179,7 +179,7 @@ export default function ChainGuide2D() {
       trailLeft.current = 1;
     } else if (trailLine.visible) {
       // (the chain done: it goes as the page's marks do, where it was)
-      trailLeft.current = Math.max(0, trailLeft.current - Math.min(dt, 1 / 60) / DURATION.quick);
+      trailLeft.current = Math.max(0, trailLeft.current - frameStep(dt) / DURATION.quick);
       trailLine.visible = trailLeft.current > 0;
       invalidate();
     }

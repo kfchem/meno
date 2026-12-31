@@ -1,4 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
+import { frameStep } from "../../../theme/motion";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { castersNow, castersOn, fitShadow, lightBoxOf, SHADOW_SOFT, type LightBox } from "../utils/shadows3d";
@@ -91,7 +92,7 @@ export default function KeyLight3D({
   };
 
   useFrame((_, dt) => {
-    const step = Math.min(dt, 1 / 30);
+    const step = frameStep(dt);
     const { spheres, sign, atoms } = castersNow(castersOn(gl));
     const state = largeOn(gl);
     state.atoms = atoms;

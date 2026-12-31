@@ -11,7 +11,7 @@ import type { ChipFacts } from "../utils/chipSaid";
 import { superposedFacts } from "../utils/superposedSaid";
 import type { SuperposedGlide } from "../utils/superposedGlide";
 import { FRAME_ORDER } from "../utils/page";
-import { follow } from "../../../theme/motion";
+import { follow, frameStep } from "../../../theme/motion";
 
 /** How gently the chip follows the lowest point of its structures as they turn, in seconds (as a molecule's frames' chip does). */
 const CHIP_TAU = 0.12;
@@ -63,7 +63,7 @@ export default function SuperposedChip3D({
     const { model } = store.getState();
     const to = chipsPlace(seen, x, size.current, drawnIn(model, labelReachOf(store)?.values()));
     const [aside, at] = [to.x - x, hung.current];
-    const step = Math.min(dt, 1 / 20);
+    const step = frameStep(dt);
     if (at && about.current.atoms !== laid[0].atoms && !Number.isNaN(about.current.x)) at.aside += about.current.x - x;
     about.current = { atoms: laid[0].atoms, x };
     hung.current = at ? { aside: follow(at.aside, aside, step, CHIP_TAU), y: follow(at.y, to.y, step, CHIP_TAU) } : { aside, y: to.y };

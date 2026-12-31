@@ -11,7 +11,7 @@ import type { CaptionPlaces } from "../../../../lib/chem/captions";
 import type { TextItem } from "../../../../lib/chem/layout2d";
 import { arrowLines, type LaidArrow } from "../../../../lib/chem/arrowBranches";
 import { segmentsCross } from "../../../../lib/layout/geometry";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 
 type Pt = { x: number; y: number };
 /** The room of some words: its middle, and how far it reaches. */
@@ -164,7 +164,7 @@ export function useWordsWay(now: WordsStand, still: boolean): WordsWay | null {
   }, [on, invalidate]);
   useFrame((_, dt) => {
     if (!way) return;
-    const left = follow(way.left, 0, Math.min(dt, 1 / 20), TAU.quick);
+    const left = follow(way.left, 0, frameStep(dt), TAU.quick);
     setWay(left < 0.005 ? null : { ...way, left });
   });
   return on;

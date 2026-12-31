@@ -106,6 +106,59 @@ describe("the page's marks come and go eased", () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.5);
   });
 
+  it("what an arrow was lies under what it is while the two cross: ink is painted once at one height, and what comes, faint yet, would take its pixels", async () => {
+    const p = await page();
+    const id = p.st().addArrow(0, 0);
+    await p.after(() => undefined);
+    const heights = () => {
+      const out: { z: number; ink: number }[] = [];
+      p.three.scene.updateMatrixWorld(true);
+      p.three.scene.traverseVisible((o) => {
+        const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+        if (m.isMesh && m.geometry.type === "ShapeGeometry") out.push({ z: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).z, ink: m.material.opacity });
+      });
+      return out.sort((a, b) => a.ink - b.ink);
+    };
+    await p.does(() => void p.st().setArrowForm([id], { kind: "equilibrium" }));
+    await p.frame();
+    const [comes, was] = heights();
+    expect(comes.ink).toBeLessThan(0.5);
+    expect(was.ink).toBeGreaterThan(0.9);
+    expect(was.z).toBeLessThan(comes.z - 1e-4);
+  });
+
+  it("a shape's handles come and go as strong as its light, and going take no press", async () => {
+    const p = await page();
+    const id = p.st().addShape(RECT)!;
+    await p.does(() => p.st().selectShapes([]));
+    for (let k = 0; k < 14; k++) await p.frame();
+    const grips = () => {
+      const seen: number[] = [];
+      let light = 0, held = 0;
+      p.three.scene.traverseVisible((o) => {
+        const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+        if (!m.isMesh) return;
+        if (!(m as unknown as THREE.InstancedMesh).isInstancedMesh) light = Math.max(light, m.material.userData.underInk ? m.material.opacity : 0);
+        else if (m.material.blending === THREE.CustomBlending) seen.push(m.material.opacity);
+        else held++;
+      });
+      return { seen, light, held };
+    };
+    for (const on of [true, false]) {
+      await p.does(() => p.st().selectShapes(on ? [id] : []));
+      for (let k = 0; k < 6; k++) {
+        await p.frame();
+        const { seen, light, held } = grips();
+        expect(seen).toHaveLength(2);
+        expect(held).toBe(on ? 1 : 0);
+        for (const s of seen) expect(s).toBeCloseTo(light / 0.38, 2);
+        if (!k) expect(on ? seen[0] : 1 - seen[0]).toBeLessThan(0.35);
+      }
+      for (let k = 0; k < 30; k++) await p.frame();
+      expect(grips().seen).toEqual(on ? [1, 1] : []);
+    }
+  });
+
   it("one that came with a structure, taken off by itself and undone, comes back eased too", async () => {
     const p = await page();
     await p.after(() => p.st().putRead(ETHANE as never), 30);

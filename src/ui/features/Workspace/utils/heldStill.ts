@@ -11,7 +11,7 @@
  * Pure: over molecules and numbers. components/Molecule3DView draws by it, utils/superposedGlide holds several as one body by it.
  */
 import * as THREE from "three";
-import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+import { DURATION, EASE, EASE_LEAVE, eased, frameStep } from "../../../theme/motion";
 import type { Molecule3D } from "../store/types";
 import { drawnLines, linesBetween, linesOf, type BondLine, type Solid } from "./molecule3d";
 
@@ -251,8 +251,6 @@ export function solidWith(now: Solid, was: Solid, parts: Parts, before: Atoms, a
 
 /** How far something has come, 0 to 1, on its way in or out: from where it was drawn, `ms` into `DURATION.base`. */
 export type Coming = { from: number; to: 0 | 1; ms: number };
-/** The most of a frame counted, in seconds, as `frameClock` has it: a frame slow to come takes nothing further than one on time. */
-const FRAME_MOST = 1 / 60;
 
 export const comeTo = ({ from, to, ms }: Coming): number => from + (to - from) * eased(to ? EASE : EASE_LEAVE, ms / (DURATION.base * 1000));
 
@@ -272,7 +270,7 @@ export function comings(was: ReadonlyMap<number, Coming>, from: Int32Array, own:
 export function comingStep(list: Map<number, Coming>, dt: number): boolean {
   let going = false;
   for (const [i, c] of list) {
-    c.ms += Math.min(Math.max(dt, 0), FRAME_MOST) * 1000;
+    c.ms += frameStep(dt) * 1000;
     if (c.ms < DURATION.base * 1000) going = true;
     else if (c.to) list.delete(i);
   }

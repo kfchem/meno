@@ -17,7 +17,7 @@ import { useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import type { Ink, InkLook } from "../store/types";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -332,7 +332,7 @@ function LightRound({ k, pointPx, chosen, to, gone }: { k: Ink; pointPx: number;
       if (to === 0) gone();
       return;
     }
-    material.opacity = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+    material.opacity = follow(material.opacity, to, frameStep(dt), TAU.quick);
     invalidate();
   });
   return <mesh geometry={geometry} material={material} frustumCulled={false} userData={chosen ? OVER_ALL : AS_ITS_OWN} raycast={NO_RAYCAST} />;

@@ -8,7 +8,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
-import { DURATION, TAU } from "../../../theme/motion";
+import { DURATION, TAU, frameStep } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { atomColour, ballCircles, bondRadiusOf, linedBall, type Style3D } from "../../../../lib/chem/style3d";
@@ -1005,7 +1005,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // (before the labels' Html places them, so that they are placed where the
   // atoms are drawn this frame, not the one before: FRAME_ORDER)
   useFrame((_, dt) => {
-    const step = Math.min(dt, 1 / 30);
+    const step = frameStep(dt);
     let moving = false;
     // (on its way to being another, or just come to rest from it: all of it where that has it, at once)
     const way = props.onTheirWay?.(m.id) ?? null;

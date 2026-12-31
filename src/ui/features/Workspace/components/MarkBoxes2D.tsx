@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
-import { DURATION } from "../../../theme/motion";
+import { DURATION, frameStep } from "../../../theme/motion";
 import { fadingOut } from "./labelFade";
 import { boxFill, outlineBand, type MarkBoxShape } from "./markBox";
 import { pageLength } from "../utils/pageScale";
@@ -37,11 +37,9 @@ export default function MarkBoxes2D({ boxes, leaving, atomsOf }: { boxes: readon
   const dpr = useThree((s) => s.viewport.dpr);
   const level = useRef(new Map<string, number>());
   const materials = useRef(new Map<string, THREE.MeshBasicMaterial[]>());
-  const onWay = useRef(false);
   useEffect(() => invalidate(), [boxes, leaving, invalidate]);
   useFrame((_, dt) => {
-    // (begun, one step on, whatever time went by before it: a page at rest draws no frames)
-    const d = Math.min(dt, onWay.current ? 1 / 20 : 1 / 60);
+    const d = frameStep(dt);
     let going = false;
     // (its outline thinner than a device pixel: a device pixel wide and as much fainter - components/drawnInk)
     const device = devicePx((camera as THREE.OrthographicCamera).zoom || 1, dpr);
@@ -59,7 +57,6 @@ export default function MarkBoxes2D({ boxes, leaving, atomsOf }: { boxes: readon
       }
     }
     for (const k of [...level.current.keys()]) if (!boxes.some((b) => b.key === k)) level.current.delete(k);
-    onWay.current = going;
     if (going) invalidate();
   });
   return (

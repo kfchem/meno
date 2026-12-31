@@ -14,6 +14,7 @@ import { waitsToSee } from "../utils/pressKeys";
 import { carriedByCycle, CycleChange, CycleEase, cyclePointed, cycleThings, membersOn, thingKey, wordsFollowing, wordsOfBranches } from "../utils/cycles";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { COLORS } from "../../../theme/colors";
+import { frameStep } from "../../../theme/motion";
 import ReactionArrow2D from "./ReactionArrow2D";
 import { useDrawnZoom } from "./drawnLayoutContext";
 import { holdLight, holdOrMove } from "../utils/holdPress";
@@ -117,7 +118,7 @@ const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, h
   change.current.take(c);
   const [, setStep] = useState(0);
   useFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 30);
+    const d = frameStep(dt);
     const moving = ease.current.step(d);
     if (!change.current.step(d) && !moving) return;
     setStep((n) => n + 1);

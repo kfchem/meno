@@ -11,7 +11,7 @@ import { copyTakesOver, dragCopy, pressWithKeys, withKeys } from "../utils/dragC
 import { asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
-import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
+import { DURATION, TAU, easeOut, follow, frameStep } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import { useConversationLit } from "./conversationLit";
@@ -69,7 +69,6 @@ const NARROWEST_EMS = 2;
 const SHADE_COLOR = new THREE.Color(SELECTION_SHADE);
 /** A caption's edges, as they are held and as they are seen: the same for all. */
 const EDGE_HELD = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
-const EDGE_SEEN = new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: EDGE_STRENGTH, depthTest: false, depthWrite: false, toneMapped: false });
 
 /** A caption as it is set about its middle, and the room it takes. */
 type Laid = { c: InLines; fs: number } & CaptionSet;
@@ -308,7 +307,8 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
             key={f.n}
             texts={f.items}
             family={f.font}
-            fadeIn={fadeIn && !whole}
+            // (those that take the place of others come as those go: `opacity` alone)
+            fadeIn={fadeIn && !whole && f.n === 0}
             opacity={f.opacity ?? (eased || table.comes ? strong : undefined)}
             seenAs={f.n === 0 ? seenAs : undefined}
             onDrawn={f.n === face.n && !gone ? (t) => (begins(), table.begins(), store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t), over.drawn(t)) : undefined}
@@ -580,12 +580,9 @@ function useNumbersOver(c: InLines, there: readonly TextItem[], opts: LayoutOpti
 function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: number) => void }) {
   const invalidate = useThree((st) => st.invalidate);
   const now = useRef(from);
-  // (its first frame is one step, whatever time went by with nothing drawn before it)
-  const most = useRef(1 / 60);
   useEffect(() => invalidate(), [to, invalidate]);
   usePartFrame((_, dt) => {
-    now.current = Math.abs(now.current - to) < 0.005 * Math.max(1, Math.abs(to)) ? to : follow(now.current, to, Math.min(dt, most.current), TAU.quick);
-    most.current = 1 / 20;
+    now.current = Math.abs(now.current - to) < 0.005 * Math.max(1, Math.abs(to)) ? to : follow(now.current, to, frameStep(dt), TAU.quick);
     onStep(now.current);
     invalidate();
   });
@@ -617,6 +614,9 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
   // (a table's columns', there until the last seen has gone)
   const [edges, setEdges] = useState(false);
   if (c.grid && (hovered || resizing) && !edges) setEdges(true);
+  // (the bars at its two edges, there until they have gone, with its light)
+  const [bars, setBars] = useState(false);
+  if (!c.grid && (hovered || resizing) && !bars) setBars(true);
   // taken hold of by a press held on it: where, from its middle, lit from there
   const [held, setHeld] = useState<(Held & Pt) | null>(null);
   useEffect(() => invalidate(), [held, invalidate]);
@@ -925,10 +925,10 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
       {edges && c.grid && (
         <TableEdges2D c={{ ...c, grid: c.grid }} fs={fs} halfW={halfW} halfH={halfH} margin={margin} active={hovered || resizing} toWorld={toWorld} onResizing={setResizing} onPointer={onEdge} onPress={onDown} gone={() => setEdges(false)} />
       )}
-      {(hovered || resizing) && !c.grid && (
+      {bars && !c.grid && (
         <>
-          <CaptionEdge side={-1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} onPress={onDown} />
-          <CaptionEdge side={1} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} onPress={onDown} />
+          <CaptionEdge side={-1} shown={hovered || resizing} gone={() => setBars(false)} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} onPress={onDown} />
+          <CaptionEdge side={1} shown={hovered || resizing} laid={laid} margin={margin} onResizing={setResizing} onPointer={onEdge} onPress={onDown} />
         </>
       )}
     </group>
@@ -980,7 +980,7 @@ function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone
     return () => void (as.seenAs.heard = undefined);
   }, [as, put]);
   usePartFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     const to = lit ? LIT : 0;
     let moving = false;
     if (Math.abs(litBy.current - to) < 1e-3) litBy.current = to;
@@ -1015,10 +1015,14 @@ function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone
  * A caption's edge, lit with it: dragged sideways - Meno's own pointer for
  * it, held through the drag over whatever the pointer goes, its words' text
  * cursor too - the caption made as wide as from its other edge to the
- * pointer, its words broken into lines at it, as one step.
+ * pointer, its words broken into lines at it, as one step. It comes and goes
+ * as the words' light does (`LitAndShaded`), as `shown`: going, it takes no
+ * press, and once gone says so (`gone`).
  */
 function CaptionEdge({
   side,
+  shown,
+  gone,
   laid,
   margin,
   onResizing,
@@ -1026,6 +1030,8 @@ function CaptionEdge({
   onPress,
 }: {
   side: -1 | 1;
+  shown: boolean;
+  gone?: () => void;
   laid: Laid;
   margin: number;
   onResizing: (on: boolean) => void;
@@ -1048,7 +1054,18 @@ function CaptionEdge({
   };
   const tall = 2 * (halfH + margin);
   // (gone - the pointer off the caption, the edges with it: no longer under it)
-  useEffect(() => () => onPointer(false), [onPointer]);
+  useEffect(() => (shown ? () => onPointer(false) : undefined), [onPointer, shown]);
+  const invalidate = useThree((st) => st.invalidate);
+  const seen = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
+  useEffect(() => () => seen.dispose(), [seen]);
+  useEffect(() => invalidate(), [shown, invalidate]);
+  usePartFrame((_, dt) => {
+    const to = shown ? EDGE_STRENGTH : 0;
+    // (let go of before a frame of it was drawn: gone too)
+    if (seen.opacity === to) return shown ? undefined : gone?.();
+    seen.opacity = Math.abs(seen.opacity - to) < 1e-3 ? to : follow(seen.opacity, to, frameStep(dt), TAU.quick);
+    invalidate();
+  });
   return (
     <group
       position={[side * (halfW + margin), 0, 0.001]}
@@ -1098,8 +1115,8 @@ function CaptionEdge({
       } })}
     >
       {/* (held as far on the screen at any zoom, and never narrower than it is seen; seen as wide on the page at every zoom) */}
-      <mesh args={[SQUARE, EDGE_HELD]} renderOrder={6} scale={[reachAt(EDGE_HOLD_PX, 1 / px, pageLength(EDGE_PX)), tall, 1]} />
-      <mesh args={[SQUARE, EDGE_SEEN]} renderOrder={6} scale={[pageLength(EDGE_PX), tall * 0.6, 1]} />
+      {shown && <mesh args={[SQUARE, EDGE_HELD]} renderOrder={6} scale={[reachAt(EDGE_HOLD_PX, 1 / px, pageLength(EDGE_PX)), tall, 1]} />}
+      <mesh args={[SQUARE, seen]} raycast={NO_RAYCAST} renderOrder={6} scale={[pageLength(EDGE_PX), tall * 0.6, 1]} />
     </group>
   );
 }

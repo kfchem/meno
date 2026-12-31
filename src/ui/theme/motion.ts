@@ -103,6 +103,15 @@ export function eased(curve: readonly [number, number, number, number], u: numbe
   return at(y1, y2, (lo + hi) / 2);
 }
 
+/**
+ * How far something that comes into view by a fade of its own is at `u` of its time - an atom's number, R and S, E and Z, a word by a bond
+ * or a bracket: the same share in every frame (over `DURATION.base`), as the pointer's lights go out. It is seen in its first frame, and
+ * no half of it is there at once, as on `EASE`. What comes as a whole structure grows instead (`utils/appear`).
+ */
+export function evenly(u: number): number {
+  return Math.min(Math.max(u, 0), 1);
+}
+
 /** The easing curve: cubic, out. */
 export function easeOut(u: number): number {
   const t = Math.min(Math.max(u, 0), 1);
@@ -117,6 +126,23 @@ export function easeOut(u: number): number {
 export function easeInOut(u: number): number {
   const t = Math.min(Math.max(u, 0), 1);
   return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
+/** The longest after the last a frame comes in time, in seconds. */
+const IN_TIME = 1 / 20;
+/** What a frame after a wait counts as, in seconds: one on time. */
+const ONE_FRAME = 1 / 60;
+
+/**
+ * The step an ease takes in a frame that came `dt` seconds after the last: the one rule for all of the page, with no cap of a place's own.
+ * The page draws only while something changes, so that the first frame after it stood still is told of all that time. A frame that came in
+ * time counts as long as it was, so that an ease lasts as long on a slow machine; one after a wait counts the less the longer the wait,
+ * down to a single frame's worth, from 0.15 s on, so that an ease is seen from its start. In between, a page that draws steadily slower
+ * than 20 frames a second goes on at more than a frame's worth at a time: at 15 a second an ease takes 1.8 times as long, not four times.
+ */
+export function frameStep(dt: number): number {
+  const s = Math.max(dt, 0);
+  return s <= IN_TIME ? s : Math.max((IN_TIME * IN_TIME) / s, ONE_FRAME);
 }
 
 /**

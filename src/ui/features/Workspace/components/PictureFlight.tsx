@@ -13,7 +13,7 @@
 import * as THREE from "three";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { COLORS } from "../../../theme/colors";
 import { useEditorStore } from "../store";
 import type { PictureFlight as Flight } from "../store/types";
@@ -164,7 +164,7 @@ export default function PictureFlight({ f }: { f: Flight }) {
       }
     } else {
       const to = f.now.over ? zoom : f.from.k;
-      m.k = Math.abs(m.k - to) < to * 1e-4 ? to : follow(m.k, to, Math.min(dt, 1 / 20), TAU.move);
+      m.k = Math.abs(m.k - to) < to * 1e-4 ? to : follow(m.k, to, frameStep(dt), TAU.move);
     }
     const k = m.k;
     const P = { x: pointer.x - rect.left, y: -(pointer.y - rect.top) };

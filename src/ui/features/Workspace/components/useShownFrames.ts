@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { follow, TAU } from "../../../theme/motion";
+import { follow, TAU, frameStep } from "../../../theme/motion";
 import type { Frame } from "../workflow/entries";
 import { buttonHeld, movedByKeys } from "./buttonHeld";
 
@@ -35,7 +35,7 @@ export function useShownFrames(sets: readonly (Frame & { id: number })[]): Reado
     if (away) invalidate();
   }, [away, sets, invalidate]);
   useFrame((_, dt) => {
-    const step = Math.min(dt, 1 / 30);
+    const step = frameStep(dt);
     let moved = false;
     for (const b of goals.current) {
       const f = shown.current.get(b.id);

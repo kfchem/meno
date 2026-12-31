@@ -1,4 +1,4 @@
-import { DURATION } from "../../../theme/motion";
+import { DURATION, TAU, follow } from "../../../theme/motion";
 
 /**
  * How the pointer's blue comes in and goes out - the ring behind the atom
@@ -60,4 +60,11 @@ export function lightStep(l: Light, inward: boolean, dt: number, comes = RING_IN
   l.s = l.from.s * (1 - l.from.t);
   if (l.u === 0) Object.assign(l, unlit());
   return l;
+}
+
+/** An arrow's handles `dt` seconds on: they follow the pointer in (`TAU.quick`), and go out as its lights do (`lightStep`). */
+export function gripStep(l: Light, inward: boolean, dt: number): Light {
+  if (!inward) return lightStep(l, false, dt);
+  const s = follow(l.s, 1, dt, TAU.quick);
+  return Object.assign(l, s > 0.99 ? lit() : { u: s, s, from: null });
 }
