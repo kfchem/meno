@@ -69,11 +69,11 @@ describe("a turn's frames", () => {
     expect(more.out[0].g.shown).toBeLessThanOrEqual(deg(38));
   });
 
-  it("keep a long frame to what a spring takes: a stalled one moves it no more than 50 ms of frames", () => {
+  it("keep a long frame to what a spring takes: one after a stall moves it no more than one on time", () => {
     const g = turnMoved(turnBegun(0), 0);
     const slow = turnFrame(g, deg(45), NONE, 10_000).gesture;
-    const long = turnFrame(g, deg(45), NONE, 50).gesture;
-    expect(slow.shown).toBe(long.shown);
+    const onTime = turnFrame(g, deg(45), NONE, 1000 / 60).gesture;
+    expect(slow.shown).toBeCloseTo(onTime.shown, 12);
     expect(Number.isFinite(slow.shown)).toBe(true);
   });
 });

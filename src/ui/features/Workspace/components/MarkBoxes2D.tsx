@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
-import { DURATION } from "../../../theme/motion";
+import { DURATION, frameStep } from "../../../theme/motion";
 import { fadingOut } from "./labelFade";
 import { boxFill, outlineBand, type MarkBoxShape } from "./markBox";
 import { pageLength } from "../utils/pageScale";
