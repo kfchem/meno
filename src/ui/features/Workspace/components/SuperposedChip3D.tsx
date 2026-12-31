@@ -50,6 +50,8 @@ export default function SuperposedChip3D({
     size.current = chipsUnder(laid[0], laid, frames);
   }
   const { id } = laid[0].superposed!;
+  // (the atoms of the first, and where its middle was: with others its middle is another, and the chip goes to under it from where it hangs)
+  const about = useRef({ atoms: laid[0].atoms, x: NaN });
   // (once its structures are drawn in this frame of the page)
   useFrame((_, dt) => {
     const under = laid.flatMap((m) => glide.lows.get(m.id) ?? []);
@@ -62,6 +64,8 @@ export default function SuperposedChip3D({
     const to = chipsPlace(seen, x, size.current, drawnIn(model, labelReachOf(store)?.values()));
     const [aside, at] = [to.x - x, hung.current];
     const step = Math.min(dt, 1 / 20);
+    if (at && about.current.atoms !== laid[0].atoms && !Number.isNaN(about.current.x)) at.aside += about.current.x - x;
+    about.current = { atoms: laid[0].atoms, x };
     hung.current = at ? { aside: follow(at.aside, aside, step, CHIP_TAU), y: follow(at.y, to.y, step, CHIP_TAU) } : { aside, y: to.y };
     // (first hung, too: its structures' own chips go under it)
     if (Math.abs(hung.current.y - to.y) > 1e-3 || Math.abs(hung.current.aside - aside) > 1e-3 || !glide.feet.has(id)) invalidate();

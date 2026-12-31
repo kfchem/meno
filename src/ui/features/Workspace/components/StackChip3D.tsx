@@ -59,6 +59,7 @@ export default function StackChip3D({
   const { camera, invalidate } = useThree();
   const group = useRef<THREE.Group>(null!);
   const low = useRef<number | null>(null);
+  const about = useRef({ id: shown.id, atoms: shown.atoms, x: shown.at.x, off: 0 });
   const facts = useMemo(
     () => ({ count, frame: index, title: shown.title, about: shown.calc ? calcLine(shown.calc) : undefined, results: stackedResults(shown, frame), unread: shown.calc?.unread, made: shown.made }),
     [count, index, shown, frame],
@@ -69,7 +70,14 @@ export default function StackChip3D({
     const to = b.minY;
     low.current = low.current == null ? to : follow(low.current, to, Math.min(dt, 1 / 20), CHIP_TAU);
     if (Math.abs(low.current - to) > 1e-3) invalidate();
-    group.current.position.set(shown.at.x, low.current, 0);
+    // (its atoms others, its middle is another: gone over to under it from where it hangs - another of the stack shown, or it moved, at once)
+    const was = about.current;
+    let off = was.id === shown.id ? was.off : 0;
+    if (was.id === shown.id && was.atoms !== shown.atoms) off += was.x - shown.at.x;
+    off = Math.abs(off) < 1e-3 ? 0 : follow(off, 0, Math.min(dt, 1 / 20), CHIP_TAU);
+    if (off !== 0) invalidate();
+    about.current = { id: shown.id, atoms: shown.atoms, x: shown.at.x, off };
+    group.current.position.set(shown.at.x + off, low.current, 0);
   });
   return (
     <group ref={group}>

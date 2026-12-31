@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { labelFont } from "../../../../lib/chem/labelFonts";
 import { useLabelFontUrl } from "../../../fonts/typefaces";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { setAhead } from "./lettersAhead";
 import OffPage from "./OffPage";
 import { TextBatch } from "./textBatch";
 import { useIdleStart } from "./warmShaders";
@@ -24,7 +25,8 @@ import { useIdleStart } from "./warmShaders";
  * over a drawing are, are compiled - after a frame of the page's, never in
  * it; again as the typeface changes. Kept, unseen, so that its shaders are
  * kept: the first drawing draws with them, never waiting a frame on a
- * shader made for it.
+ * shader made for it. And from then on, a few at a time while the page is
+ * idle, the runs labels are made of are set in it (./lettersAhead).
  */
 export default function WarmShaders2D() {
   const idle = useIdleStart();
@@ -72,8 +74,10 @@ function Warmed({ idle }: { idle: boolean }) {
     check();
     return stop;
   }, [batch, opts.fontFamily]);
+  const ready = idle && !!batch && set === batch;
+  useEffect(() => (ready ? setAhead(font!, opts.fontFamily) : undefined), [ready, font, opts.fontFamily]);
   return (
-    <OffPage ready={idle && !!batch && set === batch} again={batch}>
+    <OffPage ready={ready} again={batch}>
       {batch && <primitive object={batch.root} />}
       <mesh>
         <circleGeometry args={[1, 8]} />

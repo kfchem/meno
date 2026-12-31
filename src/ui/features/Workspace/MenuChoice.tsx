@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
+import { Leaving } from "../../theme/leaving";
 import { ChoicesOpen, EASING_BOX, useRowOpen } from "./choicesOpen";
 
 /** One choice of a set: its name, whether it is the one the thing has now, and choosing it - a typeface's name shown in itself (`face`). */
@@ -45,6 +46,24 @@ export function ChoicesEasing({ open, name, className = "", intoView = false, ch
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/**
+ * A row, a line or a form of a card or a panel that comes and goes: its room opens and shuts as a menu's choices do
+ * (`ChoicesEasing`), what lies below going along - and going, it takes no click and no key and is not read out.
+ */
+export function RowEasing({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <ChoicesEasing open={open}>
+      <Leaving>
+        {(held, leaving) => (
+          <div {...held} inert={leaving}>
+            {children}
+          </div>
+        )}
+      </Leaving>
+    </ChoicesEasing>
   );
 }
 

@@ -576,17 +576,17 @@ export default function QuickAdd({
       )}
       {/* (the SMILES field, likewise) */}
       {!wired && (
-        <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "smiles" ? "1fr" : "0fr", opacity: open === "smiles" ? 1 : 0 }}>
+        <Room open={open === "smiles"}>
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
             <SmilesField width={width - 8} widest={within.width - 2 * MENU_MARGIN - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onWords={onWords} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
-        </div>
+        </Room>
       )}
       {/* (a scheme's row, likewise: each put down where Quick Add was opened, as the row's own are) */}
       {!wired && !typed && (
-        <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: panelShows(open, "scheme") ? "1fr" : "0fr", opacity: panelShows(open, "scheme") ? 1 : 0 }}>
+        <Room open={panelShows(open, "scheme")}>
           <div className="overflow-hidden" inert={!panelShows(open, "scheme")}>
             <div role="group" aria-label="Scheme" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
               {scheme.map((c) =>
@@ -602,7 +602,7 @@ export default function QuickAdd({
               )}
             </div>
             {/* (the orbitals, in a row under it, each the orbital itself: taken by a press, as a shape is - an atom's, then a bond's) */}
-            <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "orbitals" ? "1fr" : "0fr", opacity: open === "orbitals" ? 1 : 0 }}>
+            <Room open={open === "orbitals"}>
               <div className="overflow-hidden" inert={open !== "orbitals"}>
                 <div role="group" aria-label="Orbital" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
                   {[...ATOM_ORBITALS, ...BOND_ORBITALS].map((form) => (
@@ -610,13 +610,13 @@ export default function QuickAdd({
                   ))}
                 </div>
               </div>
-            </div>
+            </Room>
           </div>
-        </div>
+        </Room>
       )}
       {/* (the projections, likewise: each tool puts its solid down where Quick Add was opened) */}
       {!wired && !typed && (
-        <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "projections" ? "1fr" : "0fr", opacity: open === "projections" ? 1 : 0 }}>
+        <Room open={open === "projections"}>
           <div className="overflow-hidden" inert={open !== "projections"}>
             <div role="group" aria-label="Projections" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
               {projections.map((c) => (
@@ -624,11 +624,11 @@ export default function QuickAdd({
               ))}
             </div>
           </div>
-        </div>
+        </Room>
       )}
       {/* (the marks on the page, likewise: each shape drawn from where Quick Add was opened, by a drag from its icon or traced with the button up; the pen, its card opened) */}
       {!wired && !typed && (
-        <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "marks" ? "1fr" : "0fr", opacity: open === "marks" ? 1 : 0 }}>
+        <Room open={open === "marks"}>
           <div className="overflow-hidden" inert={open !== "marks"}>
             <div role="group" aria-label="Marks on the page" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
               {SHAPE_KINDS.map((k) => (
@@ -637,11 +637,11 @@ export default function QuickAdd({
               <RowIcon name={PEN.name} icon={PEN.icon} onClick={() => onChoose(PEN.id)} />
             </div>
           </div>
-        </div>
+        </Room>
       )}
       {/* (opening below the row in a short ease, not at once) */}
       {!typed && (
-      <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: calcOpen ? "1fr" : "0fr", opacity: calcOpen ? 1 : 0 }}>
+      <Room open={calcOpen}>
         <div className="overflow-hidden">
           <div className={wired ? "" : "mt-1 pt-1 border-t border-gh-line"} style={{ width: width - 8 }}>
             {!calcMade ? null : steps.length || offered.length ? (
@@ -651,7 +651,7 @@ export default function QuickAdd({
             )}
           </div>
         </div>
-      </div>
+      </Room>
       )}
     </motion.div>
   );
@@ -1342,6 +1342,19 @@ export function Under({ shown, children }: { shown: boolean; children: ReactNode
       <div className="min-h-0 overflow-hidden" inert={!shown} aria-hidden={!shown || undefined}>
         {kept.current}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The room under Quick Add's row that a group of it opens in - the SMILES field, the scheme's icons, a workflow's steps - as high as
+ * what it holds, or none: come and gone as a menu is (`DURATION.base`), evenly both ways, so that of two that change places the one
+ * gives what the other takes and Quick Add stays as high as it is (theme/opening `curveOf`).
+ */
+function Room({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div className="grid transition-[grid-template-rows,opacity] duration-160 ease-meno-leave" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0 }}>
+      {children}
     </div>
   );
 }

@@ -216,11 +216,40 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   word at their corner; and the number under one that a step numbered
   is as strong as it. Nothing of a structure, or by it, has a time of
   its own.
+- **A mark comes, goes and changes by itself by one rule**
+  (`utils/markPresence`, `components/markPresence`): a reaction arrow, a
+  "+", a shape, an electron-pushing arrow, an arrow between atoms and an
+  orbital put down come from nothing to their strength over `base`, at
+  their size and in their place, eased out (`easeOut`); taken off, they go
+  the same way back, as words do. One changed where it lies - an arrow's
+  kind, its dashes, its weight, its place where no hand is on it - goes
+  over there: what it was goes as what it is comes, the two together never
+  fainter than either; a colour alone, a shape's fill, in `quick`. Words
+  given another colour or typeface do so once their new letters are drawn.
+  Undo and redo do the same, and a change in the middle of another goes on
+  from what is drawn. One on a structure stays on its atoms, wherever they
+  go meanwhile. The document is changed at once, and nothing of what is
+  going takes the pointer. What comes or goes with a structure is as
+  strong as that instead; what a hand holds is as the hand has it, and one
+  drawn out is put down as strong as it was seen. There at once are the
+  marks of a file opened, of a page or a tab first shown, of a talk, and of
+  every drawing of the page made for a picture, a print or a slide.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
 - **Curves**: `EASE` for what comes in or moves; `EASE_LEAVE` for what
   goes out of view; `EASE_SLIDE` for a panel sliding beside the canvas.
+- **A label that changes is never blank**: its letters are those of the
+  drawing in every frame. Letters set once - in any label, at any size - are
+  at hand from then on (`components/setLetters`), so a label that becomes
+  another is drawn so in the frame its bonds are, and what stays the same in
+  it, the N of an NH become N, neither goes nor fades. The letters of the
+  usual labels are set ahead, a few at a time while the page is idle
+  (`components/lettersAhead`). **The drawing never waits for letters**: where
+  one was never set before, which takes a frame or two, the bonds are the new
+  ones at once, and what was drawn of the label stays as it was, where it
+  was, till its new letters are set (`components/textBatch`). So too for
+  words on the page, another typeface and another size.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
@@ -228,8 +257,41 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.
+- **A molecule in 3D holds still as it is changed** (`utils/heldStill`): it
+  is drawn and turned about the middle of its atoms, and an atom more or
+  fewer moves that middle. In the frame of the change everything drawn of it
+  is told about the new middle, so that no atom that stays moves by a pixel,
+  in any frame, and its labels, numbers, measured distances, shade and chip
+  go with it - in a superposition, every structure's
+  (`utils/superposedGlide`). An atom that comes grows out of the atom it
+  hangs on over `base`, one that goes shrinks back into it, a group whole;
+  where it hangs on none, or on two as near, it does so where it is. A bond
+  that comes or goes thickens or thins with them, and the sticks of a bond of
+  another order part or close as the other look is gone over to. Undo and
+  Redo do the same, and a change in the middle of one goes on from what is
+  drawn. A molecule fewer than half of whose atoms were there before - a file
+  opened, a page shown - is simply there.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
+- **Fit asked for by hand** (its key, the menu) is always gone to, eased
+  over `move`, the first of a page too; what is opened is simply there,
+  shown whole (`components/FitToContent2D`).
+- **A panel's page chosen** - a section of Settings, Drawing or 3D in
+  Styles - goes over the one left in `quick`, both evenly
+  (`EASE_LEAVE`), the one left under it till it is there and the panel's
+  height with them (`controls/PageOver`). A 3D style's picture drawn
+  after its card is there fades in the same way.
+- **What goes, goes as it came**: Quick Add's groups open and shut in
+  `base`, evenly both ways, so that it stays as high as it is as one
+  takes another's place; an icon's name fades out where it stood; a
+  tab of the column gives its room up as it fades. Going, none of them
+  takes a click or a key, nor is read out.
+- **A row, a form or a button that comes or goes** makes its room eased,
+  what lies by it going along: a row or a form of a card or a panel
+  opens and shuts as a menu's choices do (`MenuChoice` `RowEasing`), an
+  Export kind's own rows go over the last kind's, *Reset all* takes its
+  room from the field beside it. A drawing style's preview goes over to a
+  style chosen or gone back to, and follows a slider as it goes.
 - A highlight's strength is eased, not switched: on in `quick` with
   `EASE`, off in `quick` with `EASE_LEAVE`.
 - **What moves for as long as it lasts** (a running step's turning icon,

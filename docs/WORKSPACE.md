@@ -2366,6 +2366,11 @@ space-filling side by side is better science than either alone.
   a start finds its letters made and is drawn with them from its first
   frame, as every later one is. The label and the disc are compiled once
   the page is idle and the letters are set, again as the typeface changes.
+  From then on, four at a time and only while the page has nothing else to
+  do, the runs the usual labels are made of - the elements, H and its
+  counts, charges, Meno's own groups - are set as well
+  (components/lettersAhead), so that a label changed to one of them has its
+  letters in the same frame as its bonds.
   What is kept only for its shaders is no part of the page
   (components/OffPage): it stands in a group that is not in the page's
   scene, so it is never drawn, and in a layer whose pointer events are off,
