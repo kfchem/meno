@@ -24,6 +24,8 @@ import WarmShaders3D from "./WarmShaders3D";
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 vi.mock("../utils/occlusions", async (actual) => ({ ...(await actual<object>()), askOcclusion: () => new Promise(() => undefined) }));
 vi.mock("../../../fonts/typefaces", async (actual) => ({ ...(await actual<object>()), useLabelFontUrl: () => "typeface.woff" }));
+// (none set ahead: what is kept is asked here, not what is made ready while the page is idle)
+vi.mock("./lettersAhead", () => ({ setAhead: () => () => undefined }));
 // (the letters set at once, as a square a ray would meet)
 vi.mock("./textBatch", async () => {
   const three = await import("three");
