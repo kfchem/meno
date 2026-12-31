@@ -90,9 +90,13 @@ describe("Take frames", () => {
     expect(ok(takeFrames([irc], "last")).kept[0]).not.toHaveProperty("properties");
     // (a name no molecule holds: said, as one some do not are)
     expect(ok(takeFrames([irc], "last", 1, ["path", "pc"])).said).toBe("1 frame of 1 molecule: the last, keeping its molecule's path and pc · pc not on any molecule");
-    // (a molecule that does not hold a name another does: said, never passed over - as typed, never made small)
+    // (a molecule that does not hold a name another does: said, never passed over; one typed with other capitals is the one there is)
     const other: Molecule3D = { ...irc, id: 8, title: "irc b", properties: [{}, {}, { species: value("species-3") }, {}, {}] as Record<string, Property>[] };
-    expect(ok(takeFrames([irc, other], "last", 1, ["Path", "path"])).said).toBe("2 frames of 2 molecules: the last, keeping its molecule's Path and path · Path not on any molecule · path not on 1 molecule");
+    expect(ok(takeFrames([irc, other], "last", 1, ["Path", "path"])).said).toBe("2 frames of 2 molecules: the last, keeping its molecule's path · Path read as path · path not on 1 molecule");
+    // (its own capitals kept in the line, where that is how it is held; and one that fits two is asked for)
+    const capitals = { ...irc, properties: [{}, {}, {}, {}, { MW: value(46.07), mw: value(46), Mark: value("a") }] as Record<string, Property>[] };
+    expect(ok(takeFrames([capitals], "first", 1, ["mark", "MW"])).kept[0].properties).toEqual({ Mark: value("a"), MW: value(46.07) });
+    expect(takeFrames([capitals], "last", 1, ["Mw"])).toEqual({ ok: false, said: '"Mw" may be MW or mw: write it as one of them is' });
     // (its entry frame taken, holding its molecule's own: no "kept its own" said)
     expect(ok(takeFrames([irc], "entry", 1, ["path", "species"])).said).toBe("1 frame of 1 molecule: each one's entry frame, keeping its molecule's path and species");
     // (a molecule of several entry frames - each an entry of its own - has none of its own to keep)
