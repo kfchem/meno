@@ -30,6 +30,7 @@ import { DURATION, easeOut, frameClock } from "../../../theme/motion";
 import { glideAt, partsOf, planGlide, type GlidePlan, type Pt } from "../utils/glide";
 import { rowsBegun, rowsKept, type RowsOnWay } from "../utils/rowsOnWay";
 import { atomsOnWay, layoutOnWay, strokeMade, WAY_LEAST, wayBetween, wayFound, type Inks, type LaidDrawing, type LayoutWay } from "../utils/layoutOnWay";
+import { SideOver } from "../utils/sideOver";
 import { labelReach } from "../workflow/selectionSet";
 import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
@@ -568,6 +569,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     setGrowStep((n) => n + 1);
     invalidate();
   });
+  const sides = useRef<SideOver>(null!);
+  sides.current ??= new SideOver();
   // Coming into view, going, or on the way somewhere: drawn again every frame until there - each frame the next step of it, worked out
   // before the frame is drawn (React's own time for it may come after that frame, which would then show the last step again), all that
   // moves by the same step (`DrawnClock`) - and the clock of what comes and goes a frame on, but for those the frame first draws: it
@@ -579,7 +582,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const comes = appearing.current || leavingNow.current;
     const g = glide.current;
     const gap = gapEase.current;
-    const moves = moveClock.tick(dt, g != null || gap != null);
+    const moves = moveClock.tick(dt, g != null || gap != null || sides.current.busy);
     if (!comes && !moves) return;
     if (comes && !first?.alone) {
       const was = appearClock.now();
@@ -601,10 +604,10 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     });
     firstUndrawn.current = null;
     // (all there: drawn so by this step, and no frame asked for after it)
-    if (appearing.current || leavingNow.current || glide.current || gapEase.current || moveClock.busy()) invalidate();
+    if (appearing.current || leavingNow.current || glide.current || gapEase.current || sides.current.busy || moveClock.busy()) invalidate();
   });
   useEffect(() => {
-    if (glide.current || appearing.current || leavingNow.current) invalidate();
+    if (glide.current || appearing.current || leavingNow.current || sides.current.busy) invalidate();
   });
   // (the model's bonds as the layout takes them, the same list while the
   // bonds and the atoms' places are: a drag moves atoms and keeps both)
@@ -841,7 +844,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // (how far it has gone over, where it goes over as it stands; and what it was last laid out by)
   const over = glide.current?.plan === STAYS ? glide.current.e : 1;
   const laidBy = useRef<{ model: Model; given: readonly unknown[]; rings: readonly unknown[] } | null>(null);
-  const layout: LaidOut = useMemo(() => {
+  const laidOut: LaidOut = useMemo(() => {
     const g = glide.current;
     const by = laidBy.current;
     const anew = by != null && (by.model !== model || !sameList(by.rings, [aromaticEnabled, aromaticRings, ringFills])) && sameList(by.given, [style, layoutZoom, fonts, abbreviations]);
@@ -881,6 +884,14 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     return g.e === 0 && f?.first && f.way === g.way ? f.first.layout : layoutOnWay(g.way, g.e, Math.min(1, (moveClock.now() - g.start) / TINT_MS));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- over: a frame of the way; the model and what else is read with it, as a way begins
   }, [written, drawnAtoms, ended, bonds, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel, over]);
+  // (an atom dragged: a double bond's second line that goes to its other side goes across meanwhile - utils/sideOver)
+  const sidesAt = sides.current.busy ? moveClock.now() : 0;
+  const layout: LaidOut = useMemo(() => {
+    if (moveDrag.active && laidOut !== endLaid.current?.layout && !glide.current && pageSeen()) return sides.current.drawn({ atoms: written, bonds: shownBonds, layout: laidOut }, lastLaid.current, moveClock.now());
+    sides.current.end();
+    return laidOut;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sidesAt: a frame of the way; the atoms and bonds are those it is laid out from
+  }, [laidOut, moveDrag.active, sidesAt]);
   laidBy.current = { model, given: [style, layoutZoom, fonts, abbreviations], rings: [aromaticEnabled, aromaticRings, ringFills] };
   // (and the atoms on their way out of another, or into one, where they are drawn)
   const onWay = layout !== endLaid.current?.layout && glide.current?.way?.end === endLaid.current?.layout ? glide.current?.way : undefined;

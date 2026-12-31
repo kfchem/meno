@@ -562,3 +562,38 @@ describe("a structure that atoms come to, or go from", () => {
     expect(doc.getState().model.atoms.slice(-2).map((a) => a.id)).toEqual([nextId, nextId + 1]);
   });
 });
+
+describe("an atom dragged across a double bond", () => {
+  it("has the bond's second line go across while the drag goes on, the atom where the pointer has it in every frame", async () => {
+    const { doc, frame, now } = await page(1);
+    const at = (id: number) => doc.getState().model.atoms.find((a) => a.id === id)!;
+    await act(async () => doc.edit("butene", (d) => ({ ...d, aromaticRings: {}, model: { ...d.model, atoms: [[1, 0, 0], [2, 1.3, 0.75], [3, 2.6, 0], [4, 3.9, 0.75]].map(([id, x, y]) => ({ ...d.model.atoms[0], id, x, y })), bonds: [[1, 2, 1], [2, 3, 2], [3, 4, 1]].map(([a, b, order], i) => ({ ...d.model.bonds[0], id: i + 1, a, b, order })) as typeof d.model.bonds } })));
+    for (let i = 0; i < 40; i++) await frame();
+    /** How far off the double bond its two lines are, at their middles. */
+    const offs = () => {
+      const [a, b] = [now().atoms.find((x) => x.id === 2)!, now().atoms.find((x) => x.id === 3)!];
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const part = now().layout.parts![0];
+      const k = part.its!.bonds.findIndex((i) => now().bonds[i].order === 2);
+      return now().layout.lines.filter((_, i) => part.whose!.lines[i] === k).map((l) => (((l.y1 + l.y2) / 2 - a.y) * dx - ((l.x1 + l.x2) / 2 - a.x) * dy) / Math.hypot(dx, dy));
+    };
+    const side = () => offs().sort((p, q) => Math.abs(q) - Math.abs(p))[0];
+    const was = side();
+    const st = () => storeOf(doc).getState();
+    await act(async () => st().beginMoveDrag(1, { x: 0, y: 0 }));
+    let [seen, most, last] = [0, 0, was];
+    for (let k = 1; k <= 24; k++) {
+      const y = 0.15 * k;
+      await act(async () => st().setMoveDragPreview(at(1).x, y));
+      await frame();
+      expect(now().atoms.find((x) => x.id === 1)).toMatchObject({ y });
+      expect(now().layout.lines.some((l) => Math.min(Math.abs(l.y1 - y), Math.abs(l.y2 - y)) < 1e-6)).toBe(true);
+      const s = side();
+      if (Math.abs(s - last) > 1e-3) [seen, most] = [seen + 1, Math.max(most, Math.abs(s - last))];
+      last = s;
+    }
+    expect(last * was).toBeLessThan(0);
+    expect(seen).toBeGreaterThan(4);
+    expect(most).toBeLessThan(0.5 * Math.abs(last - was));
+  });
+});
