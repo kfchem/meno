@@ -2623,8 +2623,9 @@ the kinds the plugins here or on offer online (their catalogue entries'
   (`utils/surfaces.ts`, `surfaceWorker.ts`) for the surface at the value:
   marching cubes over axes that may lean (`utils/isosurface.ts`, three.js's
   tables), each point's normal down the values' slope; the grid sent once,
-  the value as often as it changes, one at a time, the last value asked
-  for winning. Placed about the shown frame's centre, as the atoms are; in
+  its values as the text they came in, which the worker reads, so that the
+  page's thread does not; the value as often as it changes, one at a time,
+  the last value asked for winning. Placed about the shown frame's centre, as the atoms are; in
   the 3D style's two colours (`surfacePlus`, `surfaceMinus`; at first a
   muted blue and orange), seen through, fading in and out, and going over
   from one value, grid or colouring to the next (`utils/surfaceLayers.ts`;

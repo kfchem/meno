@@ -12,6 +12,8 @@ export type Vec3 = [number, number, number];
 
 /** A grid as the mesher takes it: its values, last axis fastest; its counts, origin and axes, in the units the mesh is wanted in. */
 export type MeshGrid = { values: Float32Array; counts: Vec3; origin: Vec3; axes: [Vec3, Vec3, Vec3] };
+/** The same as it is sent to the worker: its values as the text a grid carries them in (lib/calc/results `Grid`). */
+export type SentGrid = Omit<MeshGrid, "values"> & { text: string };
 
 /** A surface as drawn: three numbers a point, three points a triangle, and each point's normal - and its colour, where another grid colours it. */
 export type Mesh = { positions: Float32Array; normals: Float32Array; colours?: Float32Array };
