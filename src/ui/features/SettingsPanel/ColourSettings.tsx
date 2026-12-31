@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import clsx from "clsx";
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { heardAt } from "../../page";
+import { RowEasing } from "../Workspace/MenuChoice";
 import { RISE } from "../../theme/motion";
 import Takes from "../../controls/Takes";
 import { takesSaid } from "../../controls/number";
@@ -47,6 +48,8 @@ export default function ColourSettings() {
   const sets = allSets(colours);
   const chosen = setInUse(colours);
   const own = !isBuiltIn(chosen.id);
+  // (a set made while this is open comes into view; those there as it opened are simply there)
+  const [there] = useState(() => new Set(sets.map((s) => s.id)));
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -90,6 +93,7 @@ export default function ColourSettings() {
               }}
               className={clsx(
                 "text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer outline-none",
+                !there.has(s.id) && "meno-fade-in",
                 on ? "border-accel-base bg-accel-lightbase/40 ring-1 ring-accel-base" : "border-gh-line bg-white hover:bg-gh-base",
               )}
             >
@@ -136,8 +140,10 @@ export default function ColourSettings() {
         )}
       </div>
       {/* the user's own set in use: its colours to change */}
-      {own && (
-        <div role="list" aria-label={`Colours of ${chosen.name}`} className="mt-3 flex flex-wrap items-center gap-2">
+      {/* (its room opening and shutting as another set is chosen; as wide beside it and under it as the ring round a colour being changed) */}
+      <div className="-mx-1">
+      <RowEasing open={own}>
+        <div role="list" aria-label={`Colours of ${chosen.name}`} className="px-1 pt-3 pb-1 flex flex-wrap items-center gap-2">
           {chosen.colours.map((c, i) => (
             <button
               key={c}
@@ -195,7 +201,8 @@ export default function ColourSettings() {
             </button>
           )}
         </div>
-      )}
+      </RowEasing>
+      </div>
       {open?.kind === "set" && (
         <Popover x={open.x} y={open.y} onClose={() => setOpen(null)} menu>
           {[
