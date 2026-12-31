@@ -296,6 +296,17 @@ describe("a file dropped on an empty page", () => {
     }
   });
 
+  it("one with a text read in the column alone: nothing is on the page, and a file of either kind is fitted as on an empty one", async () => {
+    const empty = await dropped(DROPPED[0][1], { x: 8, y: 5 });
+    for (const [name, put] of DROPPED) {
+      const { store, put: done, seen, rest } = await page();
+      await done(() => store.getState().addTexts([{ name: "a.txt", text: "a" }]));
+      await act(async () => void (await put(store, { x: 8, y: 5 })));
+      await rest();
+      expect(seen().zoom, name).toBeCloseTo(empty.view.zoom, 6);
+    }
+  });
+
   it("a drawing's larger than the view: all of it seen", async () => {
     for (const [name, put] of [["alone", (s, at) => putPointed(s, drawing, at, "add structure", true)], ["among several", (s, at) => putSeveral(s.getState, [{ kind: "record", name: "one.doodle", drawn: drawing, given: true }], at, quiet)]] as [string, Put][]) {
       const { store, first, view, atoms } = await dropped(put, { x: 0, y: 0 });
@@ -444,14 +455,20 @@ describe("a file brought onto a page that holds something", () => {
   it.each([
     ["a box", (s) => s.getState().addShape({ kind: "rect", x0: -6, y0: -6, x1: 6, y1: 6 } as never)],
     ["an arrow", (s) => s.getState().addArrow(-10, -8)],
-  ] as [string, (s: Store) => void][])("a page that holds %s alone holds something: a structure's file dropped there leaves the view, all of it seen", async (_, holds) => {
-    const { store, put, seen, rest } = await page();
-    await put(() => holds(store));
-    const was = seen();
-    await act(async () => putStructure(store.getState(), (await structure()).result, { x: 8, y: 5 }, false));
-    expect(seen()).toEqual(was);
-    await rest();
-    expect(seen()).toEqual(was);
+  ] as [string, (s: Store) => void][])("a page that holds %s alone holds something: a structure's file dropped there, and a drawing's opened, leave the view, all of it seen", async (_, holds) => {
+    for (const come of [
+      async (s: Store) => putStructure(s.getState(), (await structure()).result, { x: 8, y: 5 }, false),
+      async (s: Store) => putOpened(s, framed, { x: 8, y: 5 }, true),
+    ]) {
+      const { store, put, seen, rest } = await page();
+      await put(() => holds(store));
+      const was = seen();
+      await act(async () => come(store));
+      expect(seen()).toEqual(was);
+      await rest();
+      expect(seen()).toEqual(was);
+      expect(store.getState().model.atoms.length).toBeGreaterThan(0);
+    }
   });
 
   it("a record of Meno's own, and a paste, by the view's edge: the view as it was", async () => {

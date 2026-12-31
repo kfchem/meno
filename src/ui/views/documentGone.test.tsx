@@ -214,6 +214,21 @@ describe("an Office document that goes", () => {
     }
   });
 
+  it("another tab's question, called off before and its change sent since: that tab stays", async () => {
+    const w = await windowOf("a", "b");
+    io.refuses = true;
+    await w.of("b").draws();
+    await act(async () => w.leaving.closeTab("b"));
+    await passes(20);
+    const asked = w.seen.shown!;
+    expect(asked).toMatchObject({ kind: "tab", id: "b" });
+    await act(async () => w.leaving.question(asked, []).onCancel());
+    io.refuses = false;
+    await act(async () => w.of("b").doc.markSaved());
+    await w.gone("a");
+    expect([w.there(), w.seen.shown]).toEqual([["b"], null]);
+  });
+
   it("with several objects in it, does with each tab as is right for that one", async () => {
     const w = await windowOf("a", "b", "c");
     await w.of("a").savedAs();
