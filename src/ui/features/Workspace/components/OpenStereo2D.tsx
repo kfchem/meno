@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { COLORS } from "../../../theme/colors";
+import { frameStep } from "../../../theme/motion";
 import { useEditor } from "../store";
 
 /** The rings' size, as a bond's length, and how long they take to come and go. */
@@ -27,7 +28,7 @@ export default function OpenStereo2D({ atoms, bonds }: { atoms: number[]; bonds:
   useEffect(() => invalidate(), [shown, atoms, bonds, invalidate]);
   useFrame((_, dt) => {
     const to = shown ? 1 : 0;
-    const v = to + (level.current - to) * Math.exp(-Math.min(dt, 1 / 30) / TAU);
+    const v = to + (level.current - to) * Math.exp(-frameStep(dt) / TAU);
     level.current = Math.abs(v - to) < 0.005 ? to : v;
     group.current.children.forEach((c) => {
       ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.9 * level.current;

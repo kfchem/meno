@@ -4,7 +4,7 @@ import type * as THREE from "three";
 import { useEditor, useEditorStore } from "../store";
 import { pageAt } from "../utils/page";
 import { ArrowDownIcon, ArrowUpIcon, ChatBubbleLeftRightIcon, CloudArrowUpIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
-import { DURATION, frameClock } from "../../../theme/motion";
+import { DURATION, frameClock, frameStep } from "../../../theme/motion";
 import FrameTabs, { FRAMES_ORDER } from "../pageGl/FrameTabs";
 import PageLayer from "../pageGl/PageLayer";
 import PageAsk from "../pageGl/PageAsk";
@@ -128,7 +128,7 @@ export default function ConversationFrames() {
   // (each frame's tone eased to where it goes - a level a quick time - as a colour is: its line never jumps)
   const levels = useRef(new Map<string, number>());
   const last = useRef(now);
-  const dt = Math.min(now - last.current, 1000 / 30);
+  const dt = frameStep((now - last.current) / 1000) * 1000;
   last.current = now;
   let easing = false;
   // (none kept of a conversation gone)

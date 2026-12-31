@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ALPHA, COLORS } from "../../../theme/colors";
+import { frameStep } from "../../../theme/motion";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { useEditor } from "../store";
 import { lightSpot, spotLit } from "./figureTie";
@@ -39,7 +40,7 @@ export default function LinkedHover2D() {
   }, [model, hoveredAtom, figureLit, invalidate]);
   useFrame((_, dt) => {
     const to = atom ? 1 : 0;
-    const v = to + (level.current - to) * Math.exp(-Math.min(dt, 1 / 30) / TAU);
+    const v = to + (level.current - to) * Math.exp(-frameStep(dt) / TAU);
     level.current = Math.abs(v - to) < 0.01 ? to : v;
     const p = last.current;
     mesh.current.visible = level.current > 0 && !!p;

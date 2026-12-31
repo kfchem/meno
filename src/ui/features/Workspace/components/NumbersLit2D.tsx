@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import type { CaptionPlaces } from "../../../../lib/chem/captions";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { useEditor } from "../store";
 import { letterBoxes, type NumbersLit } from "../utils/numbersLit";
 import { useLitShade } from "./litShade";
@@ -54,7 +54,7 @@ function NumberLit({ boxes, on, gone }: { boxes: ReturnType<typeof letterBoxes>;
       if (!on) gone();
       return;
     }
-    light.opacity = follow(light.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+    light.opacity = follow(light.opacity, to, frameStep(dt), TAU.quick);
     invalidate();
   });
   return (

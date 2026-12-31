@@ -9,7 +9,7 @@ import { lookedAt } from "../store/lookedAt";
 import { evenWay, setViewPanning, letViewGoalGo, stopViewGoal, pressMovedUnder, setPressMovedUnder, tookMovedUnderPointer, tookViewRelaid, viewDriven, viewGoalOf, type ViewGoal } from "./viewGoal";
 import { PageHtmlLayer } from "./coverLayer";
 import { beganOnPage, PAGE_TOUCH, pageTouches, touchBegins } from "./pageTouches";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { glideSpeed, recentMoves, type Move } from "../../../../lib/input/glide";
 import { fingersStep, makesPinch, pinchedView, type Pt } from "../../../../lib/input/pinch";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -728,7 +728,7 @@ export function PanZoom2D() {
       // (in step with the column, which takes it there: ./coverLayer)
       invalidate();
     } else if (goal && !dragging.current) {
-      const d = Math.min(dt, 1 / 20);
+      const d = frameStep(dt);
       if (goal.evenly && even.current?.goal !== goal) even.current = { goal, on: evenWay({ zoom: cam.zoom || 1, x: pos.current.x, y: pos.current.y }, goal) };
       const evenly = goal.evenly ? even.current!.on(dt) : null;
       const zoom = evenly?.zoom ?? Math.exp(follow(Math.log(cam.zoom || 1), Math.log(goal.zoom), d, TAU.move));

@@ -50,7 +50,7 @@ import { IS_MAC, plusOrEquals } from "../../../../lib/doc/shortcuts";
 import { fontStack, labelSetOf, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import { tiedOpened, writtenPlace } from "../utils/tiedCaptions";
 import { wordsBeyond } from "../../../../lib/chem/cycle";
@@ -460,7 +460,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
       m.opacity = goal;
       return;
     }
-    m.opacity = follow(m.opacity, goal, Math.min(dt, 1 / 20), TAU.quick);
+    m.opacity = follow(m.opacity, goal, frameStep(dt), TAU.quick);
     invalidate();
   });
 

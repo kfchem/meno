@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { frameStep } from "../../../theme/motion";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import { bentLinesOf, drawnLines, WORLD_PER_ANGSTROM, type FrameBonds, type Look, type Solid } from "../utils/molecule3d";
@@ -251,7 +252,7 @@ export default class TogetherLayer {
 
   /** One frame of the page: whether anything is still on its way. Faded out and off, `gone`. */
   step(o: Shown, dt: number, seenBy: number): { moving: boolean; gone: boolean } {
-    const step = Math.min(dt, 1 / 30);
+    const step = frameStep(dt);
     const k = 1 - Math.exp(-step / TAU);
     const was = this.asked;
     // (what is being laid out, laid to its end first - a set growing faster than its frames are laid still shows them - unless it is of other atoms)

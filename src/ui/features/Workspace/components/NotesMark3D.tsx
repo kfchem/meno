@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { useEditor } from "../store";
 import { signLift } from "../utils/cornerMarks";
@@ -96,7 +96,7 @@ export default function NotesMark3D({
     if (!g) return;
     const to = inRow ? 1 : 0;
     const was = row.current;
-    const n = was == null ? to : follow(was, to, Math.min(dt, 1 / 20), TAU.base);
+    const n = was == null ? to : follow(was, to, frameStep(dt), TAU.base);
     const now = Math.abs(n - to) < 1e-3 ? to : n;
     row.current = now;
     if (now !== to) invalidate();

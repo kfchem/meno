@@ -11,7 +11,7 @@ import { copyTakesOver, dragCopy, pressWithKeys, withKeys } from "../utils/dragC
 import { asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
-import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
+import { DURATION, TAU, easeOut, follow, frameStep } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import { useConversationLit } from "./conversationLit";
@@ -580,12 +580,9 @@ function useNumbersOver(c: InLines, there: readonly TextItem[], opts: LayoutOpti
 function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: number) => void }) {
   const invalidate = useThree((st) => st.invalidate);
   const now = useRef(from);
-  // (its first frame is one step, whatever time went by with nothing drawn before it)
-  const most = useRef(1 / 60);
   useEffect(() => invalidate(), [to, invalidate]);
   usePartFrame((_, dt) => {
-    now.current = Math.abs(now.current - to) < 0.005 * Math.max(1, Math.abs(to)) ? to : follow(now.current, to, Math.min(dt, most.current), TAU.quick);
-    most.current = 1 / 20;
+    now.current = Math.abs(now.current - to) < 0.005 * Math.max(1, Math.abs(to)) ? to : follow(now.current, to, frameStep(dt), TAU.quick);
     onStep(now.current);
     invalidate();
   });
@@ -980,7 +977,7 @@ function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone
     return () => void (as.seenAs.heard = undefined);
   }, [as, put]);
   usePartFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     const to = lit ? LIT : 0;
     let moving = false;
     if (Math.abs(litBy.current - to) < 1e-3) litBy.current = to;

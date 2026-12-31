@@ -33,7 +33,7 @@ import { wordOf, type MarkPlace } from "../utils/markPresence";
 import { useWayWith } from "./wayWith";
 import { useConversationLit } from "./conversationLit";
 import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { drawnBack } from "../utils/arrowsClear";
@@ -166,7 +166,7 @@ export default function Arrows2D() {
   // the handles the same size on the screen at any zoom
   useFrame((_, dt) => {
     let moving = false;
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     for (const a of arrows) {
       const was = shownLength.current.get(a.id);
       if (was != null && was !== a.length) {
@@ -191,8 +191,7 @@ export default function Arrows2D() {
       const was = glides.current.get(a.id);
       if (!was) continue;
       const goes = goesTo.current.get(a.id);
-      // (a head coming or going, a frame's share at a time however long the first took: it is seen to grow from the line, or to go back into it)
-      const next = glidden(was, goes ?? a, goes ? Math.min(d, 1 / 60) : d);
+      const next = glidden(was, goes ?? a, d);
       if (next) {
         glides.current.set(a.id, next);
         moving = true;
@@ -768,7 +767,7 @@ function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number
   useFrame((_, dt) => {
     const to = shown ? CHOSEN : 0;
     if (material.opacity === to) return;
-    const n = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+    const n = follow(material.opacity, to, frameStep(dt), TAU.quick);
     material.opacity = Math.abs(n - to) < 1e-3 ? to : n;
     invalidate();
     if (material.opacity === 0 && !shown) gone();

@@ -37,7 +37,7 @@ import { NOT_HAD_COLOR, NOT_HAD_CROSS, pictureSays } from "./notHadCross";
 import { NoticeAt } from "./NotesMark3D";
 import { useNotHad } from "../../../../lib/doc/notHad";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
+import { DURATION, TAU, easeOut, follow, frameStep } from "../../../theme/motion";
 import { NO_RAYCAST } from "./partFrames";
 import { setCursor } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
@@ -592,7 +592,7 @@ function LightRound({ p, on, out }: { p: PictureItem; on: boolean; out: () => vo
       if (!on) out();
       return;
     }
-    material.opacity = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+    material.opacity = follow(material.opacity, to, frameStep(dt), TAU.quick);
     invalidate();
   });
   return (

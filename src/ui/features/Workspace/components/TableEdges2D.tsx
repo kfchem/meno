@@ -11,7 +11,7 @@ import { columnGap, tableLaid, type WordsGrid } from "../../../../lib/chem/table
 import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { COLORS } from "../../../theme/colors";
 import { holdCursor } from "../../../theme/cursors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { OVER_ALL } from "../pageGl/levels";
 import { useEditorStore } from "../store";
@@ -82,7 +82,7 @@ export function TableEdges2D({
     inks.forEach((m, k) => {
       const to = k === lit ? EDGE_STRENGTH : 0;
       if (m.opacity === to) return;
-      m.opacity = Math.abs(m.opacity - to) < 1e-2 ? to : follow(m.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+      m.opacity = Math.abs(m.opacity - to) < 1e-2 ? to : follow(m.opacity, to, frameStep(dt), TAU.quick);
       m.visible = m.opacity > 0;
       moving = true;
     });

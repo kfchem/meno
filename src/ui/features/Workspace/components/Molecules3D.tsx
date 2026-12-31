@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { holdsWith, longPressMs } from "../longPress";
 import { setCursor } from "../../../theme/cursors";
+import { frameStep } from "../../../theme/motion";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
@@ -788,7 +789,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   inHand.current = new Set(active?.kind === "move" ? active.group : []);
   useFrame((_, dt) => {
     const atOnce = (ids: readonly number[]) => buttonHeld() || movedByKeys() || ids.some((id) => inHand.current.has(id));
-    if (glide.step(store.getState(), atOnce, Math.min(dt, 1 / 30))) invalidate();
+    if (glide.step(store.getState(), atOnce, frameStep(dt))) invalidate();
   }, FRAME_ORDER.turning + 0.1);
 
   // a list opened under a molecule with no room for it below: the view

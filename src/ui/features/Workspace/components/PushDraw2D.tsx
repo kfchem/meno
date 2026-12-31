@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { frameStep } from "../../../theme/motion";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -209,7 +210,7 @@ export default function PushDraw2D() {
     const m = mesh.current;
     if (!preview && seen.current.u === 0) return;
     if (!preview && m.userData.found) seen.current = unlit();
-    const { u, s } = lightStep(seen.current, !!preview, Math.min(Math.max(dt || 0.016, 0.001), 0.05));
+    const { u, s } = lightStep(seen.current, !!preview, frameStep(dt || 0.016));
     m.visible = u > 0;
     (m.material as THREE.MeshBasicMaterial).opacity = found ? 1 : markStrength(s);
     if (u !== (preview ? 1 : 0)) invalidate();

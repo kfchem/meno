@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { frameStep } from "../../../theme/motion";
 import { heardAt } from "../../../page";
 import { useEasedTo, useOpening, GROW_MS, SHOW_MS } from "../../../theme/opening";
 import { useEditorStoreIfAny } from "../store";
@@ -309,7 +310,7 @@ function useBarTones(count: number, frame: number, pointed: number | null, opene
     let last = performance.now();
     const step = (t: number) => {
       // (a whole tone - rest to pointed, or pointed to shown - in its time; rest to shown, twice that)
-      const k = Math.min(t - last, 1000 / 30) / TONE_MS;
+      const k = (frameStep((t - last) / 1000) * 1000) / TONE_MS;
       last = t;
       now.current = now.current!.map((v, i) => (v < target[i] ? Math.min(target[i], v + k) : Math.max(target[i], v - k)));
       setTones(now.current);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { Role3D, Style3D } from "../../../../lib/chem/style3d";
 import { setCursor } from "../../../theme/cursors";
+import { frameStep } from "../../../theme/motion";
 import { FOV, FRAMING_TAU, framedAt } from "../../StyleEditor/framing";
 import { idleClockWhileSeen } from "../../StyleEditor/idleClock";
 import { markTurning } from "../../StyleEditor/sampleTurn";
@@ -116,7 +117,7 @@ const reachOf = (m: Molecule3D, style: Style3D, look: Role3D) => solidOf(m, styl
 
 /** `now` a frame of `dt` seconds nearer `to`, as gently as the camera goes; there, once within `near` of it. */
 function nearer(now: number, to: number, dt: number, near: number): number {
-  const next = to + (now - to) * Math.exp(-Math.min(dt, 1 / 30) / FRAMING_TAU);
+  const next = to + (now - to) * Math.exp(-frameStep(dt) / FRAMING_TAU);
   return Math.abs(next - to) < near ? to : next;
 }
 

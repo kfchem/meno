@@ -1,7 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
-import { DURATION } from "../../../theme/motion";
+import { DURATION, frameStep } from "../../../theme/motion";
 import { useEditor } from "../store";
 import type { Rect, Region } from "./hits";
 import { usePageHits, type HitHandlers } from "./PageHits";
@@ -124,7 +124,7 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
   useEffect(() => invalidate(), [talking, invalidate]);
   /** `now` a frame of `dt` seconds nearer `to`, over Meno's quick time. */
   const toward = (now: number, to: number, dt: number) => {
-    const step = Math.min(dt, 1 / 20) / DURATION.quick;
+    const step = frameStep(dt) / DURATION.quick;
     return to > now ? Math.min(to, now + step) : Math.max(to, now - step);
   };
   useFrame((_, dt) => {

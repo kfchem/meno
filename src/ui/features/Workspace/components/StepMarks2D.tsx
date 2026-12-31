@@ -11,7 +11,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { useShallow } from "zustand/react/shallow";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { talkOf } from "../presenting/printFrames";
 import { markScale, slideInView } from "../presenting/slides";
 import { marksOf, stepWide, type StepMark } from "../presenting/stepMarks";
@@ -41,7 +41,7 @@ export default function StepMarks2D({ font, seen }: { font: string | null; seen:
   usePartFrame((_, dt) => {
     const to = listed ? 1 : 0;
     if (shown.current === to) return;
-    const next = Math.abs(shown.current - to) < 0.01 ? to : follow(shown.current, to, Math.min(dt, 1 / 20), TAU.move);
+    const next = Math.abs(shown.current - to) < 0.01 ? to : follow(shown.current, to, frameStep(dt), TAU.move);
     shown.current = next;
     if (next === 0) setGone(true);
     invalidate();
@@ -86,7 +86,7 @@ const Mark = memo(function Mark({ x, y, dx, dy, n, out, wide, font, opacity, fig
   usePartFrame((_, dt) => {
     const a = at.current;
     if (a.dx === dx && a.dy === dy) return;
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     const next = { dx: follow(a.dx, dx, d, TAU.move), dy: follow(a.dy, dy, d, TAU.move) };
     at.current = Math.hypot(next.dx - dx, next.dy - dy) < 0.01 * wide ? { dx, dy } : next;
     group.current?.position.set(x + at.current.dx, y + at.current.dy, 0.01);

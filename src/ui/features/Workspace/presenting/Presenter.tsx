@@ -63,7 +63,7 @@ import { MOV_PX } from "../constants";
 import { changeBetween, doneOn, thereNow } from "./talk";
 import { talkFadesOf } from "./talkFades";
 import { dropTurnsOnce, startTurnOnce, turnsBeforeOnce } from "../utils/turnOnce";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { hostOf, windowHost } from "../../../../lib/page/host";
 
 type ViewNow = { x: number; y: number; zoom: number };
@@ -702,7 +702,7 @@ export default function Presenter() {
     } else {
       const goal = r.free ?? (s ? slideFit(s, w, h, r.top) : null);
       if (goal) {
-        const d = Math.min(dt, 1 / 20);
+        const d = frameStep(dt);
         const zoom = Math.exp(follow(Math.log(cam.zoom || 1), Math.log(goal.zoom), d, TAU.move));
         const x = follow(cam.position.x, goal.x, d, TAU.move);
         const y = follow(cam.position.y, goal.y, d, TAU.move);
@@ -720,7 +720,7 @@ export default function Presenter() {
     const stage = stageOf(store);
     const left = flightFrom != null ? talkOf(st.slides)[flightFrom] : undefined;
     const veilTo = s && !r.free && (flightT != null ? !(s.around && (left?.around ?? true)) : !s.around) ? 1 : 0;
-    r.veil = r.fading || Math.abs(r.veil - veilTo) < 0.002 ? veilTo : follow(r.veil, veilTo, Math.min(dt, 1 / 20), VEIL_TAU);
+    r.veil = r.fading || Math.abs(r.veil - veilTo) < 0.002 ? veilTo : follow(r.veil, veilTo, frameStep(dt), VEIL_TAU);
     if (r.veil !== veilTo) moving = true;
     if (stage.veil && s) {
       // (while a slide comes by a fade, the page is drawn with what is black about each of the two: ./TalkPage)

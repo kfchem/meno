@@ -10,7 +10,7 @@ import { mergeTarget } from "../utils/dropMerge";
 import { placeTaken, without } from "../utils/dropOutcome";
 import { bondLengthFrom } from "../utils/magnified";
 import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { useDragLines, type DragLine } from "./dragLines";
 
 // Preview for moving an atom without mutating coordinates during drag.
@@ -142,7 +142,7 @@ export default function MovePreview2D() {
         // (a projection's group: toward its position, at that position's length, as the drop)
         const R = rest ? Math.hypot(rest.x - nb.x, rest.y - nb.y) : reachAbout(model as any, moving.id, nb, bondL);
         const snapAng = rest ? Math.atan2(rest.y - nb.y, rest.x - nb.x) : snapAngleAbout(model as any, moving.id, nb, ptr, bondL, R);
-        const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
+        const dt = frameStep(dtRaw || 0.016);
         const sprung = springAngle(curAngRef.current, angVelRef.current, snapAng, dt, SNAP_SPRING);
         curAngRef.current = sprung.angle;
         angVelRef.current = sprung.velocity;
@@ -199,7 +199,7 @@ export default function MovePreview2D() {
         targetAngRef.current = Math.atan2(snap.py - C.y, snap.px - C.x);
       }
       // integrate springs and compute snapped endpoint
-      const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
+      const dt = frameStep(dtRaw || 0.016);
       const sprung = springAngle(curAngRef.current, angVelRef.current, targetAngRef.current, dt, MOVE_SPRING);
       curAngRef.current = sprung.angle;
       angVelRef.current = sprung.velocity;
@@ -259,7 +259,7 @@ export default function MovePreview2D() {
     if (targetAtom) to = mergeOnto.current = { x: targetAtom.x, y: targetAtom.y };
     {
       const to = targetAtom ? 1 : 0;
-      const n = follow(mergeSeenRef.current, to, Math.min(dtRaw, 1 / 20), TAU.quick);
+      const n = follow(mergeSeenRef.current, to, frameStep(dtRaw), TAU.quick);
       mergeSeenRef.current = Math.abs(n - to) < 0.01 ? to : n;
       if (mergeSeenRef.current !== to) invalidate();
     }
@@ -296,7 +296,7 @@ export default function MovePreview2D() {
       bondVel.current = { x: 0, y: 0 };
       bondFollow.current = null;
     }
-    const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
+    const dt = frameStep(dtRaw || 0.016);
     if (goal.follows) {
       // (going freely: eased from where it was shown onto the pointer's way, then with it - as an atom freed)
       const now = typeof performance !== "undefined" ? performance.now() : Date.now();

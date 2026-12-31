@@ -8,7 +8,7 @@ import type { Molecule3D, Turn3D } from "../store/types";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { eyeOf } from "../utils/page";
-import { follow } from "../../../theme/motion";
+import { follow, frameStep } from "../../../theme/motion";
 
 /** How gently the chip follows the lowest point of what its stack shows as it turns, in seconds (as a molecule's frames' chip does). */
 const CHIP_TAU = 0.12;
@@ -68,13 +68,13 @@ export default function StackChip3D({
     const b = seenBounds(poseOf(shown, solidOf(shown, style), lookOf(shown), turn, frame), eyeOf(camera));
     if (!Number.isFinite(b.minY)) return;
     const to = b.minY;
-    low.current = low.current == null ? to : follow(low.current, to, Math.min(dt, 1 / 20), CHIP_TAU);
+    low.current = low.current == null ? to : follow(low.current, to, frameStep(dt), CHIP_TAU);
     if (Math.abs(low.current - to) > 1e-3) invalidate();
     // (its atoms others, its middle is another: gone over to under it from where it hangs - another of the stack shown, or it moved, at once)
     const was = about.current;
     let off = was.id === shown.id ? was.off : 0;
     if (was.id === shown.id && was.atoms !== shown.atoms) off += was.x - shown.at.x;
-    off = Math.abs(off) < 1e-3 ? 0 : follow(off, 0, Math.min(dt, 1 / 20), CHIP_TAU);
+    off = Math.abs(off) < 1e-3 ? 0 : follow(off, 0, frameStep(dt), CHIP_TAU);
     if (off !== 0) invalidate();
     about.current = { id: shown.id, atoms: shown.atoms, x: shown.at.x, off };
     group.current.position.set(shown.at.x + off, low.current, 0);

@@ -20,7 +20,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { isTail, labelSetOf, layoutMolecule, markExtent, placeLabel, type Atom, type Bond, type LabelSet, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { setCursor } from "../../../theme/cursors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS } from "../constants";
 import type { MarkOf } from "../document";
 import { useEditorStore, useEditor } from "../store";
@@ -76,7 +76,7 @@ export function MarkHold({ of, at, halfW, halfH, from, em, own }: { of: MarkOf; 
       m.opacity = to;
       return;
     }
-    m.opacity = follow(m.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+    m.opacity = follow(m.opacity, to, frameStep(dt), TAU.quick);
     invalidate();
   });
   // gone from under the pointer without the pointer leaving it: no longer under it

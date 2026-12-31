@@ -19,7 +19,7 @@ import { sameRef } from "../../../../lib/chem/reference";
 import { isFree, orbitalsOf, type Relation } from "../../../../lib/chem/relation";
 import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
+import { DURATION, TAU, easeOut, follow, frameStep } from "../../../theme/motion";
 import { RelationGroup } from "../presenting/AwayGroup";
 import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { useEditor, useEditorStore } from "../store";
@@ -247,7 +247,7 @@ function Lobes({ orbitals, draft, marks }: { orbitals: readonly Relation[]; draf
   const dpr = useThree((s) => s.viewport.dpr);
   useFrame((_, dt) => {
     thin.at(1 / Math.max((camera as THREE.OrthographicCamera).zoom * dpr, 1e-6));
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     let changed = false;
     const toward = (was: number, to: number) => {
       if (was === to) return was;

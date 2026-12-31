@@ -13,7 +13,7 @@ import { thinLine } from "../pageGl/units";
 import { editorLayoutOptions } from "../layoutOptions";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import JoinedGroup from "../presenting/AwayGroup";
 import { strengthOf } from "../utils/appear";
 import { circleAtoms } from "./structureStrength";
@@ -51,7 +51,7 @@ export default function AromaticCircles2D() {
       setNow(performance.now());
       invalidate();
     }
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     let moving = false;
     for (const [k, e] of circleSeen.current) {
       const to = circleOn.current.has(k) ? 1 : 0;

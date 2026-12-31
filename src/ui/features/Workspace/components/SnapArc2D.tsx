@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { frameStep } from "../../../theme/motion";
 import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -38,7 +39,7 @@ export default function SnapArc2D() {
   useFrame((_, dtRaw) => {
     const m = mesh.current;
     if (!m) return;
-    const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
+    const dt = frameStep(dtRaw || 0.016);
     const ptr = extend.pointer;
     const target =
       extend.active && extend.stroke && ptr

@@ -27,7 +27,7 @@ import { useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import type { Shape } from "../store/types";
 import { COLORS } from "../../../theme/colors";
-import { TAU, easeOut, follow } from "../../../theme/motion";
+import { TAU, easeOut, follow, frameStep } from "../../../theme/motion";
 import { setCursor, type CursorName } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
@@ -594,7 +594,7 @@ function RoundEase({ from, to, onStep }: { from: number; to: number; onStep: (r:
   const now = useRef(from);
   useEffect(() => invalidate(), [to, invalidate]);
   usePartFrame((_, dt) => {
-    now.current = Math.abs(now.current - to) < 0.01 ? to : follow(now.current, to, Math.min(dt, 1 / 20), TAU.quick);
+    now.current = Math.abs(now.current - to) < 0.01 ? to : follow(now.current, to, frameStep(dt), TAU.quick);
     onStep(now.current);
     invalidate();
   });
@@ -622,7 +622,7 @@ export function LightAlong({ along, made, width, chosen, to, strength = 1, gone 
   useLayoutEffect(() => void (material.opacity = lit.current * strength), [material, strength]);
   usePartFrame((_, dt) => {
     const there = Math.abs(lit.current - to) < 1e-3;
-    lit.current = there ? to : follow(lit.current, to, Math.min(dt, 1 / 20), TAU.quick);
+    lit.current = there ? to : follow(lit.current, to, frameStep(dt), TAU.quick);
     material.opacity = lit.current * strength;
     if (!there) invalidate();
     else if (to === 0) gone();

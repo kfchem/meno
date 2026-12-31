@@ -3,7 +3,7 @@ import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { DURATION, TAU, follow } from "../../../theme/motion";
+import { DURATION, TAU, follow, frameStep } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { needsFallback, useCutUrls, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
@@ -431,7 +431,7 @@ function EachText2D({
       return;
     }
     if (s.level === 1) return tellSeen(seenAs, 1);
-    const n = pageSeen() ? follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick) : 1;
+    const n = pageSeen() ? follow(s.level, 1, frameStep(dt), TAU.quick) : 1;
     s.level = n > 0.99 ? 1 : n;
     tellSeen(seenAs, s.level);
     if (moved) return;
@@ -448,7 +448,7 @@ function EachText2D({
     for (const child of g.children) {
       const k = child.name;
       if (leaving?.has(k)) {
-        const level = fadingOut(out.current.get(k) ?? 1, Math.min(dt, 1 / 20), DURATION.quick);
+        const level = fadingOut(out.current.get(k) ?? 1, frameStep(dt), DURATION.quick);
         out.current.set(k, level);
         child.traverse((o) => fadeLetters(o, Math.min(seen.current.level, fadedOpacity(level))));
         if (level > 0) going = true;
@@ -697,7 +697,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     // (words with a light behind them: they begin to come in the frame their letters are there, whatever these took to be set - and
     //  their typeface to be read, before which the batch holds nothing of them)
     if (seenAs && pageSeen() && items.length && b.unseen()) return;
-    const n = pageSeen() ? follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick) : 1;
+    const n = pageSeen() ? follow(s.level, 1, frameStep(dt), TAU.quick) : 1;
     s.level = n > 0.99 ? 1 : n;
     for (const t of b.members()) fadeLetters(t, s.level);
     tellSeen(seenAs, s.level);
@@ -716,12 +716,10 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   });
   // the labels gone, faded out - each to naught in DURATION.quick, then let go by what holds them; one back
   // before then (a redo), or `arriving`, faded in again in as long: its members' opacity, by key
-  const onWay = useRef(false);
   useFrame((_, dt) => {
     const b = batch;
     if (!b) return;
-    // (begun, one step on, whatever time went by before it: a page at rest draws no frames)
-    const d = Math.min(dt, onWay.current ? 1 / 20 : 1 / 60);
+    const d = frameStep(dt);
     // (no stronger than the rest is drawn, far out)
     const most = Math.min(seen.current.level, opacity?.current ?? 1);
     let going = false;
@@ -751,7 +749,6 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       b.fadeKey(k, Math.min(most, comingOpacity(level)));
       going = true;
     }
-    onWay.current = going;
     if (going) invalidate();
   });
   // (those not there in a talk, by key: at no strength over all of the above, and as strong again as the rest once back)

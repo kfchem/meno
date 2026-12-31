@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { magnifiedOfAtom, structuresOf } from "../../../../lib/chem/magnified2d";
-import { DURATION, follow } from "../../../theme/motion";
+import { DURATION, follow, frameStep } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { magnifiedMarkShift } from "../utils/cornerMarks";
@@ -60,7 +60,7 @@ function MagnifiedMark2D({ model, k, atoms, signed }: { model: Model; k: number;
   const group = useRef<THREE.Group>(null!);
   const at = useRef<{ x: number; y: number } | null>(null);
   useFrame((_, dt) => {
-    const step = Math.min(dt, 1 / 20);
+    const step = frameStep(dt);
     const was = at.current;
     at.current = was ? { x: follow(was.x, corner.x, step, MARK_TAU), y: follow(was.y, corner.y, step, MARK_TAU) } : { ...corner };
     if (Math.abs(at.current.x - corner.x) > 1e-3 || Math.abs(at.current.y - corner.y) > 1e-3) invalidate();

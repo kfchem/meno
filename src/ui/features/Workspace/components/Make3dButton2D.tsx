@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS, colourMix } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { eyeOf, pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
@@ -147,7 +147,7 @@ export default function Make3dButton2D({ make3d, labels, asking = false, beside 
   usePageBeneath((x, y) => shown && onMake3dButton(store, { x, y }));
 
   useFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     const s = seen.current;
     const g = selectionMoving.active;
     if (g !== gesture) setGesture(g);

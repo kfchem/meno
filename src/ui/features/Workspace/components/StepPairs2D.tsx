@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { writeCursor } from "../../../theme/cursors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { canBecome } from "../presenting/pairs";
 import { talkOf } from "../presenting/printFrames";
@@ -155,7 +155,7 @@ function Waiting({ opacity }: { opacity: () => number }) {
   usePartFrame((_, dt) => {
     const to = from && line ? 1 : 0;
     if (shown.current === to) return;
-    shown.current = Math.abs(shown.current - to) < 0.01 ? to : follow(shown.current, to, Math.min(dt, 1 / 20), TAU.move);
+    shown.current = Math.abs(shown.current - to) < 0.01 ? to : follow(shown.current, to, frameStep(dt), TAU.move);
     if (shown.current === 0) setLine(null);
     invalidate();
   });

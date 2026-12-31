@@ -197,6 +197,12 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - **Times**: `DURATION.quick` 120 ms (a colour, a highlight, a hover),
   `base` 160 ms (something coming into view or going: a menu, a card, a
   mark), `move` 220 ms (the drawing or the view going somewhere).
+- **A frame counts by one rule** (`frameStep`): one that came in time, up
+  to 1/20 s after the last, as long as it was, so that an ease lasts as
+  long on a slow machine; one after a longer wait the less, down to a
+  single frame's worth, so that the first frame after the page stood still
+  shows an ease at its start. No place cuts a frame's time by itself but
+  those `src/ui/theme/frameStep.test.ts` names, each with its reason.
 - **What is put on the page comes into view**: a structure in 2D put down
   grows from its middle over `move` on an eased-out curve
   (`utils/appear`), as a molecule in 3D grows from its centre; every way

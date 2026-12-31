@@ -39,7 +39,7 @@ import Text from "./PageText";
 import { useEditor, useEditorStore } from "../store";
 import type { Slide } from "../store/types";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { setCursor } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
 import { swallowRelease } from "../utils/press";
@@ -127,7 +127,7 @@ export default function Slides2D() {
     const to = presenting ? 0 : 1;
     const now = seen.current;
     if (now !== to) {
-      const next = Math.abs(now - to) < 0.01 ? to : follow(now, to, Math.min(dt, 1 / 20), TAU.move);
+      const next = Math.abs(now - to) < 0.01 ? to : follow(now, to, frameStep(dt), TAU.move);
       seen.current = next;
       if ((next === 0) !== gone) setGone(next === 0);
       invalidate();
@@ -370,7 +370,7 @@ const SlideFrame = memo(function SlideFrame({
   usePartFrame((px, dt) => {
     if (high.current !== s.h) {
       const there = !isColumn(s.paper) || Math.abs(high.current - s.h) < 0.5 * px;
-      high.current = there ? s.h : follow(high.current, s.h, Math.min(dt, 1 / 20), TAU.quick);
+      high.current = there ? s.h : follow(high.current, s.h, frameStep(dt), TAU.quick);
       lay.current(px);
       if (!there) invalidate();
     }
@@ -381,7 +381,7 @@ const SlideFrame = memo(function SlideFrame({
     const to = (lit || selected ? LIT : REST) * seen.current;
     material.color.set(selected ? COLORS.highlight : COLORS.base);
     const near = Math.abs(shown.current - to) < 1e-3;
-    shown.current = near ? to : follow(shown.current, to, Math.min(dt, 1 / 20), TAU.quick);
+    shown.current = near ? to : follow(shown.current, to, frameStep(dt), TAU.quick);
     material.opacity = shown.current * ink.current * strong.current;
     if (!near) invalidate();
   });

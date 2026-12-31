@@ -1,4 +1,5 @@
 import { devicePx, thinLine } from "../pageGl/units";
+import { frameStep } from "../../../theme/motion";
 import { useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
@@ -55,7 +56,7 @@ export default function ExtendPreview2D() {
     }
     const L = extend.stroke ? bondLengthFrom(model.atoms, extend.stroke.baseId) : NOMINAL_BOND_LENGTH;
     const tip = target.tip;
-    const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
+    const dt = frameStep(dtRaw || 0.016);
     const toPtr = Math.atan2(ptr.y - tip.y, ptr.x - tip.x);
     const lenPtr = Math.hypot(ptr.x - tip.x, ptr.y - tip.y);
     const want = Math.atan2(target.end.y - tip.y, target.end.x - tip.x);
