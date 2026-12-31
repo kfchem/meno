@@ -127,7 +127,7 @@ export async function stereoisomersAnswer(molblocks: readonly string[], options:
   // (of a structure with groups: its halves, in Meno's order - each that is left open by SMILES, within it the half as drawn first -
   //  what is said of them on each: chem/groupHalves)
   const halves = grouped ? halvesMade(open, molblocks, made.isomers) : null;
-  const ordered = halves ? halves.made.map((h) => h.isomer) : made.isomers;
+  const ordered: readonly Found[] = halves ? halves.made.map((h) => h.isomer) : made.isomers;
   const lines = halves ? [...(halves.made.some((h) => h.half) ? [`in order: ${halves.made.map((h) => h.half?.plain).join("; ")}`] : []), ...halves.said, ...bonds] : bonds;
   counted = [...(made.leftOut.length ? [`left out: ${made.leftOut.join("; ")}`] : []), ...notKnownLines(ordered.map((i) => i.unsure ?? []))];
   if (ordered.length <= 1) return { as: "drawn", ...note(halves ? [...halves.said, ...bonds] : bonds) };
