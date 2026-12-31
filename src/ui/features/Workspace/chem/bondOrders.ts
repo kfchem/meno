@@ -2,13 +2,9 @@
  * A molecule in 3D's bond orders and hydrogens, where its file leaves them
  * out (docs/WORKSPACE.md, *Hydrogens and bond orders*). Given from a SMILES,
  * they are Meno's own reading of it, laid on the molecule's atoms
- * (lib/chem/ordersFromSmiles): no plugin is asked. Found from its shape, they
- * are asked of the plugin that draws a molecule in 3D as a formula (the
- * "drawing" role: RDKit's) where it is at hand already, by the request the
- * formula's bond orders are found by (`drawing_of`, `perceive`) - nothing is
- * set up because a file was opened - and with none, or where the plugin
- * does not find them, they are Meno's own reading, the one its formula is
- * drawn from (lib/chem/drawingFrom3d). Orders that need a charge the file
+ * (lib/chem/ordersFromSmiles). Found from its shape, they are Meno's own
+ * reading too, the one its formula is drawn from (lib/chem/drawingFrom3d):
+ * no plugin is asked, at hand or not. Orders that need a charge the file
  * does not give are not taken by themselves: the molecule's mark says them,
  * and its press takes them (./ordersOffered).
  *
@@ -18,11 +14,9 @@
  * added, they are the chemist's edits, and undone.
  */
 import { useEffect, useRef } from "react";
-import { chemAtHand, chemWorker } from "../../../../lib/roles/worker";
-import type { ChemClient } from "../../../../lib/roles/client";
 import { useEditor, useEditorStore, type EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
-import { blockOf, bondsAmong, hasHydrogens, ligandGroups, MOST_PERCEIVED, partOf, stillUnknown, withComponents, withOrders, withPartOrders } from "../utils/completeness";
+import { bondsAmong, ligandGroups, MOST_PERCEIVED, partOf, stillUnknown, withComponents, withPartOrders } from "../utils/completeness";
 import { idle } from "../../../../lib/core/idle";
 import { drawingFrom3d } from "../../../../lib/chem/drawingFrom3d";
 import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
@@ -41,11 +35,8 @@ import { offerOrders, type Offer } from "./ordersOffered";
 import { frameBondsOf } from "../utils/molecule3d";
 import { guessedSaid, ordersSaid } from "./ordersSaid";
 
-/** What is asked of the plugin, and how long it may take, in ms. */
-const ORDERS_MS = 30_000;
-
-/** The bond orders found for some of a molecule's atoms, given to it: null where they are another molecule's. `own`: read by Meno, of the molecule as it was. */
-type Found = { atoms: number[]; own?: true; give: (m: Molecule3D) => Molecule3D | null };
+/** The bond orders found for some of a molecule's atoms, given to it: null where they are another molecule's. */
+type Found = { atoms: number[]; give: (m: Molecule3D) => Molecule3D | null };
 
 /** Meno's own reading of some of a molecule's atoms (`atoms`: all of it, or a PDB entry's ligand), where it is settled and the molecule can hold it - with the charge it needs that the file does not give (`charge`), if any; null, where it is not. */
 function ordersRead(m: Molecule3D, atoms: number[]): (Found & { charge?: Offer["charge"] }) | null {
@@ -66,7 +57,7 @@ function ordersRead(m: Molecule3D, atoms: number[]): (Found & { charge?: Offer["
   const given = bonds.map((b, k) => (read.unbonded.includes(k) ? NO_BOND : (orders.get(key(b.a1, b.a2)) ?? b.order)));
   // (a metal's coordination bond from the atom that lends the pair, as everywhere)
   const first = bonds.map((b, k) => (given[k] === COORDINATION_BOND && metal.has(part[b.a1].el) && !metal.has(part[b.a2].el) ? b.a2 : b.a1));
-  return { atoms, own: true, give: (cur) => withPartOrders(cur, atoms, given, charges, first), ...(read.unsaid.charge ? { charge: read.unsaid.charge } : {}) };
+  return { atoms, give: (cur) => withPartOrders(cur, atoms, given, charges, first), ...(read.unsaid.charge ? { charge: read.unsaid.charge } : {}) };
 }
 
 /** What some of a molecule's atoms are charged in all, as it says it. */
@@ -103,15 +94,13 @@ async function pageTurn() {
 /**
  * A molecule's bond orders found from where its atoms stand, as its first
  * frame has them: its ligands' still unknown, for a PDB entry, each alone;
- * else all of it - where it has not too many atoms. By the plugin
- * (`chem`), whose method works from its hydrogens; with none, or where the
- * plugin leaves them unknown, by Meno, where they are settled
+ * else all of it - where it has not too many atoms, and they are settled
  * (`ordersRead`). What is found is learnt of the molecule; what is not
  * stays unknown, and it says so. What is found with another charge than the
  * file gives is not learnt: Meno's reading of it is said (./ordersOffered).
  * Of frames that have not all the same bonds nothing is sought.
  */
-export async function perceiveOrders(store: EditorStore, m: Molecule3D, chem: ChemClient | null): Promise<void> {
+export async function perceiveOrders(store: EditorStore, m: Molecule3D): Promise<void> {
   // (a ligand's given from a SMILES, or found before, stay as they are)
   const open = new Set(stillUnknown(m));
   const parts = m.biopolymer ? ligandGroups(m).filter((g) => open.has(g[0])) : [m.atoms.map((_, i) => i)];
@@ -126,16 +115,6 @@ export async function perceiveOrders(store: EditorStore, m: Molecule3D, chem: Ch
       unknown.push(...atoms);
       continue;
     }
-    if (chem && hasHydrogens(m, atoms)) {
-      const block = blockOf(m, atoms);
-      const r = await chem.request("drawing_of", { molblock: block.molblock, perceive: true }, ORDERS_MS).catch(() => null);
-      const its = r?.perceived ? withOrders(m, block.atoms, r.molblock, true) : null;
-      const given = (m.biopolymer ? undefined : m.calc?.charge) ?? chargeOf(m, block.atoms);
-      if (its && chargeOf(its, block.atoms) === given) {
-        found.push({ atoms: block.atoms, give: (cur) => withOrders(cur, block.atoms, r!.molblock, true) });
-        continue;
-      }
-    }
     await pageTurn();
     const read = ordersRead(m, atoms);
     if (read && !read.charge) found.push(read);
@@ -145,15 +124,11 @@ export async function perceiveOrders(store: EditorStore, m: Molecule3D, chem: Ch
   const now = () => store.getState().molecules3d.find((x) => x.id === m.id);
   const before = now();
   store.getState().learnMolecule3d(m.id, (cur) => {
-    // (edited while it was read: Meno's readings are of it as it was, and it is asked again as it is now)
-    const edited = cur.atoms !== m.atoms || cur.bonds !== m.bonds;
-    const its = edited ? found.filter((f) => !f.own) : found;
-    if (!its.length) return cur;
+    // (edited while it was read: the readings are of it as it was, and it is read again as it is now)
+    if (!found.length || cur.atoms !== m.atoms || cur.bonds !== m.bonds) return cur;
     let next = cur;
-    const left = [...unknown, ...found.flatMap((f) => (its.includes(f) ? [] : f.atoms))];
-    // (heavy atoms back, in their order: drawing_of leaves the hydrogens out -
-    // an answer of other atoms is none)
-    for (const f of its) {
+    const left = [...unknown];
+    for (const f of found) {
       const given = f.give(next);
       if (given) next = given;
       else left.push(...f.atoms);
@@ -170,8 +145,7 @@ export async function perceiveOrders(store: EditorStore, m: Molecule3D, chem: Ch
 
 /**
  * Each molecule in 3D whose bond orders are unknown, its orders sought
- * once - as it comes into the workspace, opened or pasted: by the plugin
- * where it is at hand, else by Meno.
+ * once - as it comes into the workspace, opened or pasted.
  */
 export function useBondOrders() {
   const store = useEditorStore();
@@ -183,8 +157,7 @@ export function useBondOrders() {
     if (!wanted.length) return;
     for (const m of wanted) asked.current.set(m.atoms, !!m.wholeWithoutH);
     void (async () => {
-      const chem = (await chemAtHand("drawing").catch(() => false)) ? await chemWorker("drawing").catch(() => null) : null;
-      for (const m of wanted) await perceiveOrders(store, m, chem);
+      for (const m of wanted) await perceiveOrders(store, m);
     })();
   }, [molecules, store]);
 }
