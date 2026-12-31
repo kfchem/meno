@@ -1404,8 +1404,7 @@ export const createModelSlice = (
     const start = doc.getState().nextId;
     const startCaption = doc.getState().nextCaptionId ?? 1;
     // (onto an empty page, it is opened - fitted, as a canvas opens; onto one with something on it, shown where it went)
-    const before = get();
-    const empty = !before.model.atoms.length && !before.pdfs.length && !before.pictures.length && !before.captions.length && !before.molecules3d.length && !before.texts.some((t) => t.at);
+    const empty = ops.nothingOnPage(doc.getState());
     const start3d = doc.getState().nextMolecule3dId ?? 1;
     const before3d = doc.getState();
     // (marked as coming into view first, in the same render as the structure: utils/appear)

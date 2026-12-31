@@ -20,7 +20,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { isTail, labelSetOf, layoutMolecule, markExtent, placeLabel, type Atom, type Bond, type LabelSet, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { setCursor } from "../../../theme/cursors";
-import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { DOUBLE_CLICK_MS } from "../constants";
 import type { MarkOf } from "../document";
 import { useEditorStore, useEditor } from "../store";
@@ -58,6 +58,7 @@ export function MarkHold({ of, at, halfW, halfH, from, em, own }: { of: MarkOf; 
   const selected = useEditor((s) => s.selMarks.has(key));
   const { camera, gl, invalidate } = useThree();
   const light = useRef<THREE.MeshBasicMaterial>(null);
+  const lit = useRef(restingAt(0));
   // (the place it is dragged from, as the drag began - and what it is measured from then)
   const now = useRef({ at, from, em, own });
   now.current = { at, from, em, own };
@@ -71,12 +72,8 @@ export function MarkHold({ of, at, halfW, halfH, from, em, own }: { of: MarkOf; 
   useFrame((_, dt) => {
     const m = light.current;
     if (!m) return;
-    const to = Math.max(hovered ? LIT : 0, selected ? CHOSEN : 0);
-    if (Math.abs(m.opacity - to) < 1e-3) {
-      m.opacity = to;
-      return;
-    }
-    m.opacity = follow(m.opacity, to, frameStep(dt), TAU.quick);
+    if (!levelStep(lit.current, Math.max(hovered ? LIT : 0, selected ? CHOSEN : 0), dt)) return;
+    m.opacity = lit.current.at;
     invalidate();
   });
   // gone from under the pointer without the pointer leaving it: no longer under it

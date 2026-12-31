@@ -38,13 +38,9 @@ import { measured } from "../../../../testing/timeouts";
 import "../../../../testing/cleaningThere";
 
 vi.mock("../../../../lib/roles/worker", () => ({
-  chemWorker: async () => ({
-    request: async (op: string, args: { smiles?: string }) => {
-      if (op !== "from_smiles") throw new Error(`not asked here: ${op}`);
-      const { flatMolfile } = await import("./testdata/flatSeed");
-      return { molblock: flatMolfile(args.smiles!) };
-    },
-  }),
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
 }));
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));

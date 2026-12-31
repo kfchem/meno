@@ -467,6 +467,15 @@ describe("a label turned round by its groups, and letters that are a metal's or 
   });
 });
 
+describe("a symbol for a kind of group typed as it is written", () => {
+  it("is that symbol, none of its letters made a metal's or an atom's", () => {
+    // (AlkO was kept AlKO, an aluminium, a potassium and an oxygen)
+    for (const l of ["AlkO", "AlkOH", "AlkS", "AlkNH", "ArylO", "CO2Alk"]) expect(keptLabel(l, labelReading), l).toBe(l);
+    expect(keptLabel("KAlO2", labelReading)).toBe("KAlO2");
+    expect(keptLabel("kalo2", labelReading)).toBe("KAlO2");
+  });
+});
+
 describe("readLabel", () => {
   const isElement = (s: string) => ["C", "N", "O", "Fe", "Na", "Cl", "S"].includes(s);
   it("reads an element with its charge, H and mass number", () => {

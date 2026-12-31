@@ -2882,9 +2882,10 @@ export type EditorState = {
   /**
    * A label just written, drawn as it was written until the drawing's own is
    * drawn in its place (LabelTyping2D), so that it never goes from the page
-   * for a frame: its atom, its edit's number, what it says.
+   * for a frame: its atom, its edit's number, what it says; and, written on
+   * several atoms, all of them.
    */
-  labelLeft: { atomId: number; n: number; text: string } | null;
+  labelLeft: { atomId: number; n: number; text: string; atoms?: readonly number[] } | null;
   /**
    * A label just kept by Enter (`commitLabelEdit`): an Enter straight after
    * draws it out, as *Expand abbreviation* does - nothing in between, the
@@ -3379,6 +3380,8 @@ export type EditorState = {
   requestFit: (byHand?: boolean) => void;
   /** The fit asked for last by something put on the page is one asked for by `requestFit`: for a drawing's file a canvas starts with, whose words may reach far to one side. (Another, the canvas's first, keeps the view's middle where all is seen there: components/FitToContent2D.) */
   keepFit: () => void;
+  /** What a file just put on a page with nothing on it, where the person dropped it, is fitted as a structure's file there is (`appendModel`): the view's middle kept where all of it is seen there, else moved as little as shows it (components/FitToContent2D). */
+  fitDropped: () => void;
   /** The show or the fit asked for last is of what the step on top put on the page: that undone, the view goes back with it (components/viewBack). */
   viewWithStep: () => void;
   beginAutoFitSuspend: () => void;
