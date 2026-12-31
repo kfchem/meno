@@ -7,12 +7,10 @@ import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { RING_IN, RING_OUT, easeOutBack } from "./ringTiming";
+import { easeOutBack, lightStep, unlit, type Light } from "./ringTiming";
 
 /** How long a pulse runs, in seconds: as a bond's band's (HoverOverlay2D). */
 const PULSE = 0.16;
-const DUR_IN = RING_IN;
-const DUR_OUT = RING_OUT;
 
 /**
  * The ring behind the atom under the pointer. Each ring has its own way in:
@@ -29,8 +27,8 @@ export default function AtomsHoverRings2D() {
   const writing = useEditor((s) => (s.labelEdit.active ? s.labelEdit.atomId : null));
   const drawn = useDrawnLayout();
   const invalidate = useThree((s) => s.invalidate);
-  // each ring: how far in it is (0 out, 1 in), and where its atom was last
-  const rings = useRef(new Map<number, { u: number; pulse: number; x: number; y: number; clock: BandClock }>());
+  // each ring: how far in it is, how strong, and where its atom was last
+  const rings = useRef(new Map<number, { light: Light; pulse: number; x: number; y: number; clock: BandClock }>());
   const atomPulse = useEditor((s) => s.atomPulse);
   const pulsed = useRef(atomPulse.nonce);
   const [, setFrame] = useState(0);
@@ -50,7 +48,7 @@ export default function AtomsHoverRings2D() {
   const id = hovered.atomId !== writing ? hovered.atomId : null;
   if (id != null && !rings.current.has(id)) {
     const a = at.get(id);
-    if (a) rings.current.set(id, { u: 0, pulse: 0, x: a.x, y: a.y, clock: { last: null } });
+    if (a) rings.current.set(id, { light: unlit(), pulse: 0, x: a.x, y: a.y, clock: { last: null } });
   }
   // a pulse on the atom's ring runs from its start, the ring where it is
   if (atomPulse.nonce !== pulsed.current) {
@@ -65,16 +63,13 @@ export default function AtomsHoverRings2D() {
     for (const [k, r] of rings.current) {
       const inward = k === id;
       // (its own time, as a bond's band counts it - components/hoverBand `bandStep`: a first frame after a zoom or a pause starts it)
-      const d = bandStep(r.clock, now, (inward ? r.u < 1 : r.u > 0) || r.pulse > 0);
-      const u = Math.min(1, Math.max(0, r.u + (inward ? d / DUR_IN : -d / DUR_OUT)));
+      const d = bandStep(r.clock, now, (inward ? r.light.u < 1 : r.light.u > 0) || r.pulse > 0);
+      const { u } = lightStep(r.light, inward, d);
       if (r.pulse > 0) {
         r.pulse = Math.max(0, r.pulse - d / PULSE);
         moving = true;
       }
-      if (u !== r.u || r.clock.last != null) {
-        r.u = u;
-        moving = true;
-      }
+      if (r.clock.last != null) moving = true;
       if (u === 0 && !inward) rings.current.delete(k);
     }
     if (moving) {
@@ -88,9 +83,9 @@ export default function AtomsHoverRings2D() {
       {[...rings.current.entries()].map(([k, r]) => {
         // (a pulse: narrower and brighter, and back, over its run - as a bond's band)
         const swing = Math.sin(Math.PI * r.pulse);
-        const s = radius * Math.max(0, easeOutBack(r.u)) * (1 - 0.25 * swing);
+        const s = radius * Math.max(0, easeOutBack(r.light.u)) * (1 - 0.25 * swing);
         if (s <= 1e-5) return null;
-        const strength = Math.min(1, markStrength(r.u) * (1 + 0.35 * swing));
+        const strength = Math.min(1, markStrength(r.light.s) * (1 + 0.35 * swing));
         return (
           <mesh key={k} position={[r.x, r.y, markDepth(strength)]} scale={[s, s, 1]}>
             <circleGeometry args={[1, 64]} />

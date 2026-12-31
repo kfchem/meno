@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DRAG_DOT_RADIUS_RATIO, dragDotPoints, type DotPoint } from "../utils/dragDots";
 import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
-import { easeOutBack, ringStep } from "./ringTiming";
+import { easeOutBack, lightStep, unlit } from "./ringTiming";
 
 /** A line of a drag, from one end to the other, on the page. */
 export type DragLine = readonly [DotPoint, DotPoint];
@@ -22,7 +22,7 @@ export type DragPen = { width: number; ink: number };
  * wide as the drawing's own from the first frame to the last. Lines and dots
  * are of one material, so none is ever another shade than the rest; they
  * come in and go out together as the ring behind an atom does
- * (components/ringTiming), going out from where they last were.
+ * (components/ringTiming), going out where they last were.
  */
 export class DragLines {
   readonly object = new THREE.Group();
@@ -31,8 +31,8 @@ export class DragLines {
   private readonly round = new THREE.CircleGeometry(1, 64);
   private lines: THREE.InstancedMesh | null = null;
   private dots: THREE.InstancedMesh | null = null;
-  /** How far in they are, 0 out to 1 in. */
-  private u = 0;
+  /** How far in they are, and how strong. */
+  private readonly light = unlit();
   private last: { lines: readonly DragLine[]; ends: readonly DotPoint[] } = { lines: [], ends: [] };
   private pen: DragPen = { width: 0, ink: 1 };
 
@@ -51,18 +51,18 @@ export class DragLines {
       this.last = { lines: now, ends: dragDotPoints(now.flat()) };
       this.pen = pen;
     }
-    if (!inward && this.u === 0) return false;
-    this.u = ringStep(this.u, inward, Math.min(Math.max(dt || 0.016, 0.001), 0.05));
-    this.object.visible = this.u > 0;
-    if (this.u === 0) {
+    if (!inward && this.light.u === 0) return false;
+    const { u, s } = lightStep(this.light, inward, Math.min(Math.max(dt || 0.016, 0.001), 0.05));
+    this.object.visible = u > 0;
+    if (u === 0) {
       this.last = { lines: [], ends: [] };
       return false;
     }
-    const strength = markStrength(this.u, this.pen.ink);
+    const strength = markStrength(s, this.pen.ink);
     this.material.opacity = strength;
     this.object.position.z = markDepth(strength);
     this.draw();
-    return !inward || this.u < 1;
+    return !inward || u < 1;
   }
 
   /** The lines and dots written where they are, their meshes made larger where there are more than they hold. */
@@ -76,7 +76,7 @@ export class DragLines {
       place.compose(at.set((p.x + q.x) / 2, (p.y + q.y) / 2, 0), turn, size.set(Math.max(1e-6, Math.hypot(dx, dy)), this.pen.width, 1));
       this.lines!.setMatrixAt(i, place);
     });
-    const r = DRAG_DOT_RADIUS_RATIO * NOMINAL_BOND_LENGTH * Math.max(0, easeOutBack(this.u));
+    const r = DRAG_DOT_RADIUS_RATIO * NOMINAL_BOND_LENGTH * Math.max(0, easeOutBack(this.light.u));
     ends.forEach((p, i) => this.dots!.setMatrixAt(i, place.makeScale(r, r, 1).setPosition(p.x, p.y, 0)));
     for (const [mesh, count] of [[this.lines, lines.length], [this.dots, ends.length]] as const) {
       mesh.count = count;
