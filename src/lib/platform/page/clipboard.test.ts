@@ -85,6 +85,23 @@ describe("the clipboard of a browser's page", () => {
     expect((await clip.read(["meno"]))?.text).toBe("the record");
   });
 
+  it("gives a paste into another part of Meno on the page what was still being copied as it came, also where the browser takes long to have it", async () => {
+    const [from, to] = [clipboard(), clipboard()];
+    to.given(brings({ "text/plain": "of before" }));
+    await from.write(COPY);
+    expect(await to.read(["meno"])).toBe(RECORD);
+    let has = () => {};
+    browsers.write.mockImplementation(() => new Promise<void>((go) => (has = go)));
+    const copied = from.write([{ flavor: "meno", text: "a later one" }]);
+    to.given(brings({}));
+    has();
+    await copied;
+    expect(await to.read(["meno"])).toEqual({ flavor: "meno", text: "a later one" });
+    // (one that comes after takes what is there)
+    to.given(brings({ "text/plain": "from elsewhere" }));
+    expect(await to.read(["meno", "text"])).toEqual({ flavor: "text", text: "from elsewhere" });
+  });
+
   it("without the browser's: refuses the picture, keeps the drawing for this page, and says so of words alone", async () => {
     vi.stubGlobal("navigator", {});
     const clip = clipboard();
