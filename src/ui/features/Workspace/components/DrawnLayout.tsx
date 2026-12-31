@@ -822,13 +822,14 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const moving = useEditor((s) => s.panHold.active || s.moveDrag.active);
   // (the drawing laid out at the end of the way, once: gone through again only as what it is laid out from changes)
   const endLaid = useRef<{ from: readonly unknown[]; layout: LaidOut } | null>(null);
-  // (how far it has gone over, where it goes over as it stands; and what it was last laid out by)
+  // (how far it has gone over, where it goes over as it stands; and what it was last laid out by - the view's zoom, not the one it was laid out
+  //  at: a wave drawn may ask for another of those while the view stands)
   const over = glide.current?.plan === STAYS ? glide.current.e : 1;
   const laidBy = useRef<{ model: Model; given: readonly unknown[]; rings: readonly unknown[] } | null>(null);
   const layout: LaidOut = useMemo(() => {
     const g = glide.current;
     const by = laidBy.current;
-    const anew = by != null && (by.model !== model || !sameList(by.rings, [aromaticEnabled, aromaticRings, ringFills])) && sameList(by.given, [style, layoutZoom, fonts, abbreviations]);
+    const anew = by != null && (by.model !== model || !sameList(by.rings, [aromaticEnabled, aromaticRings, ringFills])) && sameList(by.given, [style, zoom, fonts, abbreviations]);
     // (a structure coming in or leaving, a bond being drawn, a label written, meanwhile: laid out at each frame, as a few are)
     if (!g?.was || (anew && g.plan === STAYS) || written !== drawnAtoms || drawnAtoms.length !== ended.length || leavingNow.current || appearing.current) {
       endLaid.current = null;
@@ -864,7 +865,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     return g.e === 0 && f?.first && f.way === g.way ? f.first.layout : layoutOnWay(g.way, g.e, Math.min(1, (moveClock.now() - g.start) / TINT_MS));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- over: a frame of the way; the model and what else is read with it, as a way begins
   }, [written, drawnAtoms, ended, bonds, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel, over]);
-  laidBy.current = { model, given: [style, layoutZoom, fonts, abbreviations], rings: [aromaticEnabled, aromaticRings, ringFills] };
+  laidBy.current = { model, given: [style, zoom, fonts, abbreviations], rings: [aromaticEnabled, aromaticRings, ringFills] };
   lastLaid.current = { atoms: written, bonds: shownBonds, layout };
   // (a page put on that something else was drawn ahead of, or what was, drawn: let go of once the page is that one and its move is over)
   if (ahead.current && (ahead.current.model === model ? !glide.current : drawnFrom.current !== model)) ahead.current = null;

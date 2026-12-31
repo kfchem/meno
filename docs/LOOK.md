@@ -251,13 +251,24 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   was, till its new letters are set (`components/textBatch`). So too for
   words on the page, another typeface and another size.
 - **A structure drawn otherwise where it stands** goes over from what is
-  drawn to what the document has, in `move`, from the frame of the input: a
-  bond's second line comes from its first, or closes onto it, and goes
-  across as it changes sides; a solid wedge or a bold bond opens from its
-  bond's line, or folds onto it; hashes, dashes and waves fade as the line
-  they stand for does; a ring's circle is as strong as its double bonds are
-  not; a ring's fill and a highlight come and go, and a colour goes over
-  from the old to the new (`quick`, as a control's colours do). A second
+  drawn to what the document has, in `move`, from the frame of the input, by
+  place and shape: ink is ink in every frame, never a grey
+  (`utils/bondShapes`). What is solid - a line, a wedge, a bold bond - parts
+  into the strokes of a hashed or a dashed bond at the gaps, which open from
+  nothing, while each stroke draws in, or grows across, to what it is at
+  rest. A wave grows out of the straight line, from no height, and a dative
+  bond's head out of the line's end. Two kinds with nothing in common, a wave
+  and hashes, a wedge and the same turned round, go by the plain line, half
+  way and without a stop. A double bond stays two lines: changing sides, or
+  between its middle and one side, both go beside one another by the same
+  step. Moving to the next bond, its second line slides over there, turning;
+  all of a ring's at once, the same way round. A line more comes from the
+  nearest of its bond, a line less closes onto it. A ring's circle grows from
+  its middle as the double bonds close. All of it back again the same way.
+  Only a ring's fill and a highlight come and go by their strength - they
+  are light on the paper, with no line of their own to grow from - and a
+  colour goes over from the old to the new (`quick`, as a control's colours
+  do). A second
   change on the way goes on from what is drawn then; Undo and Redo go as
   the change did. The document is changed at once, and it is the document's
   drawing that a click finds (`endOf`). A label's letters are the new ones

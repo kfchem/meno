@@ -1699,9 +1699,12 @@ moves together, in the same time and the same way.
   go to is laid out once, and between it and the one they leave each line,
   shape, cap and label goes with the atoms it is drawn by
   (`utils/layoutOnWay.ts`, by whose each is: `Whose`, lib/chem/layout2d).
-  What only one of the two has parts from the line of its bond, or closes
-  onto it, where that bond is drawn by whole lines or one shape in both; else
-  it fades out or in (`Layout.faint`). The first frame is the drawing they
+  What only one of the two has goes by its shape (`utils/bondShapes.ts`): a
+  line parts from the nearest of its bond, closes onto it, or slides over to
+  the next bond, and a bond drawn as another kind is carried from the outline
+  of the one to that of the other, piece by piece; its marks on the way are of
+  the way alone. Only a fill and a highlight fade (`Layout.faint`, which also
+  says which marks are not there yet, or no more). The first frame is the drawing they
   leave and the last the one laid out, to the digit. The same way is gone
   where no atom moves and a structure is only drawn otherwise - an order, a
   wedge, a colour, a ring's circle or fill (docs/LOOK.md, *Motion*): laid

@@ -270,7 +270,7 @@ export default function AromaticCircles2D() {
       e.c = c;
       e.atom = atom;
       e.gone = !!leaving?.has(atom);
-      // (the drawing going over from one with it to one without, or back: as strong as that says, in step with the double bonds it stands for - and there, or gone, as that ends)
+      // (the drawing going over from one with it to one without, or back: as large as that says, in step with the double bonds it stands for - and there, or gone, as that ends)
       if (goingOver || e.byWay) e.level = layout.faint?.circles?.[i] ?? 1;
       e.byWay = goingOver;
       circleSeen.current.set(k, e);
