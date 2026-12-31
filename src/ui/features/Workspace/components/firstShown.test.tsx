@@ -13,11 +13,12 @@ import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
-import { layoutMolecule, type Atom, type Bond } from "../../../../lib/chem/layout2d";
+import { labelSetOf, layoutMolecule, type Atom, type Bond } from "../../../../lib/chem/layout2d";
+import { wordsSet } from "../../../../lib/chem/captions";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import type { Model } from "../store/types";
 import type { ChemMarks } from "../chem/marks";
-import Labels2D from "./Labels2D";
+import Labels2D, { WholeTexts2D, type SeenAs } from "./Labels2D";
 import ChemMarks2D from "./ChemMarks2D";
 import { TextBatch } from "./textBatch";
 
@@ -48,11 +49,14 @@ function nothingDrawn(): object {
 /** The letters being set, each finished by the test. */
 let setting: (() => void)[] = [];
 let batches: Set<TextBatch>;
+/** The file of the typeface with the degree sign, let go of by the test. */
+let degrees: (() => void) | null = null;
 const mounted: (() => Promise<void>)[] = [];
 beforeEach(() => {
   [setting, batches] = [[], new Set()];
   vi.stubGlobal("window", globalThis);
   vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes("SansJP")) await new Promise<void>((done) => (degrees = done));
     const b = readFileSync(new URL(`../../../../../${/(?:src|src-tauri)\/(?:assets|resources)\/.*$/.exec(url)![0]}`, import.meta.url));
     return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
   });
@@ -245,5 +249,33 @@ describe("E or Z of a double bond", () => {
     expect((await p.frames(60, "E")).every((s) => s === null)).toBe(true);
     await lettersSet();
     fades(await p.frames(12, "E"));
+  }, 60_000);
+});
+
+describe("the light behind words pasted", () => {
+  it("does not come before their letters while the typeface of one is still being read, and is as strong as they are from then on", async () => {
+    const text = "0 \u00B0C";
+    const { items } = wordsSet({ text, x: 0, y: 0 }, opts, labelSetOf(opts), { x: 0, y: 0 });
+    const light: SeenAs = { current: 0 };
+    const p = await mount(
+      <DrawnLayoutContext.Provider value={drawing({})}>
+        <WholeTexts2D texts={items} fadeIn seenAs={light} />
+      </DrawnLayoutContext.Provider>,
+    );
+    await vi.waitFor(() => expect(degrees).not.toBeNull(), { timeout: 20_000 });
+    for (let i = 0; i < 60; i++) {
+      await p.frame();
+      expect(light.current).toBe(0);
+    }
+    await act(async () => degrees!());
+    const seen: number[] = [];
+    await vi.waitFor(async () => {
+      await lettersSet();
+      await p.frame();
+      expect(light.current).toBe(strong(items.map((t) => t.text).join("")) ?? 0);
+      seen.push(light.current);
+      expect(light.current).toBe(1);
+    }, { timeout: 20_000, interval: 5 });
+    expect(seen.filter((s) => s > 0 && s < 1).length).toBeGreaterThanOrEqual(5);
   }, 60_000);
 });

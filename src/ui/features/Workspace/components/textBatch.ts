@@ -251,9 +251,9 @@ export class TextBatch {
     return !!h && (!this.fresh.has(key) || h.members.every(isSet));
   }
 
-  /** Whether it holds labels, and none of them is there in the frame about to be drawn: their letters are still being set. */
+  /** Whether no label is there in the frame about to be drawn: none is held yet, or the letters of all of them are still being set. */
   unseen(): boolean {
-    return this.held.size > 0 && ![...this.held.keys()].some((key) => this.due(key));
+    return ![...this.held.keys()].some((key) => this.due(key));
   }
 
   /** Whether `key` is drawn from `item` already. */

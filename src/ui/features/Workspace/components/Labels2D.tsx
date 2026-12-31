@@ -683,8 +683,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     const b = batch;
     if (s.font === null || !b) return;
     if (s.level === 1) return tellSeen(seenAs, 1);
-    // (words with a light behind them: they begin to come in the frame their letters are there, whatever these took to be set)
-    if (seenAs && pageSeen() && b.unseen()) return;
+    // (words with a light behind them: they begin to come in the frame their letters are there, whatever these took to be set - and
+    //  their typeface to be read, before which the batch holds nothing of them)
+    if (seenAs && pageSeen() && items.length && b.unseen()) return;
     const n = pageSeen() ? follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick) : 1;
     s.level = n > 0.99 ? 1 : n;
     for (const t of b.members()) fadeLetters(t, s.level);
