@@ -12,7 +12,7 @@ import type { DocumentStore } from "../../lib/doc";
 import { quietlyAmended } from "../../lib/doc/document";
 import { allWritten, namesBeingWritten, saveUnderWay, watchWriting } from "../../lib/doc/beingWritten";
 import { closingOf, closingSaid, TAB_WAIT_SAID, tabGoesSaid, WAIT_SHOWN_AFTER_MS, waitSaid, writingSaid, type Closing, type Goes } from "../../lib/doc/closing";
-import { saverOf } from "../../lib/doc/savers";
+import { documentSendOf, saverOf } from "../../lib/doc/savers";
 import { turnsOf } from "../../lib/doc/saveTurns";
 import { tellLeavingAtOnce } from "../../lib/doc/unsavedWork";
 import { stopJob } from "../../lib/jobs";
@@ -78,7 +78,8 @@ export function leavingOf(shell: LeavingShell): Leaving {
   const labelOf = (id: string, none: string) => shell.tabs().tabsById[id]?.meta.label ?? none;
   // The tabs with unsaved changes - one just saved is none, as its document
   // says before the tab is drawn so; so is a structure from an Office
-  // document, once that has taken the last change.
+  // document, once that has taken the last change - and its file has, where
+  // it was saved to one since.
   const unsaved = (): string[] =>
     Object.values(shell.tabs().tabsById)
       .filter((t) => t.meta.dirty && (shell.documentOf(t.meta.id)?.doc.history().dirty ?? true))
@@ -118,7 +119,9 @@ export function leavingOf(shell: LeavingShell): Leaving {
       const state: unknown = doc?.getState();
       const jobs = jobsIn([id]);
       const save = saveUnderWay(id);
-      if (!doc || !save) return [{ id, state, jobs, had: !!doc && onlyJobs(id, doc.saved(), state) }];
+      // (what its Office document lacks, its file having it, is more than how its jobs went on)
+      const behind = !!doc?.history().behind;
+      if (!doc || !save) return [{ id, state, jobs, had: !!doc && !behind && onlyJobs(id, doc.saved(), state) }];
       // (being saved: all of it, where nothing was changed since what is being written was read, or a save waiting its turn will take that along)
       const store = workspaceOf(id) && madeStoreOf(doc);
       if (!save.writes || Object.is(quietlyAmended(save.writes.state), state) || (store && turnsOf(store).waits("save"))) return [];
@@ -222,6 +225,7 @@ export function leavingOf(shell: LeavingShell): Leaving {
     if (waiting.has(id) || !(await saveWritten(id))) return;
     const g = goesWith(id);
     if (!g || g.had) return closeSaved(id);
+    if (documentSendOf(id)) return void sendThenClose(id, "save");
     if (!shown) show({ kind: "tab", id, after: "save" });
   };
   const saveThenClose = async (id: string) => {
@@ -233,11 +237,17 @@ export function leavingOf(shell: LeavingShell): Leaving {
     if (g && !g.had && !(g.onlyUnsent && then && sameUnsent(then, g))) return show({ kind: "tab", id, after: "asked" });
     if (!lastAsWritten(id)) shell.close(id);
   };
-  /** A structure from an Office document, changed since that was last given it: sent what is still to go, then closed, nothing asked; asked about where the document did not take it. */
-  const sendThenClose = async (id: string) => {
-    const sent = (await saverOf(id)?.()) ?? false;
+  /**
+   * A structure from an Office document, changed since that was last given it: sent what is still to go, then closed, nothing asked;
+   * asked about where the document did not take it. One with a file of its own besides is sent to the document alone, and what the file
+   * lacks is asked about as any tab's (`after`, what came before that).
+   */
+  const sendThenClose = async (id: string, after?: "save") => {
+    const alone = documentSendOf(id);
+    const sent = (await (alone ?? saverOf(id))?.()) ?? false;
     if (!shell.tabs().tabsById[id]) return;
-    if (goesWith(id)) return show({ kind: "tab", id, after: sent ? "asked" : "failed" });
+    const g = goesWith(id);
+    if (g && !(after && g.had)) return show({ kind: "tab", id, after: !sent ? "failed" : alone ? after : "asked" });
     closeSaved(id);
   };
   /** Tab `id` let go of as it is now, its jobs stopped; asked about again where it was changed while they were, and nothing else is lost: a file begun to be written is waited for, where Meno goes with the tab. What was changed since its save began let go of, that save is waited for: `asked`, what the question was about. */
