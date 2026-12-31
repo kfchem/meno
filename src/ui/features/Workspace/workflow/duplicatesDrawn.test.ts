@@ -1,4 +1,4 @@
-import { CAGE_OF_ARMS, LIKE_ARMS } from "../../../../lib/chem/testdata/likeArms";
+import { CAGES_IN_A_ROW, LIKE_ARMS } from "../../../../lib/chem/testdata/likeArms";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { describe, expect, it } from "vitest";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
@@ -188,7 +188,7 @@ describe("Duplicates on structures drawn", () => {
 
   it("never sets aside one whose identity it could not work out in full: kept, counted, with why", () => {
     // (a cage whose search for its identity runs out of steps, its atoms put down anywhere: one drawing of it, twice)
-    const { atoms, bonds } = fromSmiles(CAGE_OF_ARMS);
+    const { atoms, bonds } = fromSmiles(CAGES_IN_A_ROW);
     const cage: Model = { atoms: atoms.map(({ el }, i) => ({ id: i + 1, x: (i % 12) * 2, y: Math.floor(i / 12) * 2, r: 0.9, el })), bonds: bonds.map(({ a, b }, i) => ({ id: 1000 + i, a: a + 1, b: b + 1, order: 1, stereo: "none" })) };
     const out = run(came([{ drawn: cage }, { drawn: cage }]));
     expect(out.aside).toEqual([]);

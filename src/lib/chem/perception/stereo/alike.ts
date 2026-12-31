@@ -100,7 +100,7 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     if (arrangements.some((x) => x.pairs.some(reaching))) return null;
     const shaped = (g.shaped ?? []).flatMap((x) => (group.has(x.metal) ? [{ ...x, metal: index.get(x.metal)!, sites: x.sites.map((d) => index.get(d) ?? -2) }] : []));
     if (shaped.some((x) => reaching(x.sites))) return null;
-    return { ...out, ...(arrangements.length ? { arrangements } : {}), ...(shaped.length ? { shaped } : {}), ...(g.alikeByFirst ? { alikeByFirst: true } : {}) };
+    return { ...out, ...(arrangements.length ? { arrangements } : {}), ...(shaped.length ? { shaped } : {}), ...(g.alikeByFirst ? { alikeByFirst: true } : {}), ...(g.atomByAtom ? { atomByAtom: true } : {}) };
   };
   // (the text of the group `root` begins, alone; null where it cannot stand alone, or where the search was not complete)
   const textOf = (at: number, root: number, group: ReadonlySet<number>): string | null => {
