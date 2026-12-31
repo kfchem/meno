@@ -5,38 +5,22 @@
  * as its SMILES is.
  */
 import type { AskedQuestion, Atom, Bond, Model } from "../store/types";
-import { degrees, narrowEnd } from "../chem/drawing";
+import { isomerOn, type StatedOn } from "../chem/isomersOnDrawing";
 import { carrierOpen } from "./carriersAsked";
 import { drawnHash, drawnHashesAsked } from "./entries";
 
 /** Of how many centres and double bonds together the ways are tried, two for each. */
 const MOST_OPEN = 5;
-/** How near two atoms not joined may come where one side of a double bond is turned over, in its length. */
-const NEAREST = 0.5;
 /** How many ways of matching the atoms of one structure on another's are looked at, at most. */
 const MOST_STEPS = 20_000;
 
 const across = (b: Pick<Bond, "a" | "b">, id: number): number => (b.a === id ? b.b : b.a);
-const marked = (b: Bond): boolean => b.stereo === "up" || b.stereo === "down" || b.stereo === "wavy";
 /** What an atom or a bond kept of the configuration it stated: of the row's, not of what it is drawn as here. */
 const forgot = <T extends Atom | Bond>(x: T): T => {
   const { config: _was, ...rest } = x;
   void _was;
   return rest as T;
 };
-
-/** `row` with the centre `c` stated by one wedge, or one hash (`up`): its own turned where it has one, else on the bond out of it that says least of anything else. */
-function centreAs(row: Model, c: number, up: boolean, centres: ReadonlySet<number>): Model | null {
-  const degree = degrees(row.bonds);
-  const own = row.bonds.filter((b) => (b.a === c || b.b === c) && marked(b) && narrowEnd(b, degree) === c);
-  const stated = own.some((b) => b.stereo !== "wavy");
-  if (stated) return up ? row : { ...row, bonds: row.bonds.map((b) => (own.includes(b) ? { ...b, stereo: b.stereo === "up" ? "down" : "up" } : b)) };
-  const free = row.bonds.filter((b) => (b.a === c || b.b === c) && b.order === 1 && !b.dative && (!marked(b) || own.includes(b)));
-  const cost = (b: Bond) => (centres.has(across(b, c)) ? 100 : 0) + (degree.get(across(b, c)) ?? 0);
-  const on = [...free].sort((p, q) => cost(p) - cost(q))[0];
-  if (!on) return null;
-  return { ...row, bonds: row.bonds.map((b) => (b === on ? { ...b, stereo: up ? "up" : "down", narrow: c } : own.includes(b) ? { ...b, stereo: "none", narrow: undefined } : b)) };
-}
 
 /** The atoms on `end`'s side of its double bond to `other`, `end` with them. */
 function sideOf(bonds: readonly Bond[], end: number, other: number): Set<number> {
@@ -60,42 +44,24 @@ function bentAt(m: Model, end: number, other: number): Model {
   return { ...m, atoms: m.atoms.map((a) => (side.has(a.id) ? { ...a, x: e.x + cos * (a.x - e.x) - sin * (a.y - e.y), y: e.y + sin * (a.x - e.x) + cos * (a.y - e.y) } : a)) };
 }
 
-/** `row` with what hangs on `q` over the double bond `p`=`q` turned over its line, or as it is: null where a ring holds both ends, or where atoms would lie on each other. */
-function doubleAs(row: Model, [p, q]: readonly [number, number], over: boolean): Model | null {
-  if (![p, q].every((id) => row.atoms.some((a) => a.id === id))) return null;
-  const { atoms } = bentAt(bentAt(row, p, q), q, p);
-  const at = new Map(atoms.map((a) => [a.id, a]));
-  const [a, b] = [at.get(p)!, at.get(q)!];
-  const ends = new Set([p, q]);
-  const plain = row.bonds.map((x): Bond => (ends.has(x.a) && ends.has(x.b) ? { ...x, stereo: "none" } : x.stereo === "wavy" && (ends.has(x.a) || ends.has(x.b)) ? { ...x, stereo: "none", narrow: undefined } : x));
-  if (!over) return { atoms, bonds: plain };
-  const side = sideOf(plain, q, p);
-  if (side.has(p)) return null;
-  const [dx, dy] = [b.x - a.x, b.y - a.y];
-  const length = Math.hypot(dx, dy);
-  const turned = atoms.map((o) => {
-    if (!side.has(o.id)) return o;
-    const off = (2 * ((o.x - a.x) * dy - (o.y - a.y) * dx)) / (length * length);
-    return { ...o, x: o.x - off * dy, y: o.y + off * dx };
-  });
-  const [moved, stay] = [turned.filter((o) => side.has(o.id) && o.id !== q), turned.filter((o) => !side.has(o.id))];
-  if (moved.some((m) => stay.some((s) => Math.hypot(m.x - s.x, m.y - s.y) < NEAREST * length))) return null;
-  // (turned over, what points up points down)
-  return { atoms: turned, bonds: plain.map((x) => (side.has(x.a) && side.has(x.b) && (x.stereo === "up" || x.stereo === "down") ? { ...x, stereo: x.stereo === "up" ? "down" : "up" } : x)) };
-}
-
-/** `row` in each way the centres and the double bonds asked about can be: none where they are too many. */
+/**
+ * `row` in each way the centres and the double bonds asked about can be, each on its drawing as *Stereoisomers* puts one down (chem/isomersOnDrawing
+ * `isomerOn`: only its wedges changed, the smaller side of a double bond turned over) - but a double bond drawn straight on, which a step lays
+ * out anew, bent here where the row has it. None where they are too many.
+ */
 function waysOpen(row: Model, q: Pick<AskedQuestion, "atoms" | "bonds">): Model[] {
   if (q.atoms.length + q.bonds.length > MOST_OPEN) return [];
   const id = (place: number) => row.atoms[place]?.id;
-  const centres = new Set(q.atoms.map(id));
-  let ways: Model[] = [{ atoms: row.atoms.map(forgot), bonds: row.bonds.map(forgot) }];
-  const each = (as: (m: Model, one: boolean) => Model | null) => {
-    ways = ways.flatMap((m) => [true, false].flatMap((one) => as(m, one) ?? []));
-  };
-  for (const [p, o] of q.bonds) each((m, one) => doubleAs(m, [id(p), id(o)], !one));
-  for (const c of centres) each((m, one) => centreAs(m, c, one, centres));
-  return ways;
+  if ([...q.atoms, ...q.bonds.flat()].some((place) => id(place) == null)) return [];
+  const pairs = q.bonds.map(([p, o]) => [id(p), id(o)] as const);
+  const drawn = pairs.reduce((m, [p, o]) => bentAt(bentAt(m, p, o), o, p), row);
+  const near = (at: number, besides?: number) => row.bonds.flatMap((b) => ((b.a === at || b.b === at) && across(b, at) !== besides ? [across(b, at)] : []));
+  if (pairs.some(([p, o]) => !near(p, o).length || !near(o, p).length)) return [];
+  // (each centre one way and the other, each double bond's first two groups on one side and on the other: which is which is asked of its identity)
+  let ways: StatedOn[] = [{ centres: new Map(), doubles: [] }];
+  for (const ends of pairs) ways = ways.flatMap((w) => [true, false].map((cis) => ({ ...w, doubles: [...w.doubles, { ends, refs: [near(ends[0], ends[1])[0], near(ends[1], ends[0])[0]] as const, cis }] })));
+  for (const c of new Set(q.atoms.map(id))) ways = ways.flatMap((w) => ([1, -1] as const).map((volume) => ({ ...w, centres: new Map([...w.centres, [c, { neighbours: near(c), volume }]]) })));
+  return ways.flatMap((w) => isomerOn(drawn, w) ?? []);
 }
 
 /**
