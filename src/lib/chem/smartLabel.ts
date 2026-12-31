@@ -519,10 +519,11 @@ function symbolInAnyCase(typed: string, reads: Reads): string | null {
 }
 
 /** The symbols for a kind of group that end in small letters - Alk, Hal, Ar, Nu -, where one is typed as it is written. */
-const SYMBOL_TYPED = new RegExp(`(?:${[...new Set([...GENERIC_SYMBOLS.keys(), ...VARIABLE_NAMES])].filter((g) => /^[A-Z][a-z]+$/.test(g)).join("|")})(?![a-z])`, "g");
+let symbolTyped: RegExp | null = null; // (made as it is first asked for: made as the module is read, it would keep every table it names in each worker)
+const symbolsTyped = (): RegExp => (symbolTyped ??= new RegExp(`(?:${[...new Set([...GENERIC_SYMBOLS.keys(), ...VARIABLE_NAMES])].filter((g) => /^[A-Z][a-z]+$/.test(g)).join("|")})(?![a-z])`, "g"));
 
 /** Whether a writing makes another letter of such a symbol typed as it is written a capital: the k of AlkO, for a potassium's. */
-const changesSymbol = (typed: string, text: string): boolean => [...typed.matchAll(SYMBOL_TYPED)].some((m) => text.slice(m.index, m.index + m[0].length) !== m[0]);
+const changesSymbol = (typed: string, text: string): boolean => [...typed.matchAll(symbolsTyped())].some((m) => text.slice(m.index, m.index + m[0].length) !== m[0]);
 
 /** The reading chosen so far: the writing shown, the label kept, where it stands among the others, whether a whole molecule, and the letters it makes capitals. */
 type Best = { shown: string; kept: string; rank: number[]; whole: boolean; cost: number };
