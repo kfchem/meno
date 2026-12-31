@@ -356,7 +356,12 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   drawing that a click finds (`endOf`). A label that is another goes over
   letter by letter, its symbol staying, and is the new one at once where its
   symbol is another; the bonds keep the room for the new letters from the
-  first frame on: no line ever runs through letters. While an atom is dragged, the
+  first frame on: no line ever runs through letters. Nor through letters that
+  go, faint as they are: where a bond is to run through them - a mass number
+  undone, a bond put on NH2 - they go first, by the same share in every
+  frame and sooner than others (`YIELDS`), the bond as far as they reach
+  not drawn till then, and then it closes up to its atom, before the way of
+  the rest is over. While an atom is dragged, the
   second line of a double bond that changes sides goes across in `quick`, on
   the bond as the drag has it: the atom under the pointer is never late
   (`utils/sideOver`). A file opened, a tab chosen, a page not yet

@@ -395,7 +395,7 @@ describe("a structure that atoms come to, or go from", () => {
     return { atoms: as, bonds: bs, layout: layoutByStructure(as, bs, opts, 40, structureLayouts(), [], false, new Map()), ...(on ? { on } : {}) };
   };
   const inks = { line: "#141414", label: "#141414" };
-  const from = (a: LaidDrawing, b: LaidDrawing) => wayBetween(a, b, { parts: [] }, inks, () => labelReach(b.layout, b.atoms, opts));
+  const from = (a: LaidDrawing, b: LaidDrawing) => wayBetween(a, b, { parts: [] }, inks, { was: () => labelReach(a.layout, a.atoms, opts), end: () => labelReach(b.layout, b.atoms, opts) });
   /** Every line there is, at any strength. */
   const lines = (l: Layout) => l.lines.filter((_, i) => (l.faint?.lines?.[i] ?? 1) > 0);
   const size = (l: LineSeg) => Math.hypot(l.x2 - l.x1, l.y2 - l.y1);
@@ -627,6 +627,41 @@ describe("a structure that atoms come to, or go from", () => {
     }
   });
 
+  // (a label gone, its bonds coming up to a bare corner; one that is left its symbol alone, for a bond that is new, single or double, out to a
+  //  bare end, to letters or in a ring; one bond of two)
+  const GOING: [what: string, was: LaidDrawing, end: LaidDrawing, atom: number][] = [
+    ["a mass number's label at an end", laid([[1, 0, 0, "CH3"], [2, 1.5, 0]], [[1, 2]]), ETHANE, 1],
+    ["a label in a chain", laid([[1, 0, 0], [2, 1.5, 0, "O"], [3, 3, 0]], [[1, 2], [2, 3]]), LONGER, 2],
+    ["NH2 that takes a bond", laid([[1, 0, 0], [2, 1.5, 0, "N"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "N"], [3, 2.8, -0.75]], [[1, 2], [2, 3]]), 2],
+    ["NH2 that takes a double bond", laid([[1, 0, 0], [2, 1.5, 0, "N"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "N"], [3, 2.8, -0.75]], [[1, 2], [2, 3, 2]]), 2],
+    ["NH2 that takes a bond to letters", laid([[1, 0, 0], [2, 1.5, 0, "N"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "N"], [3, 2.8, -0.75, "O"]], [[1, 2], [2, 3]]), 2],
+    ["a label that takes a wedge", laid([[1, 0, 0], [2, 1.5, 0, "CH3"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0], [3, 3, 0]], [[1, 2], [2, 3, 1, "up"]]), 2],
+  ];
+  for (const [what, was, end, id] of GOING)
+    it(`runs no line, and stands no cap, in letters that go till they have, and closes up to its atom after them: ${what}`, () => {
+      const way = from(was, end);
+      expect([...way.yields]).toEqual([id]);
+      const box = labelReach(was.layout, was.atoms, opts).get(id)!;
+      const [x0, y0, x1, y1] = [box.x0, box.y0, box.x1, box.y1];
+      // (within the letters' reach, but for what the bond that was there keeps beside them)
+      const stood = shades(was.layout, [x0, y0, x1, y1]);
+      const within = (l: Layout) => [...shades(l, [x0, y0, x1, y1]).keys()].filter((k) => !stood.has(k)).length;
+      const e = (ms: number) => 1 - (1 - ms / 220) ** 3;
+      expect(within(end.layout)).toBeGreaterThan(5);
+      for (const ms of [17, 33, 50, 67, 80, 95]) expect(within(layoutOnWay(way, e(ms))), `${ms} ms on`).toBeLessThanOrEqual(2);
+      // (then nearer in every frame, and there before the way is over)
+      const near = [100, 117, 133, 150, 167, 180].map((ms) => within(layoutOnWay(way, e(ms))));
+      near.slice(1).forEach((n, i) => expect(n).toBeGreaterThanOrEqual(near[i]));
+      expect(near[near.length - 1] - within(end.layout)).toBeLessThanOrEqual(2);
+    });
+
+  it("asks no letters to go sooner where no bond is to run through them, and leaves what stays as the end has it", () => {
+    const [nh2, nh] = [laid([[1, 0, 0], [2, 1.5, 0, "NH2"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "NH"]], [[1, 2]])];
+    const way = from(nh2, nh);
+    expect(way.yields.size).toBe(0);
+    expect(layoutOnWay(way, 0.4).lines[0]).toBe(nh.layout.lines[0]);
+  });
+
   /** The drawing `e` of the way, as a next change finds it. */
   const midway = (b: LaidDrawing, way: ReturnType<typeof from>, e: number): LaidDrawing => ({ ...b, layout: layoutOnWay(way, e), on: atomsOnWay(way, e) });
   const sorted = (l: Layout) => lines(l).map((x) => [x.x1, x.y1, x.x2, x.y2].map((v) => Math.round(v * 1e6) / 1e6 + 0)).sort((p, q) => p[0] - q[0] || p[2] - q[2]);
@@ -650,6 +685,15 @@ describe("a structure that atoms come to, or go from", () => {
       expect(right(layoutOnWay(bare, 0.9)).length).toBeGreaterThan(0);
       expect(right(layoutOnWay(bare, 0.9)).every((v) => v === 1)).toBe(true);
     }
+  });
+
+  it("knows what is drawn by whose it is still, where a bond waits for letters to go: undone meanwhile, nothing stands by them that did not", () => {
+    const [amine, imine] = [laid([[1, 0, 0], [2, 1.5, 0, "N"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "N"], [3, 2.8, -0.75]], [[1, 2], [2, 3, 2]])];
+    const mid = midway(imine, from(amine, imine), 0.5);
+    expect(lines(mid.layout)).toHaveLength(1);
+    const back = from(mid, amine);
+    const drawn = (l: Layout) => l.fills.filter((_, i) => (l.faint?.fills?.[i] ?? 1) > 0).map((f) => [f.c.x, f.c.y].map((v) => v.toFixed(3)).join());
+    for (const e of [0.1, 0.4, 0.8]) expect(new Set(drawn(layoutOnWay(back, e)))).toEqual(new Set(drawn(amine.layout)));
   });
 
   it("goes on from what is drawn as it is undone, deleted or grown on in the middle", () => {

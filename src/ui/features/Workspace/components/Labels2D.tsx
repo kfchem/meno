@@ -14,7 +14,7 @@ import OnEachLevel from "./OnEachLevel";
 import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoving } from "../utils/dragSelection";
-import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound } from "./labelFade";
+import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound, yielding } from "./labelFade";
 import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { useInkAway, type InkAway } from "./inkAway";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
@@ -262,6 +262,10 @@ function LevelLabels() {
   }, [items, itemKeys, labelsGoing]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same
   const leaving = useMemo(() => new Set([...leavingKeys, ...letting]), [signature, letting]);
+  // (and those that stand where a bond is to run now: gone the sooner, the bond after them - utils/layoutOnWay)
+  const yields = useRef<ReadonlySet<number> | undefined>(undefined);
+  if (over) yields.current = over.yields;
+  const sooner = (key: string) => !!yields.current?.has(partOf(key)!);
   // (the atoms that were leaving the page, while any is: a label of theirs let go once they are gone is gone with them, not shown again as it fades)
   const lost = useRef(new Set<number>());
   if (going?.size) for (const id of going) lost.current.add(id);
@@ -293,6 +297,7 @@ function LevelLabels() {
       texts={texts}
       keyOf={(_, i) => keys[i]}
       leaving={leaving}
+      sooner={sooner}
       arriving={arriving}
       fades={fades.current}
       opacity={ink}
@@ -331,6 +336,8 @@ type TextsProps = {
   keyOf?: (t: TextItem, i: number) => string;
   /** The texts, by `keyOf`, gone from the drawing and fading out (Labels2D). */
   leaving?: ReadonlySet<string>;
+  /** Whether a text going, by `keyOf`, goes the sooner, a bond being to run where it stands (`yielding`). Where they are drawn as a batch. */
+  sooner?: (key: string) => boolean;
   /** The texts, by `keyOf`, faded in as they are drawn rather than seen at once: a label back as what was written over it goes (Labels2D). */
   arriving?: ReadonlySet<string>;
   /** How far each text coming or going has come, by `keyOf` (0 gone, 1 whole): kept in this, for who gives it to know which are on their way. Where they are drawn as a batch. */
@@ -561,7 +568,7 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, fades, opacity, strength, scale, waiting, away, family: own, seenAs, behind }: TextsProps) {
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, sooner, arriving, fades, opacity, strength, scale, waiting, away, family: own, seenAs, behind }: TextsProps) {
   const { opts, growing, held: holding } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
@@ -763,7 +770,8 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
         out.current.delete(k);
         continue;
       }
-      const level = fadingOut(out.current.get(k) ?? 1, d, DURATION.quick);
+      const was = out.current.get(k) ?? 1;
+      const level = sooner?.(k) ? yielding(was, d) : fadingOut(was, d, DURATION.quick);
       out.current.set(k, level);
       b.fadeKey(k, Math.min(most, fadedOpacity(level)));
       if (level > 0) going = true;
