@@ -26,7 +26,10 @@ export function naturalLength(a: UffType, b: UffType, order: number, chi: readon
 /** A bond's force constant (kcal/mol/A^2), the energy half of it times the square of what the length is out by (equations 1a and 6). */
 export const stretching = (a: UffType, b: UffType, length: number): number => (TWICE_COULOMB * a.charge * b.charge) / length ** 3;
 
-/** An angle's force constant (kcal/mol/rad^2) at `at`, its two bonds `p` and `q` long (equation 13). */
+/**
+ * An angle's force constant (kcal/mol/rad^2) at `at`, its two bonds `p` and `q` long (equation 13). The text gives an amide's C-N-C half
+ * of what the equation does; the paper's angles of propane, two amines and an ether come out by the whole of it.
+ */
 export function bending(a: UffType, at: UffType, c: UffType, p: number, q: number): number {
   const cos = Math.cos(at.angle * DEGREES);
   const across2 = p * p + q * q - 2 * p * q * cos;

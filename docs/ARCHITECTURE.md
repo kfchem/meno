@@ -1077,6 +1077,13 @@ src/
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
+  lib/chem/forcefield/    the energy of a molecule at given places, and its gradient; nothing in the app calls it yet. field.ts is what every force field gives: made for a molecule, it says in words what it
+                          cannot do (`refused`) and what it took in place of something it has not (`told`), and gives the energy with its gradient, as a minimiser takes it, and the energy by kind of term. uff/ is the
+                          Universal Force Field (Rappe and others, J. Am. Chem. Soc. 1992, 114, 10024): table.ts, its atom types and barriers, electronegativities.ts, those in print, types.ts, an atom's type and a
+                          bond's order by the core's own perception, parameters.ts, each term's numbers by the paper's equations, terms.ts, the terms and their gradients, index.ts, `uff`. Where the paper's
+                          words leave a choice, or an equation does not give its printed results, the reading that gives them is taken and said at its place. It has no charges, as it was fitted. An element
+                          whose electronegativity is not in print - every metal but the alkali ones, and boron - is refused unless the caller gives one; so is a ring or chain bound through all its atoms. A
+                          trigonal atom in a ring of three or four is pushed far by its angle term, which has its lowest energy at 120 degrees only and nothing in the paper for such a ring.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,

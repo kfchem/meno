@@ -2,7 +2,8 @@
  * Which atom type of the Universal Force Field (./table) each atom of a molecule has, and the order each bond is given, by Meno's own
  * reading of the molecule: its elements, neighbours, bond orders, charges, and aromatic rings (../../perception).
  *
- * **Resonant** (C_R, N_R, O_R, S_R) is an atom of an aromatic ring; an amide's C and N; a nitrogen, oxygen or sulfur whose lone pair
+ * **Resonant** (C_R, N_R, O_R, S_R) is an atom of an aromatic ring; an amide's C and N; the carbons of a C=C beside another or beside an
+ * aromatic ring - the paper's lengths of butadiene (1.330 and 1.471 A) come out only so, and acrolein's only with C_2 -; a nitrogen, oxygen or sulfur whose lone pair
  * stands beside a trigonal atom - the paper takes methyl vinyl ether's oxygen so, and its printed barriers of anisole (3.6) and
  * thioanisole (1.7) come out only so - and a nitrogen of three neighbours with a double bond, whose bonds lie in one plane (a nitro
  * group's, an iminium's): N_2's angle is one beside a lone pair.
@@ -92,6 +93,11 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | { refused: re
   for (const e of amides) orders[e.bond] = AMIDE_ORDER;
   const amideCarbon = new Set(amides.map((e) => e.to));
 
+  /** The other carbon of an atom's C=C, or -1. */
+  const mate = (i: number) => (trigonalCarbon(i) && !aromatic.has(i) ? own[i].find((e) => e.order === 2 && trigonalCarbon(e.to))?.to ?? -1 : -1);
+  const besideAnother = (i: number) => mate(i) >= 0 && own[i].some((e) => e.order === 1 && (mate(e.to) >= 0 || (atoms[e.to].el === "C" && aromatic.has(e.to))));
+  const conjugated = (i: number) => besideAnother(i) || (mate(i) >= 0 && besideAnother(mate(i)));
+
   /** The geometry an atom of the main groups has by its bonds. */
   const letter = (i: number): "1" | "2" | "R" | "3" => (aromatic.has(i) ? "R" : triple[i] || doubles[i] > 1 ? "1" : doubles[i] === 1 ? "2" : "3");
   /** The oxidation state a P, S or their like has by its bonds: the number of its electrons in them. */
@@ -127,7 +133,7 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | { refused: re
         return n > 3 ? "B_3" : "B_2";
       case "C":
         if (n > 4) return null;
-        return aromatic.has(i) || amideCarbon.has(i) ? "C_R" : letter(i) === "3" ? (charge(i) === 1 && n === 3 ? "C_2" : "C_3") : `C_${letter(i)}`;
+        return aromatic.has(i) || amideCarbon.has(i) || conjugated(i) ? "C_R" : letter(i) === "3" ? (charge(i) === 1 && n === 3 ? "C_2" : "C_3") : `C_${letter(i)}`;
       case "N":
         if (n > 4) return null;
         if (aromatic.has(i) || (n === 3 && doubles[i] > 0) || beside(i)) return "N_R";
