@@ -177,8 +177,8 @@ export function mmffParameters(typed: Typed, variant: Variant): Parameters | Lac
         const four = bonded[i].has(l) && !bonded[i].has(k) && !bonded[j].has(l);
         // (a wing's class counts beside a single bond alone: the tables have no row of it for a double or an aromatic one between)
         const wing = order === 1 && !inAromatic(j, k) && (bond(i, j).kind || bond(k, l).kind);
-        // (a ring's own numbers are for a turn that has none of these: the tables have none in it about a bond of class 1)
-        const five = !middle && !wing && [i, j, k, l].some((x) => types[x] === 1) && near[i].some((m) => m !== j && m !== k && bonded[m].has(l));
+        const five = [i, j, k, l].some((x) => types[x] === 1) && near[i].some((m) => m !== j && m !== k && bonded[m].has(l));
+        // (a ring of five has its own numbers for a turn that is of none of the others: the tables have none in it about a bond of class 1)
         const kind = four ? 4 : middle ? 1 : wing ? 2 : five ? 5 : 0;
         const found = torsionLookUp(variant, kind, [types[i], types[j], types[k], types[l]]);
         const row = found ? found.row : torsionByRule(types[j], types[k], order, inAromatic(j, k));

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { moleculeOf } from "./molecules.fixtures";
 import { contact, mmffParameters, type Parameters, type Variant } from "./parameters";
-import { angleByRule, bendByRule, lengthByRule, stretchByRule, torsionByRule } from "./rules";
+import { angleByRule, bendByRule, lengthByRule, shortened, stretchByRule, torsionByRule } from "./rules";
 import { mmffTypes } from "./types";
 
 function numbersOf(smiles: string, variant: Variant = "MMFF94"): Parameters & { types: readonly number[] } {
@@ -27,10 +27,12 @@ describe("the classes", () => {
     // beside a single bond it makes a class of turn; beside the double one it does not
     expect(torsionsOf("C=CC(=O)O")).toEqual(expect.arrayContaining(["1:2-2-3-7 0.362 1.978 0 1", "2:2-3-6-24 0.256 4.519 0.258 1", "0:5-2-2-3 0 12 0 1"]));
     expect(torsionsOf("c1ccccc1C=C").filter((t) => t.startsWith("0:37-37-37"))).toEqual(["0:37-37-37-2 0 7 0 1", "0:37-37-37-37 0 7 0 1", "0:37-37-37-5 0 7 0 1"]);
+    expect(torsionsOf("c1ccccc1C=C").filter((t) => t.startsWith("2:"))).toEqual([]);
   });
 
   it("rings of three and four", () => {
     expect(rows(numbersOf("C1CC1"), "angles", (a) => [a.size])).toEqual(["0:22-22-5 117.875", "0:5-22-5 114.938", "3:22-22-22 60"]);
+    expect(numbersOf("C1CC1").torsions.filter((t) => t.atoms[0] === t.atoms[3])).toEqual([]);
     expect(rows(numbersOf("C1CCC1"), "angles", (a) => [a.size])).toContain("4:20-20-20 90.294");
     expect(torsionsOf("C1CCC1")).toContain("4:20-20-20-20 0 0 0 1");
     expect(rows(numbersOf("C1CC1=O"), "angles", (a) => [a.from]).filter((a) => /^[35]/.test(a)).length).toBe(2);
@@ -59,6 +61,9 @@ describe("the classes", () => {
     const middle = new Set(["1 2", "2 1"]);
     for (const s of q.filter((t) => t.atoms.every((i) => i < 4))) expect(middle.has(`${s.atoms[0]} ${s.atoms[1]}`) ? [s.first, s.second] : [s.second, s.first]).toEqual([0.25, 0.219]);
     expect(q.length).toBeGreaterThan(3);
+    // a constant by the rows of the periodic table: the carbon's side of an H-C-C angle 0.3, the hydrogen's 0.1
+    const byRow = numbersOf("CC#N").stretchBends.filter((s) => s.from === "rule");
+    expect(byRow.map((s) => (s.atoms[0] === 1 ? [s.first, s.second] : [s.second, s.first]))).toEqual([[0.3, 0.1], [0.3, 0.1], [0.3, 0.1]]);
   });
 });
 
@@ -103,6 +108,8 @@ describe("the rules for what is not listed, worked by hand", () => {
   it("a bond's length and strength between carbons", () => {
     const lengths = ([[1, 1, 1], [2, 2, 2], [37, 37, 1, true], [4, 4, 3], [1, 4, 1], [2, 2, 1], [55, 1, 1], [1, 5, 1]] as const).map(([p, q, order, ring]) => lengthByRule(p, q, order, ring ?? false)?.toFixed(3));
     expect(lengths).toEqual(["1.532", "1.332", "1.382", "1.192", "1.452", "1.472", undefined, undefined]);
+    // each radius by the kind of bond: aromatic, without and with a lone pair; two half bonds, a half and a whole one; a single one to a doubly and to a triply bonded atom
+    expect(([[37, 37, 1, true], [39, 63, 2, true], [10, 10, 1, false], [10, 2, 1, false], [2, 1, 1, false], [1, 4, 1, false]] as const).map(([p, q, order, ring]) => shortened(p, q, order, ring))).toEqual([[0.075, 0.075], [0.04, 0.04], [0.075, 0.075], [0.04, 0.04], [0.03, 0], [0, 0.08]]);
     // 3.80 (1.512 / 1.532)^6
     expect(stretchByRule(1, 1, 1.532)).toBeCloseTo(3.5119, 4);
     expect(stretchByRule(6, 1, 1.4)).toBeCloseTo(5.4 * (1.393 / 1.4) ** 6, 10);
@@ -120,7 +127,7 @@ describe("the rules for what is not listed, worked by hand", () => {
   it("a turn by its two middle atoms, one of each step", () => {
     const by = (j: number, k: number, order = 1, ring = false) => torsionByRule(j, k, order, ring)?.map((v) => +v.toFixed(4));
     // a: in line; b: an aromatic ring, without and with a lone pair, and of a trivalent atom with a tetravalent one
-    expect([by(4, 1), by(37, 37, 1, true), by(39, 39, 1, true), by(39, 63, 1, true), by(38, 37, 1, true)]).toEqual([[0, 0, 0], [0, 6, 0], [0, 3.6, 0], [0, 1.8, 0], [0, 3, 0]]);
+    expect([by(4, 4), by(37, 37, 1, true), by(39, 39, 1, true), by(39, 63, 1, true), by(38, 37, 1, true)]).toEqual([[0, 0, 0], [0, 6, 0], [0, 3.6, 0], [0, 1.8, 0], [0, 3, 0]]);
     // c: a double bond, a half one; d: two tetrahedral atoms, 2.12 / 9 and (2.12 0.48)^(1/2) / 9
     expect([by(2, 2, 2), by(57, 55, 2), by(1, 1), by(1, 18)]).toEqual([[0, 12, 0], [0, 4.8, 0], [0, 0, 0.2356], [0, 0, 0.1121]]);
     // e, f: a tetrahedral atom and another: flat, bent and unsaturated, saturated

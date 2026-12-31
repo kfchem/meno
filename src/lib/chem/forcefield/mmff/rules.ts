@@ -13,16 +13,23 @@ const SHORTER = [0, 0, 0.1, 0.17, 0.075, 0.04];
 
 const lengths = once(() => new Map(numbers(BOND_RULE).map(([p, q, length, constant]) => [`${p} ${q}`, { length, constant }])));
 
-/** The length (A) of a bond between two numeric types, `aromatic` where it is in an aromatic ring (equation 18); undefined where a radius is not known. */
-export function lengthByRule(p: number, q: number, order: number, aromatic: boolean): number | undefined {
+/** How much shorter than in a plain single bond each of two atoms' radii is, by their numeric types and the bond between them. */
+export function shortened(p: number, q: number, order: number, aromatic: boolean): [number, number] {
   const [a, b] = [properties().get(p)!, properties().get(q)!];
-  const [r, s] = [RADIUS.get(a.element), RADIUS.get(b.element)];
-  // (between unlike atoms it takes electronegativities too, of another paper)
-  if (r === undefined || s === undefined || a.element !== b.element) return undefined;
   const [least, most] = [Math.min(a.multiple, b.multiple), Math.max(a.multiple, b.multiple)];
   const index = aromatic ? (a.piPair || b.piPair ? 5 : 4) : least === 1 && most === 1 ? 4 : least === 1 && most === 2 ? 5 : order;
   const by = (multiple: number) => (index > 1 ? SHORTER[index] : multiple === 3 ? 0.08 : multiple ? 0.03 : 0);
-  return r - by(a.multiple) + s - by(b.multiple) - 0.008;
+  return [by(a.multiple), by(b.multiple)];
+}
+
+/** The length (A) of a bond between two numeric types, `aromatic` where it is in an aromatic ring (equation 18); undefined where a radius is not known. */
+export function lengthByRule(p: number, q: number, order: number, aromatic: boolean): number | undefined {
+  const [a, b] = [properties().get(p)!.element, properties().get(q)!.element];
+  const [r, s] = [RADIUS.get(a), RADIUS.get(b)];
+  // (between unlike atoms it takes electronegativities too, of another paper)
+  if (r === undefined || s === undefined || a !== b) return undefined;
+  const [first, second] = shortened(p, q, order, aromatic);
+  return r - first + s - second - 0.008;
 }
 
 /** The force constant (md/A) of a bond of `length`, by the sixth power of a known bond's between the same elements (equation 19). */
@@ -75,7 +82,6 @@ export function torsionByRule(j: number, k: number, order: number, aromatic: boo
   };
   if (aromatic && p.aromatic && q.aromatic) return twofold((p.valence === 3 && q.valence === 4) || (p.valence === 4 && q.valence === 3) ? 3 : 6, p.piPair || q.piPair ? 0.3 : 0.5);
   if (order === 2) return twofold(6, p.multiple === 2 && q.multiple === 2 ? 1 : 0.4);
-  if (p.neighbours === 4 && q.neighbours === 4) return threefold();
   if (p.neighbours === 4 || q.neighbours === 4) {
     const other = p.neighbours === 4 ? q : p;
     if (other.neighbours === 3 && (other.valence !== 3 || other.multiple)) return NONE;

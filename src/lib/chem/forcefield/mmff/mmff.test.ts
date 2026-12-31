@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { mmff, type MmffField, type MmffOptions } from "./index";
 import { moleculeOf } from "./molecules.fixtures";
+import { mmffParameters, type Parameters } from "./parameters";
+import { mmffTypes, type Typed } from "./types";
 import { angleEnergy, BEND, bondEnergy, outOfPlaneEnergy, pairEnergy, STRETCH, STRETCH_BEND, torsionEnergy } from "./terms";
 
 const RADIAN = Math.PI / 180;
@@ -96,6 +98,37 @@ describe("a molecule", () => {
     expect([p["out of plane"], p.torsions, p["van der Waals"], p.charges]).toEqual([0, 0, 0, 0]);
   });
 
+  it("hydrogen cyanide, bent: the form for an atom whose bonds lie in line", () => {
+    const w = 170 * RADIAN;
+    // (C, N and H; the force constant by the rule, from bonds of 1.160 and 1.065 A)
+    const x = Float64Array.of(0, 0, 0, 1.16, 0, 0, 1.065 * Math.cos(w), 1.065 * Math.sin(w), 0);
+    const constant = ((1.75 * 2.711 * 1.016 * 1.395) / (2.225 * Math.PI ** 2)) * Math.exp(-2 * (0.095 / 2.225) ** 2);
+    expect(field("C#N").parts(x).angles).toBeCloseTo(143.9325 * constant * (1 + Math.cos(w)), 6);
+  });
+
+  it("the stretch-bends and the turns of acetamide, summed over its numbers", () => {
+    const typed = mmffTypes(moleculeOf("CC(=O)N")) as Typed;
+    const { bonds, angles, stretchBends, torsions } = mmffParameters(typed, "MMFF94") as Parameters;
+    const x = places(9, 11);
+    const from = (i: number, j: number) => [0, 1, 2].map((k) => x[3 * j + k] - x[3 * i + k]);
+    const dot = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const cross = (p: number[], q: number[]) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const cosine = (p: number[], q: number[]) => dot(p, q) / Math.sqrt(dot(p, p) * dot(q, q));
+    const out = (i: number, j: number) => Math.sqrt(dot(from(i, j), from(i, j))) - bonds.find((b) => b.atoms.includes(i) && b.atoms.includes(j))!.length;
+    const coupled = stretchBends.map(({ atoms: [i, j, k], first, second }) => {
+      const size = angles.find((a) => a.atoms.join() === [i, j, k].join())!.size;
+      return 2.5121 * (first * out(i, j) + second * out(k, j)) * (Math.acos(cosine(from(j, i), from(j, k))) / RADIAN - size);
+    });
+    const turned = torsions.map(({ atoms: [i, j, k, l], v1, v2, v3 }) => {
+      const w = Math.acos(cosine(cross(from(i, j), from(j, k)), cross(from(j, k), from(k, l))));
+      return (v1 * (1 + Math.cos(w)) + v2 * (1 - Math.cos(2 * w)) + v3 * (1 + Math.cos(3 * w))) / 2;
+    });
+    const sum = (all: number[]) => all.reduce((p, q) => p + q, 0);
+    const parts = field("CC(=O)N").parts(x);
+    expect(parts["stretch-bends"] / sum(coupled)).toBeCloseTo(1, 5);
+    expect(parts.torsions).toBeCloseTo(sum(turned), 8);
+  });
+
   it("charges three bonds apart count three quarters, further ones whole; and a dielectric divides them", () => {
     // sodium and chloride ions: no bond, whole
     const x = Float64Array.of(0, 0, 0, 0, 0, 3);
@@ -114,6 +147,11 @@ describe("a molecule", () => {
     const x = places(19, 7);
     const parts = Object.values(f.parts(x)).reduce((s, v) => s + v, 0);
     expect(f.energy(x, new Float64Array(57))).toBeCloseTo(parts, 8);
+    // (a gradient's array is written anew, whatever it held)
+    const [g, h] = [new Float64Array(57), new Float64Array(57).fill(1)];
+    f.energy(x, g);
+    f.energy(x, h);
+    expect(h).toEqual(g);
     const [c, s] = [Math.cos(1), Math.sin(1)];
     const turned = x.map((_, i) => { const k = i - (i % 3); return [c * x[k] - s * x[k + 1] + 5, s * x[k] + c * x[k + 1] - 3, x[k + 2] + 1][i % 3]; });
     expect(f.energy(turned, new Float64Array(57)) / parts).toBeCloseTo(1, 10);
