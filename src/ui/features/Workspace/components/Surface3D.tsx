@@ -1,11 +1,10 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Grid } from "../../../../lib/calc/results";
 import type { Vec3 } from "../utils/isosurface";
-import { shaderFailed } from "../utils/menoShader";
-import { LAYERS_SHADER, layeredMaterial, SurfaceLayers } from "../utils/surfaceLayers";
-import { surfaceOf } from "../utils/surfaces";
+import { shapeMaterial, SurfaceShape } from "../utils/surfaceShape";
+import { placedGrid, surfaceSeen } from "../utils/surfaces";
 
 /** How far the way it is seen may turn before its triangles are put in order again: about a fifth of a degree. */
 const RESORT_COS = Math.cos((0.2 * Math.PI) / 180);
@@ -15,6 +14,16 @@ const inverse = new THREE.Matrix4();
 const look = new THREE.Vector3();
 const eye = new THREE.Vector3();
 
+/** One triangle: what a surface's mesh has till its first shape comes. */
+function noShape(): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  for (const name of ["position", "normal", "color"]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
+  return g.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
+}
+
+/** Whether the system is asked for less motion: a surface is then there, another and gone at once. */
+const lessMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /**
  * A grid's surface, in its molecule (lib/calc/results `Grid`): where its
  * values come to `iso` - and a two-signed grid's, where they come to its
@@ -23,12 +32,13 @@ const eye = new THREE.Vector3();
  * it turns, so that a lobe behind another shows through it as it should,
  * whichever phase each is (drawn as two meshes, one phase was always laid
  * over the other). Worked out off the main thread (../utils/surfaces), the
- * last value asked for winning; till it is there the one drawn stays, and
- * then goes over to it (../utils/surfaceLayers), whatever changed: its
- * value, its grid, what colours it. Under a hand on its value's slider
- * (`held`) it follows the hand, with no ease behind it. It fades in, and
- * out as its grid is let go; `atOnce`, in a talk, it is there and gone
- * whole. Coloured by another grid (`colour`: lib/calc/results
+ * last value asked for winning. Whatever changed - its value, its grid, what
+ * colours it - it goes there by its shape, each frame a surface between the
+ * two (../utils/surfaceShape); it grows from its places of greatest value,
+ * and draws back into them as its grid is let go. Under a hand on its
+ * value's slider (`held`) it follows the hand, with no ease behind it;
+ * `atOnce`, in a talk - and where the system is asked for less motion -, it
+ * is there and gone whole. Coloured by another grid (`colour`: lib/calc/results
  * `SurfaceColour`), it is one surface, each point in the colour the other
  * grid's value there takes on the scale, and not seen through.
  */
@@ -43,7 +53,7 @@ export default function Surface3D({
   atOnce,
   renderOrder,
 }: {
-  /** The grid; none, its surface fading out. */
+  /** The grid; none, its surface going. */
   grid: Grid | null;
   /** Its molecule's centre in the frame it belongs to, in ångströms: what the molecule is drawn about. */
   centre: Vec3;
@@ -59,127 +69,98 @@ export default function Surface3D({
   renderOrder: number;
 }) {
   const { invalidate, camera, gl, scene } = useThree();
-  const [layers] = useState(() => new SurfaceLayers(plus, minus));
-  const [material] = useState(() => layeredMaterial(layers.uniforms));
-  // (what is drawn, as React has it: the layers' own)
-  const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
+  const [shape] = useState(() => new SurfaceShape((seen, pair, at, signal) => surfaceSeen(seen, pair, at, signal), invalidate, plus, minus));
+  const [material] = useState(() => shapeMaterial(shape.uniforms));
+  const [none] = useState(noShape);
+  // (one going has no grid any more)
+  const [there, setThere] = useState(!!grid);
+  if (grid && !there) setThere(true);
   const mesh = useRef<THREE.Mesh>(null);
-  // its shader: asked for with the first surface, and there - nothing is drawn till then, so that no frame waits for it
+  // its shader: asked for with the mesh, and there - nothing is drawn till then, so that no frame waits for it
   const shader = useRef<"none" | "asked" | "there">("none");
-  // one surface worked out at a time: the value last asked for, once the
-  // one under way is done - a slider dragged asks for many - and none for
-  // a grid no longer shown
-  const mounted = useRef(true);
-  const left = useRef<AbortController | null>(null);
-  const busy = useRef(false);
-  const wanted = useRef<{ grid: Grid; centre: Vec3; iso: number; colour?: { grid: Grid; from: number; to: number }; held: boolean } | null>(null);
-  const showing = useRef<Grid | null>(grid);
-  showing.current = grid;
-  const [cx, cy, cz] = centre;
-  const pump = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    // (as many on their way as are drawn at once: the next is asked for as they are one)
-    while (mounted.current && wanted.current && (wanted.current.held || layers.room)) {
-      const want = wanted.current;
-      wanted.current = null;
-      try {
-        left.current = new AbortController();
-        const m = await surfaceOf(want.grid, want.centre, want.iso, want.colour, left.current.signal);
-        if (!mounted.current || showing.current !== want.grid) continue;
-        layers.become(m.plus, m.minus, want.held || shaderFailed(LAYERS_SHADER));
-        // (at once, not as React comes to it: a frame between would draw the one let go)
-        if (mesh.current) mesh.current.geometry = layers.geometry!;
-        setGeometry(layers.geometry);
-        invalidate();
-      } catch {
-        // (gone, or a grid whose surface was not worked out: nothing shown)
-      }
-    }
-    busy.current = false;
-  }, [invalidate, layers]);
 
+  const [cx, cy, cz] = centre;
   const by = colour?.grid;
   const from = colour?.from;
   const to = colour?.to;
   const hand = useRef(held);
   hand.current = held;
+  const whole = useRef(atOnce);
+  whole.current = atOnce;
   // (what a hand drags the value of: another grid or colouring is a step, whatever its value)
   const lastOf = useRef<{ grid: Grid; by?: Grid } | null>(null);
-  useEffect(() => () => left.current?.abort(), [grid]);
   useEffect(() => {
-    // (faded out too, where there is none)
-    invalidate();
     const same = !!grid && lastOf.current?.grid === grid && lastOf.current.by === by;
     lastOf.current = grid && { grid, by };
-    if (!grid) return void (wanted.current = null);
-    wanted.current = { grid, centre: [cx, cy, cz], iso, ...(by && from != null && to != null ? { colour: { grid: by, from, to } } : {}), held: same && !!hand.current?.(iso) };
-    void pump();
-  }, [grid, cx, cy, cz, iso, by, from, to, pump, invalidate]);
+    if (mesh.current) shape.seenAlong(lookAt(mesh.current, camera));
+    const at: Vec3 = [cx, cy, cz];
+    const coloured = by && from != null && to != null ? { grid: placedGrid(by, at), from, to } : undefined;
+    // (one coloured by another grid is one surface, whatever the sign of its own)
+    shape.become(grid && { grid: placedGrid(grid, at), iso, signed: !!grid.signed && !coloured, ...(coloured ? { colour: coloured } : {}) }, same && !!hand.current?.(iso), whole.current || lessMotion());
+    invalidate();
+  }, [shape, camera, grid, cx, cy, cz, iso, by, from, to, invalidate]);
 
   // (let go when it leaves)
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      layers.clear();
+  useEffect(
+    () => () => {
+      shape.clear();
       material.dispose();
-    };
-  }, [layers, material]);
+      none.dispose();
+    },
+    [shape, material, none],
+  );
 
   useEffect(() => {
-    layers.colours(plus, minus);
+    shape.colours(plus, minus);
     invalidate();
-  }, [layers, plus, minus, invalidate]);
+  }, [shape, plus, minus, invalidate]);
 
   useFrame((_, dt) => {
     const m = mesh.current;
-    if (!m || !layers.geometry) return;
+    if (!m) return;
     if (shader.current === "none") {
       shader.current = "asked";
-      const there = () => {
+      const ready = () => {
         shader.current = "there";
         invalidate();
       };
-      void Promise.resolve(gl.compileAsync(m, camera, scene)).then(there, there);
+      void Promise.resolve(gl.compileAsync(m, camera, scene)).then(ready, ready);
     }
     if (shader.current !== "there" && !atOnce) return void (m.visible = false);
-    const moves = layers.step(!!grid, dt, atOnce);
-    m.visible = layers.strengths.some((s) => s > 0);
-    // (its shader failed: drawn plain, one at a time)
-    material.opacity = shaderFailed(LAYERS_SHADER) ? (layers.strengths[layers.drawn - 1] ?? 0) : 1;
-    if (!layers.geometry) setGeometry(null);
-    else if (m.visible) order(m);
+    const moves = shape.step(dt);
+    m.visible = !!shape.geometry;
+    if (shape.geometry) {
+      m.geometry = shape.geometry;
+      material.opacity = shape.opacity;
+    }
+    // (put in order again where it has turned)
+    shape.order(lookAt(m, camera), RESORT_COS);
     if (moves) invalidate();
-    if (wanted.current && layers.room) void pump();
+    if (!grid && shape.gone) setThere(false);
   });
 
-  /** Its triangles put in order, farthest first, as it is seen now - where it has turned since it last was. */
-  const order = (m: THREE.Mesh) => {
-    m.updateWorldMatrix(true, false);
-    inverse.copy(m.matrixWorld).invert();
-    // (the way the camera looks; from where it is, for one in perspective)
-    if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
-      eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
-      m.geometry.boundingSphere ?? m.geometry.computeBoundingSphere();
-      look.copy(m.geometry.boundingSphere!.center).sub(eye).normalize();
-    } else {
-      camera.getWorldDirection(look).transformDirection(inverse);
-    }
-    layers.order([look.x, look.y, look.z], RESORT_COS);
-  };
+  if (!there) return null;
+  return <mesh ref={mesh} visible={false} geometry={none} material={material} renderOrder={renderOrder} frustumCulled={false} raycast={() => {}} />;
+}
 
-  if (!geometry) return null;
-  return <mesh ref={mesh} visible={false} geometry={geometry} material={material} renderOrder={renderOrder} frustumCulled={false} raycast={() => {}} />;
+/** The way a mesh is looked along, in its own axes. */
+function lookAt(m: THREE.Mesh, camera: THREE.Camera): Vec3 {
+  m.updateWorldMatrix(true, false);
+  inverse.copy(m.matrixWorld).invert();
+  // (the way the camera looks; from where it is, for one in perspective)
+  if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+    eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    look.copy(m.geometry.boundingSphere!.center).sub(eye).normalize();
+  } else {
+    camera.getWorldDirection(look).transformDirection(inverse);
+  }
+  return [look.x, look.y, look.z];
 }
 
 /** A surface of one triangle, drawn nowhere: what a surface's shader is made ready by before the first is shown (./WarmShaders3D). */
 export function WarmSurface() {
-  const [mesh] = useState(() => {
-    const layers = new SurfaceLayers();
-    layers.become({ positions: new Float32Array(9), normals: new Float32Array(9) }, null);
-    return new THREE.Mesh(layers.geometry!, layeredMaterial(layers.uniforms));
-  });
+  const [mesh] = useState(() => new THREE.Mesh(noShape(), shapeMaterial({ drawnIn: { value: 0 } })));
   useEffect(
     () => () => {
       mesh.geometry.dispose();
