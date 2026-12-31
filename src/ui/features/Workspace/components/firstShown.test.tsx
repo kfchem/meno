@@ -295,7 +295,7 @@ describe("the label of an atom that stood bare", () => {
     await p.tell(ended("N"));
     const [back] = await p.frames(1, "H");
     expect(Math.abs(back! - now)).toBeLessThan(0.15);
-    expect((await p.frames(14, "H")).at(-1)).toBe(1);
+    expect((await p.frames(14, "H"))[13]).toBe(1);
   }, 60_000);
 
   it("is simply there on another page", async () => {
