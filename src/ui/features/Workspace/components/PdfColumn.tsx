@@ -109,21 +109,42 @@ export default function PdfColumn() {
   const drawnSha = pdf?.sha256;
   useEffect(() => (drawnSha ? () => readForgotten(drawnSha) : undefined), [drawnSha]);
   const text = pdf ? null : (texts.find((t) => t.id === drawn.text) ?? null);
-  // what the column shows going over from one tab to another: stepped by the frames drawn here, before the pass draws; what the pass
-  // drew kept as a picture as it is about to draw something else, and the pass there till that is gone, whatever it has to draw
+  // what the column shows going over from one tab to another (columnOver): what the pass drew kept as a picture as it is about to draw
+  // something else, and the pass there till that is gone, whatever it has to draw. Stepped, while there is one, by the frames drawn
+  // here, before the pass draws; by the screen's alone where only the page's HTML changes: nothing is drawn again for that
   const over = columnOverOf(store);
+  const kept = useRef<Kept | null>(null);
   useLayoutEffect(() => {
-    over.drawnBy({ draws: () => get().frameloop !== "never", ask: () => get().invalidate() });
-    return () => over.drawnBy(null);
+    let frame = 0;
+    let last = 0;
+    const next = (t: number) => {
+      frame = 0;
+      if (kept.current) return;
+      const dt = (t - last) / 1000;
+      last = t;
+      if (over.step(dt)) frame = requestAnimationFrame(next);
+    };
+    over.drawnBy({
+      draws: () => get().frameloop !== "never",
+      ask: () => {
+        if (kept.current) return get().invalidate();
+        if (frame) return;
+        last = 0;
+        frame = requestAnimationFrame(next);
+      },
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      over.drawnBy(null);
+    };
   }, [over, get]);
   useFrame((_, dt) => {
-    if (over.step(dt)) invalidate();
+    if (kept.current && over.step(dt)) invalidate();
   });
   const source = useShowsSource(store, text?.id ?? null);
   const what = pdf ? `pdf-${pdf.id}` : text ? `text-${text.id}-${text.markdown && !source ? "read" : "write"}` : "";
   const taken = useRef<(() => Kept | null) | null>(null);
-  const kept = useRef<Kept | null>(null);
-  const [keeps, setKeeps] = useState(false);
+  const [, setLetGo] = useState(0);
   const drew = useRef(what);
   const leaves = drew.current !== what && over.canvasSeen();
   useLayoutEffect(() => {
@@ -132,14 +153,14 @@ export default function PdfColumn() {
   const changes = () => {
     const now = over.canvasSeen() ? taken.current?.() : null;
     if (!now) return;
+    kept.current = now;
     over.keep(() => {
       now.dots.dispose();
       if (kept.current !== now) return;
       kept.current = null;
-      setKeeps(false);
+      // (the pass there for it alone goes with it)
+      if (!drew.current) setLetGo((n) => n + 1);
     });
-    kept.current = now;
-    setKeeps(true);
   };
   // (a text on its way between its sheet and the column)
   const textFlight = useEditor((s) => s.textFlight);
@@ -199,7 +220,7 @@ export default function PdfColumn() {
     // (as the flight sets off, once)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rising]);
-  const passes = pdf || text || flown || flownBody || words || picture || keeps || leaves;
+  const passes = pdf || text || flown || flownBody || words || picture || kept.current || leaves;
   return (
     <>
       <Before what={what} changes={changes} />

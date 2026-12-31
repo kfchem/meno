@@ -22,9 +22,10 @@
  * drawing instead, would each have to be drawn whole in every frame and then
  * be made faint as one: a picture is that, drawn once.
  *
- * It has no clock of its own: the canvas steps it as it draws a frame
- * (`step`), so that what the page's HTML shows and what the canvas does are
- * of one frame. With no canvas that draws, all of it is there at once.
+ * It has no clock of its own: the canvas steps it (`step`), in the frame it
+ * draws where it has a picture to draw, else in the screen's alone, so that
+ * what the page's HTML shows and what the canvas does are of one frame. With
+ * no canvas that draws, all of it is there at once.
  */
 import { DURATION, evenly, frameStep } from "../../../theme/motion";
 import type { EditorStore } from "../store";
