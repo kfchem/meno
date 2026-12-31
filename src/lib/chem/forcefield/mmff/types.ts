@@ -359,22 +359,31 @@ function reason(a: Around, i: number): string {
   return `MMFF94 has no atom type for ${aName(el)}${charged(q)} bonded ${listed(to)}.`;
 }
 
-/** What the field has nothing for, whatever the atoms: told before any type is looked for. */
-function outside(m: FieldMolecule): string[] {
-  const told = new Set<string>();
+/** Reasons, each with the atoms it is for. */
+function refusedFor(why: ReadonlyMap<string, readonly number[]>): Refused {
+  const inOrder = (atoms: readonly number[]) => [...new Set(atoms)].sort((i, j) => i - j);
+  return { refused: [...why.keys()], atoms: inOrder([...why.values()].flat()), each: [...why.values()].map(inOrder) };
+}
+
+/** What the field has nothing for, whatever the atoms, and where: told before any type is looked for. */
+function outside(m: FieldMolecule): Map<string, number[]> {
+  const told = new Map<string, number[]>();
+  const add = (why: string, ...at: number[]) => told.set(why, [...(told.get(why) ?? []), ...at]);
   for (const b of m.bonds) {
-    if (b.endpoints?.length) told.add("MMFF94 has nothing for a ring or chain bound through all its atoms.");
-    else if (b.dative) told.add(`MMFF94 has nothing for a bond made by a lone pair, as ${m.atoms[b.a].el} to ${m.atoms[b.b].el} here.`);
-    else if (![1, 2, 3].includes(b.order)) told.add(`MMFF94 has no bond of order ${b.order}: a ring is asked with its single and double bonds.`);
+    if (b.endpoints?.length) add("MMFF94 has nothing for a ring or chain bound through all its atoms.", m.atoms[b.a].el === "*" ? b.b : b.a);
+    else if (b.dative) add(`MMFF94 has nothing for a bond made by a lone pair, as ${m.atoms[b.a].el} to ${m.atoms[b.b].el} here.`, b.a, b.b);
+    else if (![1, 2, 3].includes(b.order)) add(`MMFF94 has no bond of order ${b.order}: a ring is asked with its single and double bonds.`, b.a, b.b);
   }
-  if (m.atoms.some((x) => x.radical)) told.add("MMFF94 has nothing for an atom with an unpaired electron or an open shell.");
-  return [...told];
+  m.atoms.forEach((x, i) => {
+    if (x.radical) add("MMFF94 has nothing for an atom with an unpaired electron or an open shell.", i);
+  });
+  return told;
 }
 
 /** The types of a molecule's atoms, every hydrogen one of them; or why it has none. */
 export function mmffTypes(molecule: FieldMolecule): Typed | Refused {
   const told = outside(molecule);
-  if (told.length) return { refused: told, atoms: [] };
+  if (told.size) return refusedFor(told);
   const drawn = oneForm(molecule);
   const rings = typingRings(drawn);
   const a = new Around(drawn, rings);
@@ -387,7 +396,11 @@ export function mmffTypes(molecule: FieldMolecule): Typed | Refused {
   const types = symbols.map((s) => (s === null ? undefined : numericTypes().get(s)));
   // (a hydrogen has none where the atom it is on has none: that atom's reason says it)
   const without = types.flatMap((t, i) => (t === undefined && !(drawn.el[i] === "H" && a.count(i) === 1 && a.el(a.near(i)[0].to) !== "H" && types[a.near(i)[0].to] === undefined) ? [i] : []));
-  if (without.length) return { refused: [...new Set(without.map((i) => reason(a, i)))], atoms: without };
+  if (without.length) {
+    const why = new Map<string, number[]>();
+    for (const i of without) why.set(reason(a, i), [...(why.get(reason(a, i)) ?? []), i]);
+    return refusedFor(why);
+  }
   const cations = drawn.el.flatMap((el, c) => (el === "C" ? [sharedCation(a, c)] : [])).filter((all) => all.length > 1);
   return { symbols: symbols as string[], types: types as number[], rings, cations, drawn };
 }

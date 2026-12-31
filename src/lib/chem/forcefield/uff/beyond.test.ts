@@ -332,14 +332,13 @@ describe("the field for a molecule, whichever is chosen", () => {
   it("is the one chosen where that can do it", () => {
     for (const chosen of ["MMFF94", "MMFF94s", "UFF"] as const) {
       const f = forUs(moleculeOf("CCO"), chosen);
-      expect([f.used, f.field.name, f.why]).toEqual([chosen, chosen, []]);
+      expect([f.used, f.field.name, f.instead]).toEqual([chosen, chosen, undefined]);
     }
   });
   it("is UFF for the whole of it where that cannot, saying why", () => {
     const f = forUs(moleculeOf("CB(C)C"), "MMFF94s");
     expect([f.used, f.field.name]).toEqual(["UFF", "UFF"]);
-    expect(f.why[0]).toBe("MMFF94s cannot do this molecule, so UFF is used for the whole of it.");
-    expect(f.why.length).toBeGreaterThan(1);
+    expect(f.instead).toEqual({ refused: ["MMFF94 has no atom type for boron with a bond."], atoms: [1], each: [[1]] });
   });
   it("does an atom that is alone, a proton among them", () => {
     for (const [el, charge] of [["H", 1], ["H", 0], ["Na", 1], ["Fe", 2]] as const) expect(forUs({ atoms: [{ el, charge }], bonds: [] }, "MMFF94").field.energy(new Float64Array(3), new Float64Array(3))).toBe(0);
