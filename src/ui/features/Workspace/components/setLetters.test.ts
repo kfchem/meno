@@ -45,7 +45,7 @@ const frame = (b: TextBatch) => {
 };
 
 describe("letters set once", () => {
-  it("are taken at once from then on, at any size, each text with its own copy of them", () => {
+  it("are taken at once from then on, at any size, and no two texts share them", () => {
     const first = new RunText();
     Object.assign(first, { font: "a.woff", text: "NH", fontSize: 0.5 }).sync();
     expect(isAtHand("a.woff", "NH")).toBe(false);
