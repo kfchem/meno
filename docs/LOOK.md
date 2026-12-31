@@ -263,6 +263,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   ones at once, and what was drawn of the label stays as it was, where it
   was, till its new letters are set (`components/textBatch`). So too for
   words on the page, another typeface and another size.
+- **A drawing style chosen** goes over in `move` as one movement: the
+  bonds, the labels and the words, and with them every gap and arrow, by
+  one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
+  *Drawing style*).
 - **A structure drawn otherwise where it stands** goes over from what is
   drawn to what the document has, in `move`, from the frame of the input, by
   place and shape: ink is ink in every frame, never a grey
@@ -288,10 +292,6 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   at once, and the bonds keep the room for them from that frame on: no line
   ever runs through letters. A file opened, a tab chosen, a page not yet
   seen and what the pointer leads are simply there (`utils/layoutOnWay`).
-- **A drawing style chosen** goes over in `move` as one movement: the
-  bonds, the labels and the words, and with them every gap and arrow, by
-  one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
-  *Drawing style*).
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.
