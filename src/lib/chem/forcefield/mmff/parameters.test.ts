@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { moleculeOf } from "./molecules.fixtures";
 import { contact, mmffParameters, type Parameters, type Variant } from "./parameters";
 import { angleByRule, bendByRule, lengthByRule, shortened, stretchByRule, torsionByRule } from "./rules";
+import { numbers } from "./tables";
+import { BONDS } from "./tables/text/bonds";
 import { mmffTypes } from "./types";
 
 function numbersOf(smiles: string, variant: Variant = "MMFF94"): Parameters & { types: readonly number[] } {
@@ -104,8 +106,8 @@ describe("the look-up", () => {
   });
 
   it("makes a bond that is in no table by the rule, from both elements' radii and electronegativities", () => {
-    // 1.15 + 1.09 - 0.085 (2.06 - 1.74)^1.4 - 0.008; 0.73 + 0.74 - 0.085 (4.10 - 3.07)^1.4 - 0.008
-    for (const [smiles, i, j, length] of [["C[Si](C)(C)P", 1, 4, 2.2148], ["CN(C)F", 1, 3, 1.3734]] as const) {
+    // 1.15 + 1.09 - 0.085 (2.06 - 1.74)^1.4; 0.73 + 0.74 - 0.085 (4.10 - 3.07)^1.4; 0.33 + 0.72 - 0.05 (3.50 - 2.20)^1.4
+    for (const [smiles, i, j, length] of [["C[Si](C)(C)P", 1, 4, 2.2228], ["CN(C)F", 1, 3, 1.3814], ["[OH-]", 0, 1, 0.9778]] as const) {
       const bond = numbersOf(smiles).bonds.find(({ atoms: [p, q] }) => p === i && q === j)!;
       expect([bond.from, +bond.length.toFixed(4)]).toEqual(["rule", length]);
     }
@@ -113,9 +115,13 @@ describe("the look-up", () => {
 });
 
 describe("the rules for what is not listed, worked by hand", () => {
+  it("a bond's length: both rows the published table has from the rule", () => {
+    for (const [p, q] of [[23, 67], [36, 58]]) expect([lengthByRule(p, q, 1, false)!.toFixed(3), new Map(numbers(BONDS).map((r) => [r.slice(0, 3).join(" "), r[4]])).get(`0 ${p} ${q}`)]).toEqual(["1.019", 1.019]);
+  });
+
   it("a bond's length and strength between carbons", () => {
     const lengths = ([[1, 1, 1], [2, 2, 2], [37, 37, 1, true], [4, 4, 3], [1, 4, 1], [2, 2, 1], [55, 1, 1], [1, 5, 1]] as const).map(([p, q, order, ring]) => lengthByRule(p, q, order, ring ?? false)?.toFixed(3));
-    expect(lengths).toEqual(["1.532", "1.332", "1.382", "1.192", "1.452", "1.472", "1.423", "1.083"]);
+    expect(lengths).toEqual(["1.540", "1.340", "1.390", "1.200", "1.460", "1.480", "1.431", "1.091"]);
     // each radius by the kind of bond: aromatic, without and with a lone pair; two half bonds, a half and a whole one; a single one to a doubly and to a triply bonded atom
     expect(([[37, 37, 1, true], [39, 63, 2, true], [10, 10, 1, false], [10, 2, 1, false], [2, 1, 1, false], [1, 4, 1, false]] as const).map(([p, q, order, ring]) => shortened(p, q, order, ring))).toEqual([[0.075, 0.075], [0.04, 0.04], [0.075, 0.075], [0.04, 0.04], [0.03, 0], [0, 0.08]]);
     // 3.80 (1.512 / 1.532)^6
