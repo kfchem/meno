@@ -966,8 +966,9 @@ export function withinWindow(c: Conformers, kcal: number): Conformers {
  * where its atoms are) and laid out through the one door, as a SMILES of it is (fromSmiles `unplacedLaidOut`), in the style of the drawing
  * it goes into, where one is given. What the drawing does not say of the molecule is said beside it (`unsaid`), and where its orders
  * are read but not for certain (`doubtful`). Where Meno does not tell
- * its bonds' orders from its shape, or cannot lay it out keeping its configuration, the plugin that draws one is asked - only where it is
- * at hand (`plugin`: none, else); with none, its bonds are drawn single and said to be unknown, or it fails, saying why. One of more
+ * its bonds' orders from its shape, they are drawn single and said to be unknown; where it cannot be laid out keeping its
+ * configuration, it fails, saying why. Where the chemist chose a plugin for it (`plugin`: none, else; lib/roles/chosen), that one reads and
+ * draws it instead, first and alone, its drawing laid out by Meno's engine. One of more
  * atoms than are read in about half a second (`MOST_DRAWN`) is not drawn, and says so. A skeleton - its
  * hydrogens not there - is not drawn: a formula says how every atom is protonated, and a skeleton does not (lib/chem/skeleton) -
  * unless it can take them in one way only: drawn with them, which is said (`added`; ./hydrogensOneWay).
@@ -985,15 +986,9 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
     const f = await formulaOf(plugin, whole, 0, style);
     return { ...f, link: f.link.slice(0, m.atoms.length), added: `${hydrogensAddedSaid([whole])}.`, doubtful: f.doubtful.filter((i) => i < m.atoms.length) };
   }
+  const chosen = await plugin();
+  if (chosen) return pluginFormula(chosen, m, frame, style);
   const { read, model, input } = await formulaReadOff(m.atoms, boundAtomByAtom(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
-  const asked = async () => {
-    const chem = await plugin().catch(() => null);
-    return chem && pluginFormula(chem, m, frame, style).catch((e: unknown) => void console.warn("the plugin did not draw the molecule in 3D either", e));
-  };
-  if (read.ordersUnknown) {
-    const drawn = await asked();
-    if (drawn && !drawn.ordersUnknown) return drawn;
-  }
   let failed: unknown;
   try {
     const linked = (drawn: Model) => {
@@ -1021,8 +1016,6 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
     failed = e;
   }
   console.warn("Meno's engine could not lay the molecule in 3D out", failed);
-  const drawn = read.ordersUnknown ? null : await asked();
-  if (drawn) return drawn;
   throw failed;
 }
 
@@ -1054,7 +1047,7 @@ export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, 
   ];
 }
 
-/** A molecule in 3D drawn from the plugin's drawing of it, laid out by Meno's engine: where Meno's own reading refuses it (`formulaOf`). */
+/** A molecule in 3D drawn from the drawing of it by the plugin chosen for that, laid out by Meno's engine (`formulaOf`). */
 async function pluginFormula(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
   const { drawn: answer, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
   // (its heavy atoms came back in their order, and among them the hydrogens a drawing keeps as atoms)

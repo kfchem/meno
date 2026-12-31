@@ -29,7 +29,7 @@ import { orbitalName } from "./utils/orbitals";
 import { ORBITAL_ICONS, ORBITALS_ICON } from "./orbitalIcons";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { useChargesCircled } from "./useDrawingStyle";
-import { rolePlugin } from "../../../lib/roles/worker";
+import { filledByMeno, rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
 import { fitting, foundIn, foundNotes, listSaid, lookUpAsked, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
 import { lookUpNames, lookUpRow, nameFinders, readyToLookUp } from "./chem/nameLookupRun";
@@ -317,6 +317,9 @@ const PEN = {
   // (a pen, writing)
   icon: <path d="M4 16 L5 12 L13.5 3.5 L16.5 6.5 L8 15 Z M11.5 5.5 L14.5 8.5" />,
 };
+
+/** Who reads and draws a SMILES, by name: Meno, or the plugin chosen for it. */
+const smilesDoer = () => (filledByMeno("smiles") ? "Meno" : (rolePlugin("smiles")?.name ?? "Its plugin"));
 
 /** Each that opens a row below the row (or a field): its id. */
 const OPENS = ["smiles", "scheme", "marks", "projections"] as const;
@@ -817,7 +820,7 @@ function SmilesField({
     foundAgain.current = null;
     setNeeds(null);
     const drawing = drawingBegun();
-    void readSmiles(smiles, (s) => by(s, drawing), rolePlugin("smiles")?.name ?? "Its plugin", by === onSmiles ? "SMILES" : "compound")
+    void readSmiles(smiles, (s) => by(s, drawing), smilesDoer(), by === onSmiles ? "SMILES" : "compound")
       .then((r) => {
         // (let go of: nothing went wrong)
         if (!r || drawing.signal.aborted) return;
@@ -842,7 +845,7 @@ function SmilesField({
         // (let go of: nothing went wrong)
         if (drawing.signal.aborted) return;
         // (said as a SMILES not drawn is - a plugin missing offered as there, and drawn once it is added: `foundAgain`)
-        const r = notDrawnSaid(e, "compound", rolePlugin("smiles")?.name ?? "Its plugin");
+        const r = notDrawnSaid(e, "compound", smilesDoer());
         if (ask.closed) {
           if (!ask.cancelled) onSaid?.(`“${name}” was not added: ${r.error}`);
           return;

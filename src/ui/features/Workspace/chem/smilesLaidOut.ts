@@ -32,7 +32,7 @@ export type AfterSpace = NonNullable<ReadOptions["after"]>;
 /** What stands where a SMILES was not laid out within the longest a layout may take. */
 export const NOT_LAID_OUT_IN_TIME = "It was not laid out in time.";
 
-/** What stands where a SMILES Meno reads could not be laid out, and no drawing of it as it came is at hand. */
+/** What stands where a SMILES Meno reads could not be laid out. */
 export const NOT_LAID_OUT = "It could not be laid out.";
 
 /**
@@ -52,9 +52,9 @@ export function smilesOf(text: string): string {
  * A SMILES drawn as `structureFromSmiles` draws it, without the stereo it leaves open: read by Meno's reader - refused in its words,
  * with where (`SmilesNotRead`) - and laid out once, through the one door, from what the reader reads (`ownLaidOut`); what its marks
  * state that the drawing does not show, and a carbene it gives as neither a singlet nor a triplet, said in a sentence each (`unshown`).
- * Should Meno's engine not lay it out, `otherwise` draws it, told why; without one, it fails, "It could not be laid out."
+ * Should Meno's engine not lay it out, it fails, "It could not be laid out." (why, kept for whoever looks).
  */
-export async function smilesLaidOut(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal, otherwise: Otherwise = notLaidOut): Promise<SmilesLaidOut> {
+export async function smilesLaidOut(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<SmilesLaidOut> {
   let read: SmilesRead;
   try {
     read = readSmiles(text, { after });
@@ -78,24 +78,22 @@ export async function smilesLaidOut(text: string, style?: DrawingStyle, after: A
     // (nobody waits for it any more; or it took longer than any layout may, and is not begun again on another drawing of it)
     if (e instanceof LetGo) throw e;
     if (e instanceof NotInTime) throw new Error(NOT_LAID_OUT_IN_TIME);
-    return said(await otherwise(smiles, style, e));
+    throw notLaidOut(e);
   }
-  // (a drawing that leaves out what the text gives - a centre with a lone pair it states no configuration at - is not laid out: drawn as it came where
-  //  the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
-  if (placed.lost) return said(await otherwise(smiles, style, new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`)));
+  // (a drawing that leaves out what the text gives - a centre with a lone pair it states no configuration at - is not laid out: refused, as
+  //  Meno's engine failing is - never put down short of it unsaid)
+  if (placed.lost) throw notLaidOut(new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`));
   return said(placed.model, placed.shown, placed.across);
 }
 
-/** A structure laid out from its SMILES, or drawn as it came, with what is said of it. */
+/** A structure laid out from its SMILES, with what is said of it. */
 export type SmilesLaidOut = Model & { asCame?: string; notShown?: NotShown; unshown?: string[] };
 
-/** What draws a SMILES Meno read but could not lay out, told why. */
-export type Otherwise = (smiles: string, style: DrawingStyle | undefined, failed: unknown) => Promise<SmilesLaidOut>;
-
-/** (nothing else at hand to draw it) */
-const notLaidOut: Otherwise = async () => {
-  throw new Error(NOT_LAID_OUT);
-};
+/** What a SMILES Meno read but could not lay out fails with: `failed`, why, kept for whoever looks. */
+function notLaidOut(failed: unknown): Error {
+  console.warn("Meno's engine could not lay the SMILES out", failed);
+  return new Error(NOT_LAID_OUT);
+}
 
 /** What is said of a carbene, the SMILES's atom `i` as `written` there, that may be a singlet or a triplet (utils/smilesDrawn `ownElectrons`). */
 const carbeneOpenSaid = (i: number, written: string): string =>
