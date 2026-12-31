@@ -13,7 +13,7 @@ import { useNoPaper } from "../pageParts";
 import { cutOut } from "./cutOut";
 
 /** A part of the drawing shaded as selected, how far into view, and where it was last. */
-type Part = ShadedPart & { level: number; /** Of atoms deleted, drawn back into what is left: those it stands by, how strong it was as they went, and where. */ back?: { by: number[]; level: number } };
+type Part = ShadedPart & { level: number; /** Which way it went last: into view (1) or out of it. */ to?: 0 | 1; /** Of atoms deleted, drawn back into what is left: those it stands by, how strong it was as they went, and where. */ back?: { by: number[]; level: number } };
 
 const white = new THREE.Color("#ffffff");
 const shade = new THREE.Color(SELECTION_SHADE);
@@ -204,7 +204,8 @@ export default function SelectionShade2D({
   useEffect(() => () => band.dispose(), [band]);
 
   useFrame((_, dt) => {
-    const d = frameStep(dt);
+    // (each part's first frame of its way, in or out, one step: `begins`)
+    const [d, first] = [frameStep(dt), frameStep(dt, true)];
     const s = spreading();
     let moving = !!s;
     for (const [k, e] of parts.current) {
@@ -216,7 +217,8 @@ export default function SelectionShade2D({
       if (e.back) continue;
       const to = chosen.current.has(k) ? 1 : 0;
       if (e.level !== to) {
-        const n = follow(e.level, to, d, TAU.quick);
+        const n = follow(e.level, to, e.to === to ? d : first, TAU.quick);
+        e.to = to;
         e.level = Math.abs(n - to) < 0.01 ? to : n;
         moving = true;
       }

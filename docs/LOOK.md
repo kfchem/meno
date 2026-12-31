@@ -269,6 +269,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - **The first frame of a way is one step** (1/60 s), whatever time went by
   with nothing drawn before it: the frame's own time, of a page that stood
   still, took words and a table's lines over half their way in one frame.
+  So is that of a page drawing on whose next frame came late for the change
+  itself (`frameStep`'s `begins`): the shade of everything selected, each
+  part of it by its own way, in or out.
 - **What does not change is not drawn again.** Where a page may hold
   hundreds of a kind (pictures, PDFs, cycles), each hears of its own way by
   itself (`components/markPresence` `useMarksApart`, `useMarkWay`): one that
