@@ -184,7 +184,10 @@ export function useMarksApart<T extends { id: number }, P = unknown>(kind: keyof
     if (!now.on || stop.current) return;
     const end = clock.hear(() => {
       const were = presence.onWay;
-      if (!latest.current(ways.time(clock.now()))) (end(), (stop.current = null));
+      if (!latest.current(ways.time(clock.now()))) {
+        end();
+        stop.current = null;
+      }
       ways.tell(were);
       // (one gone draws nothing from now on, by itself: let go of when there is time)
       if ([...were].some((k) => typeof k === "string" && !presence.onWay.has(k))) startTransition(() => setLeft((n) => n + 1));
@@ -192,7 +195,13 @@ export function useMarksApart<T extends { id: number }, P = unknown>(kind: keyof
     stop.current = end;
     invalidate();
   }, [now, clock, ways, presence, invalidate]);
-  useLayoutEffect(() => () => (stop.current?.(), void (stop.current = null)), [clock]);
+  useLayoutEffect(
+    () => () => {
+      stop.current?.();
+      stop.current = null;
+    },
+    [clock],
+  );
   // eslint-disable-next-line react-hooks/exhaustive-deps -- left: one gone is gone
   const gone = useMemo(() => (now.on ? presence.going(clock.now()).filter((g) => !said.has(g.item.id)) : []), [now, left, said, presence, clock]);
   return { ways, gone };
