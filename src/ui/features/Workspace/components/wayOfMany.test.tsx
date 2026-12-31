@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act, useLayoutEffect, type ReactNode } from "react";
-import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
+import { _roots, createRoot, extend, useThree, type RootState } from "@react-three/fiber";
 import { EditorProvider, connectStoreToDocument, storeOf } from "../store";
 import { createWorkspaceDocument, type LaidAnew } from "../document";
 import { pageMoving } from "../utils/pageMoving";
 import DrawingMarks2D from "./DrawingMarks2D";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { Atoms2D } from "./Atoms2D";
+import HoverOverlay2D from "./HoverOverlay2D";
 import { PageSeenContext } from "./pageSeen";
 import { heard } from "./pressHeld";
 import { labelReach } from "../workflow/selectionSet";
@@ -595,5 +596,36 @@ describe("an atom dragged across a double bond", () => {
     expect(last * was).toBeLessThan(0);
     expect(seen).toBeGreaterThan(4);
     expect(most).toBeLessThan(0.5 * Math.abs(last - was));
+  });
+});
+
+describe("a bond deleted under the pointer", () => {
+  it("has its band go with it, where it was, not gone at once", async () => {
+    let scene!: { traverse(f: (o: { type: string; visible: boolean; material?: { opacity: number }; geometry?: { attributes: { position?: { count: number } } } }) => void): void };
+    const Probe = () => ((scene = useThree((s) => s.scene) as never), null);
+    const { doc, frame } = await page(1, [<HoverOverlay2D key="band" />, <Probe key="probe" />]);
+    const band = () => {
+      const out: number[] = [];
+      scene.traverse((o) => void (o.type === "Mesh" && o.visible && out.push(o.material!.opacity)));
+      return out;
+    };
+    const st = () => storeOf(doc).getState();
+    const id = st().model.bonds.at(-1)!.id;
+    await act(async () => storeOf(doc).setState({ hovered: { atomId: null, bondId: id } } as never));
+    for (let i = 0; i < 20; i++) await frame();
+    const [whole] = band();
+    expect(whole).toBeGreaterThan(0.05);
+    await act(async () => doc.edit("delete", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.filter((b) => b.id !== id) } })));
+    await frame();
+    let last = whole;
+    let steps = 0;
+    for (let i = 0; i < 20 && band().length; i++) {
+      expect(band()[0]).toBeLessThanOrEqual(last);
+      last = band()[0];
+      steps++;
+      await frame();
+    }
+    expect(steps).toBeGreaterThan(3);
+    expect(band()).toEqual([]);
   });
 });
