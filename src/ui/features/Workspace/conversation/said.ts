@@ -133,7 +133,7 @@ const there = (page?: boolean) => (page ? "on the page" : "in the frame");
 export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals, page?: boolean) => string>> = {
   list: (_, __, page) => `Listed what lies ${there(page)}`,
   read: (a, orbitals = NONE, page) => `Read ${READ_KIND[nameKind(textOf(a, "id"), orbitals)] ?? "a thing"} ${there(page)}${Object.prototype.hasOwnProperty.call(FORM_SAID, textOf(a, "as")) ? ` as ${FORM_SAID[textOf(a, "as")]}` : ""}`,
-  search: (a) => (a.how === "holds" ? `Looked for structures holding ${textOf(a, "smiles")}` : `Looked for ${textOf(a, "smiles")}`),
+  search: (a) => (a.how === "matches" ? `Looked for structures with the pattern ${textOf(a, "smarts")}` : a.how === "holds" ? `Looked for structures holding ${textOf(a, "smiles")}` : `Looked for ${textOf(a, "smiles")}`),
   // (of what is named as an arrow on atoms is, an orbital free on the page alone is looked at by itself)
   look: (a, _, page) => a.question !== undefined ? "Looked at a structure as its PDF prints it" : `Looked at ${a.id === undefined ? (page ? "the page" : "the frame") : `${READ_KIND[textOf(a, "id").replace(/^relation:.*/, "orbital").split(":")[0]] ?? "a thing"} ${there(page)}`}${a.names === true ? ", each atom named" : ""}`,
   ask: (a) => `Asked you to pick an atom: ${textOf(a, "question")}`,

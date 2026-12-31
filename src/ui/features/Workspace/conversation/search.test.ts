@@ -8,11 +8,13 @@ import type { Bond, Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { structureInputOf } from "../workflow/entries";
 import { SEEN_KINDS, seenId, type InScope } from "./scope";
-import { search, searchAsked } from "./search";
+import { PATTERN_STEPS_MOST, search, searchAsked, searchMatching } from "./search";
 
 const ENOL = "OC(=CC(=O)c1ccccc1)c1ccccc1-c1ccccc1";
 /** The same compound written from the other end: its drawing's atoms in another order, so another input. */
 const ENOL_FROM_THE_OTHER_END = "O=C(C=C(O)c1ccccc1-c1ccccc1)c1ccccc1";
+/** Buckminsterfullerene. */
+const C60 = "c12c3c4c5c1c1c6c7c2c2c8c3c3c9c4c4c%10c5c5c1c1c6c6c%11c7c2c2c7c8c3c3c8c9c4c4c9c%10c5c5c1c1c6c6c%11c2c2c7c3c3c8c4c4c9c5c1c1c6c2c3c41";
 /** The enol drawn with its own hydrogen bond, O-H...O=C. */
 const enolBonded = (): Model => {
   const plain = drawnFromSmiles(ENOL);
@@ -141,5 +143,54 @@ describe("a conversation's search tells a quadruple bond from a triple one", () 
     const { d, s } = pageOf(await smilesDrawing(tris(1), MENO));
     expect(search(d, s, tris(1), "same")).toEqual({ found: [seenId("structure", 1)] });
     expect(search(d, s, tris(2), "same")).toEqual({ found: [] });
+  });
+});
+
+/** A page of the structures `smiles`, each its own, in a scope that sees them all, numbered from 1. */
+const pageOfMany = (smiles: readonly string[]): { d: WorkspaceDocument; s: InScope } => {
+  const { s } = pageOf({ atoms: [], bonds: [] });
+  const model: Model = { atoms: [], bonds: [] };
+  s.structureAtoms = new Map();
+  s.structure = smiles.map((x, k) => {
+    const m = drawnFromSmiles(x);
+    const [a0, b0] = [1000 * k, 1_000_000 + 1000 * k];
+    model.atoms.push(...m.atoms.map((a) => ({ ...a, id: a.id + a0 })));
+    model.bonds.push(...m.bonds.map((b, i) => ({ ...b, id: b0 + i, a: b.a + a0, b: b.b + a0 })));
+    s.structureAtoms.set(k + 1, m.atoms.map((a) => a.id + a0));
+    return k + 1;
+  });
+  return { d: { model } as unknown as WorkspaceDocument, s };
+};
+
+describe("a search for a pattern", () => {
+  const { d, s } = pageOfMany(["CC(=O)NC", "CC(=O)N(C)C", "CC(=O)OC", "CNC", "O=C1CCCN1", "c1ccccc1O"]);
+  const found = async (smarts: string) => (await searchMatching(d, s, smarts)) as { found: string[]; couldNotTell?: string[] };
+
+  it("finds the structures it is in, and no other: a free N-H beside a carbonyl", async () => {
+    expect(await found("[NX3;H1]C=O")).toEqual({ found: ["structure:1", "structure:5"] });
+    expect(await found("[NX3;H1][C;R]=O")).toEqual({ found: ["structure:5"] });
+    expect(await found("[OX2H]c")).toEqual({ found: ["structure:6"] });
+    expect(await found("[#92]")).toEqual({ found: [] });
+  });
+
+  it("says why a pattern is not read, and where", async () => {
+    expect(await searchMatching(d, s, "[NX3;H1C=O")).toMatchObject({ why: expect.stringMatching(/^This SMARTS could not be read: .*\(character \d+\)$/) });
+  });
+
+  it("could not tell where it stops at its limit, never no", async () => {
+    // (a fullerene's sixty atoms, and from each every walk along twelve to an atom that is not there: more ways than the limit)
+    const cage = pageOfMany([C60, "CCO"]);
+    expect(await searchMatching(cage.d, cage.s, `[$(${"*~".repeat(12)}[#92])]`)).toEqual({ found: [], couldNotTell: ["structure:1"] });
+  });
+
+  it("gives the page's thread back between structures: something waiting goes before it ends", async () => {
+    const many = pageOfMany(Array.from({ length: 60 }, () => "CC(=O)NC1CCC2(CC1)OCCO2"));
+    let went = 0;
+    const waiting = setInterval(() => went++, 0);
+    const all = (await searchMatching(many.d, many.s, `${"*~".repeat(9)}[#92]`)) as { found: string[] };
+    clearInterval(waiting);
+    expect(all.found).toEqual([]);
+    expect(went).toBeGreaterThan(0);
+    expect(PATTERN_STEPS_MOST).toBeLessThanOrEqual(10_000);
   });
 });
