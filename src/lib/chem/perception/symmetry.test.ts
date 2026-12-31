@@ -3,6 +3,7 @@ import { canonicalRanks, canonicalWritten, classesWritten, symmetryClasses, symm
 import { symmetryOrbits as aromaticOrbits } from "../identity";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { shuffled, tiedCages } from "../../layout/testdata/shuffled";
+import { CAGES_IN_A_ROW } from "../testdata/likeArms";
 
 // What perception/symmetry's header promises a caller, by known answers (the chemistry check's, measured on the code as it stood before the move):
 // orbit sizes of the carbons, as drawn; classes coarser only in rare cages; the canonical text one for one structure and another for
@@ -56,7 +57,7 @@ describe("symmetry: what the refinement tells, written with no search (`classesW
   });
 });
 
-describe("symmetry: an atom alike told by its first order (`alikeByFirst`)", () => {
+describe("symmetry: an atom alike told by its first order, whichever steps the search has (`alikeByFirst`)", () => {
   const SEEDS = [1, 7919, 104729, 1299709];
   const SOME = ["C1=CC=CC=C1", "C12C3C4C1C5C2C3C45", "C12C3C4C3C2C5C4C51", "CC(C)(C)C", TARTARIC, MESO_TARTARIC, "C1CCC2(CC1)CCCCC2", "CC(C)(C)C1=CC=C(C=C1)C(C)(C)C", "P(C1=CC=CC=C1)(C1=CC=CC=C1)C1=CC=CC=C1", "FC(F)(F)C(O)C(F)(F)F"];
 
@@ -71,10 +72,9 @@ describe("symmetry: an atom alike told by its first order (`alikeByFirst`)", () 
     }
   });
 
-  it("finishes where one by one the search runs out of steps, and writes one text for every order of the atoms", () => {
+  it("finishes for four CF3 on one carbon, and writes one text for every order of the atoms", () => {
     const g = fromSmiles("FC(F)(F)C(C(F)(F)F)(C(F)(F)F)C(F)(F)F");
-    expect(canonicalWritten(g).complete).toBe(false);
-    const texts = [g, ...SEEDS.map((seed) => shuffled(g, seed))].map((x) => canonicalWritten({ ...x, alikeByFirst: true }));
+    const texts = [g, ...SEEDS.map((seed) => shuffled(g, seed))].flatMap((x) => [canonicalWritten(x), canonicalWritten({ ...x, alikeByFirst: true })]);
     expect(texts.map((t) => t.complete)).toEqual(texts.map(() => true));
     expect(new Set(texts.map((t) => t.text)).size).toBe(1);
   });
@@ -199,8 +199,8 @@ describe("symmetry: a double bond with an end of two alike groups", () => {
 });
 
 describe("symmetry: a search that runs out of steps", () => {
-  it("says so - tri-tert-butylmethanol - and its orbits are still never joined across classes", () => {
-    const g = fromSmiles("CC(C)(C)C(O)(C(C)(C)C)C(C)(C)C");
+  it("says so - seven cages each of whose alike atoms are of three kinds - and its orbits are still never joined across classes", () => {
+    const g = fromSmiles(CAGES_IN_A_ROW);
     expect(canonicalWritten(g).complete).toBe(false);
     const found = symmetryOrbits(g);
     expect(found.complete).toBe(false);

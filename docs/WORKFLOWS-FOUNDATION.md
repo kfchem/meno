@@ -398,17 +398,31 @@ them is gone. That is refinement with individualisation, pruned by the
 automorphisms found: B. D. McKay, Congr. Numer. 30, 45 (1981); B. D. McKay
 and A. Piperno, J. Symb. Comput. 60, 94 (2014). It leaves out only orders
 that write what one kept writes, so the text is the least all the same.
-Every search identity asks is one of these (`alikeByFirst`); the layout's
-own tries alike atoms one by one, as it always has, since its orders may
-follow which of two was met first.
+Every search is one of these, the layout's and identity's.
 
-The search has `200 + 20 n + n^2` steps for `n` atoms (`settleBudget`), a
-step being one atom taken first. The steps it needs grow about as the square
-of the number of alike groups. Counted over Meno's corpora (the 1,429
-structures of `chem/testdata/identityTexts.json`, its 132 complexes among
+**Hydrogens written as atoms** (`endsAlike`). A CH2's two hydrogens, where
+a file or a molecule in 3D writes them, are alike whatever else the
+molecule has; so are a tert-butyl's three methyls and a CF3's fluorines.
+Atoms of one kind, each bonded to one and the same atom alone, are swapped
+by a symmetry with all else held, so none of them is tried after another
+and they take no step: cyclooctane is searched in five steps with its
+sixteen hydrogens written, as with them counted. The swaps are among the
+automorphisms given back. Not so where a configuration names one of them
+or is set at the atom they are on, or where a metal's donors are given
+their places: those are searched as before, and stay apart where the
+configuration parts them.
+
+Identity's search has `200 + 20 n + n^2` steps for `n` atoms, and the
+layout's `200 + 20 n` (`settleBudget`), a step being one atom taken first.
+The steps it needs grow about as the square of the number of alike groups.
+Counted over the structures of Meno's tests (some 8,500, complexes among
 them), peptides of up to 80 residues and cages made to be the worst, the most
-was 6,632, for octakis(tri-tert-butylsilyl)cuneane, whose 112 atoms give it
-14,984. All of these have one text however their atoms are numbered.
+was 3,320, for 80 phenylalanines in a row, whose 881 atoms give it 793,981;
+octakis(tri-tert-butylsilyl)cuneane takes 495 of its 14,984. All of these
+have one text however their atoms are numbered. What still grows without
+bound is a row of parts whose atoms the ranks leave alike and no symmetry
+joins, such as bare cuneanes on a row of metals: each is a way of its own for
+every way of those before it.
 
 The texts are compared, not their keys. `identity` also says whether the
 canonical search was complete: where it ran out of steps,
