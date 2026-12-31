@@ -238,6 +238,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   (`EASE_LEAVE`), the one left under it till it is there and the panel's
   height with them (`controls/PageOver`). A 3D style's picture drawn
   after its card is there fades in the same way.
+- **What goes, goes as it came**: Quick Add's groups open and shut in
+  `base`, evenly both ways, so that it stays as high as it is as one
+  takes another's place; an icon's name fades out where it stood; a
+  tab of the column gives its room up as it fades. Going, none of them
+  takes a click or a key, nor is read out.
 - A highlight's strength is eased, not switched: on in `quick` with
   `EASE`, off in `quick` with `EASE_LEAVE`.
 - **What moves for as long as it lasts** (a running step's turning icon,
