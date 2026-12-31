@@ -34,7 +34,7 @@
 import { longPressMs } from "../longPress";
 import * as THREE from "three";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import Text from "./PageText";
 import { useEditor, useEditorStore } from "../store";
 import type { Slide } from "../store/types";
@@ -78,6 +78,9 @@ const LEAST_PX = 48;
 /** How a frame is seen at rest, and lit. */
 const REST = 0.45;
 const LIT = 0.95;
+/** Its line's colour at rest, and selected. */
+const BASE = new THREE.Color(COLORS.base);
+const HIGHLIGHT = new THREE.Color(COLORS.highlight);
 /** How far a press may move and still be a click, and before it moves the view (PanZoom2D's), in pixels. */
 const CLICK_PX = 4;
 const PAN_PX = 3;
@@ -356,6 +359,15 @@ const SlideFrame = memo(function SlideFrame({
   // its line, lit while the pointer is on it, coming and going
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.base, transparent: true, opacity: REST, depthTest: false, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => material.dispose(), [material]);
+  // (its handles, as strong as the blue of its line is: one step for the two, coming and going, and none of them pressed on its way out)
+  const grips = useMemo(() => {
+    const of = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
+    return { ground: of("#ffffff"), ring: of(COLORS.highlight) };
+  }, []);
+  useEffect(() => () => (grips.ground.dispose(), grips.ring.dispose()), [grips]);
+  const picked = useRef(restingAt(0));
+  const [gripped, setGripped] = useState(selected);
+  if (selected && !gripped) setGripped(true);
   // (how much it is seen, eased; and its line's ink - thinner than a device pixel, as much fainter: pageGl/units `thinLine`)
   const shown = useRef(restingAt(REST));
   const strong = useRef(strength);
@@ -380,8 +392,11 @@ const SlideFrame = memo(function SlideFrame({
       invalidate();
     }
     const to = (lit || selected ? LIT : REST) * seen.current;
-    material.color.set(selected ? COLORS.highlight : COLORS.base);
-    const lights = levelStep(shown.current, to, dt);
+    const picks = levelStep(picked.current, selected ? 1 : 0, dt);
+    if (!picks && !selected && gripped) setGripped(false);
+    material.color.copy(BASE).lerp(HIGHLIGHT, picked.current.at);
+    grips.ground.opacity = grips.ring.opacity = picked.current.at * strong.current;
+    const lights = levelStep(shown.current, to, dt) || picks;
     material.opacity = shown.current.at * ink.current * strong.current;
     if (lights) invalidate();
   });
@@ -540,7 +555,7 @@ const SlideFrame = memo(function SlideFrame({
       </group>
       {held && <HeldLight b={{ x0: -s.w / 2, x1: s.w / 2, y0: -s.h / 2, y1: s.h / 2 }} at={held} held={held} now={now} z={-0.001} />}
       {/* (a print frame is as large as its paper: no handles) */}
-      {selected && !s.paper && <Handles s={lies} on={s} toWorld={toWorld} />}
+      {gripped && !s.paper && <Handles s={lies} on={s} toWorld={toWorld} grips={grips} pressed={selected} />}
     </group>
   );
 });
@@ -550,7 +565,7 @@ const SlideFrame = memo(function SlideFrame({
  * every zoom, a press taking each from as far on the screen: dragged, it makes the slide larger or smaller - its
  * proportions kept, the opposite corner where it was - as one step.
  */
-function Handles({ s, on, toWorld }: { s: Slide; /** As it is drawn, on its way to where it lies. */ on: Slide; toWorld: (cx: number, cy: number) => Pt }) {
+function Handles({ s, on, toWorld, grips, pressed }: { s: Slide; /** As it is drawn, on its way to where it lies. */ on: Slide; toWorld: (cx: number, cy: number) => Pt; /** What they are drawn in, as strong as the slide's light. */ grips: Record<"ground" | "ring", THREE.Material>; /** Whether they take a press: not on their way out. */ pressed: boolean }) {
   const store = useEditorStore();
   const { camera, gl } = useThree();
   const handles = useRef<(THREE.Group | null)[]>([]);
@@ -605,25 +620,25 @@ function Handles({ s, on, toWorld }: { s: Slide; /** As it is drawn, on its way 
           key={k}
           ref={(g) => void (handles.current[k] = g)}
           position={[c.x - on.x, c.y - on.y, 0.003]}
-          onPointerOver={() => setCursor(gl.domElement, k % 2 === 0 ? "corner-up" : "corner-down")}
-          onPointerOut={() => setCursor(gl.domElement, null)}
-          onPointerDown={(e) => {
-            if (e.nativeEvent.button !== 0) return;
-            e.stopPropagation();
-            startScale(k, e.nativeEvent);
-          }}
+          {...(pressed && {
+            onPointerOver: () => setCursor(gl.domElement, k % 2 === 0 ? "corner-up" : "corner-down"),
+            onPointerOut: () => setCursor(gl.domElement, null),
+            onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+              if (e.nativeEvent.button !== 0) return;
+              e.stopPropagation();
+              startScale(k, e.nativeEvent);
+            },
+          })}
         >
           <mesh>
             <circleGeometry args={[HANDLE_HIT, 20]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <mesh renderOrder={46}>
+          <mesh renderOrder={46} material={grips.ground}>
             <circleGeometry args={[1, 20]} />
-            <meshBasicMaterial color="#ffffff" depthTest={false} toneMapped={false} />
           </mesh>
-          <mesh renderOrder={47}>
+          <mesh renderOrder={47} material={grips.ring}>
             <ringGeometry args={[0.68, 1, 20]} />
-            <meshBasicMaterial color={COLORS.highlight} depthTest={false} toneMapped={false} />
           </mesh>
         </group>
       ))}
