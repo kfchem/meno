@@ -30,7 +30,7 @@ import { shownUnbroken } from "../../../../lib/pdf/make";
 import * as THREE from "three";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMarks } from "./markPresence";
+import { OnItsWay, useMarksApart } from "./markPresence";
 import Text from "./PageText";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
@@ -855,16 +855,17 @@ export default function Pdfs2D() {
   const now = performance.now();
   const cam = camera as THREE.OrthographicCamera;
   const px = 1 / Math.max(cam.zoom, 1e-6);
-  const marks = useMarks("pdf", pdfs, lookOf);
+  const { ways, gone: left } = useMarksApart("pdf", pdfs, lookOf);
   return (
     <group position={[0, 0, Z]}>
       {/* (one put down or taken off comes and goes as any mark does, drawn by the same part till it is gone: ./markPresence) */}
-      {[...pdfs.map((p) => ({ p, strength: marks.wayIn(p.id)?.strength, gone: false })), ...marks.gone.map((g) => ({ p: g.item, strength: g.strength, gone: true }))].map(({ p, strength, gone }) => (
+      {[...pdfs.map((p) => ({ p, gone: undefined })), ...left.map((g) => ({ p: g.item, gone: g.key }))].map(({ p, gone }) => (
         <ThingGroup key={p.id} thing={`pdf:${p.id}`}>
-        <PdfStack
+        <OnItsWay ways={ways} item={p} gone={gone}>
+        {({ strength }) => <PdfStack
           p={p}
-          strength={strength}
-          gone={gone}
+          strength={strength < 1 ? strength : undefined}
+          gone={!!gone}
           now={now}
           px={px}
           hovered={hoveredPdf === p.id}
@@ -893,7 +894,8 @@ export default function Pdfs2D() {
           onTurn={(page) => store.getState().turnPdf(p.id, page)}
           size={size}
           type={{ size: opts.fontPx, font: nameFont, family }}
-        />
+        />}
+        </OnItsWay>
         </ThingGroup>
       ))}
     </group>

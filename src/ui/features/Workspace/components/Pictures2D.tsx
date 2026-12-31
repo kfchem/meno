@@ -55,8 +55,9 @@ import { spotMoving, spotOn } from "./figureTie";
 import { atomAtSpot } from "../utils/figurePlaces";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { ThingGroup } from "../presenting/AwayGroup";
-import { useMarks } from "./markPresence";
-import { useDrawnClock } from "./drawnLayoutContext";
+import { useMarksApart, useMarkWay, type MarkDrawn, type MarkWays } from "./markPresence";
+import { DrawnClockContext, useDrawnClock } from "./drawnLayoutContext";
+import { picturesDrawnBy, usePicturesDrawing } from "./picturesDrawn";
 import { placeBetween, type MarkPlace } from "../utils/markPresence";
 import { atLevel } from "../pageGl/levels";
 import { useHost } from "../../../../lib/page/host";
@@ -233,24 +234,21 @@ export default function Pictures2D() {
     [gl, camera],
   );
 
+  const { ways, gone } = useMarksApart("picture", pictures, lookOf, { from: (p) => (p.id === store.getState().pdfPicture?.landing ? 1 : null) }, PLACE);
+  // (told here, ahead of what stands by one selected, which asks as it is first drawn)
+  picturesDrawnBy(useContext(DrawnClockContext), ways);
   // (the selected ones' frames, but not one still landing, unseen till then)
-  // (each frame drawn round its picture as that is drawn, and taken hold of where it lies)
-  const marks = useMarks("picture", pictures, lookOf, { from: (p) => (p.id === store.getState().pdfPicture?.landing ? 1 : null) }, PLACE);
-  const framed = useMemo(
-    () => pictures.flatMap((p, i) => (selPictures.has(p.id) && p.id !== landing ? [{ p, at: marks.placed(p), z: Z + i * Z_STEP }] : [])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- marks: only while any is on its way
-    [pictures, selPictures, landing, marks.on && marks],
-  );
+  const framed = useMemo(() => pictures.flatMap((p, i) => (selPictures.has(p.id) && p.id !== landing ? [{ p, z: Z + i * Z_STEP }] : [])), [pictures, selPictures, landing]);
 
   return (
     <PartFrames.Provider value={parts}>
       <group>
         {pictures.map((p, i) => (
           // (one landing there, unseen till then, but decoded meanwhile)
-          <Picture key={p.id} p={p} at={marks.placed(p)} strength={marks.wayIn(p.id)?.strength} z={Z + i * Z_STEP} hovered={hovered === p.id} hidden={p.id === landing} toWorld={toWorld} />
+          <Picture key={p.id} p={p} ways={ways} z={Z + i * Z_STEP} hovered={hovered === p.id} hidden={p.id === landing} toWorld={toWorld} />
         )).concat(
           // (those taken off, by what drew them, over the others till they are gone)
-          marks.gone.map(({ item, strength }, i) => <Picture key={item.id} p={item} at={item} strength={strength} gone z={Z + (pictures.length + i) * Z_STEP} hovered={false} hidden={false} toWorld={toWorld} />),
+          gone.map(({ key, item }, i) => <Picture key={item.id} p={item} ways={ways} gone={key} z={Z + (pictures.length + i) * Z_STEP} hovered={false} hidden={false} toWorld={toWorld} />),
         )}
       </group>
       {framed.length > 0 && <Frames framed={framed} toWorld={toWorld} />}
@@ -278,21 +276,18 @@ function usePartFrame(work: PartFrame): void {
 // (drawn again only as it changes: a pointer coming onto one picture leaves the other thousands as they were)
 const Picture = memo(function Picture({
   p,
-  at,
-  strength = 1,
-  gone = false,
+  ways,
+  gone,
   z,
   hovered,
   hidden,
   toWorld,
 }: {
   p: PictureItem;
-  /** As it is drawn: itself, or on its way there. */
-  at: PictureItem;
-  /** How strong it is drawn, coming or going. */
-  strength?: number;
-  /** Off the page, going: nothing of it takes the pointer. */
-  gone?: boolean;
+  /** The pictures on their way: where each is drawn, and how strong. */
+  ways: MarkWays<PictureItem, Placed>;
+  /** Off the page, going, by this key: nothing of it takes the pointer. */
+  gone?: string;
   z: number;
   hovered: boolean;
   hidden: boolean;
@@ -305,6 +300,25 @@ const Picture = memo(function Picture({
   // (one that could not be had - damaged in its workspace's file, or not in it - crossed, until it is had again or taken away)
   const notHad = useNotHad((s) => s.shas.has(p.sha256));
   const texture = useTexture(p, gl, invalidate, notHad);
+  const lies = useRef({ p, at: p });
+  // (as it is drawn: itself, or on its way there - with nothing said, lit or ringed on it, by its group and its inks alone, nothing of it drawn anew)
+  const group = useRef<THREE.Group>(null);
+  const plain = useRef<{ strength: number } | null>(null);
+  const put = ({ at: q, strength: s }: MarkDrawn<PictureItem>) => {
+    const g = group.current;
+    if (!g) return;
+    lies.current.at = q;
+    g.position.set(q.x, q.y, z);
+    g.rotation.z = q.turn ?? 0;
+    for (const o of g.children) {
+      if (!o.userData.sized) continue;
+      o.scale.set(q.w, q.h, 1);
+      if (s < 1 && plain.current) ((o as THREE.Mesh).material as THREE.Material).opacity = s;
+    }
+  };
+  // (whole now, or whole no more: another material, drawn anew)
+  const now = useMarkWay(ways, p, gone, (way) => !!plain.current && way.strength < 1 === plain.current.strength < 1 && (put(way), true));
+  const { at, strength } = now ?? { at: p, strength: 0 };
   // (what is wrong with it, said in the mark beside its top right corner while it is not drawn: its words in the mark's tip)
   const unread = textures.get(p.sha256)?.unread === true;
   const says = useMemo(() => pictureSays({ notHad, unread, film: isFilm(p.media), drawn: !!texture }), [notHad, unread, p.media, texture]);
@@ -315,7 +329,6 @@ const Picture = memo(function Picture({
   // (decoded as it comes: over the grey it comes as, eased, not in one frame)
   const over = useDecodedOver(texture, strength);
   // (a press takes it where it lies, however it is drawn)
-  const lies = useRef({ p, at });
   lies.current = { p, at };
   const raycast = useMemo(() => (gone ? NO_RAYCAST : liesRaycast(lies)), [gone]);
   // the light round it while the pointer is on it, coming and going - there only as long as it is, as are the rings below
@@ -429,14 +442,21 @@ const Picture = memo(function Picture({
     window.addEventListener("pointerup", onUp, true);
   };
 
-  const now = performance.now();
+  const at0 = performance.now();
+  // (as it is drawn anew, there too where nothing it is given has changed since: it was put there meanwhile)
+  useLayoutEffect(() => {
+    plain.current = over == null && !glowing && !ringed && !held && !says.length ? { strength } : null;
+    put({ at, strength });
+  });
+  if (!now) return null;
   return (
     <>
     <ThingGroup thing={`picture:${p.id}`}>
-    <group position={[at.x, at.y, z]} rotation={[0, 0, at.turn ?? 0]} visible={!hidden} userData={atLevel(p.level)}>
+    <group ref={group} position={[at.x, at.y, z]} rotation={[0, 0, at.turn ?? 0]} visible={!hidden} userData={atLevel(p.level)}>
       {glowing && <LightRound p={at} on={hovered} out={() => setGlowing(false)} />}
       <mesh
         scale={[at.w, at.h, 1]}
+        userData={SIZED}
         raycast={raycast}
         onPointerOver={() => store.getState().setHoveredPicture(p.id)}
         onPointerOut={() => {
@@ -472,17 +492,17 @@ const Picture = memo(function Picture({
         )}
       </mesh>
       {texture && over != null && !p.matte && (
-        <mesh scale={[at.w, at.h, 1]} position={[0, 0, Z_STEP / 8]} geometry={PLANE} raycast={NO_RAYCAST}>
+        <mesh scale={[at.w, at.h, 1]} userData={SIZED} position={[0, 0, Z_STEP / 8]} geometry={PLANE} raycast={NO_RAYCAST}>
           <meshBasicMaterial map={texture} toneMapped={false} transparent opacity={strength * over} depthWrite={false} />
         </mesh>
       )}
       {notHad && !texture && (
-        <lineSegments geometry={NOT_HAD_CROSS} scale={[at.w, at.h, 1]} position={[0, 0, Z_STEP / 4]}>
+        <lineSegments geometry={NOT_HAD_CROSS} userData={SIZED} scale={[at.w, at.h, 1]} position={[0, 0, Z_STEP / 4]}>
           <lineBasicMaterial key={strength < 1 ? "way" : "there"} color={NOT_HAD_COLOR} toneMapped={false} transparent={strength < 1} opacity={strength} />
         </lineSegments>
       )}
       {ringed && figures.map((f) => <SpotRing key={f.page ?? "own"} p={at} from={f} />)}
-      {held && <HeldLight b={{ x0: -at.w / 2, x1: at.w / 2, y0: -at.h / 2, y1: at.h / 2 }} at={held} held={held} now={now} z={Z_STEP / 2} />}
+      {held && <HeldLight b={{ x0: -at.w / 2, x1: at.w / 2, y0: -at.h / 2, y1: at.h / 2 }} at={held} held={held} now={at0} z={Z_STEP / 2} />}
     </group>
     </ThingGroup>
     {/* (beside its top right corner as it lies, turned or not: one landing, unseen till then, says nothing yet) */}
@@ -490,6 +510,9 @@ const Picture = memo(function Picture({
     </>
   );
 });
+
+/** What of a picture's group is as large as the picture. */
+const SIZED = { sized: true };
 
 /** What a press takes of a picture: its box where it lies, not as it is drawn on its way there. */
 const liesRaycast = (lies: { current: { p: PictureItem; at: PictureItem } }): THREE.Object3D["raycast"] =>
@@ -627,64 +650,62 @@ function SpotRing({ p, from }: { p: PictureItem; from: FigureIn }) {
  * (A frame each, its handles each a part to point at, was some twenty parts
  * a picture: thousands selected took seconds to come and to go.)
  */
-function Frames({ framed, toWorld }: { framed: { p: PictureItem; /** As it is drawn. */ at: PictureItem; z: number }[]; toWorld: (cx: number, cy: number) => Pt }) {
+function Frames({ framed, toWorld }: { framed: { p: PictureItem; z: number }[]; toWorld: (cx: number, cy: number) => Pt }) {
   const host = useHost();
   const store = useEditorStore();
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   // the edges, as one set of lines
-  const edges = useMemo(() => {
-    const lines = new Float32Array(framed.length * 24);
-    framed.forEach(({ at: p, z }, i) => {
-      const c = cornersOf(p);
-      for (let k = 0; k < 4; k++) {
-        const a = c[k];
-        const b = c[(k + 1) % 4];
-        lines.set([a.x, a.y, z, b.x, b.y, z], i * 24 + k * 6);
-      }
-    });
-    return new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(lines, 3));
-  }, [framed]);
+  const edges = useMemo(() => new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(framed.length * 24), 3)), [framed]);
   useEffect(() => () => void edges.dispose(), [edges]);
   // the handles, each corner's an instance - what a press takes, never drawn; its white; its ring - room kept for more as more are selected
   const room = 2 ** Math.ceil(Math.log2(Math.max(4, framed.length * 4)));
   const hit = useRef<THREE.InstancedMesh>(null);
   const fill = useRef<THREE.InstancedMesh>(null);
   const ring = useRef<THREE.InstancedMesh>(null);
-  const laidAt = useRef(0);
+  // (each drawn round its picture as that is drawn, on its way too, and taken hold of where it lies; as one goes only its own is laid again)
+  const laid = useRef<{ px: number; at: readonly PictureItem[] }>({ px: 0, at: [] });
+  const drawing = usePicturesDrawing(
+    useMemo(() => framed.map((f) => f.p), [framed]),
+    () => lay(laid.current.px, laid.current.at),
+  );
   const lay = useCallback(
-    (px: number) => {
-      const meshes = [hit.current, fill.current, ring.current];
+    (px: number, was: readonly PictureItem[] | null = null) => {
       const m = new THREE.Matrix4();
+      const at = drawing();
+      const lines = edges.attributes.position as THREE.BufferAttribute;
       // (each as large on the page at every zoom; a press taking it from as far on the screen at any zoom)
       const drawn = pageLength(HANDLE_PX);
       const reach = reachAt(HANDLE_PX, 1 / px, drawn);
-      framed.forEach(({ p, at, z }, i) => {
-        cornersOf(p).forEach((c, k) => {
-          m.makeScale(reach, reach, 1).setPosition(c.x, c.y, z + 0.001);
-          hit.current?.setMatrixAt(i * 4 + k, m);
-        });
-        cornersOf(at).forEach((c, k) => {
-          m.makeScale(drawn, drawn, 1).setPosition(c.x, c.y, z + 0.001);
+      framed.forEach(({ p, z }, i) => {
+        if (was && was[i] === at[i]) return;
+        const c = cornersOf(at[i]);
+        for (let k = 0; k < 4; k++) {
+          const [a, b] = [c[k], c[(k + 1) % 4]];
+          (lines.array as Float32Array).set([a.x, a.y, z, b.x, b.y, z], i * 24 + k * 6);
+          m.makeScale(drawn, drawn, 1).setPosition(a.x, a.y, z + 0.001);
           for (const mesh of [fill.current, ring.current]) mesh?.setMatrixAt(i * 4 + k, m);
-        });
+        }
+        if (!was) cornersOf(p).forEach((q, k) => hit.current?.setMatrixAt(i * 4 + k, m.makeScale(reach, reach, 1).setPosition(q.x, q.y, z + 0.001)));
       });
-      for (const mesh of meshes) {
+      lines.needsUpdate = true;
+      for (const mesh of was ? [fill.current, ring.current] : [hit.current, fill.current, ring.current]) {
         if (!mesh) continue;
-        mesh.count = framed.length * 4;
         mesh.instanceMatrix.needsUpdate = true;
+        if (was) continue;
+        mesh.count = framed.length * 4;
         mesh.computeBoundingSphere();
       }
-      laidAt.current = px;
+      laid.current = { px, at };
       invalidate();
     },
-    [framed, invalidate],
+    [framed, edges, drawing, invalidate],
   );
   // (laid before they are first drawn, and again as the zoom changes)
   useLayoutEffect(() => lay(1 / ((camera as THREE.OrthographicCamera).zoom || 1)), [lay, room, camera]);
   usePartFrame((px) => {
-    if (px !== laidAt.current) lay(px);
+    if (px !== laid.current.px) lay(px);
   });
   const startScale = (p: PictureItem, k: number, ev: PointerEvent) => {
     const corners = cornersOf(p);
