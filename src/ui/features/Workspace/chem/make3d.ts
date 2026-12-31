@@ -464,8 +464,8 @@ async function madeWithoutRefused<T>(stereo: StereoAsked | null, block: Block, w
 
 /**
  * Each stereoisomer asked for, its conformers made for the page - which
- * ones, Meno's (chem/openStereo `isomersToMake`, asked of `stereo`, the
- * plugin that finds stereoisomers): the first, or each - `count` tried
+ * ones, Meno's count (chem/openStereo `isomersToMake`), or that of
+ * `stereo`, the plugin chosen to find them: the first, or each - `count` tried
  * (`pageCount`), with the options the plugin takes for the role, as chosen
  * in Settings - as the page shows them: lowest first, each once, laid over
  * the first, alike atoms in like places (`asThePageShows`, in a worker of

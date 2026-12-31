@@ -1852,7 +1852,7 @@ kept for one kind of job goes by one rule, written once
 | `chem/identityWorker.ts` | a structure's identity, its constitution's key, a cage's labels | 60 s | who asked left; what is only shown: nobody read it for 3 s | a table's cell says so; a record is kept by its drawing; the structure is the same as no other |
 | `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
 | `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* that structure changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
-| `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
+| `chem/decidingWorker.ts` | which open places decide; a structure's stereoisomers | 3 s for a paste; the step's *Time for one*, else 60 s | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
 | `workflow/stereoWorker.ts` | which stereoisomer each entry of a step is | 20 s each | - | that entry is said not to be read, and why |
 | `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
@@ -2049,7 +2049,8 @@ What is left before the editor counts as finished, and in what order, is in
   open - which of its open places decide, told by the symmetry of the whole -
   is worked out once it is there, in a worker of its own
   (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
-  said then (`utils/opensSaid.ts`). A molecule in 3D of more than 150 atoms is
+  said then (`utils/opensSaid.ts`). A structure's stereoisomers are counted in
+  the same worker. A molecule in 3D of more than 150 atoms is
   read as a formula in a worker too (`chem/formulaReadWorker.ts`, asked through
   `chem/formulaReadOff.ts`), and which stereoisomer each entry of a step is in
   another (`workflow/stereoWorker.ts`, asked through `workflow/stereoOff.ts`).
@@ -2700,9 +2701,9 @@ A drawn structure made in 3D (`Workspace/chem/make3d.ts`, stage 2 of
 docs/WORKSPACE.md): what its drawing leaves open is Meno's to say
 (`chem/openStereo`, on Meno's candidates read from the structure's own
 blocks - chem/menoIsomers, foundation part 13), and Meno counts its
-stereoisomers (lib/chem/isomers `isomersOf`); `stereoisomers` makes each,
-given whole, or says it cannot be made in 3D - a structure with AND or OR
-groups, its halves, as the toolkit turns them; `conformers` makes each stereoisomer asked for
+stereoisomers (lib/chem/isomers `isomersOf`; with AND or OR groups, its
+halves, `isomersOfGroups`) - or a plugin chosen in Settings to find them does,
+alone (`stereoisomers`, each tried in 3D); `conformers` makes each stereoisomer asked for
 (ETKDG, half the tries free of its rules for torsions, then MMFF94 or UFF,
 on every core - a metal complex held as Meno
 works it out, `lib/chem/metalHolds.ts`, sent as `holds`: its bonds
