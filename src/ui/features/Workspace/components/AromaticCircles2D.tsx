@@ -313,7 +313,7 @@ export default function AromaticCircles2D() {
             : opts.lineWidthPx;
         const size = faded?.has(atom) ? 1 : (growing?.get(atom) ?? 1);
         // (thinner than a device pixel, a device pixel wide and as faint as the bonds: components/drawnInk)
-        const thin = thinLine(lw * size, 1 / Math.max(dpr, 1));
+        const thin = thinLine(lw * size * (c.times ?? 1), 1 / Math.max(dpr, 1));
         return (
           <JoinedGroup key={k} atoms={() => ringAtoms(c, atoms)}>
           <group userData={atLevel(levelled.get(c))}>

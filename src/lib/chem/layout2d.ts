@@ -567,9 +567,10 @@ export type PlacedRun = {
  * of that. `arc`: the part of it drawn, where a label is in its way
  * (`clearOfLetters`), from one angle to a larger, as `circlePoints` counts
  * them - from the long half-axis on, on the circle the ellipse is a squashed
- * one of.
+ * one of. `times`: how many times over its structure is drawn magnified (`Atom.magnified`), and so how much wider than the style's its
+ * line is, as its bonds' are; unset, once.
  */
-export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string; arc?: readonly [number, number] };
+export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string; arc?: readonly [number, number]; times?: number };
 
 /** The points round a circle or an ellipse, `n` of them, closed - or along the part of it drawn, from its one end to its other. */
 export function circlePoints(c: Circle, n = 64): Vec2[] {
@@ -590,6 +591,9 @@ export function circleAt(c: Circle): (t: number) => Vec2 {
     return { x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos };
   };
 }
+
+/** A circle of the structure `a` is of, its line as wide as that structure's bonds are drawn. */
+const magnifiedLine = (c: Circle, a: Atom | undefined): Circle => ((a?.magnified ?? 1) === 1 ? c : { ...c, times: a!.magnified });
 
 /** The part of a circle or an ellipse drawn, as cubic Bezier segments end to end (`Curve.points`), none more than an eighth of the way round. */
 function arcCurve(c: Circle): Vec2[] {
@@ -4964,7 +4968,7 @@ export function buildAllPrimitives(
   // (the reach of the bonds drawn, each at its own place among the drawing's bonds; the central bond reaches nowhere)
   const reach: BondReach[] = bonds.map(() => ({ left1: 0, right1: 0, left2: 0, right2: 0 }));
   kept.forEach((k, i) => (reach[k] = prim.reach[i]));
-  const circles = pairs.map((p) => ({ c: { x: atoms[p.front].x, y: atoms[p.front].y }, r: NEWMAN_CIRCLE * NOMINAL_BOND_LENGTH * (atoms[p.front].magnified ?? 1), key: `newman-${atoms[p.front].id}-${atoms[p.back].id}` }));
+  const circles = pairs.map((p) => magnifiedLine({ c: { x: atoms[p.front].x, y: atoms[p.front].y }, r: NEWMAN_CIRCLE * NOMINAL_BOND_LENGTH * (atoms[p.front].magnified ?? 1), key: `newman-${atoms[p.front].id}-${atoms[p.back].id}` }, atoms[p.front]));
   return { ...prim, circles: [...prim.circles, ...circles], reach };
 }
 
@@ -5043,9 +5047,11 @@ function primitivesOf(
   };
   // (a ring's in perspective, its short way no more than a label's height, stopped short of its own atoms' labels as a bond is: the N of an azaferrocene)
   const roomAtLabel = (opts.labelMarginPx != null ? toWorld(opts.labelMarginPx, zoom, opts.units) : toWorld(opts.fontPx, zoom, opts.units) * 0.16) + lineHalfOf(opts, zoom);
-  for (const c of ringed.circles) {
+  for (const found of ringed.circles) {
+    const its = found.key ? indexOfId!.get(Number(found.key.split("-")[0])) : ringed.faceOn.get(found)?.[0];
+    const c = magnifiedLine(found, its == null ? undefined : atoms[its]);
     const color = c.key ? sameColor(ringBonds(c.key)) : undefined;
-    const letters = (ringed.faceOn.get(c) ?? []).flatMap((i) => (labelShapes.get(i) ?? []).map((h) => h.map((p) => ({ x: atoms[i].x + p.x, y: atoms[i].y + p.y }))));
+    const letters = (ringed.faceOn.get(found) ?? []).flatMap((i) => (labelShapes.get(i) ?? []).map((h) => h.map((p) => ({ x: atoms[i].x + p.x, y: atoms[i].y + p.y }))));
     for (const part of letters.length ? clearOfLetters(c, letters, roomAtLabel) : [c]) circles.push(color ? { ...part, color } : part);
   }
   const aromaticEdges = ringed.edges;
@@ -7131,17 +7137,18 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
       ` stroke-linecap="${c.round ? "round" : "butt"}" stroke-linejoin="round" />`;
   }
   for (const c of layout.circles || []) {
+    const width = strokeWidth * (c.times ?? 1);
     if (c.arc) {
       const [start, ...on] = arcCurve(c).map((p) => `${p.x} ${-p.y}`);
-      s += `<path d="M${start}${on.map((p, i) => `${i % 3 ? " " : "C"}${p}`).join("")}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`;
+      s += `<path d="M${start}${on.map((p, i) => `${i % 3 ? " " : "C"}${p}`).join("")}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${width}" />`;
       continue;
     }
     s +=
       c.squash != null && c.squash < 1
         ? `<ellipse cx="${c.c.x}" cy="${-c.c.y}" rx="${c.r}" ry="${c.r * c.squash}"` +
           ` transform="rotate(${(-(c.angle ?? 0) * 180) / Math.PI} ${c.c.x} ${-c.c.y})"` +
-          ` fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`
-        : `<circle cx="${c.c.x}" cy="${-c.c.y}" r="${c.r}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`;
+          ` fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${width}" />`
+        : `<circle cx="${c.c.x}" cy="${-c.c.y}" r="${c.r}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${width}" />`;
   }
   layout.lines.forEach((l, i) => {
     const w = toCoord(l.widthPx > 0 ? l.widthPx : 1);

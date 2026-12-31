@@ -118,3 +118,25 @@ describe("the circle of a ring bound by its face, by a label of the ring's", () 
     }
   });
 });
+
+describe("the circle of a structure shown magnified", () => {
+  /** Benzene, each atom shown `k` times as large: its places as many times apart. */
+  const benzene = (k: number): Drawn => ({
+    atoms: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, r: 0.9, el: "C", x: 1.8 * k * Math.sin((i * Math.PI) / 3), y: 1.8 * k * Math.cos((i * Math.PI) / 3), ...(k === 1 ? {} : { magnified: k }) })),
+    bonds: Array.from({ length: 6 }, (_, i) => ({ id: 20 + i, a: i + 1, b: ((i + 1) % 6) + 1, order: (i % 2 ? 1 : 2) as 1 | 2, stereo: "none" as const })),
+  });
+  const ON = { aromaticEnabled: true, aromaticRings: { "1-2-3-4-5-6": true } };
+  const width = (tag: string) => Number(/stroke-width="([^"]+)"/.exec(tag)![1]);
+  it.each(STYLES)("has a line as wide as the bonds there are: %s", (_, style) => {
+    for (const k of [1, 1.5, 3]) {
+      const svg = drawingSvg(benzene(k), ON, style);
+      const [ring, bond] = [/<(?:circle|ellipse)[^>]*stroke-width[^>]*>/.exec(svg)![0], /<line[^>]*stroke-width[^>]*>/.exec(svg)![0]];
+      expect(width(ring) / width(bond), `${k} times`).toBeCloseTo(1, 6);
+      const { layout, opts } = drawingLayout(benzene(k), ON, style);
+      const as = plusToSvg(layoutEmf(layout as never, opts).emf);
+      const pens = [...as.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+      // (every pen of it, the circle's and the bonds', one width)
+      expect(Math.max(...pens) / Math.min(...pens), `${k} times, as a metafile`).toBeCloseTo(1, 2);
+    }
+  });
+});
