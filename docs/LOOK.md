@@ -227,7 +227,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   "+", a shape, an electron-pushing arrow, an arrow between atoms and an
   orbital put down come from nothing to their strength over `base`, at
   their size and in their place, eased out (`easeOut`); taken off, they go
-  the same way back, as words do. One changed where it lies - an arrow's
+  evenly in as long, the same share in every frame, as words do, their
+  light and shade with them: the way they came backwards, the last frame
+  took more than a quarter of them. One changed where it lies - an arrow's
   kind, its dashes, its weight, its place where no hand is on it - goes
   over there: what it was goes as what it is comes, the two together never
   fainter than either; a colour alone, a shape's fill, in `quick`. Words
