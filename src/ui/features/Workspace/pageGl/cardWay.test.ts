@@ -27,7 +27,7 @@ describe("a step's card that says something else", () => {
     expect(strengthOf(f[0], "Ready")).toBe(1);
     for (const l of cardLines(done).state) expect(strengthOf(f[0], l)).toBe(0);
     const plain = (d: typeof is) => ({ ...d, texts: d.texts.map((t) => ({ ...t, key: "" })), icons: d.icons.map((i) => ({ ...i, key: "" })) });
-    expect(plain(f.at(-1)!)).toEqual(plain(is));
+    expect(plain(f[f.length - 1])).toEqual(plain(is));
   });
 
   it("has its words go over and its height go with them, the same share in every frame", () => {
@@ -47,7 +47,7 @@ describe("a step's card that says something else", () => {
     const f = frames(ready, done);
     const keyOf = (d: ReturnType<typeof cardFace>, words: string) => d.texts.find((t) => t.text === words)?.key;
     expect(keyOf(f[0], "Ready")).toBe(keyOf(cardFace(ready), "Ready"));
-    expect(keyOf(f[0], cardLines(done).state[0])).toBe(keyOf(f.at(-1)!, cardLines(done).state[0]));
+    expect(keyOf(f[0], cardLines(done).state[0])).toBe(keyOf(f[f.length - 1], cardLines(done).state[0]));
     for (const d of f) expect(new Set(d.texts.map((t) => t.key)).size).toBe(d.texts.length);
   });
 

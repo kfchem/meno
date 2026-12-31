@@ -142,66 +142,66 @@ export default function ColourSettings() {
       {/* the user's own set in use: its colours to change */}
       {/* (its room opening and shutting as another set is chosen; as wide beside it and under it as the ring round a colour being changed) */}
       <div className="-mx-1">
-      <RowEasing open={own}>
-        <div role="list" aria-label={`Colours of ${chosen.name}`} className="px-1 pt-3 pb-1 flex flex-wrap items-center gap-2">
-          {chosen.colours.map((c, i) => (
-            <button
-              key={c}
-              role="listitem"
-              aria-label={c}
-              title={c}
-              draggable
-              onDoubleClick={(e) => setOpen({ kind: "edit", index: i, ...at(e) })}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setOpen({ kind: "swatch", index: i, ...at(e) });
-              }}
-              onDragStart={(e) => {
-                setDragged(i);
-                e.dataTransfer.effectAllowed = "move";
-              }}
-              onDragOver={(e) => {
-                if (dragged == null) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "move";
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (dragged == null || dragged === i) return;
-                const list = chosen.colours.slice();
-                const [moved] = list.splice(dragged, 1);
-                list.splice(i, 0, moved);
-                recolour(list);
-                setDragged(null);
-              }}
-              onDragEnd={() => setDragged(null)}
-              className={clsx(
-                "shrink-0 rounded-full border border-black/10 transition-shadow duration-150 ease-meno",
-                open?.kind !== "set" && open?.index === i && "ring-2 ring-offset-1 ring-gh-gray",
-                dragged === i && "opacity-40",
-              )}
-              style={{ width: SWATCH, height: SWATCH, background: c }}
-            />
-          ))}
-          {chosen.colours.length < SET_COLOURS_MOST && (
-            <button
-              aria-label="Add a colour"
-              title="Add a colour"
-              onClick={(e) => {
-                // (a gray not in it yet, opened to be changed)
-                let c = "#808080";
-                for (let k = 1; chosen.colours.includes(c); k++) c = hexOf([128 + k, 128 + k, 128 + k]);
-                recolour([...chosen.colours, c]);
-                setOpen({ kind: "edit", index: chosen.colours.length, ...at(e) });
-              }}
-              className="shrink-0 rounded-full border border-dashed border-gh-line text-gh-gray hover:text-gh-black flex items-center justify-center"
-              style={{ width: SWATCH, height: SWATCH }}
-            >
-              <PlusIcon className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </RowEasing>
+        <RowEasing open={own}>
+          <div role="list" aria-label={`Colours of ${chosen.name}`} className="px-1 pt-3 pb-1 flex flex-wrap items-center gap-2">
+            {chosen.colours.map((c, i) => (
+              <button
+                key={c}
+                role="listitem"
+                aria-label={c}
+                title={c}
+                draggable
+                onDoubleClick={(e) => setOpen({ kind: "edit", index: i, ...at(e) })}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setOpen({ kind: "swatch", index: i, ...at(e) });
+                }}
+                onDragStart={(e) => {
+                  setDragged(i);
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(e) => {
+                  if (dragged == null) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragged == null || dragged === i) return;
+                  const list = chosen.colours.slice();
+                  const [moved] = list.splice(dragged, 1);
+                  list.splice(i, 0, moved);
+                  recolour(list);
+                  setDragged(null);
+                }}
+                onDragEnd={() => setDragged(null)}
+                className={clsx(
+                  "shrink-0 rounded-full border border-black/10 transition-shadow duration-150 ease-meno",
+                  open?.kind !== "set" && open?.index === i && "ring-2 ring-offset-1 ring-gh-gray",
+                  dragged === i && "opacity-40",
+                )}
+                style={{ width: SWATCH, height: SWATCH, background: c }}
+              />
+            ))}
+            {chosen.colours.length < SET_COLOURS_MOST && (
+              <button
+                aria-label="Add a colour"
+                title="Add a colour"
+                onClick={(e) => {
+                  // (a gray not in it yet, opened to be changed)
+                  let c = "#808080";
+                  for (let k = 1; chosen.colours.includes(c); k++) c = hexOf([128 + k, 128 + k, 128 + k]);
+                  recolour([...chosen.colours, c]);
+                  setOpen({ kind: "edit", index: chosen.colours.length, ...at(e) });
+                }}
+                className="shrink-0 rounded-full border border-dashed border-gh-line text-gh-gray hover:text-gh-black flex items-center justify-center"
+                style={{ width: SWATCH, height: SWATCH }}
+              >
+                <PlusIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </RowEasing>
       </div>
       {open?.kind === "set" && (
         <Popover x={open.x} y={open.y} onClose={() => setOpen(null)} menu>
