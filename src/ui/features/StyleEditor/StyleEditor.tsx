@@ -82,6 +82,10 @@ export default function StyleEditor({
   const chosen = useMemo(() => styleOf(choice), [choice]);
   // (a setting under the hand - a slider, a number typed - is followed as it goes; a style chosen or gone back to goes over: Preview)
   const [byHand, setByHand] = useState<StyleChoice | null>(null);
+  const resetRoom = useRef<HTMLDivElement>(null);
+  const cutOff = (overflow: "clip" | "") => {
+    if (resetRoom.current) resetRoom.current.style.overflow = overflow;
+  };
   const onHand: StyleEditorProps["onChange"] = (next, setting) => {
     setByHand(next);
     onChange(next, setting);
@@ -121,9 +125,13 @@ export default function StyleEditor({
                   {...held}
                   inert={leaving}
                   initial={NO_RESET}
-                  animate={{ width: "auto", marginLeft: 0, opacity: 1, transitionEnd: { overflow: "visible" } }}
+                  animate={{ width: "auto", marginLeft: 0, opacity: 1 }}
                   exit={NO_RESET}
                   transition={LEAVE}
+                  ref={resetRoom}
+                  // (cut off at its room's edge only meanwhile: there, it and the ring of its focus are whole)
+                  onAnimationStart={() => cutOff("clip")}
+                  onAnimationComplete={() => cutOff("")}
                 >
                   <button
                     onClick={() => onChange({ ...choice, changes: {} })}
@@ -209,7 +217,7 @@ export default function StyleEditor({
 }
 
 /** Where *Reset all* comes from and goes to: no room, nor the gap before it (`gap-2`). */
-const NO_RESET = { width: 0, marginLeft: -8, opacity: 0, overflow: "hidden" };
+const NO_RESET = { width: 0, marginLeft: -8, opacity: 0 };
 
 const groupId = (g: string) =>
   `style-${g.toLowerCase().replace(/[^a-z]+/g, "-")}`;

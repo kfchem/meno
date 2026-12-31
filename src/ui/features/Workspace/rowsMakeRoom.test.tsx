@@ -13,17 +13,18 @@ import { RowEasing } from "./MenuChoice";
 // (docs/LOOK.md, *Motion*). Mounted into a stand-in document (src/test/fakeDom); what is easing stays till it is said to be over.
 
 // (motion's own elements: each as it stands, told how it goes, and kept by the presence it is in till `over` is called)
-const { over, pages, drawn } = vi.hoisted(() => ({ over: new Set<() => void>(), pages: [] as string[], drawn: [] as string[] }));
+const { over, ends, pages, drawn } = vi.hoisted(() => ({ over: new Set<() => void>(), ends: new Set<() => void>(), pages: [] as string[], drawn: [] as string[] }));
 vi.mock("motion/react", async (importOriginal) => {
   const real = await importOriginal<typeof import("motion/react")>();
   const { createElement, useEffect } = await import("react");
-  type Eased = { exit?: unknown; animate?: unknown; initial?: unknown; transition?: unknown; onAnimationComplete?: unknown; layout?: unknown };
+  type Eased = { exit?: unknown; animate?: unknown; initial?: unknown; transition?: unknown; onAnimationStart?: () => void; onAnimationComplete?: () => void; layout?: unknown };
   const kinds = new Map<string, (p: Eased) => unknown>();
   const eased = (tag: string) => {
     if (!kinds.has(tag))
-      kinds.set(tag, function Eased({ exit, animate: _a, initial: _i, transition, onAnimationComplete: _c, layout: _l, ...rest }) {
+      kinds.set(tag, function Eased({ exit, animate: _a, initial: _i, transition, onAnimationStart, onAnimationComplete, layout: _l, ...rest }) {
         const [here, gone] = real.usePresence();
         useEffect(() => void (here || over.add(gone!)), [here, gone]);
+        useEffect(() => (onAnimationStart?.(), void ends.add(() => onAnimationComplete?.())), []); // eslint-disable-line react-hooks/exhaustive-deps -- (as it comes)
         return createElement(tag, { ...rest, "data-exit": JSON.stringify(exit), "data-way": JSON.stringify(transition) });
       });
     return kinds.get(tag);
@@ -39,6 +40,7 @@ const roots: Root[] = [];
 class Watch { observe() {} disconnect() {} }
 beforeEach(() => {
   over.clear();
+  ends.clear();
   pages.length = 0;
   vi.stubGlobal("ResizeObserver", Watch);
   Object.assign(FakeNode.prototype, { getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) });
@@ -97,6 +99,14 @@ describe("the settings of a drawing style", () => {
     expect(going.hasAttribute("inert")).toBe(true);
     expect(JSON.parse(going.getAttribute("data-exit")!)).toMatchObject({ width: 0, marginLeft: -8, opacity: 0 });
     expect(JSON.parse(going.getAttribute("data-way")!)).toEqual({ duration: 0.16, ease: [0.4, 0, 0.6, 1] });
+  });
+
+  it("Reset all is cut off at its room's edge only while that opens: there, the ring of its focus is whole", async () => {
+    const { at } = await settings(CHANGED);
+    const cut = () => eased(button(at, "Reset all (1)"))!.style.overflow;
+    expect(cut()).toBe("clip");
+    ends.forEach((f) => f());
+    expect(cut()).toBe("");
   });
 
   it("the preview follows a setting under the hand, and goes over to a style gone back to", async () => {
