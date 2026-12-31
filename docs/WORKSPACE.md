@@ -3505,12 +3505,10 @@ Built on 2026-10-11, as the maintainer asked: a file of
 coordinates - XYZ, PDB, a calculation's output - gives no bond orders, and
 an X-ray entry no hydrogens. A molecule drawn as if they were known
 misleads as one with its hydrogens hidden does, so a molecule says what is
-missing, and what can be found is found: bond orders from a SMILES, from
-distances and from the CCD by Meno itself; from the molecule's shape by the
-plugin that draws a molecule in 3D as a formula (RDKit's) where it is at
-hand already, and by Meno itself with none, or where the plugin does not
-find them (`lib/chem/drawingFrom3d`). Hydrogens are put on by Meno itself,
-no plugin asked (`chem/protonate.ts`). Pure logic in
+missing, and what can be found is found by Meno itself: bond orders from a
+SMILES, from distances, from the CCD, and from the molecule's shape
+(`lib/chem/drawingFrom3d`), and hydrogens (`chem/protonate.ts`). No plugin
+is asked, at hand or not. Pure logic in
 `utils/completeness.ts`, the requests in `chem/bondOrders.ts`.
 
 - **Said over it.** *No H in file* where the molecule - for a PDB entry,
@@ -3571,7 +3569,20 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     atom then has the hydrogens the molecule shows. Where they are not, a
     plugin that draws one is asked if it is at hand; else the bonds are
     drawn single, no charge is guessed, and Meno says the orders are
-    unknown. A molecule of oxygen is O=O, and it is said that it has two
+    unknown. Where the lengths alone would give atoms charges, one with
+    none is sought first (`unchargedRange` in `ordersFromGeometry`): every
+    hydrogen is there, so each atom's valence is known, and bonds that give
+    each its neutral valence are the neutral molecule's, whichever way its
+    lengths lean - a nitrosamine's N-N=O, a porphine's ring, a flavin's.
+    Sulfur and phosphorus then have the lowest of their valences that the
+    atoms round them allow (2, 4 or 6; 3 or 5), to any neighbour: an
+    ylide's P=C, a sulfur diimide's N=S=N, and sulfur trioxide's three S=O
+    where the three oxygens are no pyramid, as a sulfite's are. This rule is
+    Meno's own. It is not taken where the lengths are those of another
+    number of electrons (below): a viologen is read with its two charges,
+    said. An oxygen that lends a boron of four neighbours a pair keeps its
+    own two bonds: a ketone on boron trifluoride is C=[O+]-[B-]. A molecule
+    of oxygen is O=O, and it is said that it has two
     unpaired electrons, which that does not say. A molecule of more than
     750 atoms, hydrogens counted, is refused and the number said
     (`chem/formulaReadOff` `MOST_DRAWN`): as many are read in 30 ms, or in
@@ -3667,6 +3678,12 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     between two atoms bonded to both, and a hydrogen bond of 1.5 A or less
     from a cation to an anion, whose proton either may have, are told at
     those atoms.
+  - Where the file is a calculation's output, of one molecule with all its
+    hydrogens, that says its charge and no unpaired electrons, how many
+    electrons it has is known, and every atom is there: neither its lengths
+    nor the compounds an electron or two away (below) make its orders
+    uncertain. A reading of another charge than the calculation's is not
+    taken.
   - The compound two electrons away, or one: a ring system keeps its
     hydrogens as it takes up electrons or gives them, and its lengths alone
     change - cyclooctatetraene and its dianion, naphthalene and its radical

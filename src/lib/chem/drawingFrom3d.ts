@@ -215,6 +215,9 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
     return sum <= most && (!complete(i) || (c.count.hs[i] === 0 && (most - sum) % 2 === 0));
   };
 
+  // (one molecule with every hydrogen, whose calculation says its charge and no unpaired electron: how many electrons it has is known, and
+  //  its lengths are not asked whether it has two more or fewer, nor a hydrogen less. Read with another charge, it is held to the calculation's: `ran`)
+  const counts = run.charge != null && (run.multiplicity ?? 1) === 1 && parts.length === 1 && someH && !polarOnly;
   let charges = stated;
   let read = counted(orderOf, charges);
   let ordersUnknown = false;
@@ -224,8 +227,8 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   const whollySingle = fits(read, charges);
   const open = parts.map((p, k) => single && !ionsIn.parts.has(k) && !(p.every(complete) && p.every(whollySingle)));
   if (kept.length && open.some(Boolean)) {
-    /** The orders its shape gives, with its hydrogens' word (`hydrogens`; `ions`, an ion's that no neutral compound has among them) or by its heavy atoms alone; `off`, the molecules of it that is no reading of. */
-    const estimated = (how: "hydrogens" | "ions" | "heavy", of: (p: number) => boolean) => {
+    /** The orders its shape gives, with its hydrogens' word (`hydrogens`; `neutral`, none of its atoms charged; `ions`, an ion's that no neutral compound has among them) or by its heavy atoms alone; `off`, the molecules of it that is no reading of. */
+    const estimated = (how: "hydrogens" | "neutral" | "ions" | "heavy", of: (p: number) => boolean) => {
       const among = all.flatMap((_, i) => (!open[part[i]] || !of(part[i]) || (how === "heavy" && plainH(i)) || inCarbonyl.has(i) ? [] : [i]));
       const at = new Map(among.map((i, k) => [i, k]));
       const on = kept.flatMap((b, k) => (at.has(b.a1) && at.has(b.a2) ? [k] : []));
@@ -235,7 +238,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
         [...among.map((i) => atoms[i]), ...held.map((h) => ({ ...atoms[h.metal], el: "F", charge: 0 }))],
         [...on.map((k) => ({ a1: at.get(kept[k].a1)!, a2: at.get(kept[k].a2)! })), ...held.map((h, k) => ({ a1: h.a1, a2: among.length + k }))],
         // (read by its heavy atoms and held to its hydrogens after: they say what its groups are, not the groups)
-        { hydrogens: how !== "heavy", bare: false, ions: how === "ions", most: MOST_NODES },
+        { hydrogens: how !== "heavy", bare: false, ions: how === "ions", neutral: how === "neutral", most: MOST_NODES },
       );
       const orders = [...orderOf];
       on.forEach((k, j) => { if (kept[k].order === 1) orders[k] = est.orders[j]; });
@@ -243,9 +246,11 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
       for (const { bond, c, o } of carbonyls) [orders[bond], found[c], found[o]] = [3, -1, 1];
       const paired = chargesPaired(all, kept.map((b) => ({ a: b.a1, b: b.a2 })), orders, found, stated);
       const next = counted(paired.orders, paired.charges);
-      const dianion = dianionNear(atoms, next.list, paired.charges);
+      const dianion = counts ? { open: [], doubtful: [] } : dianionNear(atoms, next.list, paired.charges);
       const fit = fits(next, paired.charges);
-      const off = new Set([...est.open.flatMap((k) => (k < among.length ? [among[k]] : [])), ...paired.open, ...dianion.open, ...bentAcross(atoms, next.list, isMetal), ...among.filter((i) => !fit(i))].map((i) => part[i]));
+      // (a neutral molecule whose lengths are those of another number of electrons is not taken for one before the ion they say: a viologen)
+      const others = how === "neutral" && !counts ? electronsNear(atoms, next.list, paired.charges, (i) => open[part[i]] && of(part[i]) && !isMetal(i)) : [];
+      const off = new Set([...est.open.flatMap((k) => (k < among.length ? [among[k]] : [])), ...paired.open, ...dianion.open, ...bentAcross(atoms, next.list, isMetal), ...others, ...among.filter((i) => !fit(i))].map((i) => part[i]));
       est.tired.forEach((k) => k < among.length && tired.add(part[among[k]]));
       return { charges: paired.charges, orders: paired.orders, doubtful: dianion.doubtful, off };
     };
@@ -268,6 +273,12 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
       if (!left().length) return;
       by.push(estimated("hydrogens", (p) => of.has(p)));
       for (const p of left()) take(p, (e) => parts[p].every((i) => !e.charges[i] || inCarbonyl.has(i)));
+      if (!left().length) return;
+      // (where lengths give charges: is there one without? Each atom's valence is known, and no ion is read where a neutral molecule has
+      //  the same atoms and hydrogens - a nitrosamine, N-N=O, whose lengths lie as near N=N-O; a porphine; a flavin)
+      const neutral = estimated("neutral", (p) => of.has(p) && !chosen[p] && !tired.has(p));
+      by.push(neutral);
+      for (const p of left()) take(p, (e) => e === neutral && parts[p].every((i) => !e.charges[i]));
       if (!left().length) return;
       by.unshift(estimated("heavy", (p) => of.has(p) && !chosen[p] && !tired.has(p)));
       for (const p of left()) take(p, (e) => !net(e, p));
@@ -440,9 +451,11 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   const loose = single && !ordersUnknown ? looseHydrogens(atoms.map((a, i) => ({ ...a, charge: charges[i] })), near, toMetal) : [];
   if (loose.length) (doubtful ??= []).push(...loose);
   // (the same atoms with an electron or two more or fewer)
-  if (doubtful && !ordersUnknown && !polarOnly) doubtful.push(...electronsNear(atoms, read.list, charges, (i) => !isMetal(i) && !inCarbonyl.has(i)));
+  if (doubtful && !ordersUnknown && !polarOnly && !counts) doubtful.push(...electronsNear(atoms, read.list, charges, (i) => !isMetal(i) && !inCarbonyl.has(i)));
   // (and its bonds held to the lengths of their orders: places so poor that some are another's do not tell its compound for certain)
-  if (doubtful && !ordersUnknown) {
+  // (but where its calculation says how many electrons it has: every atom is there, and each has its valence - the places are only poor)
+  if (doubtful && !ordersUnknown && counts) doubtful.push(...looseOxygens(atoms, read.list));
+  else if (doubtful && !ordersUnknown) {
     const { bonds: kinds } = aromaticForm({ atoms: out, bonds });
     const off = disagreement(lengthsOff(out.map((a) => ({ ...atoms[a.from], charge: a.charge })), kinds));
     doubtful.push(...(off?.bonds.flatMap(({ bond }) => [out[bonds[bond].a].from, out[bonds[bond].b].from]) ?? []), ...looseOxygens(atoms, read.list));
