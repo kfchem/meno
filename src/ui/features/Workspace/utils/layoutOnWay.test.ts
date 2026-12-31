@@ -4,7 +4,8 @@ import type { Atom, Bond, Circle, Layout, LineSeg } from "../../../../lib/chem/l
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { partsOf, planGlide } from "./glide";
-import { layoutOnWay, wayBetween, type LaidDrawing } from "./layoutOnWay";
+import { labelReach } from "../workflow/selectionSet";
+import { atomsOnWay, layoutOnWay, strokeMade, wayBetween, type LaidDrawing } from "./layoutOnWay";
 
 const L = 1.5;
 const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
@@ -297,21 +298,190 @@ describe("a structure drawn otherwise where it stands", () => {
     expect(from(mid, same).goes).toBe(true);
   });
 
-  it("is on no way where nothing of it is drawn otherwise, nor where an atom came to it", () => {
+  it("is on no way where nothing of it is drawn otherwise, nor where another drawing is opened in its place", () => {
     const kept = structureLayouts();
     const a = zigzag({}, "N", kept);
     expect(from(a, zigzag({}, "N")).goes).toBe(false);
-    const more = zigzag({ order: 2 }, "N");
-    const atoms = [...more.atoms, { id: 9, el: "C", x: 6.24, y: 0 } as Atom];
-    const bonds = [...more.bonds, { id: 19, a1: 3, a2: 4, order: 1, stereo: "none" } as Bond];
-    const grown = { atoms, bonds, layout: layoutByStructure(atoms, bonds, opts, 40, structureLayouts(), [], false, new Map()) };
-    expect(from(a, grown).goes).toBe(false);
-    expect(from(grown, a).goes).toBe(false);
-    expect(layoutOnWay(from(a, grown), 0).lines).toEqual(grown.layout.lines);
     // (nor where another drawing stands in its place, its atoms numbered as those there were: a file opened)
     const other = zigzag({ order: 2 }, "N");
     const moved = other.atoms.map((x) => ({ ...x, x: x.x + 0.2 }) as Atom);
     const opened = { ...other, atoms: moved, layout: layoutByStructure(moved, other.bonds as Bond[], opts, 40, structureLayouts(), [], false, new Map()) };
     expect(from(a, opened).goes).toBe(false);
+  });
+});
+
+describe("a structure that atoms come to, or go from", () => {
+  type A = [id: number, x: number, y: number, el?: string];
+  type B = [a: number, b: number, order?: 1 | 2 | 3, stereo?: "up" | "down"];
+  const laid = (atoms: A[], bonds: B[], on?: LaidDrawing["on"]): LaidDrawing => {
+    const as = atoms.map(([id, x, y, el = "C"]) => ({ id, el, x, y }) as Atom);
+    const at = (id: number) => as.findIndex((a) => a.id === id);
+    const bs = bonds.map(([p, q, order = 1, stereo = "none"]) => ({ id: 100 * p + q, a1: at(p), a2: at(q), order, stereo, ...(stereo !== "none" ? { narrow: at(p) } : {}) }) as Bond);
+    return { atoms: as, bonds: bs, layout: layoutByStructure(as, bs, opts, 40, structureLayouts(), [], false, new Map()), ...(on ? { on } : {}) };
+  };
+  const inks = { line: "#141414", label: "#141414" };
+  const from = (a: LaidDrawing, b: LaidDrawing) => wayBetween(a, b, { parts: [] }, inks, () => labelReach(b.layout, b.atoms, opts));
+  /** Every line there is, at any strength. */
+  const lines = (l: Layout) => l.lines.filter((_, i) => (l.faint?.lines?.[i] ?? 1) > 0);
+  const size = (l: LineSeg) => Math.hypot(l.x2 - l.x1, l.y2 - l.y1);
+  const strong = (l: Layout) => lines(l).every((x) => (l.faint?.lines?.[l.lines.indexOf(x)] ?? 1) === 1);
+  /** The lines that lie level at height `y`, from left to right. */
+  const level = (l: Layout, y: number) => lines(l).filter((x) => Math.abs(x.y1 - y) < 1e-6 && Math.abs(x.y2 - y) < 1e-6).map((x) => [Math.min(x.x1, x.x2), Math.max(x.x1, x.x2)]);
+  const ETHANE = laid([[1, 0, 0], [2, 1.5, 0]], [[1, 2]]);
+  const LONGER = laid([[1, 0, 0], [2, 1.5, 0], [3, 3, 0]], [[1, 2], [2, 3]]);
+
+  it("has a new bond grow out of the atom it is on, from no length, whole all the way, what stood staying", () => {
+    const way = from(ETHANE, LONGER);
+    expect(way.goes).toBe(true);
+    expect(lines(layoutOnWay(way, 0))).toEqual(ETHANE.layout.lines);
+    for (const e of [0.2, 0.5, 0.9]) {
+      const now = layoutOnWay(way, e);
+      expect(level(now, 0)).toEqual([[0, 1.5], [1.5, expect.closeTo(1.5 + 1.5 * e, 6)]]);
+      expect(strong(now)).toBe(true);
+      expect(atomsOnWay(way, e)!.get(3)).toMatchObject({ x: expect.closeTo(1.5 + 1.5 * e, 6), y: 0 });
+    }
+    expect(layoutOnWay(way, 1)).toBe(LONGER.layout);
+    expect(atomsOnWay(way, 1)).toBeUndefined();
+  });
+
+  it("has a bond gone draw back into the atom that is left; and into the middle, where an atom goes out of a chain, each part staying where it is", () => {
+    const way = from(LONGER, ETHANE);
+    expect(lines(layoutOnWay(way, 0)).length).toBe(2);
+    expect(level(layoutOnWay(way, 0.75), 0)).toEqual([[0, 1.5], [1.5, expect.closeTo(1.875, 6)]]);
+    expect(strong(layoutOnWay(way, 0.75))).toBe(true);
+    expect(layoutOnWay(way, 1)).toBe(ETHANE.layout);
+    const chain = laid([[1, 0, 0], [2, 1.5, 0], [3, 3, 0], [4, 4.5, 0], [5, 6, 0]], [[1, 2], [2, 3], [3, 4], [4, 5]]);
+    const cut = laid([[1, 0, 0], [2, 1.5, 0], [4, 4.5, 0], [5, 6, 0]], [[1, 2], [4, 5]]);
+    const now = layoutOnWay(from(chain, cut), 0.5);
+    expect(level(now, 0)).toEqual(expect.arrayContaining([[0, 1.5], [4.5, 6]]));
+    // (the atom between goes into the one it is found from first; no line of it is ever longer than it was)
+    for (const l of lines(now)) expect(size(l)).toBeLessThan(3);
+    expect(lines(layoutOnWay(from(chain, cut), 0)).map((l) => [l.x1, l.x2].sort())).toEqual(expect.arrayContaining(chain.layout.lines.map((l) => [l.x1, l.x2].sort())));
+  });
+
+  it("has a double bond's two lines come out of one place, and a wedge open from its narrow end", () => {
+    const double = from(ETHANE, laid([[1, 0, 0], [2, 1.5, 0], [3, 3, 0]], [[1, 2], [2, 3, 2]]));
+    for (const e of [0.1, 0.5]) {
+      const its = lines(layoutOnWay(double, e)).filter((l) => Math.max(l.x1, l.x2) > 1.5 + 1e-6);
+      expect(its).toHaveLength(2);
+      for (const l of its) expect(size(l)).toBeLessThan(1.5 * e + 1e-6);
+      expect(Math.abs(its[0].y1 - its[1].y1)).toBeLessThan(0.6 * e);
+    }
+    const wedge = from(ETHANE, laid([[1, 0, 0], [2, 1.5, 0], [3, 3, 0]], [[1, 2], [2, 3, 1, "up"]]));
+    const { polys, faint } = layoutOnWay(wedge, 0.5);
+    expect(polys).toHaveLength(1);
+    expect(faint?.polys?.[0] ?? 1).toBe(1);
+    const xs = polys[0].points.map((p) => p.x);
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([expect.closeTo(1.5, 1), expect.closeTo(2.25, 1)]);
+  });
+
+  it("has a ring fused on a bond grow out of that bond, each half from its nearer end, and go back into it", () => {
+    const y = 1.5;
+    const ring = laid([[1, 0, 0], [2, 1.5, 0], [3, 1.5, y], [4, 0, y]], [[1, 2], [2, 3], [3, 4], [4, 1]]);
+    for (const [way, e] of [[from(ETHANE, ring), 0.4], [from(ring, ETHANE), 0.6]] as const) {
+      const now = layoutOnWay(way, e);
+      expect(level(now, 0)).toEqual([[0, 1.5]]);
+      expect(level(now, y * 0.4).map((l) => l.map((v) => Math.round(v * 1e6) / 1e6))).toEqual([[0, 1.5]]);
+      expect(lines(now)).toHaveLength(4);
+      // (the bond that closes it has a length from the start, or to the end: it comes and goes in strength, never at once)
+      expect(now.lines.map((l, i) => (Math.abs(l.y1 - y * 0.4) < 1e-6 && Math.abs(l.y2 - y * 0.4) < 1e-6 ? now.faint!.lines![i] : 1)).filter((v) => v < 1)).toEqual([expect.closeTo(0.4, 6)]);
+      expect(Array.from(now.faint!.lines!).filter((v) => v < 1)).toHaveLength(1);
+    }
+  });
+
+  it("has an atom that goes out of a ring draw its two bonds back into it", () => {
+    const at = (k: number): A => [k + 1, 1.5 * Math.cos((k * Math.PI) / 3), 1.5 * Math.sin((k * Math.PI) / 3)];
+    const six = laid([0, 1, 2, 3, 4, 5].map(at), [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1]]);
+    const five = laid([0, 1, 2, 3, 4].map(at), [[1, 2], [2, 3], [3, 4], [4, 5]]);
+    const way = from(six, five);
+    expect(lines(layoutOnWay(way, 0))).toHaveLength(6);
+    const near = layoutOnWay(way, 0.999);
+    // (what is left at the end is where it is at the end; the rest has come together, or lies between the two atoms it was bound to)
+    const stays = lines(near).filter((l) => five.layout.lines.some((m) => Math.hypot(l.x1 - m.x1, l.y1 - m.y1) + Math.hypot(l.x2 - m.x2, l.y2 - m.y2) < 1e-3));
+    expect(stays).toHaveLength(4);
+    // (each of its two into the atom it was bound to, none left lying across)
+    const [p, q] = [at(4), at(0)];
+    const gone = lines(near).filter((l) => size(l) < 0.01);
+    expect(gone).toHaveLength(2);
+    for (const [, x, y] of [p, q]) expect(gone.some((l) => Math.hypot(l.x1 - x, l.y1 - y) < 0.01)).toBe(true);
+    // (and out of them again)
+    const back = layoutOnWay(from(five, six), 0.001);
+    expect(lines(back).filter((l) => size(l) < 0.01)).toHaveLength(2);
+  });
+
+  it("has the letters of a new atom come with it, faint first, no line of its bond in them; and those of the atom it is on there at once", () => {
+    const a = laid([[1, 0, 0], [2, 1.5, 0, "N"]], [[1, 2]]);
+    const b = laid([[1, 0, 0], [2, 1.5, 0, "N"], [3, 3, 0, "O"]], [[1, 2], [2, 3]]);
+    const way = from(a, b);
+    const end = b.layout.texts.find((t) => t.atom === 2)!;
+    const [x0, x1] = level(b.layout, 0).find(([x]) => x > 1.5)!;
+    const gap = end.x - x1;
+    expect(gap).toBeGreaterThan(0.1);
+    let last = 0;
+    for (const e of [0, 0.1, 0.5, 0.9]) {
+      const now = layoutOnWay(way, e);
+      const o = now.texts.find((t) => t.atom === 2)!;
+      expect(o.opacity).toBeCloseTo(e, 6);
+      const its = now.lines.map((l) => [Math.min(l.x1, l.x2), Math.max(l.x1, l.x2)]).filter(([x]) => x > 1.5)[0];
+      expect(its[0]).toBeCloseTo(x0, 6);
+      expect(o.x - its[1]).toBeCloseTo(gap, 6);
+      expect(its[1]).toBeGreaterThanOrEqual(last);
+      [, last] = its;
+      expect(now.texts.find((t) => t.atom === 1)!.text).toBe(b.layout.texts.find((t) => t.atom === 1)!.text);
+      expect(now.texts.find((t) => t.atom === 1)!.opacity).toBeUndefined();
+    }
+  });
+
+  it("draws a bond back to beside the letters that stand where it was, not into them", () => {
+    const a = laid([[1, 0, 0], [2, 1.5, 0, "N"], [3, 3, 0]], [[1, 2], [2, 3]]);
+    const b = laid([[1, 0, 0], [2, 1.5, 0, "N"]], [[1, 2]]);
+    const room = labelReach(b.layout, b.atoms, opts).get(2)!;
+    expect(room.x1).toBeGreaterThan(1.9);
+    for (const e of [0, 0.3, 0.9]) {
+      const [[x0, x1]] = lines(layoutOnWay(from(a, b), e)).map((l) => [Math.min(l.x1, l.x2), Math.max(l.x1, l.x2)]).filter(([x]) => x > 1.5);
+      expect(x0).toBeGreaterThanOrEqual(room.x1 - 1e-6);
+      expect(x1).toBeGreaterThanOrEqual(x0 - 1e-6);
+    }
+  });
+
+  /** The drawing `e` of the way, as a next change finds it. */
+  const midway = (b: LaidDrawing, way: ReturnType<typeof from>, e: number): LaidDrawing => ({ ...b, layout: layoutOnWay(way, e), on: atomsOnWay(way, e) });
+  const sorted = (l: Layout) => lines(l).map((x) => [x.x1, x.y1, x.x2, x.y2].map((v) => Math.round(v * 1e6) / 1e6 + 0)).sort((p, q) => p[0] - q[0] || p[2] - q[2]);
+
+  it("goes on from what is drawn as it is undone, deleted or grown on in the middle", () => {
+    const mid = midway(LONGER, from(ETHANE, LONGER), 0.4);
+    const back = from(mid, ETHANE);
+    expect(sorted(layoutOnWay(back, 0))).toEqual(sorted(mid.layout));
+    expect(level(layoutOnWay(back, 0.5), 0)).toEqual([[0, 1.5], [1.5, expect.closeTo(1.8, 6)]]);
+    // (and there again before it is gone)
+    const half = midway(ETHANE, back, 0.5);
+    expect(half.on!.get(3)).toMatchObject({ into: 2 });
+    const again = from(half, LONGER);
+    expect(sorted(layoutOnWay(again, 0))).toEqual(sorted(half.layout));
+    expect(level(layoutOnWay(again, 0.5), 0)).toEqual([[0, 1.5], [1.5, expect.closeTo(2.4, 6)]]);
+    expect(strong(layoutOnWay(again, 0.5))).toBe(true);
+    // (one more out of the one still growing: from where that is drawn)
+    const more = laid([[1, 0, 0], [2, 1.5, 0], [3, 3, 0], [4, 4.5, 0]], [[1, 2], [2, 3], [3, 4]]);
+    const on = from(mid, more);
+    expect(sorted(layoutOnWay(on, 0))).toEqual(sorted(mid.layout));
+    expect(level(layoutOnWay(on, 0.5), 0).map((l) => l.map((v) => Math.round(v * 1e6) / 1e6))).toEqual([[0, 1.5], [1.5, 2.55], [2.55, 3.3]]);
+  });
+
+  it("has what goes go on going while something else of it changes", () => {
+    const half = midway(ETHANE, from(LONGER, ETHANE), 0.5);
+    const now = from(half, laid([[1, 0, 0], [2, 1.5, 0]], [[1, 2, 2]]));
+    expect(level(layoutOnWay(now, 0), 0)).toEqual(expect.arrayContaining([[1.5, expect.closeTo(2.25, 6)]]));
+    expect(level(layoutOnWay(now, 0.5), 0)).toEqual(expect.arrayContaining([[1.5, expect.closeTo(1.875, 6)]]));
+  });
+
+  it("takes what a stroke of the pointer laid down as the atoms made of it: there already, or on from where it is drawn", () => {
+    const led = laid([[1, 0, 0], [2, 1.5, 0], [-1, 3, 0]], [[1, 2], [2, -1]]);
+    expect(from(strokeMade(led, LONGER), LONGER).goes).toBe(false);
+    const late = laid([[1, 0, 0], [2, 1.5, 0], [-1, 2.6, 0]], [[1, 2], [2, -1]]);
+    const way = from(strokeMade(late, LONGER), LONGER);
+    expect(level(layoutOnWay(way, 0), 0)[1][1]).toBeCloseTo(2.6, 6);
+    expect(level(layoutOnWay(way, 0.5), 0)[1][1]).toBeCloseTo(2.8, 6);
+    // (let go of without a bond: back into the atom it was led from)
+    expect(level(layoutOnWay(from(strokeMade(led, ETHANE), ETHANE), 0.5), 0)[1][1]).toBeCloseTo(2.25, 6);
   });
 });

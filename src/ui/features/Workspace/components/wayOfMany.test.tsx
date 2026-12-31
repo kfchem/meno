@@ -430,3 +430,107 @@ describe("a structure drawn otherwise where it stands", () => {
     expect(under()).toEqual({ n: 1, c: "#0000ff", s: 1 });
   });
 });
+
+describe("a structure that atoms come to, or go from", () => {
+  /** The ethyl-like end of the first phenol: its ring's first atom, and the oxygen on it. */
+  const ring = 2;
+  const grown = (doc: Awaited<ReturnType<typeof page>>["doc"], base = ring, dy = 1.5) => {
+    const a = doc.getState().model.atoms.find((x) => x.id === base)!;
+    return act(async () => void storeOf(doc).getState().addAtomBonded(base, a.x + 0.01, a.y + dy));
+  };
+  const total = (d: DrawnLayout) => d.layout.lines.reduce((t, l, i) => t + (d.layout.faint?.lines?.[i] ?? 1) * Math.hypot(l.x2 - l.x1, l.y2 - l.y1), 0);
+
+  it("grows from the frame of the change on: the document has it at once, a part of it is seen in the first frame, a quarter of it at most in any", async () => {
+    const { doc, frame, now } = await page(1);
+    const was = total(now());
+    await grown(doc);
+    expect(doc.getState().model.atoms).toHaveLength(8);
+    // (hits go by the document's drawing)
+    expect(now().end!.atoms).toHaveLength(8);
+    expect(total({ ...now(), layout: now().end!.layout })).toBeGreaterThan(was + 1.4);
+    expect(total(now())).toBeCloseTo(was, 1);
+    let last = total(now());
+    const steps: number[] = [];
+    for (let i = 0; i < 16; i++) {
+      await frame();
+      steps.push(total(now()) - last);
+      last = total(now());
+    }
+    const whole = total(now()) - was;
+    expect(whole).toBeGreaterThan(1.4);
+    expect(steps[0]).toBeGreaterThan(0.1 * whole);
+    expect(Math.max(...steps)).toBeLessThan(0.25 * whole);
+    expect(now().goingOver).toBe(false);
+  });
+
+  it("draws back as it is undone or deleted, in the middle too, and grows again as it is done again", async () => {
+    const { doc, frame, now } = await page(1);
+    const was = total(now());
+    await grown(doc);
+    for (let i = 0; i < 4; i++) await frame();
+    const mid = total(now());
+    await act(async () => doc.undo());
+    expect(doc.getState().model.atoms).toHaveLength(7);
+    expect(total(now())).toBeCloseTo(mid, 6);
+    await frame();
+    expect(total(now())).toBeLessThan(mid);
+    expect(total(now())).toBeGreaterThan(was + 0.1);
+    const half = total(now());
+    await act(async () => doc.redo());
+    expect(total(now())).toBeCloseTo(half, 6);
+    for (let i = 0; i < 16; i++) await frame();
+    expect(total(now())).toBeGreaterThan(was + 1.4);
+    const gone = doc.getState().model.atoms.at(-1)!.id;
+    await act(async () => doc.edit("delete", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.filter((a) => a.id !== gone), bonds: d.model.bonds.filter((b) => b.a !== gone && b.b !== gone) } })));
+    expect(total(now())).toBeGreaterThan(was + 1.4);
+    for (let i = 0; i < 16; i++) await frame();
+    expect(total(now())).toBeCloseTo(was, 6);
+  });
+
+  it("takes ten atoms put on one after the other at 40 ms each at its own frame, with no jump", async () => {
+    const { doc, frame, now } = await page(1);
+    let base = ring;
+    let last = total(now());
+    let most = 0;
+    for (let k = 0; k < 10; k++) {
+      await grown(doc, base);
+      base = doc.getState().model.atoms.at(-1)!.id;
+      expect(doc.getState().model.atoms).toHaveLength(8 + k);
+      expect(Math.abs(total(now()) - last)).toBeLessThan(0.05);
+      for (let i = 0; i < 2; i++) {
+        await frame();
+        most = Math.max(most, Math.abs(total(now()) - last));
+        last = total(now());
+      }
+    }
+    // (some of them on their way at once: a bond's length in no frame)
+    expect(most).toBeLessThan(1);
+    for (let i = 0; i < 16; i++) await frame();
+    expect(now().goingOver).toBe(false);
+  });
+
+  it("is there at once on a page not seen, and while a button is held", async () => {
+    let seen = false;
+    const { doc, frame, now } = await page(1, null, () => seen);
+    const was = total(now());
+    await grown(doc);
+    expect(now().goingOver).toBe(false);
+    expect(total(now())).toBeGreaterThan(was + 1.4);
+    seen = true;
+    heard({ type: "pointerdown", buttons: 1 });
+    await act(async () => doc.undo());
+    heard({ type: "pointerup", buttons: 0 });
+    expect(now().goingOver).toBe(false);
+    expect(total(now())).toBeCloseTo(was, 6);
+    await frame();
+  });
+
+  it("the first bond on an empty page comes into view as a structure put down does", async () => {
+    const { doc } = await page(1);
+    const store = storeOf(doc);
+    const { nextId } = doc.getState();
+    await act(async () => store.getState().addBondedPair({ x: 30, y: 0 }, { x: 31.5, y: 0 }));
+    expect(Object.keys(store.getState().appeared).map(Number)).toEqual(expect.arrayContaining([nextId, nextId + 1]));
+    expect(doc.getState().model.atoms.slice(-2).map((a) => a.id)).toEqual([nextId, nextId + 1]);
+  });
+});

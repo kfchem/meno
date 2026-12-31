@@ -29,7 +29,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DURATION, easeOut, frameClock } from "../../../theme/motion";
 import { glideAt, partsOf, planGlide, type GlidePlan, type Pt } from "../utils/glide";
 import { rowsBegun, rowsKept, type RowsOnWay } from "../utils/rowsOnWay";
-import { layoutOnWay, WAY_LEAST, wayBetween, wayFound, type Inks, type LaidDrawing, type LayoutWay } from "../utils/layoutOnWay";
+import { atomsOnWay, layoutOnWay, strokeMade, WAY_LEAST, wayBetween, wayFound, type Inks, type LaidDrawing, type LayoutWay } from "../utils/layoutOnWay";
+import { labelReach } from "../workflow/selectionSet";
 import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
@@ -833,12 +834,13 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     if (!g?.was || (anew && g.plan === STAYS) || written !== drawnAtoms || drawnAtoms.length !== ended.length || leavingNow.current || appearing.current) {
       endLaid.current = null;
       const layout = layoutByStructure(written, shownBonds, opts, layoutZoom, laid.current, [fonts, abbreviations], moving, atomLevel);
-      // (the same atoms where they were, and a structure of them drawn otherwise: a bond's order, a wedge, a side, a colour, a ring's circle or
-      //  fill. It goes over from what is drawn, in this frame - nothing led by the pointer, written or cut short, coming or going, meanwhile)
+      // (a structure drawn otherwise, its atoms where they were: a bond's order, a wedge, a side, a colour, a ring's circle or fill - or atoms
+      //  come to it, or gone from it. It goes over from what is drawn, in this frame - nothing led by the pointer, written or cut short, no
+      //  structure coming or going as a whole, meanwhile)
       const was = lastLaid.current;
       if (!anew || !was || (g && g.plan !== STAYS) || moving || pressHeld() || extend.active || !pageSeen() || written !== drawnAtoms || shownBonds !== bonds || drawnAtoms.length !== ended.length || leavingNow.current || appearing.current) return layout;
       const end: LaidDrawing = { atoms: ended, bonds, layout };
-      const way = wayBetween(was, end, STAYS, inksOf(opts));
+      const way = wayBetween(strokeMade(was, end), end, STAYS, inksOf(opts), () => labelReach(layout, ended, opts));
       if (!way.goes) return layout;
       glide.current = { plan: STAYS, from: new Map(), start: moveClock.now(), was, e: 0, way };
       endLaid.current = { from: [ended, bonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel], layout };
@@ -865,7 +867,9 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- over: a frame of the way; the model and what else is read with it, as a way begins
   }, [written, drawnAtoms, ended, bonds, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel, over]);
   laidBy.current = { model, given: [style, layoutZoom, fonts, abbreviations], rings: [aromaticEnabled, aromaticRings, ringFills] };
-  lastLaid.current = { atoms: written, bonds: shownBonds, layout };
+  // (and the atoms on their way out of another, or into one, where they are drawn)
+  const onWay = layout !== endLaid.current?.layout && glide.current?.way?.end === endLaid.current?.layout ? glide.current?.way : undefined;
+  lastLaid.current = { atoms: written, bonds: shownBonds, layout, on: onWay && atomsOnWay(onWay, glide.current!.e) };
   // (a page put on that something else was drawn ahead of, or what was, drawn: let go of once the page is that one and its move is over)
   if (ahead.current && (ahead.current.model === model ? !glide.current : drawnFrom.current !== model)) ahead.current = null;
   drawnFrom.current = model;

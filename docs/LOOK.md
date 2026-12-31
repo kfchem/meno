@@ -246,6 +246,17 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   at once, and the bonds keep the room for them from that frame on: no line
   ever runs through letters. A file opened, a tab chosen, a page not yet
   seen and what the pointer leads are simply there (`utils/layoutOnWay`).
+- **Atoms that come to a structure, or go from it**, do so the same way: a
+  new bond grows out of the atom it is on, from no length, with all that
+  hangs on it - a ring out of its bond, a group out of its atom - and the
+  letters of a new atom come with it, faint first; what is deleted draws
+  back into what is left, each bond into the atom of it that stays, and a
+  part cut off stays where it is. What stood does not move. The bond that
+  closes a ring between two atoms that stay, and a bond between two that
+  stay, come and go in strength. The letters of the atom it is on are the
+  new ones at once, and a bond is drawn no nearer than beside them. Undone,
+  deleted or grown on in the middle, it goes on from what is drawn. The
+  first bond on an empty page comes into view as a structure put down does.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
