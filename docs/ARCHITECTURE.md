@@ -1086,7 +1086,7 @@ src/
   lib/scene/              gltf.ts: a scene written as glTF 2.0, for a renderer; shapes.ts: the ball and stick it is made of (docs/RENDER.md)
   utils/structureParsers  parseSDF (V2000/V3000), parseXYZ (multi-frame, distance-based bonds)
   utils/importers         readMoleculesFromText, RXN grouping/layout, EditorModel conversion
-  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places: UFF's in uff/, which nothing in the app asks yet, and MMFF94's and MMFF94s's in mmff/, asked by the step *Minimise with restraints* (lib/calc/minimisers, WORKFLOWS.md). lbfgs.ts is the
+  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places: MMFF94's and MMFF94s's in mmff/, UFF's in uff/, asked by the step *Minimise with restraints* (lib/calc/minimisers, WORKFLOWS.md) through fieldFor.ts alone. lbfgs.ts is the
                           minimiser (limited-memory BFGS, numbers in and out) and lineSearch.ts its step (the Wolfe conditions; by the slope alone where the value's change is lost in rounding). It ends where no part of the
                           gradient is over 1e-4 kcal/mol/A - measured with a molecular force field, places are then within 0.001 A of where a limit a thousand times smaller leaves them, a tenth of what Meno calls the
                           same conformer - or says why not: out of steps, stopped, no lower place found, no energy at the start. restraints.ts adds a distance, an angle or a dihedral held by a strength, as an entry's
@@ -1099,7 +1099,7 @@ src/
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
-  lib/chem/forcefield/    the energy of a molecule at given places, and its gradient; nothing in the app calls it yet. field.ts is what every force field gives, MMFF94 and UFF alike: made for a molecule, it says in
+  lib/chem/forcefield/    the energy of a molecule at given places, and its gradient. field.ts is what every force field gives, MMFF94 and UFF alike: made for a molecule, it says in
                           words what it cannot do, and for which atoms (`refused`), and what it took in place of something it has not (`told`), and gives the energy with its gradient, as a minimiser takes it, and the
                           energy by kind of term: a caller asks whichever is chosen in one way. uff/ is the
                           Universal Force Field (Rappe and others, J. Am. Chem. Soc. 1992, 114, 10024): table.ts, its atom types and barriers, electronegativities.ts, those in print, types.ts, an atom's type and a
@@ -1115,7 +1115,7 @@ src/
                           square whatever its electrons, and two atoms of one small ring on it are at a right angle. A radical carbon of three neighbours is flat. An element past lawrencium has the numbers of the one above it, a pair lent to boron or its like is half a bond. What a field of this kind does not know: the lengthening of a
                           d9 octahedron, the influence of one ligand on the one across from it, and a metal's spin state - a d8 metal of four bonds is always taken as square, tetrachloronickelate too. A
                           trigonal atom in a ring of three or four is pushed far by its angle term, which has its lowest energy at 120 degrees only and nothing in the paper for such a ring. fieldFor.ts is the one entry
-                          for a caller: the field chosen, or, where it refuses, UFF for the whole molecule and never two in one, with the name of the one used and why.
+                          for a caller: the field chosen, or, where it refuses, UFF for the whole molecule and never two in one, with the name of the one used and why. lib/calc/minimiseWork.ts asks it, and nothing else in the app asks `mmff` or `uff` itself.
   lib/chem/conformers3d/  places in space for a structure from the distances its bonds allow, every configuration asked of it held: the first half of a structure in 3D, which needs no force
                           field, and nothing in the app calls it yet. bounds.ts - the least and the most two atoms may be apart, by lengths and angles its caller gives - smooth.ts, those bounds by
                           the triangle inequality, random.ts, a stream of numbers for each try, embed.ts, places from distances in four dimensions, errorFunction.ts, how far places are from what is asked,

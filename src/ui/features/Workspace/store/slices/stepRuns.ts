@@ -42,7 +42,7 @@ import { boundGroups } from "../../../../../lib/boundOptions";
 import { absentSaid, byOf, doerName, installedFor, MENO, olderSaid, optionsFor, programsFor, renderPresets, stepValues, takesNothingBy } from "../../workflow/doers";
 import { roundsNeed } from "../../workflow/stepNeeds";
 import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
-import { minimiseAskedOf, minimisedOf } from "../../workflow/minimised";
+import { byUff, byUffSaid, minimiseAskedOf, minimisedOf } from "../../workflow/minimised";
 import { minimiseEach } from "../../../../../lib/calc/minimisers";
 import { pageThreadsOf } from "../../../../../lib/cores";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
@@ -1891,6 +1891,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const inRepeat = repeatHolding(d, id) != null;
     const madeOf = new Map<number, Worked | Failure>();
     const cameFrom = new Map<SetEntry, SetEntry>();
+    const otherField = new Set<number>();
     let stopped = false;
     let saidAt = at;
     try {
@@ -1910,6 +1911,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         const rows = rowsWired(wired, i);
         const made = minimisedOf(entries[i], said[k], rows, valuesFor.get(i)!, inRepeat && rows?.length ? { rows, numbering: numberingOf(entries[i]) } : !!rows?.length);
         madeOf.set(i, isFailure(made) ? made : bondsSaidOn(kind, entries[i], made, rows ?? []));
+        if (byUff(said[k]) && !isFailure(made) && !made.failed) otherField.add(i);
       });
       // (what hundreds made is worked out, and then put on the page: the page's thread not held for both at once)
       await new Promise((go) => setTimeout(go, 0));
@@ -1957,6 +1959,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         ? [folded(failures[0].why)]
         : [
             ...(worked.length ? [doneSaid(worked, total, took)] : []),
+            ...byUffSaid(otherField.size, total),
             ...failuresLine(failures, total, !ok),
             ...asideSaid(aside),
             ...(waits ? [`${waits} to answer`] : []),

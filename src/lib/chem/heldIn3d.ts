@@ -26,6 +26,16 @@ export function degreesAt(o: Place, p: Place, q: Place): number {
 /** A ring or chain bound to a metal through all its atoms: those, the bonds to them by index, and the one of an odd number of them that no double bond of theirs reaches. */
 export type Bound = { metal: number; atoms: number[]; bonds: number[]; lone?: number };
 
+type Joined = { a1: number; a2: number; order: number };
+/** A metal's bond to the middle of a ring, a chain or a double bond, by its atoms. */
+export type Middle = { metal: number; atoms: readonly number[] };
+/** Those of `centres` that `bonds` do not hold already, by a bond to each atom. */
+export const boundAtMiddle = (bonds: readonly Joined[], centres: readonly Middle[] = []): Middle[] =>
+  centres.filter(({ metal: at, atoms }) => !bonds.some((b) => (b.a1 === at && atoms.includes(b.a2)) || (b.a2 === at && atoms.includes(b.a1))));
+/** `bonds`, and each of a metal's to a middle (`centres`) as one to each of its atoms, as a file of coordinates has them, and as `boundThrough` reads them. */
+export const boundToEach = <B extends Joined>(bonds: readonly B[], centres?: readonly Middle[]): (B | Joined)[] =>
+  [...bonds, ...boundAtMiddle(bonds, centres).flatMap(({ metal: at, atoms }) => atoms.map((a) => ({ a1: at, a2: a, order: 1 })))];
+
 /**
  * The rings and chains of three atoms or more each bonded to one metal - ferrocene's rings, an allyl - every atom of them with a bond to spare
  * for another beside it, the hydrogens counted on it (`hs`) taken off: bound as one, at their middle, as the page draws them (chem/eta). No bond of any one atom's, then: a five-ring's

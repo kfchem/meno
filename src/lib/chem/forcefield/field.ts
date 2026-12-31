@@ -25,5 +25,5 @@ export type ForceField<Kind extends TermKind = never> = {
   parts(x: Float64Array): Readonly<Record<Kind, number> & Partial<Record<TermKind, number>>>;
 };
 
-/** Why a field cannot be made for a molecule: each reason a sentence, and the atoms they are for (none where a bond or the whole is meant). */
-export type Refused = { refused: readonly string[]; atoms: readonly number[] };
+/** Why a field cannot be made for a molecule: each reason a sentence, and the atoms they are for (none where the whole is meant) - and those of each reason (`each`), where the field tells them apart. */
+export type Refused = { refused: readonly string[]; atoms: readonly number[]; each?: readonly (readonly number[])[] };
