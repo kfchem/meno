@@ -460,11 +460,17 @@ describe("a structure that atoms come to, or go from", () => {
     expect(sorted(layoutOnWay(again, 0))).toEqual(sorted(half.layout));
     expect(level(layoutOnWay(again, 0.5), 0)).toEqual([[0, 1.5], [1.5, expect.closeTo(2.4, 6)]]);
     expect(strong(layoutOnWay(again, 0.5))).toBe(true);
+    expect(atomsOnWay(again, 0)!.get(3)).toMatchObject({ x: expect.closeTo(half.on!.get(3)!.x, 6), y: 0 });
     // (one more out of the one still growing: from where that is drawn)
     const more = laid([[1, 0, 0], [2, 1.5, 0], [3, 3, 0], [4, 4.5, 0]], [[1, 2], [2, 3], [3, 4]]);
     const on = from(mid, more);
     expect(sorted(layoutOnWay(on, 0))).toEqual(sorted(mid.layout));
     expect(level(layoutOnWay(on, 0.5), 0).map((l) => l.map((v) => Math.round(v * 1e6) / 1e6))).toEqual([[0, 1.5], [1.5, 2.55], [2.55, 3.3]]);
+  });
+
+  it("is on no way where a whole structure comes beside one that stays", () => {
+    const two = laid([[1, 0, 0], [2, 1.5, 0], [8, 0, 5], [9, 1.5, 5]], [[1, 2], [8, 9]]);
+    expect(from(ETHANE, two).goes).toBe(false);
   });
 
   it("has what goes go on going while something else of it changes", () => {
@@ -480,6 +486,7 @@ describe("a structure that atoms come to, or go from", () => {
     const late = laid([[1, 0, 0], [2, 1.5, 0], [-1, 2.6, 0]], [[1, 2], [2, -1]]);
     const way = from(strokeMade(late, LONGER), LONGER);
     expect(level(layoutOnWay(way, 0), 0)[1][1]).toBeCloseTo(2.6, 6);
+    expect(atomsOnWay(way, 0)!.get(3)!.x).toBeCloseTo(2.6, 6);
     expect(level(layoutOnWay(way, 0.5), 0)[1][1]).toBeCloseTo(2.8, 6);
     // (let go of without a bond: back into the atom it was led from)
     expect(level(layoutOnWay(from(strokeMade(led, ETHANE), ETHANE), 0.5), 0)[1][1]).toBeCloseTo(2.25, 6);
