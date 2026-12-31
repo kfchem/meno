@@ -1150,6 +1150,14 @@ How these behave:
     said. A document holds the drawing and its molecules in 3D: with steps,
     sets, texts, PDFs, pictures, slides or conversations on the canvas the
     tab stays marked, and Save says that Save As keeps those.
+  - Once Save As has made a file of such a canvas, Save writes that file and
+    sends the document what it has not been given yet, both at once
+    (`saveNow`, `fileActions.ts`). The tab stays marked while either lacks
+    something (`markBehind`, `lib/doc/document.ts`): a drawing gone to the
+    document by itself is still to be saved in the file. What the document
+    cannot hold is in the file, and is not said. Where one of the two fails,
+    the other is done all the same, what failed is said, and the tab stays
+    marked.
   - The workspace keeps, for each output, where it was as well as its
     SHA-256. A promise is asked for from there when the file is still
     there and unchanged, and Meno may still read it. Otherwise it asks
@@ -1157,7 +1165,10 @@ How these behave:
 - **Closing a tab with unsaved changes** asks, with Cancel, *Close
   without saving* and Save. One opened from an Office document is sent what
   is still to go and closed, and asked about only where the document did
-  not take it.
+  not take it. Saved to a file since, it is sent to the document likewise,
+  its file not written by that, and then asked about as any other where the
+  file lacks something (`documentSendOf`, `lib/doc/savers.ts`). A document
+  closed in Office closes the tab with it, and nothing is asked.
   - **A file only opened is no change.** What Open puts on an empty page, and
     what is dropped on one - a structure's file, a drawing's, a text, a PDF, a
     picture, one or several dropped together - leaves the tab without its mark,

@@ -4,8 +4,13 @@
  * and its diamide, a porphyrin's ring and its dianion. What the electrons do change is how long the bonds are that they are shared over. So
  * the lengths each conjugated part would have with the electrons it is read with, and with one and two more and fewer, are reckoned - its pi
  * electrons placed in the orbitals its bonds give it (Hueckel's method: one orbital to an atom, of its element's energy, overlapping its
- * neighbours' by how long the bond between is and how far it is turned), a bond the shorter the more of them it shares, over and over until
- * the lengths are those the orbitals ask - and held against the molecule's own. Pure.
+ * neighbours' by how long the bond between is and how far it is turned; an atom that has more electrons than its own holds them less, one
+ * that has fewer, more), a bond the shorter the more of them it shares, over and over until the lengths are those the orbitals ask - and held
+ * against the molecule's own. Pure.
+ *
+ * The numbers of the method here are Meno's own: those that give best the 4,200 lengths of some 500 calculated structures whose electrons
+ * are known, and the known ones of ten rings (benzene, furan, quinone ...). Taken from one half of the structures alone, they give the other
+ * half's as well: two of three within 0.01 angstroms.
  */
 import { AROMATIC, aromaticForm } from "./perception/aromatic";
 import { smallestRings } from "./perception/rings";
@@ -18,23 +23,25 @@ type Orbital = readonly [energy: number, overlap: number];
 const ORBITAL: Record<string, { one?: Orbital; pair?: Orbital }> = {
   C: { one: [0, 1] },
   B: { one: [-0.45, 0.73] },
-  N: { one: [0.51, 1.02], pair: [1.37, 0.89] },
-  O: { one: [0.97, 1.06], pair: [2.09, 0.66] },
+  N: { one: [0.35, 0.97], pair: [-0.03, 0.61] },
+  O: { one: [1.76, 1.73], pair: [1.37, 0.87] },
   F: { pair: [2.71, 0.52] },
   P: { one: [0.19, 0.77], pair: [0.75, 0.76] },
-  S: { one: [0.46, 0.81], pair: [1.11, 0.69] },
+  S: { one: [0.54, 0.82], pair: [0.67, 0.7] },
   Cl: { pair: [1.48, 0.62] },
 };
+/** How much higher an orbital's energy is for each electron the atom has more than its own, in the same units. */
+const HOLDS_LESS = 0.47;
 /** A bond's length with none of the pi electrons in it, and how much shorter one whole pair makes it, in angstroms, by its two atoms: an oxygen of one bond (O1) or two (O2), a carbon in line (C=), a nitrile's. */
 const LENGTH: Record<string, readonly [single: number, shorter: number]> = {
-  "C C": [1.525, 0.2], "C C=": [1.46, 0.16], "C N": [1.435, 0.172], "C O1": [1.35, 0.15], "C O2": [1.43, 0.45], "C S": [1.795, 0.17], "N N": [1.405, 0.16],
+  "C C": [1.547, 0.225], "C C=": [1.516, 0.221], "C N": [1.462, 0.189], "C O1": [1.387, 0.191], "C O2": [1.419, 0.184], "C S": [1.818, 0.191], "N N": [1.458, 0.22],
 };
 /** How much of a pair a single and a double bond of the reading share to begin with; how fast the overlap falls with a bond's length, in angstroms; and the pair shared at which it is the table's. */
 const START = { single: 0.3, double: 0.9 };
-const FALLS = 0.31;
+const FALLS = 0.536;
 const USUAL = 0.65;
 /** How often the lengths and the orbitals are taken from each other, and the most atoms of a part it is asked of. */
-const ROUNDS = 8;
+const ROUNDS = 12;
 const SETTLED = 0.0005;
 const MOST_ATOMS = 48;
 /** The fewest bonds whose lengths tell. */
@@ -42,13 +49,15 @@ const FEWEST = 5;
 /** How far a length lies from the one reckoned where the electrons are right, in angstroms, and how many bonds' word that has beside the part's own. */
 const SPREAD = 0.012;
 const WEIGHT = 4;
+/** How much longer or shorter all lengths of a molecule may be together, in angstroms: one method's calculated ones are 0.01 shorter than another's, and a crystal's are shorter than a gas's. No electrons' sign. */
+const TOGETHER = 0.01;
 /**
- * How much better the lengths must fit one electron more or fewer, and two, for the reading not to be certain, as a likelihood's logarithm.
- * Measured: most ions of the compounds tried reach 8.2 and more by one electron and 10.8 by two, some radical ions between 6 and 8; of the
- * compounds as they are 1 in 100 lies past the bounds. Two higher, with every atom moved at random by 0.02 angstroms, 1 in 200 of them
- * fewer would be told.
+ * How much better the lengths must fit one electron more or fewer, and two, for the reading not to be certain, as a likelihood's logarithm;
+ * and one that takes from an ion the charge the file does not give (`uncharged`), a phenolate's which may be the radical: there the file's
+ * word is the other's, and lengths twenty times likelier with it are enough. Measured: of some 790 readings with the right electrons 4 lie
+ * past the bounds (squaric acid, heptazine, two anions).
  */
-const NEARER = { one: 6, two: 7 };
+const NEARER = { one: 6, two: 5, uncharged: 3 };
 
 /** An aromatic six-ring's bonds all alike, in angstroms, as a force field and a refinement held to usual lengths leave them: longer and shorter ones evened, which is no sign of other electrons. */
 const EVENED: Record<string, number> = { "C C": 1.4, "C N": 1.345 };
@@ -59,24 +68,29 @@ const THAN_EVENED = 4.5;
 export function electronsNear(atoms: readonly At[], bonds: readonly Bond[], charges: readonly number[], among: (atom: number) => boolean = () => true): number[] {
   return conjugated(atoms, bonds, charges, among).flatMap((part) => {
     const told = part.told;
+    // (the electrons that would leave it no charge, where it has one)
+    const net = part.atoms.reduce((sum, i) => sum + charges[i], 0);
     if (told.length < FEWEST) return [];
     const spare = WEIGHT * SPREAD ** 2;
-    const off = (lengths: readonly number[]) => told.reduce((sum, j) => sum + (lengths[j] - part.observed[j]) ** 2, spare);
+    const off = (lengths: readonly number[]) => {
+      const by = told.map((j) => lengths[j] - part.observed[j]);
+      return by.reduce((sum, x) => sum + x * x, spare) - by.reduce((sum, x) => sum + x, 0) ** 2 / (told.length + (SPREAD / TOGETHER) ** 2);
+    };
     const reckoned = part.expected(0)!;
     const own = off(reckoned);
     const evened = off(reckoned.map((x, j) => part.evened[j] ?? x));
     const better = (other: number, than = own) => ((told.length + WEIGHT) / 2) * Math.log(than / other);
     // (no other could fit so much better, were its lengths the molecule's own)
-    if (better(spare) < Math.min(NEARER.one, NEARER.two)) return [];
+    if (better(spare) < Math.min(...Object.values(NEARER))) return [];
     return [-2, -1, 1, 2].some((more) => {
       const lengths = part.expected(more);
-      return !!lengths && better(off(lengths)) > (Math.abs(more) === 1 ? NEARER.one : NEARER.two) && better(off(lengths), evened) > THAN_EVENED;
+      return !!lengths && better(off(lengths)) > (net && more === net ? NEARER.uncharged : Math.abs(more) === 1 ? NEARER.one : NEARER.two) && better(off(lengths), evened) > THAN_EVENED;
     }) ? part.atoms : [];
   });
 }
 
-/** A conjugated part: its atoms and bonds; these' lengths, which of them tell (`told`), and what each is in an aromatic six-ring's `evened` out; and the lengths it would have with `more` electrons than its own, where it can have them. */
-export type Conjugated = { atoms: number[]; bonds: number[]; observed: number[]; told: number[]; evened: (number | undefined)[]; expected: (more: number) => number[] | null };
+/** A conjugated part: its atoms, their pi electrons, and its bonds; these' lengths, which of them tell (`told`), and what each is in an aromatic six-ring's `evened` out; and the lengths it would have with `more` electrons than its own, where it can have them. */
+export type Conjugated = { atoms: number[]; electrons: number; bonds: number[]; observed: number[]; told: number[]; evened: (number | undefined)[]; expected: (more: number) => number[] | null };
 
 /** The parts of a molecule its pi electrons are shared over, as its bonds' orders have them. */
 export function conjugated(atoms: readonly At[], bonds: readonly Bond[], charges: readonly number[], among: (atom: number) => boolean = () => true): Conjugated[] {
@@ -85,10 +99,16 @@ export function conjugated(atoms: readonly At[], bonds: readonly Bond[], charges
   const multiple = (i: number) => around[i].some(([, k]) => bonds[k].order > 1);
   // (a sulfonyl's S and a phosphoryl's P share none)
   const expanded = (i: number) => (atoms[i].el === "S" && around[i].length > 2) || (atoms[i].el === "P" && around[i].length > 3);
+  const doubles = (i: number) => around[i].filter(([, k]) => bonds[k].order === 2).length;
+  /** Whether an atom is the middle of two double bonds, one to each side, which stand across from each other: a ketene's carbon, an azide's N. */
+  const middle = (i: number) => (atoms[i].el === "C" || atoms[i].el === "N") && around[i].length === 2 && doubles(i) === 2;
   /** The pi electrons an atom gives; null, where it takes no part. */
   const gives = atoms.map((a, i): number | null => {
     if (!ORBITAL[a.el] || !among(i) || expanded(i)) return null;
-    if (multiple(i)) return 1;
+    // (a sulfur of two double bonds, a sulfinylamine's, gives both its electrons to one orbital)
+    if (multiple(i) && a.el === "S" && doubles(i) === 2) return 2;
+    // (a ketene's oxygen, an azide's last N: in the plane that goes on from the middle atom's other bond it has a pair)
+    if (multiple(i)) return a.el !== "C" && around[i].length === 1 && middle(around[i][0][0]) ? 2 : 1;
     if (a.el === "B") return around[i].length < 4 ? 0 : null;
     if (a.el === "C") return around[i].length === 3 && charges[i] ? (charges[i] > 0 ? 0 : 2) : null;
     return charges[i] <= 0 && around[i].some(([to]) => multiple(to) && !expanded(to)) ? 2 : null;
@@ -130,35 +150,48 @@ export function conjugated(atoms: readonly At[], bonds: readonly Bond[], charges
     return aromatic[k].order === AROMATIC && sixes.some((ring) => ring.includes(a) && ring.includes(b)) ? EVENED[[atoms[a].el, atoms[b].el].sort().join(" ")] : undefined;
   };
 
-  const seen = new Uint8Array(atoms.length);
+  // (an allene's middle atom, both its neighbours with others beside them, has an orbital for each: the second by its number and all the atoms' more)
+  const n = atoms.length;
+  const twice = atoms.map((_, i) => middle(i) && around[i].every(([to]) => around[to].length > 1 && gives[to] != null));
+  const orbitalTo = (i: number, to: number) => (twice[i] && to === around[i][1][0] ? n + i : i);
+  const seen = new Uint8Array(2 * n);
   const out: Conjugated[] = [];
-  for (let s = 0; s < atoms.length; s++) {
-    if (seen[s] || gives[s] == null) continue;
+  for (let s = 0; s < 2 * n; s++) {
+    if (seen[s] || gives[s % n] == null || (s >= n && !twice[s % n])) continue;
     const part = [s];
     seen[s] = 1;
-    for (const i of part) for (const [to] of around[i]) if (!seen[to] && gives[to] != null) { seen[to] = 1; part.push(to); }
+    for (const x of part) for (const [to] of around[x % n]) {
+      if (gives[to] == null || orbitalTo(x % n, to) !== x) continue;
+      const next = orbitalTo(to, x % n);
+      if (!seen[next]) { seen[next] = 1; part.push(next); }
+    }
     if (part.length < 2 || part.length > MOST_ATOMS) continue;
     const at = new Map(part.map((i, k) => [i, k]));
-    const on = bonds.flatMap((b, k) => (at.has(b.a) && at.has(b.b) ? [k] : []));
+    const on = bonds.flatMap((b, k) => (at.has(orbitalTo(b.a, b.b)) && at.has(orbitalTo(b.b, b.a)) ? [k] : []));
     const kinds = on.map(usual);
     const observed = on.map(length);
-    const own = part.map(orbital);
-    const ends = on.map((k) => [at.get(bonds[k].a)!, at.get(bonds[k].b)!] as const);
+    const own = part.map((x) => orbital(x % n));
+    // (its own electrons, whichever way its charges are written: a pyridinium's N has a pyrrole's two; a middle atom's charge is both its orbitals')
+    const itsOwn = part.map((x) => gives[x % n]! + charges[x % n] / (middle(x % n) || around[x % n].some(([to]) => middle(to)) ? 2 : 1));
+    const ends = on.map((k) => [at.get(orbitalTo(bonds[k].a, bonds[k].b))!, at.get(orbitalTo(bonds[k].b, bonds[k].a))!] as const);
     const most = on.map((k, j) => own[ends[j][0]][1] * own[ends[j][1]][1] * flatness(k));
-    const electrons = part.reduce((sum, i) => sum + gives[i]!, 0);
+    const electrons = part.reduce((sum, x) => sum + gives[x % n]!, 0);
     const shortened = (j: number, shared: number) => (kinds[j] ? kinds[j]![0] - kinds[j]![1] * shared : observed[j]);
     out.push({
-      atoms: part, bonds: on, observed, told: kinds.flatMap((k, j) => (k ? [j] : [])), evened: on.map(evenedAt),
+      atoms: [...new Set(part.map((x) => x % n))], electrons, bonds: on, observed, told: kinds.flatMap((k, j) => (k ? [j] : [])), evened: on.map(evenedAt),
       expected: (more) => {
         const count = electrons + more;
         if (count < 0 || count > 2 * part.length) return null;
         let lengths = on.map((k, j) => shortened(j, bonds[k].order > 1 ? START.double : START.single));
+        let has = itsOwn;
         for (let round = 0; round < ROUNDS; round++) {
-          const h = part.map((_, k) => { const row = new Float64Array(part.length); row[k] = own[k][0]; return row; });
+          const h = part.map((_, k) => { const row = new Float64Array(part.length); row[k] = own[k][0] + HOLDS_LESS * (itsOwn[k] - has[k]); return row; });
           ends.forEach(([p, q], j) => { h[p][q] = h[q][p] = most[j] * Math.exp((shortened(j, USUAL) - lengths[j]) / FALLS); });
           const { values, vectors } = eigen(h);
           // (the lowest orbital is that of the highest value: energies are below a carbon's)
           const order = [...values.keys()].sort((p, q) => values[q] - values[p]);
+          const now = part.map((_, p) => { let sum = 0; for (let k = 0; 2 * k < count; k++) sum += Math.min(2, count - 2 * k) * vectors[p][order[k]] ** 2; return sum; });
+          has = round ? now.map((x, k) => (x + has[k]) / 2) : now;
           const before = lengths;
           lengths = on.map((_, j) => {
             const [p, q] = ends[j];

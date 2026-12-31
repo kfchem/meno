@@ -80,6 +80,9 @@ describe("on a page in a root of its own", () => {
       const at = await opened(OVER[3]);
       expect(at.laid).toBeDefined();
       await fire("pointerout", at.inside.all("button")[0], { relatedTarget: at[to] });
+      // (fading out where it stood, it is said no more)
+      expect(OVER[3].laid(at.root)?.getAttribute("aria-hidden"), to).toBe("true");
+      await act(async () => void vi.advanceTimersByTime(DURATION.quick * 1000 + 50));
       expect(OVER[3].laid(at.root), to).toBeUndefined();
     }
   });

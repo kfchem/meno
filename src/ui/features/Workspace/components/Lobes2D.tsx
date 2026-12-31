@@ -11,7 +11,7 @@
  * leaves with it (./besideDrawing).
  */
 import * as THREE from "three";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { turnable } from "../../../../lib/chem/orbitals";
@@ -34,6 +34,7 @@ import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { pressSelects } from "../utils/pressSelects";
 import { relationLevels, useRelationsGoing } from "./besideDrawing";
+import { relationLook, useMarks, type Marks } from "./markPresence";
 import { useConversationLit } from "./conversationLit";
 import { pairMiddles, ThinStrokes, thinStroke, widensAbout } from "./drawnInk";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -116,16 +117,29 @@ export default function Lobes2D() {
   const bonds = useEditor((s) => s.model.bonds);
   const going = useRelationsGoing(bonds);
   const left = going.relations.length ? orbitalsOf(going.relations) : NO_ORBITALS;
+  // (those put down, gone or changed by themselves: utils/markPresence. One carried from Quick Add is seen already)
+  const carried = useRef(false);
+  const marks = useMarks("relation", relations, relationLook, { from: () => (carried.current ? 1 : null) });
+  useLayoutEffect(() => void (carried.current = !!draft), [draft]);
   return (
     <>
-      {orbitals.length > 0 && <Lobes orbitals={orbitals} draft={draft} />}
+      {orbitals.length > 0 && <Lobes orbitals={orbitals} draft={draft} marks={marks} />}
       {left.length > 0 && <LobesLeaving orbitals={left} bonds={going.bonds} />}
+      {marks.gone.map(({ key, item, strength }) => (isOrbital(item) ? <LobeWas key={key} orbital={item} bonds={bonds} strength={strength} /> : null))}
     </>
   );
 }
 
+const isOrbital = (r: Relation) => r.kind === "orbital";
+
+/** An orbital gone, or as it was till it was changed, `strength` strong, on its atom or bond still (`LobesLeaving`). */
+function LobeWas({ orbital, bonds, strength }: { orbital: Relation; bonds: Parameters<typeof orbitalShapes>[2]; strength: number }) {
+  const these = useMemo(() => [orbital], [orbital]);
+  return <LobesLeaving orbitals={these} bonds={bonds} at={strength} />;
+}
+
 /** The orbitals of the structures leaving the page, as large and as strong as those are drawn: nothing of them takes the pointer. */
-function LobesLeaving({ orbitals, bonds }: { orbitals: readonly Relation[]; bonds: Parameters<typeof orbitalShapes>[2] }) {
+function LobesLeaving({ orbitals, bonds, at = 1 }: { orbitals: readonly Relation[]; bonds: Parameters<typeof orbitalShapes>[2]; at?: number }) {
   const { atoms, layout, opts, growing, held, faded } = useDrawnLayout();
   const { camera } = useThree();
   const thin = useMemo(() => new ThinStrokes(), []);
@@ -137,7 +151,7 @@ function LobesLeaving({ orbitals, bonds }: { orbitals: readonly Relation[]; bond
     <group>
       {drawn.map((d, i) => {
         const { k, strength } = levelOf(d.orbital);
-        return <LobesInked key={d.orbital.id} d={d} z={Z + i * Z_STEP} ink={opts.bondColor ?? COLORS.bond} width={opts.lineWidthPx * k} thin={thin} strength={strength} />;
+        return <LobesInked key={d.orbital.id} d={d} z={Z + i * Z_STEP} ink={opts.bondColor ?? COLORS.bond} width={opts.lineWidthPx * k} thin={thin} strength={strength * at} />;
       })}
     </group>
   );
@@ -152,7 +166,7 @@ function LobesInked({ d, z, ink, width, thin, strength }: { d: OrbitalDrawn; z: 
   );
 }
 
-function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: OrbitalDraft | null }) {
+function Lobes({ orbitals, draft, marks }: { orbitals: readonly Relation[]; draft: OrbitalDraft | null; marks: Marks<Relation> }) {
   const store = useEditorStore();
   const { atoms, bonds, layout, opts, growing, held: unlettered, faded } = useDrawnLayout();
   const { camera, gl, invalidate } = useThree();
@@ -332,7 +346,8 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
     <group>
       {drawn.map((d, i) => {
         const l = levels.current.get(d.orbital.id) ?? { lit: 0, chosen: 0, said: 0 };
-        const { k, strength } = levelOf(d.orbital);
+        const { k, strength: with_ } = levelOf(d.orbital);
+        const strength = with_ * (marks.wayIn(d.orbital.id)?.strength ?? 1);
         return (
           <RelationGroup key={d.orbital.id} r={d.orbital} model={model}>
             <LobesOf

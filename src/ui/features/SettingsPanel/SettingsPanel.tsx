@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import PageOver from "../../controls/PageOver";
 import { RISE } from "../../theme/motion";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
@@ -101,7 +102,7 @@ export default function SettingsPanel() {
             </motion.div>
           )}
         </AnimatePresence>
-        <div key={section} className="meno-fade-in">
+        <PageOver page={section}>
         {section === "general" ? (
           <section className={SECTION}>
             <h2 className="text-base font-semibold text-gh-black">General</h2>
@@ -238,7 +239,7 @@ export default function SettingsPanel() {
             <NetworkSettings />
           </section>
         )}
-        </div>
+        </PageOver>
       </div>
     </div>
   );

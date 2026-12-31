@@ -4,6 +4,7 @@ import { EXPORT_ROLE, optionsFor, writeRole, type Writer } from "../../../lib/io
 import type { Holds } from "./fileActions";
 import { rememberable, valuesOf, type Known, type OptionValues } from "../../../lib/options";
 import { useAppSettings } from "../../../lib/settings/appSettings";
+import PageOver from "../../controls/PageOver";
 import OptionsForm from "../../options/OptionsForm";
 import { useInFront } from "../../layouts/inFront";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
@@ -100,6 +101,7 @@ export default function ExportCard({
   const added = writer.takes === "molecule" ? hydrogensAdded?.(given) : undefined;
   const lacking = writer.takes === "molecule" ? skeletons(given) - (added?.count ?? 0) : what.solid && WRITES_3D.has(writer.id) ? skeletons(selected) : 0;
   const refused = writer.takes === "molecule" && lacking > 0;
+  const asks = shown.length > 0 && !refused;
   // (a picture's size, measured once as its kind is first chosen: said once it is known)
   const picture = writer.options.some((o) => o.id === "width");
   const [measured, setMeasured] = useState<Partial<Record<string, PictureDrawn>>>({});
@@ -197,15 +199,18 @@ export default function ExportCard({
           ))}
         </div>
       )}
-      {shown.length > 0 && !refused && (
-        <motion.div key={`${writer.id}:${given.join(",")}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} className="mb-3">
-          {picture ? (
-            <ExportSize writer={writer} values={values} drawn={drawn} own={ownWidth} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
-          ) : (
-            <OptionsForm options={shown} values={values} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
-          )}
-        </motion.div>
-      )}
+      {/* (another kind's own go over these, or their room shuts where it has none, the buttons below going along) */}
+      <PageOver page={asks ? `${writer.id}:${given.join(",")}` : "none"}>
+        {asks && (
+          <div className="mb-3">
+            {picture ? (
+              <ExportSize writer={writer} values={values} drawn={drawn} own={ownWidth} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+            ) : (
+              <OptionsForm options={shown} values={values} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+            )}
+          </div>
+        )}
+      </PageOver>
       {/* (kept in view at the card's foot, however many options there are above) */}
       <div className={`sticky -bottom-3 -mx-3 -mb-3 flex justify-end gap-2 px-3 pb-3 pt-2 ${overWords ? "bg-white" : "bg-white/95"}`}>
         <button onClick={onCancel} className="rounded-md border border-gh-line px-3 py-1.5 hover:bg-gray-100">

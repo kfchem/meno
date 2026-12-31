@@ -203,7 +203,7 @@ import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } 
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
-import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
+import { setDocumentSend, setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
 import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
 import type { Doors } from "./parts/registry";
@@ -1487,7 +1487,7 @@ function WorkspaceContent({
         runCleanUp(around, CLEAN_UP_DEFAULTS, asked);
       } else if (isFitKey(e)) {
         e.preventDefault();
-        requestFit();
+        requestFit(true);
       } else if (isDeleteKey(e) && !busy && st.hoveredMeasure3d) {
         // a measurement under the pointer, before anything else
         e.preventDefault();
@@ -2481,7 +2481,7 @@ function WorkspaceContent({
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)
     ...(slideCount ? [{ name: "Present", part: "slides" as const, keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", part: "slides" as const, keys: "", run: () => store.getState().showStepList(true) }] : []),
-    { name: "Fit to content", part: "drawing", changes: false, keys: shortcutLabel("1"), run: requestFit, divider: true },
+    { name: "Fit to content", part: "drawing", changes: false, keys: shortcutLabel("1"), run: () => requestFit(true), divider: true },
     ...(texts.length || lostTexts || reading
       ? [
           textsOpen
@@ -4501,7 +4501,7 @@ function TabFiles({
 }) {
   // Save and export. Ctrl/Cmd+S belongs to the tab in front, like undo.
   const files = useFileActions(nameTab, tabId);
-  const { save, saveAs } = files;
+  const { save, saveAs, documentSend } = files;
   const given = usePartsGiven();
   const edited = usePageUse() === "edited";
   const saves = ownTab && given.has("files");
@@ -4511,6 +4511,8 @@ function TabFiles({
   useEffect(() => (saves ? setSaver(tabId, save) : undefined), [saves, tabId, save]);
   // (and saved under a name asked for, from the save icon's menu at the top right)
   useEffect(() => (saves ? setSaverAs(tabId, saveAs) : undefined), [saves, tabId, saveAs]);
+  // (and, opened from an Office document and saved to a file since, sent to that document alone as its tab is closed)
+  useEffect(() => (saves ? setDocumentSend(tabId, documentSend) : undefined), [saves, tabId, documentSend]);
   const store = useEditorStore();
   // (its conversations may be joined to a session outside Meno while it is shown in its tab; each pair ended, each code taken away, as it goes)
   useEffect(() => {

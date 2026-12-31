@@ -10,6 +10,7 @@ import AbbreviationPicture from "../../abbreviations/AbbreviationPicture";
 import { ChargeMark, FormulaText } from "../../abbreviations/FormulaText";
 import { removeTemplate, renameTemplate, templateDrawing, templateFormula, templateNameProblem } from "../Workspace/utils/templates";
 import { finds } from "./dictionarySearch";
+import { RowEasing } from "../Workspace/MenuChoice";
 
 /**
  * Settings › Dictionary: what each label stands for. The user's own -
@@ -29,7 +30,7 @@ function AbbreviationSettings() {
   // the one being changed, or "new" while one is being added
   const [editing, setEditing] = useState<CustomAbbreviation | "new" | null>(null);
   const [query, setQuery] = useState("");
-  const matches = (a: { label: string; also?: string[]; name: string; smiles?: string }) => finds(query, [a.label, ...(a.also ?? []), a.name, a.smiles]);
+  const matches = matching(query);
   // (the user's own as Meno's - and one being changed, whatever is typed: its form does not go from under the hands)
   const mineFound = mine.filter((a) => a === editing || matches(a));
   // (and the templates, by the name each was given - one being renamed as long as it is)
@@ -41,21 +42,6 @@ function AbbreviationSettings() {
     setEditing(null);
     if (!matches(a)) setQuery("");
   };
-  const groups = ABBREVIATIONS.filter(matches);
-  const reagentMatches = (r: Reagent) => matches({ ...r, smiles: r.smiles ?? r.complex ?? "" });
-  const precatalysts = PRECATALYST_GENERATIONS.map(({ generation, name }) => {
-    const label = `XPhos Pd ${generation}`;
-    return { generation, name, label };
-  }).filter(({ label, name }) => matches({ label, name, also: ["Buchwald precatalyst"] }));
-  const ions = Object.entries(COUNTER_IONS)
-    .map(([label, ion]) => ({ label, ...ion }))
-    .filter(matches);
-  const found =
-    groups.length +
-    REAGENTS.filter(reagentMatches).length +
-    LIGAND_FAMILIES.reduce((n, f) => n + f.ligands.filter(matches).length, 0) +
-    precatalysts.length +
-    ions.length;
 
   return (
     <div className="space-y-8">
@@ -77,21 +63,18 @@ function AbbreviationSettings() {
           <h3 id="mine-heading" className="text-sm font-semibold text-gh-black">
             Yours
           </h3>
-          {editing === null && (
-            <button
-              onClick={() => setEditing("new")}
-              className="h-8 rounded-md border border-gh-line bg-white px-3 text-sm text-gh-black hover:bg-gh-base meno-fade-in"
-            >
+          <RowEasing open={editing === null}>
+            <button onClick={() => setEditing("new")} className="h-8 rounded-md border border-gh-line bg-white px-3 text-sm text-gh-black hover:bg-gh-base">
               Add a label
             </button>
-          )}
+          </RowEasing>
         </div>
         <p className="mt-1 text-xs text-gh-gray max-w-2xl">
           A group on a canvas can be added too: select it, and choose <i>Save as abbreviation…</i> from its menu. <i>Save as template…</i> there keeps
           any drawing as it is laid, to be put down again by its name.
         </p>
-        {editing === "new" && (
-          <div className="mt-3 rounded-lg border border-gh-line bg-white p-4 meno-fade-in">
+        <RowEasing open={editing === "new"}>
+          <div className="mt-3 rounded-lg border border-gh-line bg-white p-4">
             <AbbreviationForm
               initial={{}}
               saveText="Add"
@@ -99,12 +82,10 @@ function AbbreviationSettings() {
               onSave={(a) => saved(a, [...mine, a])}
             />
           </div>
-        )}
-        {mine.length === 0 && templates.length === 0 && editing !== "new" && (
-          <p className="mt-3 rounded-lg border border-dashed border-gh-line px-4 py-6 text-center text-sm text-gh-gray meno-fade-in">
-            None yet.
-          </p>
-        )}
+        </RowEasing>
+        <RowEasing open={mine.length === 0 && templates.length === 0 && editing !== "new"}>
+          <p className="mt-3 rounded-lg border border-dashed border-gh-line px-4 py-6 text-center text-sm text-gh-gray">None yet.</p>
+        </RowEasing>
         {mine.length + templates.length > 0 && mineFound.length + templatesFound.length === 0 && <p className="mt-3 text-sm text-gh-gray">Nothing of yours matches.</p>}
         <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
           {mineFound.map((a) =>
@@ -156,6 +137,35 @@ function AbbreviationSettings() {
         )}
       </section>
 
+      <MenosOwn query={query} />
+    </div>
+  );
+}
+
+/** What a search finds an entry by. */
+const matching = (query: string) => (a: { label: string; also?: string[]; name: string; smiles?: string }) => finds(query, [a.label, ...(a.also ?? []), a.name, a.smiles]);
+
+/** Meno's own entries, those the search finds: hundreds, made again only as the search changes, not as a form of the user's opens over them. */
+const MenosOwn = memo(function MenosOwn({ query }: { query: string }) {
+  const matches = matching(query);
+  const groups = ABBREVIATIONS.filter(matches);
+  const reagentMatches = (r: Reagent) => matches({ ...r, smiles: r.smiles ?? r.complex ?? "" });
+  const precatalysts = PRECATALYST_GENERATIONS.map(({ generation, name }) => {
+    const label = `XPhos Pd ${generation}`;
+    return { generation, name, label };
+  }).filter(({ label, name }) => matches({ label, name, also: ["Buchwald precatalyst"] }));
+  const ions = Object.entries(COUNTER_IONS)
+    .map(([label, ion]) => ({ label, ...ion }))
+    .filter(matches);
+  const found =
+    groups.length +
+    REAGENTS.filter(reagentMatches).length +
+    LIGAND_FAMILIES.reduce((n, f) => n + f.ligands.filter(matches).length, 0) +
+    precatalysts.length +
+    ions.length;
+
+  return (
+    <>
       {found === 0 && <p className="text-sm text-gh-gray">Nothing of Meno&apos;s matches.</p>}
 
       {groups.length > 0 && (
@@ -238,9 +248,9 @@ function AbbreviationSettings() {
           ))}
         </Listed>
       )}
-    </div>
+    </>
   );
-}
+});
 
 const SMALL_BUTTON = "h-7 rounded-md border border-gh-line bg-white px-2 text-xs text-gh-black hover:bg-gh-base";
 

@@ -50,8 +50,6 @@ import { setMembers } from "../workflow/entries";
 import { kindInfo } from "../workflow/kinds";
 import { readStructures } from "../../../../lib/io/structures";
 import type { Component } from "../../../../lib/chem/ccd";
-import type { ChemClient } from "../../../../lib/roles/client";
-import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { perceiveOrders } from "../chem/bondOrders";
 import { withComponents } from "../utils/completeness";
 import "../../../../testing/runsThere";
@@ -154,14 +152,13 @@ const component = (id: string, bonds: [string, string, 1 | 2][]): Component => (
 const GLY = component("GLY", [["N", "CA", 1], ["CA", "C", 1], ["C", "O", 2], ["C", "OXT", 1], ["N", "H", 1], ["N", "H2", 1], ["CA", "HA2", 1], ["CA", "HA3", 1], ["OXT", "HXT", 1]]);
 const LIG = component("LIG", [["C1", "O1", 2], ["C1", "H1", 1], ["C1", "H2", 1]]);
 
-/** The entry once its ligand's bond orders are found from its shape, as the app finds them where a plugin that can is added: the plugin's own answer given. */
+/** The entry once its ligand's bond orders are found from its shape, as the app finds them. */
 async function ligandPerceived(m: Molecule3D): Promise<Molecule3D> {
   const doc = createWorkspaceDocument();
   doc.edit("entry", (d) => ({ ...d, molecules3d: [m], nextMolecule3dId: m.id + 1 }));
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
-  const heavy = writeMolfile3d([{ el: "C", x: 0, y: 9, z: 0 }, { el: "O", x: 1.2, y: 9, z: 0 }], [{ a1: 0, a2: 1, order: 2 }]);
-  await perceiveOrders(store, m, { request: async () => ({ perceived: true, molblock: heavy }) } as unknown as ChemClient);
+  await perceiveOrders(store, m);
   return store.getState().molecules3d[0];
 }
 
