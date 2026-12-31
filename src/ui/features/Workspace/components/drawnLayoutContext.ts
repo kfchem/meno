@@ -34,7 +34,12 @@ export type DrawnLayout = {
   levels?: readonly DrawnLevel[];
   /** While a drawing of many structures is on its way from one shape to another, both laid out already (utils/layoutOnWay): that way, a new one as one begins. */
   way?: object;
+  /** While a drawing goes over from one laid out to another (utils/layoutOnWay): the one it goes to, the document's, as what the pointer does is asked of it (`endOf`). */
+  end?: { atoms: LAtom[]; layout: Layout };
 };
+
+/** The drawing as the document has it, for what the pointer hits: not the picture of it on its way there. */
+export const endOf = (drawn: DrawnLayout): { atoms: LAtom[]; layout: Layout } => drawn.end ?? drawn;
 
 /** What of the drawing is on one level of the page: its atoms and bonds the whole drawing's, its layout that of the structures there. */
 export type DrawnLevel = { level: number; drawn: DrawnLayout };

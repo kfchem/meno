@@ -7,6 +7,8 @@ import { createWorkspaceDocument, type LaidAnew } from "../document";
 import { pageMoving } from "../utils/pageMoving";
 import DrawingMarks2D from "./DrawingMarks2D";
 import { DrawnLayoutProvider } from "./DrawnLayout";
+import { Atoms2D } from "./Atoms2D";
+import { labelReach } from "../workflow/selectionSet";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import type { Drawn } from "../store/types";
 
@@ -38,6 +40,10 @@ vi.mock("../utils/glide", async (original) => {
   const real = await original<typeof import("../utils/glide")>();
   return { ...real, glideAt: (...of: Parameters<typeof real.glideAt>) => (read.steps++, real.glideAt(...of)), planGlide: (...of: Parameters<typeof real.planGlide>) => (read.plans++, real.planGlide(...of)) };
 });
+
+/** How far the labels were last said to reach, for the hits (utils/labelHits). */
+const setReach = vi.hoisted(() => ({ last: null as unknown }));
+vi.mock("../utils/labelHits", async (real) => ({ ...(await real<typeof import("../utils/labelHits")>()), setLabelReach: (_: object, reach: unknown) => void (setReach.last = reach) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -144,6 +150,25 @@ describe("many structures on their way at once", () => {
     // (and there: the lines at the atoms where the model has them)
     const { atoms } = now();
     for (const l of now().layout.lines) expect(Math.min(...atoms.map((a) => Math.hypot(a.x - l.x1, a.y - l.y1)))).toBeLessThan(0.6);
+  });
+
+  it("are hit where the document has them, not where they are drawn on the way: the room of each label is that of the drawing gone to", async () => {
+    const none = () => undefined;
+    vi.stubGlobal("window", { addEventListener: none, removeEventListener: none, setTimeout, clearTimeout, devicePixelRatio: 1 });
+    const { frame, turned, now } = await page(24, <Atoms2D />);
+    await turned(5);
+    for (let i = 0; i < 3; i++) await frame();
+    const mid = now();
+    expect(mid.end).toBeDefined();
+    const on = labelReach(mid.end!.layout, mid.end!.atoms, mid.opts);
+    expect(setReach.last).toEqual(on);
+    expect(setReach.last).not.toEqual(labelReach(mid.layout, mid.atoms, mid.opts));
+    const [label] = mid.end!.layout.texts;
+    const a = mid.end!.atoms[label.atom!];
+    expect(on.get(a.id)!.x0).toBeLessThan(a.x);
+    for (let i = 0; i < 20; i++) await frame();
+    expect(now().end).toBeUndefined();
+    expect(setReach.last).toEqual(on);
   });
 
   it("made ready before they are put on, are not laid out again as they are, nor on the way; and the page says that it moves, till it is there", async () => {
