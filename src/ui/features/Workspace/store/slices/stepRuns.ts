@@ -15,7 +15,7 @@ import { lookFor, programKey, tooOld, useInstalled } from "../../../../../lib/pl
 import { jobKey, reusable } from "../../../../../lib/jobKeys";
 import { stopWorker } from "../../../../../lib/plugins/process";
 import { searchFree } from "../../../../../lib/plugins/searchFree";
-import { chemAtHand, chemWorker, pluginWorker, rolePlugin } from "../../../../../lib/roles/worker";
+import { chemAtHand, chemWorker, filledByMeno, pluginWorker, rolePlugin } from "../../../../../lib/roles/worker";
 import type { By, Property, Restraint } from "../../../../../lib/entry";
 import { madeDrawn, smilesMadeDrawn, stereoOpenOf } from "../../chem/fromSmiles";
 import { withoutStereoOpen, stereoOpenSaid, type StereoOpen } from "../../chem/openSaid";
@@ -30,8 +30,8 @@ import { stereoAsked } from "../../chem/asked3d";
 import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../../chem/openStereo";
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
-import { stereoisomersAnswer } from "../../workflow/stereoisomers";
-import { answerTo, ASIDE, asks, asksHydrogens, LEAVE, nothingAsked, questionMet, questionOf, questionOn, SEVERAL, type LeftAsked, type Open } from "../../workflow/asked";
+import { MENO_COUNTS, sameStereoisomer, stereoisomersAnswer } from "../../workflow/stereoisomers";
+import { answerRespelt, answerTo, ASIDE, asks, asksHydrogens, LEAVE, nothingAsked, questionMet, questionOf, questionOn, SEVERAL, type LeftAsked, type Open } from "../../workflow/asked";
 import { hydrogensAsked, hydrogensGiven, type HydrogensNow } from "../../workflow/hydrogensAsked";
 import { isSkeleton } from "../../utils/completeness";
 import { entryRow, isomerOpen } from "../../workflow/entryRows";
@@ -644,14 +644,13 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
 
   /**
    * *Stereoisomers*, Meno's (workflow/stereoisomers): each structure drawn
-   * asked of the plugin that finds stereoisomers, one at a time - what it
-   * perceives, then what it makes as Meno asks - kept as drawn, made into
+   * counted by Meno, one at a time, off the page's thread - kept as drawn, made into
    * its stereoisomers, or set aside, saying why - or, where it asks, left
    * waiting for the chemist's answer with its question, in none of its exits,
    * the rest going on (workflow/asked); one answered already carried out as
-   * answered. Its card says how many it has been through; stopped, it stops asking, and nothing is put in. With
-   * no such plugin at hand without setting one up, nothing is done, saying
-   * so.
+   * answered. Its card says how many it has been through; stopped, it stops counting, and nothing is put in. No
+   * plugin is asked, and none is needed; but where the chemist chose one to find stereoisomers (Settings), each is
+   * asked of that one, and Meno counts none - with it not at hand without setting it up, nothing is done, saying so.
    */
   async function stereoDrawn(id: number, at: number): Promise<void> {
     const d = doc.getState();
@@ -661,12 +660,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (input.holds !== "structures") return void fail(id, ON_DRAWN, at, key);
     const entries = inputEntries(d.model, input);
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
-    const by = rolePlugin("stereoisomers");
-    if (!by || !(await chemAtHand("stereoisomers"))) return void fail(id, "No plugin finds stereoisomers", at, key);
     const own = stepValues(step);
     // (a question inside a Repeat would be asked anew in every pass)
     if (asks(step.kind, own) && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat("Every stereoisomer or Set aside"), at, key);
-    const program = by.uses?.[0]?.name ?? by.name;
+    const chosen = filledByMeno("stereoisomers") ? undefined : rolePlugin("stereoisomers");
+    if (chosen && !(await chemAtHand("stereoisomers"))) return void fail(id, `${chosen.name}, chosen in Settings to find stereoisomers, is not set up`, at, key);
     const working = (patch: { done: number } | null) =>
       set((prev) => {
         const rest = { ...prev.menoWorking };
@@ -679,11 +677,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     let stopped = false;
     working({ done: 0 });
     try {
-      const chem = await chemWorker("stereoisomers");
+      const chem = chosen ? await chemWorker("stereoisomers") : null;
       for (const [k, e] of entries.entries()) {
         if ((stopped = menoStops.has(id))) break;
         const blocks = drawnBlocksOf(e.drawn, e.drawn.atoms.map((a) => a.id));
-        const a = await stereoisomersAnswer(chem, blocks.map((b) => b.molblock), own, program);
+        const a = await stereoisomersAnswer(blocks.map((b) => b.molblock), own, chem);
         if (!("ask" in a)) answers.push(a);
         else {
           // (its atoms by their places in the structure drawn, which the blocks may have in another order)
@@ -691,7 +689,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           const at = blocks.flatMap((b) => b.atoms.map((x) => places.get(x) ?? -1));
           const known = (i: number) => (at[i] ?? -1) >= 0;
           const q = questionOf(e, { ...a.ask, atoms: a.ask.atoms.filter(known).map((i) => at[i]), bonds: a.ask.bonds.filter((b) => b.every(known)).map(([p, r]) => [at[p], at[r]]) });
-          const given = answerTo(step.answers, q);
+          // (answered on an earlier run, its stereoisomers' SMILES written otherwise then: the same one, still answered)
+          const given = answerTo(step.answers, q) ?? answerRespelt(step, q, sameStereoisomer);
           const done = given ? asAnswered(a, given.choice, given.by) : null;
           // (one structure that came in twice, from two sets: one question, its answer both rows')
           questionMet(left, q, done ? given : undefined);
@@ -716,7 +715,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (those that wait: in none of its exits)
     const said = entries.flatMap((e, i) => (answers[i] ? [{ e, a: answers[i] }] : []));
     // (one that does not ask meets no question: the answers it has are left as they are, for when it asks again)
-    return putDrawn(id, at, key, "stereoisomers", said.map((x) => x.e), said.map((x) => x.a), by, asks(step.kind, own) ? left : undefined);
+    return putDrawn(id, at, key, "stereoisomers", said.map((x) => x.e), said.map((x) => x.a), chosen ?? MENO_COUNTS, asks(step.kind, own) ? left : undefined);
   }
 
   /**
@@ -1279,8 +1278,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (need) return void fail(id, need, at, key);
     try {
       let chem = await pluginWorker(plugin);
-      // (what each leaves open, and which stereoisomer is made: Meno's - the plugin that finds stereoisomers asked only of one that leaves
-      //  a configuration open: chem/asked3d)
+      // (what each leaves open, and which stereoisomer is made: Meno's - or, chosen in Settings to find them, that plugin's: chem/asked3d)
       const stereo = stereoAsked();
       // (each structure drawn: on the page, by its atoms; then those held in its result set off the page, as it holds them)
       const sources = [
@@ -1514,7 +1512,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         // (each made one drawn as Meno draws a SMILES's - one that cannot be, its structure set aside whole, saying so)
         try {
           // (each laid out from the configuration it was made with, where the plugin sends it)
-          made.push((await madeDrawn(a, style)).map((drawn) => ({ place: 0, drawn: withoutStereoOpen(drawn) })));
+          const models = await madeDrawn(a, style);
+          // (one of Meno's that its engine could not lay out has the places of the structure it was made of: where those show another
+          //  configuration than its own, that is no drawing of it)
+          if (maker.id === MENO.id && models.some((m) => m.asCame && m.notShown)) throw new Error("not drawn as it is");
+          made.push(models.map((drawn) => ({ place: 0, drawn: withoutStereoOpen(drawn) })));
         } catch {
           made.push([]);
           answers[i] = { aside: "what it was made into could not be drawn", kind: "drawing" };

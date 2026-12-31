@@ -62,6 +62,12 @@ export type RoleId = keyof typeof ROLES;
 export const isRole = (id: string): id is RoleId => Object.prototype.hasOwnProperty.call(ROLES, id);
 
 /**
+ * The roles Meno fills itself, with no plugin: who is taken where nobody has chosen one (lib/roles/worker `filledByMeno`). A plugin that
+ * fills it stays beside it - for a workflow's step, and wherever it was chosen.
+ */
+export const MENO_FILLS: readonly RoleId[] = ["stereoisomers"];
+
+/**
  * Roles an earlier Meno asked of a plugin and this one does itself: `checks`, what a structure drawn is made of (now
  * workflow/checkStructures, lib/chem/perception, lib/chem/cip). A plugin that still names one is as any other for the rest it does -
  * here and in the list online - and is not a newer Meno's.

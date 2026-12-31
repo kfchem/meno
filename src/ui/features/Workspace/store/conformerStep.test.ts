@@ -53,9 +53,8 @@ vi.mock("../chem/menoIsomers", async (actual) => {
       const cumulenes = openCumulenes(stereoGraphOf(molblocks)!.bonds, bonds);
       return { left: { atoms, bonds, cumulenes, cumulated: cumulatedRuns(stereoGraphOf(molblocks)!.bonds, cumulenes), notEnumerated: [], said: null }, centres: atoms, doubles: bonds, handed: cumulenes.length > 0 };
     },
-    // (Meno's count, where `openAs` gives one: past the 32 made at once, say)
-    countOf: (read: Parameters<typeof real.countOf>[0]) => (worker.openAs.counted != null ? { count: worker.openAs.counted } : real.countOf(read)),
-    isomersByMeno: async () => {
+    isomersByMeno: async (_blocks: unknown, _read: unknown, asked: { most: number; whole?: boolean }) => {
+      if (asked.whole && (worker.openAs.counted ?? 0) > asked.most) return { made: { tooMany: { counted: asked.most + 1, bound: worker.openAs.counted! } }, said: [] };
       const n = worker.openAs.free ? 0 : (worker.openAs.isomers ?? 2);
       return { made: { isomers: Array.from({ length: n }, (_, k) => ({ configured: { centres: [], doubles: [] }, smiles: `isomer ${k}` })), free: n === 0 }, said: [] };
     },
@@ -64,17 +63,10 @@ vi.mock("../chem/menoIsomers", async (actual) => {
 
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  // (the plugin that finds stereoisomers: the elements it perceives, as `openAs` says, and as many stereoisomers - none where none holds)
-  chemWorker: async (role: string) => ({
-    request: async (op: string, _payload: { molblocks: string[] }) => {
-      if (role !== "stereoisomers") throw new Error(`no ${role} here`);
-      if (op === "stereoisomers") {
-        const n = worker.openAs.free ? 0 : (worker.openAs.isomers ?? 2);
-        return { isomers: Array.from({ length: n }, (_, k) => ({ configured: { centres: [], doubles: [] }, smiles: `isomer ${k}` })), free: n === 0 };
-      }
-      throw new Error(`no ${op} here`);
-    },
-  }),
+  // (no plugin asked for stereoisomers: they are Meno's to count)
+  chemWorker: async (role: string) => {
+    throw new Error(`no ${role} here`);
+  },
   pluginWorker: async () => {
     worker.taken++;
     // (the worker goes with the one it cannot make - held past its time, it is stopped: what is asked of it after is refused)

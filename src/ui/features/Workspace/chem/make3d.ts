@@ -312,7 +312,7 @@ export function pageCount(block: Pick<Block, "molblock">, chosen: Pick<Chemistry
  */
 export function conformersOnPage(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -435,7 +435,7 @@ type AtIsomer = { place: number | null };
  * the face of a ring it is drawn on (chem/facesMade). Of such a drawing no
  * half is another's reflection: that has the metal on the other face.
  */
-async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
+async function madeWithoutRefused<T>(stereo: StereoAsked | null, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
   const isomers = async (of: "one" | "all") => {
     const to = await isomersToMake(stereo, block.molblock, block.like, of, CONFORMERS_MS);
     if (!to.halves?.some((h) => h?.mirrorOf != null) || !facesMade(block.part).any) return to;
@@ -483,7 +483,7 @@ async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "
  */
 export async function conformersOf(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues = {},
@@ -687,7 +687,7 @@ export function firstLookOf(molblock: string, threads: number, first: number): n
  */
 export async function conformersGrowing(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues,

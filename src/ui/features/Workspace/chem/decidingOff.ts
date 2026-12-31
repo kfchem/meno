@@ -1,12 +1,13 @@
 /**
  * Which open places of a structure decide (lib/chem/isomers `decidingWaited`) worked out off the thread the drawing runs on
  * (decidingWorker.ts), within a time, by the one rule such workers go by (lib/work/keptWorker): the symmetry of a large structure
- * can take a good part of a second, which the page is never held for. Where there are no workers - tests - it is worked out here,
- * the page given back before a large one and after.
+ * can take a good part of a second, which the page is never held for. Its stereoisomers are counted there too (`countedOff`). Where
+ * there are no workers - tests - it is worked out here, the page given back before a large one and after.
  */
 import { decidingWaited, type OpenDeciding } from "../../../../lib/chem/isomers";
 import type { IdentityInput } from "../../../../lib/chem/identity";
 import { keptWorker, LetGo, NOT_IN_TIME, NotInTime } from "../../../../lib/work/keptWorker";
+import { countedOf, type CountedIsomers } from "./countedOf";
 
 export { NOT_IN_TIME };
 
@@ -17,7 +18,7 @@ export const nextFrame = () =>
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => (clearTimeout(timer), go()));
   });
 
-const worker = keptWorker<{ input: IdentityInput; until: number }, { deciding: OpenDeciding | null }>(() => new Worker(new URL("./decidingWorker.ts", import.meta.url), { type: "module" }), {
+const worker = keptWorker<{ input: IdentityInput; until: number; groups?: number[][] }, { deciding: OpenDeciding | null; counted: CountedIsomers }>(() => new Worker(new URL("./decidingWorker.ts", import.meta.url), { type: "module" }), {
   most: 10_000,
 });
 
@@ -39,4 +40,13 @@ export async function decidingOff(input: IdentityInput, within: number, signal?:
     return found;
   }
   return (await worker.ask({ input, until }, { signal, most: within })).deciding;
+}
+
+/** How long a structure's stereoisomers are counted for at most, where who asks says no other: many times what the most ways the count writes take. */
+const COUNT_MS = 60_000;
+
+/** The stereoisomers of `input`, its `groups` each turned as a whole (./countedOf), counted in the worker, given up once `within` ms have gone by: refused then, `NOT_IN_TIME`. Dropped where who asks leaves (`signal`). */
+export async function countedOff(input: IdentityInput, groups: number[][], within = COUNT_MS, signal?: AbortSignal): Promise<CountedIsomers> {
+  if (typeof Worker === "undefined") return countedOf(input, groups);
+  return (await worker.ask({ input, until: Date.now() + within, groups }, { signal, most: within })).counted;
 }

@@ -1,8 +1,11 @@
-import { groupName } from "../../../../lib/chem/perception/stereo/configuration";
+import { groupName, type IsomerConfiguration } from "../../../../lib/chem/perception/stereo/configuration";
+import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import { EXAMINE_MS, MOST_ISOMERS, stereoGraphOf } from "../../../../lib/chem/stereoOpen";
+import { smilesInput } from "../../../../lib/layout/smilesInput";
 import type { OptionValues } from "../../../../lib/options";
 import type { ChemClient } from "../../../../lib/roles/client";
-import { anyGroup, anyOpen, halvesMade, openStereo, StereoNotRead, stereoisomersOf } from "../chem/openStereo";
+import { anyGroup, anyOpen, countedWith, halvesMade, openStereo, StereoNotRead, stereoisomersOf, type OpenStereo } from "../chem/openStereo";
+import { isomersDrawn } from "../chem/isomersDrawn";
 import { onBondSaid } from "../chem/groupHalves";
 import type { DrawnAnswer, DrawnAsked, DrawnValue } from "./programs";
 import { ASK } from "./asked";
@@ -22,33 +25,75 @@ export function stereoisomersHow(values: Record<string, string | number | boolea
   ].join(" \u00b7 ");
 }
 
+/** Who counts them, as what the step works out is signed: Meno, by the way it counts them - another, should the same drawing ever be counted otherwise. */
+export const MENO_COUNTS = { id: "meno", version: "1", uses: [] };
+
+/** Whether two SMILES are of one compound, by Meno's identity: one Meno cannot read is of none. */
+export function sameStereoisomer(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return identityText(smilesInput(a) as IdentityInput) === identityText(smilesInput(b) as IdentityInput);
+  } catch {
+    return false;
+  }
+}
+
+/** One stereoisomer found of a structure: its configuration, that its drawing is laid out from, where it is sent (`configuration`), its drawing and SMILES, why it is not known to hold - or, of a plugin's it could not draw, why. */
+type Found = { configured: IsomerConfiguration; configuration?: IsomerConfiguration; molblock?: string; smiles: string; unsure?: string[]; error?: string };
+
+/** The stereoisomers of a structure as the plugin chosen to find them gives them (chem/openStereo `stereoisomersOf`), in the order of their SMILES. */
+async function isomersOfPlugin(
+  chem: Pick<ChemClient, "request">,
+  molblocks: readonly string[],
+  open: OpenStereo,
+  asked: { most: number; within: number; drawings: boolean },
+): Promise<{ isomers: Found[]; leftOut: string[] } | { tooMany: number } | { tooLong: true } | { another: string }> {
+  // (a request's own two minutes past the time it is given: the plugin looks at the time between its tries, never within one)
+  const made = await stereoisomersOf(chem, molblocks, open, { most: asked.most, whole: true, withinMs: asked.within, drawings: asked.drawings }, asked.within + 2 * 60_000);
+  if ("tooMany" in made) return { tooMany: made.tooMany.bound };
+  if ("another" in made) return { another: `${made.another} of its ${made.of} stereoisomers came back as another one, or still open` };
+  if (!("isomers" in made)) return { tooLong: true };
+  return { isomers: [...made.isomers].sort((p, q) => (p.smiles < q.smiles ? -1 : p.smiles > q.smiles ? 1 : 0)), leftOut: [] };
+}
+
+/** What is said of a structure's stereoisomers not known to hold: which of them, by their places from 1, and why each - of `n`, none said where none is. */
+function notKnownLines(unsure: readonly (readonly string[])[]): string[] {
+  const why = [...new Set(unsure.flat())];
+  return why.map((w) => {
+    const at = unsure.flatMap((u, k) => (u.includes(w) ? [k + 1] : []));
+    return `not known to hold: ${at.length === unsure.length ? `any of the ${unsure.length}` : `${at.join(", ")} of ${unsure.length}`} (${w})`;
+  });
+}
+
 /**
  * *Stereoisomers* on one structure - its parts' MOL blocks, read as one -
- * counted by Meno (chem/openStereo, chem/menoIsomers) and each made by
- * the plugin that makes stereoisomers (`chem`). Kept as drawn where
- * nothing is left open, or nothing it leaves open can go more than one way
- * in 3D (a bridgehead its rings fix; a strained cage none of whose forms
- * holds); else each stereoisomer that can be made in 3D, every open
- * stereocentre and double bond given, as a drawing, in a fixed order - by
- * its SMILES - or, the option says so, set aside, or asked about: the
- * question, with each stereoisomer it could be, and what *Every* makes of
- * it. Of a structure with AND or OR groups that leaves stereo open too,
- * whose halves are no answers to what is left open, only all of them or none
- * is asked; of one with OR groups alone - each one of the two, not known
- * which - which of its halves it is; an AND group is a mixture of both, with
- * nothing to ask. An allene's axis left
+ * all of it Meno's, no plugin asked (chem/openStereo, chem/menoIsomers,
+ * chem/isomersDrawn) - or, where a plugin is chosen to find them (`chosen`),
+ * what is open Meno's to read, and its stereoisomers that plugin's alone. Kept as drawn where nothing is left open, or nothing
+ * it leaves open can go more than one way (a bridgehead its rings fix);
+ * else each stereoisomer, every open stereocentre and double bond given, as
+ * a drawing, in a fixed order - by its SMILES - or, the option says so, set
+ * aside, or asked about: the question, with each stereoisomer it could be,
+ * and what *Every* makes of it. One a ring system cannot take is left out,
+ * said on what is made (*a bridgehead turned into its cage*); one not known
+ * to hold is kept, and said too. Of a structure with AND or OR groups that
+ * leaves stereo open too, whose halves are no answers to what is left open,
+ * only all of them or none is asked; of one with OR groups alone - each one
+ * of the two, not known which - which of its halves it is; an AND group is
+ * a mixture of both, with nothing to ask. An allene's axis left
  * open is always set aside (no stereoisomer of it is given), and so is one
- * with more stereoisomers than `most`, whole: never some of them. One not
- * looked at within its time is set aside alone; one of whose stereoisomers
- * some come back as another, set aside whole (`another`). A C=N whose E/Z is none of
- * its own is never enumerated, and said so on what it gives.
+ * with more stereoisomers than `most`, whole: never some of them; and one
+ * given in a way its rings cannot take. One not counted within its time is
+ * set aside alone; one of whose stereoisomers a plugin gives some as another,
+ * whole. A C=N whose E/Z is none of its own is never enumerated,
+ * and said so on what it gives.
  */
-export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly string[], options: OptionValues, program: string): Promise<DrawnAnswer | DrawnAsked> {
+export async function stereoisomersAnswer(molblocks: readonly string[], options: OptionValues, chosen: Pick<ChemClient, "request"> | null = null): Promise<DrawnAnswer | DrawnAsked> {
   const most = Number(options.most ?? MOST_ISOMERS);
   const within = Number(options.within ?? EXAMINE_MS / 1000);
   let open;
   try {
-    open = await openStereo(chem, molblocks, undefined, program);
+    open = await openStereo(null, molblocks);
   } catch (e) {
     if (!(e instanceof StereoNotRead)) throw e;
     return { aside: e.message, kind: e.problem != null ? "valence" : "unreadable" };
@@ -57,12 +102,12 @@ export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly 
   const bonds = open.groups.onBonds.map(onBondSaid);
   const groupsNote = (lines: string[]): Record<string, DrawnValue> =>
     lines.length ? { stereo_groups: { value: lines.join("; "), unit: "none", method: "AND and OR groups (V3000 enhanced stereo), each turned as a whole" } } : {};
-  // (what Meno's count says of what it made: those differing only at an axis, a cage it does not count - chem/menoIsomers)
+  // (what Meno's count says of what it gives: what it leaves out, and which are not known to hold - lib/chem/isomers)
   let counted: string[] = [];
   const note = (lines: string[] = bonds): { properties?: Record<string, DrawnValue> } => {
     const properties: Record<string, DrawnValue> = {
       ...(said ? { stereo_not_enumerated: { value: said, unit: "none" as const, method: "C=N bonds whose E/Z moves by tautomerism (InChI Technical Manual v1.04)" } } : {}),
-      ...(counted.length ? { stereoisomers_said: { value: counted.join("; "), unit: "none" as const, method: "Meno's count of stereoisomers, each made whole in 3D" } } : {}),
+      ...(counted.length ? { stereoisomers_said: { value: counted.join("; "), unit: "none" as const, method: "Meno's count of stereoisomers" } } : {}),
       ...groupsNote(lines),
     };
     return Object.keys(properties).length ? { properties } : {};
@@ -72,24 +117,25 @@ export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly 
   if (open.left.cumulenes.length) return { aside: "an allene's axis left open, which a drawing in 2D cannot give", kind: "axis" };
   // (set aside is for stereo left open: a group's halves, drawn as such, are made)
   const aside = options.open === "aside" && anyOpen(open.left);
-  // (a request's own two minutes past the time it is given: the plugin looks at the time between its tries, never within one)
-  const made = await stereoisomersOf(chem, molblocks, open, { most, whole: true, withinMs: within * 1000, drawings: !aside }, within * 1000 + 2 * 60_000);
-  if ("tooMany" in made) return { aside: `more than the ${most} stereoisomers made of one (up to ${made.tooMany.bound})`, kind: "too many" };
+  const made = chosen
+    ? await isomersOfPlugin(chosen, molblocks, open, { most, within: within * 1000, drawings: !aside })
+    : await isomersDrawn(open.read, molblocks, countedWith(open), { most, within: within * 1000, doubles: open.perceived.doubles });
+  if ("tooMany" in made) return { aside: `more than the ${most} stereoisomers made of one (up to ${made.tooMany})`, kind: "too many" };
   if ("tooLong" in made) return { aside: `took more than ${within} s to examine`, kind: "too long" };
-  if ("another" in made) return { aside: `${made.another} of its ${made.of} stereoisomers came back as another one, or still open`, kind: "another stereoisomer" };
-  counted = made.said ?? [];
-  const sorted = [...made.isomers].sort((p, q) => (p.smiles < q.smiles ? -1 : p.smiles > q.smiles ? 1 : 0));
+  if ("notCounted" in made) return { aside: made.notCounted, kind: "not counted" };
+  if ("another" in made) return { aside: made.another, kind: "another stereoisomer" };
   // (of a structure with groups: its halves, in Meno's order - each that is left open by SMILES, within it the half as drawn first -
   //  what is said of them on each: chem/groupHalves)
-  const halves = grouped ? halvesMade(open, molblocks, sorted) : null;
-  const ordered = halves ? halves.made.map((h) => h.isomer) : sorted;
+  const halves = grouped ? halvesMade(open, molblocks, made.isomers) : null;
+  const ordered = halves ? halves.made.map((h) => h.isomer) : made.isomers;
   const lines = halves ? [...(halves.made.some((h) => h.half) ? [`in order: ${halves.made.map((h) => h.half?.plain).join("; ")}`] : []), ...halves.said, ...bonds] : bonds;
+  counted = [...(made.leftOut.length ? [`left out: ${made.leftOut.join("; ")}`] : []), ...notKnownLines(ordered.map((i) => i.unsure ?? []))];
   if (ordered.length <= 1) return { as: "drawn", ...note(halves ? [...halves.said, ...bonds] : bonds) };
   if (aside) return { aside: `stereo left open: ${ordered.length} stereoisomers`, kind: "stereo open" };
-  // (an adduct's drawing that cannot be written back as drawn: set aside, in the plugin's words)
+  // (a plugin's that it could not draw - an adduct it cannot write back as drawn: set aside, in its words)
   const failed = ordered.find((i) => i.error != null || i.molblock == null);
   if (failed) return { aside: failed.error ?? "what it was made into could not be drawn", kind: "drawing" };
-  // (each with the configuration the plugin made it with, where it sends it: Meno lays its drawing out from that, not from its wedges)
+  // (each with its configuration, where a plugin sends it: laid out from that, not from the block's wedges)
   const every = {
     made: ordered.map((i) => i.molblock!),
     smiles: ordered.map((i) => i.smiles),
