@@ -234,6 +234,19 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   drawn out is put down as strong as it was seen. There at once are the
   marks of a file opened, of a page or a tab first shown, of a talk, and of
   every drawing of the page made for a picture, a print or a slide.
+- **Slides, catalytic cycles and writing by hand** put down, taken off,
+  undone and done again go by that rule too: a slide's outline, its number
+  and the lines to it as strong as each other in every frame, a stroke by
+  itself, the others of its piece staying as they are. A slide whose place
+  in the talk changes has its new number come as the old one goes. A stroke
+  written by hand is there as it is written, and what is rubbed out is gone
+  as it is rubbed.
+- **An arrow, a shape or a slide given another size, place or direction** by
+  a menu, an undo or a redo goes there whole over `move`, by the same rule
+  (`MarkPlace`) and the drawing's clock: an arrow's line, head and corners,
+  a shape's line, fill and handles, a slide's outline, number and lines to
+  the next. Another in the middle of it goes on from what is drawn; a press
+  takes each where it lies. With a hand on it, it is as the hand has it.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.

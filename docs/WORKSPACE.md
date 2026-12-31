@@ -3748,7 +3748,9 @@ is asked, at hand or not. Pure logic in
     but not the three without its hydrogen, which is most often put there
     by a program, nor the three without a metal, which stands over a flat
     ring or a double bond that it binds; a SMILES is refused by all four
-    threes only: `plainSenseAt`):
+    threes only: `plainSenseAt`; a bridgehead of bicyclobutane, whose rings
+    hold all four of its bonds to one side of it, is read by the way round
+    its four neighbours stand: `fanned`):
     the bond or the centre is left open, as a drawing leaves one, and one
     sentence says which: *C1 is nearly flat in 3D, and is drawn without a
     configuration*; *C1=C2 is twisted nearly a right angle in 3D ...*; an
