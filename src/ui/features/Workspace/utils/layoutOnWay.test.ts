@@ -319,7 +319,7 @@ describe("a structure drawn otherwise where it stands", () => {
       const unit = { sgroups: [{ id: 90, type: "SRU", label: "n", bracketStyle }] } as Partial<Atom>;
       const d = zigzag({});
       const atoms = d.atoms.map((a, i) => (bracketStyle && (i === 1 || i === 2) ? { ...a, ...unit } : a));
-      return { atoms, bonds: d.bonds, layout: layoutByStructure(atoms, d.bonds, opts, 40, structureLayouts(), [], false, new Map()) };
+      return { atoms, bonds: d.bonds, layout: layoutByStructure(atoms, [...d.bonds], opts, 40, structureLayouts(), [], false, new Map()) };
     });
     /** The lines of the brackets as they are drawn now, by how strong each is; the chain's own three left out. */
     const at = (l: LineSeg) => [l.x1, l.y1, l.x2, l.y2].map((v) => v.toFixed(4)).join(" ");
