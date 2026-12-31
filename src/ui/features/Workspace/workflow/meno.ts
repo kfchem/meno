@@ -82,9 +82,9 @@ function toldByOne(kind: StepKind, entries: readonly SetEntry[], own?: OptionVal
 }
 
 /** What it did, saying who told which stereoisomer each entry is where that was a plugin: kept with the result, whoever is chosen after. */
-function toldBy<T extends Outcome3D | null>(outcome: T, kind: StepKind, entries: readonly SetEntry[], own?: OptionValues): T {
+function toldBy(outcome: Outcome3D, kind: StepKind, entries: readonly SetEntry[], own?: OptionValues): Outcome3D {
   const [by] = goesByStereo(kind, own) ? stereoTellers(entries) : [];
-  return outcome?.ok && by && by !== "Meno" ? { ...outcome, said: `${outcome.said} \u00b7 stereoisomers told apart by ${by}` } : outcome;
+  return outcome.ok && by && by !== "Meno" ? { ...outcome, said: `${outcome.said} \u00b7 stereoisomers told apart by ${by}` } : outcome;
 }
 
 /** `runMeno`, of what came in. */
@@ -251,7 +251,7 @@ export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[
     kind === "as-conformers"
       ? await inTurns((due) => asConformersInTurns(entries, due, past), how)
       : await inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
-  return toldBy(done, kind, entries, own);
+  return done && toldBy(done, kind, entries, own);
 }
 /**
  * Duplicates on structures drawn done in turns, as on molecules in 3D

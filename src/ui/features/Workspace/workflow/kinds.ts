@@ -121,7 +121,7 @@ export type KindInfo = {
   menoToo?: true;
   /** Its options, where Meno does it. */
   options?: readonly Option[];
-  /** What must be known of its entries before it runs, where something must: which stereoisomer each is (`configurations`, workflow/configurations) - read by Meno, every entry its own. */
+  /** What must be known of its entries before it runs, where something must: which stereoisomer each is (`configurations`, workflow/configurations) - read by Meno, or by the plugin chosen for it, every entry its own. */
   perceives?: "configurations";
   /** Where it needs them known only with some options: whether these do (Duplicates' mirror images counted in). Unsaid, always. */
   perceivesWith?: (v: OptionValues) => boolean;

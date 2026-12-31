@@ -4355,7 +4355,9 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   values by the permutation, and one that cannot refuses such a set,
   saying why (none is built yet). Counting in asks which stereoisomer
   each entry is first, and refuses where one is not known: a chiral
-  molecule's mirror image is its enantiomer, never counted in.
+  molecule's mirror image is its enantiomer, never counted in. Meno tells
+  it, or the plugin chosen for it, which the step then names (PLUGINS.md,
+  *Configurations*).
 
 ### The runner seam (2026-10-22)
 
