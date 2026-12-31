@@ -48,7 +48,7 @@ import { pageThreadsOf } from "../../../../../lib/cores";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import { partOf } from "../../chem/structuresIn";
 import { drawnHashesAsked, entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, recordNumber, setEntries, type DrawnEntry, type SetEntry, setMolecules } from "../../workflow/entries";
-import { madeFrom, notDescribedWhy, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown } from "../../workflow/entriesMade";
+import { madeFrom, noFieldWhy, notDescribedWhy, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown } from "../../workflow/entriesMade";
 import { convergedOf } from "../../workflow/converged";
 import { heldWhy } from "../../workflow/convergedSaid";
 import { runTook } from "../../workflow/runTime";
@@ -1866,9 +1866,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const skeletons = new Set(skeletonEntries(kind, entries));
     if (skeletons.size === entries.length) return void fail(id, skeletonWhy(entries.length), at, key, undefined, left, MENO.id);
     const before = new Map<number, Refusal>(refused.map((r) => [r.entry, refusalOf(r)]));
+    const molecules = new Map(d.molecules3d.map((m) => [m.id, m]));
     entries.forEach((e, entry) => {
       const mine = wired?.each[entry];
-      const why = (mine && "why" in mine ? mine.why : null) ?? spinUnsaidWhy(kind, e) ?? (skeletons.has(entry) ? skeletonWhy() : null);
+      const why = (mine && "why" in mine ? mine.why : null) ?? spinUnsaidWhy(kind, e) ?? (skeletons.has(entry) ? skeletonWhy() : null) ?? noFieldWhy(e.from == null ? undefined : molecules.get(e.from));
       if (why && !before.has(entry)) before.set(entry, refusalOf({ entry, why }));
     });
     // (options its entries take from a property, each its own: lib/boundOptions)

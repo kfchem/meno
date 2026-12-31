@@ -337,6 +337,20 @@ describe("Minimise with restraints, done by Meno", () => {
     expect(given("failed")).toEqual([]);
   });
 
+  it("sends a molecule whose bond orders nobody knows out of Failed as it came, and does it once they are given", async () => {
+    const { st, doc, step, given, ran } = page([ferrocene(), ethane()]);
+    const orders = (bondOrders?: "unknown" | "estimated") => doc.edit("orders", (d) => ({ ...d, molecules3d: d.molecules3d.map((m, k) => (k ? m : { ...m, bondOrders })) }));
+    orders("unknown");
+    await st().runStep(step);
+    expect(given("out")).toHaveLength(1);
+    expect(given("failed")[0].atoms[0].el).toBe("Fe");
+    expect(ran().said).toMatch(/1 of 2 failed \(1: refused: Its bond orders are not known, and a force field goes by them\)$/);
+    // (estimated from where its atoms stand, as the chemist asked: they are what its mark says they are)
+    orders("estimated");
+    await st().runStep(step);
+    expect(given("out")).toHaveLength(2);
+  });
+
   it("sends what is no structure out of Failed as it came, saying so, and does the rest", async () => {
     const { st, step, given, ran } = page([around("C", [["*", [1.5, 0, 0]], ["H", [-0.4, 1, 0]], ["H", [-0.4, -0.5, 0.9]], ["H", [-0.4, -0.5, -0.9]]]), ethane()]);
     await st().runStep(step);

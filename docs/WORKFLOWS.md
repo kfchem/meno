@@ -2452,7 +2452,10 @@ browser alike (`minimised.ts`; the field and the way down, ARCHITECTURE.md,
   never two fields in one molecule, and one for all its conformers, as the
   field depends on the atoms and bonds alone (ARCHITECTURE.md, `fieldFor`).
   Only what is no structure, an R group or a dummy atom, goes out of *Failed*
-  for its atoms, saying so.
+  for its atoms, saying so - and a molecule whose bond orders nobody knows
+  (*Bond orders unknown*: a metal complex out of an XYZ file), as each would
+  stand for a single bond, a shape it does not have. *Bond orders from
+  SMILES* or *Estimate bond orders from distances* gives them.
 - **Which one did it is said**: on the step's line, how many went by UFF
   though another was chosen ("2 of 2 · 1 by UFF"); in what the molecule says
   of how it was made, why and at which atoms ("UFF: MMFF94 has no atom type
