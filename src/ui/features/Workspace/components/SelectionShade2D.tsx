@@ -6,13 +6,14 @@ import { TAU, follow } from "../../../theme/motion";
 import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, END_OF_DISC, SELECTION_DEPTH, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
 import type { Model } from "../store/types";
 import { FIRST_STRENGTH } from "../utils/appear";
+import type { Goes } from "./drawnLayoutContext";
 import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
 import { UNDER_INK } from "../pageGl/levels";
 import { useNoPaper } from "../pageParts";
 import { cutOut } from "./cutOut";
 
 /** A part of the drawing shaded as selected, how far into view, and where it was last. */
-type Part = ShadedPart & { level: number };
+type Part = ShadedPart & { level: number; /** Of atoms deleted, drawn back into what is left: those it stands by, how strong it was as they went, and where. */ back?: { by: number[]; level: number } };
 
 const white = new THREE.Color("#ffffff");
 const shade = new THREE.Color(SELECTION_SHADE);
@@ -59,6 +60,7 @@ export default function SelectionShade2D({
   gone,
   held,
   faded,
+  goes,
 }: {
   shown: Model;
   atoms: ReadonlySet<number>;
@@ -77,6 +79,8 @@ export default function SelectionShade2D({
   held?: ReadonlySet<number>;
   /** The atoms of those coming or going at their size, by their strength alone (`DrawnLayout`'s `faded`): their shade at its size too. */
   faded?: ReadonlySet<number>;
+  /** The atoms deleted that draw back into what is left (`DrawnLayout`'s `goes`): their shade goes with them, at their pace. */
+  goes?: Goes;
 }) {
   const clicked = useRef(click);
   clicked.current = click;
@@ -101,6 +105,7 @@ export default function SelectionShade2D({
 
   // each part as it is now, and where it stands; those let go kept till they are out of view
   const now = useMemo(() => selectedParts(shown, atoms, bonds, sizes, gone, held, faded), [shown, atoms, bonds, sizes, gone, held, faded]);
+  const bondsWere = useRef(shown.bonds);
   // (written in the same commit as the layout they stand by, as the drawing's lines are: a frame drawn between would show the
   // shade where the structure was, and as large as it was)
   useLayoutEffect(() => {
@@ -109,12 +114,28 @@ export default function SelectionShade2D({
     for (const [k, e] of parts.current) if (e.left && !now.has(k)) parts.current.delete(k);
     // (there from the first of a structure coming into view: with it, not on a fade of its own)
     const first = (p: ShadedPart) => (p.strength != null && p.strength <= FIRST_STRENGTH ? 1 : 0);
-    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? first(p), k: undefined, left: undefined, ...p });
+    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? first(p), k: undefined, left: undefined, back: undefined, ...p });
+    // (of atoms deleted, on their way into what is left: where they are drawn, as strong as there is way left - and gone as they are)
+    const were = bondsWere.current;
+    bondsWere.current = shown.bonds;
+    for (const [k, e] of parts.current) {
+      if (now.has(k)) continue;
+      const id = parseInt(k.slice(1), 10);
+      const bond = !e.back && goes && e.bond ? were.find((b) => b.id === id) : undefined;
+      const back = e.back ?? { by: bond ? [bond.a, bond.b] : [id], level: e.level };
+      const its = goes ? back.by.map((a) => goes.at.get(a)) : [];
+      if (!its.some(Boolean)) {
+        if (e.back) parts.current.delete(k);
+        continue;
+      }
+      const on = e.bond ? { bond: { p: its[0] ?? e.bond.p, q: its[1] ?? e.bond.q } } : e.end ? { end: its[0] } : { atom: its[0] };
+      parts.current.set(k, { ...e, ...on, back, level: back.level * (1 - goes!.e) });
+    }
     chosen.current = new Set(now.keys());
     paint();
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now, invalidate, noPaper]);
+  }, [now, goes, invalidate, noPaper]);
 
   /** The instances written from the parts: where each stands, and its colour as far as it is in view. */
   const paint = () => {
@@ -192,6 +213,7 @@ export default function SelectionShade2D({
         e.level = s.back ? 0 : 1;
         continue;
       }
+      if (e.back) continue;
       const to = chosen.current.has(k) ? 1 : 0;
       if (e.level !== to) {
         const n = follow(e.level, to, d, TAU.quick);

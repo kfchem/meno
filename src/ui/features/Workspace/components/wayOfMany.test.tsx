@@ -524,8 +524,15 @@ describe("a structure that atoms come to, or go from", () => {
     const gone = newest(doc);
     await act(async () => doc.edit("delete", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.filter((a) => a.id !== gone), bonds: d.model.bonds.filter((b) => b.a !== gone && b.b !== gone) } })));
     expect(total(now())).toBeGreaterThan(was + 1.1);
+    // (what marks it is told how far on it is, and where: components/SelectionShade2D)
+    expect([...now().goes!.at.keys()]).toEqual([gone]);
+    const { e } = now().goes!;
+    expect(e).toBeGreaterThan(0);
+    for (let i = 0; i < 3; i++) await frame();
+    expect(now().goes!.e).toBeGreaterThan(e);
     for (let i = 0; i < 16; i++) await frame();
     expect(total(now())).toBeCloseTo(was, 6);
+    expect(now().goes).toBeUndefined();
   });
 
   it("takes ten atoms put on one after the other at 40 ms each at its own frame, with no jump", async () => {

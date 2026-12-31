@@ -910,7 +910,10 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   laidBy.current = { model, given: [style, layoutZoom, fonts, abbreviations], rings: [aromaticEnabled, aromaticRings, ringFills] };
   // (and the atoms on their way out of another, or into one, where they are drawn)
   const onWay = layout !== endLaid.current?.layout && glide.current?.way?.end === endLaid.current?.layout ? glide.current?.way : undefined;
-  lastLaid.current = { atoms: written, bonds: shownBonds, layout, on: onWay && atomsOnWay(onWay, glide.current!.e) };
+  const atOnWay = onWay && atomsOnWay(onWay, glide.current!.e);
+  lastLaid.current = { atoms: written, bonds: shownBonds, layout, on: atOnWay };
+  const back = atOnWay && [...atOnWay].filter(([, a]) => a.into != null);
+  const goes = back?.length ? { e: glide.current!.e, at: new Map(back) } : undefined;
   // (a page put on that something else was drawn ahead of, or what was, drawn: let go of once the page is that one and its move is over)
   if (ahead.current && (ahead.current.model === model ? !glide.current : drawnFrom.current !== model)) ahead.current = null;
   drawnFrom.current = model;
@@ -956,7 +959,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   };
   const value = useMemo(
     () => {
-      const whole: DrawnLayout = { atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters, way: endLaid.current && glide.current?.plan !== STAYS ? glide.current?.was : undefined, over: endLaid.current && glide.current?.plan === STAYS ? glide.current.way : undefined, goingOver: endLaid.current != null, end: endLaid.current ? { atoms: ended, layout: endLaid.current.layout } : undefined };
+      const whole: DrawnLayout = { atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters, way: endLaid.current && glide.current?.plan !== STAYS ? glide.current?.was : undefined, over: endLaid.current && glide.current?.plan === STAYS ? glide.current.way : undefined, goingOver: endLaid.current != null, end: endLaid.current ? { atoms: ended, layout: endLaid.current.layout } : undefined, goes };
       if (!layout.byLevel) return { ...whole, levels: [{ level: 0, drawn: whole }] };
       const levelled = [...layout.byLevel].sort((a, b) => a[0] - b[0]);
       return { ...whole, levels: levelled.map(([level, part]) => ({ level, drawn: { ...whole, layout: part, letters: letters.shareOf(level) } })) };

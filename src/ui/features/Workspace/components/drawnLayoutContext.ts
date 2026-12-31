@@ -40,7 +40,10 @@ export type DrawnLayout = {
   over?: object;
   /** Whether it goes over so: how strong what comes and goes of it is, a ring's circle, is said by its layout (`Layout.faint`), frame by frame. */
   goingOver?: boolean;
+  /** While atoms deleted draw back into what is left, how far on they are, 0 to 1, and where each is drawn: what marks them goes with them (SelectionShade2D). */
+  goes?: Goes;
 };
+export type Goes = { e: number; at: ReadonlyMap<number, { x: number; y: number }> };
 
 /** The drawing as the document has it, for what the pointer hits: not the picture of it on its way there. */
 export const endOf = (drawn: DrawnLayout): { atoms: LAtom[]; layout: Layout } => drawn.end ?? drawn;

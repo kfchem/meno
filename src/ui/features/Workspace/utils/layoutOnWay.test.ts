@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
-import type { Atom, Bond, Circle, Layout, LineSeg } from "../../../../lib/chem/layout2d";
+import { NOBODY, type Atom, type Bond, type Circle, type Layout, type LineSeg, type Poly } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { glideAt, partsOf, planGlide } from "./glide";
@@ -311,10 +311,10 @@ describe("a structure drawn otherwise where it stands", () => {
 });
 
 describe("a structure that atoms come to, or go from", () => {
-  type A = [id: number, x: number, y: number, el?: string];
+  type A = [id: number, x: number, y: number, el?: string, charge?: number];
   type B = [a: number, b: number, order?: 1 | 2 | 3, stereo?: "up" | "down"];
   const laid = (atoms: A[], bonds: B[], on?: LaidDrawing["on"]): LaidDrawing => {
-    const as = atoms.map(([id, x, y, el = "C"]) => ({ id, el, x, y }) as Atom);
+    const as = atoms.map(([id, x, y, el = "C", charge]) => ({ id, el, x, y, ...(charge ? { charge } : {}) }) as Atom);
     const at = (id: number) => as.findIndex((a) => a.id === id);
     const bs = bonds.map(([p, q, order = 1, stereo = "none"]) => ({ id: 100 * p + q, a1: at(p), a2: at(q), order, stereo, ...(stereo !== "none" ? { narrow: at(p) } : {}) }) as Bond);
     return { atoms: as, bonds: bs, layout: layoutByStructure(as, bs, opts, 40, structureLayouts(), [], false, new Map()), ...(on ? { on } : {}) };
@@ -580,7 +580,7 @@ describe("a structure that atoms come to, or go from", () => {
     const k = 50;
     expect(onWay(changed(k, (l) => [{ ...l, color: "#ff0000" }])).lines).toBe(plain.lines + 1);
     expect(onWay(changed(k, (l) => [{ ...l, y1: l.y1 + 0.01 }])).lines).toBe(plain.lines + 1);
-    const faint = { ...before, layout: { ...before.layout, faint: { lines: before.layout.lines.map((_, i) => (i === k ? 0.5 : 1)) } } };
+    const faint = { ...before, layout: { ...before.layout, faint: { lines: Float32Array.from(before.layout.lines, (_, i) => (i === k ? 0.5 : 1)) } } };
     expect(onWay(faint).lines).toBe(plain.lines + 1);
     expect(lines(layoutOnWay(from(faint, after), 0)).length).toBe(lines(layoutOnWay(from(before, after), 0)).length);
     expect(layoutOnWay(from(faint, after), 0.5).faint!.lines!.filter((v) => v > 0.6 && v < 0.9)).toHaveLength(1);
@@ -612,6 +612,36 @@ describe("a structure that atoms come to, or go from", () => {
       expect(Math.min(Math.hypot(first.x1 - p.x, first.y1 - p.y), Math.hypot(first.x2 - p.x, first.y2 - p.y))).toBeLessThan(1e-6);
       expect(Math.min(Math.hypot(first.x1 - q.x, first.y1 - q.y), Math.hypot(first.x2 - q.x, first.y2 - q.y))).toBeLessThan(1e-6);
     }
+  });
+
+  it("has a charge's sign come and go in the time of a letter, where the symbol it is by stays, or it is by a bare corner; and at once with a symbol that is another", () => {
+    const three = (el: string, charge?: number) => laid([[1, 0, 0], [2, 1.3, 0.75, el, charge], [3, 2.6, 0]], [[1, 2], [2, 3]]);
+    /** How strong the sign of `d` is drawn, `e` of the way and `tint` of a letter's fade in: each of its strokes, all alike. */
+    const sign = (d: Layout, whole: LaidDrawing) => {
+      const { layout } = whole;
+      const { whose } = layout.parts![0];
+      const its = [...layout.polys.filter((_, i) => whose!.polys[i] > NOBODY), ...layout.lines.filter((_, i) => whose!.lines[i] > NOBODY)];
+      expect(its).toHaveLength(42);
+      return [...new Set(its.map((m) => {
+        const kind = "points" in m ? "polys" : "lines";
+        const near = (o: object): boolean => Object.entries(m).every(([k, v]) => (k === "color" || k === "widthPx" ? true : k === "points" ? (o as Poly).points.length === v.length && (o as Poly).points.every((q, j) => Math.hypot(q.x - v[j].x, q.y - v[j].y) < 1e-6) : Math.abs((o as Record<string, number>)[k] - v) < 1e-6));
+        const i = d[kind].findIndex(near);
+        return i < 0 ? 0 : (d.faint?.[kind]?.[i] ?? 1);
+      }))];
+    };
+    for (const [el, was] of [["N", undefined], ["C", undefined]] as const) {
+      const [plain, charged] = [three(el, was), three(el, 1)];
+      expect(sign(charged.layout, charged)).toEqual([1]);
+      const [comes, goes] = [from(plain, charged), from(charged, plain)];
+      expect([comes.goes, goes.goes]).toEqual([true, true]);
+      for (const [e, tint] of [[0.21, 0.14], [0.5, 0.4], [0.9, 1]]) {
+        expect(sign(layoutOnWay(comes, e, tint), charged)).toEqual([expect.closeTo(tint, 6)]);
+        expect(sign(layoutOnWay(goes, e, tint), charged)).toEqual([expect.closeTo(1 - tint, 6)]);
+      }
+    }
+    // (another symbol: its letters are there at once, and the sign with them)
+    const other = three("N", 1);
+    expect(sign(layoutOnWay(from(three("O"), other), 0.2, 0.1), other)).toEqual([1]);
   });
 
   it("is on no way where a whole structure comes beside one that stays", () => {

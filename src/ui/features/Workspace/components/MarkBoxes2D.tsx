@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
-import { DURATION, EASE, eased } from "../../../theme/motion";
+import { DURATION } from "../../../theme/motion";
 import { fadingOut } from "./labelFade";
 import { boxFill, outlineBand, type MarkBoxShape } from "./markBox";
 import { pageLength } from "../utils/pageScale";
@@ -27,8 +27,8 @@ const ORDER = 40;
  * its atom's label, a ring round an atom with none, dashed round what can
  * be read either way - drawn by WebGL with the page, so that they never
  * lag a pan or a zoom: their place and size, their outline and its
- * dashes, in the page's units: as large on the page at every zoom. Each comes in and goes out as
- * an element's meno-fade-in and -out would (`leaving`: the keys going),
+ * dashes, in the page's units: as large on the page at every zoom. Each comes in and goes out in
+ * DURATION.quick, evenly (`leaving`: the keys going),
  * and is not there in a talk while the structure of its atoms is not (`atomsOf`).
  */
 export default function MarkBoxes2D({ boxes, leaving, atomsOf }: { boxes: readonly MarkBox[]; leaving: ReadonlySet<string>; atomsOf: (key: string) => readonly number[] }) {
@@ -37,9 +37,11 @@ export default function MarkBoxes2D({ boxes, leaving, atomsOf }: { boxes: readon
   const dpr = useThree((s) => s.viewport.dpr);
   const level = useRef(new Map<string, number>());
   const materials = useRef(new Map<string, THREE.MeshBasicMaterial[]>());
+  const onWay = useRef(false);
   useEffect(() => invalidate(), [boxes, leaving, invalidate]);
   useFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 20);
+    // (begun, one step on, whatever time went by before it: a page at rest draws no frames)
+    const d = Math.min(dt, onWay.current ? 1 / 20 : 1 / 60);
     let going = false;
     // (its outline thinner than a device pixel: a device pixel wide and as much fainter - components/drawnInk)
     const device = devicePx((camera as THREE.OrthographicCamera).zoom || 1, dpr);
@@ -48,16 +50,16 @@ export default function MarkBoxes2D({ boxes, leaving, atomsOf }: { boxes: readon
       const was = level.current.get(b.key) ?? 0;
       const to = leaving.has(b.key) ? 0 : 1;
       const now = to > was ? Math.min(1, was + d / DURATION.quick) : fadingOut(was, d, DURATION.quick);
+      // (evenly, as a charge's sign does, in and out alike: one going as it comes has no jump)
       level.current.set(b.key, now);
       if (now !== to) going = true;
-      // (on Meno's curve, in and back out along it: one going as it comes has no jump)
-      const shown = eased(EASE, now);
       for (const m of materials.current.get(b.key) ?? []) {
-        if (m.userData.widen) thinStroke(m, border, device, (m.userData.most as number) * shown);
-        else m.opacity = (m.userData.most as number) * shown;
+        if (m.userData.widen) thinStroke(m, border, device, (m.userData.most as number) * now);
+        else m.opacity = (m.userData.most as number) * now;
       }
     }
     for (const k of [...level.current.keys()]) if (!boxes.some((b) => b.key === k)) level.current.delete(k);
+    onWay.current = going;
     if (going) invalidate();
   });
   return (

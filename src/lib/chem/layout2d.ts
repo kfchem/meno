@@ -874,7 +874,8 @@ export type LayoutPart = { atom: number; its?: { atoms: readonly number[]; bonds
 
 /**
  * Whose each line, shape and filled circle of a structure's layout is, in their order: a bond's, by its place `k`; an atom's - a join
- * there -, by `-1 - i`; past the end of the list, or `NOBODY`'s, one that is told of none (a bracket's, a label's mark). What a drawing
+ * there -, by `-1 - i`; past the end of the list, or `NOBODY`'s, one that is told of none (a bracket's); past `NOBODY`, a sign beside an
+ * atom's label or its corner - a charge's, a radical's dots -, by `NOBODY + 1 + i`. What a drawing
  * on its way from one shape to another finds each of them again by (Workspace/utils/layoutOnWay).
  */
 export type Whose = { lines: number[]; polys: number[]; fills: number[] };
@@ -1205,10 +1206,17 @@ function labelMarks(
   set: LabelSet,
   lineWorld: number,
   lwPx: number,
-): { lines: LineSeg[]; polys: Poly[]; fills: Circle[] } {
+): { lines: LineSeg[]; polys: Poly[]; fills: Circle[]; whose: Whose } {
   const lines: LineSeg[] = [];
   const polys: Poly[] = [];
   const fills: Circle[] = [];
+  const whose: Whose = { lines: [], polys: [], fills: [] };
+  const drawn = { lines, polys, fills };
+  // (whose what is drawn since is: the atom's of the label `t`)
+  const said = (t: TextItem) => {
+    const i = t.atom ?? t.markOf;
+    for (const kind of ["lines", "polys", "fills"] as const) while (whose[kind].length < drawn[kind].length) whose[kind].push(i == null ? NOBODY : NOBODY + 1 + i);
+  };
   for (const t of texts) {
     // (most labels have neither)
     if (!t.twoElectrons && !t.runs?.some((r) => r.mark)) continue;
@@ -1240,8 +1248,9 @@ function labelMarks(
       lines.push({ x1: c.x - arm, y1: c.y, x2: c.x + arm, y2: c.y, widthPx: lwPx * light, ...color });
       if (run.text === "+") lines.push({ x1: c.x, y1: c.y - arm, x2: c.x, y2: c.y + arm, widthPx: lwPx * light, ...color });
     }
+    said(t);
   }
-  return { lines, polys, fills };
+  return { lines, polys, fills, whose };
 }
 
 /** Whether a label's run `k` is its atom's charge or its radical's dots: set after its symbol, above the line. */
@@ -6616,9 +6625,13 @@ export function layoutMolecule(
   const units = opts.units ?? "px";
   const lwPx = Math.max(units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx, leastLinePx(opts));
   const marks = labelMarks(texts, toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts), pxToWorld(lwPx, zoom), lwPx);
-  pushAll(prim.lines, marks.lines);
-  pushAll(prim.polys, marks.polys);
-  pushAll(prim.fills, marks.fills);
+  for (const kind of ["lines", "polys", "fills"] as const) {
+    if (whose && marks[kind].length) {
+      while (whose[kind].length < prim[kind].length) whose[kind].push(NOBODY);
+      pushAll(whose[kind], marks.whose[kind]);
+    }
+    pushAll<LineSeg | Poly | Circle>(prim[kind], marks[kind]);
+  }
   // behind it all, the rings' fills and the parts' highlights
   const under = underOf(atoms, bonds, labels, opts, zoom);
   // A label hangs off its atom, so the drawing is wider than the atoms are:
