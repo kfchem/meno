@@ -249,7 +249,7 @@ describe("an arrow selected and taken off, or undone", () => {
       expect(s.light).toBeLessThanOrEqual(seen[i - 1].light);
     }
     expect(seen.filter((s) => s.light > 0 && s.light < whole.light).length).toBeGreaterThan(5);
-    expect(seen.at(-1)).toEqual({ light: 0, handles: [], heard: false });
+    expect(seen[seen.length - 1]).toEqual({ light: 0, handles: [], heard: false });
   });
 
   it("is not lit as it was when it is done again", async () => {
