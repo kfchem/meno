@@ -137,6 +137,13 @@ describe("a panel's pages, one over the other", () => {
     expect(names()).toEqual(["long"]);
   });
 
+  it("where nothing is eased, the one left is simply gone", async () => {
+    const { show, page } = await panel("long");
+    delete (FakeNode.prototype as unknown as Record<string, unknown>).animate;
+    await show("short");
+    expect([page("long"), page("short")].map(Boolean)).toEqual([false, true]);
+  });
+
   it("a line that comes into the new page meanwhile has its room too, and nothing is watched once they are over", async () => {
     const { show, page, room } = await panel("long");
     await show("short");

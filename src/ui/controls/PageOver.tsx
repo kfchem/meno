@@ -100,7 +100,8 @@ function Page({ was, children }: { was: RefObject<string | null>; children: Reac
     const opens = !made.current && was.current === null;
     made.current = true;
     if (opens) return;
-    if (!el?.animate) return here ? undefined : gone();
+    // (nothing eased: gone as soon as the pages round it know it goes, which they do after this)
+    if (!el?.animate) return here ? undefined : queueMicrotask(gone);
     el.style.display = "";
     // (gone, it stays unseen till it is taken away)
     const run = el.animate([{ opacity: from }, { opacity: here ? 1 : 0 }], { ...OVER, fill: here ? "none" : "forwards" });
