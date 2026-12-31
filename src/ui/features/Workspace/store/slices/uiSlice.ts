@@ -418,7 +418,7 @@ export function createUiSlice(
 
     requestFit: (byHand = false) =>
       set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1, fitKept: prev.fitNonce + 1, ...(byHand ? { fitByHand: prev.fitNonce + 1 } : {}) })),
-    fitDropped: () => set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1 })),
+    fitAsOpened: (at = null) => set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1, openedFit: { n: prev.fitNonce + 1, at } })),
     keepFit: () => set((prev: EditorState) => ({ ...prev, fitKept: prev.fitNonce })),
     viewWithStep: () => {
       const before = doc.peek("undo");

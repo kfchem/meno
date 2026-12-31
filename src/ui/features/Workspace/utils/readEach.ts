@@ -107,10 +107,10 @@ export function putStructure(st: EditorState, result: ProcessedFileResult, at: P
   const dy = place.y - result.centroid.y;
   const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
   // (put past the edge of a page wider than the view: the view goes to show it, eased - modelSlice `appendModel`)
-  st.appendModel(editorModelOf(shifted), importedScheme(result, dx, dy, style, place));
+  st.appendModel(editorModelOf(shifted), importedScheme(result, dx, dy, style, place), place);
 }
 
-/** A drawing opened, a record's or one read from a file: in free space near `at`, never on a shape or in one, nor in a conversation's frame (./freePlace `roomByItself`), selected, one step to undo - and seen, the view eased to it as little as shows it (./arrivalView): one a reader gave of its file (`given`), on a page with nothing on it, whole, as a structure's file opened there is. */
+/** A drawing opened, a record's or one read from a file: in free space near `at`, never on a shape or in one, nor in a conversation's frame (./freePlace `roomByItself`), selected, one step to undo - and seen, the view eased to it as little as shows it (./arrivalView): one a reader gave of its file (`given`), on a page with nothing on it, in the middle of the view, as a structure's file opened there is (store `fitAsOpened`). */
 export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, at: Pt, given = false): void {
   const st = store.getState();
   const whole = given && nothingOnPage(st.writing());
@@ -118,7 +118,7 @@ export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, 
   const put = () => st.pasteModel(centredAt(drawn, roomByItself(st, pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, true), at, style, [], drawn)), "add structure");
   if (!whole) return putAndShown(store, put);
   put();
-  store.getState().requestFit();
+  store.getState().fitAsOpened();
   store.getState().viewWithStep();
 }
 
@@ -129,7 +129,11 @@ export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, 
 export function openStructure(st: EditorState, result: ProcessedFileResult): void {
   const { add, dx, dy } = openedPlace(isBlankDocument(st.writing()), st.model.atoms, result);
   const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
-  st[add ? "appendModel" : "openModel"](editorModelOf(shifted), importedScheme(result, dx, dy, style3dOf(st)));
+  const scheme = importedScheme(result, dx, dy, style3dOf(st));
+  const at = { x: result.centroid.x + dx, y: result.centroid.y + dy };
+  if (add) return st.appendModel(editorModelOf(shifted), scheme, at);
+  st.openModel(editorModelOf(shifted), scheme);
+  st.fitAsOpened(at);
 }
 
 /**
@@ -156,14 +160,14 @@ export function openRecorded(store: { getState: () => EditorState }, record: Dra
   store.getState().keepFit();
 }
 
-/** The drawing a reader gave of the file a canvas is opened with: where its document starts, as a structure's file is (store `openModel`) - nothing to undo, nothing unsaved -, in the workspace's style, its middle at the page's, seen whole; on a canvas drawn on as it was read, put beside that (`putOpened`). */
+/** The drawing a reader gave of the file a canvas is opened with: where its document starts, as a structure's file is (store `openModel`) - nothing to undo, nothing unsaved -, in the workspace's style, its middle at the page's, seen as that is (store `fitAsOpened`); on a canvas drawn on as it was read, put beside that (`putOpened`). */
 export function openGiven(store: { getState: () => EditorState }, drawn: Drawn): void {
   const st = store.getState();
   const middle = { x: 0, y: 0 };
   if (!isBlankDocument(st.writing())) return putOpened(store, drawn, middle, true);
   const placed = drawnInStyle(centredAt(drawn, middle), st.docStyle);
   st.openModel(placed, { ...schemeOf(placed), pictures: (placed.pictures ?? []).map(({ id: _id, ...p }) => p) });
-  store.getState().keepFit();
+  store.getState().fitAsOpened();
 }
 
 /**
@@ -187,7 +191,7 @@ export function putAnswered(st: EditorState, groups: readonly (readonly ReadFile
   const result: ProcessedFileResult = { model: { atoms: [], bonds: [] } as unknown as ProcessedFileResult["model"], centroid: { x: 0, y: 0 }, molecules3d: molecules };
   const style = style3dOf(st);
   const place = placeOpened(st, result, importedScheme(result, 0, 0, style, { x: 0, y: 0 }, true), at, styleOf(st.docStyle), true);
-  st.appendModel(editorModelOf(result.model), importedScheme(result, place.x, place.y, style, place, true));
+  st.appendModel(editorModelOf(result.model), importedScheme(result, place.x, place.y, style, place, true), place);
 }
 
 type Text = Extract<FileRead, { kind: "text" }>;

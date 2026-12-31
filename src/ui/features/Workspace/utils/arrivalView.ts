@@ -40,11 +40,11 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
   return made;
 }
 
-/** A file's drawing put down by `put`, seen: on a page with nothing on it fitted, as a structure's file dropped there is (store `appendModel`); on any other as all that is put down is (`putAndShown`). */
+/** A file's drawing put down by `put`, seen: on a page with nothing on it in the middle of the view, as a structure's file dropped there is (store `fitAsOpened`); on any other as all that is put down is (`putAndShown`). */
 export function putFileShown<R>(store: Pick<EditorStore, "getState">, put: () => R): R {
   if (!nothingOnPage(store.getState().writing())) return putAndShown(store, put);
   const made = put();
-  store.getState().fitDropped();
+  store.getState().fitAsOpened();
   store.getState().viewWithStep();
   return made;
 }
