@@ -132,7 +132,9 @@
 }
 
 /* Coming into view: a tab's body as the tab is chosen, a settings section,
-   a view taking a tab's place (src/ui/theme/motion.ts, DURATION.quick). */
+   a view taking a tab's place: the same share of it in every frame, over
+   DURATION.base, so that no half of it is there at once
+   (src/ui/theme/motion.ts, `evenly`). */
 @keyframes meno-fade-in {
   from {
     opacity: 0;
@@ -142,7 +144,7 @@
   }
 }
 .meno-fade-in {
-  animation: meno-fade-in 120ms var(--ease-meno) both;
+  animation: meno-fade-in 160ms linear both;
 }
 /* Going out of view, kept in it while it does (src/ui/theme/presence.ts). */
 @keyframes meno-fade-out {
@@ -192,7 +194,7 @@
    held by a large one's reading, the browser's own animation going on (Workspace's drop mark). */
 .meno-drop-mark,
 .meno-in-a-moment {
-  animation: meno-fade-in 160ms var(--ease-meno) 220ms both;
+  animation: meno-fade-in 160ms linear 220ms both;
 }
 
 /* The layer the page's HTML goes in (Workspace/components/coverLayer): clipped, so that it is no box that can be

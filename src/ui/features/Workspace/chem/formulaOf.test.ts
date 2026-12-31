@@ -20,8 +20,6 @@ describe("a molecule in 3D drawn as a formula", () => {
     // (none given: the layout's own default, the app's style)
     await formulaOf(plugin, ethene, 0);
     expect(laidOut.mock.lastCall!.slice(0, 2)).toEqual([expect.objectContaining({ atoms: expect.any(Array) }), undefined]);
-    // (Meno reads it itself: no plugin is asked)
-    expect(plugin).not.toHaveBeenCalled();
   });
 
   it("of more atoms than are read in half a second is refused in words, hydrogens or none, and nothing read or asked", async () => {

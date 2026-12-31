@@ -37,12 +37,12 @@ export type Role = {
 };
 
 export const ROLES = {
-  smiles: { name: "Structures from SMILES Meno cannot lay out", where: "chemistry" },
+  smiles: { name: "Structures from SMILES", where: "chemistry" },
   pictures: { name: "Structures read from pictures", where: "chemistry", unsure: true },
   stereoisomers: { name: "Stereoisomers of what is drawn without a configuration", where: "molecules3d" },
   configurations: { name: "Which stereoisomer each molecule in 3D is", where: "molecules3d" },
   conformers: { name: "Structures in 3D, and their conformers", where: "molecules3d", options: true },
-  drawing: { name: "A molecule in 3D drawn as a formula", where: "molecules3d" },
+  drawing: { name: "Formulas drawn from molecules in 3D", where: "molecules3d" },
   render: { name: "Pictures and films of molecules in 3D, rendered", where: "molecules3d", options: true },
   "language-model": { name: "Talking with a model, in a conversation", where: "conversations", options: true, hosts: true },
   names: { name: "A structure found by its name, in a database outside Meno", where: "chemistry", hosts: true, accepts: true },
@@ -65,7 +65,7 @@ export const isRole = (id: string): id is RoleId => Object.prototype.hasOwnPrope
  * The roles Meno fills itself, with no plugin: who is taken where nobody has chosen one (lib/roles/worker `filledByMeno`). A plugin that
  * fills it stays beside it - for a workflow's step, and wherever it was chosen.
  */
-export const MENO_FILLS: readonly RoleId[] = ["stereoisomers"];
+export const MENO_FILLS: readonly RoleId[] = ["smiles", "drawing", "stereoisomers"];
 
 /**
  * Roles an earlier Meno asked of a plugin and this one does itself: `checks`, what a structure drawn is made of (now

@@ -106,11 +106,27 @@ async function drawn(kind: "electrons" | "link") {
     draw(laid());
   });
   mounted.push(() => act(async () => void root.unmount()));
-  const shape = () => pushesShown(store).find((x) => x.id === id)!.shape;
+  const shape = () => pushesShown(store).find((x) => x.id === id)?.shape as ReturnType<typeof pushesShown>[number]["shape"];
+  /** How strong the light round an arrow is drawn, and each handle's disc; whether any of it, of one gone, hears the pointer. */
+  const lit = () => {
+    const out = { light: 0, handles: [] as number[], heard: false };
+    (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { scene: THREE.Scene } } }>).get(canvas)!.store.getState().scene.traverse((o) => {
+      const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+      if (!m.isMesh || !m.material.visible) return;
+      const goes = (x: THREE.Object3D | null): boolean => !!x && (x.name.startsWith("push-gone-") || goes(x.parent));
+      if (m.renderOrder === -1) out.light = m.material.opacity;
+      else if (m.renderOrder === 41) out.handles.push(m.material.opacity);
+      else return;
+      if (goes(m) && m.raycast === THREE.Mesh.prototype.raycast) out.heard = true;
+    });
+    return out;
+  };
   return {
     st,
     id,
+    doc,
     shape,
+    lit,
     /** How many frames the last one asked for. */
     asked: () => asked.mock.calls.length,
     /** Whether it is still on its way: each frame asks for the next while it is. */
@@ -205,5 +221,46 @@ describe("an arrow laid again otherwise than it was", () => {
     const letGo = await d.does(() => d.st().endPanHold(1));
     expect(apart(letGo, other)).toBeCloseTo(0, 9);
     expect(apart(await d.frame(MOVE + 1), other)).toBeCloseTo(0, 9);
+  });
+});
+
+describe("an arrow selected and taken off, or undone", () => {
+  it("has its light and its handles go with it, a part of them in each frame, and hears no pointer by them", async () => {
+    const p = await drawn("electrons");
+    await p.does(() => p.st().selectPushes([p.id]));
+    await p.frame(600);
+    const whole = p.lit();
+    expect(whole.handles).toEqual([1, 1, 1]);
+    expect(whole.light).toBeGreaterThan(0);
+    await p.does(() => p.st().removePush(p.id));
+    const seen = [p.lit()];
+    for (let i = 0; i < 16; i++) {
+      await p.frame(FRAME);
+      seen.push(p.lit());
+    }
+    // (there as it is taken off, and no frame takes more than a third of it)
+    expect(seen[0].light).toBeCloseTo(whole.light, 6);
+    expect([seen[0].handles, seen[1].handles.length]).toEqual([[1, 1, 1], 3]);
+    for (const [i, s] of seen.entries()) {
+      expect(s.heard).toBe(false);
+      if (!i) continue;
+      expect(seen[i - 1].light - s.light).toBeLessThan(whole.light / 3);
+      expect((seen[i - 1].handles[0] ?? 0) - (s.handles[0] ?? 0)).toBeLessThan(1 / 3);
+      expect(s.light).toBeLessThanOrEqual(seen[i - 1].light);
+    }
+    expect(seen.filter((s) => s.light > 0 && s.light < whole.light).length).toBeGreaterThan(5);
+    expect(seen[seen.length - 1]).toEqual({ light: 0, handles: [], heard: false });
+  });
+
+  it("is not lit as it was when it is done again", async () => {
+    const p = await drawn("electrons");
+    await p.does(() => p.st().selectPushes([p.id]));
+    await p.frame(600);
+    await p.does(() => p.st().removePush(p.id));
+    await p.frame(600);
+    await p.does(() => p.doc.undo());
+    await p.does(() => p.st().clearSel());
+    await p.frame(FRAME);
+    expect(p.lit()).toEqual({ light: 0, handles: [], heard: false });
   });
 });

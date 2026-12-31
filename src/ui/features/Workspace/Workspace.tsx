@@ -4,7 +4,8 @@ import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConforme
 import { superposeOffered, superpositionOffered } from "./utils/superposeOffered";
 import IconTips from "./components/IconTips";
 import { cardBeside, EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
-import { noPluginSaid, useRoleOffer, chemAtHand, chemWorker, useChem } from "../../../lib/roles/worker";
+import { filledByMeno, noPluginSaid, useRoleOffer, useChem } from "../../../lib/roles/worker";
+import { chosenFailed, chosenWorker } from "../../../lib/roles/chosen";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
@@ -1122,7 +1123,7 @@ function WorkspaceContent({
         // (laid out in the drawing's style, as Clean-up lays it out)
         const style = styleOf(st.docStyle);
         const making = part("cleaning") ?? (await cleaningThere());
-        const { model: formula, link, ...told } = await making.formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
+        const { model: formula, link, ...told } = await making.formulaOf(() => chosenWorker("drawing"), mol, st.frames3d[id] ?? 0, style);
         const placed = centredAt(formula, making.formulaPlace(mol, formula, style3dOf(store.getState())));
         store.getState().drawFormula3d(id, placed, link);
         // (the atoms whose bonds' orders its places do not tell for certain: selected on the drawing, and said)
@@ -1138,7 +1139,9 @@ function WorkspaceContent({
         // (shown: the view moved to take it in, where it is not seen whole - utils/viewShow)
         const box = addedBox(Number.NEGATIVE_INFINITY, placed);
         if (box) store.getState().requestShow(box);
-      } catch (e: unknown) {
+      } catch (err: unknown) {
+        // (the plugin chosen for it, in its words)
+        const e = filledByMeno("drawing") ? err : chosenFailed(err, "drawing", "formula");
         // (said of the molecule, so gone with it as an undo takes it away)
         sayAboutMolecule(`The formula could not be drawn: ${e instanceof Error ? e.message : String(e)}`, id);
       } finally {

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { EASE, EASE_LEAVE, eased } from "./motion";
+import { DURATION, EASE, EASE_LEAVE, FADE, LEAVE, RISE, eased } from "./motion";
 
 describe("eased: a cubic Bézier easing curve, as CSS's cubic-bezier()", () => {
   it("runs from naught to one, on its way all the time, and as CSS has EASE and EASE_LEAVE at their middles", () => {
@@ -11,5 +12,23 @@ describe("eased: a cubic Bézier easing curve, as CSS's cubic-bezier()", () => {
     // (quick out of the start: past three quarters at half its time; the leaving one even, a half at half)
     expect(eased(EASE, 0.5)).toBeGreaterThan(0.75);
     expect(eased(EASE_LEAVE, 0.5)).toBeCloseTo(0.5, 3);
+  });
+});
+
+describe("what comes into view by a fade of its own", () => {
+  const css = readFileSync(new URL("../../App.css", import.meta.url), "utf8");
+  const animationOf = (name: string) => new RegExp(`\\.${name}[^{}]*\\{\\s*animation: ([^;]*);`).exec(css)?.[1];
+
+  it("comes evenly in the base time in CSS and in motion's components alike, and goes by the leaving curve", () => {
+    expect(animationOf("meno-fade-in")).toBe(`meno-fade-in ${DURATION.base * 1000}ms linear both`);
+    expect(animationOf("meno-drop-mark")).toBe(`meno-fade-in ${DURATION.base * 1000}ms linear 220ms both`);
+    expect(animationOf("meno-fade-out")).toBe(`meno-fade-out ${DURATION.quick * 1000}ms var(--ease-meno-leave) both`);
+    expect(FADE.transition).toEqual({ duration: DURATION.base, ease: "linear" });
+    expect(RISE.transition.opacity).toEqual({ duration: DURATION.base, ease: "linear" });
+    expect([FADE.exit.transition, RISE.exit.transition]).toEqual([LEAVE, LEAVE]);
+  });
+
+  it("rises by Meno's curve, as any move", () => {
+    expect(RISE.transition).toMatchObject({ duration: DURATION.base, ease: EASE });
   });
 });

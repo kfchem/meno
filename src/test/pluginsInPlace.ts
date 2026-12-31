@@ -2,7 +2,7 @@
 // taken as if put in place (lib/plugins/known) - each folder's manifest and grammars, at plugins/<id>/<version> of a
 // data folder of no computer's - before any test reads them. Meno carries no plugin. And what reads files filled in as
 // the app has it (lib/calc/readingHere), loaded only by the test that reads one.
-import { fillReading, type Reading } from "../lib/calc/reading";
+import { fillReading, MENO_ALONE, type Reading } from "../lib/calc/reading";
 import { setInstalled } from "../lib/plugins/inPlace";
 
 const manifests = import.meta.glob<string>("/src/test/plugins/*/manifest.json", { eager: true, query: "?raw", import: "default" });
@@ -23,6 +23,6 @@ fillReading({
   output: async (...a) => (await read()).output(...a),
   structure: async (...a) => (await read()).structure(...a),
   drawing: async (...a) => (await read()).drawing(...a),
-  smilesAtHand: async () => (await read()).smilesAtHand(),
-  smilesDrawn: async (smiles) => (await read()).smilesDrawn(smiles),
+  // (Meno's own to read and draw, as where nobody has chosen a plugin for it; a test of one chosen fills in the app's: chem/chosenPlugin.test)
+  smilesDrawn: MENO_ALONE.smilesDrawn,
 } satisfies Reading);

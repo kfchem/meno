@@ -69,6 +69,9 @@ function LevelLabels() {
   );
   const store = useEditorStore();
   const waited = useEditor((s) => s.labelLeft != null);
+  // (the atom whose label was just written: drawn over by what was written until the label is there, so that it comes by no fade of its own)
+  const writtenAt = useEditor((s) => s.labelLeft?.atomId);
+  const pageKey = useEditor((s) => s.pageKey);
   // (a label written over and let go - or kept as it was - comes back as the writing goes: faded in, not there at once)
   const ended = useEditor((s) => s.labelEnd);
   // (a selection being turned, its labels set at each frame where they are then; or let go after a turn or a drag, each label
@@ -162,23 +165,31 @@ function LevelLabels() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as a way begins, and as the texts are on it
   }, [layout.texts, over, batched]);
   // (what is no atom's label - a number, and1, a bracket's n - not there in the last set drawn, shown for the first time or put back by an
-  //  undo: faded in as its letters are there. As a drawing is first shown, and with a structure coming into view, as strong as that)
-  const were = useRef<ReadonlySet<string> | null>(null);
-  const notesCome = useMemo(
-    () => (were.current ? names.filter((n) => !isLabel(n) && !were.current!.has(n) && !(growing?.has(partOf(n)!) || holding?.has(partOf(n)!))) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- growing, holding: as they are when it comes
+  //  undo, and the label of an atom that stood there bare - its mass number set, its element changed: faded in as its letters are there.
+  //  As a page is first shown, and with a structure or an atom coming into view, as strong as that)
+  const were = useRef<{ names: ReadonlySet<string>; atoms: readonly { id: number }[]; page: string } | null>(null);
+  const firstShown = useMemo(
+    () => {
+      const was = were.current;
+      if (!was || was.page !== pageKey) return [];
+      const come = names.filter((n) => !was.names.has(n) && !(growing?.has(partOf(n)!) || holding?.has(partOf(n)!)));
+      if (!come.some(isLabel)) return come;
+      const stood = new Set(was.atoms.map((a) => a.id));
+      return come.filter((n) => !isLabel(n) || (stood.has(partOf(n)!) && partOf(n) !== writtenAt));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- growing, holding, the page and what was written: as they are when it comes
     [names],
   );
   useLayoutEffect(() => {
-    were.current = new Set(names);
+    were.current = { names: new Set(names), atoms, page: pageKey };
   });
   const came = useMemo(() => [...labelsGoing].flatMap(([base, g]) => [...g.came].map((run) => `${base}/${run}`)), [labelsGoing]);
   const arriving = useMemo(() => {
     const typed = ended && ended.how !== "kept" ? [`atom-${ended.atomId}`, `mark-${ended.atomId}`] : [];
     const reset = resetNow.map((k) => `${k}~${generation.current.get(k)}`);
-    const notes = notesCome.map((k) => (generation.current.has(k) ? `${k}~${generation.current.get(k)}` : k));
-    return typed.length || reset.length || came.length || notes.length ? new Set([...typed, ...reset, ...came, ...notes]) : undefined;
-  }, [ended, resetNow, came, notesCome]);
+    const first = firstShown.map((k) => (generation.current.has(k) ? `${k}~${generation.current.get(k)}` : k));
+    return typed.length || reset.length || came.length || first.length ? new Set([...typed, ...reset, ...came, ...first]) : undefined;
+  }, [ended, resetNow, came, firstShown]);
   // (a label gone - its atom undone or deleted, its label taken back - kept a moment, by what it was drawn by, as it fades out)
   const at = new Map(layout.texts.map((t, i) => [t, i]));
   // (kept a little past the fade, so that it ends at naught, not cut short by a slow frame)

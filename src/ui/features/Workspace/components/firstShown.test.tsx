@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { Text } from "troika-three-text";
 import { act, useMemo, type ReactNode } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
-import { EditorProvider } from "../store";
+import { EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -135,7 +135,12 @@ async function mount(first: ReactNode, model?: Model) {
   );
   await act(async () => void (await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 40 } })));
   mounted.push(() => act(async () => void root.unmount()));
-  const show = (of: ReactNode) => act(async () => void root.render(page(of)));
+  /** `of` drawn, and `also` done to the store with it. */
+  const show = (of: ReactNode, also?: () => void) =>
+    act(async () => {
+      also?.();
+      root.render(page(of));
+    });
   await show(first);
   const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): object } }>).get(canvas)!.store.getState();
   let clock = 0;
@@ -149,7 +154,7 @@ async function mount(first: ReactNode, model?: Model) {
     }
     return out;
   };
-  return { show, frame, frames };
+  return { show, frame, frames, st: () => storeOf(doc) };
 }
 const labels = (d: DrawnLayout) => (
   <DrawnLayoutContext.Provider value={d}>
@@ -174,6 +179,52 @@ function fades(seen: readonly (number | null)[]) {
   expect(up.filter((s) => s > 0 && s < 1).length).toBeGreaterThanOrEqual(5);
   expect(up[up.length - 1]).toBe(1);
 }
+
+/** The drawing with its first carbon another element, or as it was; `also`, an atom put down beside it. */
+function changed(el: string, also?: string): DrawnLayout {
+  const d = drawing({});
+  const atoms = [...d.atoms.map((a, i) => (i ? a : { ...a, el })), ...(also ? [{ id: 13, x: -9, y: 0, el: also }] : [])] as unknown as Atom[];
+  return { ...d, atoms, layout: layoutMolecule(atoms, bonds, opts, 40) } as unknown as DrawnLayout;
+}
+
+describe("the label of an atom that stood bare", () => {
+  it("fades in from the frame its letters are there, the others staying as they are", async () => {
+    const p = await atRest();
+    await p.show(labels(changed("S")));
+    await p.frames(3, "S");
+    await lettersSet();
+    const [seen, other] = [[] as (number | null)[], [] as (number | null)[]];
+    for (let i = 0; i < 12; i++) {
+      await p.frame();
+      seen.push(strong("S"));
+      other.push(strong("OH"));
+    }
+    fades(seen);
+    expect(other.every((s) => s === 1)).toBe(true);
+  }, 60_000);
+
+  it("comes by no fade of its own on an atom put down with it, nor where it was just written", async () => {
+    const p = await atRest();
+    await p.show(labels(changed("C", "Br")));
+    await p.frames(3, "HBr");
+    await lettersSet();
+    expect((await p.frames(3, "HBr"))[0] ?? strong("BrH")).toBe(1);
+    await p.show(labels(changed("S", "Br")), () => p.st().setState({ labelLeft: { atomId: 10, n: 1, text: "S" } }));
+    await p.frames(3, "S");
+    await lettersSet();
+    await p.frame();
+    expect(strong("S")).toBe(1);
+  }, 60_000);
+
+  it("is simply there on another page", async () => {
+    const p = await atRest();
+    await p.show(labels(changed("S")), () => p.st().setState((s) => ({ pageKey: s.pageKey + 1 })));
+    await p.frames(3, "S");
+    await lettersSet();
+    await p.frame();
+    expect(strong("S")).toBe(1);
+  }, 60_000);
+});
 
 describe("an atom's number", () => {
   it("shown the first time fades in from the frame its letters are there, a second after it was asked for", async () => {
