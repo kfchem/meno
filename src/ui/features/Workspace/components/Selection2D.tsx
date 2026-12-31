@@ -802,7 +802,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const handlePlace = handleSeen.current.at && handleKept(handleSeen.current.at);
   return (
     <group>
-      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} faded={shade.faded} click={click} />
+      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} faded={shade.faded} goes={drawn.goes} click={click} />
       <Make3dButton2D make3d={make3d} labels={labels} asking={asking} beside={beside} />
       {lastBox && <primitive object={lastBox.fill} />}
       {lastBox && <primitive object={lastBox.line} />}
