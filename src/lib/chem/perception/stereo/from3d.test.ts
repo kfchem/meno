@@ -169,6 +169,25 @@ describe("a configuration the places show clearly", () => {
     expect([clearSenseAt([0, 0, 0], four), plainSenseAt([0, 0, 0], four)]).toEqual([0, 0]);
   });
 
+  it("a bicyclobutane's bridgehead, its four to one side: the sense they have round each other, by its rings of three alone", () => {
+    // (the bridge along x; the two wings at 60 degrees to it, 122 degrees between their planes; the hydrogen out at 128)
+    const [turn, out] = [(61 * Math.PI) / 180, (128 * Math.PI) / 180];
+    const wing = (way: number): Place => [0.75, way * 1.3 * Math.sin(turn), 1.3 * Math.cos(turn)];
+    const places: Record<number, Place> = { 0: [0, 0, 0], 1: [1.5, 0, 0], 2: wing(1), 3: wing(-1), 4: [1.1 * Math.cos(out), 0, -1.1 * Math.sin(out)] };
+    const four = [1, 2, 3, 4].map((k) => places[k]);
+    expect(plainSenseAt(places[0], four)).toBe(0);
+    const sense = plainSenseAt(places[0], four, [3], true);
+    // (looked at from the hydrogen, the three run as a plain carbon's would: from its own three alone)
+    expect(sense).toBe(plainSenseAt(places[0], four.slice(0, 3)));
+    expect(plainSenseAt(places[0], [four[1], four[0], four[2], four[3]], [3], true)).toBe(-sense);
+    const bonds = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3]].map(([a, b]) => ({ a, b, order: 1 }));
+    const over = [false, false, false, false, true];
+    expect(clearlyConfiguredFrom(bonds, places, [0], [], over).centres).toEqual([{ atom: 0, neighbours: [1, 2, 3, 4], sense }]);
+    // (without its second ring of three, or with a metal for its other bridgehead: as before, none)
+    expect(clearlyConfiguredFrom(bonds.slice(0, 5), places, [0], [], over).centres).toEqual([]);
+    expect(clearlyConfiguredFrom(bonds, places, [0], [], [false, true, false, false, true]).centres).toEqual([]);
+  });
+
   it("of a molecule's centres and double bonds, those shown clearly alone, as the plain reader reads them", () => {
     // (CHFClBr pressed flat but for a little; a double bond 5=6 turned by `deg`)
     const at = (z: number, deg: number): Record<number, Place> => ({
