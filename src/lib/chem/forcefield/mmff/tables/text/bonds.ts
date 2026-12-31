@@ -1,4 +1,7 @@
-/** Bonds: class, two types, force constant (md/A), length (A). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * Bonds: class, two types, force constant (md/A), length (A). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const BONDS = [
   "0 1 1 4.258 1.508,0 1 2 4.539 1.482,0 1 3 4.19 1.492,0 1 4 4.707 1.459,0 1 5 4.766 1.093,0 1 6 5.047 1.418,0 1 8 5.084 1.451,0 1 9 4.763 1.458,0 1 10 4.664 1.436",
   "0 1 11 6.011 1.36,0 1 12 2.974 1.773,0 1 13 2.529 1.949,0 1 14 1.706 2.09,0 1 15 2.893 1.805,0 1 17 2.841 1.813,0 1 18 3.258 1.772,0 1 19 2.866 1.83,0 1 20 4.65 1.504",

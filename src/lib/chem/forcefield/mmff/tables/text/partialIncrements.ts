@@ -1,4 +1,7 @@
-/** For an increment not listed: a type, its part of one, and how much of a formal charge it gives each neighbour (e). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * For an increment not listed: a type, its part of one, and how much of a formal charge it gives each neighbour (e). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const PARTIAL_INCREMENTS = [
   "1 0 0,2 -.135 0,3 -.095 0,4 -.2 0,5 -.023 0,6 -.243 0,7 -.687 0,8 -.253 0,9 -.306 0,10 -.244 0,11 -.317 0,12 -.304 0,13 -.238 0,14 -.208 0,15 -.236 0,16 -.475 0,17 -.191 0",
   "18 -.118 0,19 .094 0,20 -.019 0,21 .157 0,22 -.095 0,23 .193 0,24 .257 0,25 .012 0,26 -.142 0,27 .094 0,28 .058 0,29 .207 0,30 -.166 0,31 .161 0,32 -.732 .5,33 .257 0",

@@ -1,4 +1,7 @@
-/** A type's atomic number, neighbours, valence, pi lone pair, multiple bond, aromatic, linear, single bonds between multiple ones. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * A type's atomic number, neighbours, valence, pi lone pair, multiple bond, aromatic, linear, single bonds between multiple ones. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const PROPERTIES = [
   "1 6 4 4 0 0 0 0 0,2 6 3 4 0 2 0 0 1,3 6 3 4 0 2 0 0 1,4 6 2 4 0 3 0 1 1,5 1 1 1 0 0 0 0 0,6 8 2 2 1 0 0 0 0,7 8 1 2 0 2 0 0 0,8 7 3 3 1 0 0 0 0,9 7 2 3 0 2 0 0 1",
   "10 7 3 3 1 1 0 0 0,11 9 1 1 1 0 0 0 0,12 17 1 1 1 0 0 0 0,13 35 1 1 1 0 0 0 0,14 53 1 1 1 0 0 0 0,15 16 2 2 1 0 0 0 0,16 16 1 2 0 2 0 0 0,17 16 3 4 0 2 0 0 0",

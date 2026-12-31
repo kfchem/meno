@@ -1,4 +1,7 @@
-/** Torsions, in MMFF94s: class, four types, V1 to V3 (kcal/mol). (T. A. Halgren, J. Comput. Chem. 1999, 20, 720, and its supplementary material.) */
+/**
+ * Torsions, in MMFF94s: class, four types, V1 to V3 (kcal/mol). (T. A. Halgren, J. Comput. Chem. 1999, 20, 720, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996, 1997, 1998, 1999. All Rights Reserved.
+ */
 export const TORSIONS_STATIC = [
   "0 0 1 1 0 0 0 .3,5 0 1 1 0 .2 -.8 1.5,0 1 1 1 1 .103 .681 .332,5 1 1 1 1 .144 -.547 1.126,0 1 1 1 2 -.295 .438 .584,0 1 1 1 3 .066 -.156 .143,0 1 1 1 5 .639 -.63 .264",
   "0 1 1 1 6 -.688 1.757 .477,5 1 1 1 6 0 0 .054,0 1 1 1 8 -1.42 -.092 1.101,5 1 1 1 8 0 -.158 .323,0 1 1 1 11 .593 .662 1.12,0 1 1 1 12 -.678 .417 .624",

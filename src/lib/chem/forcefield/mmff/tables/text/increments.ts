@@ -1,4 +1,7 @@
-/** Bond charge increments: class, two types, what the bond gives the second (e). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * Bond charge increments: class, two types, what the bond gives the second (e). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const INCREMENTS = [
   "0 1 1 0,0 1 2 -.1382,0 1 3 -.061,0 1 4 -.2,0 1 5 0,0 1 6 -.28,0 1 8 -.27,0 1 9 -.246,0 1 10 -.3001,0 1 11 -.34,0 1 12 -.29,0 1 13 -.23,0 1 14 -.19,0 1 15 -.23",
   "0 1 17 -.1935,0 1 18 -.1052,0 1 19 .0805,0 1 20 0,0 1 22 -.095,0 1 25 0,0 1 26 -.1669,0 1 34 -.503,0 1 35 -.4274,0 1 37 -.1435,0 1 39 -.2556,0 1 40 -.3691,0 1 41 .106",

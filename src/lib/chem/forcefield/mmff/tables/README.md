@@ -7,4 +7,12 @@
 
 and with these papers' supplementary material, written here in a form of Meno's own. The numbers are not Meno's work: Meno's licence covers the code that reads them, not the numbers.
 
+The tables' own notices, which each file here carries at its head too:
+
+> Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+
+and, of the two tables that are MMFF94s's alone (`text/outOfPlaneStatic.ts`, `text/torsionsStatic.ts`):
+
+> Copyright (c) Merck and Co., Inc., 1994, 1995, 1996, 1997, 1998, 1999. All Rights Reserved.
+
 No other folder of Meno holds any of these tables. `index.ts` here, and `parameters.ts` and `rules.ts` beside this folder, are all that reads the files in `text`.

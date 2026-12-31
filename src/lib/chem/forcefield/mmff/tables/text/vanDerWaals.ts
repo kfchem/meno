@@ -1,4 +1,7 @@
-/** Van der Waals: type, polarisability, effective electrons, A, G, and 0, 1 for a donor, 2 for an acceptor. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * Van der Waals: type, polarisability, effective electrons, A, G, and 0, 1 for a donor, 2 for an acceptor. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const VAN_DER_WAALS = [
   "1 1.05 2.49 3.89 1.282 0,2 1.35 2.49 3.89 1.282 0,3 1.1 2.49 3.89 1.282 0,4 1.3 2.49 3.89 1.282 0,5 .25 .8 4.2 1.209 0,6 .7 3.15 3.89 1.282 2,7 .65 3.15 3.89 1.282 2",
   "8 1.15 2.82 3.89 1.282 2,9 .9 2.82 3.89 1.282 2,10 1 2.82 3.89 1.282 2,11 .35 3.48 3.89 1.282 2,12 2.3 5.1 3.32 1.345 2,13 3.4 6 3.19 1.359 2,14 5.5 6.95 3.08 1.404 2",

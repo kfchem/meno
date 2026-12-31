@@ -1,4 +1,7 @@
-/** Angles: class, three types, force constant (md A/rad2), angle (degrees). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * Angles: class, three types, force constant (md A/rad2), angle (degrees). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const ANGLES = [
   "0 0 1 0 0 108.9,0 1 1 1 .851 109.608,0 1 1 2 .736 109.445,0 1 1 3 .777 107.517,0 1 1 4 1.006 110.265,0 1 1 5 .636 110.549,0 1 1 6 .992 108.133,0 1 1 8 .777 108.29",
   "0 1 1 9 1.136 108.194,0 1 1 10 1.05 109.96,0 1 1 11 1.225 108.313,0 1 1 12 1.056 108.679,0 1 1 13 1.078 106.82,0 1 1 14 .98 109.945,0 1 1 15 .743 107.397",

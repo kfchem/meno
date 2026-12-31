@@ -1,4 +1,7 @@
-/** Stretch-bends: class, three types, constants for the first and the second bond (md/rad). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * Stretch-bends: class, three types, constants for the first and the second bond (md/rad). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const STRETCH_BENDS = [
   "0 1 1 1 .206 .206,0 1 1 2 .136 .197,0 1 1 3 .211 .092,0 1 1 5 .227 .07,0 1 1 6 .173 .417,0 1 1 8 .136 .282,0 1 1 10 .187 .338,0 1 1 11 .209 .633,0 1 1 12 .176 .386",
   "0 1 1 15 .139 .217,0 1 1 34 .236 .436,0 1 1 37 .152 .26,0 1 1 39 .144 .595,0 1 1 41 .122 .051,0 1 1 56 .262 .451,0 1 1 68 .186 .125,0 2 1 2 .282 .282,0 2 1 3 .206 .022",

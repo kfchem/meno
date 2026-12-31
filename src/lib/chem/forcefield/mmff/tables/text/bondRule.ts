@@ -1,4 +1,7 @@
-/** For a bond not listed: two atomic numbers, length (A), force constant (md/A). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * For a bond not listed: two atomic numbers, length (A), force constant (md/A). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const BOND_RULE = [
   "1 6 1.084 5.15,1 7 1.001 7.35,1 8 .947 9.1,1 9 .92 10.6,1 14 1.48 2.3,1 15 1.415 2.95,1 16 1.326 4.3,1 17 1.28 4.3,1 35 1.41 4.2,1 53 1.6 2.7,6 6 1.512 3.8,6 7 1.439 4.55",
   "6 8 1.393 5.4,6 9 1.353 6.2,6 14 1.86 2.6,6 15 1.84 2.7,6 16 1.812 2.85,6 17 1.781 2.75,6 35 1.94 2.6,6 53 2.16 1.4,7 7 1.283 6,7 8 1.333 5.9,7 9 1.36 5.9,7 14 1.74 3.7",

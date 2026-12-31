@@ -1,4 +1,7 @@
-/** Out of plane: four types, the second the centre, force constant (md A/rad2). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * Out of plane: four types, the second the centre, force constant (md A/rad2). (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const OUT_OF_PLANE = [
   "0 2 0 0 .02,1 2 1 2 .03,1 2 2 2 .027,1 2 2 3 .026,1 2 2 5 .013,1 2 2 37 .032,2 2 2 5 .013,2 2 3 5 .012,2 2 5 5 .006,2 2 5 6 .027,2 2 5 37 .017,2 2 5 40 .012,2 2 5 41 .008",
   "0 3 0 0 .13,1 3 1 7 .146,1 3 2 7 .138,1 3 3 7 .134,1 3 5 7 .122,1 3 6 7 .141,1 3 7 10 .129,1 3 7 37 .138,2 3 5 7 .113,2 3 5 9 .081,2 3 6 7 .127,2 3 7 10 .116,3 3 5 7 .113",

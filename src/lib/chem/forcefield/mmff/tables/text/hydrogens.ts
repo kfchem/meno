@@ -1,4 +1,7 @@
-/** The type of an atom, and of a hydrogen on it. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * The type of an atom, and of a hydrogen on it. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const HYDROGENS = [
   "CR HC,C=C HC,CSP2 HC,C=O HC,C=N HC,CGD HC,C=OR HC,C=ON HC,CONN HC,COO HC,COON HC,COOO HC,C=OS HC,C=S HC,C=SN HC,CSO2 HC,CS=O HC,CSS HC,C=P HC,CSP HC,=C= HC,OR HOR",
   "OC=O HOCO,OC=C HOCC,OC=N HOCN,OC=S HOCS,ONO2 HON,ON=O HON,OSO3 HOS,OSO2 HOS,OSO HOS,OS=O HOS,-OS HOS,OPO3 HOP,OPO2 HOP,OPO HOP,-OP HOP,-O- HO,NR HNR,N=C HN=C,N=N HN=C",

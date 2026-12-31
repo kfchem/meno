@@ -1,4 +1,7 @@
-/** The symbolic types, each with its numeric one. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * The symbolic types, each with its numeric one. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const SYMBOLS = [
   "CR 1,C=C 2,CSP2 2,C=O 3,C=N 3,CGD 3,C=OR 3,C=ON 3,CONN 3,COO 3,COON 3,COOO 3,C=OS 3,C=S 3,C=SN 3,CSO2 3,CS=O 3,CSS 3,C=P 3,CSP 4,=C= 4,HC 5,HSI 5,OR 6,OC=O 6,OC=C 6,OC=N 6",
   "OC=S 6,ONO2 6,ON=O 6,OSO3 6,OSO2 6,OSO 6,OS=O 6,-OS 6,OPO3 6,OPO2 6,OPO 6,-OP 6,-O- 6,O=C 7,O=CN 7,O=CR 7,O=CO 7,O=N 7,O=S 7,O=S= 7,NR 8,N=C 9,N=N 9,NC=O 10,NC=S 10",

@@ -1,4 +1,7 @@
-/** A numeric type's equivalents in a look-up, level by level: the type, then levels 2 to 5. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.) */
+/**
+ * A numeric type's equivalents in a look-up, level by level: the type, then levels 2 to 5. (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, and its supplementary material.)
+ * The table's own notice: Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.
+ */
 export const LEVELS = [
   "1 1 1 1 0,2 2 2 1 0,3 3 3 1 0,4 4 4 1 0,5 5 5 5 0,6 6 6 6 0,7 7 7 6 0,8 8 8 8 0,9 9 9 8 0,10 10 10 8 0,11 11 11 11 0,12 12 12 12 0,13 13 13 13 0,14 14 14 14 0",
   "15 15 15 15 0,16 16 16 15 0,17 17 17 15 0,18 18 18 15 0,19 19 19 19 0,20 20 1 1 0,21 21 21 5 0,22 22 22 1 0,23 23 23 5 0,24 24 24 5 0,25 25 25 25 0,26 26 26 25 0",
