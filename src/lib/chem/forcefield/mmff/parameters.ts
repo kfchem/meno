@@ -118,7 +118,7 @@ export function mmffParameters(typed: Typed, variant: Variant): Parameters | Ref
       const row = between(types[i], types[j], kind);
       const length = row ? row[1] : lengthByRule(types[i], types[j], order, inAromatic(i, j));
       const constant = row ? row[0] : length === undefined ? undefined : stretchByRule(types[i], types[j], length);
-      if (length === undefined || constant === undefined) lack("length for the bond", [i, j]);
+      if (length === undefined || constant === undefined) lack(`${length === undefined ? "length" : "strength"} for the bond`, [i, j]);
       const bond: BondTerm = { atoms: [i, j], kind, length: length ?? 1, constant: constant ?? 0, from: row ? 1 : "rule" };
       bonds.push(bond);
       bondOf.set(i * n + j, bond);

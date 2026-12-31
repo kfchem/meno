@@ -1,0 +1,236 @@
+/**
+ * What the Universal Force Field's paper has no numbers or types for (./types, ./bound, ./parameters): each brought to rest from places at
+ * random, against shapes and lengths that are known. Lengths by the core's radii are within what those are good for; shapes are exact.
+ */
+import { describe, expect, it } from "vitest";
+import type { FieldBond, FieldMolecule } from "../field";
+import { fieldFor } from "../fieldFor";
+import { angleAt, between, made, moleculeOf, scattered } from "../places.fixtures";
+import { settled } from "../settle";
+import { uff, type UffOptions } from "./index";
+import { uffTypes } from "./types";
+
+type Making = { atoms: { el: string; charge?: number }[]; bonds: FieldBond[] };
+/** An atom with others on it, each by its element and order. */
+const around = (el: string, others: readonly (string | readonly [string, number])[], charge = 0): Making => ({
+  atoms: [{ el, charge }, ...others.map((o) => ({ el: typeof o === "string" ? o : o[0] }))],
+  bonds: others.map((o, k) => ({ a: 0, b: k + 1, order: typeof o === "string" ? 1 : o[1] })),
+});
+const times = (el: string, n: number) => Array.from({ length: n }, () => el);
+/** `m` with a ring of `n` CH on atom 0, from a star at its middle or by a bond to each carbon. */
+function withRing(m: Making, n: number, star = true): Making {
+  const first = m.atoms.length;
+  const ring = Array.from({ length: n }, (_, k) => first + k);
+  m.atoms.push(...times("C", n).map((el) => ({ el })), ...times("H", n).map((el) => ({ el })));
+  m.bonds.push(...ring.map((a, k) => ({ a, b: first + ((k + 1) % n), order: k % 2 || k === n - 1 ? 1 : 2 })), ...ring.map((a, k) => ({ a, b: first + n + k, order: 1 })));
+  if (star) {
+    m.atoms.push({ el: "*" });
+    m.bonds.push({ a: 0, b: m.atoms.length - 1, order: 1, endpoints: ring });
+  } else m.bonds.push(...ring.map((b) => ({ a: 0, b, order: 1 })));
+  return m;
+}
+const withCarbonyls = (m: Making, n: number): Making => {
+  for (let k = 0; k < n; k++) {
+    const c = m.atoms.length;
+    m.atoms.push({ el: "C" }, { el: "O" });
+    m.bonds.push({ a: 0, b: c, order: 1 }, { a: c, b: c + 1, order: 3 });
+  }
+  return m;
+};
+
+/** The lowest of a few ends from places at random, no two atoms of it on one place. */
+function shapeOf(m: FieldMolecule, options?: UffOptions): Float64Array {
+  const field = made(uff(m, options));
+  const real = m.atoms.flatMap((a, i) => (a.el === "*" ? [] : [i]));
+  const ends = Array.from({ length: 12 }, (_, k) => settled(field.energy, scattered(m.atoms.length, k + 1))).flatMap((e) => ("refused" in e || real.some((i) => real.some((j) => j < i && between(e.places, i, j) < 0.5)) ? [] : [e]));
+  return ends.reduce((low, e) => (e.energy < low.energy ? e : low)).places;
+}
+/** The angles at atom 0 between its first `n` others, in whole degrees, the smallest first. */
+const anglesOf = (x: Float64Array, n: number) => Array.from({ length: n }, (_, i) => Array.from({ length: i }, (_, j) => Math.round(angleAt(x, i + 1, 0, j + 1)))).flat().sort((p, q) => p - q);
+const toldOf = (m: FieldMolecule, options?: UffOptions) => made(uff(m, options)).told.join(" ");
+
+describe("the shape round an atom that no type of the field describes", () => {
+  it.each<[string, Making, number[]]>([
+    ["tetrachloroplatinate, d8, a square", around("Pt", times("Cl", 4), -2), [90, 90, 90, 90, 180, 180]],
+    ["tetrachlorozincate, d10, a tetrahedron", around("Zn", times("Cl", 4), -2), times("", 6).map(() => 109)],
+    ["hexafluorozincate, an octahedron, though the only zinc type is tetrahedral", around("Zn", times("F", 6), -4), [...times("", 12).map(() => 90), 180, 180, 180]],
+    ["selenium hexafluoride, an octahedron", around("Se", times("F", 6)), [...times("", 12).map(() => 90), 180, 180, 180]],
+    ["five ligands, a trigonal bipyramid", around("Ta", times("F", 5)), [90, 90, 90, 90, 90, 90, 120, 120, 120, 180]],
+    ["dichlorocuprate, a line", around("Cu", times("Cl", 2), -1), [180]],
+    ["xenon tetrafluoride, a square", around("Xe", times("F", 4)), [90, 90, 90, 90, 180, 180]],
+    ["xenon difluoride, a line", around("Xe", times("F", 2)), [180]],
+    ["boron trifluoride, flat", around("B", times("F", 3)), [120, 120, 120]],
+    ["carbon with five bonds", around("C", times("H", 5), 1), [90, 90, 90, 90, 90, 90, 120, 120, 120, 180]],
+  ])("%s", (_, m, angles) => {
+    const seen = anglesOf(shapeOf(m), m.atoms.length - 1);
+    expect(seen.map((a, k) => Math.abs(a - angles[k]) <= 1)).toEqual(angles.map(() => true));
+  });
+
+  it("bends a halide that bridges two metals", () => {
+    const x = shapeOf({ atoms: ["Cu", "I", "Cu", "I"].map((el) => ({ el })), bonds: [0, 1, 2, 3].map((a) => ({ a, b: (a + 1) % 4, order: 1 })) });
+    expect(angleAt(x, 0, 1, 2)).toBeLessThan(110);
+    expect(between(x, 0, 2)).toBeGreaterThan(2);
+  });
+
+  it("keeps nine ligands apart, no two nearer than 60 degrees", () => {
+    expect(anglesOf(shapeOf(around("La", times("O", 9), 3)), 9)[0]).toBeGreaterThan(60);
+  });
+
+  it("is chosen by the bonds and the metal's d electrons", () => {
+    const roundAt = (m: Making) => {
+      const t = uffTypes(m);
+      return "refused" in t ? null : t.round.get(0);
+    };
+    const chosen: [Making, string | undefined][] = [
+      [withRing(withRing(around("Fe", [], 2), 5), 5), "line"], [withCarbonyls(withRing(around("Cr", []), 6), 3), "face"], [withRing(withRing(around("Zr", ["Cl", "Cl"]), 5), 5), "apart"],
+      // (rhodium(I), d8, whose only type is octahedral; nickel(0), d10, whose only type is square)
+      [around("Rh", times("Cl", 4), -3), "square"], [withCarbonyls(around("Ni", []), 4), "tetrahedron"], [around("Zn", times("F", 6), -4), "octahedron"],
+      [around("B", times("F", 3)), "apart"], [around("B", times("F", 4), -1), undefined], [around("Sn", times("Cl", 2)), undefined], [around("P", times("F", 5)), undefined],
+    ];
+    expect(chosen.map(([m]) => roundAt(m))).toEqual(chosen.map(([, way]) => way));
+  });
+
+  it("tells it", () => {
+    expect(toldOf(around("La", times("O", 9), 3))).toMatch(/La has 9 bonds here/);
+    expect(toldOf(around("C", times("H", 5), 1))).toMatch(/C has 5 bonds here/);
+  });
+});
+
+describe("rings and chains bound to a metal through all their atoms", () => {
+  /** How far the atoms from `from` on, `n` of them, are out of the plane of the first three. */
+  const unflat = (x: Float64Array, from: number, n: number) => {
+    const at = (i: number) => [x[3 * i], x[3 * i + 1], x[3 * i + 2]];
+    const [o, p, q] = [at(from), at(from + 1), at(from + 2)];
+    const [u, v] = [p.map((c, k) => c - o[k]), q.map((c, k) => c - o[k])];
+    const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    return Math.max(...Array.from({ length: n }, (_, i) => Math.abs(at(from + i).reduce((s, c, k) => s + (c - o[k]) * w[k], 0) / Math.hypot(...w))));
+  };
+
+  it("ferrocene: Fe-C 2.06 A (measured 2.05 to 2.06), its rings flat and across from each other", () => {
+    const m = withRing(withRing(around("Fe", [], 2), 5), 5);
+    const x = shapeOf(m);
+    const carbons = m.atoms.flatMap((a, i) => (a.el === "C" ? [i] : []));
+    for (const i of carbons) expect(Math.abs(between(x, 0, i) - 2.06)).toBeLessThan(0.01);
+    expect(angleAt(x, 11, 0, 22)).toBeGreaterThan(178);
+    expect(Math.max(unflat(x, 1, 5), unflat(x, 12, 5))).toBeLessThan(0.02);
+    expect(toldOf(m)).toMatch(/Fe is bound to 5 atoms of one ring or chain at once/);
+  });
+
+  it("(benzene)tricarbonylchromium: the three carbonyls near 88 degrees apart, the ring flat over them", () => {
+    const m = withCarbonyls(withRing(around("Cr", []), 6), 3);
+    const x = shapeOf(m);
+    for (const [i, j] of [[14, 16], [14, 18], [16, 18]]) expect(Math.abs(angleAt(x, i, 0, j) - 88)).toBeLessThan(3);
+    expect(unflat(x, 1, 6)).toBeLessThan(0.03);
+    // (the star in the ring's middle: as far from each carbon)
+    const out = Array.from({ length: 6 }, (_, k) => between(x, 13, k + 1));
+    for (const d of out) expect(Math.abs(d - 1.4)).toBeLessThan(0.05);
+  });
+
+  it("Zeise's anion: a square with the alkene in one place of it, across the plane, Pt-C 2.13 A", () => {
+    const m = around("Pt", times("Cl", 3), -1);
+    m.atoms.push(...["C", "C", "H", "H", "H", "H", "*"].map((el) => ({ el })));
+    m.bonds.push({ a: 4, b: 5, order: 2 }, ...[6, 7, 8, 9].map((b, k) => ({ a: k < 2 ? 4 : 5, b, order: 1 })), { a: 0, b: 10, order: 1, endpoints: [4, 5] });
+    const x = shapeOf(m);
+    expect(anglesOf(x, 3).map((a, k) => Math.abs(a - [90, 90, 180][k]) < 3)).toEqual([true, true, true]);
+    for (const c of [4, 5]) expect(Math.abs(between(x, 0, c) - 2.13)).toBeLessThan(0.02);
+    // (across the plane: each chlorine beside it as far from one carbon as from the other)
+    const beside = [1, 2, 3].filter((k) => angleAt(x, k, 0, 10) < 120);
+    for (const k of beside) expect(Math.abs(between(x, k, 4) - between(x, k, 5))).toBeLessThan(0.1);
+  });
+
+  it("is the same ring drawn by a bond to each of its atoms", () => {
+    const x = shapeOf(withRing(withRing(around("Fe", [], 2), 5, false), 5, false));
+    for (const i of [1, 2, 3, 4, 5, 11, 12, 13, 14, 15]) expect(Math.abs(between(x, 0, i) - 2.06)).toBeLessThan(0.05);
+    expect(Math.max(unflat(x, 1, 5), unflat(x, 11, 5))).toBeLessThan(0.02);
+  });
+});
+
+describe("lengths the paper has no numbers for", () => {
+  it("are the caller's by element, order, bonds and kind, for those bonds alone", () => {
+    const asked: unknown[] = [];
+    const m = around("Pt", ["Cl", "Cl", "Cl", "C"], -2);
+    m.atoms.push(...times("H", 3).map((el) => ({ el })));
+    m.bonds.push(...[5, 6, 7].map((b) => ({ a: 4, b, order: 1 })));
+    const x = shapeOf(m, { lengths: (b) => (asked.push(b), b.elements.includes("Cl") ? 2.5 : undefined) });
+    expect(between(x, 0, 1)).toBeCloseTo(2.5, 2);
+    // (1.23 and 0.75: none was given for it)
+    expect(between(x, 0, 4)).toBeCloseTo(1.98, 1);
+    expect(asked).toContainEqual({ elements: ["Pt", "Cl"], order: 1, bonds: [4, 1], dative: false });
+    expect(asked).toHaveLength(4);
+    expect(toldOf(m, { lengths: () => 2 })).not.toMatch(/covalent radii/);
+  });
+
+  it("are the core's covalent radii where none is given, and told", () => {
+    const m = around("Ti", times("Cl", 4));
+    // (1.36 and 0.99)
+    expect(between(shapeOf(m), 0, 1)).toBeCloseTo(2.35, 2);
+    expect(toldOf(m)).toMatch(/length of Ti-Cl is taken from the two covalent radii, 2\.35 A/);
+  });
+
+  it("follow a bond's order: a quadruple one in octachlorodirhenate, 2.24 A as measured; none drawn, a half", () => {
+    const m = around("Re", [["Re", 4], "Cl", "Cl", "Cl", "Cl"], -1);
+    m.atoms.push(...times("Cl", 4).map((el) => ({ el })));
+    m.bonds.push(...[6, 7, 8, 9].map((b) => ({ a: 1, b, order: 1 })));
+    expect(Math.abs(between(shapeOf(m), 0, 1) - 2.24)).toBeLessThan(0.01);
+    // (2.35 (1 + 0.1332 ln 2))
+    expect(between(shapeOf(around("Ti", [["Cl", 0]])), 0, 1)).toBeCloseTo(2.567, 3);
+  });
+
+  it("take a pair lent to boron as half a bond: ammonia borane's B-N longer than an aminoborane's", () => {
+    const m: Making = { atoms: [{ el: "B", charge: -1 }, { el: "N", charge: 1 }, ...times("H", 6).map((el) => ({ el }))], bonds: [{ a: 0, b: 1, order: 1 }, ...[2, 3, 4, 5, 6, 7].map((b, k) => ({ a: k < 3 ? 0 : 1, b, order: 1 }))] };
+    expect(Math.abs(between(shapeOf(m), 0, 1) - 1.66)).toBeLessThan(0.06);
+    expect(toldOf(m)).toMatch(/order of 1\/2|order 1\/2/);
+    expect(toldOf(moleculeOf("CN(C)B(C)C"))).not.toMatch(/order 1\/2/);
+  });
+
+  it("are an element's own past lawrencium, its other numbers those of the one above it", () => {
+    const m = around("Rf", times("Cl", 4));
+    // (1.57 and 0.99)
+    expect(between(shapeOf(m), 0, 1)).toBeCloseTo(2.56, 2);
+    expect(toldOf(m)).toMatch(/no atom type for Rf: it is given the numbers of Hf/);
+    expect(between(shapeOf(around("Rf", ["Rf"])), 0, 1)).toBeCloseTo(3.14, 2);
+  });
+});
+
+it("has the gradient of its energy where a ring, a square, five and nine bonds are", () => {
+  for (const m of [withCarbonyls(withRing(around("Cr", []), 6), 3), withRing(withRing(around("Fe", [], 2), 5, false), 5), around("Pt", times("Cl", 4), -2), around("Ta", times("F", 5)), around("La", times("O", 9), 3)]) {
+    const [field, x] = [made(uff(m)), scattered(m.atoms.length, 4)];
+    const [g, unused] = [new Float64Array(x.length), new Float64Array(x.length)];
+    field.energy(x, g);
+    x.forEach((v, i) => {
+      x[i] = v + 1e-5;
+      const up = field.energy(x, unused);
+      x[i] = v - 1e-5;
+      const down = field.energy(x, unused);
+      x[i] = v;
+      expect(Math.abs((up - down) / 2e-5 - g[i]) / Math.max(1, Math.abs(g[i]))).toBeLessThan(1e-6);
+    });
+  }
+});
+
+describe("the field for a molecule, whichever is chosen", () => {
+  const forUs = (m: FieldMolecule, chosen: "MMFF94" | "MMFF94s" | "UFF") => {
+    const f = fieldFor(m, chosen);
+    if ("refused" in f) throw new Error(f.refused.join(" "));
+    return f;
+  };
+  it("is the one chosen where that can do it", () => {
+    for (const chosen of ["MMFF94", "MMFF94s", "UFF"] as const) {
+      const f = forUs(moleculeOf("CCO"), chosen);
+      expect([f.used, f.field.name, f.why]).toEqual([chosen, chosen, []]);
+    }
+  });
+  it("is UFF for the whole of it where that cannot, saying why", () => {
+    const f = forUs(moleculeOf("CB(C)C"), "MMFF94s");
+    expect([f.used, f.field.name]).toEqual(["UFF", "UFF"]);
+    expect(f.why[0]).toBe("MMFF94s cannot do this molecule, so UFF is used for the whole of it.");
+    expect(f.why.length).toBeGreaterThan(1);
+  });
+  it("does an atom that is alone, a proton among them", () => {
+    for (const [el, charge] of [["H", 1], ["H", 0], ["Na", 1], ["Fe", 2]] as const) expect(forUs({ atoms: [{ el, charge }], bonds: [] }, "MMFF94").field.energy(new Float64Array(3), new Float64Array(3))).toBe(0);
+  });
+  it("takes deuterium as hydrogen, and refuses an R group", () => {
+    expect(forUs({ atoms: [{ el: "C" }, ...["D", "D", "D", "T"].map((el) => ({ el }))], bonds: [1, 2, 3, 4].map((b) => ({ a: 0, b, order: 1 })) }, "MMFF94").used).toBe("MMFF94");
+    expect("refused" in fieldFor({ atoms: [{ el: "C" }, { el: "*" }], bonds: [{ a: 0, b: 1, order: 1 }] }, "MMFF94")).toBe(true);
+  });
+});

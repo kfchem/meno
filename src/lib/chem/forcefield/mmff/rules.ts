@@ -5,8 +5,18 @@
 import { BOND_RULE } from "./tables/text/bondRule";
 import { numbers, once, properties } from "./tables";
 
-/** Covalent radii (A) of a single bond, by atomic number: the two the paper prints (p. 625). For the others it names other papers' tables, which are not here: a bond that needs one is refused. */
-const RADIUS: ReadonlyMap<number, number> = new Map([[1, 0.33], [6, 0.77]]);
+/**
+ * By atomic number, the covalent radius (A) of a single bond and the electronegativity, for the elements the field has atom types with
+ * bonds for. Radii: R. Blom, A. Haaland, J. Mol. Struct. 1985, 128, 21-27, but hydrogen's and carbon's, which the field has as its own (0.33
+ * and 0.77, not 0.34 and 0.79; p. 625). Electronegativities: A. L. Allred, E. G. Rochow, J. Inorg. Nucl. Chem. 1958, 5, 264-268, which has no
+ * row for hydrogen: 2.20 is the one listed for it on that scale, and the one all fifteen lengths of hydrides worked out in the paper of
+ * the radii come out by.
+ */
+const ATOM: ReadonlyMap<number, { radius: number; pull: number }> = new Map(
+  ([[1, 0.33, 2.2], [6, 0.77, 2.5], [7, 0.73, 3.07], [8, 0.72, 3.5], [9, 0.74, 4.1], [14, 1.15, 1.74], [15, 1.09, 2.06], [16, 1.03, 2.44], [17, 1.01, 2.83], [35, 1.15, 2.74], [53, 1.33, 2.21]] as const).map(([z, radius, pull]) => [z, { radius, pull }]),
+);
+/** What a difference of electronegativity takes off a length, to the power 1.4: this much for a bond to hydrogen, and for any other. */
+const PULL = { hydrogen: 0.05, other: 0.085, power: 1.4 } as const;
 
 /** How much shorter a radius is in a bond of index 2 to 5: a double and a triple bond, one between two half ones (4), between a half one and a whole one (5). */
 const SHORTER = [0, 0, 0.1, 0.17, 0.075, 0.04];
@@ -22,14 +32,14 @@ export function shortened(p: number, q: number, order: number, aromatic: boolean
   return [by(a.multiple), by(b.multiple)];
 }
 
-/** The length (A) of a bond between two numeric types, `aromatic` where it is in an aromatic ring (equation 18); undefined where a radius is not known. */
+/** The length (A) of a bond between two numeric types, `aromatic` where it is in an aromatic ring (equation 18); undefined where an element's radius is not known. */
 export function lengthByRule(p: number, q: number, order: number, aromatic: boolean): number | undefined {
-  const [a, b] = [properties().get(p)!.element, properties().get(q)!.element];
-  const [r, s] = [RADIUS.get(a), RADIUS.get(b)];
-  // (between unlike atoms it takes electronegativities too, of another paper)
-  if (r === undefined || s === undefined || a !== b) return undefined;
+  const elements = [properties().get(p)!.element, properties().get(q)!.element];
+  const [a, b] = elements.map((z) => ATOM.get(z));
+  if (!a || !b) return undefined;
   const [first, second] = shortened(p, q, order, aromatic);
-  return r - first + s - second - 0.008;
+  const pulled = (elements.includes(1) ? PULL.hydrogen : PULL.other) * Math.abs(a.pull - b.pull) ** PULL.power;
+  return a.radius - first + b.radius - second - pulled - 0.008;
 }
 
 /** The force constant (md/A) of a bond of `length`, by the sixth power of a known bond's between the same elements (equation 19). */

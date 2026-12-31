@@ -15,6 +15,9 @@ export type Inversions = { at: Int32Array; of: Float64Array };
 /** For each atom `i`, its partners' indices from `first[i]` to `first[i + 1]`; each atom's distance and the root of its depth. */
 export type Contacts = { first: Int32Array; others: Int32Array; distance: Float64Array; depth: Float64Array };
 
+/** A centre's offset, those of the atoms it is held in the middle of, and by how much. */
+export type Centres = readonly { star: number; atoms: readonly number[]; constant: number }[];
+
 /** Under this square of a sine an angle at a torsion's middle atoms is a straight one, and the torsion says nothing (0.6 degrees). */
 const STRAIGHT = 1e-4;
 /** The least cosine an inversion's gradient divides by: at a bond square to the plane the energy has an edge. */
@@ -39,6 +42,21 @@ export function bondEnergy({ at, of }: Bonds, x: Float64Array, g: Float64Array |
     g[j + 1] -= f * dy;
     g[j + 2] -= f * dz;
   }
+  return sum;
+}
+
+export function centreEnergy(centres: Centres, x: Float64Array, g: Float64Array | null): number {
+  let sum = 0;
+  for (const { star, atoms, constant } of centres)
+    for (let k = 0; k < 3; k++) {
+      let middle = 0;
+      for (const i of atoms) middle += x[i + k];
+      const out = x[star + k] - middle / atoms.length;
+      sum += (constant / 2) * out * out;
+      if (!g) continue;
+      g[star + k] += constant * out;
+      for (const i of atoms) g[i + k] -= (constant * out) / atoms.length;
+    }
   return sum;
 }
 

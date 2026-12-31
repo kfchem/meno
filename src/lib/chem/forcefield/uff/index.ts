@@ -4,20 +4,27 @@
  */
 import type { FieldMolecule, ForceField, Refused } from "../field";
 import { ELECTRONEGATIVITY } from "./electronegativities";
-import { uffParameters } from "./parameters";
-import { angleEnergy, bondEnergy, contactEnergy, inversionEnergy, torsionEnergy } from "./terms";
+import { uffParameters, type Lengths } from "./parameters";
+import { angleEnergy, bondEnergy, centreEnergy, contactEnergy, inversionEnergy, torsionEnergy } from "./terms";
 import { uffTypes } from "./types";
 
 export type UffTerm = "bonds" | "angles" | "torsions" | "inversions" | "van der Waals";
 
-/** The field for `molecule`; or why it cannot be made. `electronegativity` (eV, by element) is what bond lengths are corrected by. */
-export function uff(molecule: FieldMolecule, electronegativity: Readonly<Record<string, number>> = ELECTRONEGATIVITY): ForceField<UffTerm> | Refused {
+export type UffOptions = {
+  /** What bond lengths are corrected by (eV, by element); those in print where not given. */
+  electronegativity?: Readonly<Record<string, number>>;
+  /** How long a bond is that the paper's numbers do not give, a metal's above all. */
+  lengths?: Lengths;
+};
+
+/** The field for `molecule`; or why it cannot be made, which is only where it is no structure. */
+export function uff(molecule: FieldMolecule, { electronegativity = ELECTRONEGATIVITY, lengths }: UffOptions = {}): ForceField<UffTerm> | Refused {
   const typed = uffTypes(molecule);
   if ("refused" in typed) return typed;
-  const parameters = uffParameters(molecule, typed, electronegativity);
-  if ("refused" in parameters) return parameters;
-  const { bonds, angles, torsions, inversions } = parameters;
-  const { types, told } = typed;
+  const { bonds, angles, torsions, inversions, centres, told } = uffParameters(molecule, typed, electronegativity, lengths);
+  const { types } = typed;
+  const stars = new Set(centres.map((c) => c.star));
+  const middles = centres.map((c) => ({ star: 3 * c.star, atoms: c.atoms.map((i) => 3 * i), constant: c.constant }));
 
   const offsets = (terms: readonly { atoms: readonly number[] }[]) => Int32Array.from(terms.flatMap((t) => t.atoms.map((i) => 3 * i)));
   const stretches = { at: offsets(bonds), of: Float64Array.from(bonds.flatMap((b) => [b.constant / 2, b.length])) };
@@ -35,20 +42,20 @@ export function uff(molecule: FieldMolecule, electronegativity: Readonly<Record<
   const others: number[] = [];
   near.forEach((es, i) => {
     const left = new Set(es.flatMap((e) => [e, ...near[e]]));
-    for (let j = i + 1; j < types.length; j++) if (!left.has(j)) others.push(j);
+    for (let j = i + 1; j < types.length; j++) if (!left.has(j) && !stars.has(i) && !stars.has(j)) others.push(j);
     first[i + 1] = others.length;
   });
   const contacts = { first, others: Int32Array.from(others), distance: Float64Array.from(types, (t) => t.distance), depth: Float64Array.from(types, (t) => Math.sqrt(t.depth)) };
 
   return {
     name: "UFF",
-    told,
+    told: [...typed.told, ...told],
     energy(x, g) {
       g.fill(0);
-      return bondEnergy(stretches, x, g) + angleEnergy(bends, x, g) + torsionEnergy(turns, x, g) + inversionEnergy(flips, x, g) + contactEnergy(contacts, x, g);
+      return bondEnergy(stretches, x, g) + centreEnergy(middles, x, g) + angleEnergy(bends, x, g) + torsionEnergy(turns, x, g) + inversionEnergy(flips, x, g) + contactEnergy(contacts, x, g);
     },
     parts: (x) => ({
-      bonds: bondEnergy(stretches, x, null),
+      bonds: bondEnergy(stretches, x, null) + centreEnergy(middles, x, null),
       angles: angleEnergy(bends, x, null),
       torsions: torsionEnergy(turns, x, null),
       inversions: inversionEnergy(flips, x, null),

@@ -13,15 +13,22 @@
  * field's authors take it for the main groups (C. J. Casewit, K. S. Colwell, A. K. Rappe, J. Am. Chem. Soc. 1992, 114, 10046: by a double
  * bond's order S=O is 0.09 A too long). Where a group's end atoms are alike but for how it is drawn - a carboxylate's oxygens, a nitro
  * group's, a sulfonate's - each has its share of their orders, or the energy would tell one from the other; on carbon and nitrogen they are
- * resonant, as the authors' lengths of nitromethane have them (N-O 1.300 A). A bond a donor gives to a metal is a single one.
+ * resonant, as the authors' lengths of nitromethane have them (N-O 1.300 A). A bond a donor gives to a metal is a single one; one given to
+ * boron or its like is a half (the same paper), and so is one drawn with no order.
+ *
+ * **No structure is without types.** Where the field has none - a carbon of five bonds, seven about a metal, an element past lawrencium, a
+ * ring bound through all its atoms (./bound) - the nearest stands in, it is told, and the angles at such an atom are those of `Round`, which
+ * ask for no shape the type would have and the atom has not. Only what is no structure is refused: an R group, a dummy atom.
  */
-import { elementOf } from "../../elements";
-import { dElectrons, groupOf, metalGeometries, type HoldsAtom, type HoldsBond } from "../../metalHolds";
+import { ELEMENTS, elementOf } from "../../elements";
+import { dElectrons, groupOf, metalGeometries, SQUARE_PLANAR_D, TETRAHEDRAL_D, type HoldsAtom, type HoldsBond } from "../../metalHolds";
 import { metal as anyMetal, transitionMetal } from "../../perception/elements";
 import { aromaticIn } from "../../perception/flatRings";
 import { D_ORBITAL_VALENCE } from "../../perception/hydrogens";
 import { smallestRings } from "../../perception/rings";
 import type { FieldMolecule, Refused } from "../field";
+import { boundIn, columnOf, lentBonds, type Bound } from "./bound";
+import { ELECTRONEGATIVITY } from "./electronegativities";
 import { UFF_TYPES, type Lie, type UffType } from "./table";
 
 /** The order of an amide's C-N bond, and of an aromatic ring's bonds. */
@@ -29,10 +36,38 @@ const AMIDE_ORDER = 1.41;
 const AROMATIC_ORDER = 1.5;
 /** The order of a double bond that is more than its atom's valence (the core's `D_ORBITAL_VALENCE`). */
 const BEYOND_ORDER = 3;
+/** The order of a pair lent to an atom of the main groups. */
+const HALF_ORDER = 0.5;
 /** The least ring held to be aromatic by its atoms alone: the ring of four between two aromatic ones, a biphenylene's, is not. */
 const AROMATIC_RING = 5;
 
-export type Typed = { types: readonly UffType[]; orders: readonly number[]; told: readonly string[] };
+/**
+ * How the bonds round an atom lie where its type does not say: in a `line`, a `square`, at the corners of a `tetrahedron` or an
+ * `octahedron`, on a `face` of one, a ring on the face across from it, or `apart`, each two of them pushed as far from each other as the
+ * others let them.
+ */
+export type Round = "line" | "square" | "tetrahedron" | "octahedron" | "face" | "apart";
+
+export type Typed = {
+  types: readonly UffType[];
+  orders: readonly number[];
+  told: readonly string[];
+  /** The atoms whose angles are not their type's. */
+  round: ReadonlyMap<number, Round>;
+  /** The rings and chains bound to a metal through all their atoms. */
+  bound: readonly Bound[];
+};
+
+/** What stands for the centre of a ring or chain bound through all its atoms: no atom, with no size and no pull of its own. */
+const CENTRE: UffType = { name: "centre", el: "*", lies: "end", state: null, radius: 0, angle: 180, distance: 0, depth: 0, scale: 12, charge: 1.912 };
+
+/** The element whose types an element has: its own, or, past lawrencium, those of the one above it in its column. */
+const LAST = 103;
+const PERIOD = 32;
+const typedAs = (el: string): string => {
+  const z = elementOf(el)?.number ?? 0;
+  return z > LAST ? ELEMENTS.find((e) => e.number === z - PERIOD)!.symbol : el;
+};
 
 const BY_ELEMENT = new Map<string, UffType[]>();
 for (const t of UFF_TYPES.values()) BY_ELEMENT.set(t.el, [...(BY_ELEMENT.get(t.el) ?? []), t]);
@@ -52,17 +87,16 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   };
   const told = new Set<string>();
   const near: { to: number; bond: number; order: number; lent: boolean }[][] = atoms.map(() => []);
+  const stars = new Set(bonds.flatMap((b) => (b.endpoints?.length ? [atoms[b.a].el === "*" ? b.a : b.b] : [])));
   bonds.forEach((b, bond) => {
-    if (b.endpoints?.length) refuse(`UFF as published has nothing for a ring or chain bound through all its atoms, as one is here to ${anyMetal.has(atoms[b.a].el) ? atoms[b.a].el : atoms[b.b].el}.`);
-    else if (![1, 2, 3].includes(b.order)) refuse(`UFF as published has no bond of order ${b.order}.`);
     near[b.a].push({ to: b.b, bond, order: b.order, lent: !!b.dative });
     near[b.b].push({ to: b.a, bond, order: b.order, lent: !!b.dative });
   });
   atoms.forEach(({ el }, i) => {
-    if (el !== "*" && !BY_ELEMENT.has(el)) refuse(elementOf(el) ? `UFF as published has no atom type for ${el}.` : `UFF has no atom type for ${el}, which is no element.`, i);
+    if (el === "*" ? !stars.has(i) : !elementOf(el)) refuse(el === "*" ? "An R group or a dummy atom stands for no element: UFF has nothing for it." : `UFF has no atom type for ${el}, which is no element.`, i);
   });
-  if (atoms.some((a) => a.el === "*") && !refused.size) refuse("UFF as published has nothing for a ring or chain bound through all its atoms.");
   if (refused.size) return { refused: [...refused], atoms: [...without] };
+  const bound = boundIn({ atoms, bonds });
 
   const charge = (i: number) => atoms[i].charge ?? 0;
   const isMetal = (i: number) => anyMetal.has(atoms[i].el);
@@ -75,13 +109,24 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   const plain = atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) }));
   const aromatic = aromaticIn(plain, bonds, rings);
 
-  const orders = bonds.map((b) => b.order);
+  const lent = lentBonds({ atoms, bonds });
+  const orders = bonds.map((b, k) => (lent.has(k) || !(b.order > 0) ? HALF_ORDER : b.order));
+  if (lent.size) told.add("A pair lent to boron, aluminium, gallium or indium is a bond of order 1/2.");
+  if (bonds.some((b) => !(b.order > 0))) told.add("A bond drawn with no order is given the order 1/2.");
   for (const r of rings)
     if (r.length >= AROMATIC_RING && r.every((i) => aromatic.has(i)))
       r.forEach((i, k) => {
         const e = near[i].find((x) => x.to === r[(k + 1) % r.length]);
         if (e) orders[e.bond] = AROMATIC_ORDER;
       });
+
+  // (a ring, or a chain of three, bound through all its atoms: its bonds are alike, whatever is drawn; a longer chain's as drawn)
+  const inBound = new Set(bound.filter((b) => b.atoms.length > 2).flatMap((b) => b.atoms));
+  for (const { atoms: run, metal, places } of bound) {
+    const within = bonds.flatMap((b, k) => (run.includes(b.a) && run.includes(b.b) ? [k] : []));
+    if (run.length > 2 && (within.length >= run.length || run.length === 3)) for (const k of within) orders[k] = AROMATIC_ORDER;
+    told.add(`${atoms[metal].el} is bound to ${run.length} atoms of one ring or chain at once: UFF has no type for that. Each of them is held at one distance from ${atoms[metal].el}, and together they take the place of ${places === 1 ? "one bond" : `${places} bonds`}.`);
+  }
 
   own.forEach((es, i) => {
     if (count[i] > (D_ORBITAL_VALENCE[atoms[i].el] ?? Infinity)) for (const e of es) if (e.order === 2 && (atoms[e.to].el === "O" || atoms[e.to].el === "N")) orders[e.bond] = BEYOND_ORDER;
@@ -120,20 +165,23 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   /** The oxidation state a P, S or their like has by its bonds: the number of its electrons in them. */
   const state = (i: number) => count[i] + Math.abs(charge(i));
 
-  const holds: HoldsBond[] = bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.dative ? { dative: true } : {}) }));
+  const holds: HoldsBond[] = bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.endpoints ? { endpoints: [...b.endpoints] } : {}) }));
   const held: HoldsAtom[] = atoms.map((a) => ({ el: a.el, charge: a.charge ?? 0, ...(a.radical ? { radical: a.radical } : {}) }));
   const squares = new Map(metalGeometries(held, holds).map((g) => [g.metal, g.as] as const));
 
+  const boundTo = (i: number) => bound.filter((b) => b.metal === i);
+  /** The bonds round an atom, a ring or chain bound through all its atoms one of them. */
+  const sites = (i: number) => near[i].length - boundTo(i).reduce((s, b) => s + (b.star < 0 ? b.atoms.length - 1 : 0), 0);
   /** A metal's type: of its element's, the one whose shape and then whose oxidation state is the atom's, told where it is another's. */
   const metalType = (i: number): UffType => {
-    const el = atoms[i].el;
-    const n = near[i].length;
+    const { el } = atoms[i];
+    const n = sites(i);
     const lies: Lie = n <= 2 ? "1" : n <= 4 ? (squares.get(i) === "square planar" ? "4" : "3") : "6";
     const group = groupOf(el);
     const d = group === null ? null : dElectrons(held, holds, i);
     const at = group === null ? (count[i] + charge(i) || null) : d === null ? null : group - d;
     const off = (t: UffType) => (t.lies === lies ? 0 : 2) + (t.state === null || at === null || t.state === at ? 0 : 1);
-    const type = [...BY_ELEMENT.get(el)!].sort((p, q) => off(p) - off(q))[0];
+    const type = [...BY_ELEMENT.get(typedAs(el))!].sort((p, q) => off(p) - off(q))[0];
     const [shape, oxidation] = [type.lies !== "end" && n > 1 && type.lies !== lies, type.state !== null && at !== null && type.state !== at];
     if (type.lies === "end" && n > 1) told.add(`${el} has ${n} bonds here: UFF has only a type of one bond for it.`);
     else if (shape || oxidation)
@@ -141,22 +189,24 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
     return type;
   };
 
-  const nameOf = (i: number): string | null => {
+  const nameOf = (i: number): string => {
     const n = near[i].length;
     switch (atoms[i].el) {
       case "H":
-        return n > 2 ? null : n === 2 ? "H_b" : "H_";
+        return n > 1 ? "H_b" : "H_";
       case "B":
         return n > 3 ? "B_3" : "B_2";
       case "C":
-        if (n > 4) return null;
+        if (inBound.has(i)) return "C_R";
+        if (n > 4) return "C_3";
         return aromatic.has(i) || amideCarbon.has(i) || conjugated(i) ? "C_R" : letter(i) === "3" ? (charge(i) === 1 && n === 3 ? "C_2" : "C_3") : `C_${letter(i)}`;
       case "N":
-        if (n > 4) return null;
+        if (inBound.has(i)) return "N_R";
+        if (n > 4) return "N_3";
         if (aromatic.has(i) || (n === 3 && doubles[i] > 0) || beside(i)) return "N_R";
         return `N_${letter(i)}`;
       case "O":
-        if (n > 4) return null;
+        if (n > 4) return "O_3";
         if (aromatic.has(i)) return "O_R";
         if (sharedEnd.has(i)) return `O_${sharedEnd.get(i)}`;
         if (doubles[i] === 1) return "O_2";
@@ -172,19 +222,17 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
         if (n === 2 && beside(i)) return "S_R";
         return state(i) > 4 ? "S_3+6" : state(i) > 2 ? "S_3+4" : "S_3+2";
       default:
-        return null;
+        return BY_ELEMENT.get(typedAs(atoms[i].el))![0].name;
     }
   };
 
   const types = atoms.map(({ el }, i): UffType => {
-    const all = BY_ELEMENT.get(el)!;
+    if (el === "*") return CENTRE;
+    const all = BY_ELEMENT.get(typedAs(el))!;
+    if (typedAs(el) !== el) told.add(`UFF has no atom type for ${el}: it is given the numbers of ${typedAs(el)}, above it in its column, but its own bond lengths.`);
     if (anyMetal.has(el)) return metalType(i);
     const name = all.length === 1 ? all[0].name : nameOf(i);
     const n = near[i].length;
-    if (name === null) {
-      refuse(`UFF as published has no atom type for ${el} with ${n} bonds.`, i);
-      return all[0];
-    }
     const type = UFF_TYPES.get(name)!;
     const flat = el !== "H" && all.every((t) => t.lies !== "2") && doubles[i] === 1 && count[i] === n + 1 && (state(i) === 3 || state(i) === 4) && el !== "S";
     if (n > ROOM[type.lies]) told.add(`${el} has ${n} bonds here: the type taken for it, ${name}, is for ${ROOM[type.lies] === 1 ? "one bond" : `at most ${ROOM[type.lies]}`}.`);
@@ -192,5 +240,46 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
     else if (type.state !== null && n > 0 && el !== "P" && type.state !== state(i) && type.lies === "3") told.add(`${el}(${roman(state(i))}) is taken as ${name}, the only type UFF has near it.`);
     return type;
   });
-  return refused.size ? { refused: [...refused], atoms: [...without] } : { types, orders, told: [...told] };
+
+  /** The bonds as a metal's electrons are counted by: a carbonyl lends its pair, also where it is drawn without charges by a plain bond. */
+  const carbonyl = (c: number) => atoms[c].el === "C" && near[c].some((e) => e.order === 3 && atoms[e.to].el === "O");
+  const lending = holds.map((b) => ((isMetal(b.a) && carbonyl(b.b)) || (isMetal(b.b) && carbonyl(b.a)) ? { ...b, dative: true } : b));
+  /** Four bonds at a metal of `d` electrons (null where they cannot be counted): a square at d8, and where the element's only type is one, but at d10. */
+  const fourAt = (i: number, d: number | null): Round => (d === SQUARE_PLANAR_D || (types[i].lies === "4" && d !== TETRAHEDRAL_D) ? "square" : "tetrahedron");
+  /** How the bonds round `i` lie, where that is not its type's to say; undefined where it is, as for every atom whose element has all its numbers in print. */
+  const roundOf = (i: number): Round | undefined => {
+    const { el } = atoms[i];
+    const n = sites(i);
+    const rings = boundTo(i);
+    if (n < 2 || el === "*") return undefined;
+    if (rings.length) {
+      if (n === 2) return "line";
+      // (one pair of electrons a ring, as an alkene: it takes a ligand's place; three, as benzene, and three ligands: an octahedron's faces)
+      const places = rings.reduce((all, r) => all + r.places, n - rings.length);
+      if (n === 4 && places === 4 && groupOf(el) !== null) {
+        // (an alkene lends its pair and changes no count)
+        const others = lending.filter((b) => !b.endpoints && !rings.some((r) => (b.a === i && r.atoms.includes(b.b)) || (b.b === i && r.atoms.includes(b.a))));
+        return fourAt(i, dElectrons(held, others, i));
+      }
+      return places === 6 && rings.length === 1 && groupOf(el) !== null ? "face" : "apart";
+    }
+    if (["H", "C", "N", "O"].includes(el)) return n > (el === "H" ? 2 : 4) ? "apart" : undefined;
+    // (a halide that bridges two metals: its type's one bond has no angle, and 180 degrees would close a ring of four on itself)
+    if (columnOf(el) === 17 && near[i].some((e) => anyMetal.has(atoms[e.to].el) && !(atoms[e.to].el in ELECTRONEGATIVITY))) return "face";
+    if (typedAs(el) in ELECTRONEGATIVITY) return undefined;
+    if (el === "B") return n === 4 ? undefined : n === 2 ? "line" : "apart";
+    const column = columnOf(el);
+    if (column === 18) return n === 2 ? "line" : "octahedron";
+    // (tin, lead, bismuth and their like: a pair of electrons of their own bends them, and their types are bent)
+    if (column > 13 && n <= ROOM[types[i].lies]) return undefined;
+    if (n === 2) return "line";
+    if (n === 4) return fourAt(i, dElectrons(held, lending, i));
+    return n === 6 ? "octahedron" : "apart";
+  };
+  const round = new Map(atoms.flatMap((_, i) => {
+    const way = roundOf(i);
+    return way ? [[i, way] as const] : [];
+  }));
+  for (const [i, way] of round) if (way === "apart" && !boundTo(i).length) told.add(`${atoms[i].el} has ${near[i].length} bonds here, for which UFF has no shape: they are held as far apart as they can be.`);
+  return { types, orders, told: [...told], round, bound };
 }
