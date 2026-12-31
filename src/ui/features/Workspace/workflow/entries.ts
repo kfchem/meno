@@ -1022,7 +1022,7 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
     const taken = frames ? frames(m) : m.path ? [n - 1] : (m.entryFrames ?? Array.from({ length: n }, (_, k) => k));
     for (const f of taken) {
       const xyz = frameXyz(m, f);
-      const stereo = stereoKnown({ atoms: m.atoms, bonds: m.bonds, xyz });
+      const stereo = stereoKnown({ atoms: m.atoms, bonds: m.bonds, xyz, keep });
       out.push({
         compound: holds === "conformers" ? i : out.length,
         number: holds === "conformers" ? (m.numbers?.[f] ?? f + 1) : 1,

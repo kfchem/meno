@@ -1825,6 +1825,7 @@ kept for one kind of job goes by one rule, written once
 | `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
 | `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* that structure changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
 | `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
+| `workflow/stereoWorker.ts` | which stereoisomer each entry of a step is | 20 s each | - | that entry is said not to be read, and why |
 | `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
 | `projections/cageTipWorker.ts` | which corners of a cage are free, for the pointer's tip | 10 s | the pointer elsewhere | no tip |
@@ -2021,7 +2022,9 @@ What is left before the editor counts as finished, and in what order, is in
   (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
   said then (`utils/opensSaid.ts`). A molecule in 3D of more than 150 atoms is
   read as a formula in a worker too (`chem/formulaReadWorker.ts`, asked through
-  `chem/formulaReadOff.ts`). Every such worker goes by one rule: *Work off
+  `chem/formulaReadOff.ts`), and which stereoisomer each entry of a step is in
+  another (`workflow/stereoWorker.ts`, asked through `workflow/stereoOff.ts`).
+  Every such worker goes by one rule: *Work off
   the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything
