@@ -1909,7 +1909,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       });
       sent.forEach((i, k) => {
         const rows = rowsWired(wired, i);
-        const made = minimisedOf(entries[i], said[k], rows, valuesFor.get(i)!, inRepeat && rows?.length ? { rows, numbering: numberingOf(entries[i]) } : !!rows?.length);
+        const made = minimisedOf(entries[i], said[k], rows, inRepeat && rows?.length ? { rows, numbering: numberingOf(entries[i]) } : !!rows?.length);
         madeOf.set(i, isFailure(made) ? made : bondsSaidOn(kind, entries[i], made, rows ?? []));
         if (byUff(said[k]) && !isFailure(made) && !made.failed) otherField.add(i);
       });

@@ -223,7 +223,7 @@ describe("Minimise with restraints, done by Meno", () => {
     await st().runStep(step);
     // (a table's columns: one for each field)
     const columns = propertyColumns(setEntries(given("out"), "molecules").map((e, i) => ({ own: () => "", properties: entryOfSet(e, String(i)).properties }))).columns;
-    expect(columns.filter((c) => c.name.startsWith("energy")).map((c) => c.by?.method)).toEqual(["UFF", "MMFF94"]);
+    expect(columns.filter((c) => c.name.startsWith("energy")).map((c) => (c.kind === "number" ? c.by?.method : null))).toEqual(["UFF", "MMFF94"]);
     // (ranked together: none of them)
     const rank = st().addStep("rank", "meno", 4000, 0);
     st().updateStep(rank, { options: { property: "energy", order: "lowest first", keep: "1", within: "all" } });
@@ -257,6 +257,16 @@ describe("Minimise with restraints, done by Meno", () => {
     }
     expect(m.centres).toEqual(ferrocene().centres);
     expect(m.made!.how).toEqual([{ label: "Force field", text: "UFF: MMFF94 has nothing for a ring or chain bound through all its atoms (Fe1)" }]);
+  });
+
+  it("takes a ring once that its bonds hold by each atom and its drawing at its middle too", async () => {
+    const m = ferrocene();
+    m.bonds.push(...m.centres!.flatMap(({ atoms }) => atoms.map((i): [number, number, number] => [0, i, 1])));
+    const each = page([{ ...m, centres: undefined }]);
+    const both = page([m]);
+    for (const { st, step } of [each, both]) await st().runStep(step);
+    expect(both.given("out")[0].energies).toEqual(each.given("out")[0].energies);
+    for (const i of m.centres![0].atoms) expect(Math.abs(apart(both.given("out")[0], 0, i) - 2.06)).toBeLessThan(0.05);
   });
 
   it("does a proton, which has nothing to move for", async () => {
@@ -298,7 +308,7 @@ describe("Minimise with restraints, done by Meno", () => {
   });
 
   it("keeps the hand of a metal with four unlike neighbours", async () => {
-    const zinc = (hand: 1 | -1) => around("Zn", [["F", [1.1, 1.0, 1.2]], ["Cl", [-1.3, -1.2, 1.4]], ["Br", [-1.4, 1.3, -1.2]], ["I", [1.6, -1.5 , -1.4]]].map(([el, [x, y, z]]) => [el, [x, y, hand * z]]) as [string, P][], -2);
+    const zinc = (hand: 1 | -1) => around("Zn", [["F", [1.1, 1.0, 1.2 * hand]], ["Cl", [-1.3, -1.2, 1.4 * hand]], ["Br", [-1.4, 1.3, -1.2 * hand]], ["I", [1.6, -1.5, -1.4 * hand]]], -2);
     const { st, step, given } = page([zinc(1), zinc(-1)]);
     await st().runStep(step);
     const hands = given("out").map((m) => Math.sign(dot(less(at(m, 1), at(m, 0)), cross(less(at(m, 2), at(m, 0)), less(at(m, 3), at(m, 0))))));
@@ -321,6 +331,31 @@ describe("Minimise with restraints, done by Meno", () => {
     expect(given("out")).toEqual([]);
     expect(given("failed")).toHaveLength(1);
     expect(ran()).toMatchObject({ ok: false, said: "Its stereochemistry changed: the double bond between C2 and C3 is turned over" });
+  });
+
+  it("sees a double bond turned over on a metal that holds it by its middle", async () => {
+    const m = chain(180, 2);
+    const [p, q] = [m.atoms[1].at, m.atoms[2].at];
+    m.centres = [{ metal: m.atoms.push({ el: "Ag", at: add(add(p, less(q, p), 0.5), [0, 0, 2.3]), charge: 1 }) - 1, atoms: [1, 2] }];
+    const { st, step, given, ran } = page([m, m], [{ kind: "dihedral", atoms: [0, 1, 2, 3], value: 0, strength: 5000 }]);
+    await st().runStep(step);
+    expect([given("out").length, given("failed").length]).toEqual([1, 1]);
+    // (held by its middle, the metal as far from one carbon as from the other)
+    const [free] = given("out");
+    expect(apart(free, 12, 1)).toBeLessThan(2.6);
+    expect(apart(free, 12, 1)).toBeCloseTo(apart(free, 12, 2), 1);
+    // (and one that failed is not counted among those done)
+    expect(ran().said).toMatch(/1 of 2 \u00b7 1 by UFF \u00b7 1 of 2 failed \(1: failed: Its stereochemistry changed: the double bond between C2 and C3 is turned half way\) \u00b7 /);
+  });
+
+  it("gives as the reason the element MMFF94 has nothing for, not the atom beside it, and names a few atoms at most", async () => {
+    // (a sulfonium, of which it has none either, before the tin on it)
+    const onSulfur = around("S", [["Sn", [2.4, 0, 0]], ["H", [-0.4, 1.2, 0.2]], ["H", [-0.4, -0.5, 1.2]]], 1);
+    for (const at of [[3, 1.6, 0], [3, -0.8, 1.4], [3, -0.8, -1.4]] as P[]) onSulfur.bonds.push([1, onSulfur.atoms.push({ el: "H", at }) - 1, 1]);
+    const tins: Mol = { atoms: Array.from({ length: 8 }, (_, k) => ({ el: "Sn", at: [3 * k, 0.3 * (k % 2), 0] as P })), bonds: Array.from({ length: 7 }, (_, k) => [k, k + 1, 1]) };
+    const { st, step, given } = page([onSulfur, tins]);
+    await st().runStep(step);
+    expect(given("out").map((m) => m.made!.how[0].text)).toEqual(["UFF: MMFF94 has no atom type for tin with a bond (Sn2)", "UFF: MMFF94 has no atom type for tin with a bond (Sn1, Sn2, Sn3, Sn4, Sn5, Sn6 and 2 more)"]);
   });
 
   it.each(["MMFF94", "UFF"])("sends one not at rest in the steps given out of Failed, as far as it came: %s", async (field) => {

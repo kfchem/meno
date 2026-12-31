@@ -19,9 +19,10 @@ export const SHARING: readonly string[] = ["builtin", "layout", "rewrite", "stru
  * The workers built whole, for one of five reasons. `little`: what it holds is under 31 kB gzipped, 5 ms of a line of 50 Mbit/s, and a
  * worker is not made later for that. `page`: every page would fetch two to five files more, cut where this worker too imports them, for 39
  * to 93 kB spared to the few that come to need it. `column`: what it shares is the column's, which most pages never fetch. `late`: it
- * imports modules that call for much it never runs, and would answer later by as long as its own file takes to come over that line, or longer. `own`: two thirds
- * of it are tables of numbers that nothing else on a page reads (192 of 297 kB, 99 kB gzipped in all), fetched as the first is asked. Sharing
- * the page's files it would fetch 54 kB of its own, and every page that shows a molfile 4 kB more in one file more, whether it minimises or not.
+ * imports modules that call for much it never runs, and would answer later by as long as its own file takes to come over that line, or longer. `own`: three
+ * fifths of it are tables of numbers that nothing else on a page reads (some 200 of 327 kB, 111 kB gzipped in all), fetched as the first is asked.
+ * With one field of its two in it, 99 kB, it would have fetched 54 kB of its own sharing the page's files, and every page that shows a molfile
+ * 4 kB more in one file more, whether it minimises or not.
  */
 export const WHOLE: Readonly<Record<string, "little" | "page" | "column" | "late" | "own">> = {
   atomMap: "little",

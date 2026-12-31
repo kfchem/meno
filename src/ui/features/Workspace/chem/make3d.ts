@@ -22,7 +22,7 @@ import { WITHIN_3D, type CalculationSettings, type ChemistrySettings } from "../
 import { pageThreadsOf } from "../../../../lib/cores";
 import { chemMolblock, isElementSymbol } from "../../../../lib/roles/molblock";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
+import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecule";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { hydrogenIsotope, metal } from "../../../../lib/chem/perception/elements";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
@@ -45,7 +45,6 @@ import { arrangementsMarked } from "./arrangementsMarked";
 import { unplacedLaidOut } from "./fromSmiles";
 import { formulaReadOff, MOST_DRAWN } from "./formulaReadOff";
 import { netCharge, type DrawingFrom3d, type Unsaid } from "../../../../lib/chem/drawingFrom3d";
-import { boundToEach } from "../../../../lib/chem/heldIn3d";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { readsQuadruple } from "../../../../lib/chem/quadrupleSgroup";
 import { greatest, least } from "../../../../lib/chem/lists";
@@ -986,7 +985,7 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
     const f = await formulaOf(plugin, whole, 0, style);
     return { ...f, link: f.link.slice(0, m.atoms.length), added: `${hydrogensAddedSaid([whole])}.`, doubtful: f.doubtful.filter((i) => i < m.atoms.length) };
   }
-  const { read, model, input } = await formulaReadOff(m.atoms, boundToEach(bondsAt(m, frame), m.centres), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
+  const { read, model, input } = await formulaReadOff(m.atoms, boundAtomByAtom(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
   const asked = async () => {
     const chem = await plugin().catch(() => null);
     return chem && pluginFormula(chem, m, frame, style).catch((e: unknown) => void console.warn("the plugin did not draw the molecule in 3D either", e));
@@ -1079,6 +1078,14 @@ async function pluginFormula(chem: ChemClient, m: Molecule3D, frame: number, sty
   const charge = ordersUnknown || m.calc?.charge != null || m.atoms.some((a) => metal.has(a.el)) ? null : netCharge(m.atoms, model.atoms);
   const there = new Set(model.atoms.map((a) => a.id));
   return { model, link: link.map((id) => (id != null && there.has(id) ? id : null)), ordersUnknown, unsaid: unsaidWords({ axes: 0, metals: [], hands: [], faces: open, ions: [], charge, oxygen: false, ran: null }), doubtful: [] };
+}
+
+/** A molecule's bonds in a frame, each of its bonds from a metal to the middle of a ring, a chain or a double bond (`centres`) as one to each of its atoms, as a file of coordinates has them: what the reading of it takes (lib/chem/heldIn3d `boundThrough`). */
+function boundAtomByAtom(m: Molecule3D, frame: number): ParsedBond[] {
+  const bonds = bondsAt(m, frame);
+  const joined = (p: number, q: number) => bonds.some((b) => (b.a1 === p && b.a2 === q) || (b.a1 === q && b.a2 === p));
+  const more = (m.centres ?? []).flatMap(({ metal: centre, atoms }) => (atoms.some((a) => joined(centre, a)) ? [] : atoms.map((a): ParsedBond => ({ a1: centre, a2: a, order: 1 }))));
+  return more.length ? [...bonds, ...more] : bonds;
 }
 
 /** Which face of each ring bound face-on with unlike groups its metal is on in 3D (chem/facesDrawn), by the drawing's atoms' ids (`link`: that of each of the molecule's). */

@@ -72,7 +72,7 @@ export function changedSaid(changed: readonly Changed[], atoms: SetEntry["atoms"
 const withHow = (w: Worked, row: { label: string; text: string }): Worked => ({ ...w, keep: { ...w.keep, made: { ...w.keep?.made, how: [...(w.keep?.made?.how ?? []), row] } } });
 
 /** What Meno's minimisation made of an entry, as any program's result of the step is taken in (programs `workedOf`); or why it made nothing of it. */
-export function minimisedOf(e: SetEntry, said: MinimiseSaid | Error, rows: readonly Restraint[] | undefined, v: OptionValues, restrained: boolean | CarriedRows): Worked | Failure {
+export function minimisedOf(e: SetEntry, said: MinimiseSaid | Error, rows: readonly Restraint[] | undefined, restrained: boolean | CarriedRows): Worked | Failure {
   if (said instanceof Error) return { kind: "failed", why: said.message };
   if ("refused" in said) return { kind: "refused", why: `${unended(said.refused.join(" "))}${named(said.atoms, e.atoms)}` };
   const { used, instead, missed } = said;
