@@ -67,6 +67,23 @@ describe("a molecule's symmetry with every hydrogen written as an atom", () => {
     expect(kinds(smilesInput(smiles), (el) => el === "C")).toBe(carbons);
   });
 
+  it("cyclooctane's eight C-C bonds are one, each the same from both its ends; dodecane's middle bond alone is", () => {
+    // (each bond as a way from one end to the other: those the symmetries take onto each other)
+    const ways = (smiles: string) => {
+      const g = written(smiles);
+      const { automorphisms } = symmetryOrbits(g);
+      const all = g.bonds.filter((b) => g.atoms[b.a].el === "C" && g.atoms[b.b].el === "C").flatMap(({ a, b }) => [`${a},${b}`, `${b},${a}`]);
+      const root = new Map(all.map((w) => [w, w]));
+      const find = (w: string): string => (root.get(w) === w ? w : find(root.get(w)!));
+      for (const s of automorphisms) for (const w of all) root.set(find(w), find(w.split(",").map((x) => s[+x]).join()));
+      const both = all.filter((w, k) => k % 2 === 0 && find(w) === find(all[k + 1])).length;
+      return { bonds: all.length / 2, kinds: new Set(all.map(find)).size, both };
+    };
+    expect(ways("C1CCCCCCC1")).toEqual({ bonds: 8, kinds: 1, both: 8 });
+    // (five bonds on each side of the middle one, each two ways: ten kinds, and the middle one's)
+    expect(ways("CCCCCCCCCCCC")).toEqual({ bonds: 11, kinds: 11, both: 1 });
+  });
+
   it("is told by symmetries that each take the molecule onto itself, its centres too", { timeout: measured(700) }, () => {
     for (const [name, smiles] of KNOWN) for (const g of [smilesInput(smiles), written(smiles)]) expect([name, symmetryOrbits(g).automorphisms.filter((s) => !keeps(g, s))]).toEqual([name, []]);
   });
