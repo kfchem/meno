@@ -8,16 +8,25 @@
  *
  * What answers to what is found by whose it is (lib/chem/layout2d `Whose`:
  * the same bond's, or the same atom's) and by where it would come to stand,
- * carried by its atoms: within `LEAP` of there it is the same one. What has
- * none to answer to - a double bond's second line that goes over to the
- * other side, a wedge where there was a plain bond - goes with its atoms
- * and fades, out of the one or into the other (`Layout.faint`). At the
- * start it is the drawing it leaves, to the digit, and at the end the one
- * it goes to.
+ * carried by its atoms: within `LEAP` of there it is the same one, within
+ * `ACROSS` where it is a whole line of the same bond, whose second line goes
+ * over to the other side. A bond's line that comes, its order raised, parts
+ * from the nearest of its bond, and one that goes closes onto it; a wedge or
+ * a bar opens from its bond's own line, and folds onto it. What else has none
+ * to answer to - the strokes of a hashed bond, a ring's circle - goes with
+ * its atoms and fades, out of the one or into the other (`Layout.faint`). A
+ * colour goes over in its own time. At the start it is the drawing it leaves,
+ * to the digit, and at the end the one it goes to.
+ *
+ * So also where no atom moves: a structure of the same atoms laid out again
+ * and drawn otherwise. Where a label is another, though, its letters are the
+ * new ones from the first frame, and with them, at once, how far its bonds
+ * are cut back for it: no line runs through letters.
  */
 import { NOBODY, type Atom as LAtom, type Bond as LBond, type BondReach, type Circle, type Layout, type LayoutPart, type LineSeg, type Poly, type TextItem, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
 import type { LaidOut } from "../../../../lib/chem/layoutStructures";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { colourMix } from "../../../theme/colors";
 import { partsOf, type GlidePlan } from "./glide";
 import { atOnce, type Steps } from "./inTurns";
 
@@ -30,6 +39,11 @@ export const WAY_LEAST = 150;
 /** As far as what is drawn may stand from where its atoms carry it and still be the same, seen at the other end. */
 export const LEAP = 0.25 * NOMINAL_BOND_LENGTH;
 
+/** As far as a whole line of a bond, or its cap, may go across it and still be the same: from one side of a double bond to the other. */
+const ACROSS = 0.5 * NOMINAL_BOND_LENGTH;
+/** What reaches along this share of its bond is one of the bond's own lines, or the shape it is drawn as: a dash, a hash and a piece of a wave are all shorter. */
+const WHOLE = 0.3;
+
 const KINDS = ["lines", "polys", "fills", "circles", "under"] as const;
 type Kind = (typeof KINDS)[number];
 type Mark = LineSeg | Poly | Circle | Under;
@@ -37,8 +51,10 @@ type Mark = LineSeg | Poly | Circle | Under;
 /** How an atom goes: with which structure (0, none: it stays), about its middle, and what the turn leaves it to move. */
 type Goes = { part: number; x: number; y: number; rx: number; ry: number };
 /** One of the things drawn: as it is at the end - or was, going - its points, by where they begin in the way's lists, and how strong it is, from and to. */
-type Drawn = { mark: Mark; was?: Mark; at: number; n: number; from: number; to: number };
-type Label = { text: TextItem; atom: Goes; x0: number; y0: number; dx: number; dy: number; dx1: number; dy1: number };
+type Drawn = { mark: Mark; was?: Mark; at: number; n: number; from: number; to: number; /** Going, with none to answer to: whose it is. */ of?: Of; /** It opens from its bond's line: nothing of it there at the start. */ opens?: true };
+type Label = { text: TextItem; was?: TextItem; atom: Goes; x0: number; y0: number; dx: number; dy: number; dx1: number; dy1: number };
+/** The colours of what is given none of its own: the bonds', and the labels'. */
+export type Inks = { line: string; label: string };
 
 export type LayoutWay = {
   end: LaidOut;
@@ -55,6 +71,9 @@ export type LayoutWay = {
   levels: { level: number; end: Layout; parts: number[] }[] | null;
   /** The line widths at the start as the end's zoom has them. */
   wider: number;
+  inks: Inks;
+  /** Whether anything of it is on its way at all. */
+  goes: boolean;
 };
 
 const isDrawn = (x: Drawn | Mark): x is Drawn => "mark" in x;
@@ -72,6 +91,8 @@ const named = (a: number, b: number) => Math.min(a, b) * 0x4000000 + Math.max(a,
 
 /** Of a drawing, whose each thing drawn is: its name, and the atoms it goes with - told (`each`) a structure a step. */
 type Of = { name: number | string; a: number; b: number };
+/** Whose what is on its way out is: said nowhere in its drawing (`LayoutPart.whose` is the end's), and asked for where the drawing changes again meanwhile. */
+const going = new WeakMap<Mark, Of>();
 
 function* whoseIn(d: LaidDrawing, kind: Kind, moves: (part: LayoutPart, at: number) => boolean, each: (m: Mark, of: Of, part: number, i: number) => void): Steps<void> {
   let from = 0;
@@ -83,7 +104,11 @@ function* whoseIn(d: LaidDrawing, kind: Kind, moves: (part: LayoutPart, at: numb
       for (let i = from; i < p[kind]; i++) {
         const m = list[i];
         const who = told?.[i - from] ?? NOBODY;
-        let of: Of;
+        let of = going.get(m)!;
+        if (of) {
+          each(m, of, at, i);
+          continue;
+        }
         if (who < 0) {
           const id = d.atoms[its.atoms[-1 - who]].id;
           of = { name: named(id, id), a: id, b: id };
@@ -110,9 +135,8 @@ function* whoseIn(d: LaidDrawing, kind: Kind, moves: (part: LayoutPart, at: numb
   }
 }
 
-/** Whether two things drawn are drawn alike but for where: as wide, in the same colour, of as many points. */
+/** Whether two things drawn are drawn alike but for where, and in what colour: as wide, of as many points. */
 function alike(kind: Kind, a: Mark, b: Mark, wider: number): boolean {
-  if (a.color !== b.color) return false;
   if (kind === "lines") {
     const k = ((a as LineSeg).widthPx * wider) / (b as LineSeg).widthPx;
     return k > 0.5 && k < 2;
@@ -127,10 +151,44 @@ function alike(kind: Kind, a: Mark, b: Mark, wider: number): boolean {
  * atoms going as `plan` has them. What of the end stays where it is is taken
  * as it is.
  */
-export const wayBetween = (was: LaidDrawing, end: LaidDrawing, plan: GlidePlan): LayoutWay => atOnce(wayFound(was, end, plan));
+export const wayBetween = (was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, inks?: Inks): LayoutWay => atOnce(wayFound(was, end, plan, inks));
+
+/** The atoms of a structure's part of `d`, by id. */
+const idsOf = (d: LaidDrawing, p: LayoutPart): number[] => (p.its?.atoms ?? [p.atom]).map((k) => d.atoms[k].id);
+
+/** The structures of `end` laid out again since `was` was, of the atoms they were of, by their places among its parts: not one that an atom came to, or went from. */
+function laidAgain(was: LaidDrawing, end: LaidDrawing): Set<number> {
+  const kept = new Set((was.layout.parts ?? []).map((p) => p.whose));
+  const now = new Set(end.atoms.map((a) => a.id));
+  const whole = new Set<number>();
+  for (const p of was.layout.parts ?? []) {
+    const ids = idsOf(was, p);
+    if (ids.every((id) => now.has(id))) for (const id of ids) whole.add(id);
+  }
+  return new Set((end.layout.parts ?? []).flatMap((p, k) => ((p.whose && kept.has(p.whose)) || !idsOf(end, p).every((id) => whole.has(id)) ? [] : [k])));
+}
+
+/** How each bond of the structures gone through is drawn, by its name: by whole lines alone, or by one shape all along it - not said of any other. */
+type Look = Map<number | string, "lines" | "shape" | "strokes">;
+
+/** How far along the bond from `a` to `b` `points` reach, as a share of it. */
+function along(points: readonly Vec2[], a: Vec2, b: Vec2): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const d = dx * dx + dy * dy;
+  if (!(d > 0)) return 0;
+  let [least, most] = [Infinity, -Infinity];
+  for (const q of points) {
+    const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / d;
+    [least, most] = [Math.min(least, t), Math.max(most, t)];
+  }
+  return most - least;
+}
+
+/** What the label of an atom is, but for where it stands and in what colour. */
+const writtenOf = (t: TextItem) => `${t.anchorRun ?? 0}${t.stack ?? ""}${t.centreSymbol ? "c" : ""}|${(t.runs ?? [{ text: t.text }]).map((r) => `${r.text}${"sub" in r && r.sub ? "_" : ""}${"mark" in r && r.mark ? r.mark : ""}`).join("|")}`;
 
 /** `wayBetween` in steps: for a drawing whose end is made ready ahead of being gone to. */
-export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan): Steps<LayoutWay> {
+export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, inks: Inks = { line: "", label: "" }): Steps<LayoutWay> {
   // (each structure's turn, as it ends: a point about its middle turned and turned over)
   const turns = plan.parts.map((p) => ({ c: Math.cos(p.turn), s: Math.sin(p.turn), k: p.over ? -1 : 1, from: p.from, to: p.to }));
   const goes = new Map<number, Goes>();
@@ -189,12 +247,56 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan): 
   const about: number[] = [];
   const rest: number[] = [];
   const start: number[] = [];
-  // (only the structures laid out with one that moves are gone through: the rest are drawn as the end has them)
-  const moving = new Set((end.layout.parts ?? []).flatMap((p, at) => ((p.its?.atoms ?? [p.atom]).some((k) => goes.get(end.atoms[k].id)!.part > 0) ? [at] : [])));
+  // (only the structures laid out with one that moves, and those drawn otherwise where they stand, are gone through: the rest are drawn as the end has them)
+  const moving = laidAgain(was, end);
+  (end.layout.parts ?? []).forEach((p, at) => void ((p.its?.atoms ?? [p.atom]).some((k) => goes.get(end.atoms[k].id)!.part > 0) && moving.add(at)));
   const endMoves = (_: LayoutPart, at: number) => moving.has(at);
   const wasMoves = (p: LayoutPart) => (p.its?.atoms ?? [p.atom]).some((k) => moving.has(partOf.get(was.atoms[k].id) ?? -1));
   const marks = {} as LayoutWay["marks"];
-  const parts: LayoutPart[] = (end.layout.parts ?? []).map((p) => ({ ...p }));
+  // (one on its way is told from the same one there: the drawing changed again meanwhile, elsewhere, it goes on)
+  const parts: LayoutPart[] = (end.layout.parts ?? []).map((p, at) => ({ ...p, ...(moving.has(at) && p.whose ? { whose: { ...p.whose } } : {}) }));
+  let on = false;
+  // (each label by its atom)
+  const stood = new Map<string, { t: TextItem; x: number; y: number }>();
+  const nameIn = (t: TextItem, atoms: readonly LAtom[]) => {
+    const a = atoms[t.atom ?? t.markOf ?? t.by?.atom ?? -1];
+    return a && { a, name: `${t.beside ? "mark" : t.by ? `by${t.by.group}` : "atom"}-${a.id}` };
+  };
+  for (const t of was.layout.texts) {
+    const of = nameIn(t, was.atoms);
+    if (of) stood.set(of.name, { t, x: t.x - of.a.x, y: t.y - of.a.y });
+  }
+  // (the atoms whose label is another at the end, or gone, or new: what is cut back for it is so at once, as its letters are)
+  const relabelled = new Set<number>();
+  if (moving.size) {
+    const left = new Map(stood);
+    for (const t of end.layout.texts) {
+      const of = nameIn(t, end.atoms);
+      if (!of) continue;
+      const then = left.get(of.name);
+      left.delete(of.name);
+      if (!then || (then.t !== t && writtenOf(then.t) !== writtenOf(t))) relabelled.add(of.a.id);
+    }
+    for (const { t } of left.values()) relabelled.add(nameIn(t, was.atoms)!.a.id);
+  }
+  /** How the bonds of `d` are drawn. */
+  const looksOf = function* (d: LaidDrawing, moves: (part: LayoutPart, at: number) => boolean, at: ReadonlyMap<number, LAtom>): Steps<Look> {
+    const looks: Look = new Map();
+    for (const kind of ["lines", "polys"] as const)
+      yield* whoseIn(d, kind, moves, (mark, of) => {
+        const [a, b] = [at.get(of.a), at.get(of.b)];
+        if (of.a === of.b || !a || !b) return;
+        if (along(pointsOf(kind, mark), a, b) < WHOLE) looks.set(of.name, "strokes");
+        else if (looks.get(of.name) !== "strokes") looks.set(of.name, kind === "lines" ? "lines" : "shape");
+      });
+    return looks;
+  };
+  const [looked, looks] = [yield* looksOf(was, wasMoves, placeOf), yield* looksOf(end, endMoves, ends)];
+  const byLines = (name: number | string) => looked.get(name) === "lines" && looks.get(name) === "lines";
+  // (the ends of the lines on their way, by their bonds: where each is to be, or was, and which point it is - a cap there goes with it)
+  type Tip = Vec2 & { k: number };
+  const tips = { to: new Map<number | string, Tip[]>(), from: new Map<number | string, Tip[]>() };
+  const tipAt = (of: Of, all: typeof tips.to, p: Vec2) => (byLines(of.name) ? all.get(of.name)?.find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1e-6) : undefined);
   for (const kind of KINDS) {
     // (what is drawn at the start, by whose it is: its points, and where its atoms carry each)
     type Start = { mark: Mark; of: Of; points: readonly Vec2[]; part: number[]; ax: number[]; ay: number[]; gx: number[]; gy: number[]; strength: number; taken: boolean };
@@ -227,99 +329,184 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan): 
       rest.push(rx, ry);
       start.push(sx, sy);
     };
-    // (what of the end answers to which of the start: the nearest of the same bond's or atom's, its points in the order they come nearest in)
-    const answered = new Map<number, Drawn>();
-    yield* whoseIn(end, kind, endMoves, (mark, of, _, i) => {
-      const points = pointsOf(kind, mark);
+    /** The point `k` of `s` put as going to `q`. */
+    const goTo = (s: Start, k: number, q: Vec2) => {
+      const p = s.part[k];
+      const t = p ? turns[p - 1] : null;
+      let [ax, ay, sx, sy] = [s.ax[k], s.ay[k], s.points[k].x, s.points[k].y];
+      const [a, b] = [ends.get(s.of.a), ends.get(s.of.b)];
+      // (at an atom whose label is another: cut back along its bond as at the end, from the first frame)
+      if (!p && a && b && a !== b && relabelled.has((q.x - a.x) ** 2 + (q.y - a.y) ** 2 < (q.x - b.x) ** 2 + (q.y - b.y) ** 2 ? a.id : b.id)) {
+        const [dx, dy] = [b.x - a.x, b.y - a.y];
+        const by = ((q.x - sx) * dx + (q.y - sy) * dy) / (dx * dx + dy * dy || 1);
+        [ax, ay] = [sx, sy] = [sx + dx * by, sy + dy * by];
+      }
+      put(p, ax, ay, t ? q.x - t.to.x - (t.c * ax - t.s * t.k * ay) : q.x - ax, t ? q.y - t.to.y - (t.s * ax + t.c * t.k * ay) : q.y - ay, sx, sy);
+    };
+    /** How far `s`, where its atoms carry it, is from `points`, none past `least`: its points in the order they come nearest in. */
+    const apart = (s: Start, points: readonly Vec2[], least: number): { far: number; first: number; way: number } | null => {
       const n = points.length;
-      let best: Start | null = null;
-      let least = LEAP;
-      let [first, way] = [0, 1];
-      for (const s of starts.get(of.name) ?? []) {
-        if (s.taken || !alike(kind, s.mark, mark, wider)) continue;
-        for (const w of n > 1 ? [1, -1] : [1]) {
-          for (let f = 0; f < (n > 1 && n <= 8 ? n : 1); f++) {
-            const o = w === 1 ? f : (f + n - 1) % n;
-            let far = 0;
-            for (let j = 0; j < n && far < least; j++) {
-              const k = (((o + w * j) % n) + n) % n;
-              far = Math.max(far, Math.hypot(s.gx[k] - points[j].x, s.gy[k] - points[j].y));
-            }
-            if (far < least) [best, least, first, way] = [s, far, o, w];
+      if (s.points.length !== n) return null;
+      let best: { far: number; first: number; way: number } | null = null;
+      for (const w of n > 1 ? [1, -1] : [1]) {
+        for (let f = 0; f < (n > 1 && n <= 8 ? n : 1); f++) {
+          const o = w === 1 ? f : (f + n - 1) % n;
+          let far = 0;
+          for (let j = 0; j < n && far < least; j++) {
+            const k = (((o + w * j) % n) + n) % n;
+            far = Math.max(far, Math.hypot(s.gx[k] - points[j].x, s.gy[k] - points[j].y));
           }
+          if (far < least) best = { far: (least = far), first: o, way: w };
         }
       }
+      return best;
+    };
+    const nth = (n: number, m: { first: number; way: number }, j: number) => (((m.first + m.way * j) % n) + n) % n;
+    // (what of the end answers to which of the start: of the same bond's or atom's, the two nearest first)
+    type End = { mark: Mark; of: Of; points: readonly Vec2[]; i: number; from?: Start };
+    const wanted: End[] = [];
+    const byName = new Map<number | string, End[]>();
+    yield* whoseIn(end, kind, endMoves, (mark, of, _, i) => {
+      const e: End = { mark, of, points: pointsOf(kind, mark), i };
+      wanted.push(e);
+      const same = byName.get(of.name);
+      if (same) same.push(e);
+      else byName.set(of.name, [e]);
+    });
+    const met = new Map<End, { s: Start; first: number; way: number }>();
+    for (const [name, its] of byName) {
+      const least = byLines(name) ? ACROSS : LEAP;
+      const pairs = (starts.get(name) ?? []).flatMap((s) =>
+        its.flatMap((e) => {
+          const m = alike(kind, s.mark, e.mark, wider) ? apart(s, e.points, least) : null;
+          return m ? [{ s, e, ...m }] : [];
+        }),
+      );
+      for (const { s, e, first, way } of pairs.sort((x, y) => x.far - y.far)) {
+        if (s.taken || met.has(e)) continue;
+        s.taken = true;
+        met.set(e, { s, first, way });
+      }
+    }
+    /** Of `all`, the nearest that is alike to `points`: which a line that has none to answer to parts from, or closes onto. */
+    const nearest = <T,>(all: readonly T[], far: (one: T) => ReturnType<typeof apart>): { one: T; first: number; way: number } | null => {
+      let best: { one: T; far: number; first: number; way: number } | null = null;
+      for (const one of all) {
+        const m = far(one);
+        if (m && (!best || m.far < best.far)) best = { one, ...m };
+      }
+      return best;
+    };
+    const parting = kind === "lines";
+    const tipped = (all: typeof tips.to, of: Of, points: readonly Vec2[], at: number) => {
+      if (kind !== "lines" || !byLines(of.name)) return;
+      const its = all.get(of.name) ?? all.set(of.name, []).get(of.name)!;
+      points.forEach((p, j) => its.push({ x: p.x, y: p.y, k: at + j }));
+    };
+    /** The point `k` of the way, once more. */
+    const again = (k: number) => put(part[k], about[2 * k], about[2 * k + 1], rest[2 * k], rest[2 * k + 1], start[2 * k], start[2 * k + 1]);
+    /** Whether a shape is its bond's own, and what the other drawing has for that bond a line or a shape all along it too: it folds onto it. */
+    const folds = (own: Look, other: Look, { name }: Of) => kind === "polys" && own.get(name) === "shape" && (other.get(name) ?? "strokes") !== "strokes";
+    /** Where `q` lies on the line of the bond of `of`. */
+    const onBond = (of: Of, at: ReadonlyMap<number, LAtom>, q: Vec2): Vec2 => {
+      const [a, b] = [at.get(of.a)!, at.get(of.b)!];
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+      return { x: a.x + dx * t, y: a.y + dy * t };
+    };
+    const lost = (of: Of) => of.a === of.b && relabelled.has(of.a) && !goes.get(of.a)!.part;
+    const answered = new Map<number, Drawn>();
+    for (const e of wanted) {
+      const { mark, of, points, i } = e;
+      const n = points.length;
       const at = part.length;
-      if (best) {
-        best.taken = true;
-        for (let j = 0; j < n; j++) {
-          const k = (((first + way * j) % n) + n) % n;
-          const p = best.part[k];
-          const t = p ? turns[p - 1] : null;
-          const [ax, ay] = [best.ax[k], best.ay[k]];
-          const q = points[j];
-          put(p, ax, ay, t ? q.x - t.to.x - (t.c * ax - t.s * t.k * ay) : q.x - ax, t ? q.y - t.to.y - (t.s * ax + t.c * t.k * ay) : q.y - ay, best.points[k].x, best.points[k].y);
-        }
-        answered.set(i, { mark, was: best.mark, at, n, from: best.strength, to: 1 });
-        return;
+      const m = met.get(e);
+      const tip = kind === "fills" ? tipAt(of, tips.to, points[0]) : undefined;
+      if (tip) {
+        again(tip.k);
+        answered.set(i, { mark, ...(m ? { was: m.s.mark } : {}), at, n, from: m?.s.strength ?? 1, to: 1 });
+        continue;
       }
+      const from = m ? { one: m.s, first: m.first, way: m.way } : parting && byLines(of.name) ? nearest(starts.get(of.name) ?? [], (s) => (alike(kind, s.mark, mark, wider) ? apart(s, points, Infinity) : null)) : null;
+      if (from) {
+        const s = from.one;
+        for (let j = 0; j < n; j++) goTo(s, nth(n, from, j), points[j]);
+        // (as it was, where it was: drawn as the end has it)
+        const stays = m && s.strength >= 1 && sameLook(kind, s.mark, mark, wider) && part.slice(at).every((p) => !p) && rest.slice(2 * at).every((v) => Math.abs(v) < 1e-9);
+        if (stays) for (const list of [part, about, rest, start]) list.length = list === part ? at : 2 * at;
+        else {
+          answered.set(i, { mark, was: s.mark, at, n, from: s.strength, to: 1 });
+          tipped(tips.to, of, points, at);
+        }
+        continue;
+      }
+      // (what is drawn at an atom whose label is another, there with its letters)
+      if (lost(of)) continue;
+      const opens = folds(looks, looked, of);
       const [a, b] = [goes.get(of.a)!, goes.get(of.b)!];
       for (const q of points) {
+        const g = opens ? onBond(of, ends, q) : q;
         carry(a, b, ends.get(of.a), ends.get(of.b), q);
         const t = carried.part ? turns[carried.part - 1] : null;
         // (about its middle as it was: turned back from where it ends)
-        const [x, y] = t ? [q.x - t.to.x - carried.rx, q.y - t.to.y - carried.ry] : [q.x, q.y];
+        const [x, y] = t ? [g.x - t.to.x - carried.rx, g.y - t.to.y - carried.ry] : [g.x, g.y];
         const [ax, ay] = t ? [t.c * x + t.s * y, t.k * (t.c * y - t.s * x)] : [x, y];
-        put(carried.part, ax, ay, carried.rx, carried.ry, (t?.from.x ?? 0) + ax, (t?.from.y ?? 0) + ay);
+        put(carried.part, ax, ay, carried.rx + q.x - g.x, carried.ry + q.y - g.y, (t?.from.x ?? 0) + ax, (t?.from.y ?? 0) + ay);
       }
-      answered.set(i, { mark, at, n, from: 0, to: 1 });
-    });
+      answered.set(i, { mark, at, n, from: opens ? 1 : 0, to: 1, ...(opens ? { opens } : {}) });
+    }
     // (what of the start has none to answer to: after its structure's own at the end)
-    const going = new Map<number, Drawn[]>();
+    const leaves = new Map<number, Drawn[]>();
     for (const s of all) {
-      if (s.taken || s.strength <= 0) continue;
+      if (s.taken || s.strength <= 0 || lost(s.of)) continue;
       const to = partOf.get(s.of.a) ?? partOf.get(s.of.b);
       if (to == null || !moving.has(to)) continue;
       const [a, b] = [goes.get(s.of.a)!, goes.get(s.of.b)!];
       const at = part.length;
-      s.points.forEach((q, k) => {
-        carry(a, b, placeOf.get(s.of.a), placeOf.get(s.of.b), q);
-        put(s.part[k], s.ax[k], s.ay[k], carried.rx, carried.ry, q.x, q.y);
-      });
-      const d: Drawn = { mark: s.mark, was: s.mark, at, n: s.points.length, from: s.strength, to: 0 };
-      const here = going.get(to);
+      const n = s.points.length;
+      const onto = parting && byLines(s.of.name) ? nearest(byName.get(s.of.name) ?? [], (e) => (alike(kind, s.mark, e.mark, wider) ? apart(s, e.points, Infinity) : null)) : null;
+      const closes = !onto && folds(looked, looks, s.of);
+      const tip = kind === "fills" ? tipAt(s.of, tips.from, s.points[0]) : undefined;
+      if (tip) again(tip.k);
+      else if (onto) for (let j = 0; j < n; j++) goTo(s, nth(n, onto, j), onto.one.points[j]);
+      else
+        s.points.forEach((q, k) => {
+          const g = closes ? onBond(s.of, ends, { x: s.gx[k], y: s.gy[k] }) : null;
+          if (g) return goTo(s, k, g);
+          carry(a, b, placeOf.get(s.of.a), placeOf.get(s.of.b), q);
+          put(s.part[k], s.ax[k], s.ay[k], carried.rx, carried.ry, q.x, q.y);
+        });
+      const d: Drawn = { mark: onto ? onto.one.mark : s.mark, was: s.mark, at, n, from: s.strength, to: onto || closes || tip ? 1 : 0, of: s.of };
+      if (onto) tipped(tips.from, s.of, Array.from({ length: n }, (_, j) => s.points[nth(n, onto, j)]), at);
+      const here = leaves.get(to);
       if (here) here.push(d);
-      else going.set(to, [d]);
+      else leaves.set(to, [d]);
     }
+    on ||= answered.size > 0 || leaves.size > 0;
     const list = (end.layout[kind] ?? []) as readonly Mark[];
     const out: (Drawn | Mark)[] = [];
     let i = 0;
     parts.forEach((p, k) => {
       for (; i < end.layout.parts![k][kind]; i++) out.push(answered.get(i) ?? list[i]);
-      for (const d of going.get(k) ?? []) out.push(d);
+      for (const d of leaves.get(k) ?? []) out.push(d);
       p[kind] = out.length;
     });
     marks[kind] = out;
   }
-  // (each label by its atom, from where it stood to where it stands from it - or as it is set at the end, where that is on another side)
-  const stood = new Map<string, Vec2>();
-  const nameIn = (t: TextItem, atoms: readonly LAtom[]) => {
-    const a = atoms[t.atom ?? t.markOf ?? t.by?.atom ?? -1];
-    return a && { a, name: `${t.beside ? "mark" : t.by ? `by${t.by.group}` : "atom"}-${a.id}` };
-  };
-  for (const t of was.layout.texts) {
-    const of = nameIn(t, was.atoms);
-    if (of) stood.set(of.name, { x: t.x - of.a.x, y: t.y - of.a.y });
-  }
+  // (each label from where it stood by its atom to where it stands by it - or as it is set at the end, where that is on another side - and from its colour to the one it has)
   const labels = end.layout.texts.map((text): Label | TextItem => {
     const of = nameIn(text, end.atoms);
     const atom = of && goes.get(of.a.id);
-    if (!of || !atom?.part) return text;
+    const at = of && partOf.get(of.a.id);
+    if (!of || !atom || at == null || !moving.has(at)) return text;
     const [dx1, dy1] = [text.x - of.a.x, text.y - of.a.y];
     const then = stood.get(of.name);
-    const near = then && Math.hypot(then.x - dx1, then.y - dy1) < LEAP ? then : { x: dx1, y: dy1 };
+    const near = then && Math.hypot(then.x - dx1, then.y - dy1) < LEAP && (atom.part || !relabelled.has(of.a.id)) ? then : { x: dx1, y: dy1 };
+    const recoloured = then && !relabelled.has(of.a.id) && inksOf(then.t, inks.label).join() !== inksOf(text, inks.label).join();
+    if (!atom.part && !recoloured && Math.hypot(near.x - dx1, near.y - dy1) < 1e-9) return text;
+    on = true;
     const from = placeOf.get(of.a.id)!;
-    return { text, atom, x0: from.x, y0: from.y, dx: near.x, dy: near.y, dx1, dy1 };
+    return { text, ...(recoloured ? { was: then.t } : {}), atom, x0: from.x, y0: from.y, dx: near.x, dy: near.y, dx1, dy1 };
   });
   // (how far each bond's drawing reaches off its line, where that changes)
   const reached = new Map<number, { b: LBond; r: BondReach }>();
@@ -334,11 +521,25 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan): 
   });
   const at = new Map((end.layout.parts ?? []).map((p, k) => [p.its, k]));
   const levels = end.layout.byLevel ? [...end.layout.byLevel].map(([level, l]) => ({ level, end: l, parts: (l.parts ?? []).map((p) => at.get(p.its)!) })) : null;
-  return { end: end.layout, plan, marks, part: Int32Array.from(part), about: Float64Array.from(about), rest: Float64Array.from(rest), start: Float64Array.from(start), labels, parts, reach, levels, wider };
+  return { end: end.layout, plan, marks, part: Int32Array.from(part), about: Float64Array.from(about), rest: Float64Array.from(rest), start: Float64Array.from(start), labels, parts, reach, levels, wider, inks, goes: on };
 }
 
-/** The drawing `e` of the way there, 0 to 1: what is on its way each at its place there, what stays as the end has it. */
-export function layoutOnWay(way: LayoutWay, e: number): LaidOut {
+/** The colour of each run of a label, one after the other. */
+const inksOf = (t: TextItem, own: string): string[] => (t.runs ?? [{}]).map((r) => ("color" in r && r.color) || t.color || own);
+
+/** Whether two things alike are of one width or size, and one colour. */
+function sameLook(kind: Kind, a: Mark, b: Mark, wider: number): boolean {
+  if (a.color !== b.color) return false;
+  if (kind === "lines") return Math.abs((a as LineSeg).widthPx * wider - (b as LineSeg).widthPx) < 1e-9;
+  return !("r" in a) || a.r === (b as Circle).r;
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+/** A colour `u` of the way from `a` to `b`: the one it goes to from half way on, where either is written otherwise than Meno's are. */
+const mixed = (a: string, b: string, u: number): string => (u >= 1 || a === b ? b : HEX.test(a) && HEX.test(b) ? colourMix(a, b, u) : u < 0.5 ? a : b);
+
+/** The drawing `e` of the way there, 0 to 1, its colours `tint` of theirs: what is on its way each at its place there, what stays as the end has it. */
+export function layoutOnWay(way: LayoutWay, e: number, tint = e): LaidOut {
   if (e >= 1) return way.end;
   const { part, about, rest, start } = way;
   // (each structure as `glideAt` has it, `e` of the way)
@@ -374,21 +575,32 @@ export function layoutOnWay(way: LayoutWay, e: number): LaidOut {
         continue;
       }
       out[i] = make(d);
-      const strength = d.from + (d.to - d.from) * e;
+      if (d.of) going.set(out[i], d.of);
+      const strength = still && d.opens ? 0 : d.from + (d.to - d.from) * e;
       if (strength < 1) (strengths ??= new Float32Array(list.length).fill(1))[i] = strength;
     }
     if (strengths) faint[kind] = strengths;
     return out;
   };
+  /** Its colour, given as the end has it - none, the bonds' own - where that is what it is. */
+  const inked = (d: Drawn): string | undefined => {
+    const to = d.mark.color;
+    if (!d.was || d.was.color === to) return to;
+    const [a, b] = [d.was.color ?? way.inks.line, to ?? way.inks.line];
+    const now = mixed(a, b, tint);
+    return now === b ? to : now;
+  };
   const circle = (d: Drawn): Circle => {
     const m = d.mark as Circle;
     const r0 = (d.was as Circle | undefined)?.r ?? m.r;
-    return { ...m, c: { x: xAt(d.at), y: yAt(d.at) }, r: r0 + (m.r - r0) * e };
+    const color = inked(d);
+    return { ...m, c: { x: xAt(d.at), y: yAt(d.at) }, r: r0 + (m.r - r0) * e, ...(color === m.color ? {} : { color }) };
   };
   const shape = (d: Drawn): Poly => {
     const points = new Array<Vec2>(d.n);
     for (let j = 0; j < d.n; j++) points[j] = { x: xAt(d.at + j), y: yAt(d.at + j) };
-    return d.mark.color === undefined ? { points } : { points, color: d.mark.color };
+    const color = inked(d);
+    return color === undefined ? { points } : { points, color };
   };
   const { end, wider } = way;
   const lines = drawn("lines", (d): LineSeg => {
@@ -396,7 +608,8 @@ export function layoutOnWay(way: LayoutWay, e: number): LaidOut {
     const w0 = d.was ? (d.was as LineSeg).widthPx * wider : m.widthPx;
     const w1 = d.to === 0 ? w0 : m.widthPx;
     const out: LineSeg = { x1: xAt(d.at), y1: yAt(d.at), x2: xAt(d.at + 1), y2: yAt(d.at + 1), widthPx: w0 + (w1 - w0) * e };
-    if (m.color !== undefined) out.color = m.color;
+    const color = inked(d);
+    if (color !== undefined) out.color = color;
     return out;
   });
   const polys = drawn("polys", shape);
@@ -409,7 +622,11 @@ export function layoutOnWay(way: LayoutWay, e: number): LaidOut {
     const p = a.part;
     const x = still ? l.x0 : mx[p] + c[p] * a.x - s[p] * a.y * q[p] + a.rx * e;
     const y = still ? l.y0 : my[p] + s[p] * a.x + c[p] * a.y * q[p] + a.ry * e;
-    return { ...l.text, x: x + l.dx + (l.dx1 - l.dx) * e, y: y + l.dy + (l.dy1 - l.dy) * e };
+    const now = { ...l.text, x: x + l.dx + (l.dx1 - l.dx) * e, y: y + l.dy + (l.dy1 - l.dy) * e };
+    if (!l.was || tint >= 1) return now;
+    const then = inksOf(l.was, way.inks.label);
+    const ink = inksOf(l.text, way.inks.label).map((c, i) => mixed(then[i] ?? then[0], c, tint));
+    return { ...now, color: ink[0], ...(l.text.runs ? { runs: l.text.runs.map((r, i) => ({ ...r, color: ink[i] })) } : {}) };
   });
   let reach = end.reach;
   if (way.reach.length) {

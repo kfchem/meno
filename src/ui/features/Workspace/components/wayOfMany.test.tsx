@@ -8,6 +8,7 @@ import { pageMoving } from "../utils/pageMoving";
 import DrawingMarks2D from "./DrawingMarks2D";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { Atoms2D } from "./Atoms2D";
+import { heard } from "./pressHeld";
 import { labelReach } from "../workflow/selectionSet";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import type { Drawn } from "../store/types";
@@ -282,5 +283,114 @@ describe("many structures on their way at once", () => {
     for (let i = 0; i < 4; i++) await frame();
     expect(laid.out).toBeGreaterThanOrEqual(8);
     expect(now().way).toBeUndefined();
+  });
+});
+
+describe("a structure drawn otherwise where it stands", () => {
+  /** A double bond of the first ring. */
+  const doubleOf = (d: DrawnLayout) => d.bonds.find((b) => b.order === 2)!.id!;
+  const order = (doc: ReturnType<typeof createWorkspaceDocument>, id: number, to: 1 | 2 | 3) => act(async () => doc.edit("bond", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.map((b) => (b.id === id ? { ...b, order: to } : b)) } })));
+  /** The lines of a drawing, each by its numbers, and how strong. */
+  const drawn = (d: DrawnLayout) => d.layout.lines.map((l, i) => [l.x1, l.y1, l.x2, l.y2, d.layout.faint?.lines?.[i] ?? 1]);
+  /** The largest step of any line from one drawing to the next, each from the nearest there was. */
+  const step = (a: number[][], b: number[][]) => Math.max(...b.map((l) => Math.min(...a.map((m) => Math.max(...l.map((v, k) => Math.abs(v - m[k])))))));
+
+  it("sets off in the frame of the change from what was drawn, the document changed already, and is there in thirteen", async () => {
+    const { doc, frame, now } = await page(3);
+    const id = doubleOf(now());
+    const before = now();
+    laid.out = 0;
+    await order(doc, id, 1);
+    expect(doc.getState().model.bonds.find((b) => b.id === id)!.order).toBe(1);
+    expect(now().end!.layout.lines.length).toBe(before.layout.lines.length - 1);
+    expect(step(drawn(before), drawn(now()))).toBeLessThan(1e-9);
+    const seen = [drawn(now())];
+    let frames = 0;
+    while (now().end && frames < 40) {
+      await frame();
+      frames++;
+      seen.push(drawn(now()));
+    }
+    expect(frames).toBeGreaterThanOrEqual(13);
+    expect(frames).toBeLessThanOrEqual(15);
+    // (laid out once, and the structures not changed no more than handed on)
+    expect(laid.out).toBe(1);
+    const second = seen.map((s) => s.length);
+    expect(second.slice(0, -1).every((n) => n === second[0])).toBe(true);
+    expect(Math.max(...seen.slice(1).map((s, i) => step(seen[i], s)))).toBeLessThan(0.2);
+    expect(step(seen[0], seen[4])).toBeGreaterThan(0.1);
+    // (and there: nothing of the way left)
+    expect([now().goingOver, now().layout.faint]).toEqual([false, undefined]);
+    await frame();
+    expect(drawn(now())).toEqual(seen[seen.length - 1]);
+  });
+
+  it("changed again and again before it is there, goes on each time from what is drawn: no frame's step longer than one change's", async () => {
+    const { doc, frame, now } = await page(1);
+    const id = doubleOf(now());
+    let was = drawn(now());
+    let most = 0;
+    const look = () => {
+      const n = drawn(now()).filter((l) => l[4] > 0);
+      most = Math.max(most, step(was, n), step(n, was.filter((l) => l[4] > 0.35)));
+      was = n;
+    };
+    for (let k = 0; k < 10; k++) {
+      await order(doc, id, k % 2 ? 2 : 1);
+      expect(doc.getState().model.bonds.find((b) => b.id === id)!.order).toBe(k % 2 ? 2 : 1);
+      look();
+      for (let i = 0; i < 2; i++) {
+        await frame();
+        look();
+      }
+    }
+    expect(most).toBeLessThan(0.2);
+    for (let i = 0; i < 16; i++) await frame();
+    expect(now().end).toBeUndefined();
+  });
+
+  it("goes over as it is undone and done again", async () => {
+    const { doc, frame, now } = await page(1);
+    const id = doubleOf(now());
+    await order(doc, id, 1);
+    for (let i = 0; i < 16; i++) await frame();
+    for (const back of [() => doc.undo(), () => doc.redo()]) {
+      const was = drawn(now());
+      await act(async () => back());
+      expect(now().goingOver).toBe(true);
+      expect(step(was, drawn(now()))).toBeLessThan(1e-9);
+      for (let i = 0; i < 16; i++) await frame();
+      expect(now().goingOver).toBe(false);
+    }
+  });
+
+  it("is there at once while a button is held: what is led is never on a way", async () => {
+    const { doc, now } = await page(1);
+    const id = doubleOf(now());
+    heard({ type: "pointerdown", buttons: 1 });
+    await order(doc, id, 1);
+    heard({ type: "pointerup", buttons: 0 });
+    expect(now().goingOver).toBe(false);
+    expect(now().layout.faint).toBeUndefined();
+  });
+
+  it("has a ring's colour come and go over by the layout's options, begun again on the way from what is drawn", async () => {
+    const { doc, frame, now } = await page(1);
+    const key = Object.keys(doc.getState().aromaticRings ?? {})[0] ?? [1, 2, 3, 4, 5, 6].join("-");
+    const fill = (c: string | null) => act(async () => doc.edit("fill", (d) => ({ ...d, ringFills: c ? { [key]: c } : {} })));
+    await fill("#ff0000");
+    const under = () => ({ n: now().layout.under?.length ?? 0, c: now().layout.under?.[0]?.color, s: now().layout.faint?.under?.[0] ?? 1 });
+    expect(under()).toEqual({ n: 1, c: "#ff0000", s: 0 });
+    for (let i = 0; i < 4; i++) await frame();
+    const half = under().s;
+    expect(half).toBeGreaterThan(0.3);
+    expect(half).toBeLessThan(1);
+    await fill("#0000ff");
+    expect(under()).toEqual({ n: 1, c: "#ff0000", s: half });
+    for (let i = 0; i < 3; i++) await frame();
+    expect(under().c).not.toBe("#ff0000");
+    expect(under().c).not.toBe("#0000ff");
+    for (let i = 0; i < 16; i++) await frame();
+    expect(under()).toEqual({ n: 1, c: "#0000ff", s: 1 });
   });
 });

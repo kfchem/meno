@@ -31,11 +31,11 @@ export default function AromaticCircles2D() {
   const style = useDrawingStyle();
   const { toggleRing } = useEditor();
   // the rings' circles come with the rest of the drawing
-  const { atoms, bonds, opts, layout, growing, leaving, faded, held, levels } = useDrawnLayout();
+  const { atoms, bonds, opts, layout, growing, leaving, faded, held, levels, goingOver } = useDrawnLayout();
   const [now, setNow] = useState(0);
   // each circle as last laid out, with how far it is in view; the preview's
   // last place, with how far it is in view
-  const circleSeen = useRef(new Map<string, { level: number; c: any; atom: number; gone: boolean }>());
+  const circleSeen = useRef(new Map<string, { level: number; c: any; atom: number; gone: boolean; byWay?: boolean }>());
   const circleOn = useRef(new Set<string>());
   const previewSeen = useRef<{ level: number; on: boolean; last: { x: number; y: number; inner: number; outer: number } | null }>({
     level: 0,
@@ -55,7 +55,7 @@ export default function AromaticCircles2D() {
     let moving = false;
     for (const [k, e] of circleSeen.current) {
       const to = circleOn.current.has(k) ? 1 : 0;
-      if (e.level !== to) {
+      if (e.level !== to && !e.byWay) {
         const n = follow(e.level, to, d, TAU.quick);
         e.level = Math.abs(n - to) < 0.01 ? to : n;
         moving = true;
@@ -270,9 +270,12 @@ export default function AromaticCircles2D() {
       e.c = c;
       e.atom = atom;
       e.gone = !!leaving?.has(atom);
+      // (the drawing going over from one with it to one without, or back: as strong as that says, in step with the double bonds it stands for - and there, or gone, as that ends)
+      if (goingOver || e.byWay) e.level = layout.faint?.circles?.[i] ?? 1;
+      e.byWay = goingOver;
       circleSeen.current.set(k, e);
     });
-    for (const [k, e] of circleSeen.current) if (e.gone && !now.has(k)) circleSeen.current.delete(k);
+    for (const [k, e] of circleSeen.current) if ((e.gone || e.byWay) && !now.has(k)) circleSeen.current.delete(k);
     circleOn.current = now;
   }
   const preview = (() => {
