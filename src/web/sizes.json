@@ -7,7 +7,7 @@
     "column": 116500,
     "conversations": 85000,
     "exporting": 6080,
-    "looks": 16100,
+    "looks": 16460,
     "pictureReading": 97000,
     "plugins": 9750,
     "presenting": 44150,
@@ -39,7 +39,7 @@
     "a structure read out of a picture": 2688000
   },
   "files": {
-    "editing": 131,
+    "editing": 132,
     "copying": 2
   }
 }

@@ -92,12 +92,23 @@ async function page() {
     for (let k = 0; k < 120; k++) canvas.state().advance((t += 1 / 60));
   });
   await rest();
+  /** The view at each of the next `n` frames. */
+  const frames = async (n: number) => {
+    const at: ReturnType<typeof seen>[] = [];
+    await act(async () => {
+      for (let k = 0; k < n; k++) {
+        canvas.state().advance((t += 1 / 60));
+        at.push(seen());
+      }
+    });
+    return at;
+  };
   const seen = () => {
     const cam = canvas.state().camera as THREE.OrthographicCamera;
     const { x, y } = cam.position;
     return { x0: x - 400 / cam.zoom, x1: x + 400 / cam.zoom, y0: y - 300 / cam.zoom, y1: y + 300 / cam.zoom, zoom: cam.zoom };
   };
-  return { store, rest, seen, put: async (f: () => void) => (await act(async () => f()), await rest()) };
+  return { store, rest, seen, frames, put: async (f: () => void) => (await act(async () => f()), await rest()) };
 }
 
 /** Two atoms 1.8 apart, and words far to their right: twenty capital Ms, their middle 30 units from the first atom. */
@@ -210,6 +221,37 @@ const AMONG: [string, Put][] = [
   ["a structure's", async (store, at) => putSeveral(store.getState, [await structure()], at, quiet)],
   ["a drawing's", (store, at) => putSeveral(store.getState, [{ kind: "record", name: "one.doodle", drawn: framed, given: true }], at, quiet)],
 ];
+
+describe("the first fit of a page drawn on, none asked for before", () => {
+  /** An arrow drawn far from the middle, and the fit asked for: the view before, in that moment, at each frame after, and at rest. */
+  async function fittedFirst(ask: (store: Store) => void) {
+    const { store, rest, seen, put, frames } = await page();
+    await put(() => store.getState().addArrow(30, 20));
+    const was = seen();
+    await act(async () => ask(store));
+    const asked = seen();
+    const steps = [asked, ...(await frames(60))];
+    await rest();
+    return { was, asked, steps, view: seen() };
+  }
+
+  it("asked for by its key: the view goes there as at any later fit, no step of it half the way", async () => {
+    const { was, asked, steps, view } = await fittedFirst((store) => store.getState().requestFit(true));
+    expect(asked).toEqual(was);
+    const middle = (v: typeof was) => (v.x0 + v.x1) / 2;
+    expect(middle(was)).toBe(0);
+    expect(middle(view)).toBeGreaterThan(29);
+    const way = steps.map(middle).map((x, i, all) => (i ? x - all[i - 1] : 0));
+    expect(Math.max(...way)).toBeLessThan(0.5 * middle(view));
+    expect(way.filter((d) => d > 0.01 * middle(view)).length).toBeGreaterThan(5);
+  });
+
+  it("asked for as what was opened is shown: there at once", async () => {
+    const { was, asked, view } = await fittedFirst((store) => store.getState().requestFit());
+    expect(asked).not.toEqual(was);
+    expect(asked).toEqual(view);
+  });
+});
 
 describe("undone, a file opened takes the view back with it", () => {
   const mid = (v: { x0: number; x1: number; y0: number; y1: number; zoom: number }) => [(v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, v.zoom];

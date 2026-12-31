@@ -341,10 +341,12 @@ type Menu = { id: string; x: number; y: number; byKey: boolean };
 /** A style's still picture, as its card in the list shows it. */
 function Picture({ choice, id, style }: { choice: Style3DChoice; id: string; style: Style3D }) {
   const url = useStylePicture3d(lookOfStyle(choice, id), style);
+  // (drawn already, it comes with its card; drawn after, it fades in, evenly, as the page it is on does: controls/PageOver)
+  const [had] = useState(url);
   return (
     // (all of it inside the card, with room round it)
     <div className="h-24 p-2 flex items-center justify-center">
-      {url ? <img src={url} alt="" draggable={false} className="max-h-full max-w-full object-contain meno-fade-in" /> : null}
+      {url ? <img src={url} alt="" draggable={false} className={`max-h-full max-w-full object-contain ${url === had ? "" : "meno-fade-in"}`} style={{ animationTimingFunction: "var(--ease-meno-leave)" }} /> : null}
     </div>
   );
 }

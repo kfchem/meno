@@ -32,7 +32,7 @@ import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { sayOfWorkspace } from "../../notices";
 import { savedSaid } from "./utils/savedSaid";
-import { carriedOf, isWorkspaceFile, notKeptUnsaved, nowhereUnsaved, workspaceFile, type KeptWays } from "./utils/workspace";
+import { carriedOf, notKeptUnsaved, nowhereUnsaved, ownFileOf, workspaceFile, type KeptWays } from "./utils/workspace";
 import { leftOutUnsaved } from "./utils/readNotes";
 import { bondsAt } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
@@ -604,6 +604,9 @@ function frameAtoms(m: Carried3D, frame = 0): Atom3D[] {
   }));
 }
 
+/** What is said of a save, or an export (`what`), that failed as `e` says. */
+const failedToSaid = (what: string, e: unknown): string => `${what} failed: ${e instanceof Error ? e.message : String(e)}`;
+
 /**
  * Save, Save As and Export for the canvas this is called in. Save writes the
  * workspace - all of it, as it is - where the canvas was last saved, or
@@ -629,7 +632,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       setError(null);
       return await run();
     } catch (e) {
-      setError(`${what} failed: ${e instanceof Error ? e.message : String(e)}`);
+      setError(failedToSaid(what, e));
       return undefined;
     }
   }, []);
@@ -822,14 +825,30 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
     [attempt, store, written],
   );
 
-  /** The canvas saved where it was saved last, or else where the chemist says - or, opened from an Office document, sent to that; whether it was. */
+  /**
+   * The canvas saved where it was saved last, or else where the chemist says; whether it was. Opened from an Office document, it is
+   * sent to that, and no name is asked for: with a file of its own since, both at once, neither waiting for the other nor kept from
+   * being done where the other fails.
+   */
   const saveNow = useCallback(async () => {
-    const toOffice = officeSendOf(store);
-    if (toOffice) return (await attempt("Save", toOffice)) === true;
-    const { savedPath: path } = store.getState();
-    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => written(path))) === true;
-    return saveAsNow();
+    const [toOffice, path] = [officeSendOf(store), ownFileOf(store.getState())];
+    if (!path) return toOffice ? (await attempt("Save", toOffice)) === true : saveAsNow();
+    const notSent = toOffice?.(true).then(
+      () => null,
+      (e: unknown) => failedToSaid("Save", e),
+    );
+    const inFile = (await attempt("Save", () => written(path))) === true;
+    // (said after what the file's save says of itself, not in its place)
+    const said = await notSent;
+    if (said) setError((e) => (e ? `${/[.!?]$/.test(e) ? e : `${e}.`} ${said}` : said));
+    return inFile && !said;
   }, [attempt, saveAsNow, store, written]);
+
+  /** What sends the canvas to the Office document it was opened from alone, its file left as it is, and gives whether that has it: none, where there is not both. */
+  const documentSend = useCallback(() => {
+    const toOffice = ownFileOf(store.getState()) ? officeSendOf(store) : undefined;
+    return toOffice && (async () => (await attempt("Save", () => toOffice(true))) === true);
+  }, [attempt, store]);
 
   // (each in its turn: where it is last saved read as it begins, the workspace written as it is then)
   const saveAs = useCallback(() => turnsOf(store)("saveAs", saveAsNow), [saveAsNow, store]);
@@ -974,7 +993,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
     [attempt, store, tabId],
   );
 
-  return { save, saveAs, exportAs, exportReaction3d, error, dismissError: () => setError(null), sizeAsked };
+  return { save, saveAs, documentSend, exportAs, exportReaction3d, error, dismissError: () => setError(null), sizeAsked };
 }
 
 /**

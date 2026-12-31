@@ -216,6 +216,12 @@ impl Writes {
         Ok(Write { of: self, under })
     }
 
+    /// Whether one of the writes under way is being put in place, for a test to wait for.
+    #[cfg(test)]
+    pub fn placing(&self) -> bool {
+        locked(&self.held).writes.iter().any(|w| locked(&w.steps).at == At::Placing)
+    }
+
     /// Meno goes: every write under way let end within `ends` - the chemist's documents not waited for where they
     /// said to leave at once (`at_once`), but for one being put in place - and what has not ended given up. Never
     /// longer than `most` in all.
@@ -379,6 +385,7 @@ mod tests {
                 fs::rename(&p, &t).unwrap();
             });
             there.recv_timeout(LONG).unwrap();
+            assert!(all.placing());
             let going = std::thread::spawn(move || all.leave(at_once, SHORT, LONG));
             std::thread::sleep(SHORT * 3);
             assert!(!going.is_finished() && part.exists());

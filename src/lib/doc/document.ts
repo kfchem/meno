@@ -132,6 +132,8 @@ export type HistoryInfo = {
   /** Who made the step redo would put back, where it was not the person. */
   redoBy?: string;
   dirty: boolean;
+  /** Where another place that is to have it lacks something of it, whatever its file holds (`DocumentStore.markBehind`). */
+  behind?: true;
 };
 
 /** A step of the history: what its edit is called (`edit(label, ...)`), and who made it where it was not the person (`EditMeta.by`). */
@@ -242,6 +244,11 @@ export interface DocumentStore<T> {
    * anew. Any edit from it on is unsaved.
    */
   markOpened(): void;
+  /**
+   * Says whether another place that is to have the document as its file has - the Office document it was opened from - lacks something
+   * of it: unsaved then, whatever the file holds. What that is, the one who says it knows (Workspace/hooks/useOfficeLink).
+   */
+  markBehind(yes: boolean): void;
   /** The state marked as the saved one: what the file holds, whatever was changed since. */
   saved(): T;
   history(): HistoryInfo;
@@ -382,6 +389,7 @@ export function createDocument<T>(
   let present: Entry<T> = { state: initial, label: "open", at: now() };
   let future: Entry<T>[] = [];
   let savedState: T = initial;
+  let behind = false;
   let travelled = false;
   let last: "edit" | "travel" | "reset" | "amend" = "reset";
   // (a change set under way: every edit made in it is its, the first a step of its own - `actAs`. An edit a
@@ -733,6 +741,12 @@ export function createDocument<T>(
       notify();
     },
 
+    markBehind(yes) {
+      if (behind === yes) return;
+      behind = yes;
+      notify();
+    },
+
     saved: () => savedState,
 
     travelled: () => travelled,
@@ -757,7 +771,8 @@ export function createDocument<T>(
         redoLabel: future.length > 0 ? future[0].label : undefined,
         ...(past.length > 0 && present.by != null ? { undoBy: present.by } : {}),
         ...(future.length > 0 && future[0].by != null ? { redoBy: future[0].by } : {}),
-        dirty: !present.opened && !Object.is(present.state, savedState),
+        dirty: behind || (!present.opened && !Object.is(present.state, savedState)),
+        ...(behind ? { behind } : {}),
       };
     },
   };

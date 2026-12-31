@@ -10,7 +10,8 @@
 import * as THREE from "three";
 import { TAU, follow } from "../../../theme/motion";
 import type { EditorState, Turn3D } from "../store/types";
-import { magnifiedOf } from "./molecule3d";
+import { atomsFrom, middleGoes, middleMoved } from "./heldStill";
+import { magnifiedOf, placesOf } from "./molecule3d";
 import { superpositionsIn } from "./superposition3d";
 
 /** Where a molecule's middle is drawn, and how it is turned. */
@@ -47,6 +48,8 @@ export class SuperposedGlide {
   private seen = new Map<number, Drawn3D>();
   private groups = new Map<number, Group>();
   private drawn = new Map<number, Drawn3D>();
+  /** The atoms each was last drawn with: others now, its middle is another (utils/heldStill). */
+  private atoms = new Map<number, EditorState["molecules3d"][number]["atoms"]>();
 
   /** Told where a molecule is drawn, each time it is: what one laid on another sets out from. */
   saw(id: number, p: THREE.Vector3, q: THREE.Quaternion): void {
@@ -103,6 +106,7 @@ export class SuperposedGlide {
         g = { first: first.id, p: from.p.clone(), q: from.q.clone(), k, rel: new Map() };
         this.groups.set(id, g);
       }
+      this.held(g, of);
       if (atOnce(of.map((m) => m.id))) g.p.copy(stands.p);
       else if (g.p.distanceTo(stands.p) > THERE) {
         g.p.lerp(stands.p, by);
@@ -143,9 +147,28 @@ export class SuperposedGlide {
     return moving;
   }
 
+  /** Structures whose atoms have changed: where each is drawn told about its middle as it is now, so that the atoms it keeps, and every other structure, hold still. */
+  private held(g: Group, of: EditorState["molecules3d"]): void {
+    for (const m of of) {
+      const was = this.atoms.get(m.id);
+      this.atoms.set(m.id, m.atoms);
+      const rel = g.rel.get(m.id);
+      const from = was && was !== m.atoms && rel ? atomsFrom(was, m.atoms) : null;
+      if (!was || !from || !rel) continue;
+      const about = (atoms: typeof was) => ({ atoms, places: placesOf(atoms.flatMap((a) => [a.x, a.y, a.z]), atoms.length) });
+      const by = middleMoved(about(was), about(m.atoms), from);
+      if (m.id !== g.first) rel.p.sub(by.applyQuaternion(rel.q));
+      else {
+        for (const [id, r] of g.rel) if (id !== m.id) r.p.add(by);
+        middleGoes(g.p, g.q, g.k, by);
+      }
+    }
+  }
+
   /** The molecules on the page now: what was kept of any other let go of. */
   keep(ids: ReadonlySet<number>): void {
     for (const id of this.seen.keys()) if (!ids.has(id)) this.seen.delete(id);
+    for (const id of this.atoms.keys()) if (!ids.has(id)) this.atoms.delete(id);
     for (const id of this.lows.keys()) if (!ids.has(id)) this.lows.delete(id);
     for (const id of this.corners.keys()) if (!ids.has(id)) this.corners.delete(id);
   }
