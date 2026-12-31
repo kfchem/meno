@@ -659,7 +659,7 @@ describe("a structure that atoms come to, or go from", () => {
     const chain = (more: object): LaidDrawing => {
       const { atoms, bonds } = laid([[1, 0, 0], [2, 1.3, 0.75, "N", 1], [3, 2.6, 0]], [[1, 2], [2, 3]]);
       const as = atoms.map((x) => (x.id === 2 ? { ...x, ...more } : x));
-      return { atoms: as, bonds, layout: layoutByStructure(as, bonds, opts, 40, structureLayouts(), [], false, new Map()) };
+      return { atoms: as, bonds, layout: layoutByStructure(as, [...bonds], opts, 40, structureLayouts(), [], false, new Map()) };
     };
     const [a, b] = [chain({}), chain({ radical: "doublet" })];
     const places = (l: Layout) => [...l.lines.flatMap((m) => [[m.x1, m.y1], [m.x2, m.y2]]), ...l.polys.flatMap((m) => m.points.map((p) => [p.x, p.y])), ...[...l.fills, ...l.circles].map((m) => [m.c.x, m.c.y])].map((p) => p.map((v) => v.toFixed(4)).join());

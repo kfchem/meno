@@ -418,6 +418,14 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   Redo do the same, and a change in the middle of one goes on from what is
   drawn. A molecule fewer than half of whose atoms were there before - a file
   opened, a page shown - is simply there.
+- **A style in 3D chosen is gone over to, one drawn along a slider follows
+  the hand** (`utils/styleWay`, `Molecule3DView`): chosen on a card or in a
+  menu, typed, or undone, its balls, its sticks, their finish, colours and
+  lines go there together from what is drawn, in the time the other look
+  takes, every molecule of the page at once and each by itself; none is made
+  anew on the way. While a button of the pointer is held they are in every
+  frame what the hand has set. The page's light goes over beside them
+  (`style3d` `useEasedStyle3D`). In a very large drawing both are there at once.
 - **A surface on a molecule changes its shape into the next one**
   (`utils/surfaceShape`, `utils/surfaceWay`): it does not fade. Over `move`,
   as evenly out of the start as into the end (`EASE_LEAVE`), each frame is
