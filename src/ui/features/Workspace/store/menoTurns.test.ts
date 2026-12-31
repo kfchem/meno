@@ -16,15 +16,12 @@ vi.mock("../utils/inTurns", async (actual) => {
 
 /** What tells As conformers which stereoisomer each is, stood in for: all one, after what the test does meanwhile, and what it waits for. */
 const asking = { meanwhile: () => {}, answer: Promise.resolve() };
-vi.mock("../../../../lib/roles/worker", async (actual) => ({
-  ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  rolePlugin: (role: string) => (role === "configurations" ? { id: "invented", version: "1.0.0", name: "Invented" } : undefined),
-  pluginWorker: async () => ({ request: async (_op: string, args: { molblocks: string[] }) => {
-      asking.meanwhile();
-      await asking.answer;
-      return { molecules: args.molblocks.map(() => ({ elements: [], key: "A" })) };
-    },
-  }),
+vi.mock("../workflow/stereoOff", () => ({
+  stereoRead: async (asked: readonly unknown[]) => {
+    asking.meanwhile();
+    await asking.answer;
+    return asked.map(() => ({ elements: [], key: "A" }));
+  },
 }));
 
 /** The gate opened, and the turns waiting let go. */

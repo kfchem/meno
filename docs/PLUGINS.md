@@ -66,7 +66,7 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Remove duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
 | Molecules in 3D (core) | a structure in 3D, and its conformers | RDKit (`conformers`) |
-| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below) | RDKit (`configurations`) |
+| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below): Meno's own reading, no plugin asked | RDKit (`configurations`), for an earlier Meno |
 | Molecules in 3D (core) | a drawing of a structure in 3D where Meno's own reading does not settle it (WORKSPACE.md, *A drawing of a molecule in 3D*); its bond orders from its shape, where its file leaves them out and the plugin is set up already (Meno's own reading, else, and where the plugin does not find them; WORKSPACE.md, *Hydrogens and bond orders*). Its hydrogens, and its bond orders from a SMILES, are Meno's own | RDKit (`drawing_of`; `add_hydrogens` and `orders_from_smiles`, which Meno no longer asks) |
 | Molecules in 3D | pictures and films of them, rendered (RENDER.md) | Blender (a job: Blender, Meno's own copy, fetched as the plugin is set up) |
 | Drawing | 2D layout, Clean-up | Meno (its layout engine) |
@@ -100,6 +100,39 @@ over two stereoisomers, which do not interconvert, is wrong), and of every
 conformer on its own, so that a set holding two configurations is seen to
 hold two. A conformer search on a structure with a centre left open can
 embed both.
+
+Meno reads it itself (`src/lib/chem/stereoIn3d.ts`), in a worker
+(`workflow/stereoOff.ts`), and needs no plugin for it. It reads the
+molecule as a drawing of it is laid out from (docs/WORKSPACE.md, *A
+drawing of a molecule in 3D*): its centres, those of three bonds and a
+lone pair among them, its double bonds, allenes and longer cumulenes, and
+how the donors of a metal stand. And, which a drawing does not say:
+
+- **The bond between two rings that their neighbours hold turned**: three
+  or four of the four places beside it bearing more than a hydrogen or a
+  fluorine, and one turn another molecule than the other
+  (`lib/chem/heldIn3d` `axesHeld`, the one rule the formula's words count
+  such bonds by). BINOL's two hands are two stereoisomers; a biphenyl with
+  fewer turns freely and is one, as is 1,1'-binaphthyl, whose hands change
+  places in hours. How high the barrier is is not worked out.
+- **A helicene's hand**, of six rings or more, and that of **a trans
+  double bond in a ring of eight**. [5]Helicene and (E)-cyclononene turn
+  over too easily to be kept apart.
+- **The face of a ring or chain a metal is on**, where the two differ: a
+  ferrocene with two different groups on one ring.
+- Not read, so that two that differ there alone have one key: the axis of
+  a crowded amide, anilide or styrene, the plane of a cyclophane, a knot or
+  a catenane.
+
+A conformer set made of a drawing that leaves such an axis open can hold
+both hands: they are then two compounds. A C=N that moves with its
+hydrogen, an amidine's, has no side of its own. A place too near flat to
+show one or the other is left unspecified, and a molecule whose bond
+orders are not known, one of which may be a double bond with two sides,
+is not perceived, saying so.
+
+The role stays in the contract, for a Meno before this one, and is filled
+so:
 
 - **Given**: MOL blocks in 3D (`configurations`, `{ molblocks }`), in order.
 - **Gives**, for each: its elements that could be stereogenic - a centre
@@ -140,8 +173,8 @@ embed both.
   - one whose lone pair keeps no configuration - a plain N-alkyl
     aziridine's N - is no centre: it goes from the elements, and its two
     invertomers are one stereoisomer, as conformers are.
-- **Not perceived is not "no stereo".** Where nothing fills the role, or
-  the plugin fails, the entry says so and why; a step that needs it does
+- **Not perceived is not "no stereo".** Where a molecule could not be
+  read, the entry says so and why; a step that needs it does
   not go on as if there were none.
 
 RDKit fills it with `FindPotentialStereo`, after its own geometry has

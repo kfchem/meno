@@ -1990,7 +1990,9 @@ What is left before the editor counts as finished, and in what order, is in
   (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
   said then (`utils/opensSaid.ts`). A molecule in 3D of more than 150 atoms is
   read as a formula in a worker too (`chem/formulaReadWorker.ts`, asked through
-  `chem/formulaReadOff.ts`). Every such worker goes by one rule: *Work off
+  `chem/formulaReadOff.ts`), and which stereoisomer each entry of a step is in
+  another (`workflow/stereoWorker.ts`, asked through `workflow/stereoOff.ts`).
+  Every such worker goes by one rule: *Work off
   the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything

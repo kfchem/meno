@@ -145,7 +145,8 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
     if (st?.perceived) return JOIN_REFUSED.unspecified;
     // (its own words: what it answered for the molecule, or what went wrong asking it - none where it gave no answer)
     const own = !st || st.why === NO_ANSWER ? "" : st.why.startsWith(NOT_ASKED) ? st.why.slice(NOT_ASKED.length) : st.why;
-    return own.trim() ? `${JOIN_REFUSED.notTold} ${asker.name || asker.plugin}: ${own.trim()}` : JOIN_REFUSED.notTold;
+    const who = "read" in asker ? "" : `${asker.name || asker.plugin}: `;
+    return own.trim() ? `${JOIN_REFUSED.notTold} ${who}${own.trim()}${"read" in asker ? "." : ""}` : JOIN_REFUSED.notTold;
   }
   const unlike = howUnlike(entries);
   if (unlike) return JOIN_REFUSED[unlike];

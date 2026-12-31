@@ -63,6 +63,8 @@ export type DrawingFrom3d = {
   input: IdentityInput & { arrangements?: { metal: number; pairs: [number, number][] }[] };
   /** The units its places give no sense clearly, open in the drawing, by the molecule's atoms: centres nearly flat; double bonds turned nearly a right angle, and allenes nearly flat, each by the two atoms of its (first) double bond. */
   unread: { centres: number[]; doubles: [number, number][]; axes: [number, number][] };
+  /** The drawing's bonds, by their places in `bonds`, whose sides are drawn as they stand and are no configuration of its own: they move with a hydrogen (an amidine's C=N). */
+  standing: number[];
   ordersUnknown: boolean;
   /** The molecule's bonds, by their numbers, that the reading takes for none (`heldBetween`). */
   unbonded: number[];
@@ -411,6 +413,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   });
   const standing = new Map(clearlyConfiguredFrom(read.list, all.map((_, i) => place(i)), [], moving).doubles.map((d) => [d.bond, { refs: d.ends, cis: d.cis }]));
   const saying = new Set([...byH].flatMap(([k, h]) => (standing.has(k) ? [h] : [])));
+  const asItStands = new Set(standing.keys());
   // (and the side of each group on an allyl's end: perception/allylEnds)
   const allylGraph = { atoms: all, bonds: read.list };
   const allylEnds = allylSides(allylGraph, (i) => ({ x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] }));
@@ -453,6 +456,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
     bonds,
     input,
     unread: { centres, doubles: ends(doubles), axes: ends(axes) },
+    standing: shown.flatMap((k, j) => (asItStands.has(k) ? [j] : [])),
     ordersUnknown,
     unbonded,
     doubtful: ordersUnknown ? [] : from.flatMap((i, k) => (doubtful?.includes(i) ? [k] : [])),
