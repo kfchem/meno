@@ -15,8 +15,8 @@ type Spot = { x: number; y: number; size: number };
 /** Letters that go together: where they are in the one and in the other, their colours there - none of their own, the labels' -, and whether they are there all the way, going or coming; `from`, how strong as they set out, where that is not whole, or for those that come nothing. */
 export type Letters = { from?: number; text: string; italic: boolean; bold: boolean; family?: string; a: Spot; b: Spot; colors: [string | undefined, string | undefined]; way: "stays" | "goes" | "comes" };
 
-/** Letters of one run as they are set: a run's piece of a word, or one of its letters. */
-type Piece = Pick<PlacedRun, "text" | "x" | "y" | "size" | "italic" | "bold" | "color" | "family">;
+/** Letters of one run as they are set: a run's piece of a word, or one of its letters; `of`, which of its words' texts they are in, a line or a cell's. */
+type Piece = Pick<PlacedRun, "text" | "x" | "y" | "size" | "italic" | "bold" | "color" | "family"> & { of: number };
 /** A word: its letters, as many pieces as it is set in runs - a formula's figures ones of their own -, and where it begins. */
 type Word = { text: string; pieces: Piece[]; at: Spot };
 
@@ -26,12 +26,12 @@ const placesOf = (r: Pick<Piece, "text" | "x" | "size" | "italic" | "bold" | "fa
 /** The words of `c` where the page draws them, about their middle: each run cut at its spaces, a word going on from run to run - or, `whole`, each line as if it were one. */
 function wordsOf(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet, whole = false): Word[] {
   const [fs, own] = [wordsFontPx(c, sizes), wordsLabelSet(c, set)];
-  return wordsSet(c, sizes, set, { x: 0, y: 0 }).items.flatMap((t) => {
+  return wordsSet(c, sizes, set, { x: 0, y: 0 }).items.flatMap((t, of) => {
     const words: Word[] = [];
     let open = false;
     for (const { mark, family, ...r } of placeLabel(t, fs, own)) {
       if (mark) continue;
-      const run: Piece = { ...r, ...(family || c.font ? { family: family ?? c.font } : {}) };
+      const run: Piece = { ...r, of, ...(family || c.font ? { family: family ?? c.font } : {}) };
       const places = placesOf(run, own);
       let piece: Piece | null = null;
       [...run.text].forEach((ch, i) => {
@@ -110,15 +110,15 @@ const MOST_COMPARED = 1500;
 export function wordsBetween(a: Words, b: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet, by?: "words" | "letters" | "lines"): Letters[] {
   const [A, B] = [wordsOf(a, sizes, set, by === "lines"), wordsOf(b, sizes, set, by === "lines")];
   const [midA, midB] = [a, b].map((c): Spot => ({ x: 0, y: 0, size: wordsFontPx(c, sizes) }));
-  const out: Letters[] = [];
-  const goes = (r: Piece, from: Spot, to: Spot) => out.push(lettered(r, spot(r), carried(spot(r), from, to), [r.color, r.color], "goes"));
-  const comes = (r: Piece, from: Spot, to: Spot) => out.push(lettered(r, carried(spot(r), to, from), spot(r), [r.color, r.color], "comes"));
+  const out: InTexts[] = [];
+  const goes = (r: Piece, from: Spot, to: Spot) => out.push({ l: lettered(r, spot(r), carried(spot(r), from, to), [r.color, r.color], "goes"), a: r.of, b: -1 });
+  const comes = (r: Piece, from: Spot, to: Spot) => out.push({ l: lettered(r, carried(spot(r), to, from), spot(r), [r.color, r.color], "comes"), a: -1, b: r.of });
   /** Two words that are one another's: what they share staying, letter by letter or run by run. */
   const pair = (p: Word, q: Word, [of, to]: [Piece[], Piece[]]) => {
     const which = shared(of, to, alike);
     of.forEach((r, i) => {
       const s = to[which[i]];
-      if (s) out.push(lettered(r, spot(r), spot(s), [r.color, s.color], "stays"));
+      if (s) out.push({ l: lettered(r, spot(r), spot(s), [r.color, s.color], "stays"), a: r.of, b: s.of });
       else goes(r, p.at, q.at);
     });
     to.forEach((s, j) => !which.includes(j) && comes(s, p.at, q.at));
@@ -151,21 +151,29 @@ export function wordsBetween(a: Words, b: Words, sizes: { fontPx: number; pointP
   });
   while (j < B.length) left.b.push(B[j++]);
   between();
-  return by ? inLine(out) : out;
+  return by ? inLine(out, !!b.grid) : out.map((o) => o.l);
 }
 
-/** Those of `all` that go or come, each going along with the nearest letters on its line that stay: beside them all the way, not run over by them. */
-function inLine(all: Letters[]): Letters[] {
-  const stay = all.filter((l) => l.way === "stays");
-  return all.map((l) => {
+/** Letters on their way, and which of their words' texts they are in, before and after (-1, in none). */
+type InTexts = { l: Letters; a: number; b: number };
+
+/**
+ * Those of `all` that go or come, each going along with the nearest letters on its line that stay: beside them all the way, not run over by
+ * them. In a table with the nearest in its cell, or, none of the cell's staying, with its column.
+ */
+function inLine(all: readonly InTexts[], table: boolean): Letters[] {
+  const stay = all.filter((o) => o.l.way === "stays");
+  return all.map(({ l, ...of }) => {
     if (l.way === "stays") return l;
     const side = l.way === "goes" ? "a" : "b";
     const at = l[side];
-    let [near, least] = [null as Letters | null, Infinity];
-    for (const s of stay) {
-      const [dx, dy] = [Math.abs(s[side].x - at.x), Math.abs(s[side].y - at.y)];
-      // (a formula's figures are off its line a little)
-      if (dy < at.size && dx + 10 * dy < least) [near, least] = [s, dx + 10 * dy];
+    let near: Letters | null = null;
+    let least = Infinity;
+    for (const o of stay) {
+      const [dx, dy] = [Math.abs(o.l[side].x - at.x), Math.abs(o.l[side].y - at.y)];
+      // (a formula's figures are off its line a little; what is across from another cell is none of it, however near)
+      const far = table ? (o[side] === of[side] ? dx : 1e6 + 10 * dx + dy) : dy < at.size ? dx + 10 * dy : Infinity;
+      if (far < least) [near, least] = [o.l, far];
     }
     if (!near) return l;
     return l.way === "goes" ? { ...l, b: carried(at, near.a, near.b) } : { ...l, a: carried(at, near.b, near.a) };

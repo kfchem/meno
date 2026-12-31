@@ -101,6 +101,15 @@ describe("words changed where they stand, by no hand", () => {
     expect(four.b.x - back.find((l) => l.text === "reflux")!.b.x).toBeCloseTo(apart, 9);
   });
 
+  it("in a table a cell written anew goes along with its column, not with the cell beside it", () => {
+    const table = (text: string) => words(text, { grid: {} });
+    const all = here(table("Base\tYield\nK2CO3\t45"), table("Base\tYield\nK2CO3, dry\t92"));
+    const [yields, gone, come] = ["Yield", "45", "92"].map((t) => all.find((l) => l.text === t)!);
+    const went = (l: Letters) => l.b.x - l.a.x;
+    expect(Math.abs(went(yields))).toBeGreaterThan(0.1);
+    expect([went(gone), went(come)]).toEqual([expect.closeTo(went(yields), 9), expect.closeTo(went(yields), 9)]);
+  });
+
   it("line by line, a line the same in both stays, and of one written otherwise its letters", () => {
     const all = here(words("one line\nand two"), words("one line\nand three"), "lines");
     expect([said(all, "stays")[0], said(all, "stays").slice(1).join(""), said(all, "goes").join(""), said(all, "comes").join("")]).toEqual(["one line", "and t", "wo", "hree"]);
