@@ -23,7 +23,7 @@ import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, Le
 import { usePageSeen } from "./pageSeen";
 import { atomLevels } from "../utils/pageOrder";
 import { NEW_ATOM, startAlone, type StrokeNode } from "../utils/stroke";
-import { ChainGrow } from "../utils/chainGrow";
+import { ChainGrow, ledShare } from "../utils/chainGrow";
 import { CHAIN_EASE } from "../constants";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DURATION, easeOut, frameClock } from "../../../theme/motion";
@@ -266,6 +266,21 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // (taken again at each frame it is on its way: growStep)
   })();
   void growStep;
+  // (a bond led out by the pointer grows the same way as it is begun, its end never behind the pointer)
+  const ledBirth = useRef<number | null>(null);
+  const ledOut = preview && preview.atomId == null && preview.pathIndex == null && stroke && !stroke.nodes.length ? preview : null;
+  const previewAt = (() => {
+    if (!preview || !ledOut || !basePlace) {
+      if (!stroke) ledBirth.current = null;
+      return preview;
+    }
+    const now = performance.now();
+    // (a frame on already in the one it begins in)
+    ledBirth.current ??= now - 1000 / 60;
+    const k = ledShare(basePlace, ledOut, extend.pointer, now - ledBirth.current, grow.current.ms);
+    if (k < 1) growing.current = true;
+    return { ...ledOut, x: basePlace.x + (ledOut.x - basePlace.x) * k, y: basePlace.y + (ledOut.y - basePlace.y) * k };
+  })();
   // (each atom and bond as the layout takes it, the same object while it is
   // the same: what the layout made of a structure none of whose atoms and
   // bonds changed is taken again - lib/chem/layoutStructures)
@@ -312,7 +327,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       }
     });
     if (preview && preview.atomId == null && preview.pathIndex == null) {
-      out.push({ id: EXTENDING_ATOM_ID - 1000, x: preview.x, y: preview.y, el: "C" });
+      out.push({ id: EXTENDING_ATOM_ID - 1000, x: previewAt!.x, y: previewAt!.y, el: "C" });
     }
     // (what was drawn ahead taken as it is, all that is worked out of it with it: `drawAhead`)
     return ahead.current?.model === model && sameList(ahead.current.atoms, out) ? ahead.current.atoms : out;

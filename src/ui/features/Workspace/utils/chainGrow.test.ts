@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChainGrow, GROW_MS, STAGGER } from "./chainGrow";
+import { ChainGrow, ledShare, GROW_MS, STAGGER } from "./chainGrow";
 import type { StrokeNode } from "./stroke";
 
 const node = (x: number, y: number, from?: number): StrokeNode => ({ x, y, ...(from != null ? { from } : {}) });
@@ -70,5 +70,19 @@ describe("a chain's new bonds growing", () => {
     const s = g.at(2001, parent(nodes));
     expect(s.moving).toBe(false);
     expect(s.out.map((h) => [h.x, h.y])).toEqual([[1, 0], [1.5, 0.9]]);
+  });
+});
+
+describe("a bond led out by the pointer", () => {
+  const [from, to] = [{ x: 1, y: 1 }, { x: 4, y: 5 }];
+  it("grows from no length to its whole one, and is never short of the pointer", () => {
+    expect(ledShare(from, to, null, 0, 180)).toBe(0);
+    expect(ledShare(from, to, null, 90, 180)).toBeCloseTo(0.875, 6);
+    expect(ledShare(from, to, null, 180, 180)).toBe(1);
+    // (the pointer half way along, and beside it; past its end; behind it)
+    expect(ledShare(from, to, { x: 2.5, y: 3 }, 0, 180)).toBeCloseTo(0.5, 6);
+    expect(ledShare(from, to, { x: 2.5 - 0.8, y: 3 + 0.6 }, 0, 180)).toBeCloseTo(0.5, 6);
+    expect(ledShare(from, to, { x: 7, y: 9 }, 0, 180)).toBe(1);
+    expect(ledShare(from, to, { x: 0, y: 0 }, 90, 180)).toBeCloseTo(0.875, 6);
   });
 });

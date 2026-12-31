@@ -174,7 +174,7 @@ export function strokeMade(was: LaidDrawing, end: LaidDrawing): LaidDrawing {
   const atoms = was.atoms.map((a) => {
     if (a.id >= 0) return a;
     let best = -1;
-    let near = ACROSS;
+    let near = 1.5 * NOMINAL_BOND_LENGTH;
     made.forEach((m, i) => {
       const d = Math.hypot(m.x - a.x, m.y - a.y);
       if (d < near) [best, near] = [i, d];

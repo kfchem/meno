@@ -257,6 +257,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   new ones at once, and a bond is drawn no nearer than beside them. Undone,
   deleted or grown on in the middle, it goes on from what is drawn. The
   first bond on an empty page comes into view as a structure put down does.
+  A bond led out by the pointer grows as a chain's do when it is begun, and
+  its end is never behind the pointer (`utils/chainGrow` `ledShare`); let
+  go, it goes on from where it is drawn.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
