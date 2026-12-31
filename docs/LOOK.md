@@ -342,11 +342,27 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   Redo do the same, and a change in the middle of one goes on from what is
   drawn. A molecule fewer than half of whose atoms were there before - a file
   opened, a page shown - is simply there.
+- **A surface on a molecule goes over from one to the next**
+  (`utils/surfaceLayers`): another value set by a press beside the slider's
+  handle or by a key, another orbital chosen, another colouring. The one
+  drawn stays till the next is worked out, and then goes over `base`, evenly
+  (`EASE_LEAVE`), as the next comes. While both are drawn their triangles lie
+  in one order, farthest first, and the two are as strong as lets through
+  together what one alone does, so that where they overlap nothing flashes.
+  Another asked for on the way sets off from what is seen. Under a hand that
+  drags the slider the surface follows the hand, with no ease behind it. One
+  first shown, or hidden, fades as evenly, and no frame waits for its shader:
+  that is made ready as the page starts (`WarmShaders3D`), and a surface that
+  comes before it is there waits undrawn. In a talk, a picture and a print it
+  is there whole.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
 - **Fit asked for by hand** (its key, the menu) is always gone to, eased
   over `move`, the first of a page too; what is opened is simply there,
   shown whole (`components/FitToContent2D`).
+- **A list of results opened under a molecule** asks the view for the room it
+  needs, and the view makes way as it does for a panel beside the canvas:
+  over `move` on `EASE_SLIDE` (`components/viewGoal` `evenly`).
 - **A panel's page chosen** - a section of Settings, Drawing or 3D in
   Styles - goes over the one left in `quick`, both evenly
   (`EASE_LEAVE`), the one left under it till it is there and the panel's

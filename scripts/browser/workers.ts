@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { menoAnswer } from "../../src/lib/calc/menoReads";
 import { pack } from "../../src/lib/calc/packed";
+import { floatsText } from "../../src/lib/calc/results";
 import { constitutionKey, type IdentityInput } from "../../src/lib/chem/identity";
 import { hydrogensByShape, type ShapedAtom } from "../../src/lib/chem/hydrogensByShape";
 import { openDeciding } from "../../src/lib/chem/isomers";
@@ -35,7 +36,7 @@ import { rewritten } from "../../src/ui/features/Workspace/conversation/rewriteD
 import { sharedAsked, sharedIn } from "../../src/ui/features/Workspace/utils/atomsShared";
 import { pictureResult } from "../../src/ui/features/Workspace/utils/figures";
 import page from "../../src/ui/features/Workspace/utils/fixtures/lens-scope-page.json";
-import { isosurface } from "../../src/ui/features/Workspace/utils/isosurface";
+import { isosurface, type SentGrid } from "../../src/ui/features/Workspace/utils/isosurface";
 import { occlusionOf } from "../../src/ui/features/Workspace/utils/occlusion3d";
 import { drawnFromSmiles } from "../../src/ui/features/Workspace/utils/smilesDrawn";
 import { figureRead } from "../../src/ui/features/Workspace/utils/structuresRead";
@@ -186,7 +187,10 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     const job = { moves: [moved(stays)], stays };
     return { sent: [{ job }], answer: { answer: superposedEach(job.moves, job.stays) } };
   },
-  surface: () => ({ sent: [{ grid: 1, data: sphere(), iso: 2.5, signed: false }], answer: { ok: true, plus: isosurface(sphere(), 2.5, 1), minus: null } }),
+  surface: () => {
+    const { values, ...place } = sphere();
+    return { sent: [{ grid: 1, data: { ...place, text: floatsText(values as Float32Array) } satisfies SentGrid, iso: 2.5, signed: false }], answer: { ok: true, plus: isosurface(sphere(), 2.5, 1), minus: null } };
+  },
 };
 
 type Written = null | boolean | number | string | Written[] | { [name: string]: Written };

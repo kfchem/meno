@@ -1,33 +1,32 @@
 /**
  * Surfaces worked out off the main thread (./isosurface): a grid sent once,
- * kept by its id - the last few - and its surface at a value asked for as
+ * its values read here and kept by its id - the last few - and its surface at a value asked for as
  * often as the value changes.
  */
-import { coloursOf, isosurface, type MeshGrid } from "./isosurface";
+import { floatsOf } from "../../../../lib/calc/results";
+import { coloursOf, isosurface, type MeshGrid, type SentGrid } from "./isosurface";
 
 const KEPT = 4;
 const grids = new Map<number, MeshGrid>();
+const keep = (id: number, { text, ...place }: SentGrid) => {
+  grids.set(id, { ...place, values: floatsOf(text) });
+  while (grids.size > KEPT) grids.delete(grids.keys().next().value!);
+};
 
 /** A surface at `iso`, of the grid kept as `grid` (sent with it, `data`, the first time) - coloured, where it says so, by the grid kept as `colour.grid`, on the scale from `from` to `to`. */
 type Question = {
   id: number;
   grid: number;
-  data?: MeshGrid;
+  data?: SentGrid;
   iso: number;
   signed: boolean;
-  colour?: { grid: number; data?: MeshGrid; from: number; to: number };
+  colour?: { grid: number; data?: SentGrid; from: number; to: number };
 };
 
 self.onmessage = (e: MessageEvent<Question>) => {
   const q = e.data;
-  if (q.data) {
-    grids.set(q.grid, q.data);
-    while (grids.size > KEPT) grids.delete(grids.keys().next().value!);
-  }
-  if (q.colour?.data) {
-    grids.set(q.colour.grid, q.colour.data);
-    while (grids.size > KEPT) grids.delete(grids.keys().next().value!);
-  }
+  if (q.data) keep(q.grid, q.data);
+  if (q.colour?.data) keep(q.colour.grid, q.colour.data);
   const grid = grids.get(q.grid);
   const by = q.colour ? grids.get(q.colour.grid) : undefined;
   if (!grid || (q.colour && !by)) {
