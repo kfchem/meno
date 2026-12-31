@@ -25,7 +25,7 @@ import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
 import { useArrowsAsLaid, useWordsAsLaid } from "./drawnArrows";
-import { itemsOnWay, linesPast, standing, wayFrom, type Lines, type Room, type WordsWay } from "./wordsOnWay";
+import { itemsOnWay, linesPast, roomNow, standing, wayFrom, type Lines, type Room, type WordsWay } from "./wordsOnWay";
 import { asTyped, pressedIn, seenArrow, type PartBox, type Laid as InLines } from "../utils/arrowWords";
 import { branchDropped } from "../utils/cycles";
 import { type Held } from "./held";
@@ -308,7 +308,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
       </group>
       {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn} at={c} />}
       {numbers && <NumbersLit2D places={numbers} fs={fs} lit={numbersLit} />}
-      <CaptionHold laid={laid} selected={selected} hovered={hovered} writes={writes} gone={gone} numberUnder={numbers && ((p) => numberAtPoint(c, numbers, fs, p.x - c.x, p.y - c.y))} />
+      <CaptionHold laid={laid} room={c.grid ? undefined : over.room} selected={selected} hovered={hovered} writes={writes} gone={gone} numberUnder={numbers && ((p) => numberAtPoint(c, numbers, fs, p.x - c.x, p.y - c.y))} />
       {relaid.way}
       {cells.fading}
       {anew?.way}
@@ -337,37 +337,46 @@ type Set = { c: InLines; out: number; aside: number };
 type ArrowsDrawn = { readonly current: { now: readonly Arrow[]; was: readonly Arrow[] } };
 
 /** The words of a caption as they go over from the lines they were in to those they are laid in now - none through the line of their arrow, as it was drawn or is (./wordsOnWay) -, and what moves them on: its own (`laid`), and nothing, where they are there. */
-function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: LayoutOptions, set: LabelSet, arrows: ArrowsDrawn): { items: readonly TextItem[]; way: ReactNode } {
+function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: LayoutOptions, set: LabelSet, arrows: ArrowsDrawn): { items: readonly TextItem[]; /** The room they are drawn in, on its way with them. */ room: Room; way: ReactNode } {
+  const own = useMemo<Room>(() => ({ x: 0, y: 0, halfW: laid.halfW, halfH: laid.halfH }), [laid]);
+  const stood = useRef(own);
+  useLayoutEffect(() => {
+    stood.current = own;
+  });
   const [now, setNow] = useState<Set>({ c, out, aside });
   const [on, setOn] = useState<{ way: WordsWay; n: number } | null>(null);
-  const [fs, own] = [wordsFontPx(c, opts), wordsLabelSet(c, set)];
+  const [fs, letters] = [wordsFontPx(c, opts), wordsLabelSet(c, set)];
   // (about where they are kept: the page's things about them dragged with them are none of their way)
-  const stand = (w: Set, past: Lines = []) => standing(c.text, captionPlaces(c.text, w.aside, w.out, fs, own, c.width, c.align, c.marks, wordsLineEms(c), w.c.breaks, w.c.apart), null, NO_ROOM, past);
+  const stand = (w: Set, room = own, past: Lines = []) =>
+    standing(c.text, captionPlaces(c.text, w.aside, w.out, fs, letters, w.c.width, c.align, c.marks, wordsLineEms(c), w.c.breaks, w.c.apart), null, { ...room, x: w.aside - aside, y: w.out - out }, past);
   // (by an arm of their arrow, as before: they go with it as it goes, by the frame)
   const led = c.by != null && now.c.by === c.by;
-  const same = (now.c.breaks ?? []).join() === (c.breaks ?? []).join() && now.c.apart?.over === c.apart?.over && (led || (Math.abs(now.out - out) < 1e-9 && Math.abs(now.aside - aside) < 1e-9));
+  const wide = now.c.width !== c.width;
+  const same = !wide && (now.c.breaks ?? []).join() === (c.breaks ?? []).join() && now.c.apart?.over === c.apart?.over && (led || (Math.abs(now.out - out) < 1e-9 && Math.abs(now.aside - aside) < 1e-9));
   if (now.c !== c || !same) {
-    // (the same words set in other lines: from where they are drawn; written anew, or their size or marks changed: there at once)
-    const again = !same && now.c.text === c.text && now.c.size === c.size && now.c.width === c.width;
+    // (the same words set in other lines: from where they are drawn; written anew, or their size or marks changed, or a hand
+    //  on their edge: there at once)
+    const again = !same && now.c.text === c.text && now.c.size === c.size && !(wide && pressHeld());
     setNow({ c, out, aside });
     // (on their way still: on from where each is)
     if (again) {
       const by = (all: readonly Arrow[]) => all.find((a) => a.id === (c.arrow ?? now.c.arrow));
       const past = linesPast([by(arrows.current.was), by(arrows.current.now)], { x: c.x - aside, y: c.y - out });
-      setOn({ way: wayFrom(on?.way ?? null, stand(now), stand({ c, out, aside }, past)), n: (on?.n ?? 0) + 1 });
-    } else if (on && now.c.text !== c.text) setOn(null);
+      // (made as wide by a menu or an undo, their box's middle elsewhere: from where that was)
+      const from = wide ? { x: now.c.x - now.aside - c.x + aside, y: now.c.y - now.out - c.y + out } : { x: 0, y: 0 };
+      const was = { ...now, out: now.out + from.y, aside: now.aside + from.x };
+      setOn({ way: wayFrom(on?.way ?? null, stand(was, stood.current), stand({ c, out, aside }, own, past)), n: (on?.n ?? 0) + 1 });
+    } else if (on && (wide || now.c.text !== c.text)) setOn(null);
   }
   const items = useMemo(() => {
     if (!on) return laid.items;
-    const own = captionWords(c.text, 0, 0, fs, wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart).items;
-    return itemsOnWay(on.way, stand({ c, out, aside }), c.font ? own.map((t) => ({ ...t, family: c.font })) : own);
+    const words = captionWords(c.text, 0, 0, fs, wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart).items;
+    return itemsOnWay(on.way, stand({ c, out, aside }), c.font ? words.map((t) => ({ ...t, family: c.font })) : words);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- where the letters are, by the same words, options and lines as here
   }, [on, laid.items, c, out, aside, opts, set]);
   const way = on ? <Eased key={`lines-${on.n}`} from={1} to={0} onStep={(left) => setOn((f) => (f && left > 0 ? { ...f, way: { ...f.way, left } } : null))} /> : null;
-  return { items, way };
+  return { items, room: roomNow(on?.way ?? null, own), way };
 }
-
-const NO_ROOM: Room = { x: 0, y: 0, halfW: 0, halfH: 0 };
 
 /** A table's cells as they go over from the places they had to those they have now - on the page: a table is kept by its middle, which moves as it grows - and what moves them on; `useRelaid`'s, for a table. The letters of a row or a column taken out fade where they stood, and those of one brought back come where they are to be (`fading`), as a number's do that is written anew (`useNumbersOver`). Its letters are set about one place on the page for as long as the table is not moved, its middle `by` from there, and `there` are its own about it: those before new ones are seen (WholeTexts2D) stay where they are meanwhile. */
 function useCellsOver(c: InLines, laid: Laid, fs: number, set: LabelSet): { items: readonly TextItem[]; there: readonly TextItem[]; by: Pt; /** Told what is drawn of `items`. */ drawn: (items: readonly TextItem[]) => void; way: ReactNode; fading: ReactNode } {
@@ -536,8 +545,14 @@ function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: num
   return null;
 }
 
+/** The room of words, one part of it, as large and where they are drawn on their way (`room`): that of the parts by an arrow is the arrow's. */
+const drawnRoom = (boxes: readonly PartBox[], { halfW, halfH }: Laid, room: Room): readonly PartBox[] => {
+  const [w, h] = [room.halfW - halfW, room.halfH - halfH];
+  return boxes.length !== 1 || (!w && !h && !room.x && !room.y) ? boxes : boxes.map((b) => ({ ...b, x0: b.x0 + room.x - w, x1: b.x1 + room.x + w, y0: b.y0 + room.y - h, y1: b.y1 + room.y + h }));
+};
+
 /** Where a caption is taken hold of: the room round its words, lit while the pointer is on it, shaded while it is selected; `writes`, selected alone - a click on it writes it anew. */
-function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnder }: { laid: Laid; selected: boolean; hovered: boolean; writes: boolean; /** Going from view: not to be pressed. */ gone: boolean; /** The compound's number tied among them at a place on the page. */ numberUnder?: (p: Pt) => NumberInWords | null }) {
+function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid.halfH }, selected, hovered, writes, gone: leaving, numberUnder }: { laid: Laid; /** The room its words are drawn in, on their way to other lines: its light and its shade are round that, a press taking it where it lies. */ room?: Room; selected: boolean; hovered: boolean; writes: boolean; /** Going from view: not to be pressed. */ gone: boolean; /** The compound's number tied among them at a place on the page. */ numberUnder?: (p: Pt) => NumberInWords | null }) {
   const host = useHost();
   const { c, halfW, halfH, fs } = laid;
   const store = useEditorStore();
@@ -858,7 +873,7 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
       {!leaving && pressedIn(c, laid, margin).map((b, i) => (
         <mesh key={i} args={[SQUARE, UNSEEN]} position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} />
       ))}
-      {glowing && <LitAndShaded boxes={pressedIn(c, laid, margin, TO_ARROW * fs)} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
+      {glowing && <LitAndShaded boxes={drawnRoom(pressedIn(c, laid, margin, TO_ARROW * fs), laid, room)} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
       {held && <HeldGlow held={held} b={box} at={held} z={0.005} gone={() => setHeld(null)} />}
       {edges && c.grid && (
         <TableEdges2D c={{ ...c, grid: c.grid }} fs={fs} halfW={halfW} halfH={halfH} margin={margin} active={hovered || resizing} toWorld={toWorld} onResizing={setResizing} onPointer={onEdge} onPress={onDown} gone={() => setEdges(false)} />

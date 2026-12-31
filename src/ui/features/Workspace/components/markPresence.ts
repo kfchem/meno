@@ -22,6 +22,8 @@ const KINDS = {
   slide: { left: () => undefined, said: null },
   cycle: { left: () => undefined, said: null },
   ink: { left: () => undefined, said: null },
+  picture: { left: () => undefined, said: null },
+  pdf: { left: () => undefined, said: null },
 } as const;
 
 /** The marks of `kind` conversations deleted and draw on, by their ids. */

@@ -19,6 +19,7 @@ import { useDrawnZoom } from "./drawnLayoutContext";
 import { holdLight, holdOrMove } from "../utils/holdPress";
 import { pressMovedUnder } from "./viewGoal";
 import { useMarks } from "./markPresence";
+import { placeBetween, type MarkPlace } from "../utils/markPresence";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
@@ -46,9 +47,18 @@ const HANDLE_AT = -Math.PI / 4;
  * a handle at each end of its arrows sets how far that end stops short of
  * what it points at (its menu gives it back the cycle's own).
  */
-/** How a cycle looks (utils/markPresence): one put down or taken off comes and goes; its own changes it eases by itself (`CycleChange`), its size is as it is set. */
+/** How a cycle looks (utils/markPresence): one put down or taken off comes and goes; its own changes it eases by itself (`CycleChange`). */
 const LOOK = { form: "", colour: "" };
 const lookOf = () => LOOK;
+/** Where a cycle lies and how large it is: gone over to by itself, with what lies on it, where no hand sizes it; moved whole, its group goes (utils/thingWays). */
+type Placed = { x: number; y: number; r: number };
+const PLACE: MarkPlace<Cycle, Placed> = {
+  of: ({ x, y, r }) => ({ x, y, r }),
+  between: placeBetween,
+  put: (c, at) => ({ ...c, ...at }),
+  moved: (a, b) => (a.r === b.r ? { x: b.x - a.x, y: b.y - a.y } : null),
+  shifted: (p, by) => ({ ...p, x: p.x + by.x, y: p.y + by.y }),
+};
 
 export default function Cycles2D() {
   const cycles = useEditor((s) => s.cycles);
@@ -69,21 +79,21 @@ export default function Cycles2D() {
     },
     [gl, camera],
   );
-  const marks = useMarks("cycle", cycles, lookOf);
+  const marks = useMarks("cycle", cycles, lookOf, {}, PLACE);
   // (one taken off drawn on by what drew it, by the same key: as it was, what lay on it gone or not)
   const drawn = [...cycles.map((c) => ({ c, strength: marks.wayIn(c.id)?.strength, gone: false })), ...marks.gone.map((g) => ({ c: g.item, strength: g.strength, gone: true }))];
   return (
     <group>
       {drawn.map(({ c, strength, gone }) => (
         <ThingGroup key={c.id} thing={`cycle:${c.id}`}>
-          <CycleItem c={c} things={things} selected={!gone && sel.has(c.id)} hovered={!gone && hovered === c.id} zoom={zoom} toWorld={toWorld} strength={strength} gone={gone} />
+          <CycleItem c={c} at={gone ? c : marks.placed(c)} things={things} selected={!gone && sel.has(c.id)} hovered={!gone && hovered === c.id} zoom={zoom} toWorld={toWorld} strength={strength} gone={gone} />
         </ThingGroup>
       ))}
     </group>
   );
 }
 
-function CycleItem({ c, things, selected, hovered, zoom, toWorld, strength = 1, gone }: { /** How strong it is drawn, coming or going; and off the page, going: nothing of it takes the pointer. */ strength?: number; gone: boolean; c: Cycle; things: ReturnType<typeof cycleThings>; selected: boolean; hovered: boolean; zoom: number; toWorld: (cx: number, cy: number) => Pt }) {
+function CycleItem({ c, at, things, selected, hovered, zoom, toWorld, strength = 1, gone }: { /** How strong it is drawn, coming or going; and off the page, going: nothing of it takes the pointer. */ strength?: number; gone: boolean; c: Cycle; /** As it is drawn: itself, or on its way there. */ at: Cycle; things: ReturnType<typeof cycleThings>; selected: boolean; hovered: boolean; zoom: number; toWorld: (cx: number, cy: number) => Pt }) {
   const store = useEditorStore();
   const invalidate = useThree((st) => st.invalidate);
   const camera = useThree((st) => st.camera);
@@ -105,13 +115,13 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld, strength = 1, 
     setStep((n) => n + 1);
     invalidate();
   });
-  const arrows = cycleArrows(c, [], NOMINAL_BOND_LENGTH, ease.current.members(), change.current.motion());
+  const arrows = cycleArrows(at, [], NOMINAL_BOND_LENGTH, ease.current.members(), change.current.motion());
   // (a press taken as far off its line on the screen at any zoom; its light along it and its handles as large on the page at every zoom)
   const slack = EDGE_PX / Math.max(zoom, 1e-6);
   const litWide = pageLength(EDGE_PX);
   const handle = pageLength(HANDLE_PX);
   const reach = reachAt(HANDLE_PX, zoom, handle);
-  const hp = { x: c.x + c.r * Math.cos(HANDLE_AT), y: c.y + c.r * Math.sin(HANDLE_AT) };
+  const hp = { x: at.x + at.r * Math.cos(HANDLE_AT), y: at.y + at.r * Math.sin(HANDLE_AT) };
   // (what is drawn on the page over it is pressed, not it)
   const drawingHas = () => {
     const st = store.getState();

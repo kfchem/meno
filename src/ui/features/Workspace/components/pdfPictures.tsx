@@ -477,6 +477,8 @@ export function Page(props: {
 }) {
   const { s, lift, now, preview, tiles } = props;
   const opacity = props.opacity ?? 1;
+  // (a material lets the page through or not from as it is made: made anew as the page begins to come or go)
+  const made = props.opacity != null ? "way" : "there";
   const grow = 1 + 0.04 * lift;
   const left = -s.w / 2;
   const topY = s.h / 2;
@@ -504,13 +506,13 @@ export function Page(props: {
         <mesh scale={[s.w, s.h, 1]}>
           <planeGeometry args={[1, 1]} />
           {/* (see-through from the first where it is to fade: a material's being so is set as it is made) */}
-          <meshBasicMaterial color="#ffffff" transparent={props.opacity != null} opacity={opacity} toneMapped={false} />
+          <meshBasicMaterial key={made} color="#ffffff" transparent={props.opacity != null} opacity={opacity} toneMapped={false} />
         </mesh>
       )}
       {preview && (
         <mesh scale={[s.w, s.h, 1]} position={[0, 0, 0.001]}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={preview.tex} transparent={!previewWhole} opacity={fade(preview.born)} toneMapped={false} />
+          <meshBasicMaterial key={made} map={preview.tex} transparent={!previewWhole} opacity={fade(preview.born)} toneMapped={false} />
         </mesh>
       )}
       {tiles.map((t) => {
@@ -523,7 +525,7 @@ export function Page(props: {
           // (those kept under, finer over coarser, all under the level's own: below the ink, 0.00245)
           <mesh key={t.key} position={[x, y, t.under ? 0.002 + 0.00004 * Math.min(4, Math.max(0, Math.log2(t.level) + 1)) : 0.0023]} scale={[tw, th, 1]} renderOrder={whole(t.pic.born) ? TILE_ORDER : 0}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={t.pic.tex} transparent={!whole(t.pic.born)} opacity={fade(t.pic.born)} toneMapped={false} />
+            <meshBasicMaterial key={made} map={t.pic.tex} transparent={!whole(t.pic.born)} opacity={fade(t.pic.born)} toneMapped={false} />
           </mesh>
         );
       })}
