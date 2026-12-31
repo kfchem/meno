@@ -84,6 +84,12 @@ describe("a diene bound to its metal by a bond to each of its four carbons", () 
     expect(zeise.bonds.filter((b) => b.endpoints?.length)).toEqual([]);
     expect(ways(zeise).length).toBe(5);
   });
+
+  it("a C=C whose carbons have a bond of their own to the metal, no H left, is a metallacycle's and keeps its bonds", async () => {
+    const m = await smilesDrawing("Cl[Pt]123(Cl)[C]4=[C]1C5[C]2=[C]3C4C5", MENO);
+    expect(m.bonds.filter((b) => b.endpoints?.length)).toEqual([]);
+    expect(ways(m).length).toBe(6);
+  });
 });
 
 describe("a porphyrin with a methyl on one N, on a metal", () => {
