@@ -2626,7 +2626,10 @@ the kinds the plugins here or on offer online (their catalogue entries'
   the value as often as it changes, one at a time, the last value asked
   for winning. Placed about the shown frame's centre, as the atoms are; in
   the 3D style's two colours (`surfacePlus`, `surfaceMinus`; at first a
-  muted blue and orange), seen through, fading in and out. Both phases
+  muted blue and orange), seen through, fading in and out, and going over
+  from one value, grid or colouring to the next (`utils/surfaceLayers.ts`;
+  LOOK.md, *Motion*): for that while the surfaces are one mesh, at most three
+  of them, each point's strength told by which surface it is of. Both phases
   are one mesh, each point coloured by its phase, its triangles drawn in
   one go from the farthest to the nearest as seen (`utils/backToFront.ts`,
   a counting sort by depth), put in order again only as the molecule turns:

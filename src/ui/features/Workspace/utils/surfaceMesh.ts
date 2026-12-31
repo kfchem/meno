@@ -96,18 +96,20 @@ export function shownSurface(m: Pick<Carried3D, "calc" | "list">): { grid: Grid;
   const row = list?.rows[open.row];
   const v = row?.surface;
   if (!v || isAsk(v)) return null;
-  // (read once for the grid given: the same grid each time, so that its surface is worked out once)
-  const once = (x: object) => {
-    if (!read.has(x)) read.set(x, readGrid(x) ?? null);
-    return read.get(x) ?? null;
-  };
-  const grid = once(v);
+  const grid = gridGiven(v);
   if (!grid) return null;
   const by = row?.colour ? (isAsk(row.colour.by) ? givenValue(m.calc.source, list?.from, row.colour.by.ask) : row.colour.by) : undefined;
-  const colourGrid = by && typeof by === "object" ? once(by) : null;
+  const colourGrid = by && typeof by === "object" ? gridGiven(by) : null;
   return { grid, iso: open.iso ?? isoOf(grid), ...(colourGrid && row?.colour ? { colour: { grid: colourGrid, from: row.colour.from, to: row.colour.to } } : {}) };
 }
 const read = new WeakMap<object, Grid | null>();
+
+/** The grid given as `v`, read once: the same one each time it is asked for, so that its surface is worked out once - and is one surface, however often the page is drawn. */
+export function gridGiven(v: unknown): Grid | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  if (!read.has(v)) read.set(v, readGrid(v) ?? null);
+  return read.get(v) ?? undefined;
+}
 
 /**
  * The surface a carried molecule shows, as a picture draws it - its mesh

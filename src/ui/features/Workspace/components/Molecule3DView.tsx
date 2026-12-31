@@ -5,7 +5,7 @@ import { longPressMs } from "../longPress";
 import PageHtml from "./PageHtml";
 import MeasureField from "./MeasureField";
 import { useFrame, useThree } from "@react-three/fiber";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
 import { DURATION, TAU } from "../../../theme/motion";
@@ -316,6 +316,10 @@ export type Molecule3DViewProps = {
   surfaceIso?: number;
   /** What colours the surface, where another grid does, and the values its scale runs between. */
   surfaceColour?: { grid: Grid; from: number; to: number } | null;
+  /** The value a hand last dragged a surface's slider to, and whose, by the molecule's id: at that value, it follows the hand. */
+  surfaceDragged?: RefObject<{ id: number; iso: number } | null>;
+  /** Its surface there and gone whole, with nothing half-way: a talk's. */
+  surfaceAtOnce?: boolean;
   /** Its measurement whose value is being typed, by id: its chip a field; none, none. */
   editingMeasure?: number | null;
   /** One of a stack, the one it shows (utils/stacks): the stack's chip, not its own, says which (StackChip3D). */
@@ -732,6 +736,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // where the frame shown is centred, in ångströms: what a surface on it is placed about
   const shownFrame = frameOf(solid, frame);
   const centre = useMemo(() => frameCentre({ atoms: given.atoms, frames: given.frames }, shownFrame), [given.atoms, given.frames, shownFrame]);
+  const surfaceDragged = props.surfaceDragged;
+  const surfaceHeld = useCallback((iso: number) => surfaceDragged?.current?.id === m.id && surfaceDragged.current.iso === iso, [surfaceDragged, m.id]);
   // its stereocentres' and double bonds' labels: all, or those its drawing left open
   // (each by its atoms' own numbers, which stay theirs as other atoms come and go)
   const stereoMarks = useMemo(
@@ -2491,6 +2497,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
           plus={style.surfacePlus}
           minus={style.surfaceMinus}
           colour={props.surfaceColour ?? null}
+          held={surfaceHeld}
+          atOnce={props.surfaceAtOnce}
           renderOrder={OVER_PAGE + 2}
         />
         {stereoPresent.map(({ item: mark }) => (

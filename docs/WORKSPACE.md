@@ -2351,6 +2351,10 @@ space-filling side by side is better science than either alone.
   waits a frame on a shader being made for it. Being kept, it does at each
   frame what a molecule on the page does at each frame (it is never drawn):
   the work of a molecule of nine atoms.
+  A surface's shader is made with it (`WarmSurface`, one triangle): the
+  first orbital shown was held for a frame of about a tenth of a second
+  while it was made (measured in Meno's page in Chrome on a Mac). A surface
+  that comes before its shader is there waits undrawn, the page going on.
   A drawing's are made ready so too (components/WarmShaders2D): its bonds
   and their caps have their colours from the start, white until a drawing
   gives them its own (components/instances `whiteInstances`) - a shader is

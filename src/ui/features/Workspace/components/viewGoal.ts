@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { DURATION, EASE_SLIDE, eased, frameClock } from "../../../theme/motion";
 import { roomScaled, same, type Room, type RoomHeld } from "../utils/viewRoom";
 
 /**
@@ -13,8 +14,25 @@ import { roomScaled, same, type Room, type RoomHeld } from "../utils/viewRoom";
  * kept whole than the goal itself shows. Till this time, by the page's
  * clock (ms): a column that does not set off, or stops on its way, is
  * waited for no longer, and the view eases there as to any goal.
+ *
+ * `evenly`: gone to as a panel slides open beside the canvas (`EASE_SLIDE`,
+ * over `DURATION.move`), setting off as gently as it comes to rest: where a
+ * panel opening on the page asks for the room (a molecule's list of results).
  */
-export type ViewGoal = { zoom: number; x: number; y: number; beside?: number };
+export type ViewGoal = { zoom: number; x: number; y: number; beside?: number; evenly?: boolean };
+
+/** The way to an even goal (`ViewGoal`, `evenly`) from where the view stands: where it is a frame of `dt` seconds on, and whether that is there. */
+export function evenWay(from: ViewGoal, goal: ViewGoal): (dt: number) => ViewGoal & { there: boolean } {
+  const clock = frameClock();
+  return (dt) => {
+    clock.tick(dt);
+    const u = clock.now() / (DURATION.move * 1000);
+    if (u >= 1) return { zoom: goal.zoom, x: goal.x, y: goal.y, there: true };
+    const k = eased(EASE_SLIDE, u);
+    // (its zoom by ratio, so that a large change takes no longer than a small one)
+    return { zoom: from.zoom * Math.pow(goal.zoom / from.zoom, k), x: from.x + (goal.x - from.x) * k, y: from.y + (goal.y - from.y) * k, there: false };
+  };
+}
 
 /** How long the column's next step is waited for, in ms: longer than a slow frame. */
 const COLUMN_STEP_MS = 150;
