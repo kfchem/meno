@@ -501,6 +501,8 @@ export type TextItem = {
   color?: string;
   /** How strongly it is drawn on the page while it comes or goes there by itself, a word gone to an arrow's other side: none, whole. In no picture. */
   opacity?: number;
+  /** Of its runs, by their places among them, those drawn: its letters come and go by themselves on the page as it becomes another label (workspace utils/labelRuns). In no picture. */
+  only?: readonly number[];
   /**
    * Set in a typeface of its own, by name, in pictures too, not the
    * labels': words on the page given one (docs/EDITOR-2D.md, *Text*).

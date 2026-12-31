@@ -19,9 +19,10 @@
  * to the digit, and at the end the one it goes to.
  *
  * So also where no atom moves: a structure of the same atoms laid out again
- * and drawn otherwise. Where a label is another, though, its letters are the
- * new ones from the first frame, and with them, at once, how far its bonds
- * are cut back for it: no line runs through letters.
+ * and drawn otherwise. Where a label is another, though, it is the new one
+ * from the first frame - what goes or comes of its letters fades where it
+ * stands (utils/labelRuns) - and with it, at once, how far its bonds are cut
+ * back for it: no line runs through letters.
  */
 import { NOBODY, type Atom as LAtom, type Bond as LBond, type BondReach, type Circle, type Layout, type LayoutPart, type LineSeg, type Poly, type TextItem, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
 import type { LaidOut } from "../../../../lib/chem/layoutStructures";
@@ -29,6 +30,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { colourMix } from "../../../theme/colors";
 import type { GlidePlan } from "./glide";
 import { atOnce, type Steps } from "./inTurns";
+import { keepsSymbol } from "./labelRuns";
 
 /** An atom drawn elsewhere than it is, on its way: where it is drawn - and, of one that is gone, where it goes to and into which. */
 export type OnWay = Vec2 & { to?: Vec2; into?: number };
@@ -407,7 +409,10 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       if (!of) continue;
       const then = left.get(of.name);
       left.delete(of.name);
-      if (!then || (then.t !== t && writtenOf(then.t) !== writtenOf(t))) relabelled.add(of.a.id);
+      if (then && (then.t === t || writtenOf(then.t) === writtenOf(t))) continue;
+      relabelled.add(of.a.id);
+      // (letters of it go or come, whatever its bonds do: components/Labels2D)
+      if (then && keepsSymbol(then.t, t)) on = true;
     }
     for (const { t } of left.values()) relabelled.add(nameIn(t, was.atoms)!.a.id);
   }

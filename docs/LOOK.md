@@ -242,9 +242,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   from the old to the new (`quick`, as a control's colours do). A second
   change on the way goes on from what is drawn then; Undo and Redo go as
   the change did. The document is changed at once, and it is the document's
-  drawing that a click finds (`endOf`). A label's letters are the new ones
-  at once, and the bonds keep the room for them from that frame on: no line
-  ever runs through letters. A file opened, a tab chosen, a page not yet
+  drawing that a click finds (`endOf`). A label that is another goes over
+  letter by letter, its symbol staying, and is the new one at once where its
+  symbol is another; the bonds keep the room for the new letters from the
+  first frame on: no line ever runs through letters. A file opened, a tab chosen, a page not yet
   seen and what the pointer leads are simply there (`utils/layoutOnWay`).
 - **Atoms that come to a structure, or go from it**, do so the same way: a
   new bond grows out of the atom it is on, from no length, with all that
@@ -257,8 +258,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   bond is between, opens so out of the line between them, and as that shows
   no bond, in strength too. What stood does not move. The bond that
   closes a ring between two atoms that stay, and a bond between two that
-  stay, come and go in strength. The letters of the atom it is on are the
-  new ones at once, and a bond is drawn no nearer than beside them. Undone,
+  stay, come and go in strength. The symbol of the atom it is on stays
+  as it is, whole in every frame, and what goes or comes of its other
+  letters - the 2 of NH2, the H of OH, one that goes from beside the N to
+  under it - fades where it stands in `quick` (`utils/labelRuns`); a bond
+  is drawn no nearer than beside the letters there are at the end. Undone,
   deleted or grown on in the middle, it goes on from what is drawn. The
   first bond on an empty page comes into view as a structure put down does.
   A bond led out by the pointer grows as a chain's do when it is begun, and

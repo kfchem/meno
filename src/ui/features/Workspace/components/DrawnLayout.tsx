@@ -930,7 +930,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   };
   const value = useMemo(
     () => {
-      const whole: DrawnLayout = { atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters, way: endLaid.current && glide.current?.plan !== STAYS ? glide.current?.was : undefined, goingOver: endLaid.current != null, end: endLaid.current ? { atoms: ended, layout: endLaid.current.layout } : undefined };
+      const whole: DrawnLayout = { atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters, way: endLaid.current && glide.current?.plan !== STAYS ? glide.current?.was : undefined, over: endLaid.current && glide.current?.plan === STAYS ? glide.current.way : undefined, goingOver: endLaid.current != null, end: endLaid.current ? { atoms: ended, layout: endLaid.current.layout } : undefined };
       if (!layout.byLevel) return { ...whole, levels: [{ level: 0, drawn: whole }] };
       const levelled = [...layout.byLevel].sort((a, b) => a[0] - b[0]);
       return { ...whole, levels: levelled.map(([level, part]) => ({ level, drawn: { ...whole, layout: part, letters: letters.shareOf(level) } })) };

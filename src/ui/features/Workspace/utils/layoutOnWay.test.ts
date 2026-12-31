@@ -498,6 +498,13 @@ describe("a structure that atoms come to, or go from", () => {
     expect(lines(back).filter((l) => size(l) < 0.01)).toHaveLength(2);
   });
 
+  it("is a way too where only letters of a label go or come, its symbol staying; none where the symbol is another", () => {
+    const [n, plus, o] = [laid([[1, 0, 0], [2, 1.5, 0, "NH2"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "NH"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "O"]], [[1, 2]])];
+    expect(from(n, plus).goes).toBe(true);
+    expect(from(n, n).goes).toBe(false);
+    expect(lines(layoutOnWay(from(n, o), 0.3))).toEqual(o.layout.lines);
+  });
+
   it("has the letters of a new atom come with it, faint first, no line of its bond in them; and those of the atom it is on there at once", () => {
     const a = laid([[1, 0, 0], [2, 1.5, 0, "N"]], [[1, 2]]);
     const b = laid([[1, 0, 0], [2, 1.5, 0, "N"], [3, 3, 0, "O"]], [[1, 2], [2, 3]]);
