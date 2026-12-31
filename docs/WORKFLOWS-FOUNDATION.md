@@ -1037,7 +1037,7 @@ and anti). So is a pair whose bond parts the ring system: an epoxide on
 norbornane is on either face of it, exo or endo (norbornene oxide two,
 scopine four). Any other two sets of one ring system are tried in space,
 the ring system alone with hydrogens on it, by covalent radii and a
-tetrahedron's angles (`src/lib/chem/ringRoom.ts` `together`, on Meno's own
+tetrahedron's angles (`src/lib/chem/ringTried.ts` `together`, on Meno's own
 search): each way round they can stand to each other either comes out, or
 never does though the ring system does with nothing asked of it. That way is
 left out; homoadamantane's two sets stand one way alone, so it is one
