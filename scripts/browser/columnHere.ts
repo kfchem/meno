@@ -5,7 +5,7 @@
  */
 import type { Page } from "../figure/still/browser";
 import { handsOn, OF_TEXT, type At } from "./hands";
-import { comesToRest, framesDrawn, inkIn, pictureIn } from "./ink";
+import { allDrawnAnew, comesToRest, framesDrawn, inkIn, pictureIn } from "./ink";
 import { nothingFor, rest } from "./pace";
 import { came, once, until } from "./served";
 
@@ -98,16 +98,7 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
           return before.still && now.still && before.box === now.box && before.data === now.data;
         });
         await atRest();
-        // (all of the window drawn anew: a browser that draws without a graphics card draws only what changed, and can leave a line at the
-        //  edge of that as it was a frame before, till something else changes there)
-        await page.evaluate(`(async () => {
-          const frames = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
-          const over = Object.assign(document.createElement("div"), { style: "position: fixed; inset: 0; z-index: 2147483647; background: white; pointer-events: none" });
-          document.body.append(over);
-          await frames();
-          over.remove();
-          await frames();
-        })()`);
+        await allDrawnAnew(page);
         last = await look();
         await atRest();
         boxes.push(last.box);
@@ -145,11 +136,14 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   await until(`"reads" to be shown`, () => has("reads", `!!root.querySelector(".page.shown") && getComputedStyle(root.querySelector(".page")).opacity === "1"`));
   // (and that last step of it is on the screen)
   await framesDrawn(page);
+  const seen = await beside();
+  // (and no line at its edge left as it was a frame before: `allDrawnAnew`)
+  await allDrawnAnew(page);
   const come = await beside();
   await nothingFor(1200);
   const stood = await beside();
   const apart = (a: typeof come, b: typeof come) => Math.max(...(["x0", "y0", "x1", "y1", "width"] as const).map((k) => Math.abs(a[k] - b[k])));
-  held(`a file with its column open is seen whole beside it as it comes, and stands there (${[come, stood].map((a) => `${a.x0.toFixed(1)} to ${a.x1.toFixed(1)} of ${a.width}`).join(" | ")})`, come.x0 > 4 && come.x1 < come.width - 4 && apart(come, stood) < 1);
+  held(`a file with its column open is seen whole beside it as it comes, and stands there (${[...(apart(seen, come) ? [seen] : []), come, stood].map((a) => `${a.x0.toFixed(1)} to ${a.x1.toFixed(1)} of ${a.width}`).join(" | ")})`, come.x0 > 4 && come.x1 < come.width - 4 && apart(come, stood) < 1 && apart(seen, come) <= 1);
   await enter("reads");
   held("looked at, the text it was given with open is read in its column", (await open("reads")) && (await words("reads")) === "What was done.\nWhat was seen.");
   held(`nothing in it is of the site's own look (${await page.evaluate<string>(`((b) => b && getComputedStyle(b).color)(document.getElementById("reads").shadowRoot.querySelector('[aria-label="Hide texts"]'))`)})`, await has("reads", `[...${COLUMN}.querySelectorAll("*")].every((e) => getComputedStyle(e).color !== "${SITE_COLOR}")`));
