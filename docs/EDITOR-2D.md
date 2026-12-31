@@ -5219,7 +5219,10 @@ All hover-based, as above.
   unspecified", though the chemist had just done it.)
   Nothing is said where nothing changed, where a unit is simply
   new (a wedge just drawn), gone with its atom or with one of its groups,
-  or no longer a unit because two of its groups are now alike, nor at a
+  or no longer a unit because two of its groups are now alike, nor of an
+  axis at a bond an end of which has two sides alike (acetophenone, a wedge
+  on its C-CH3 bond, its C=O then made single: a phenyl's two sides are one,
+  so there is no axis there to lose; 2-methylacetophenone's is said), nor at a
   place whose configuration sets nothing before the edit or after it (as
   *R and S* asks it: chem/candidatesDrawn) - a Newman's or a Haworth's
   atom with two like groups, such as a carbon given its third methyl,
