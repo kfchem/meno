@@ -124,15 +124,32 @@ describe("a molecule brought to its lowest energy with restraints", () => {
     expect(settled(none, at(0, 0, 0, 1, 1, 1), { restraints: [{ kind: "distance", atoms: [0, 7], value: 1, strength: 1 }] })).toEqual({ refused: ["Restraint 1, a distance, names an atom the molecule does not have"] });
   });
 
-  it("says that it began and stayed in one plane, which no force leads out of", () => {
+  it("leaves a plane, a line or a square that is no lowest place, and comes back to one that is", () => {
     const pairs = springs([0, 1, 2, 3].flatMap((a) => [0, 1, 2, 3].filter((b) => b < a).map((b) => [a, b, 1, 100] as const)));
-    // (four atoms each a length from the others are a tetrahedron; from a plane tilted in space they stay in it)
-    const plane = [[0, 0], [1.1, 0], [1, 0.9], [0.1, 1]].flatMap(([u, v]) => [u, 0.6 * v, 0.8 * v]);
-    const flat = done(settled(pairs, Float64Array.from(plane)));
-    expect(flat).toMatchObject({ why: "arrived", flat: true });
-    expect(flat.energy).toBeGreaterThan(1);
-    const solid = done(settled(pairs, Float64Array.from(plane, (v, i) => v + (i === 1 ? 0.05 : 0))));
-    expect(solid.flat).toBe(false);
-    expect(solid.energy).toBeLessThan(1e-8);
+    // (four atoms each a length from the others are a tetrahedron, and from a plane tilted in space no force leads there)
+    const plane = Float64Array.from([[0, 0], [1.1, 0], [1, 0.9], [0.1, 1]].flatMap(([u, v]) => [u, 0.6 * v, 0.8 * v]));
+    expect(done(settled(pairs, plane)).energy).toBeLessThan(1e-6);
+    const best = Math.pow(2, 1 / 6);
+    expect(done(settled(lennardJones, at(0, 0, 0, 0, 0, 1.12, 0, 0, 2.24))).energy).toBeCloseTo(-3, 6);
+    const triangle = at(0, 0, 0, best, 0, 0, best / 2, (best * Math.sqrt(3)) / 2, 0);
+    const end = done(settled(lennardJones, triangle));
+    expect(end.why).toBe("arrived");
+    triangle.forEach((v, i) => expect(Math.abs(end.places[i] - v)).toBeLessThan(1e-5));
+  });
+
+  it("is never higher, field and restraints together, than it was given, whenever it ends", () => {
+    const rows: Restraint[] = [{ kind: "distance", atoms: [0, 4], value: 1.5, strength: 40 }];
+    const total = (x: Float64Array) => lennardJones(x, new Float64Array(x.length)) + heldEnergy(held(rows, 5), x, null);
+    const next = numbers(17);
+    for (let k = 0; k < 40; k++) {
+      const start = Float64Array.from({ length: 15 }, () => 2.2 * next());
+      for (const x of [start, done(settled(lennardJones, start, { restraints: rows, gradient: 1e-10 })).places]) {
+        const end = done(settled(lennardJones, x, { restraints: rows, steps: k % 9 }));
+        expect(total(end.places)).toBeLessThanOrEqual(total(x));
+        expect(end.energy).toBe(lennardJones(end.places, new Float64Array(15)));
+        // (given at rest, it is given back at rest)
+        if (x !== start) expect([end.why, end.gradient < 1e-9]).toEqual(["arrived", true]);
+      }
+    }
   });
 });

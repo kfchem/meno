@@ -10,8 +10,10 @@ const molecule = (rows: readonly Row[], bonds: readonly (readonly [number, numbe
 const mirrored = (m: In3d): In3d => ({ ...m, xyz: m.xyz.map((v, i) => (i % 3 === 0 ? -v : v)) });
 const placed = (m: In3d, xyz: ArrayLike<number>): In3d => ({ ...m, xyz: Array.from(xyz) });
 
-/** Bromochlorofluoromethane; and methyl's three H replaced by nothing: a sulfoxide's three and its lone pair (S, O, C, F). */
+/** Bromochlorofluoromethane. */
 const halomethane = molecule([["C", 0, 0, 0], ["H", 0.63, 0.63, 0.63], ["F", -0.8, -0.8, 0.8], ["Cl", -1, 1, -1], ["Br", 1.1, -1.1, -1.1]], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1]]);
+/** A sulfoxide of three groups and a lone pair. */
+const sulfoxide = molecule([["S", 0, 0, 0], ["O", 0, 1.4, 0.5], ["Cl", 1.7, -0.9, 0.5], ["Br", -1.9, -1, 0.5]], [[0, 1, 2], [0, 2, 1], [0, 3, 1]]);
 /** 1,2-Difluoroethene, its two F on one side. */
 const alkene = molecule([["C", -0.66, 0, 0], ["C", 0.66, 0, 0], ["F", -1.3, 1.1, 0], ["H", -1.2, -0.93, 0], ["F", 1.3, 1.1, 0], ["H", 1.2, -0.93, 0]], [[0, 1, 2], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]]);
 /** Difluoro on a run of `n` double bonds, the far end turned by `turn` degrees. */
@@ -24,7 +26,7 @@ const run = (n: number, turn: number): In3d => {
 
 describe("a stereoisomer is still the one it was", () => {
   it("as it stands: nothing has changed", () => {
-    for (const m of [halomethane, alkene, run(2, 90), run(2, -80), run(3, 0), run(3, 180)]) {
+    for (const m of [halomethane, sulfoxide, alkene, run(2, 90), run(2, -80), run(3, 0), run(3, 180)]) {
       const asked = shownBy(m);
       expect(asked.centres.length + asked.doubles.length + asked.axes!.length + asked.cumulated!.length).toBe(1);
       expect(changedFrom(asked, m)).toEqual([]);
@@ -58,6 +60,11 @@ describe("a stereoisomer is still the one it was", () => {
     const [{ neighbours: [a, b, c, d], sense }] = shownBy(halomethane).centres;
     expect(changedFrom({ ...none, centres: [{ atom: 0, neighbours: [b, a, d, c], sense }] }, halomethane)).toEqual([]);
     expect(changedFrom({ ...none, centres: [{ atom: 0, neighbours: [b, a, c, d], sense }] }, halomethane)).toHaveLength(1);
+    // (a lone pair named last, first or not at all: from first to last is three swaps, the other way round)
+    const [three] = shownBy(sulfoxide).centres;
+    const of = three.neighbours.filter((x) => x >= 0);
+    const last = three.neighbours[0] < 0 ? -three.sense : three.sense;
+    for (const [named, way] of [[of, 1], [[...of, -1], 1], [[-1, ...of], -1]] as const) expect(changedFrom({ ...none, centres: [{ atom: 0, neighbours: [...named], sense: (last * way) as 1 | -1 }] }, sulfoxide)).toEqual([]);
     // (F and F on one side: F and H on two)
     for (const [ends, cis] of [[[2, 4], true], [[4, 2], true], [[3, 5], true], [[2, 5], false], [[5, 2], false], [[3, 4], false]] as const) {
       expect(changedFrom({ ...none, doubles: [{ bond: 0, ends: [...ends], cis }] }, alkene)).toEqual([]);
@@ -65,6 +72,9 @@ describe("a stereoisomer is still the one it was", () => {
     }
     const [{ sense: hand }] = shownBy(run(2, 90)).axes!;
     for (const [atoms, refs, turned] of [[[0, 2], [3, 5], 1], [[2, 0], [5, 3], 1], [[0, 2], [4, 5], -1], [[0, 2], [4, 6], 1]] as const) expect(changedFrom({ ...none, axes: [{ atoms: [...atoms], refs: [...refs], sense: (hand * turned) as 1 | -1 }] }, run(2, 90))).toEqual([]);
+    // (whatever order its bonds are listed in)
+    const listed = { ...run(2, 90), bonds: [...run(2, 90).bonds].reverse() };
+    expect(changedFrom({ ...none, axes: [{ atoms: [0, 2], refs: [4, 5], sense: -hand as 1 | -1 }] }, listed)).toEqual([]);
     expect(changedFrom({ ...none, cumulated: [{ atoms: [0, 3], refs: [4, 7], cis: false }] }, run(3, 0))).toEqual([]);
   });
 

@@ -1077,6 +1077,13 @@ src/
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
+  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places; no field is here, and nothing in the app calls it. lbfgs.ts is the
+                          minimiser (limited-memory BFGS, numbers in and out) and lineSearch.ts its step (the Wolfe conditions; by the slope alone where the value's change is lost in rounding). It ends where no part of the
+                          gradient is over 1e-4 kcal/mol/A - measured with a molecular force field, places are then within 0.001 A of where a limit a thousand times smaller leaves them, a tenth of what Meno calls the
+                          same conformer - or says why not: out of steps, stopped, no lower place found, no energy at the start. restraints.ts adds a distance, an angle or a dihedral held by a strength, as an entry's
+                          restraints state it (lib/entry.ts); settle.ts puts these together, leaves the places of fixed atoms out of what is varied, moves every other coordinate by up to 0.001 A first, so that a start of
+                          perfect symmetry does not come to rest at the top of a pass, and gives nothing of a higher energy than it was given. That the end is a minimum is not checked. stereoKept.ts names each
+                          centre, double bond, allene and cumulene that is no longer as asked, by Meno's own reading in 3D: a field does not hold them.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,

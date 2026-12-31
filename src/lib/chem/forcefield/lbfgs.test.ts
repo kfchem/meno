@@ -26,6 +26,7 @@ describe("the lowest place of an energy whose lowest place is known", () => {
     [1, 2, 3, 4].forEach((v, i) => expect(end.x[i]).toBeCloseTo(v, 7));
     expect(end.gradient).toBeLessThanOrEqual(1e-9);
     expect([...start]).toEqual([5, -4, 3, 7]);
+    expect(end.calls).toBeLessThan(55);
   });
 
   it("is the end of Rosenbrock's valley, (1, 1), of two and of twenty numbers, in few calls", () => {
@@ -33,7 +34,7 @@ describe("the lowest place of an energy whose lowest place is known", () => {
       const end = lowest(rosenbrock, Float64Array.from({ length: 2 * pairs }, (_, i) => (i % 2 ? 1 : -1.2)), { gradient: 1e-8 });
       expect(end.why).toBe("arrived");
       for (const v of end.x) expect(v).toBeCloseTo(1, 7);
-      expect(end.calls).toBeLessThan(120);
+      expect(end.calls).toBeLessThan(57);
     }
   });
 
@@ -43,6 +44,7 @@ describe("the lowest place of an energy whose lowest place is known", () => {
     expect(gradientOff(springs(chain), start)).toBeLessThan(1e-6);
     const end = lowest(springs(chain), start, { gradient: 1e-9 });
     expect(end.energy).toBeLessThan(1e-18);
+    expect(end.calls).toBeLessThan(30);
     for (const [a, b, length] of chain) expect(apart(end.x, a, b)).toBeCloseTo(length, 9);
   });
 
@@ -72,7 +74,7 @@ describe("the lowest place of an energy whose lowest place is known", () => {
 
 describe("an energy that leads nowhere is answered", () => {
   it("has none at the start: infinite, not a number, or a gradient that is none", () => {
-    const none: Energy[] = [() => NaN, () => Infinity, (_, g) => (g.fill(NaN), 1)];
+    const none: Energy[] = [() => NaN, () => Infinity, (_, g) => (g.set([NaN, 1]), 1)];
     for (const energy of none) expect(lowest(energy, at(1, 2))).toMatchObject({ why: "no energy", steps: 0, calls: 1, x: at(1, 2) });
     // (two atoms on one place: one over nothing)
     expect(lowest(lennardJones, at(0, 0, 0, 0, 0, 0)).why).toBe("no energy");
@@ -128,12 +130,28 @@ describe("no answer is of a higher energy than its start", () => {
     // (a bowl under a million kcal/mol: the last digits of its value say nothing long before its gradient does)
     const deep: Energy = (x, g) => 1e6 + bowl([1, 50, 2], [0, 0, 0])(x, g);
     const next = numbers(9);
+    let calls = 0;
     for (let k = 0; k < 40; k++) {
       const start = Float64Array.from({ length: 3 }, () => 1e-5 * (next() - 0.5));
       const end = lowest(deep, start, { gradient: 1e-10 });
       expect(end.energy).toBeLessThanOrEqual(deep(start, new Float64Array(3)));
       expect(end.gradient).toBeLessThan(1e-7);
+      calls += end.calls;
     }
+    expect(calls).toBeLessThan(600);
+  });
+});
+
+describe("a value that hides its fall in its last digit", () => {
+  const ulp = 1.2e-10;
+  it("ends no higher than it began", () => {
+    const end = lowest((x, g) => ((g[0] = 1e-12 * (x[0] - 1)), x[0] === 0 ? 1e6 : 1e6 + ulp), at(0), { gradient: 1e-15 });
+    expect(end).toMatchObject({ energy: 1e6, x: at(0), gradient: 1e-12 });
+  });
+
+  it("is followed by its slope", () => {
+    const point = (t: number) => ({ t, value: t === 0 ? 1e6 : 1e6 + ulp, slope: 2e-12 * (t - 1) });
+    expect(lineSearch(point, point(0), 0.9, 10)!.t).toBe(0.9);
   });
 });
 
@@ -161,6 +179,24 @@ describe("a step along a line", () => {
     const { found, seen } = search((t) => -t, () => -1, 1, 5);
     expect(found!.t).toBe(5);
     expect(Math.max(...seen.map((p) => p.t))).toBe(5);
+    expect(seen.length).toBeLessThan(5);
+    expect(search((t) => -t, () => -1, 9, 5).found!.t).toBe(5);
+  });
+
+  it("is not one that falls by nothing for how far it goes, nor one to where there is no value", () => {
+    const far = search((t) => -t / (1 + t * t), (t) => (t * t - 1) / ((1 + t * t) * (1 + t * t)), 1e5, 1e6).found!;
+    expect(far.value).toBeLessThanOrEqual(-1e-4 * far.t);
+    expect(search((t) => (t > 1 ? -Infinity : -t), () => -1, 3).found!.value).toBeGreaterThanOrEqual(-1);
+  });
+
+  it("closes on a corner, where the slope never eases, and gives the lowest point it saw, looked at last", () => {
+    for (const corner of [0.31, 0.7, 1, 1.23]) {
+      const { found, seen } = search((t) => Math.abs(t - corner) - corner, (t) => (t < corner ? -1 : 1.1), 1.5);
+      expect(found!.value).toBeCloseTo(-corner, 3);
+      expect(found!.value).toBeCloseTo(Math.min(...seen.map((p) => p.value)), 12);
+      expect(found).toEqual(seen[seen.length - 1]);
+      expect(Math.max(...seen.map((p) => p.t))).toBe(1.5);
+    }
   });
 
   it("finds none where every step is up", () => {
