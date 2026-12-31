@@ -43,6 +43,7 @@ export const WHOLE: Readonly<Record<string, "little" | "page" | "column" | "late
   picture: "late",
   productsMap: "little",
   rounds: "little",
+  stereo: "page",
   superpose: "page",
   surface: "little",
 };

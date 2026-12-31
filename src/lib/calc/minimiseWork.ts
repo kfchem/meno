@@ -6,7 +6,7 @@
 import type { In3d } from "../chem/cip/in3d";
 import type { Why } from "../chem/forcefield/lbfgs";
 import { mmff } from "../chem/forcefield/mmff";
-import type { MmffAtom } from "../chem/forcefield/mmff/molecule";
+import type { FieldAtom } from "../chem/forcefield/field";
 import type { Variant } from "../chem/forcefield/mmff/parameters";
 import type { Missed, Restraint } from "../chem/forcefield/restraints";
 import { settled } from "../chem/forcefield/settle";
@@ -15,7 +15,7 @@ import { COORDINATION_BOND } from "../chem/molecule";
 
 export type MinimiseAsked = {
   /** The molecule as it came, every hydrogen an atom, its bonds by atom with their orders, its places in angstroms. */
-  atoms: readonly MmffAtom[];
+  atoms: readonly FieldAtom[];
   bonds: In3d["bonds"];
   xyz: readonly number[];
   /** Where it starts from, where that is not where it came. */

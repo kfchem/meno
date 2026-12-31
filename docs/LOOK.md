@@ -263,10 +263,48 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   ones at once, and what was drawn of the label stays as it was, where it
   was, till its new letters are set (`components/textBatch`). So too for
   words on the page, another typeface and another size.
+- **A conversation's words come and go on its card** (`pageGl/cardWords`):
+  what is said comes in over `base` - a bubble with its words, a reply's
+  lines, a step's row, the changes' chips - and a card cleared fades where it
+  stood, over `base` with `EASE_LEAVE`; one deleted goes whole, with its
+  frame. A bubble never stands empty: where its letters were never set, both
+  wait for them, a frame or two, and what they take the place of stands till
+  then. **Of a reply that comes in pieces, what is there stays still**: a line
+  that grows keeps its letters as they are drawn, the new ones coming after
+  them, and in a full card, which goes up as it grows, what stands at its foot
+  does not move. What has to make room goes there with the card's own scroll.
+  All of it goes by the frames drawn, one change in the middle of another on
+  from what is drawn. There at once is what a file opened or a tab chosen
+  shows.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
   *Drawing style*).
+- **A structure drawn otherwise where it stands** goes over from what is
+  drawn to what the document has, in `move`, from the frame of the input, by
+  place and shape: ink is ink in every frame, never a grey
+  (`utils/bondShapes`). What is solid - a line, a wedge, a bold bond - parts
+  into the strokes of a hashed or a dashed bond at the gaps, which open from
+  nothing, while each stroke draws in, or grows across, to what it is at
+  rest. A wave grows out of the straight line, from no height, and a dative
+  bond's head out of the line's end. Two kinds with nothing in common, a wave
+  and hashes, a wedge and the same turned round, go by the plain line, half
+  way and without a stop. A double bond stays two lines: changing sides, or
+  between its middle and one side, both go beside one another by the same
+  step. Moving to the next bond, its second line slides over there, turning;
+  all of a ring's at once, the same way round. A line more comes from the
+  nearest of its bond, a line less closes onto it. A ring's circle grows from
+  its middle as the double bonds close. All of it back again the same way.
+  Only a ring's fill and a highlight come and go by their strength - they
+  are light on the paper, with no line of their own to grow from - and a
+  colour goes over from the old to the new (`quick`, as a control's colours
+  do). A second
+  change on the way goes on from what is drawn then; Undo and Redo go as
+  the change did. The document is changed at once, and it is the document's
+  drawing that a click finds (`endOf`). A label's letters are the new ones
+  at once, and the bonds keep the room for them from that frame on: no line
+  ever runs through letters. A file opened, a tab chosen, a page not yet
+  seen and what the pointer leads are simply there (`utils/layoutOnWay`).
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.

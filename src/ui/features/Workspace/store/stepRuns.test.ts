@@ -136,17 +136,23 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/calc/workers")>()),
   pluginClient: async () => worker,
 }));
-/** What the plugin that perceives configurations was asked, MOL blocks each time; it answers each a centre, keyed by its molecule (by how long its block is: conformers of one molecule are one stereoisomer here). */
-const configured: string[][] = [];
+/** What was read for which stereoisomer it is, each time: Meno's own reading (workflow/stereoOff), watched. */
+const configured: { asked: number; keys: string[] }[] = [];
+vi.mock("../workflow/stereoOff", async (actual) => {
+  const real = await actual<typeof import("../workflow/stereoOff")>();
+  return {
+    ...real,
+    stereoRead: async (asked: Parameters<typeof real.stereoRead>[0]) => {
+      const read = await real.stereoRead(asked);
+      configured.push({ asked: asked.length, keys: read.map((r) => ("key" in r ? r.key : r.error)) });
+      return read;
+    },
+  };
+});
+// (no plugin fills the role: none is needed)
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  rolePlugin: (role: string) => (role === "configurations" ? { id: "sketchkit", version: "0.1.7", name: "Sketchkit" } : undefined),
-  pluginWorker: async () => ({
-    request: async (_op: string, args: { molblocks: string[] }) => {
-      configured.push(args.molblocks);
-      return { molecules: args.molblocks.map((b) => ({ elements: [{ kind: "centre", atoms: [0], specified: true }], key: `k${b.split("\n").length}` })) };
-    },
-  }),
+  rolePlugin: () => undefined,
 }));
 /** Why the next outputs kept with the workspace fail to be, as the test has it: none, kept as Meno keeps them. */
 const keepFails: string[] = [];
@@ -2854,9 +2860,10 @@ describe("running a workflow's steps", () => {
     // (asked once, by As conformers, for all three, each its own geometry; Populations' two, the window's, known by then)
     // (the window's kept, held in its set: its exit wired on, workflow/held)
     const kept = setEntries(setMolecules(st(), st().sets.find((x) => x.made?.step === b && x.made.exit === "out")!), "conformers");
-    expect(configured.map((blocks) => blocks.length)).toEqual([3]);
+    expect(configured.map((c) => c.asked)).toEqual([3]);
+    expect(new Set(configured[0].keys).size).toBe(1);
     expect(kept).toHaveLength(2);
-    expect(kept.map((e) => (e.stereo?.perceived ? e.stereo.key : null))).toEqual(kept.map(() => `k${configured[0][0].split("\n").length}`));
+    expect(kept.map((e) => (e.stereo?.perceived ? e.stereo.key : null))).toEqual(kept.map(() => configured[0].keys[0]));
   });
 
   it("runs all that have not run or have changed - and leaves those done as they are", async () => {

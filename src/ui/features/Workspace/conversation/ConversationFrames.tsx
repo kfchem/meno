@@ -4,13 +4,16 @@ import type * as THREE from "three";
 import { useEditor, useEditorStore } from "../store";
 import { pageAt } from "../utils/page";
 import { ArrowDownIcon, ArrowUpIcon, ChatBubbleLeftRightIcon, CloudArrowUpIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
-import { DURATION } from "../../../theme/motion";
+import { DURATION, frameClock } from "../../../theme/motion";
 import FrameTabs, { FRAMES_ORDER } from "../pageGl/FrameTabs";
 import PageLayer from "../pageGl/PageLayer";
 import PageAsk from "../pageGl/PageAsk";
 import { askArea } from "../pageGl/askField";
 import { connectionFor } from "./connections";
 import { CARD, cardBlocks, cardLayout, clampScroll, FRAME_LEAST, scrollMax, type CardLayout } from "../pageGl/conversationCard";
+import { CardWords } from "../pageGl/cardWords";
+import type { TextLayer } from "../pageGl/textLayer";
+import { usePageSeen } from "../components/pageSeen";
 import { pagePx } from "../pageGl/units";
 import { useShownFrames } from "../components/useShownFrames";
 import { cardParts, cardView, cardWidth, SCROLL_ICONS } from "../pageGl/conversationCardParts";
@@ -81,6 +84,12 @@ export default function ConversationFrames() {
   const selected = useEditor((s) => s.selConversations);
   const steps = useEditor((s) => s.steps);
   const { gl, camera } = useThree();
+  // (a page not seen - its tab not the one in front, its shell not told yet that it is whole -, another page, a talk: what is said is there at once)
+  const inFront = useThree((s) => s.frameloop !== "never");
+  const seen = usePageSeen();
+  const pageKey = useEditor((s) => s.pageKey);
+  const talk = useEditor((s) => s.presenting != null);
+  const page = useRef(pageKey);
   // (why Discard left a conversation's changes as they were, said on its card)
   // (what is typed in each card's ask field and not yet asked: kept as the card is looked away from - ./unsent)
   const drafts = useCardsUnsent(store, conversations);
@@ -89,6 +98,12 @@ export default function ConversationFrames() {
   const heardLaid = useRef(new Map<number, { text: string; at: number }>());
   // (each card's scroll as it is shown, gliding to where it goes; the card the pointer is on, and a thumb being dragged - the offset it is at)
   const glides = useRef(new Map<number, Glide>());
+  // (each card's words as they come and go: pageGl/cardWords; what sets them, asked whether they are set)
+  const words = useRef(new Map<number, CardWords>());
+  const texts = useRef<TextLayer>(null);
+  // (the time cards are scrolled and their words go by: that of the frames drawn, so that one slow to come takes nothing of the way)
+  const [clock] = useState(frameClock);
+  const ticked = useRef(0);
   const [pointed, setPointed] = useState<number | null>(null);
   const pointedNow = useRef<number | null>(null);
   const dragging = useRef<{ id: number; offset: number } | null>(null);
@@ -126,9 +141,12 @@ export default function ConversationFrames() {
     if (next !== to) easing = true;
     levels.current.set(t.key, next);
   }
-  useFrame(() => {
+  useFrame((_, dt) => {
     const t = performance.now();
-    if (easing || (present.current && fading(present.current, t)) || (said.current && fading(said.current, t)) || [...glides.current.values()].some((g) => gliding(g, t))) redraw((n) => n + 1);
+    const was = clock.now();
+    clock.tick(dt);
+    ticked.current = clock.now() - was;
+    if (easing || (present.current && fading(present.current, t)) || (said.current && fading(said.current, t)) || [...glides.current.values()].some((g) => gliding(g, was)) || [...words.current.values()].some((w) => w.moving(was))) redraw((n) => n + 1);
   });
   const items = [...present.current.values()].map((p) => ({
     ...p.item,
@@ -137,13 +155,20 @@ export default function ConversationFrames() {
     ...(p.gone == null ? tabSaidOf(said.current!, p.item.key, now) : {}),
     ...(p.gone != null ? { noHits: true as const } : {}),
   }));
+  const lastOf = useRef(new Map<string, Conversation>());
   const byKey = (key: string) => conversations.find((c) => `conversation:${c.id}` === key);
   // (each conversation's card: laid out again only where what was said, the state of its changes or its width changed - never as its frame is moved)
+  // (one deleted, as it last was, while its frame goes)
+  for (const c of conversations) lastOf.current.set(`conversation:${c.id}`, c);
+  for (const k of lastOf.current.keys()) if (!present.current.has(k)) lastOf.current.delete(k);
   const shownCards = items.flatMap((it) => {
-    const c = byKey(it.key);
+    const c = byKey(it.key) ?? lastOf.current.get(it.key);
     return c && !c.wholePage ? [{ it, c }] : [];
   });
-  for (const id of [...laid.current.keys()]) if (!conversations.some((c) => c.id === id && !c.wholePage)) laid.current.delete(id);
+  for (const id of [...laid.current.keys()]) if (!shownCards.some(({ c }) => c.id === id)) [laid, words].forEach((of) => of.current.delete(id));
+  const atOnce = page.current !== pageKey || talk || !inFront || !seen();
+  page.current = pageKey;
+  const drawnAt = clock.now();
   for (const id of [...heardLaid.current.keys()]) if (!laid.current.has(id) && !shownCards.some(({ c }) => c.id === id)) heardLaid.current.delete(id);
   for (const { c } of shownCards) {
     const running = !!talking[c.id]?.running;
@@ -175,29 +200,36 @@ export default function ConversationFrames() {
     const view = cardView(frame, ask) ?? 0;
     const height = laid.current.get(c.id)?.layout.height ?? 0;
     const target = clampScroll(c.scroll ?? Infinity, height, view);
+    // (what is said now, told from what was: with nothing of it left, as one cleared, there is nothing to scroll by)
+    const { layout } = laid.current.get(c.id)!;
+    const said = words.current.get(c.id) ?? new CardWords(it.key);
+    words.current.set(c.id, said);
+    said.step(drawnAt, ticked.current, (key) => texts.current?.shown(key) ?? true);
+    if (!said.has(layout) && said.to(layout, drawnAt, { atOnce, target, view })) glides.current.delete(c.id);
     const drag = dragging.current?.id === c.id ? dragging.current.offset : null;
     let g = glides.current.get(c.id);
-    if (drag != null) g = { from: drag, to: drag, start: now };
-    else if (!g) g = { from: target, to: target, start: now };
-    else if (g.to !== target) g = { from: glideAt(g, now), to: target, start: now };
+    if (drag != null) g = { from: drag, to: drag, start: drawnAt };
+    else if (!g || atOnce) g = { from: target, to: target, start: drawnAt };
+    else if (g.to !== target) g = { from: glideAt(g, drawnAt), to: target, start: drawnAt };
     glides.current.set(c.id, g);
     // (a card at its latest keeps up with what grows it: what it saw when it was last scrolled by hand is its own height now)
     if (c.scroll == null) saw.current.set(c.id, height);
-    return { it, c, view, ask, field, widthPx, height, shown: glideAt(g, now) };
+    return { it, c, view, ask, field, widthPx, height, said, shown: glideAt(g, drawnAt) };
   });
   for (const id of [...glides.current.keys()]) if (!scrolled.some((x) => x.c.id === id)) glides.current.delete(id);
   const wanted = new Map<string, number>();
-  for (const { it, c, view, height, shown } of scrolled) {
+  for (const { it, c, view, height, said, shown } of scrolled) {
     wanted.set(`${it.key}:track`, pointed === c.id || dragging.current?.id === c.id ? 1 : 0);
     wanted.set(`${it.key}:earlier`, shown > 0.5 ? 1 : 0);
-    wanted.set(`${it.key}:latest`, shown < scrollMax(height, view) - 0.5 ? 1 : 0);
+    wanted.set(`${it.key}:latest`, shown < scrollMax(said.height(drawnAt), view) - 0.5 ? 1 : 0);
+    wanted.set(`${it.key}:there`, scrollMax(height, view) > 0 ? 1 : 0);
     // (selected: its line in the colour of what is picked, eased as it comes and goes)
     wanted.set(`${it.key}:selected`, selected.has(c.id) ? 1 : 0);
   }
   const scrollLevels = useEasedValues(wanted, DURATION.quick * 1000);
   const fields: { it: (typeof items)[number]; c: Conversation; rect: Rect; widthPx: number; running: boolean; field: number }[] = [];
   const parts = { shapes: [] as Shape[], texts: [] as PageText[], icons: [] as PageIcon[], regions: [] as Region[] };
-  for (const { it, c, view, ask, field, widthPx, height, shown } of scrolled) {
+  for (const { it, c, view, ask, field, widthPx, height, said, shown } of scrolled) {
     const had = laid.current.get(c.id)!;
     const running = !!talking[c.id]?.running;
     const drawn = cardParts({
@@ -207,7 +239,9 @@ export default function ConversationFrames() {
       offset: shown,
       ask,
       field,
-      scroll: { track: scrollLevels.get(`${it.key}:track`) ?? 0, earlier: scrollLevels.get(`${it.key}:earlier`) ?? 0, latest: scrollLevels.get(`${it.key}:latest`) ?? 0, dot: newBelow(c.scroll, saw.current.get(c.id), height, view) },
+      scroll: { track: scrollLevels.get(`${it.key}:track`) ?? 0, earlier: scrollLevels.get(`${it.key}:earlier`) ?? 0, latest: scrollLevels.get(`${it.key}:latest`) ?? 0, dot: newBelow(c.scroll, saw.current.get(c.id), height, view), there: scrollLevels.get(`${it.key}:there`) ?? 1 },
+      words: said,
+      now: drawnAt,
       opacity: it.opacity,
       selected: scrollLevels.get(`${it.key}:selected`) ?? 0,
     });
@@ -264,6 +298,7 @@ export default function ConversationFrames() {
         icons={parts.icons}
         regions={parts.regions}
         order={CARD_ORDER}
+        textsRef={texts}
         on={{
           // (the card the pointer is on: its keys, and its track shown)
           hover: (key, _part, on) => {
@@ -328,6 +363,7 @@ export default function ConversationFrames() {
           mayJoin={!!outsidePlugin()}
           opacity={it.opacity * field}
           noHits={it.noHits || field < 1}
+          leaving={it.noHits}
           onAsk={(text) => void store.getState().sendToConversation(c.id, text)}
           onStop={() => store.getState().stopConversation(c.id)}
         />

@@ -1086,7 +1086,7 @@ src/
   lib/scene/              gltf.ts: a scene written as glTF 2.0, for a renderer; shapes.ts: the ball and stick it is made of (docs/RENDER.md)
   utils/structureParsers  parseSDF (V2000/V3000), parseXYZ (multi-frame, distance-based bonds)
   utils/importers         readMoleculesFromText, RXN grouping/layout, EditorModel conversion
-  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places: MMFF94's and MMFF94s's in mmff/, asked by the step *Minimise with restraints* (lib/calc/minimisers, WORKFLOWS.md). lbfgs.ts is the
+  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places: UFF's in uff/, which nothing in the app asks yet, and MMFF94's and MMFF94s's in mmff/, asked by the step *Minimise with restraints* (lib/calc/minimisers, WORKFLOWS.md). lbfgs.ts is the
                           minimiser (limited-memory BFGS, numbers in and out) and lineSearch.ts its step (the Wolfe conditions; by the slope alone where the value's change is lost in rounding). It ends where no part of the
                           gradient is over 1e-4 kcal/mol/A - measured with a molecular force field, places are then within 0.001 A of where a limit a thousand times smaller leaves them, a tenth of what Meno calls the
                           same conformer - or says why not: out of steps, stopped, no lower place found, no energy at the start. restraints.ts adds a distance, an angle or a dihedral held by a strength, as an entry's
@@ -1099,6 +1099,14 @@ src/
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
+  lib/chem/forcefield/    the energy of a molecule at given places, and its gradient; nothing in the app calls it yet. field.ts is what every force field gives, MMFF94 and UFF alike: made for a molecule, it says in
+                          words what it cannot do, and for which atoms (`refused`), and what it took in place of something it has not (`told`), and gives the energy with its gradient, as a minimiser takes it, and the
+                          energy by kind of term: a caller asks whichever is chosen in one way. uff/ is the
+                          Universal Force Field (Rappe and others, J. Am. Chem. Soc. 1992, 114, 10024): table.ts, its atom types and barriers, electronegativities.ts, those in print, types.ts, an atom's type and a
+                          bond's order by the core's own perception, parameters.ts, each term's numbers by the paper's equations, terms.ts, the terms and their gradients, index.ts, `uff`. Where the paper's
+                          words leave a choice, or an equation does not give its printed results, the reading that gives them is taken and said at its place. A double bond that is more than its sulfur's or phosphorus's valence is of order 3, and a nitro group's or a carboxylate's end atoms are resonant, as in the lengths the field's authors calculated. It has no charges, as it was fitted. An element
+                          whose electronegativity is not in print - every metal but the alkali ones, and boron - is refused unless the caller gives one; so is a ring or chain bound through all its atoms. A
+                          trigonal atom in a ring of three or four is pushed far by its angle term, which has its lowest energy at 120 degrees only and nothing in the paper for such a ring.
   lib/chem/conformers3d/  places in space for a structure from the distances its bonds allow, every configuration asked of it held: the first half of a structure in 3D, which needs no force
                           field, and nothing in the app calls it yet. bounds.ts - the least and the most two atoms may be apart, by lengths and angles its caller gives - smooth.ts, those bounds by
                           the triangle inequality, random.ts, a stream of numbers for each try, embed.ts, places from distances in four dimensions, errorFunction.ts, how far places are from what is asked,
@@ -1702,9 +1710,20 @@ moves together, in the same time and the same way.
   go to is laid out once, and between it and the one they leave each line,
   shape, cap and label goes with the atoms it is drawn by
   (`utils/layoutOnWay.ts`, by whose each is: `Whose`, lib/chem/layout2d).
-  What only one of the two has - a double bond's second line that changes
-  sides, a wedge - fades out or in (`Layout.faint`). The first frame is the
-  drawing they leave and the last the one laid out, to the digit.
+  What only one of the two has goes by its shape (`utils/bondShapes.ts`): a
+  line parts from the nearest of its bond, closes onto it, or slides over to
+  the next bond, and a bond drawn as another kind is carried from the outline
+  of the one to that of the other, piece by piece; its marks on the way are of
+  the way alone. Only a fill and a highlight fade (`Layout.faint`); what
+  is not there at a moment is in none of its lists. The first frame is the
+  drawing they
+  leave and the last the one laid out, to the digit. The same way is gone
+  where no atom moves and a structure is only drawn otherwise - an order, a
+  wedge, a colour, a ring's circle or fill (docs/LOOK.md, *Motion*): laid
+  out once at the change, whatever its size, and `DrawnLayout.end` is that
+  drawing meanwhile, which is what is hit. Its first step is drawn as it is
+  changed, so that the frame of the input is drawn once, and only the bonds
+  that are drawn otherwise are gone through.
   A layer of many parts - shapes, writing by hand, words on the page - has
   one frame callback for them all (`components/partFrames.ts`): a part has
   work at each frame (`usePartFrame`) only while something of it moves - a
@@ -1825,6 +1844,7 @@ kept for one kind of job goes by one rule, written once
 | `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
 | `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* that structure changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
 | `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
+| `workflow/stereoWorker.ts` | which stereoisomer each entry of a step is | 20 s each | - | that entry is said not to be read, and why |
 | `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
 | `projections/cageTipWorker.ts` | which corners of a cage are free, for the pointer's tip | 10 s | the pointer elsewhere | no tip |
@@ -2022,7 +2042,9 @@ What is left before the editor counts as finished, and in what order, is in
   (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
   said then (`utils/opensSaid.ts`). A molecule in 3D of more than 150 atoms is
   read as a formula in a worker too (`chem/formulaReadWorker.ts`, asked through
-  `chem/formulaReadOff.ts`). Every such worker goes by one rule: *Work off
+  `chem/formulaReadOff.ts`), and which stereoisomer each entry of a step is in
+  another (`workflow/stereoWorker.ts`, asked through `workflow/stereoOff.ts`).
+  Every such worker goes by one rule: *Work off
   the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything

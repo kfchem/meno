@@ -1,7 +1,4 @@
-/** What the field is asked with: every hydrogen an atom, a bond by its atoms' indices and its order as drawn, the charges as drawn. */
-export type MmffAtom = { el: string; charge?: number; radical?: string };
-export type MmffBond = { a: number; b: number; order: number; dative?: boolean; endpoints?: readonly number[] };
-export type MmffMolecule = { atoms: readonly MmffAtom[]; bonds: readonly MmffBond[] };
+import type { FieldMolecule } from "../field";
 
 /** A bond as one of its atoms sees it. */
 export type Link = { to: number; order: number };
@@ -21,7 +18,7 @@ export const bondOrders = (d: Drawn, i: number): number => d.links[i].reduce((s,
  * - a nitrogen's minus beside a sulfur's or phosphorus's plus (S+ N-) is a double bond (S=N);
  * - a triple bond at the end of an azide or a diazo group (N- N+#N, C- N+#N) is written N=N+=N-, C=N+=N-.
  */
-export function oneForm(m: MmffMolecule): Drawn {
+export function oneForm(m: FieldMolecule): Drawn {
   const d: Drawn = { el: m.atoms.map((a) => a.el), charge: m.atoms.map((a) => a.charge ?? 0), links: m.atoms.map(() => []) };
   for (const b of m.bonds) {
     d.links[b.a].push({ to: b.b, order: b.order });

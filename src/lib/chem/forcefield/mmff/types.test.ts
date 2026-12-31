@@ -3,20 +3,20 @@
  * (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, table 3). The symbols of the atoms as written, then, after a bar, of their hydrogens.
  */
 import { describe, expect, it } from "vitest";
+import type { FieldMolecule } from "../field";
 import { moleculeOf, reordered } from "./molecules.fixtures";
-import type { MmffMolecule } from "./molecule";
 import { mmffTypes, type Typed } from "./types";
 
-const typed = (m: MmffMolecule): Typed => {
+const typed = (m: FieldMolecule): Typed => {
   const t = mmffTypes(m);
   if ("refused" in t) throw new Error(t.refused.join(" "));
   return t;
 };
-const refused = (m: MmffMolecule) => {
+const refused = (m: FieldMolecule) => {
   const t = mmffTypes(m);
   return "refused" in t ? { refused: t.refused, atoms: t.atoms } : null;
 };
-const symbolsOf = (m: MmffMolecule): string => {
+const symbolsOf = (m: FieldMolecule): string => {
   const { symbols } = typed(m);
   const of = (h: boolean) => symbols.filter((_, i) => (m.atoms[i].el === "H") === h);
   return `${of(false).join(" ")} | ${[...new Set(of(true))].sort().join(" ")}`.trim();
@@ -202,7 +202,7 @@ describe("the types of MMFF94", () => {
 
 describe("one structure drawn in two ways", () => {
   /** The molecule with every bond between an atom of `plus` and a charged one beside it drawn with one line more and no charges, or the other way. */
-  const redrawn = (m: MmffMolecule, plus: string, minus: string, more: boolean): MmffMolecule => {
+  const redrawn = (m: FieldMolecule, plus: string, minus: string, more: boolean): FieldMolecule => {
     const charge = m.atoms.map((a) => a.charge ?? 0);
     const bonds = m.bonds.map((b) => {
       const [p, q] = m.atoms[b.a].el === plus && m.atoms[b.b].el === minus && charge[b.a] >= charge[b.b] ? [b.a, b.b] : [b.b, b.a];

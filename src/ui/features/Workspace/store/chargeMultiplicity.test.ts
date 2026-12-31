@@ -397,12 +397,11 @@ const drawnAsked: string[] = [];
  * Sketchkit's worker, as a stand-in for its `conformers` role: the structure's
  * atoms, in the order they came, each its element and charge - as Sketchkit's
  * answer has them - its bonds, and two conformers with their energies; for
- * its `configurations` role, each molecule one with no stereo; and for its
+ * its
  * `stereo_elements`, each structure one with none that could be stereogenic.
  */
 const chem = {
   request: async (op: string, payload: { molblock: string; molblocks?: string[] }) => {
-    if (op === "configurations") return { molecules: (payload.molblocks ?? []).map(() => ({ elements: [], key: "none" })) };
     if (op === "stereo_elements") return { read: true, elements: [] };
     if (op !== "conformers") throw new Error(`no ${op} here`);
     drawnAsked.push(payload.molblock);

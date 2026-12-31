@@ -221,6 +221,6 @@ it("is asked for through `stereoAsked` wherever a drawing is made in 3D: only th
   const asks = files.filter((f) => readFileSync(join(root, f), "utf8").includes('chemWorker("stereoisomers")')).map((f) => relative(root, join(root, f)).split("\\").join("/"));
   expect(asks.sort()).toEqual(["ui/features/Workspace/chem/asked3d.ts", "ui/features/Workspace/store/slices/stepRuns.ts"]);
   const steps = readFileSync(join(root, "ui/features/Workspace/store/slices/stepRuns.ts"), "utf8");
-  // (the step Stereoisomers, and Generate's look at what each made leaves open)
-  expect(steps.split('chemWorker("stereoisomers")')).toHaveLength(3);
+  // (the step Stereoisomers alone: Generate reads what each structure it made leaves open itself)
+  expect(steps.split('chemWorker("stereoisomers")')).toHaveLength(2);
 });
