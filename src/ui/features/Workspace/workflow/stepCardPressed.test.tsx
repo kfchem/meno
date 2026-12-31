@@ -49,7 +49,7 @@ describe("an open step's card pressed", () => {
 
   it("and its options give up the keys as they go, what is typed in them set then", () => {
     // (a row that makes its room: going, it lets go of the keys - MenuChoice `RowEasing`, theme/leaving)
-    const options = (open: boolean) => parts({ open }).filter((e) => e.type === RowEasing).at(-1)!.props as { open?: boolean };
+    const options = (open: boolean) => parts({ open }).filter((e) => e.type === RowEasing).slice(-1)[0].props as { open?: boolean };
     expect(options(true).open).toBe(true);
     expect(options(false).open).toBe(false);
   });

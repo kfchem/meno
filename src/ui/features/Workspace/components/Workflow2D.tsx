@@ -1515,12 +1515,12 @@ export default function Workflow2D() {
     ports.forEach((p) => {
       const at = inputAt(s, p.id);
       // (the opened card's own: on it, in its HTML - WebGL draws under the page's HTML)
-      if (s.id !== over && !underOpened(at)) portList.push({ key: takeKey(s.id, p.id), ...at, ofPx: CARD_H / PX, ...(ports.length > 1 ? { label: `${p.name} into ${name}`, named: true, right: inputPlace(s.kind, p.id).right } : { label: `Into ${name}` }) });
+      if (!overCards.includes(s.id) && !underOpened(at)) portList.push({ key: takeKey(s.id, p.id), ...at, ofPx: CARD_H / PX, ...(ports.length > 1 ? { label: `${p.name} into ${name}`, named: true, right: inputPlace(s.kind, p.id).right } : { label: `Into ${name}` }) });
     });
     const exits = exitsOf(s.kind);
     exits.forEach((x, k) => {
       const b = exitSets.get(`${s.id}:${x.id}`);
-      if (b && s.id !== over && !underOpened({ x: s.x + CARD_W, y: s.y - portDown(k) }))
+      if (b && !overCards.includes(s.id) && !underOpened({ x: s.x + CARD_W, y: s.y - portDown(k) }))
         portList.push({ key: `port:exit:${s.id}:${x.id}`, x: s.x + CARD_W, y: s.y - portDown(k), ofPx: CARD_H / PX, label: exits.length > 1 ? `${setInfo.get(b.id)?.name ?? x.name} out of ${name}` : `Out of ${name}` });
     });
   }
