@@ -113,8 +113,8 @@ describe("with nothing filled in, as in a browser page,", () => {
     expect(await processFileContent("water.xyz", XYZ)).toEqual(alone);
   });
 
-  it("no plugin is at hand to draw a SMILES", async () => {
-    expect(await reading().smilesAtHand()).toBe(false);
+  it("a SMILES is Meno's own to draw, no plugin's", async () => {
+    expect(await reading().smilesDrawn("CCO")).toBeNull();
   });
 });
 

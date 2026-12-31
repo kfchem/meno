@@ -1825,9 +1825,9 @@ list of them): more than
 half of its letters are in words, in which some letter is no atom's, and it
 has nothing that only a SMILES is written with, as "=" or an atom in
 brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
-its reader reads, it is drawn as the plugin that reads SMILES draws it,
-said "Drawn as it came", only where that plugin is at hand already; with
-none, "It could not be laid out." is said under the field. Where a plugin,
+its reader reads, "It could not be laid out." is said under the field. A
+plugin chosen for SMILES in Settings reads and draws it in Meno's place,
+and why it did not is said there by its name. Where a plugin,
 or what runs it, fails - one that looks a name up, or one being set up -
 the words say what could not be done and what truly can be, by what kind
 of failure it was (lib/plugins/failureSaid `failureKind`): no answer in
@@ -8006,11 +8006,9 @@ lipids each have their own way of being drawn, which it should know.
    - A SMILES is read by Meno's own reader (`lib/chem/smiles.ts`), whose
      atoms, bonds, orders, H and marks the engine is given as they are read
      (`utils/smilesDrawn.ts`), its atom classes as map numbers and an atom
-     written short of its H's a radical; only where the engine cannot lay it
-     out, or the drawing kept would leave out what the text gives, is it
-     drawn as the plugin that reads SMILES draws it, and that only where the
-     plugin is at hand already (FILE-IO.md, item 13 of *What is unclear
-     today*).
+     written short of its H's a radical; where the engine cannot lay it
+     out, or the drawing kept would leave out what the text gives, it is
+     refused (FILE-IO.md, item 13 of *What is unclear today*).
    - A bond from a label to a label at a terminal atom - Mg-Br, O-3H - is
      drawn just long enough for the two, in the drawing's style, where at a
      bond's length they would take more of it than their room

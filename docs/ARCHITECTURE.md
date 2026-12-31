@@ -209,7 +209,7 @@ that shows it has the style's typeface itself, or the reader's nearest stands in
 
 What it takes stands in files the app takes too, under `src/ui/features/Workspace`:
 `chem/smilesLaidOut.ts` (a SMILES laid out through the one door; the app's
-`chem/fromSmiles.ts` adds the plugin's drawing, where one is at hand),
+`chem/fromSmiles.ts` adds the plugin's drawing, where one was chosen),
 `utils/ctfileDrawn.ts` (a file's atoms where they are) and `flatLayout.ts` (the
 picture; the app's `drawingLayout.ts` hands in what lays molecules in 3D out).
 Where a page holds a molecule in 3D or a sheet of text, how much room each takes of
@@ -2752,9 +2752,8 @@ face it is on in 3D (`chem/facesDrawn` `facesInSpace`); it says whether it found
 `conformers` gives of a drawing, those with the metal on the face drawn
 are kept (`chem/facesMade`). A formula is drawn without it:
 Meno reads the molecule itself (`lib/chem/drawingFrom3d`), and asks
-`drawing_of` only where its own reading does not settle the bonds'
-orders or its engine refuses the layout, and the plugin is at hand
-(`chem/make3d` `formulaOf`). Its reading takes a bond to the middle of a
+`drawing_of` only of a plugin chosen for that, which then reads it alone
+(`chem/make3d` `formulaOf`, `lib/roles/chosen`). Meno's reading takes a bond to the middle of a
 ring as one to each of the ring's atoms, and either way the layout is given
 the faces the molecule's places show: a drawing with a metal on the other
 face is never taken. Which atom of the drawing each atom of the

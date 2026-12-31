@@ -1,3 +1,4 @@
+import { LetGo } from "../../../../lib/work/keptWorker";
 import { reading } from "../../../../lib/calc/reading";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
@@ -8,20 +9,22 @@ import { givenOf, type Given } from "./givenConfiguration";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { readSmiles } from "../../../../lib/chem/smiles";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
+import { blockUnshown } from "../utils/smilesDrawn";
 import { allylsLeft } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { blockOf } from "./blocks3d";
 import { keepGiven } from "./givenKept";
-import { type AfterSpace, NOT_LAID_OUT, smilesOf, smilesLaidOut, type SmilesLaidOut, turn, ownSmilesPlaced, type NotShown } from "./smilesLaidOut";
+import { type AfterSpace, smilesOf, smilesLaidOut, type SmilesLaidOut, turn, ownSmilesPlaced, type NotShown } from "./smilesLaidOut";
 import { type SmilesDrawn, OPEN_NOT_TOLD, type Arrived, type Opens, withoutStereoOpen, STEREO_ASK_MS, type StereoOpen } from "./openSaid";
 
-export { type AfterSpace, NOT_LAID_OUT_IN_TIME, NOT_LAID_OUT, smilesLaidOut, type SmilesLaidOut, type Otherwise, ownSmilesPlaced, unplacedLaidOut, marksKept, type NotShown } from "./smilesLaidOut";
+export { type AfterSpace, NOT_LAID_OUT_IN_TIME, NOT_LAID_OUT, smilesLaidOut, type SmilesLaidOut, ownSmilesPlaced, unplacedLaidOut, marksKept, type NotShown } from "./smilesLaidOut";
 
 /**
  * The structure a SMILES says, read by Meno's own reader (lib/chem/smiles) and drawn by Meno's own engine - its atoms in the SMILES's
- * order, laid out through the one door as Clean-up lays one out (`smilesDrawing`) - with the stereo it leaves open as Meno reads its
- * drawing (chem/openStereo), within the time a paste waits for that. No plugin is asked, nothing set up. A SMILES the reader refuses
+ * order, laid out through the one door as Clean-up lays one out - or by the plugin chosen for it (`smilesDrawing`), with the stereo it leaves open as Meno reads its
+ * drawing (chem/openStereo), within the time a paste waits for that. A SMILES the reader refuses
  * fails in its words, with where (`SmilesNotRead`); text after a space is refused or ignored as `after` says (SO-Q4). Laid out in
  * `style` - the drawing's it goes into - or else the app's.
  */
@@ -95,44 +98,57 @@ async function opensOf(molblock: string, own: (open: { atoms: number[]; bonds?: 
 }
 
 /**
- * `smilesLaidOut`, and should Meno's engine not lay it out, as the plugin that reads SMILES draws it as it came - only where that
- * plugin is at hand already, nothing set up or asked for it (`asItCame`); with none, it fails, "It could not be laid out."
+ * A SMILES drawn by whoever does it, on every path of one: the plugin the chemist chose for it, first and alone (`smilesByPlugin`), else
+ * Meno (./smilesLaidOut), no plugin asked - where its engine cannot lay it out it fails, "It could not be laid out."
  */
-export function smilesDrawing(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<SmilesLaidOut> {
-  return smilesLaidOut(text, style, after, signal, asItCame);
+export async function smilesDrawing(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<SmilesLaidOut> {
+  return (await smilesByPlugin(text, style, after, signal)) ?? smilesLaidOut(text, style, after, signal);
+}
+
+/**
+ * A SMILES read and drawn by the plugin the chemist chose for it (lib/calc/reading `smilesDrawn`), laid out by Meno's engine from that
+ * drawing (`drawingOf`), or why the plugin did not; null where Meno does it: nobody chose one that is here to. Text after a space, where it is
+ * refused (`after`), is refused by Meno whoever draws. The block between bars after a SMILES is no part of what a plugin is given, and what it
+ * says is said beside the drawing (utils/smilesDrawn `blockUnshown`). Dropped with `signal`.
+ */
+export async function smilesByPlugin(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<SmilesLaidOut | null> {
+  const { smiles, block, rest } = withBlock(text);
+  if (!smiles || (after === "refuse" && rest.trim())) return null;
+  const answer = await reading()
+    .smilesDrawn(smiles, signal)
+    .catch((e: unknown) => {
+      throw signal?.aborted ? new LetGo() : e;
+    });
+  if (!answer) return null;
+  if (signal?.aborted) throw new LetGo();
+  const drawn = await drawingOf(answer.molblock, style, givenOf(undefined, answer.configuration), undefined, signal);
+  const unshown = block ? blockSaid(text, after) : [];
+  return unshown.length ? { ...drawn, unshown } : drawn;
+}
+
+/** What is said of the block after the SMILES in `text` beside a drawing that holds nothing of it: what it says, or, where Meno's reader does not read the text, that it says something. */
+function blockSaid(text: string, after: AfterSpace): string[] {
+  try {
+    return blockUnshown(readSmiles(text, { after, block: true }), false);
+  } catch {
+    return ["What the text says after the SMILES, between bars, is not drawn."];
+  }
 }
 
 /**
  * A SMILES given alone - a compound found by its name whose service gave only that - as the MOL block of the drawing Meno puts down of it
- * (`ownSmilesPlaced`: read by Meno's reader, text after a space ignored, a metal's hand by its wedges), for what is worked
- * out of it (chem/foundWorkedOut); none where Meno does not read it or cannot lay it out. No plugin is asked.
+ * (`ownSmilesPlaced`: read by Meno's reader, text after a space ignored, a metal's hand by its wedges) - or the plugin chosen for it
+ * (`smilesByPlugin`) - for what is worked out of it (chem/foundWorkedOut); none where that one does not read it or cannot lay it out.
  */
 export async function smilesBlock(text: string): Promise<string | null> {
   try {
+    const by = await smilesByPlugin(text, undefined, "ignore");
+    if (by) return blockOf(withoutStereoOpen(by)).molblock;
     readSmiles(text, { after: "ignore" });
     return blockOf(await ownSmilesPlaced(smilesOf(text))).molblock;
   } catch {
     return null;
   }
-}
-
-/**
- * A SMILES Meno read but could not lay out (`failed`, kept for whoever looks), drawn as the plugin that reads SMILES draws it - laid
- * out by Meno's engine from that drawing where it can be, else as it came, said so (`asCameSaid`) - only where that plugin is at hand
- * already: nothing set up or asked for it (lib/calc/reading `smilesAtHand`). With none, or should it not draw it either, it fails with
- * `NOT_LAID_OUT`, in place of a drawing.
- */
-async function asItCame(smiles: string, style: DrawingStyle | undefined, failed: unknown): Promise<Model & { asCame?: string; notShown?: NotShown }> {
-  console.warn("Meno's engine could not lay the SMILES out", failed);
-  if (!(await reading().smilesAtHand().catch(() => false))) throw new Error(NOT_LAID_OUT);
-  let answer: { molblock: string; configuration?: IsomerConfiguration };
-  try {
-    answer = await reading().smilesDrawn(smiles);
-  } catch (e) {
-    console.warn("the plugin that reads SMILES did not draw it either", e);
-    throw new Error(NOT_LAID_OUT);
-  }
-  return drawingOf(answer.molblock, style, givenOf(undefined, answer.configuration));
 }
 
 /**
@@ -180,8 +196,8 @@ export function stereoOpenOf(open: { atoms?: unknown; bonds?: unknown; cumulated
  * stereo wedged - as Meno draws it: read as a file is, and laid out by
  * Meno's own engine in `style`, or as the plugin laid it out, should the
  * engine fail. One way for every such drawing: the structures a step makes,
- * a compound found by its name as a MOL block, and a SMILES Meno's engine
- * could not lay out (`asItCame`) - laid out as new, not kept in forms the
+ * a compound found by its name as a MOL block, and a SMILES the plugin chosen
+ * for it drew (`smilesByPlugin`) - laid out as new, not kept in forms the
  * plugin's coordinates happen to have (`laidOut`'s `asNew`). Dropped with `signal`.
  */
 export async function drawingOf(molblock: string, style?: DrawingStyle, given?: Given, open?: OpenDoubles, signal?: AbortSignal): Promise<Model & { asCame?: string; notShown?: NotShown }> {

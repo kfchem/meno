@@ -17,15 +17,11 @@ import { labelsDrawnOut } from "./identityOf";
 import { formulaOfDrawn, formulaWritten } from "./nameLookup";
 import { atomLabelOffered, labelOfWords, wordsMadeLabel } from "./wordsAsLabel";
 
-// (a Clean-up after, of a lone label: the plugin stood in for, as chem/cleanUpWith.test.ts stands in for it - testdata/flatSeed)
+// (a Clean-up after, of a lone label, asks no plugin)
 vi.mock("../../../../lib/roles/worker", () => ({
-  chemWorker: async () => ({
-    request: async (op: string, args: { smiles?: string }) => {
-      if (op !== "from_smiles") throw new Error(`not asked here: ${op}`);
-      const { flatMolfile } = await import("./testdata/flatSeed");
-      return { molblock: flatMolfile(args.smiles!) };
-    },
-  }),
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
 }));
 
 /** A page holding words `text` at (4, -2) - their letters marked as given - and the drawing `model`; its document and store. */

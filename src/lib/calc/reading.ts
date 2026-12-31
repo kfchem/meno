@@ -19,9 +19,8 @@ export type Reading = {
   output: typeof readOutput;
   structure: typeof readStructureFile;
   drawing: typeof readDrawingFile;
-  /** Whether a plugin that reads SMILES is at hand already, nothing set up or asked for it; and a SMILES as it draws it. */
-  smilesAtHand(): Promise<boolean>;
-  smilesDrawn(smiles: string): Promise<{ molblock: string; configuration?: IsomerConfiguration }>;
+  /** A SMILES as the plugin the chemist chose for it draws it, or why it did not; null where Meno reads and draws it (lib/roles/worker `filledByMeno`), no plugin asked. */
+  smilesDrawn(smiles: string, signal?: AbortSignal): Promise<{ molblock: string; configuration?: IsomerConfiguration } | null>;
 };
 
 /** What each comes to where nothing is filled in: Meno's own reading, loaded the first time such a file comes, and no plugin's. */
@@ -30,8 +29,7 @@ export const MENO_ALONE: Reading = {
   output: async (name, text, kind) => (await import("./menoAlone")).menoOutput(name, text, kind),
   structure: async (name, text, kind) => (await import("./menoAlone")).menoStructure(name, text, kind),
   drawing: (name) => Promise.reject(nothingReads(name || "the file")),
-  smilesAtHand: async () => false,
-  smilesDrawn: () => Promise.reject(new Error("No plugin added reads SMILES.")),
+  smilesDrawn: async () => null,
 };
 
 let here: Reading = MENO_ALONE;
