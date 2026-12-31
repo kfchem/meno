@@ -5,8 +5,11 @@
  * as long as the canvas is up.
  */
 
-/** What is not sent yet, sent now: whether the document has all of the canvas; why not, thrown. */
-export type SendNow = () => Promise<boolean>;
+/**
+ * What is not sent yet, sent now: whether the document has all of the canvas; why not, thrown - what it cannot hold among it, but where
+ * the rest is kept (`restKept`), in a file of the canvas's own.
+ */
+export type SendNow = (restKept?: boolean) => Promise<boolean>;
 
 const senders = new WeakMap<object, SendNow>();
 

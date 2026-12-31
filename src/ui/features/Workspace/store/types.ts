@@ -2804,9 +2804,11 @@ export type EditorState = {
   fitNonce: number;
   /** The fit, by its `fitNonce`, whose middle the view keeps though it is the first the canvas comes to (`keepFit`); none, null. Not the document's. */
   fitKept: number | null;
+  /** The fit asked for last by hand (`requestFit`), by its `fitNonce`; none, null. Not the document's. */
+  fitByHand: number | null;
   /** The atoms a put-down brought into view lately, each by when (utils/appear): the drawing grows each structure of them from its middle, till its time is up. Not the document's. */
   appeared: Appeared;
-  /** What came onto the page in one step with a structure lately - arrows, "+" signs, words (utils/appear `broughtWith`): each comes into view as that structure does. Not the document's. */
+  /** What came onto the page in one step with a structure lately - arrows, "+" signs, words, what is drawn on it (utils/appear `broughtWith`): each comes into view as that structure does. Not the document's. */
   brought: Brought;
   /** The structures taken off the page lately, as they were (utils/appear `leftNow`): the drawing shrinks each to its middle till its time is up. Not the document's: the document has no part of them. */
   leaving: readonly Left<Atom, Bond>[];
@@ -3373,8 +3375,8 @@ export type EditorState = {
    * takes a run of changes to one setting - a slider dragged - as one step.
    */
   setArrowLook: (id: number, look: ArrowLook, coalesceKey?: string) => void;
-  /** All on the page fitted in the view, in its middle. */
-  requestFit: () => void;
+  /** All on the page fitted in the view, in its middle. Asked for by the person looking (`byHand`: its key, the menu), the view always goes there eased; as what was opened is shown, a page's first is simply there. */
+  requestFit: (byHand?: boolean) => void;
   /** The fit asked for last by something put on the page is one asked for by `requestFit`: for a drawing's file a canvas starts with, whose words may reach far to one side. (Another, the canvas's first, keeps the view's middle where all is seen there: components/FitToContent2D.) */
   keepFit: () => void;
   /** The show or the fit asked for last is of what the step on top put on the page: that undone, the view goes back with it (components/viewBack). */

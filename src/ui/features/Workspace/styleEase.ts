@@ -19,10 +19,18 @@ import { gestureStep, type EditMeta } from "../../../lib/doc/document";
 /** The ease under way in each document, so that one begun takes over from it. */
 const going = new WeakMap<object, { stop: () => void }>();
 
+/** The style each one on its way (`between`) is on its way to. */
+const chosen = new WeakMap<StyleChoice, StyleChoice>();
+
+/** The style chosen, where `style` is one on its way to it; else `style` itself. */
+export const styleChosen = (style: StyleChoice): StyleChoice => chosen.get(style) ?? style;
+
 /** `to` on its way from `from`, `t` of it gone: its bond's length and its labels' size between the two. */
 function between(from: StyleChoice, to: StyleChoice, t: number): StyleChoice {
   const at = (of: (s: StyleChoice) => number) => of(from) + (of(to) - of(from)) * t;
-  return { ...to, changes: { ...to.changes, bondLengthPt: at(bondPtOf), fontSize: { value: at(labelPtOf), unit: "pt" } } };
+  const style: StyleChoice = { ...to, changes: { ...to.changes, bondLengthPt: at(bondPtOf), fontSize: { value: at(labelPtOf), unit: "pt" } } };
+  chosen.set(style, to);
+  return style;
 }
 
 /**

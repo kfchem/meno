@@ -18,6 +18,7 @@ import { carriedWithMore } from "../utils/selectionScheme";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { inkOnce } from "./drawnInk";
+import { useMarks } from "./markPresence";
 import { useWayWith, wayOf } from "./wayWith";
 import { devicePx, thinLine } from "../pageGl/units";
 import { ThingGroup } from "../presenting/AwayGroup";
@@ -31,6 +32,9 @@ import { useHost } from "../../../../lib/page/host";
  * adding it to the selection or taking it out; the one under the pointer
  * the one a right-click's menu is for.
  */
+const ONE_LOOK = { form: "", colour: "" };
+const lookOf = () => ONE_LOOK;
+
 export default function Pluses2D() {
   const host = useHost();
   const pluses = useEditor((s) => s.pluses);
@@ -71,6 +75,8 @@ export default function Pluses2D() {
   const ink = (strength: number) => (m: THREE.MeshBasicMaterial | null) => void (m && inkOnce(m, thin * strength));
   // (one put down with a structure, coming into view as that does)
   const wayWith = useWayWith();
+  // (and one put down, or gone, by itself: utils/markPresence)
+  const marks = useMarks("plus", pluses, lookOf);
   const geometry = useMemo(() => {
     const outline = plusOutline({ x: 0, y: 0 }, { ...measures, thickness });
     return new THREE.ShapeGeometry(new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y))));
@@ -81,7 +87,7 @@ export default function Pluses2D() {
   return (
     <group>
       {pluses.map((p) => {
-        const way = wayWith(`plus:${p.id}`, p);
+        const way = wayWith(`plus:${p.id}`, p) ?? marks.wayIn(p.id);
         return (
         <ThingGroup key={p.id} thing={`plus:${p.id}`}>
         <group
@@ -236,6 +242,13 @@ export default function Pluses2D() {
         );
       })}
       {/* (nothing of these takes the pointer) */}
+      {marks.gone.map(({ key, item: p, strength }) => (
+        <group key={key} position={[p.x, p.y, 0.02]} userData={atLevel(p.level)}>
+          <mesh geometry={geometry}>
+            <meshBasicMaterial ref={ink(strength)} color={fill} toneMapped={false} depthTest={false} depthWrite={false} />
+          </mesh>
+        </group>
+      ))}
       {drawn.leaving?.size
         ? leaving.flatMap((l) =>
             (drawn.leaving!.has(l.atoms[0].id) ? (l.pluses ?? []) : []).flatMap((p) => {

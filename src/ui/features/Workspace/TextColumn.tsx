@@ -13,7 +13,8 @@ import { takesSaid } from "../../controls/number";
 import { useRefused } from "../../controls/refused";
 import { columnText, markdownReaderOf, setShowsSource, useShowsSource } from "../TextEditor/columnText";
 import MarkdownBody from "../TextEditor/MarkdownBody";
-import { DURATION, EASE_SLIDE, FADE } from "../../theme/motion";
+import { useLeaving } from "../../theme/leaving";
+import { DURATION, EASE_SLIDE, FADE, LEAVE } from "../../theme/motion";
 import { documentOf, useEditor, useEditorStore } from "./store";
 import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
@@ -333,6 +334,7 @@ function Column({
       <header className="flex items-center gap-1 pl-2 pr-1.5 h-11 border-b border-gh-line bg-white">
         {/* (its ends faded where tabs lie past them, so that it is seen there are more: TabsFade) */}
         <div ref={tabRow} role="tablist" aria-label="Texts" className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto" style={tabsFade}>
+          <AnimatePresence initial={false}>
           {/* (those read here: a text's sheet on the page, its tab closed, is not) */}
           {texts
             .filter((t) => t.reading !== false)
@@ -351,6 +353,7 @@ function Column({
           {tables.map((b) => (
             <Name key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
           ))}
+          </AnimatePresence>
         </div>
         {/* (a step's log of several jobs: which of them it shows, chosen here - one tab for the step, not one for each job) */}
         {shown && logJobs && (
@@ -582,7 +585,8 @@ const FOUND_LISTED = 50;
 const AROUND = 40;
 
 /** A text's or a PDF's name along the column's top: shown by a click, closed by its cross. */
-/** A tab: a text's or a PDF's name, shown when pressed, closed by its cross - one that could not be read (`unread`) marked so. */
+/** The room between two tabs of the row (its `gap-1`), in pixels. */
+const TABS_GAP_PX = 4;
 /** How far a row's end fades where more lies past it, in pixels. */
 const FADE_PX = 16;
 
@@ -621,6 +625,7 @@ function useTabsFade(row: React.RefObject<HTMLDivElement | null>): React.CSSProp
   return { maskImage: mask, WebkitMaskImage: mask };
 }
 
+/** A tab: a text's or a PDF's name, shown when pressed, closed by its cross - one that could not be read (`unread`) marked so. */
 function Name({ name, title, icon, chosen, onShow, onClose, unread = false }: { name: string; title: string; icon?: ReactNode; chosen: boolean; onShow: () => void; onClose: () => void; unread?: boolean }) {
   // (chosen - a log just opened, say, its tab past the row's end - its row scrolled, eased, until it is seen whole: the row alone, nothing round it)
   const tab = useRef<HTMLDivElement>(null);
@@ -635,15 +640,22 @@ function Name({ name, title, icon, chosen, onShow, onClose, unread = false }: { 
     const to = left < row.scrollLeft ? left - 4 : right > row.scrollLeft + row.clientWidth ? right - row.clientWidth + 4 : null;
     if (to != null) row.scrollTo({ left: Math.max(0, to), behavior: "smooth" });
   }, [chosen]);
+  // (closed, it gives its room up as it fades, as a tab of the title bar does, and is no tab any more)
+  const { leaving, held } = useLeaving();
   return (
-    <div
+    <motion.div
       ref={tab}
+      {...FADE}
+      exit={{ opacity: 0, width: 0, marginRight: -TABS_GAP_PX, transition: LEAVE }}
+      {...held}
+      inert={leaving}
       role="tab"
       aria-selected={chosen}
       title={title}
       className={clsx(
         "group shrink-0 max-w-[12rem] h-7 flex items-center rounded-md text-xs transition-colors duration-150 ease-meno",
         chosen ? "bg-gh-base text-gh-black" : "text-gh-gray hover:bg-gh-base hover:text-gh-black",
+        leaving && "overflow-hidden",
       )}
     >
       <button onClick={onShow} className="min-w-0 h-full flex items-center gap-1 pl-2 pr-1">
@@ -662,7 +674,7 @@ function Name({ name, title, icon, chosen, onShow, onClose, unread = false }: { 
       >
         <XMarkIcon className="h-3.5 w-3.5" />
       </button>
-    </div>
+    </motion.div>
   );
 }
 

@@ -545,25 +545,38 @@ export function captionsLeft<A extends Placed & { id: number }, B>(left: readonl
 }
 
 /**
- * What came onto the page in one step with a structure - a reaction's arrows, "+" signs and words, a structure's name - by the key it is
+ * What came onto the page in one step with a structure - a reaction's arrows, "+" signs and words, a structure's name, the arrows and orbitals on it - by the key it is
  * drawn under (`arrow:3`, as presenting/AwayGroup has it): an atom of that structure, whose way into view it goes (`Appeared`).
  */
 export type Brought = ReadonlyMap<string, number>;
 export const NONE_BROUGHT: Brought = new Map();
-type BroughtPage = { model: { atoms: readonly (Placed & { id: number })[] }; arrows: readonly Arrow[]; pluses: readonly Plus[]; captions: readonly Caption[] };
+type BroughtPage = {
+  model: { atoms: readonly (Placed & { id: number })[]; bonds: readonly { id: number; a: number; b: number }[] };
+  arrows: readonly Arrow[];
+  pluses: readonly Plus[];
+  captions: readonly Caption[];
+  relations: readonly Relation[];
+  shapes: readonly { id: number }[];
+};
+/** The things of a page by the key each is `Brought` under. */
+const BROUGHT_KINDS = [["arrow", (p: BroughtPage) => p.arrows], ["plus", (p: BroughtPage) => p.pluses], ["caption", (p: BroughtPage) => p.captions], ["relation", (p: BroughtPage) => p.relations], ["shape", (p: BroughtPage) => p.shapes]] as const;
 
 /**
- * `was` once the page went from `before` to `after`: less what came with an atom that is gone, and with each arrow, "+" and words that
- * came as new atoms did - words by the structure or the arrow they belong to, the rest by the nearest of those atoms. Not an arrow like
+ * `was` once the page went from `before` to `after`: less what came with an atom that is gone or is gone itself - back, it comes by itself -,
+ * and with each arrow, "+" and words that came as new atoms did - words by the structure or the arrow they belong to, an arrow between atoms
+ * or an orbital by the first new atom it is on, the rest by the nearest of those atoms. Not an arrow like
  * one that moved in the step: that comes out of it (utils/thingWays), and the words over it by themselves. Whether they come into view
  * at all is the structure's to say: with one that is there at once, so are they.
  */
 export function broughtWith(was: Brought, before: BroughtPage, after: BroughtPage): Brought {
-  if (before.model.atoms === after.model.atoms) return was;
+  const noneNew = before.model.atoms === after.model.atoms;
+  if (noneNew && (!was.size || BROUGHT_KINDS.every(([, of]) => of(before) === of(after)))) return was;
+  const on = was.size ? new Set(BROUGHT_KINDS.flatMap(([kind, of]) => of(after).map((x) => `${kind}:${x.id}`))) : null;
+  if (noneNew) return [...was.keys()].every((key) => on!.has(key)) ? was : new Map([...was].filter(([key]) => on!.has(key)));
   const had = new Set(before.model.atoms.map((a) => a.id));
   const fresh = after.model.atoms.filter((a) => !had.has(a.id));
   const there = was.size ? new Set(after.model.atoms.map((a) => a.id)) : NONE;
-  const kept = [...was].filter(([, atom]) => there.has(atom));
+  const kept = [...was].filter(([key, atom]) => there.has(atom) && on!.has(key));
   const newOf = <T extends { id: number }>(a: readonly T[], b: readonly T[]) => {
     if (!fresh.length || a === b) return [];
     const ids = new Set(a.map((x) => x.id));
@@ -580,6 +593,14 @@ export function broughtWith(was: Brought, before: BroughtPage, after: BroughtPag
   for (const c of newOf(before.captions, after.captions)) {
     const atom = c.arrow != null ? came.get(`arrow:${c.arrow}`) : c.of ? ("atom" in c.of && freshIds.has(c.of.atom) ? c.of.atom : undefined) : c.branch ? undefined : near(c);
     if (atom != null) came.set(`caption:${c.id}`, atom);
+  }
+  const newRelations = newOf(before.relations, after.relations);
+  if (newRelations.length) {
+    const bonds = new Map(after.model.bonds.map((b) => [b.id, b]));
+    for (const r of newRelations) {
+      const atom = endAtomsOf(r, bonds).find((id) => freshIds.has(id));
+      if (atom != null) came.set(`relation:${r.id}`, atom);
+    }
   }
   return !came.size && kept.length === was.size ? was : new Map([...kept, ...came]);
 }
