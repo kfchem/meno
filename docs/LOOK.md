@@ -432,6 +432,17 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   where the system is asked for less motion.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
+- **A tab of the column**, chosen, or come to as the shown one is closed
+  (`components/columnOver`): what it shows is there from the first frame, to
+  be read, scrolled and clicked, and what was shown lies over it and goes in
+  `quick`, by the same share in every frame, taking no click and no key. It
+  is one rule whatever draws the two, the canvas a text or a PDF, the page's
+  HTML a table, a conversation or the slides' steps: each has a share of what
+  is seen, and all are stepped by the frames the canvas draws. Of what the
+  canvas drew one picture is kept meanwhile, never more. Another tab pressed
+  on the way: on from what is seen to that one, none between waited for. The
+  first the column opens with is simply there, and the last one closed goes
+  with the column.
 - **Fit asked for by hand** (its key, the menu) is always gone to, eased
   over `move`, the first of a page too; what is opened is simply there,
   shown whole (`components/FitToContent2D`).
