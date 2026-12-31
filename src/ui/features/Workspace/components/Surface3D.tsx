@@ -104,12 +104,16 @@ export default function Surface3D({
   const to = colour?.to;
   const hand = useRef(held);
   hand.current = held;
+  // (what a hand drags the value of: another grid or colouring is a step, whatever its value)
+  const lastOf = useRef<{ grid: Grid; by?: Grid } | null>(null);
   useEffect(() => () => left.current?.abort(), [grid]);
   useEffect(() => {
     // (faded out too, where there is none)
     invalidate();
+    const same = !!grid && lastOf.current?.grid === grid && lastOf.current.by === by;
+    lastOf.current = grid && { grid, by };
     if (!grid) return void (wanted.current = null);
-    wanted.current = { grid, centre: [cx, cy, cz], iso, ...(by && from != null && to != null ? { colour: { grid: by, from, to } } : {}), held: !!hand.current?.(iso) };
+    wanted.current = { grid, centre: [cx, cy, cz], iso, ...(by && from != null && to != null ? { colour: { grid: by, from, to } } : {}), held: same && !!hand.current?.(iso) };
     void pump();
   }, [grid, cx, cy, cz, iso, by, from, to, pump, invalidate]);
 

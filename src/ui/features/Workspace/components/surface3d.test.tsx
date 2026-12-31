@@ -141,6 +141,24 @@ describe("a molecule's surface on the page", () => {
     expect(p.drawn()).toHaveLength(2);
   });
 
+  it("goes over to another grid's, and to another colouring, though a hand had dragged the slider to the value it has", async () => {
+    const p = await standing();
+    const dragged = (iso: number) => iso === 0.02;
+    await p.show(GRID, 0.02, { held: dragged });
+    await asked[1].give();
+    await p.frames(2);
+    await p.show({ ...GRID }, 0.02);
+    await asked[2].give();
+    await p.frames();
+    expect(p.drawn()).toHaveLength(2);
+    await p.frames(11);
+    expect(p.drawn()).toHaveLength(1);
+    await p.show(asked[2].grid, 0.02, { colour: { grid: GRID, from: -1, to: 1 } });
+    await asked[3].give();
+    await p.frames();
+    expect(p.drawn()).toHaveLength(2);
+  });
+
   it("goes over to another grid's, and fades out where there is none", async () => {
     const p = await standing();
     await p.show({ ...GRID }, 0.04);
