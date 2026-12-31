@@ -76,8 +76,8 @@ export default function Surface3D({
   const [there, setThere] = useState(!!grid);
   if (grid && !there) setThere(true);
   const mesh = useRef<THREE.Mesh>(null);
-  // its shader: asked for with the mesh, and there - nothing is drawn till then, so that no frame waits for it
-  const shader = useRef<"none" | "asked" | "there">("none");
+  // its shader: asked for in the mesh's second frame - the first comes with the choosing itself - and there: nothing is drawn till then, so that no frame waits for it
+  const shader = useRef<"new" | "none" | "asked" | "there">("new");
 
   const [cx, cy, cz] = centre;
   const by = colour?.grid;
@@ -118,6 +118,10 @@ export default function Surface3D({
   useFrame((_, dt) => {
     const m = mesh.current;
     if (!m) return;
+    if (shader.current === "new") {
+      shader.current = "none";
+      if (!atOnce) return invalidate();
+    }
     if (shader.current === "none") {
       shader.current = "asked";
       const ready = () => {

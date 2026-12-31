@@ -88,7 +88,7 @@ async function page() {
 async function standing() {
   const p = await page();
   await p.show(GRID, 0.05);
-  await p.frames();
+  await p.frames(2);
   await p.ready();
   await p.frames(16);
   expect(p.drawn()).toEqual([0.05, SURFACE_OPACITY]);
@@ -101,6 +101,9 @@ describe("a molecule's surface on the page", () => {
   it("is not drawn before its shader is there, which is asked for with it, and then grows to its value", async () => {
     const p = await page();
     await p.show(GRID, 0.05);
+    // (its first frame has the choosing itself to do)
+    await p.frames();
+    expect(p.compileAsync).not.toHaveBeenCalled();
     await p.frames(20);
     expect(p.compileAsync).toHaveBeenCalledTimes(1);
     expect(p.drawn()).toBeNull();
@@ -192,7 +195,7 @@ describe("a molecule's surface on the page", () => {
       if (!talk) vi.stubGlobal("window", { matchMedia: (q: string) => ({ matches: q === "(prefers-reduced-motion: reduce)" }) });
       const p = await page();
       await p.show(GRID, 0.05, { atOnce: talk });
-      await p.frames();
+      await p.frames(2);
       await p.ready();
       await p.frames();
       expect(p.drawn()).toEqual([0.05, SURFACE_OPACITY]);
