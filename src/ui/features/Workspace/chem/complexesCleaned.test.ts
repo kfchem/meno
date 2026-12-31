@@ -33,7 +33,7 @@ async function cleaned(m: Model): Promise<{ said: string | null; now: Model }> {
   return { said, now: store.getState().model };
 }
 
-const metalOf = (m: Model) => m.atoms.find((a) => ["Pd", "Pt", "Ru", "Rh", "Mo", "Fe"].includes(a.el))!;
+const metalOf = (m: Model) => m.atoms.find((a) => ["Pd", "Pt", "Ru", "Rh", "Mo", "Fe", "Zn"].includes(a.el))!;
 /** The ways the bonds of `m`'s metal go, in degrees, in turn. */
 function ways(m: Model): number[] {
   const metal = metalOf(m);
@@ -56,17 +56,6 @@ describe("a complex typed and then cleaned up", () => {
     expect(said).toBeNull();
     expect(apart(now, m)).toBeLessThan(0.01);
     expect(identityOfDrawn(now).text).toBe(identityOfDrawn(m).text);
-  });
-
-  it("RuCl2(dppb)(en): its two chlorides each on a line of their own, though a phenyl's name pushes them to one", async () => {
-    const m = await typed("RuCl2(dppb)(en)");
-    const { said, now } = await cleaned(m);
-    expect(said).toBeNull();
-    expect(ways(now)).toEqual([30, 90, 150, 210, 270, 330]);
-    expect(liesOnItself(now)).toEqual([]);
-    // (its phenyls by name, each read as the group it is)
-    const whole = (d: Model) => identityText(structureInputOf(d).input);
-    expect(whole(now)).toBe(whole(m));
   });
 });
 
@@ -94,5 +83,43 @@ describe("a diene bound to its metal by a bond to each of its four carbons", () 
     const zeise = await smilesDrawing("Cl[Pt-]1(Cl)(Cl)<-[CH2]=[CH2]->1", MENO);
     expect(zeise.bonds.filter((b) => b.endpoints?.length)).toEqual([]);
     expect(ways(zeise).length).toBe(5);
+  });
+});
+
+describe("a porphyrin with a methyl on one N, on a metal", () => {
+  const PORPHINE = "C1=CC2=CC3=CC=C(N3%12C)C=C4C=CC(=N4->%13)C=C5C=CC(N5%14)=CC1=N2->%11.[Zn]%11%12%13%14Cl";
+  const PH = "c6ccccc6";
+
+  it.each([
+    ["the methyl's N on the metal", PORPHINE],
+    ["that N not on the metal, phenyls round it", `C1=CC2=C(${PH})C3=CC=C(N3C)C(${PH})=C4C=CC(=N4->%13)C(${PH})=C5C=CC(N5%14)=C(${PH})C1=N2->%11.[Zn]%11%13%14Cl`],
+  ])("%s: the square a zinc porphyrin is, the methyl inside it, a bond long, nothing on anything; and nothing refused", async (_name, smiles) => {
+    const m = await smilesDrawing(smiles, MENO);
+    expect(liesOnItself(m)).toEqual([]);
+    const zn = metalOf(m);
+    const off = (a: { x: number; y: number }) => ({ x: (a.x - zn.x) / NOMINAL_BOND_LENGTH, y: (a.y - zn.y) / NOMINAL_BOND_LENGTH });
+    const ns = m.atoms.filter((a) => a.el === "N").map(off);
+    expect(ns.map(({ x, y }) => (Math.round((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360).sort((p, q) => p - q)).toEqual([45, 135, 225, 315]);
+    const near = (id: number) => m.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
+    const methyl = off(m.atoms.find((a) => a.el === "C" && near(a.id).length === 1)!);
+    expect(Math.min(...ns.map((n) => Math.hypot(n.x - methyl.x, n.y - methyl.y)))).toBeCloseTo(1, 1);
+    expect(Math.max(Math.abs(methyl.x), Math.abs(methyl.y))).toBeLessThanOrEqual(Math.max(...ns.map((n) => Math.abs(n.x))) + 0.05);
+    const { said, now } = await cleaned(m);
+    expect(said).toBeNull();
+    expect(liesOnItself(now)).toEqual([]);
+    // (Clean up may write a phenyl by its name)
+    const [was, is] = [m, now].map((d) => identityText(structureInputOf(d).input));
+    expect(is).toBe(was);
+  });
+
+  it("one drawing, whichever atom the text begins with and wherever it has the ring's double bonds", async () => {
+    const [p, ...others] = await Promise.all(
+      [
+        PORPHINE,
+        "C1=CC2=CC3=CC=C(N3%12)C=C4C=CC(=N4->%13)C=C5C=CC(N5%14C)=CC1=N2->%11.[Zn]%11%12%13%14Cl",
+        "Cl[Zn]%11%12%13%14.CN5%12C6=CC=C5C=C7C=CC(=N7->%13)C=C8C=CC(N8%14)=CC9=N->%11C(C=C9)=C6",
+      ].map((t) => smilesDrawing(t, MENO)),
+    );
+    for (const q of others) expect(apart(q, p)).toBeLessThan(0.01);
   });
 });

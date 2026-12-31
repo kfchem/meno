@@ -1761,9 +1761,10 @@ export function oppositesKept(
       }
     };
     choose(0, [], new Set(), donors.map(() => -1));
-    // (four donors that none of the layout's places has within 30 degrees of a line - norbornadiene's two C=C, whose stars it sets wide of
-    // them - and that read as the pairs drawn all the same, each star at its C=C's middle, where it is drawn: nothing to turn)
-    if (!best && n === 4 && across.length === 2) {
+    // (four donors that none of the layout's places has within 30 degrees of a line, where a ligand's own shape sets them: norbornadiene's two
+    // C=C, whose stars stand wide of them, or three N of a porphyrin. Where they read as the pairs drawn all the same, each star at its C=C's
+    // middle, where it is drawn, there is nothing to turn)
+    if (!best && n === 4 && across.length === 2 && donors.some((d, i) => input.atoms[d].pi || unit.filter((u) => u === unit[i]).length > 2)) {
       const middle = (from: readonly number[], d: number) => (input.atoms[d].pi ? input.atoms[d].pi!.reduce((t, a) => t + from[a], 0) / input.atoms[d].pi!.length : from[d]);
       const [px, py] = [x, y].map((from) => from.map((_, d) => middle(from, d)));
       if (shownAcross({ x: px, y: py }, { metal: m, pairs: across.map(([p, q]) => [donors[p], donors[q]] as const) })) continue;

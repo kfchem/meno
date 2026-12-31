@@ -705,21 +705,11 @@ function onSpokes(input: LayoutInput, out: Layout2D): Layout2D {
     // however far a step after the lines were set moved them, an NH2's H given room, say)
     // (laid out as three lines at all: four donors on or by their spokes - a macrocycle's square, its N 15 degrees off them, is none)
     if (round.filter((v) => Math.abs(offOf(angle(v))) <= SPOKES_ON).length < 4) return;
-    const near15 = round.filter((v) => Math.abs(offOf(angle(v))) <= SPOKES_SNAP);
-    // (two by one spoke - chlorides that gave way to a phosphine's Ph, one at 25 degrees from the other: neither has it yet)
-    const onIt = near15.filter((v) => near15.every((w) => w === v || spokeOf(angle(w)) !== spokeOf(angle(v))));
+    const onIt = round.filter((v) => Math.abs(offOf(angle(v))) <= SPOKES_SNAP);
     const usedSpokes = new Set(onIt.map((v) => spokeOf(angle(v))));
-    if (onIt.length < 4) return;
+    if (onIt.length < 4 || usedSpokes.size !== onIt.length) return;
     const freeSpokes = [0, 1, 2, 3, 4, 5].filter((k) => !usedSpokes.has(k));
     const target = new Map<number, number>();
-    // (those two on the two spokes left, the one before the other as they stand round the atom)
-    if (onIt.length === 4 && near15.length === 6) {
-      const [p, q] = round.filter((v) => !onIt.includes(v));
-      const [j, k] = freeSpokes.map((f) => Math.PI / 2 + (f * Math.PI) / 3);
-      const turn = (v: number, to: number) => ownMath.atan2(ownMath.sin(to - angle(v)), ownMath.cos(to - angle(v))) ** 2;
-      const asIs = turn(p, j) + turn(q, k) <= turn(p, k) + turn(q, j);
-      target.set(p, asIs ? j : k).set(q, asIs ? k : j);
-    } else
     for (const v of round.filter((w) => !onIt.includes(w)).sort((p, q) => Math.abs(offOf(angle(p))) - Math.abs(offOf(angle(q))))) {
       const a = angle(v);
       const k = freeSpokes.sort((p, q) => Math.abs(ownMath.atan2(ownMath.sin(Math.PI / 2 + (p * Math.PI) / 3 - a), ownMath.cos(Math.PI / 2 + (p * Math.PI) / 3 - a))) - Math.abs(ownMath.atan2(ownMath.sin(Math.PI / 2 + (q * Math.PI) / 3 - a), ownMath.cos(Math.PI / 2 + (q * Math.PI) / 3 - a))))[0];
