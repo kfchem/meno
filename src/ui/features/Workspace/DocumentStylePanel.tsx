@@ -1,4 +1,5 @@
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import PageOver from "../../controls/PageOver";
 import StyleEditor from "../StyleEditor";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
@@ -96,6 +97,7 @@ export default function DocumentStylePanel({
             </button>
           ))}
         </div>
+        <PageOver page={part}>
         {part === "drawing" ? (
         <div className="mt-3">
           <StyleEditor
@@ -112,6 +114,7 @@ export default function DocumentStylePanel({
           <Styles3DPart />
         </div>
         )}
+        </PageOver>
       </div>
     </aside>
   );

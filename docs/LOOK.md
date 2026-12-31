@@ -233,6 +233,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   shown whole (`components/FitToContent2D`).
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
+- **A panel's page chosen** - a section of Settings, Drawing or 3D in
+  Styles - goes over the one left in `quick`, both evenly
+  (`EASE_LEAVE`), the one left under it till it is there and the panel's
+  height with them (`controls/PageOver`). A 3D style's picture drawn
+  after its card is there fades in the same way.
 - A highlight's strength is eased, not switched: on in `quick` with
   `EASE`, off in `quick` with `EASE_LEAVE`.
 - **What moves for as long as it lasts** (a running step's turning icon,
