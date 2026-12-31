@@ -5,7 +5,7 @@
  */
 import type { Page } from "../figure/still/browser";
 import { handsOn, OF_TEXT, type At } from "./hands";
-import { comesToRest, inkIn, pictureIn } from "./ink";
+import { comesToRest, framesDrawn, inkIn, pictureIn } from "./ink";
 import { nothingFor, rest } from "./pace";
 import { came, once, until } from "./served";
 
@@ -143,6 +143,8 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   };
   // (once it has faded in: before, the ink at an edge is too faint to be told)
   await until(`"reads" to be shown`, () => has("reads", `!!root.querySelector(".page.shown") && getComputedStyle(root.querySelector(".page")).opacity === "1"`));
+  // (and that last step of it is on the screen)
+  await framesDrawn(page);
   const come = await beside();
   await nothingFor(1200);
   const stood = await beside();
