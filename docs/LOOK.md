@@ -412,6 +412,12 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   Export kind's own rows go over the last kind's, *Reset all* takes its
   room from the field beside it. A drawing style's preview goes over to a
   style chosen or gone back to, and follows a slider as it goes.
+- **A table sorted by a column** has its new order at once, and its rows
+  slide there from where they stood, over `move` with `EASE_SLIDE`: those in
+  view and those coming into it, none further than the view is high, however
+  long the table (`workflow/rowsGo`). Sorted again on the way, they go on
+  from where they stand; a press takes the row under the pointer. Where the
+  system asks for less motion they are there at once.
 - A highlight's strength is eased, not switched: on in `quick` with
   `EASE`, off in `quick` with `EASE_LEAVE`.
 - **What moves for as long as it lasts** (a running step's turning icon,
