@@ -123,7 +123,7 @@ describe("a drawing laid out", () => {
   it("tells a charge's sign and its circle its own atom's, and a radical's dot, whichever atom they stand nearest to", () => {
     // (diethylamine: set beside the NH2, the sign stands nearer to the end of the chain than to the N)
     const chain = (n: Partial<Atom>, el: "N" | "C") => ({
-      atoms: [0, 1, 2, 3, 4].map((i): Atom => ({ id: i + 1, x: 1.3 * i, y: i % 2 ? 0.75 : 0, r: 0.9, el: i === 2 ? el : "C", ...(i === 2 ? n : {}) })),
+      atoms: [0, 1, 2, 3, 4].map((i): Atom => ({ id: i + 1, x: 1.3 * i, y: i % 2 ? 0.75 : 0, el: i === 2 ? el : "C", ...(i === 2 ? n : {}) })),
       bonds: [0, 1, 2, 3].map((i) => ({ a1: i, a2: i + 1, order: 1 as const })),
     });
     for (const [n, el] of [[{ charge: 1 }, "N"], [{ charge: 1 }, "C"], [{ radical: "doublet" }, "C"]] as const) {
