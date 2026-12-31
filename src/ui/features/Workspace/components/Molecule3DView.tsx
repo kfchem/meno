@@ -9,6 +9,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
 import { DURATION, TAU, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { usePresence } from "../../../theme/presence";
 import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { atomColour, ballCircles, bondRadiusOf, linedBall, type Style3D } from "../../../../lib/chem/style3d";
@@ -115,6 +116,8 @@ const blue = (k: number) => WHITE.clone().lerp(HIGHLIGHT, k);
  * shrinking, its bonds thickening or giving way, its finish changing.
  */
 const OUTLINE_TAU = 0.07;
+/** How long the outline's light, and the selection's, take to go, in seconds: as much slower than a light in 2D as their coming is. */
+const OUTLINE_S = DURATION.quick * (OUTLINE_TAU / TAU.quick);
 const PLACE_TAU = TAU.place;
 const FRAME_TAU = 0.06;
 /** How long a forming bond let go is kept while it goes, in ms (it goes as an outline does: OUTLINE_TAU). */
@@ -678,8 +681,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const grown = useRef({ v: leaving || props.rising || props.swap || props.split ? 1 : 0, vel: 0, to: leaving && !props.split?.back ? 0 : 1 });
   // how far its atoms have grown, rising out of a drawing
   const risen = useRef(props.rising ? 0 : 1);
-  const level = useRef(0);
-  const selLevel = useRef(0);
+  const level = useRef(restingAt(0));
+  const selLevel = useRef(restingAt(0));
   const shown = useRef<THREE.Vector3 | null>(null);
   // measurements on their way in or out: how far in, and the last drawn of one gone
   const measureLevels = useRef(new Map<number, { v: number; m: Measure3D }>());
@@ -1455,7 +1458,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     } else if (wasHolding.current && selected) {
       let least = 1;
       for (let i = 0; i < n; i++) least = Math.min(least, h[i]);
-      selLevel.current = Math.max(selLevel.current, least);
+      selLevel.current.at = Math.max(selLevel.current.at, least);
     }
     wasHolding.current = !!holding;
     let holdMost = 0;
@@ -1470,13 +1473,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
     const holdShown = holdMost > 0 || holdTo > 0;
     // the outline's light, and the selection's
     const towards = Math.max(0, Math.min(2, lit));
-    const nextLevel = follow(level.current, towards, step, OUTLINE_TAU);
+    const lights = levelStep(level.current, towards, dt, OUTLINE_S);
     // (the selection's light: selected, or a conversation's change waiting on it - eased in, and out once kept or discarded)
-    const nextSel = follow(selLevel.current, selected || props.waiting ? 1 : 0, step, OUTLINE_TAU);
-    const relit = nextLevel !== level.current || nextSel !== selLevel.current;
+    const relit = levelStep(selLevel.current, selected || props.waiting ? 1 : 0, dt, OUTLINE_S) || lights;
     if (relit) moving = true;
-    level.current = nextLevel;
-    selLevel.current = nextSel;
 
     // (the atoms a very large drawing is counted by - utils/largeDrawing - both looks' while it goes over from one to the other)
     const { counted } = solid;
@@ -1695,7 +1695,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     }
     const pxIn = px / mag;
     // the outline
-    const outPx = Math.max(outlineAt(level.current, OUTLINE_PX), SELECTED_PX * selLevel.current);
+    const outPx = Math.max(outlineAt(level.current.at, OUTLINE_PX), SELECTED_PX * selLevel.current.at);
     const lightOn = outPx > 0.02 || holdShown;
     atomHull.current.visible = lightOn;
     if (bondHull.current) bondHull.current.visible = lightOn && bondsShown;
@@ -1722,7 +1722,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
           bentHullGeometry.setAttribute("stickBend", new THREE.InstancedBufferAttribute(stickBends(these, theirs), 4));
         }
       }
-      const k = 1 - (1 - outlineAt(level.current, OUTLINE_BLUE)) * (1 - SELECTED_BLUE * Math.max(selLevel.current, holdMost));
+      const k = 1 - (1 - outlineAt(level.current.at, OUTLINE_BLUE)) * (1 - SELECTED_BLUE * Math.max(selLevel.current.at, holdMost));
       // (on no paper it does not come out of white: the least blue it stands at, as strong as it has come)
       const colour = blue(noPaper ? Math.max(k, SELECTED_BLUE) : k);
       const strong = noPaper ? Math.min(1, k / SELECTED_BLUE) : 1;

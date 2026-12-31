@@ -50,7 +50,6 @@ import { IS_MAC, plusOrEquals } from "../../../../lib/doc/shortcuts";
 import { fontStack, labelSetOf, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow, frameStep } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import { tiedOpened, writtenPlace } from "../utils/tiedCaptions";
 import { wordsBeyond } from "../../../../lib/chem/cycle";
@@ -76,6 +75,7 @@ import { PartFramesProvider, usePartFrames } from "./partFrames";
 import { TableEdges2D } from "./TableEdges2D";
 import { TableRules2D } from "./TableRules2D";
 import { setCursor } from "../../../theme/cursors";
+import { gripStep, lit as whole, unlit, type Light } from "./ringTiming";
 import { TableEditor } from "../utils/tableEditor";
 import { cellsOf, keptTable, tableLaid, tablePlaces } from "../../../../lib/chem/tableWords";
 
@@ -89,16 +89,61 @@ type Edit = NonNullable<EditorState["captionEdit"]>;
 type Pt = { x: number; y: number };
 /** The words as they are drawn: about which middle, and the room lit round them. */
 type Drawn = WritingDrawn & { mid: Pt; room: Room };
+/** The light round words being written, as far as it has come, and the room it has: `margin` round the words'. */
+type Glow = { light: Light; room: Room; margin: number };
 
 export default function CaptionTyping2D() {
   const edit = useEditor((s) => s.captionEdit);
   const left = useEditor((s) => s.captionLeft);
   const captions = useEditor((s) => s.captions);
+  const page = useEditor((s) => s.pageKey);
+  // (the light round each, by its writing, as last drawn. The words gone from here, drawn by their caption or written away, it goes on
+  //  out by itself, from as strong as it was - another page shown, not at all. Written on or anew meanwhile, they have it from there)
+  const glows = useRef(new Map<number, Glow>());
+  const now = [...(left ? [{ n: left.n, id: left.id as number | null }] : []), ...(edit?.n != null ? [{ n: edit.n, id: edit.id }] : [])];
+  const [were, setWere] = useState({ now, page });
+  const [going, setGoing] = useState<readonly (Glow & { n: number; id: number | null })[]>([]);
+  if (were.page !== page || were.now.length !== now.length || were.now.some((w, i) => w.n !== now[i].n || w.id !== now[i].id)) {
+    setWere({ now, page });
+    const gone = were.now.filter((w) => !now.some((o) => o.n === w.n || (o.id != null && o.id === w.id)));
+    setGoing(were.page !== page ? [] : [...going, ...gone.flatMap((w) => (glows.current.has(w.n) ? [{ ...glows.current.get(w.n)!, ...w }] : []))]);
+  }
+  const again = edit?.id ?? null;
+  const from = again == null ? undefined : left?.id === again ? glows.current.get(left.n) : going.find((g) => g.id === again);
+  useLayoutEffect(() => {
+    for (const n of glows.current.keys()) if (!now.some((w) => w.n === n)) glows.current.delete(n);
+  });
+  useLayoutEffect(() => {
+    if (again != null) setGoing((all) => (all.some((g) => g.id === again) ? all.filter((g) => g.id !== again) : all));
+  }, [again]);
   // (each writing its own, given its words as it opens - and the one kept or let go drawn on, as it was, until its caption's own are)
-  const out: ReactNode[] = [];
-  if (left) out.push(<Writing key={left.n} edit={{ id: left.id, at: left.at, n: left.n }} caption={captions.find((c) => c.id === left.id)} left />);
-  if (edit?.n != null) out.push(<Writing key={edit.n} edit={edit} caption={edit.id != null ? captions.find((c) => c.id === edit.id) : undefined} />);
+  const out: ReactNode[] = going.filter((g) => again == null || g.id !== again).map((g) => <WordsLight key={`light-${g.n}`} of={g} on={false} gone={() => setGoing((all) => all.filter((o) => o.n !== g.n))} />);
+  if (left) out.push(<Writing key={left.n} edit={{ id: left.id, at: left.at, n: left.n }} caption={captions.find((c) => c.id === left.id)} glows={glows.current} left lent={again === left.id} />);
+  if (edit?.n != null) out.push(<Writing key={edit.n} edit={edit} caption={edit.id != null ? captions.find((c) => c.id === edit.id) : undefined} glows={glows.current} from={from?.light} />);
   return <>{out}</>;
+}
+
+/**
+ * The light round words being written, as words under the pointer are lit: there as they open (`on`), and out as every light goes,
+ * evenly (./ringTiming), `gone` told once none of it is left.
+ */
+function WordsLight({ of: { light, room, margin }, on, gone }: { of: Glow; on: boolean; gone?: () => void }) {
+  const seen = useRef<THREE.MeshBasicMaterial>(null);
+  const [first] = useState(LIT * light.s);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => invalidate(), [on, invalidate]);
+  useFrame((_, dt) => {
+    if (light.s === (on ? 1 : 0)) return on ? undefined : gone?.();
+    gripStep(light, on, dt);
+    if (seen.current) seen.current.opacity = LIT * light.s;
+    invalidate();
+  });
+  return (
+    <mesh position={[room.x, room.y, 0.04]} renderOrder={5}>
+      <planeGeometry args={[2 * (room.halfW + margin), 2 * (room.halfH + margin)]} />
+      <meshBasicMaterial ref={seen} color={COLORS.highlight} transparent opacity={first} depthTest={false} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
 }
 
 const NOTHING = () => undefined;
@@ -108,7 +153,7 @@ const halfOf = ({ halfW, halfH }: { halfW: number; halfH: number }) => ({ halfW,
  * Words being written - or, `left`, kept or let go: then drawn alone, as
  * their caption now is, until its own are drawn in their place.
  */
-function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Caption; left?: boolean }) {
+function Writing({ edit, caption, glows, from, left = false, lent = false }: { edit: Edit; caption?: Caption; /** The light round each writing, by its `n`: told of its own. */ glows: Map<number, Glow>; /** The light it has from the start: that round the same words, left a moment ago. */ from?: Light; left?: boolean; /** Its light another's now. */ lent?: boolean }) {
   const store = useEditorStore();
   const { opts } = useDrawnLayout();
   const { camera, gl, size, invalidate } = useThree();
@@ -450,31 +495,17 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   }, [store, numbers]);
   useEffect(() => () => store.getState().setWrittenNumbers([]), [store]);
 
-  // (lit as they open, and no longer as they are kept or let go)
-  const light = useRef<THREE.MeshBasicMaterial>(null);
-  useFrame((_, dt) => {
-    const m = light.current;
-    if (!m) return;
-    const goal = left ? 0 : LIT;
-    if (Math.abs(m.opacity - goal) < 1e-3) {
-      m.opacity = goal;
-      return;
-    }
-    m.opacity = follow(m.opacity, goal, frameStep(dt), TAU.quick);
-    invalidate();
-  });
-
   // the caret, what is selected and what the IME has so far, as the words drawn have them
   const d = drawnNow.current;
   const out = d && !left ? writingMarks(d, { fs, lineH: fs * CAPTION_LINE, ink: opts.labelColor ?? "#000000", caretRef }) : [];
   const lit = d ?? now;
+  // (lit round as they open, and no longer as they are kept or let go: told of, to go on out once they are gone from here)
+  const [light] = useState(() => from ?? (edit.words ? whole() : unlit()));
+  const glow: Glow = { light, room: lit.room, margin };
+  useLayoutEffect(() => void glows.set(n, glow));
   return (
     <group>
-      {/* lit round, as words under the pointer are */}
-      <mesh position={[lit.room.x, lit.room.y, 0.04]} renderOrder={5}>
-        <planeGeometry args={[2 * (lit.room.halfW + margin), 2 * (lit.room.halfH + margin)]} />
-        <meshBasicMaterial ref={light} color={COLORS.highlight} transparent opacity={edit.words ? LIT : 0} depthTest={false} depthWrite={false} toneMapped={false} />
-      </mesh>
+      {!lent && <WordsLight of={glow} on={!left} />}
       {/* (the type, made as it is first needed, waited for by what draws it: not by the field, which would be taken away meanwhile, and the keys with it) */}
       {/* (about the middle of the set that is drawn: one given is drawn a frame or two later - WholeTexts2D -, and that one's middle may be another) */}
       <group position={corner ? [corner.x, corner.y, 0] : [lit.mid.x, lit.mid.y, 0]}>

@@ -18,6 +18,10 @@ describe("frameStep: the step an ease takes in a frame", () => {
     expect(follow(0, 1, frameStep(2), TAU.quick)).toBeCloseTo(0.283, 3);
     expect(frameStep(2) / DURATION.quick).toBeCloseTo(0.139, 3);
   });
+  it("counts the frame a way begins in as one frame's worth at most, however soon after the last", () => {
+    for (const dt of [1 / 60, 1 / 30, 1 / 20, 0.1, 3]) expect(frameStep(dt, true)).toBe(1 / 60);
+    for (const dt of [0, 1 / 240, 1 / 120]) expect(frameStep(dt, true)).toBe(dt);
+  });
   it("counts the less of a wait the longer it was, with no jump where the rule turns", () => {
     let was = frameStep(0.05);
     for (let dt = 0.051; dt < 0.3; dt += 0.001) {
