@@ -3565,7 +3565,9 @@ is asked, at hand or not. Pure logic in
 - **A drawing of a molecule in 3D** (*Draw as formula*) is read by Meno
   itself (`lib/chem/drawingFrom3d`, `chem/make3d` `formulaOf`) and laid
   out as a SMILES of the same compound is, by the same call, so the two
-  are one drawing.
+  are one drawing. Where a plugin was chosen for it in Settings, that one
+  reads it, its bonds' orders with it, and Meno lays its drawing out
+  (PLUGINS.md, *Several plugins, one role*). What follows is Meno's reading.
   - Its plain hydrogens are counted on the atoms they are on, but one: the
     H of a C=N whose N bears nothing else, where the C's two groups are
     not alike - an imine's N-H, an amidine's, an imidic acid's. It is
@@ -3577,10 +3579,9 @@ is asked, at hand or not. Pure logic in
   - Its bonds' orders and charges are the molecule's own; where every bond
     is single and its atoms have room for more, they are estimated from
     its shape (`lib/chem/ordersFromGeometry`) and taken only where every
-    atom then has the hydrogens the molecule shows. Where they are not, a
-    plugin that draws one is asked if it is at hand; else the bonds are
-    drawn single, no charge is guessed, and Meno says the orders are
-    unknown. Where the lengths alone would give atoms charges, one with
+    atom then has the hydrogens the molecule shows. Where they are not, the
+    bonds are drawn single, no charge is guessed, and Meno says the orders
+    are unknown. Where the lengths alone would give atoms charges, one with
     none is sought first (`unchargedRange` in `ordersFromGeometry`): every
     hydrogen is there, so each atom's valence is known, and bonds that give
     each its neutral valence are the neutral molecule's, whichever way its
@@ -3612,6 +3613,13 @@ is asked, at hand or not. Pure logic in
     acetate from an acetyloxyl radical. A charge the file or its
     calculation gives is used, and said where the reading has another. With
     a metal, the metal's is what is said (below).
+    An iodine, bromine or chlorine with two bonds, both to carbon and bent
+    (120 degrees or less; a diaryliodonium's are 90 to 100), is a halonium,
+    its charge on it; in a line, as an iodanide's two lie, it is not known.
+    An oxygen with a double bond and a single one, and the charge - a ketone
+    with a proton or a methyl on its O, a pyrylium - is read last, where no
+    other reading fits, so that an ion that can have its charge on a
+    nitrogen, a protonated amide or a rhodamine, has it there.
   - **A salt's anion** beside its cation is read as what it is
     (`lib/chem/loneIons`): a chloride, bromide or iodide, one atom with no
     bond; a tetrafluoroborate, a hexafluorophosphate, a perchlorate. Its
@@ -3896,7 +3904,10 @@ is asked, at hand or not. Pure logic in
   are those, of all the shapes allow, that fit the lengths best with the
   most aromatic rings: a search over each conjugated part. A sulfonyl
   has two S=O and a phosphate one P=O, to its shortest oxygens, as an
-  arsine oxide its As=O and a stibine oxide its Sb=O; a nitro
+  arsine oxide its As=O and a stibine oxide its Sb=O; a chlorine,
+  bromine or iodine holds the oxygens bonded to nothing else by as many
+  double bonds as bring it to a valence of 3, 5 or 7 (iodosylbenzene's one,
+  an iodyl's and a chlorate's two, a periodate's three); a nitro
   group's charges are N+ and O-. Bonds to metals stay single; a
   metalloid's (B, Si, Ge, As, Sb, Te) count in its neighbours' valences
   as a nonmetal's do, so SbPh3's rings are aromatic and nothing on them

@@ -373,24 +373,23 @@ describe("a molecule in 3D drawn as a formula", () => {
     atoms: [{ el, x: 0, y: 0, z: 0 }, ...[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([x, y, z]) => ({ el: "O", x: d * x, y: d * y, z: d * z }))],
     bonds: [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })),
   });
-  /** A periodate's five atoms, whose orders and charges its shape does not settle. */
-  const unsettled = oxides("I", 1.03);
+  /** Osmium tetroxide's five atoms, 1.71 A from its metal, whose orders are not read from its shape. */
+  const unsettled = oxides("Os", 0.99);
 
   it("is drawn of one without its hydrogens that can take them in one way only, which is said: of the frame shown, tied by the atoms it has", async () => {
-    const asked = worker(true);
     const { wholeWithoutH: _said, ...bent } = chain(3);
     const frame = [0, 0, 0, 1.25, 0.85, 0, 2.5, 0, 0];
     const propane = { ...bent, frames: [frame] };
-    const drawn = await formulaOf(async () => asked.chem, propane, 1);
+    const drawn = await formulaOf(async () => null, propane, 1);
     expect([drawn.model.atoms.map((a) => a.el), drawn.model.bonds.map((b) => b.order), drawn.link.length, drawn.ordersUnknown, drawn.doubtful]).toEqual([["C", "C", "C"], [1, 1], 3, false, []]);
     expect([drawn.added, drawn.unsaid, onlyAdded(drawn)]).toEqual(["Hydrogens added: C3H8.", [], true]);
     expect(formulaSaid(propane as never, drawn)).toBe("Hydrogens added: C3H8.");
     // (in its other frame, in a line, it is not)
-    await expect(formulaOf(async () => asked.chem, propane, 0)).rejects.toThrow(/no hydrogens, or lacks some/);
-    expect([propane.atoms.length, asked.asked]).toEqual([3, []]);
+    await expect(formulaOf(async () => null, propane, 0)).rejects.toThrow(/no hydrogens, or lacks some/);
+    expect(propane.atoms.length).toBe(3);
   });
 
-  it("is not drawn of a skeleton - its hydrogens not there - and nothing is asked", async () => {
+  it("is not drawn of a skeleton - its hydrogens not there - and the plugin chosen for it is not asked", async () => {
     const asked = worker(true);
     // (three carbons in a line, their bonds single: no propane stands so)
     const { wholeWithoutH: _said, ...skeleton } = chain(3);
@@ -398,30 +397,29 @@ describe("a molecule in 3D drawn as a formula", () => {
     expect(asked.asked).toEqual([]);
   });
 
-  it("asks a plugin at hand for bond orders its shape does not settle - and says where they are still unknown", async () => {
-    const found = worker(true);
-    const drawn = await formulaOf(async () => found.chem, unsettled, 0);
-    expect([drawn.ordersUnknown, drawn.model.atoms.length]).toEqual([false, 2]);
-    expect(found.asked[0].perceive).toBe(true);
-    // (asked, and not found; no plugin at hand; one that fails: Meno's own drawing, its bonds single, its charge not guessed)
-    for (const plugin of [async () => worker(false).chem, async () => null, () => Promise.reject(new Error("not set up"))]) {
-      const own = await formulaOf(plugin, unsettled, 0);
-      expect([own.ordersUnknown, own.model.atoms.length]).toEqual([true, 5]);
-      expect(own.model.bonds.map((b) => b.order)).toEqual([1, 1, 1, 1]);
-      expect(own.model.atoms.some((a) => a.charge)).toBe(false);
-    }
-    // (its file gave them: nothing to seek, nothing unknown)
-    const known = worker(true);
+  it("is drawn with its bonds single where its shape does not settle their orders, said to be unknown, its charge not guessed", async () => {
+    const own = await formulaOf(async () => null, unsettled, 0);
+    expect([own.ordersUnknown, own.model.atoms.length]).toEqual([true, 5]);
+    expect(own.model.bonds.map((b) => b.order)).toEqual([1, 1, 1, 1]);
+    expect(own.model.atoms.some((a) => a.charge)).toBe(false);
+    // (its file gave them: nothing unknown)
     const given = { ...unsettled, atoms: unsettled.atoms.map((a, i) => (i === 4 ? { ...a, charge: -1 } : a)), bonds: unsettled.bonds.map((b, k) => (k < 3 ? { ...b, order: 2 } : b)) };
-    expect((await formulaOf(async () => known.chem, given, 0)).ordersUnknown).toBe(false);
-    expect(known.asked).toEqual([]);
+    expect((await formulaOf(async () => null, given, 0)).ordersUnknown).toBe(false);
   });
 
-  it("asks nothing for a lone perchlorate, which is read as the ion it is", async () => {
-    const asked = worker(true);
-    const drawn = await formulaOf(async () => asked.chem, oxides("Cl", 0.83), 0);
+  it("reads a lone perchlorate as the ion it is", async () => {
+    const drawn = await formulaOf(async () => null, oxides("Cl", 0.83), 0);
     expect([drawn.ordersUnknown, drawn.model.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0)]).toEqual([false, -1]);
-    expect(asked.asked).toEqual([]);
+  });
+
+  it("is drawn by the plugin chosen for it, its bonds' orders sought with it and said where still unknown; one that fails is not covered for", async () => {
+    for (const perceived of [true, false]) {
+      const chosen = worker(perceived);
+      const drawn = await formulaOf(async () => chosen.chem, oxides("Cl", 0.83), 0);
+      expect([drawn.ordersUnknown, drawn.model.atoms.length]).toEqual([!perceived, 2]);
+      expect(chosen.asked.map((a) => a.perceive)).toEqual([true]);
+    }
+    await expect(formulaOf(() => Promise.reject(new Error("not set up")), oxides("Cl", 0.83), 0)).rejects.toThrow("not set up");
   });
 
   it("is drawn with the bonds the frame drawn has, where they go frame by frame", async () => {
