@@ -188,7 +188,10 @@ function drawnAlike(was: LaidDrawing, end: LaidDrawing, among: ReadonlySet<numbe
         const who = ta[i] ?? NOBODY;
         const goes = going.get(a[a0 + i]);
         if (goes) {
-          if (!names.size) bonds.forEach((c, m) => names.set(named(end.atoms[end.bonds[c].a1].id, end.atoms[end.bonds[c].a2].id), m)), atoms.forEach((c, m) => names.set(named(end.atoms[c].id, end.atoms[c].id), n + m));
+          if (!names.size) {
+            bonds.forEach((c, m) => names.set(named(end.atoms[end.bonds[c].a1].id, end.atoms[end.bonds[c].a2].id), m));
+            atoms.forEach((c, m) => names.set(named(end.atoms[c].id, end.atoms[c].id), n + m));
+          }
           const m = names.get(goes.name);
           if (m !== undefined) same[m] = 0;
         } else if (who !== NOBODY && at(who) < same.length) {
