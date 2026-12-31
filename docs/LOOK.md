@@ -233,7 +233,7 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   kind, its dashes, its weight, its place where no hand is on it - goes
   over there: what it was goes as what it is comes, the two together never
   fainter than either; a colour alone, a shape's fill, in `quick`. Words
-  given another colour or typeface do so once their new letters are drawn.
+  given another typeface do so once their new letters are drawn.
   Undo and redo do the same, and a change in the middle of another goes on
   from what is drawn. One on a structure stays on its atoms, wherever they
   go meanwhile. The document is changed at once, and nothing of what is
@@ -285,6 +285,20 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   own blue does, so that no part of a selection is further than another. No
   part of the page follows such a strength by itself
   (`components/lightsSetOut.test.tsx`).
+- **Words changed by no hand go over letter by letter** (`components/wordsAnew`,
+  by the rule words of a talk do, `presenting/wordsBetween`): by an undo, a
+  redo, a conversation, a menu or a compound numbered again; over an arrow,
+  under a structure, in a table's cell or anywhere on the page. The letters
+  both have, of a word written otherwise too, stand where they stand or go to
+  their new place; those that go fade out as those that come fade in, each in
+  its line beside the letters that stay; and another size, colour, way of
+  lying or place is gone over to as that, no letter fainter for it. All of it
+  in one time, `base`, by the same share in every frame, the light and shade
+  behind them along with them, from the frame the new letters are set in: till
+  then the words stand as they were. None goes through the line of the arrow
+  it stands by: it fades there and comes where it is to be. Another change on
+  the way goes on from what is drawn. Words written by hand are there as they
+  are typed; words of more than 800 pieces, and those a hand sizes, at once.
 - **What does not change is not drawn again.** Where a page may hold
   hundreds of a kind (pictures, PDFs, cycles), each hears of its own way by
   itself (`components/markPresence` `useMarksApart`, `useMarkWay`): one that

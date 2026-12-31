@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { mountedOn } from "./pageMounted.fixture";
 import PagePlaced from "../pageGl/PagePlaced";
-import type { Molecule3D } from "../store/types";
+import type { EditorState, Molecule3D } from "../store/types";
 import CalcList3D from "./CalcList3D";
 import Molecules3D from "./Molecules3D";
 
@@ -62,7 +62,10 @@ it("a molecule's list closed, or another opened in its place, fades where it was
     throw e;
   });
   vi.stubGlobal("document", undefined);
-  const open = (id: string | null) => page.does(() => page.store.setState((s) => ({ ...s, lists3d: id ? { 1: { list: id, row: null, pointed: null } } : {} })));
+  const open = (id: string | null) => {
+    const lists3d: EditorState["lists3d"] = id ? { 1: { list: id, row: null, pointed: null } } : {};
+    return page.does(() => page.store.setState((s) => ({ ...s, lists3d })));
+  };
   const gone = () => page.does(() => new Promise<void>((r) => setTimeout(r, 200)));
   await page.does(() => page.store.setState((s) => ({ ...s, molecules3d: [molecule] })));
   await open("modes");

@@ -6497,10 +6497,10 @@ All hover-based, as above.
     keeps the look of the letters it replaces, and the letters round it
     are never touched. Words stay about their middle as they grow, a table
     keeps its top left corner. A number written anew is seen to change, the
-    same under a structure as in words (`Captions2D` `useNumbersOver`), an
-    undo of it too: its letters fade out as the new ones fade in, and the
-    words about them go to their new places, eased (`TAU.quick`); a caption
-    or table of more than 400 pieces is there at once. A number the chemist did not tie is never
+    same under a structure as in words (`components/wordsAnew`), an
+    undo of it too: as any words changed by no hand (docs/LOOK.md, *Motion*),
+    a letter both have stays, the others fade out as the new ones fade in, and
+    the words about them go to their new places. A number the chemist did not tie is never
     tied nor changed: a yield, an equivalent, a temperature, a locant, a
     solvent's name, an entry's number. The compound's number deleted, the
     letters stay, and follow the next one; the compound deleted, they are
