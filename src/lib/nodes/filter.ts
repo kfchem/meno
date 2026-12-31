@@ -127,6 +127,13 @@ const NAMES_SAID = 12;
 /** That no entry has a property typed so; and of a number the Descriptors step works out, that it gives it. */
 export const noneHasNamed = (typed: string): string => `No entry has "${typed}"${givenByDescriptors(typed) ? ": the Descriptors step gives it" : ""}`;
 
+/** `noneHasNamed`, with the names there are. */
+export function noneHasAmong(typed: string, there: Named): string {
+  const names = [...there.keys()].map(propertyHead);
+  const more = names.length - NAMES_SAID;
+  return `${noneHasNamed(typed)}. They have ${names.slice(0, NAMES_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+}
+
 /** The property a name typed is, of those there are: as it is, else whatever its capitals or as a chemist writes it (`propertyHead`), where one alone is so; else why none is. */
 function nameOf(typed: string, there: Named, sometimes: readonly string[]): { name: string } | { why: string } {
   if (there.has(typed) || sometimes.includes(typed)) return { name: typed };
@@ -134,9 +141,7 @@ function nameOf(typed: string, there: Named, sometimes: readonly string[]): { na
   const fits = [...new Set([...there.keys(), ...sometimes])].filter((n) => n.toLowerCase() === low || propertyHead(n).toLowerCase() === low);
   if (fits.length === 1) return { name: fits[0] };
   if (fits.length) return { why: `"${typed}" may be ${fits.join(" or ")}: write it as one of them is` };
-  const names = [...there.keys()].map(propertyHead);
-  const more = names.length - NAMES_SAID;
-  return { why: `${noneHasNamed(typed)}. They have ${names.slice(0, NAMES_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}` };
+  return { why: noneHasAmong(typed, there) };
 }
 
 /**

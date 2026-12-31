@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Property } from "../../../../lib/entry";
 import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
-import { HANDS_ON, matchNeeds } from "./comingIn";
+import { HANDS_ON, propertyNeeds } from "./comingIn";
 import { entryOfSet, setEntries } from "./entries";
 import { filterAsks } from "./filterAsks";
 import { resultOf } from "./flow";
@@ -91,6 +91,60 @@ describe("a Filter behind steps that have not run", () => {
   });
 });
 
+describe("a step that reads a property of each entry", () => {
+  const needs = (doc: WorkspaceDocument) => propertyNeeds(doc, last(doc), W.byOf);
+  const said = (doc: WorkspaceDocument) => last(runStep(doc, last(doc).id, W)).ran!.said;
+  const LACKS = /^No entry has "species"\. They have .*\bgroup, number\b/;
+  /** `kind` told to read species, and what its run keeps where none has it. */
+  const KINDS: [StepKind, Record<string, string>, RegExp][] = [
+    ["rank", { property: "species", within: "all" }, /^0 of 1 entry kept/],
+    ["rank", { property: "number", within: "each value", groupBy: "species" }, /^0 of 1 entry kept/],
+    ["ensemble", { property: "species", as: "G-ens", within: "all" }, /^0 ensembles from 1 entry/],
+    ["ensemble", { property: "number", as: "G-ens", within: "each value", groupBy: "species" }, /^0 ensembles from 1 entry/],
+    ["energy-window", { window: "3", within: "each value", groupBy: "species" }, /^0 of 1 entry kept/],
+    ["duplicates", { within: "each value", groupBy: "species" }, /^0 of 1 entry kept/],
+    ["restraints", { on: "species", factor: "0.8", fixed: "1" }, /^0 rows for 0 entries .*1 failed/],
+  ];
+  it("says before the run that no entry has it, where its run keeps none", () => {
+    for (const [kind, options, none] of KINDS) {
+      const doc = page([[kind, options]]);
+      expect(needs(doc), kind).toMatch(LACKS);
+      expect(said(doc), kind).toMatch(none);
+      expect(needs(page([["tag", { name: "species" }], [kind, options]])), kind).toBeUndefined();
+      expect(needs(page([["optimise"], [kind, options]])), kind).toBeUndefined();
+    }
+  });
+  it("names Descriptors behind a program not yet run, and says nothing where the property is not read, or is there under its key", () => {
+    expect(needs(page([["optimise"], ["rank", { property: "logP" }]]))).toBe('No entry has "logP": the Descriptors step gives it');
+    expect(needs(page([["optimise"], ["descriptors"], ["rank", { property: "logP" }]]))).toBeUndefined();
+    expect(needs(page([["rank", { property: "number", within: "all", groupBy: "species" }]]))).toBeUndefined();
+  });
+  it("says it of a Merge that keeps one of each where neither input has the property, not where one has", () => {
+    const merged = (keep: string, given?: Record<string, Property>) => {
+      let doc = addStep(page([], given), "merge", 200, 0, { keep, property: "species" });
+      const step = last(doc).id;
+      doc = connect(doc, { set: doc.sets![0].id }, step, "first");
+      return connect(doc, { set: doc.sets![1].id }, step, "second");
+    };
+    expect(needs(merged("one"))).toMatch(LACKS);
+    expect(said(merged("one"))).toMatch(/^0 of 2 entries/);
+    expect(needs(merged("one", { species: id("a") }))).toBeUndefined();
+    expect(said(merged("one", { species: id("a") }))).toMatch(/^1 of 2 entries/);
+    expect(needs(merged("all"))).toBeUndefined();
+  });
+  it("says it of an option taken from a property none has, as its run refuses every entry", () => {
+    // (hydrogen peroxide: a torsion to hold)
+    const peroxide = { atoms: [["O", 0, 0, 0], ["O", 1.45, 0, 0], ["H", -0.17, 0.95, 0], ["H", 1.62, -0.4, 0.86]].map(([el, x, y, z]) => ({ el, x, y, z })), bonds: [[0, 1], [0, 2], [1, 3]].map(([a1, a2]) => ({ a1, a2, order: 1 })) } as Pick<Molecule3D, "atoms" | "bonds">;
+    const of = page([["torsion-restraints", { torsions: "typed", atoms: "3-1-2-4", target: "60", on: "number" }]]);
+    const doc = { ...of, molecules3d: of.molecules3d!.map((m, i) => (i ? m : { ...m, ...peroxide })) };
+    const bound = (name: string): WorkspaceDocument => ({ ...doc, steps: [{ ...last(doc), bound: { target: name } }] });
+    expect(needs(doc)).toBeUndefined();
+    expect(needs(bound("species"))).toMatch(LACKS);
+    expect(needs(bound("number"))).toBeUndefined();
+    expect(said(bound("species"))).toBe("0 rows for 0 entries \u00b7 1 failed");
+  });
+});
+
 describe("the steps said to hand their entries on as they came", () => {
   it("give those they keep no property more, a Tag its own alone", () => {
     const m: Molecule3D = { ...water(0), id: 1, frames: [[0, 0, 0, 0.97, 0, 0, -0.24, 0.93, 0]], energies: [-76.4, -76.399] };
@@ -116,7 +170,7 @@ describe("a step that matches its two inputs on a property", () => {
     return connect(doc, { set: doc.sets![1].id }, step, ports[1]);
   };
   const REBOND = ["rebond", ["geometry", "bonding"], { pairs: "property", property: "species" }] as const;
-  const needs = (doc: WorkspaceDocument) => matchNeeds(doc, last(doc), W.byOf);
+  const needs = (doc: WorkspaceDocument) => propertyNeeds(doc, last(doc), W.byOf);
   const SAID = "Put a Tag before each and match on its ID; of an SD file's data items only energy, charge and multiplicity are read";
 
   it("says before the run which input has none with it, in the words its run says", () => {

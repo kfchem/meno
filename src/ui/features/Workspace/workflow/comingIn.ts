@@ -6,13 +6,14 @@
  * it adds to them.
  */
 import type { Entry, Property } from "../../../../lib/entry";
-import { namesIn, type Named } from "../../../../lib/nodes/filter";
+import { PROPERTY } from "../../../../lib/nodes/base";
+import { namesIn, noneHasAmong, noneHasNamed, type Named } from "../../../../lib/nodes/filter";
 import { noneHasWords } from "../../../../lib/nodes/match";
 import { givenByDescriptors, propertyHead } from "../../../../lib/propertyHeads";
 import type { DrawnRecord, Molecule3D, Wire, WorkflowStep } from "../store/types";
-import { byOf, inputsFor, stepValues, takesNothingBy } from "./doers";
+import { byOf, inputsFor, stepOptions, stepValues, takesNothingBy } from "./doers";
 import { entryOfSet, FINISHED, setEntries } from "./entries";
-import { allWiresInto, findSet, inputOf, stateOf, stepOf, wiresInto } from "./flow";
+import { allWiresInto, findSet, givesOf, inputOf, stateOf, stepOf, wiresInto } from "./flow";
 import type { StepKind } from "./kinds";
 
 type Flow = Parameters<typeof inputOf>[0];
@@ -113,8 +114,11 @@ export function cannotCome(name: string, { names, unrun }: Coming): boolean {
   return !unrun.length || (givenByDescriptors(name) && !unrun.some((s) => mayGive(s, name)));
 }
 
-/** How each kind that matches the entries of its two inputs on a property typed is told to: the options that say so, as they stand then, and the one that holds the name. */
-const MATCHES: Partial<Record<StepKind, { where: Readonly<Record<string, string>>; name: string }>> = {
+/** An option that holds a property's name, and the options that say it is read, as they stand then. */
+type NameAt = { where: Readonly<Record<string, string>>; name: string };
+
+/** The kinds that match the entries of their two inputs on a property typed, and where its name is. */
+const MATCHES: Partial<Record<StepKind, NameAt>> = {
   rebond: { where: { pairs: "property" }, name: "property" },
   "path-search": { where: { pairs: "property" }, name: "property" },
   "saddle-point": { where: { pairs: "property" }, name: "property" },
@@ -126,21 +130,54 @@ const MATCHES: Partial<Record<StepKind, { where: Readonly<Record<string, string>
   join: { where: {}, name: "on" },
 };
 
-/** What the card of a step that matches its two inputs on a property says it lacks, before it runs: which of them has no entry with it, and what gives them one to match on (lib/nodes/match `noneHasWords`, the line of its run). */
-export function matchNeeds(flow: Flow, step: WorkflowStep, who: Who = byOf): string | undefined {
-  const on = MATCHES[step.kind];
-  if (!on) return undefined;
+/** What a kind groups its entries by, where it does so by a property. */
+const EACH_VALUE: NameAt = { where: { within: "each value" }, name: "groupBy" };
+/** The kinds that read a property typed of each entry, one without it set aside, and where its name is: what they rank, sum or keep one of each by, what they group by, and whose rows a table's are. */
+const READS: Partial<Record<StepKind, readonly NameAt[]>> = {
+  rank: [{ where: {}, name: "property" }, EACH_VALUE],
+  ensemble: [{ where: {}, name: "property" }, EACH_VALUE],
+  merge: [{ where: { keep: "one" }, name: "property" }],
+  "energy-window": [EACH_VALUE],
+  duplicates: [EACH_VALUE],
+  restraints: [{ where: {}, name: "on" }],
+  "torsion-restraints": [{ where: {}, name: "on" }],
+};
+
+/** The name of a property a step's options give at `at`; none where they do not read it, or none is typed. */
+function nameAt(values: ReturnType<typeof stepValues>, { where, name }: NameAt): string | undefined {
+  return Object.entries(where).every(([option, set]) => values[option] === set) ? String(values[name] ?? "").trim() || undefined : undefined;
+}
+
+/**
+ * What a step's card says it lacks before it runs, of the properties it is told to read by name: that none of what comes in has one, in
+ * the words of its run or of a Filter's card. Nothing where that is not sure (`cannotCome`). A Filter's own is its conditions'
+ * (./filterAsks).
+ */
+export function propertyNeeds(flow: Flow, step: WorkflowStep, who: Who = byOf): string | undefined {
   const values = stepValues(step);
-  const name = String(values[on.name] ?? "").trim();
-  if (!name || Object.entries(on.where).some(([option, set]) => values[option] !== set)) return undefined;
-  const without = inputsFor(step.kind, who(step))
-    .filter((p) => !p.takes.includes("table"))
-    .filter((p) => {
+  // (its inputs of entries, one that may be left without a wire only where it has one)
+  const ports = inputsFor(step.kind, who(step)).filter((p) => !p.takes.includes("table") && !(p.optional && !wiresInto(flow, step.id, p.id).length));
+  const on = MATCHES[step.kind];
+  const matched = on && nameAt(values, on);
+  if (matched) {
+    const without = ports.filter((p) => {
       const there = comingIn(flow, step.id, who, p.id);
       // (matched on as it is written, its capitals too: as the step reads it)
-      return there && (there.unrun.length ? cannotCome(name, there) : !there.names.has(name));
-    })
-    .map((p) => p.name);
-  const words = noneHasWords(without, name);
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : undefined;
+      return there && (there.unrun.length ? cannotCome(matched, there) : !there.names.has(matched));
+    });
+    const words = noneHasWords(without.map((p) => p.name), matched);
+    if (words) return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+  const read = (READS[step.kind] ?? []).flatMap((at) => nameAt(values, at) ?? []);
+  // (and those its options are taken from, entry by entry - of molecules in 3D: what is drawn gives an option none)
+  const bound = step.bound && ports.every((p) => wiresInto(flow, step.id, p.id).every((w) => ["molecules", "conformers"].includes(givesOf(flow, w.from) ?? ""))) ? stepOptions(step, who(step)).flatMap((o) => step.bound![o.id]?.trim() || []) : [];
+  const names = [...read, ...bound];
+  if (!names.length) return undefined;
+  const coming = ports.map((p) => comingIn(flow, step.id, who, p.id));
+  const known = coming.filter((c): c is Coming => !!c);
+  if (!known.length || known.length < coming.length) return undefined;
+  // (a symmetry number is found of an entry as it is summed)
+  const lacks = names.find((name) => name !== PROPERTY.symmetryNumber && known.every((there) => cannotCome(name, there)));
+  if (lacks == null) return undefined;
+  return known.some((there) => there.unrun.length) ? noneHasNamed(lacks) : noneHasAmong(lacks, allOf(known.map((there) => there.names)));
 }

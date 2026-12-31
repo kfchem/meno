@@ -184,7 +184,7 @@ start of a restrained minimisation towards the product.
   data items only energy, charge and multiplicity are read". Any other
   (`> <species>`) is no property of its entry (docs/CTFILE.md, *Reading*).
   The card says the same before the run, where it would say *Ready*
-  (workflow/comingIn `matchNeeds`) - of every kind that matches its two inputs
+  (workflow/comingIn `propertyNeeds`) - of every kind that matches its two inputs
   on a property typed: *Join*, *Atom map*, *Compare torsions*, *Torsion
   restraints*, *Path search*, *Barrier*, *Optimise to a saddle point* - as
   soon as both what comes in and what it carries are known.

@@ -62,7 +62,7 @@ import { canWire, entryOnPage, inputOf, newestWire, sameEnd, setsAside, sourcesI
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy, outGoingRound, resultsFrom } from "../workflow/earlierRuns";
-import { matchNeeds } from "../workflow/comingIn";
+import { propertyNeeds } from "../workflow/comingIn";
 import { filterAsks } from "../workflow/filterAsks";
 import { cardHighOf, exitPlace, exitsOf, inputAt, inputPlace, kindInfo, optionsOf } from "../workflow/kinds";
 import { howOf, kindSaid } from "../workflow/kindSaid";
@@ -1178,7 +1178,7 @@ export default function Workflow2D() {
       const how = filters ? filters.how : s.kind === "add" ? addHow(optionsOf(takes, own), wiresInto(flow, s.id, "number").length > 0) : howKept(s) || howOf(takes, own, byOf(s) === "meno" ? kindSaid(s.kind).how : undefined, s.bound);
       const run = runs.get(s.id);
       const state = run?.waiting ? "waiting" : (states.get(s.id) ?? "ready");
-      const missing = notReadyFor(s, once) ?? (diagram ? diagramNeeds(flow, s) : filters ? filters.needs : matchNeeds(flow, s, byOf));
+      const missing = notReadyFor(s, once) ?? (diagram ? diagramNeeds(flow, s) : filters ? filters.needs : propertyNeeds(flow, s, byOf));
       const from = resultsFrom(flow, s);
       const who = doer?.name ?? "Nothing added";
       // (shut, drawn by WebGL - pageGl/cardFace; opened, or shrinking back once shut, its HTML over it: the one HTML on the page.

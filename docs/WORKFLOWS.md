@@ -5861,6 +5861,15 @@ it.
   came, so behind those alone every name is known. A name of Meno's own
   that says something where no entry has one - a second imaginary
   frequency, why one failed - is never refused so.
+- **Every step told to read a property by its name says the same**
+  (workflow/comingIn `propertyNeeds`), in a Filter's words and with the same
+  limit: *Rank*'s and *Ensemble energy*'s value, a property they, an *Energy
+  window* or *Duplicates* group by, a *Merge*'s *One of each*, whose rows a
+  table of restraints holds, and an option taken from a property. Said where
+  no entry of any of its inputs has it, for its run keeps nothing then, or
+  refuses every entry. These read a name as it is written: one that differs
+  from an entry's in its capitals, or is typed as its head, is not said to be
+  missing.
 - **A property against another of the same entry** (2026-10-30): "its"
   and a property's name, in place of a value, is that entry's own ("last
   end = its product": a saddle point kept where its path came down at the
