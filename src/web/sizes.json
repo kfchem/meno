@@ -2,7 +2,7 @@
   "parts": {
     "element": 8280,
     "editor": 2037000,
-    "calculations": 70500,
+    "calculations": 72950,
     "cleaning": 3950,
     "column": 116500,
     "conversations": 89500,
@@ -13,7 +13,7 @@
     "presenting": 44150,
     "renders": 21700,
     "workflow": 36400,
-    "editorWorkers": 1131500,
+    "editorWorkers": 1231000,
     "copying": 599500,
     "picture": 296000,
     "reader": 16600,
@@ -39,7 +39,7 @@
     "a structure read out of a picture": 2715500
   },
   "files": {
-    "editing": 134,
+    "editing": 136,
     "copying": 2
   }
 }

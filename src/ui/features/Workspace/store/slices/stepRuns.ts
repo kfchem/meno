@@ -39,9 +39,12 @@ import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
 import { boundGroups } from "../../../../../lib/boundOptions";
-import { absentSaid, byOf, doerName, installedFor, olderSaid, optionsFor, programsFor, renderPresets, stepValues, takesNothingBy } from "../../workflow/doers";
+import { absentSaid, byOf, doerName, installedFor, MENO, olderSaid, optionsFor, programsFor, renderPresets, stepValues, takesNothingBy } from "../../workflow/doers";
 import { roundsNeed } from "../../workflow/stepNeeds";
 import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
+import { minimiseAskedOf, minimisedOf } from "../../workflow/minimised";
+import { minimiseEach } from "../../../../../lib/calc/minimisers";
+import { pageThreadsOf } from "../../../../../lib/cores";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import { partOf } from "../../chem/structuresIn";
 import { drawnHashesAsked, entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, recordNumber, setEntries, type DrawnEntry, type SetEntry, setMolecules } from "../../workflow/entries";
@@ -494,6 +497,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (by === "meno" && step.kind === "check-structures") return checkDrawn(id, at);
     if (by === "meno" && step.kind === "stereoisomers") return stereoDrawn(id, at);
     if (by === "meno" && step.kind === "rebond") return rebondOff(id, at);
+    if (by === "meno" && step.kind === "minimise") return minimiseHere(id, at);
     if (by === "meno") {
       const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
       edit("run step", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsKept, turnSaid }));
@@ -1071,8 +1075,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    */
   const onDrawnAtOnce = (kind: StepKind, holds: SetKind | undefined) => holds === "structures" && !givesFor(kind, holds);
 
-  /** The results of a step put in, as one edit - what it set aside in its second exit's set - and what it did kept with it; a molecule that is an optimisation's path shown at its end. */
-  function bringIn(id: number, worked: Worked[], holds: Holds3D, ran: StepRan, aside: SetEntry[] = [], asideDrawn: DrawnEntry[] = [], left?: LeftAsked, by?: string) {
+  /** The results of a step put in, as one edit - what it set aside in its second exit's set - and what it did kept with it; a molecule that is an optimisation's path shown at its end. `own`: the entry each came from, of those it made and those it set aside, where that is known. */
+  function bringIn(id: number, worked: Worked[], holds: Holds3D, ran: StepRan, aside: SetEntry[] = [], asideDrawn: DrawnEntry[] = [], left?: LeftAsked, by?: string, own?: readonly (SetEntry | undefined)[]) {
     const d = doc.getState();
     const put = (x: WorkspaceDocument, give: (kept: WorkspaceDocument) => WorkspaceDocument, nothing?: true) =>
       withAsked(x, id, ran.input, (input) => setRan(give(keepRun(x, stepOf(x, id)!)), id, { ...ran, input, ...(nothing ? { nothing } : {}) }), left, by);
@@ -1085,7 +1089,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!worked.length && !aside.length && !asideDrawn.length) return void edit("run step", (x) => put(x, (kept) => kept, true));
     const outcome = { ok: true as const, holds, kept: worked, aside, said: ran.said, ...(asideDrawn.length ? { asideDrawn } : {}) };
     const results = resultsOf(outcome, ran.kind ?? step.kind);
-    const turns = turnsFor(d, id, ran.kind ?? step.kind, results);
+    const turns = turnsFor(d, id, ran.kind ?? step.kind, results, own);
     // (the structures it draws, their identities known first - off the drawing thread, workflow/entriesMade `whenDrawnKnown` - so
     //  that putting them down works none out)
     whenDrawnKnown(recorded(results), () => {
@@ -1128,7 +1132,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * is (`viewKept`) - one a step moved or made seen as it is first seen, along its principal axes (workflow/run `seenAs`), and, given
    * again just so, as it stands on the page, turned by hand maybe (`asItStood`).
    */
-  function turnsFor(d: WorkspaceDocument, id: number, kind: StepKind, results: RunResults): (Turn3D | undefined)[] | undefined {
+  function turnsFor(d: WorkspaceDocument, id: number, kind: StepKind, results: RunResults, own?: readonly (SetEntry | undefined)[]): (Turn3D | undefined)[] | undefined {
     // (every one its exits give - those it made, those it set aside: the turns of all, in the order they are put down)
     const all = moleculesKept(results);
     const input = inputOf(d, id);
@@ -1137,7 +1141,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const entries = setEntries(input.molecules, input.holds);
     const turnOf = (e: SetEntry) => (e.from != null ? turns[e.from] : undefined);
     const stood = stoodOf(d, id, all);
-    return LAID_OVER.includes(kind) ? seenAs(all, laidOver(all, entries, turnOf), stood, turnsSaid) : viewKeptOrFirst(all, entries, turnOf, stood, turnsSaid);
+    return LAID_OVER.includes(kind) ? seenAs(all, laidOver(all, entries, turnOf, own), stood, turnsSaid) : viewKeptOrFirst(all, entries, turnOf, stood, turnsSaid);
   }
 
   /**
@@ -1832,6 +1836,135 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     }
     const took = Date.now() - at;
     bringIn(id, kept, gives, { at, ok: true, said: [valuesSaid(kinds, kept.length, entries.length), ...(added ? [added] : [])].join(" \u00b7 "), input: key, took, kind: step.kind, ...(step.options ? { options: step.options } : {}) }, aside);
+  }
+
+  /**
+   * *Minimise with restraints* done by Meno itself (workflow/minimised): what comes in taken as a plugin's step of the kind takes it, with
+   * the same refused before anything is begun - then each entry minimised in workers of Meno's own, as many at once as the cores Settings
+   * gives a job, or, where it gives no number, all but one of those there are (lib/cores `pageThreadsOf`), the results brought in together in the order the entries came. Stopped, those at work are ended and
+   * nothing is brought in. Its card says how many are done, as Meno's steps do.
+   */
+  async function minimiseHere(id: number, at: number): Promise<void> {
+    // (working already: Run pressed again meanwhile starts nothing)
+    if (get().menoWorking[id]) return;
+    const d = doc.getState();
+    const step = stepOf(d, id)!;
+    const { kind } = step;
+    const key = keyAt(at, d, step, MENO.id);
+    const options = stepValues(step, MENO.id);
+    const as = { kind, ...(step.options ? { options: step.options } : {}) };
+    if (asks(kind, options, SEVERAL) && repeatHolding(d, id) != null) return void fail(id, asksNotInRepeat("Set aside"), at, key);
+    const taking = programEntries(d, id, kind, options, step.answers);
+    if (taking && "why" in taking) return void fail(id, taking.why, at, key);
+    const { entries = [], left, waits = 0, holds = "molecules" as const, added, refused = [] } = taking ?? {};
+    if (!entries.length) return void (waits ? bringIn(id, [], holds, { at, ok: true, said: `${waits} to answer`, input: key, ...as }, [], [], left, MENO.id) : fail(id, "Nothing came in", at, key));
+    const gives = givesFor(kind, holds);
+    if (!gives) return void fail(id, ON_DRAWN, at, key);
+    const wired = heldRows(d, id, entries, heldBy(kind, undefined), MENO.name);
+    if (wired && "why" in wired) return void fail(id, wired.why, at, key);
+    // (refused before anything is begun, each with why; the chemist's answers may have set some aside)
+    const skeletons = new Set(skeletonEntries(kind, entries));
+    if (skeletons.size === entries.length) return void fail(id, skeletonWhy(entries.length), at, key, undefined, left, MENO.id);
+    const before = new Map<number, Refusal>(refused.map((r) => [r.entry, refusalOf(r)]));
+    entries.forEach((e, entry) => {
+      const mine = wired?.each[entry];
+      const why = (mine && "why" in mine ? mine.why : null) ?? spinUnsaidWhy(kind, e) ?? (skeletons.has(entry) ? skeletonWhy() : null);
+      if (why && !before.has(entry)) before.set(entry, refusalOf({ entry, why }));
+    });
+    // (options its entries take from a property, each its own: lib/boundOptions)
+    const bound = boundGroups(optionsFor(kind, MENO.id), options, step.bound, (i) => entryOfSet(entries[i], String(i)).properties, entries.flatMap((_, i) => (before.has(i) ? [] : [i])));
+    for (const r of bound.refused) before.set(r.entry, refusalOf(r));
+    const valuesFor = new Map(bound.groups.flatMap((g) => g.entries.map((i) => [i, g.values] as const)));
+    const sent = entries.flatMap((_, i) => (before.has(i) ? [] : [i]));
+
+    const working = (patch: { done: number } | null) =>
+      set((prev) => {
+        const rest = { ...prev.menoWorking };
+        if (patch) rest[id] = { since: at, total: sent.length, ...patch };
+        else delete rest[id];
+        return { ...prev, menoWorking: rest };
+      });
+    const leaving = new AbortController();
+    menoStops.delete(id);
+    menoKills.set(id, () => leaving.abort());
+    working({ done: 0 });
+    const inRepeat = repeatHolding(d, id) != null;
+    const madeOf = new Map<number, Worked | Failure>();
+    const cameFrom = new Map<SetEntry, SetEntry>();
+    let stopped = false;
+    let saidAt = at;
+    try {
+      const asked = sent.map((i) => minimiseAskedOf(entries[i], rowsWired(wired, i) ?? [], valuesFor.get(i)!));
+      const atOnce = pageThreadsOf(useAppSettings.getState().calculations);
+      const said = await minimiseEach(asked, {
+        atOnce,
+        signal: leaving.signal,
+        // (hundreds done one after another: not a change of the page for each)
+        done: (done) => {
+          if (Date.now() - saidAt < ASKED_EVERY_MS) return;
+          saidAt = Date.now();
+          working({ done });
+        },
+      });
+      sent.forEach((i, k) => {
+        const rows = rowsWired(wired, i);
+        const made = minimisedOf(entries[i], said[k], rows, valuesFor.get(i)!, inRepeat && rows?.length ? { rows, numbering: numberingOf(entries[i]) } : !!rows?.length);
+        madeOf.set(i, isFailure(made) ? made : bondsSaidOn(kind, entries[i], made, rows ?? []));
+      });
+      // (what hundreds made is worked out, and then put on the page: the page's thread not held for both at once)
+      await new Promise((go) => setTimeout(go, 0));
+      stopped = leaving.signal.aborted;
+    } catch (e) {
+      if (!leaving.signal.aborted) return void fail(id, message(e), at, key);
+      stopped = true;
+    } finally {
+      menoStops.delete(id);
+      menoKills.delete(id);
+      working(null);
+    }
+    const took = Date.now() - at;
+    if (gone(id)) return;
+    if (stopped) return void bringIn(id, [], "molecules", { at, ...STOPPED, said: `Stopped after ${clock(took)}`, input: key, took, ...as });
+
+    const worked: Worked[] = [];
+    const failedOnes: Worked[] = [];
+    const failures: Failure[] = [];
+    let aside = 0;
+    entries.forEach((e, i) => {
+      const not = before.get(i);
+      if (not?.aside) {
+        aside++;
+        failedOnes.push(withSaid(e, SET_ASIDE, not.why));
+        return;
+      }
+      const made = not ? { kind: not.kind, why: not.why } : madeOf.get(i)!;
+      if (isFailure(made)) {
+        failures.push({ kind: made.kind, why: made.why });
+        const failed = { ...e, failed: { kind: made.kind, why: made.why } };
+        cameFrom.set(failed, e);
+        failedOnes.push(failed);
+        return;
+      }
+      cameFrom.set(made, e);
+      (made.failed ? failedOnes : worked).push(made);
+      if (made.failed) failures.push(made.failed);
+    });
+    const total = entries.length;
+    const ok = worked.length > 0 || !failures.length;
+    const restarted = entries.filter((e) => e.failed).length;
+    const line =
+      !ok && total === 1
+        ? [folded(failures[0].why)]
+        : [
+            ...(worked.length ? [doneSaid(worked, total, took)] : []),
+            ...failuresLine(failures, total, !ok),
+            ...asideSaid(aside),
+            ...(waits ? [`${waits} to answer`] : []),
+            ...(restarted ? [`${restarted === total ? (total === 1 ? "started" : "each started") : `${restarted} started`} from a failed run's geometry`] : []),
+          ];
+    const split = splitByFailures(kind, gives, worked, failedOnes);
+    const all = [...line, ...(ok ? (wired?.said ?? []) : []), ...(added ? [added] : [])].join(" \u00b7 ");
+    bringIn(id, split.worked, gives, { at, ok, said: all, input: key, took, ...asideOf(aside, failedOnes.length), ...as }, split.failed, [], left, MENO.id, [...split.worked, ...split.failed].map((x) => cameFrom.get(x)));
   }
 
   /** What a step tells of its jobs as it readies them (`readied`): how many there are to be, and each asked for; whether it was stopped, what it waits on given up as it is (`unless`: thrown); and that all are asked for. */
