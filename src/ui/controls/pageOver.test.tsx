@@ -9,8 +9,15 @@ import PageOver from "./PageOver";
 // laid out or drawn - each page says how high it is, and each easing the browser is given is kept, to be gone on with by hand.
 
 /** An easing given to the browser: of what, between which values, how, and how far it is seen to be. */
-type Run = { of: FakeNode; frames: Record<string, string | number>[]; how: { duration: number; easing: string; fill?: string }; seen: number | null; cancelled: boolean; onfinish: (() => void) | null };
+type Run = { of: FakeNode; frames: Record<string, string | number>[]; how: { duration: number; easing: string; fill?: string }; seen: number | null; cancelled: boolean; onfinish: (() => void) | null; effect: { setKeyframes: (f: Run["frames"]) => void } };
 let runs: Run[] = [];
+/** What is watched for its size, and what is done as it changes. */
+let watched: { of: FakeNode; changed: () => void }[] = [];
+class Watch {
+  constructor(private readonly changed: () => void) {}
+  observe(of: FakeNode) { watched.push({ of, changed: this.changed }); }
+  disconnect() { watched = watched.filter((w) => w.changed !== this.changed); }
+}
 /** The panel's own height and how far it is scrolled down: the room is all it holds. */
 const PANEL = { clientHeight: 700, scrollTop: 0 };
 const going = (el: FakeNode, what: string) => runs.filter((r) => r.of === el && what in r.frames[0] && !r.cancelled && r.seen !== null).at(-1);
@@ -19,7 +26,8 @@ const inFlow = (room: FakeNode) => room.childNodes.filter((c) => !c.hasAttribute
 
 const roots: Root[] = [];
 beforeEach(() => {
-  runs = [];
+  [runs, watched] = [[], []];
+  vi.stubGlobal("ResizeObserver", Watch);
   PANEL.scrollTop = 0;
   vi.stubGlobal("requestAnimationFrame", () => 0);
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
@@ -39,7 +47,7 @@ beforeEach(() => {
     animate: {
       configurable: true,
       value(this: FakeNode, frames: Run["frames"], how: Run["how"]) {
-        const run: Run = { of: this, frames, how, seen: parseFloat(String(Object.values(frames[0])[0])), cancelled: false, onfinish: null };
+        const run: Run = { of: this, frames, how, seen: parseFloat(String(Object.values(frames[0])[0])), cancelled: false, onfinish: null, effect: { setKeyframes: (f) => void (run.frames = f) } };
         runs.push(run);
         return Object.assign(run, { cancel: () => void (run.cancelled = true) });
       },
@@ -127,6 +135,17 @@ describe("a panel's pages, one over the other", () => {
     expect(page("long")!.hasAttribute("inert")).toBe(false);
     await end();
     expect(names()).toEqual(["long"]);
+  });
+
+  it("a line that comes into the new page meanwhile has its room too, and nothing is watched once they are over", async () => {
+    const { show, page, room } = await panel("long");
+    await show("short");
+    page("short")!.childNodes[0].setAttribute("data-tall", 428);
+    expect(watched.map((w) => w.of)).toEqual([page("short")]);
+    watched[0].changed();
+    expect(between(last("height", room()))).toEqual([5000, 428]);
+    await end();
+    expect(watched).toEqual([]);
   });
 
   it("scrolled further down than the new page reaches: the room goes by just what brings the panel back up", async () => {

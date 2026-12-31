@@ -10,6 +10,7 @@ import AbbreviationPicture from "../../abbreviations/AbbreviationPicture";
 import { ChargeMark, FormulaText } from "../../abbreviations/FormulaText";
 import { removeTemplate, renameTemplate, templateDrawing, templateFormula, templateNameProblem } from "../Workspace/utils/templates";
 import { finds } from "./dictionarySearch";
+import { RowEasing } from "../Workspace/MenuChoice";
 
 /**
  * Settings › Dictionary: what each label stands for. The user's own -
@@ -77,21 +78,18 @@ function AbbreviationSettings() {
           <h3 id="mine-heading" className="text-sm font-semibold text-gh-black">
             Yours
           </h3>
-          {editing === null && (
-            <button
-              onClick={() => setEditing("new")}
-              className="h-8 rounded-md border border-gh-line bg-white px-3 text-sm text-gh-black hover:bg-gh-base meno-fade-in"
-            >
+          <RowEasing open={editing === null}>
+            <button onClick={() => setEditing("new")} className="h-8 rounded-md border border-gh-line bg-white px-3 text-sm text-gh-black hover:bg-gh-base">
               Add a label
             </button>
-          )}
+          </RowEasing>
         </div>
         <p className="mt-1 text-xs text-gh-gray max-w-2xl">
           A group on a canvas can be added too: select it, and choose <i>Save as abbreviation…</i> from its menu. <i>Save as template…</i> there keeps
           any drawing as it is laid, to be put down again by its name.
         </p>
-        {editing === "new" && (
-          <div className="mt-3 rounded-lg border border-gh-line bg-white p-4 meno-fade-in">
+        <RowEasing open={editing === "new"}>
+          <div className="mt-3 rounded-lg border border-gh-line bg-white p-4">
             <AbbreviationForm
               initial={{}}
               saveText="Add"
@@ -99,12 +97,10 @@ function AbbreviationSettings() {
               onSave={(a) => saved(a, [...mine, a])}
             />
           </div>
-        )}
-        {mine.length === 0 && templates.length === 0 && editing !== "new" && (
-          <p className="mt-3 rounded-lg border border-dashed border-gh-line px-4 py-6 text-center text-sm text-gh-gray meno-fade-in">
-            None yet.
-          </p>
-        )}
+        </RowEasing>
+        <RowEasing open={mine.length === 0 && templates.length === 0 && editing !== "new"}>
+          <p className="mt-3 rounded-lg border border-dashed border-gh-line px-4 py-6 text-center text-sm text-gh-gray">None yet.</p>
+        </RowEasing>
         {mine.length + templates.length > 0 && mineFound.length + templatesFound.length === 0 && <p className="mt-3 text-sm text-gh-gray">Nothing of yours matches.</p>}
         <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
           {mineFound.map((a) =>

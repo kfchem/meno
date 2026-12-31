@@ -34,17 +34,25 @@ export default function PageOver({ page, children }: { page: string; children: R
     if (!el?.animate || !eases) return;
     const pages = [...el.children] as HTMLElement[];
     const from = going.current ? el.offsetHeight : pages.find((p) => p.hasAttribute("data-leaving"))?.offsetHeight;
-    const to = pages.find((p) => !p.hasAttribute("data-leaving"))?.offsetHeight;
-    if (from == null || to == null) return;
+    const come = pages.find((p) => !p.hasAttribute("data-leaving"));
+    if (from == null || !come) return;
     // (as high as it was from now on, till the easing has it: shorter for a moment, a panel scrolled down goes back up at once)
     el.style.height = `${from}px`;
-    const run = el.animate(heightsSeen(el, from, to).map((h) => ({ height: `${h}px` })), OVER);
+    const between = heightsSeen(el, from, come.offsetHeight);
+    const run = el.animate(heights(between), OVER);
+    // (a line that comes into the new page meanwhile has its room too)
+    const grows = new ResizeObserver(() => {
+      if (between[0] === from) (run.effect as KeyframeEffect).setKeyframes(heights([from, come.offsetHeight]));
+    });
+    grows.observe(come);
     going.current?.cancel();
     going.current = run;
     el.style.height = "";
     // (cut off below meanwhile, not beside: nothing past the room makes the panel longer than it)
     el.style.overflowY = "clip";
+    run.oncancel = () => grows.disconnect();
     run.onfinish = () => {
+      grows.disconnect();
       if (going.current !== run) return;
       going.current = null;
       el.style.overflowY = "";
@@ -60,6 +68,8 @@ export default function PageOver({ page, children }: { page: string; children: R
     </div>
   );
 }
+
+const heights = (between: readonly number[]) => between.map((h) => ({ height: `${h}px` }));
 
 /**
  * The heights a room now `from` high goes between, `to` in the end: those

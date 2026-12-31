@@ -4,6 +4,7 @@ import {
 } from "@heroicons/react/24/outline";
 import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { flushSync } from "react-dom";
 import {
   baseOf,
@@ -41,6 +42,9 @@ import CardMenu from "./CardMenu";
 import { exportStyles } from "./exportStyle";
 import { chosenCard, presetCards } from "./styleMenus";
 import TypefacePicker from "./TypefacePicker";
+import PageOver from "../../controls/PageOver";
+import { Leaving } from "../../theme/leaving";
+import { LEAVE } from "../../theme/motion";
 import Checkbox from "../../controls/Checkbox";
 import { KEPT_ON_LEAVING } from "../../controls/keptOnLeaving";
 import Select from "../../controls/Select";
@@ -56,6 +60,8 @@ import { useRefused } from "../../controls/refused";
  */
 export type StyleEditorProps = {
   choice: StyleChoice;
+  /** The style as it is drawn now, where that is still on its way to `choice`: what the settings show. */
+  now?: StyleChoice;
   /**
    * A changed choice. `setting` names the setting a change is to, so that a
    * run of changes to one setting - a slider being dragged - can be taken as
@@ -68,10 +74,18 @@ export type StyleEditorProps = {
 
 export default function StyleEditor({
   choice,
+  now = choice,
   onChange,
   layout = "wide",
 }: StyleEditorProps) {
-  const style = useMemo(() => styleOf(choice), [choice]);
+  const style = useMemo(() => styleOf(now), [now]);
+  const chosen = useMemo(() => styleOf(choice), [choice]);
+  // (a setting under the hand - a slider, a number typed - is followed as it goes; a style chosen or gone back to goes over: Preview)
+  const [byHand, setByHand] = useState<StyleChoice | null>(null);
+  const onHand: StyleEditorProps["onChange"] = (next, setting) => {
+    setByHand(next);
+    onChange(next, setting);
+  };
   // (side by side with the preview only where there is room for both: else as in a narrow panel)
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const roomy = useAtLeastWide(box);
@@ -98,15 +112,31 @@ export default function StyleEditor({
             className="w-full h-8 rounded-md border border-gh-line bg-white pl-8 pr-2 text-sm outline-none focus:border-accel-base focus:ring-2 focus:ring-accel-lightbase"
           />
         </label>
-        {changedCount > 0 && (
-          <button
-            onClick={() => onChange({ ...choice, changes: {} })}
-            className="h-8 px-3 rounded-md border border-gh-line bg-white text-xs text-gh-black hover:bg-gh-base whitespace-nowrap"
-            title={`Take all ${changedCount} changes back to ${baseOf(choice).name}`}
-          >
-            Reset all ({changedCount})
-          </button>
-        )}
+        {/* (its room, and the gap before it, come and go with it: the field gives way evenly) */}
+        <AnimatePresence initial={false}>
+          {changedCount > 0 && (
+            <Leaving key="reset">
+              {(held, leaving) => (
+                <motion.div
+                  {...held}
+                  inert={leaving}
+                  initial={NO_RESET}
+                  animate={{ width: "auto", marginLeft: 0, opacity: 1, transitionEnd: { overflow: "visible" } }}
+                  exit={NO_RESET}
+                  transition={LEAVE}
+                >
+                  <button
+                    onClick={() => onChange({ ...choice, changes: {} })}
+                    className="h-8 px-3 rounded-md border border-gh-line bg-white text-xs text-gh-black hover:bg-gh-base whitespace-nowrap"
+                    title={`Take all ${changedCount} changes back to ${baseOf(choice).name}`}
+                  >
+                    Reset all ({changedCount})
+                  </button>
+                </motion.div>
+              )}
+            </Leaving>
+          )}
+        </AnimatePresence>
       </div>
       {STYLE_GROUPS.map((group) => {
         const inGroup = STYLE_FIELDS.filter(
@@ -128,6 +158,7 @@ export default function StyleEditor({
                   choice={choice}
                   style={style}
                   onChange={onChange}
+                  onHand={onHand}
                   stacked={narrow}
                 />
               ))}
@@ -143,6 +174,7 @@ export default function StyleEditor({
                   choice={choice}
                   style={style}
                   onChange={onChange}
+                  onHand={onHand}
                   stacked={narrow}
                 />
               ))}
@@ -170,11 +202,14 @@ export default function StyleEditor({
       <div className={narrow ? "pt-3" : "contents"}>{fields}</div>
       {/* (narrow, a little wider than the settings it lies over: a chosen preset's ring, scrolled under it, no longer shows at its sides) */}
       <div className={narrow ? "order-first sticky top-0 z-10 -mx-1 px-1 bg-white pb-3 border-b border-gh-line" : "w-[26rem] shrink-0 sticky top-4"}>
-        <Preview style={style} compact={narrow} />
+        <Preview style={chosen} byHand={choice === byHand} compact={narrow} />
       </div>
     </div>
   );
 }
+
+/** Where *Reset all* comes from and goes to: no room, nor the gap before it (`gap-2`). */
+const NO_RESET = { width: 0, marginLeft: -8, opacity: 0, overflow: "hidden" };
 
 const groupId = (g: string) =>
   `style-${g.toLowerCase().replace(/[^a-z]+/g, "-")}`;
@@ -428,34 +463,16 @@ function summary(style: DrawingStyle): string {
 type Magnification = "fit" | 1 | 2 | 4;
 const MAGNIFICATIONS: Magnification[] = ["fit", 1, 2, 4];
 
-function Preview({
-  style,
-  compact = false,
-}: {
-  style: DrawingStyle;
-  compact?: boolean;
-}) {
+/**
+ * What the style draws: a molecule, and the kinds of bond and an arrow.
+ * Another style - one chosen, or gone back to - goes over the one before,
+ * and what lies under it goes along with its height (controls/PageOver); a
+ * setting under the hand (`byHand`) is followed as it goes.
+ */
+function Preview({ style, byHand, compact = false }: { style: DrawingStyle; byHand: boolean; compact?: boolean }) {
   const [mag, setMag] = useState<Magnification>("fit");
-  // placed by the typeface's own letters once they have been read
-  const fonts = useTypefaces(style.fontFamily);
-  const molecule = useMemo(
-    // Fitted, it is drawn large and scaled down to the box.
-    () => sampleSvg(SAMPLE_MOLECULE, style, mag === "fit" ? 4 : mag),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: see above
-    [style, mag, fonts],
-  );
-  const bonds = useMemo(
-    () => [
-      ...SAMPLE_BONDS.map((s) => ({
-        name: s.name,
-        svg: sampleSvg(s, style, 2),
-      })),
-      { name: "Reaction arrow", svg: arrowSampleSvg(style, 2) },
-    ],
-    [style],
-  );
-  // (beside a narrow panel's molecule, the arrow alone)
-  const arrow = useMemo(() => arrowSampleSvg(style, 1.5), [style]);
+  const [shown, setShown] = useState({ style, turn: 0 });
+  if (shown.style !== style) setShown({ style, turn: shown.turn + (byHand ? 0 : 1) });
   return (
     <div>
       <div className="flex items-center justify-between">
@@ -491,6 +508,36 @@ function Preview({
           ))}
         </div>
       </div>
+      <PageOver page={String(shown.turn)}>
+        <Drawings style={style} mag={mag} compact={compact} />
+      </PageOver>
+    </div>
+  );
+}
+
+function Drawings({ style, mag, compact }: { style: DrawingStyle; mag: Magnification; compact: boolean }) {
+  // placed by the typeface's own letters once they have been read
+  const fonts = useTypefaces(style.fontFamily);
+  const molecule = useMemo(
+    // Fitted, it is drawn large and scaled down to the box.
+    () => sampleSvg(SAMPLE_MOLECULE, style, mag === "fit" ? 4 : mag),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: see above
+    [style, mag, fonts],
+  );
+  const bonds = useMemo(
+    () => [
+      ...SAMPLE_BONDS.map((s) => ({
+        name: s.name,
+        svg: sampleSvg(s, style, 2),
+      })),
+      { name: "Reaction arrow", svg: arrowSampleSvg(style, 2) },
+    ],
+    [style],
+  );
+  // (beside a narrow panel's molecule, the arrow alone)
+  const arrow = useMemo(() => arrowSampleSvg(style, 1.5), [style]);
+  return (
+    <>
       <div
         className={clsx(
           "mt-2 rounded-lg border border-gh-line bg-white flex overflow-auto p-3 [&>svg]:m-auto [&>svg]:shrink-0",
@@ -528,7 +575,7 @@ function Preview({
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -539,12 +586,15 @@ function FieldRow({
   choice,
   style,
   onChange,
+  onHand,
   stacked,
 }: {
   field: StyleField;
   choice: StyleChoice;
   style: DrawingStyle;
   onChange: StyleEditorProps["onChange"];
+  /** A value set here, by hand. */
+  onHand: StyleEditorProps["onChange"];
   /** The control below the words rather than beside them, for a narrow panel. */
   stacked: boolean;
 }) {
@@ -555,7 +605,7 @@ function FieldRow({
       field={field}
       style={style}
       changed={key in choice.changes}
-      onSet={(value) => onChange(withSetting(choice, key, value), key)}
+      onSet={(value) => onHand(withSetting(choice, key, value), key)}
       onReset={() => onChange(withSetting(choice, key, preset.style[key] as never), key)}
       resetTitle={`Back to ${preset.name}'s value`}
       stacked={stacked}
