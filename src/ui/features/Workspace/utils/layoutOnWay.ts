@@ -145,6 +145,60 @@ function* whoseIn(d: LaidDrawing, kind: Kind, moves: (part: LayoutPart, at: numb
   }
 }
 
+/** Each thing drawn of the structures gone through, and whose it is: kind by kind, in the drawing's order. */
+type Told = Record<Kind, { mark: Mark; of: Of; i: number }[]>;
+function* toldOf(d: LaidDrawing, moves: (part: LayoutPart, at: number) => boolean): Steps<Told> {
+  const out = {} as Told;
+  for (const kind of KINDS) {
+    const list: Told[Kind] = (out[kind] = []);
+    yield* whoseIn(d, kind, moves, (mark, of, _, i) => void list.push({ mark, of, i }));
+  }
+  return out;
+}
+
+const near0 = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+/** Whether two things drawn are the same, where they are and as they look. */
+function same(kind: Kind, a: Mark, b: Mark): boolean {
+  if (a === b) return true;
+  if (!sameLook(kind, a, b, 1)) return false;
+  if (kind === "lines") {
+    const [p, q] = [a as LineSeg, b as LineSeg];
+    return near0(p.x1, q.x1) && near0(p.y1, q.y1) && near0(p.x2, q.x2) && near0(p.y2, q.y2);
+  }
+  if (kind === "fills" || kind === "circles") {
+    const [p, q] = [a as Circle, b as Circle];
+    return near0(p.c.x, q.c.x) && near0(p.c.y, q.c.y) && !p.arc === !q.arc;
+  }
+  const [p, q] = [(a as Poly).points, (b as Poly).points];
+  return p.length === q.length && p.every((v, k) => near0(v.x, q[k].x) && near0(v.y, q[k].y));
+}
+
+/**
+ * The bonds and atoms, by their names, of which anything drawn is another in
+ * `end` than in `was`: the rest are drawn as the end has them, whatever goes
+ * on elsewhere in their structure - of a large one all but a few, found
+ * without being matched thing by thing.
+ */
+function changedIn(was: Told, end: Told, faint: Layout["faint"]): Set<number | string> {
+  const out = new Set<number | string>();
+  for (const kind of KINDS) {
+    const then = new Map<number | string, { marks: Mark[]; at: number }>();
+    const weak = faint?.[kind];
+    for (const { mark, of, i } of was[kind]) {
+      const its = then.get(of.name);
+      if (its) its.marks.push(mark);
+      else then.set(of.name, { marks: [mark], at: 0 });
+      if (weak && (weak[i] ?? 1) < 1) out.add(of.name);
+    }
+    for (const { mark, of } of end[kind]) {
+      const its = then.get(of.name);
+      if (!its || its.at >= its.marks.length || !same(kind, its.marks[its.at++], mark)) out.add(of.name);
+    }
+    for (const [name, its] of then) if (its.at < its.marks.length) out.add(name);
+  }
+  return out;
+}
+
 /** Whether two things drawn are drawn alike but for where, and in what colour: as wide, of as many points. */
 function alike(kind: Kind, a: Mark, b: Mark, wider: number): boolean {
   if (kind === "lines") {
@@ -218,7 +272,8 @@ function laidAgain(was: LaidDrawing, end: LaidDrawing): Set<number> {
 /** A bond that an atom hangs on: from which, over which way, how far; and how far the bond is cut back at either end, for letters. */
 type Stem = { into: number; dx: number; dy: number; cut: number; cutOut: number };
 /** How far along each bond its drawing reaches, from its atom `a`: least and most, as shares of it. */
-type Spans = Map<number | string, { a: number; least: number; most: number }>;
+type Span = { a: number; least: number; most: number };
+type Spans = { get(name: number | string): Span | undefined };
 
 /** The bond from the atom `into` to the atom `id`, as that hangs on it. */
 function stemTo(into: number, id: number, at: ReadonlyMap<number, Vec2>, spans: Spans): Stem {
@@ -419,23 +474,37 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     }
     for (const { t } of left.values()) relabelled.add(nameIn(t, was.atoms)!.a.id);
   }
-  /** How the bonds of `d` are drawn. */
-  const looksOf = function* (d: LaidDrawing, moves: (part: LayoutPart, at: number) => boolean, at: ReadonlyMap<number, LAtom>, spans: Spans): Steps<Look> {
+  // (whose each thing drawn is, then and now; and of which bonds and atoms any is another: where the structures move, of all)
+  const [toldWas, toldEnd] = [yield* toldOf(was, wasMoves), yield* toldOf(end, endMoves)];
+  const changed = plan.parts.length || !near0(wider, 1) ? null : changedIn(toldWas, toldEnd, was.layout.faint);
+  const isChanged = ({ of }: { of: Of }) => !changed || changed.has(of.name);
+  /** How the bonds of a drawing are drawn, those of which anything is another; and how far along each its drawing reaches - of any other, as it is asked for. */
+  const looksOf = (told: Told, at: ReadonlyMap<number, LAtom>): [Look, Spans] => {
     const looks: Look = new Map();
-    for (const kind of ["lines", "polys"] as const)
-      yield* whoseIn(d, kind, moves, (mark, of) => {
-        const [a, b] = [at.get(of.a), at.get(of.b)];
-        if (of.a === of.b || !a || !b) return;
-        const [least, most] = along(pointsOf(kind, mark), a, b);
-        const s = spans.get(of.name);
-        spans.set(of.name, { a: of.a, least: Math.min(least, s?.least ?? 1), most: Math.max(most, s?.most ?? 0) });
-        if (most - least < WHOLE) looks.set(of.name, "strokes");
-        else if (looks.get(of.name) !== "strokes") looks.set(of.name, kind === "lines" ? "lines" : "shape");
-      });
-    return looks;
+    const spans = new Map<number | string, Span | undefined>();
+    const see = (kind: "lines" | "polys", { mark, of }: { mark: Mark; of: Of }) => {
+      const [a, b] = [at.get(of.a), at.get(of.b)];
+      if (of.a === of.b || !a || !b) return;
+      const [least, most] = along(pointsOf(kind, mark), a, b);
+      const s = spans.get(of.name);
+      spans.set(of.name, { a: of.a, least: Math.min(least, s?.least ?? 1), most: Math.max(most, s?.most ?? 0) });
+      if (most - least < WHOLE) looks.set(of.name, "strokes");
+      else if (looks.get(of.name) !== "strokes") looks.set(of.name, kind === "lines" ? "lines" : "shape");
+    };
+    const seeAll = (those: (t: { of: Of }) => boolean) => {
+      for (const kind of ["lines", "polys"] as const) for (const t of told[kind]) if (those(t)) see(kind, t);
+    };
+    seeAll(isChanged);
+    const get = (name: number | string) => {
+      if (!spans.has(name)) {
+        spans.set(name, undefined);
+        seeAll(({ of }) => of.name === name);
+      }
+      return spans.get(name);
+    };
+    return [looks, { get }];
   };
-  const [spanned, spans]: [Spans, Spans] = [new Map(), new Map()];
-  const [looked, looks] = [yield* looksOf(was, wasMoves, placeOf, spanned), yield* looksOf(end, endMoves, ends, spans)];
+  const [[looked, spanned], [looks, spans]] = [looksOf(toldWas, placeOf), looksOf(toldEnd, ends)];
   // (what hangs on two atoms or more - a ring fused on a bond, a bridge - opens evenly out of the line through them, flat at first: each atom
   //  from its own place along it. What hangs on one:
   //  an atom that came grows out of the one it hangs on, its bond from no length, as far from it as letters at either end need; one that went
@@ -571,9 +640,10 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     type Start = { mark: Mark; of: Of; points: readonly Vec2[]; part: number[]; ax: number[]; ay: number[]; gx: number[]; gy: number[]; strength: number; taken: boolean };
     const starts = new Map<number | string, Start[]>();
     const all: Start[] = [];
-    yield* whoseIn(was, kind, wasMoves, (mark, of, _, i) => {
+    yield;
+    for (const { mark, of, i } of toldWas[kind].filter(isChanged)) {
       const [a, b] = [goes.get(of.a), goes.get(of.b)];
-      if (!a || !b) return;
+      if (!a || !b) continue;
       const points = pointsOf(kind, mark);
       const s: Start = { mark, of, points, part: [], ax: [], ay: [], gx: [], gy: [], strength: was.layout.faint?.[kind]?.[i] ?? 1, taken: false };
       for (const q of points) {
@@ -591,7 +661,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       const same = starts.get(of.name);
       if (same) same.push(s);
       else starts.set(of.name, [s]);
-    });
+    }
     const put = (p: number, x: number, y: number, rx: number, ry: number, sx: number, sy: number) => {
       part.push(p);
       about.push(x, y);
@@ -635,13 +705,14 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     type End = { mark: Mark; of: Of; points: readonly Vec2[]; i: number; from?: Start };
     const wanted: End[] = [];
     const byName = new Map<number | string, End[]>();
-    yield* whoseIn(end, kind, endMoves, (mark, of, _, i) => {
+    yield;
+    for (const { mark, of, i } of toldEnd[kind].filter(isChanged)) {
       const e: End = { mark, of, points: pointsOf(kind, mark), i };
       wanted.push(e);
       const same = byName.get(of.name);
       if (same) same.push(e);
       else byName.set(of.name, [e]);
-    });
+    }
     const met = new Map<End, { s: Start; first: number; way: number }>();
     for (const [name, its] of byName) {
       // (of a bond on its way in already: its own, however far it has come)
@@ -794,6 +865,10 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     }
     on ||= answered.size > 0 || leaves.size > 0;
     const list = (end.layout[kind] ?? []) as readonly Mark[];
+    if (!answered.size && !leaves.size) {
+      marks[kind] = list as Mark[];
+      continue;
+    }
     const out: (Drawn | Mark)[] = [];
     let i = 0;
     parts.forEach((p, k) => {

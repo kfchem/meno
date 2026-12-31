@@ -90,6 +90,8 @@ const NO_LEVELS: ReadonlyMap<number, number> = new Map();
 const NO_PLACES: ReadonlyMap<number, Pt> = new Map();
 /** Where none of the atoms moves. */
 const STAYS: GlidePlan = { parts: [] };
+/** How far on a structure that goes over where it stands is begun, in ms: a frame's step. The change draws it so itself, and the frame that shows it draws nothing again. */
+const FIRST_STEP = 1000 / 60;
 const NONE_COMING = { appeared: {}, fresh: [], held: NO_IDS } as const;
 
 /** The share of its size one as strong as what a conversation deleted is drawn has (utils/appear `strengthAt`). */
@@ -341,7 +343,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // (each atom as it was drawn last)
   const shown = useRef<LAtom[]>([]);
   // (`was`: of many structures, the drawing they leave, gone from to the one laid out at the end, `e` of the way - utils/layoutOnWay)
-  const glide = useRef<{ plan: GlidePlan; from: Map<number, Pt>; start: number; sizes?: Map<number, number>; was?: LaidDrawing; e: number; way?: LayoutWay } | null>(null);
+  const glide = useRef<{ plan: GlidePlan; from: Map<number, Pt>; start: number; sizes?: Map<number, number>; was?: LaidDrawing; e: number; way?: LayoutWay; undrawn?: boolean; at?: { e: number; tint: number; layout: LaidOut } } | null>(null);
   const planned = useRef<LAtom[] | null>(null);
   // (the whole drawing as it was when last planned: a record of a stack of
   // drawings coming into sight - its stack laid out as a grid - goes from
@@ -582,8 +584,14 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const comes = appearing.current || leavingNow.current;
     const g = glide.current;
     const gap = gapEase.current;
+    const before = moveClock.now();
     const moves = moveClock.tick(dt, g != null || gap != null || sides.current.busy);
     if (!comes && !moves) return;
+    // (a way begun since the last frame: a step on already, as the change it is of drew it - shown so by this frame, only what else moves going on)
+    if (g?.undrawn) {
+      g.undrawn = false;
+      g.start += moveClock.now() - before;
+    }
     if (comes && !first?.alone) {
       const was = appearClock.now();
       appearClock.tick(dt);
@@ -860,9 +868,12 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       const end: LaidDrawing = { atoms: ended, bonds, layout };
       const way = wayBetween(strokeMade(was, end), end, STAYS, inksOf(opts), () => labelReach(layout, ended, opts));
       if (!way.goes) return layout;
-      glide.current = { plan: STAYS, from: new Map(), start: moveClock.now(), was, e: 0, way };
+      const e = easeOut(FIRST_STEP / GLIDE_MS);
+      const tint = FIRST_STEP / TINT_MS;
+      const first = layoutOnWay(way, e, tint);
+      glide.current = { plan: STAYS, from: new Map(), start: moveClock.now() - FIRST_STEP, was, e, way, undrawn: true, at: { e, tint, layout: first } };
       endLaid.current = { from: [ended, bonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel], layout };
-      return layoutOnWay(way, 0);
+      return first;
     }
     // (a gap where two bonds cross as it is at the end, too: what is on its way to it goes over with the rest, not a step of the gap's own at each frame)
     const from = [ended, bonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel];
@@ -881,7 +892,11 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       g.way = there ? f.way : wayBetween(g.was, { atoms: ended, bonds, layout: end }, g.plan, inksOf(opts));
     }
     const f = ahead.current?.from;
-    return g.e === 0 && f?.first && f.way === g.way ? f.first.layout : layoutOnWay(g.way, g.e, Math.min(1, (moveClock.now() - g.start) / TINT_MS));
+    if (g.e === 0 && f?.first && f.way === g.way) return f.first.layout;
+    // (as far on as it is drawn: the same drawing, and nothing of it drawn again)
+    const tint = Math.min(1, (moveClock.now() - g.start) / TINT_MS);
+    if (!g.at || Math.abs(g.at.e - g.e) + Math.abs(g.at.tint - tint) > 1e-9) g.at = { e: g.e, tint, layout: layoutOnWay(g.way, g.e, tint) };
+    return g.at.layout;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- over: a frame of the way; the model and what else is read with it, as a way begins
   }, [written, drawnAtoms, ended, bonds, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel, over]);
   // (an atom dragged: a double bond's second line that goes to its other side goes across meanwhile - utils/sideOver)

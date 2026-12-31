@@ -3,7 +3,7 @@ import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layout
 import type { Atom, Bond, Circle, Layout, LineSeg } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
-import { partsOf, planGlide } from "./glide";
+import { glideAt, partsOf, planGlide } from "./glide";
 import { labelReach } from "../workflow/selectionSet";
 import { atomsOnWay, layoutOnWay, strokeMade, wayBetween, type LaidDrawing } from "./layoutOnWay";
 
@@ -562,6 +562,56 @@ describe("a structure that atoms come to, or go from", () => {
     const on = from(mid, more);
     expect(sorted(layoutOnWay(on, 0))).toEqual(sorted(mid.layout));
     expect(level(layoutOnWay(on, 0.5), 0).map((l) => l.map((v) => Math.round(v * 1e6) / 1e6))).toEqual([[0, 1.5], [1.5, 2.55], [2.55, 3.3]]);
+  });
+
+  it("takes of a long chain only what is another on its way: beside an atom put on, a line of another colour, one that was faint, a line gone from beside another", () => {
+    const chain: A[] = Array.from({ length: 60 }, (_, k) => [k + 1, 1.3 * k, k % 2 ? 0.75 : 0]);
+    const bonds: B[] = chain.slice(1).map(([id]) => [id - 1, id, id === 40 ? 2 : 1]);
+    const [before, after] = [laid(chain, bonds), laid([...chain, [100, 1.3 * 20, -1.5]], [...bonds, [21, 100]])];
+    const onWay = (a: LaidDrawing) => {
+      const { marks } = from(a, after);
+      return { lines: marks.lines.filter((m) => "mark" in m).length, fills: marks.fills.filter((m) => "mark" in m).length };
+    };
+    // (the new bond, and where it meets the two beside it)
+    const plain = onWay(before);
+    expect(plain.lines).toBeLessThanOrEqual(3);
+    // (the line `k` of the start changed: `of` what it was)
+    const changed = (k: number, of: (l: LineSeg) => LineSeg[]) => ({ ...before, layout: { ...before.layout, lines: before.layout.lines.flatMap((l, i) => (i === k ? of(l) : [l])) } });
+    const k = 50;
+    expect(onWay(changed(k, (l) => [{ ...l, color: "#ff0000" }])).lines).toBe(plain.lines + 1);
+    expect(onWay(changed(k, (l) => [{ ...l, y1: l.y1 + 0.01 }])).lines).toBe(plain.lines + 1);
+    const faint = { ...before, layout: { ...before.layout, faint: { lines: before.layout.lines.map((_, i) => (i === k ? 0.5 : 1)) } } };
+    expect(onWay(faint).lines).toBe(plain.lines + 1);
+    expect(lines(layoutOnWay(from(faint, after), 0)).length).toBe(lines(layoutOnWay(from(before, after), 0)).length);
+    expect(layoutOnWay(from(faint, after), 0.5).faint!.lines!.filter((v) => v > 0.6 && v < 0.9)).toHaveLength(1);
+    // (one line more of a bond at the start than at the end: closes onto the one left, not gone at once)
+    const [two] = before.layout.parts![0].whose!.lines.flatMap((w, i, all) => (all.indexOf(w) !== i ? [i] : []));
+    const single = laid(after.atoms.map((a) => [a.id, a.x, a.y] as A), after.bonds.map((b) => [after.atoms[b.a1].id, after.atoms[b.a2].id] as B));
+    const closing = layoutOnWay(from(before, single), 0.5);
+    expect(two).toBeGreaterThan(0);
+    expect(closing.lines.length).toBe(single.layout.lines.length + 1);
+    // (and one more at the end than at the start, the first as it was: parts from that one, not there at once)
+    const [part] = before.layout.parts!;
+    const without = <T,>(all: readonly T[]) => all.filter((_, i) => i !== two);
+    const one: LaidDrawing = { ...before, layout: { ...before.layout, lines: without(before.layout.lines), parts: [{ ...part, lines: part.lines - 1, whose: { ...part.whose!, lines: without(part.whose!.lines) } }] } };
+    const parting = layoutOnWay(from(one, after), 0);
+    expect(lines(parting).filter((l) => !one.layout.lines.some((m) => Math.hypot(l.x1 - m.x1, l.y1 - m.y1) + Math.hypot(l.x2 - m.x2, l.y2 - m.y2) < 0.1) && size(l) > 0.1)).toEqual([]);
+  });
+
+  it("has a bond that ends where it was go with its atoms all the same, where the rest of its structure is turned about it", () => {
+    const chain = (turn: number) => laid([[1, -1.5, 0], [2, 0, 0], ...[1, 2, 3, 4, 5].map((k): A => [k + 2, 1.5 * k * Math.cos(turn), 1.5 * k * Math.sin(turn)])], [1, 2, 3, 4, 5, 6].map((k): B => [k, k + 1]));
+    const [a, b] = [chain(0.3), chain(1.7)];
+    const places = (d: LaidDrawing) => new Map(d.atoms.map((x) => [x.id, { x: x.x, y: x.y }]));
+    const plan = planGlide(places(a), places(b), [[1, 2, 3, 4, 5, 6, 7]]);
+    const way = wayBetween(a, b, plan, inks);
+    for (const e of [0.3, 0.6]) {
+      const at = glideAt(plan, places(a), e);
+      const [first] = layoutOnWay(way, e).lines;
+      const [p, q] = [at.get(1)!, at.get(2)!];
+      expect(Math.hypot(p.x + 1.5, p.y)).toBeGreaterThan(0.1);
+      expect(Math.min(Math.hypot(first.x1 - p.x, first.y1 - p.y), Math.hypot(first.x2 - p.x, first.y2 - p.y))).toBeLessThan(1e-6);
+      expect(Math.min(Math.hypot(first.x1 - q.x, first.y1 - q.y), Math.hypot(first.x2 - q.x, first.y2 - q.y))).toBeLessThan(1e-6);
+    }
   });
 
   it("is on no way where a whole structure comes beside one that stays", () => {

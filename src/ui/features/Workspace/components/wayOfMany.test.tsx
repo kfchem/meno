@@ -12,7 +12,7 @@ import HoverOverlay2D from "./HoverOverlay2D";
 import { PageSeenContext } from "./pageSeen";
 import { heard } from "./pressHeld";
 import { labelReach } from "../workflow/selectionSet";
-import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
+import { useDrawnClock, useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import type { Drawn } from "../store/types";
 
 /** How many structures were laid out from the beginning. */
@@ -299,6 +299,8 @@ describe("a structure drawn otherwise where it stands", () => {
   /** The largest step of any line from one drawing to the next, each from the nearest there was. */
   const step = (a: number[][], b: number[][]) => Math.max(...b.map((l) => Math.min(...a.map((m) => Math.max(...l.map((v, k) => Math.abs(v - m[k])))))));
 
+  // (a way begins one step on, as the change is made: the frame of the change is laid out and drawn once, not where it sets off and then a step on.
+  //  So what is drawn right after a change is not what was, but a frame's step from it)
   it("sets off in the frame of the change from what was drawn, the document changed already, and is there in thirteen", async () => {
     const { doc, frame, now } = await page(3);
     const id = doubleOf(now());
@@ -307,7 +309,8 @@ describe("a structure drawn otherwise where it stands", () => {
     await order(doc, id, 1);
     expect(doc.getState().model.bonds.find((b) => b.id === id)!.order).toBe(1);
     expect(now().end!.layout.lines.length).toBe(before.layout.lines.length - 1);
-    expect(step(drawn(before), drawn(now()))).toBeLessThan(1e-9);
+    expect(step(drawn(before), drawn(now()))).toBeGreaterThan(0.02);
+    expect(step(drawn(before), drawn(now()))).toBeLessThan(0.1);
     const seen = [drawn(now())];
     let frames = 0;
     while (now().end && frames < 40) {
@@ -362,7 +365,7 @@ describe("a structure drawn otherwise where it stands", () => {
       const was = drawn(now());
       await act(async () => back());
       expect(now().goingOver).toBe(true);
-      expect(step(was, drawn(now()))).toBeLessThan(1e-9);
+      expect(step(was, drawn(now()))).toBeLessThan(0.1);
       for (let i = 0; i < 16; i++) await frame();
       expect(now().goingOver).toBe(false);
     }
@@ -417,13 +420,18 @@ describe("a structure drawn otherwise where it stands", () => {
     const fill = (c: string | null) => act(async () => doc.edit("fill", (d) => ({ ...d, ringFills: c ? { [key]: c } : {} })));
     await fill("#ff0000");
     const under = () => ({ n: now().layout.under?.length ?? 0, c: now().layout.under?.[0]?.color, s: now().layout.faint?.under?.[0] ?? 1 });
-    expect(under()).toEqual({ n: 1, c: "#ff0000", s: 0 });
+    // (one step on already)
+    expect(under()).toMatchObject({ n: 1, c: "#ff0000" });
+    expect(under().s).toBeGreaterThan(0.1);
+    expect(under().s).toBeLessThan(0.3);
     for (let i = 0; i < 4; i++) await frame();
     const half = under().s;
     expect(half).toBeGreaterThan(0.3);
     expect(half).toBeLessThan(1);
     await fill("#0000ff");
-    expect(under()).toEqual({ n: 1, c: "#ff0000", s: half });
+    expect(under().s).toBeGreaterThan(half);
+    expect(under().s).toBeLessThan(half + 0.25);
+    expect(under().c).toMatch(/^#[c-f]/);
     for (let i = 0; i < 3; i++) await frame();
     expect(under().c).not.toBe("#ff0000");
     expect(under().c).not.toBe("#0000ff");
@@ -450,9 +458,9 @@ describe("a structure that atoms come to, or go from", () => {
     // (hits go by the document's drawing)
     expect(now().end!.atoms).toHaveLength(8);
     expect(total({ ...now(), layout: now().end!.layout })).toBeGreaterThan(was + 1.4);
-    expect(total(now())).toBeCloseTo(was, 1);
+    // (begun one step on: the frame of the change shows that much of it)
     let last = total(now());
-    const steps: number[] = [];
+    const steps = [last - was];
     for (let i = 0; i < 16; i++) {
       await frame();
       steps.push(total(now()) - last);
@@ -465,6 +473,34 @@ describe("a structure that atoms come to, or go from", () => {
     expect(now().goingOver).toBe(false);
   });
 
+  it("is drawn once in the frame of the change: it begins one step on, that frame takes no step of its own, and what else moves is told of it", async () => {
+    let told = 0;
+    const step = () => void told++;
+    const Hears = () => (useDrawnClock(true, step), null);
+    for (const beside of [null, <Hears key="hears" />]) {
+      const { doc, frame, now } = await page(1, beside);
+      const was = total(now());
+      await grown(doc);
+      const first = now();
+      expect(first.goingOver).toBe(true);
+      expect(total(first)).toBeGreaterThan(was + 0.15);
+      told = 0;
+      await frame();
+      expect(now()).toBe(first);
+      expect(told).toBe(beside ? 1 : 0);
+      const steps = [total(first) - was];
+      for (let i = 0; i < 14; i++) {
+        const last = total(now());
+        await frame();
+        steps.push(total(now()) - last);
+      }
+      expect(steps[1]).toBeGreaterThan(0.1);
+      // (each no longer than the one before it: no step left out, none taken twice)
+      expect(steps.every((s, i) => !i || s <= steps[i - 1] + 1e-6)).toBe(true);
+      expect(now().goingOver).toBe(false);
+    }
+  });
+
   it("draws back as it is undone or deleted, in the middle too, and grows again as it is done again", async () => {
     const { doc, frame, now } = await page(1);
     const was = total(now());
@@ -473,18 +509,21 @@ describe("a structure that atoms come to, or go from", () => {
     const mid = total(now());
     await act(async () => doc.undo());
     expect(doc.getState().model.atoms).toHaveLength(7);
-    expect(total(now())).toBeCloseTo(mid, 6);
+    // (a step on from where it was drawn, as the change is made)
+    expect(total(now())).toBeLessThan(mid);
+    expect(total(now())).toBeGreaterThan(mid - 0.4);
     await frame();
     expect(total(now())).toBeLessThan(mid);
     expect(total(now())).toBeGreaterThan(was + 0.1);
     const half = total(now());
     await act(async () => doc.redo());
-    expect(total(now())).toBeCloseTo(half, 6);
+    expect(total(now())).toBeGreaterThan(half);
+    expect(total(now())).toBeLessThan(half + 0.4);
     for (let i = 0; i < 16; i++) await frame();
     expect(total(now())).toBeGreaterThan(was + 1.4);
     const gone = newest(doc);
     await act(async () => doc.edit("delete", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.filter((a) => a.id !== gone), bonds: d.model.bonds.filter((b) => b.a !== gone && b.b !== gone) } })));
-    expect(total(now())).toBeGreaterThan(was + 1.4);
+    expect(total(now())).toBeGreaterThan(was + 1.1);
     for (let i = 0; i < 16; i++) await frame();
     expect(total(now())).toBeCloseTo(was, 6);
   });
@@ -498,7 +537,8 @@ describe("a structure that atoms come to, or go from", () => {
       await grown(doc, base);
       base = newest(doc);
       expect(doc.getState().model.atoms).toHaveLength(8 + k);
-      expect(Math.abs(total(now()) - last)).toBeLessThan(0.05);
+      most = Math.max(most, Math.abs(total(now()) - last));
+      last = total(now());
       for (let i = 0; i < 2; i++) {
         await frame();
         most = Math.max(most, Math.abs(total(now()) - last));
