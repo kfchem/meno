@@ -148,3 +148,74 @@ describe("bond orders of a calculation's structure, its charge and spin said", (
     expect(read(ring(0.13), { charge: 0, multiplicity: 3 }).clear).toBe(false);
   });
 });
+
+/** The hydrogens of a flat ring's atoms `at`, each in the ring's plane, away from it: the ring from atom `r` on, of six. */
+const ringH = (r: number, at: number[]): Row[] => at.map((i): Row => ["H", r + i, 1.08, r + ((i + 1) % 6), 120, r + ((i + 2) % 6), 180]);
+/** A phenyl's six carbons from atom `at` on, its first on atom `to`, `link` long, and its lengths. */
+const phenyl = (at: number, to: number, link: number, of: number, from: number, d = [1.4, 1.385, 1.39, 1.39, 1.385]) => sixRing(at, ["C", "C", "C", "C", "C", "C"], d, to, link, of, from);
+
+describe("bond orders of a conjugated molecule whose electrons are shared unevenly", () => {
+  it("are given to a donor and an acceptor across a ring: a dimethylaminobenzylidene malononitrile, quinoid but whole", () => {
+    // N-ring-CH=C(CN)2: every bond of the way between lies between a double's length and a single's
+    const s = solid([
+      ...sixRing(0, ["C", "C", "C", "C", "C", "C"], [1.417, 1.37, 1.412, 1.412, 1.37]), ["N", 0, 1.35, 1, 120, 2, 180], ["C", 6, 1.455, 0, 120, 1, 0], ["C", 6, 1.455, 0, 120, 1, 180],
+      ["C", 3, 1.42, 2, 120, 1, 180], ["C", 9, 1.37, 3, 128, 2, 0], ["C", 10, 1.415, 9, 120, 3, 0], ["C", 10, 1.415, 9, 120, 3, 180], ["N", 11, 1.16, 10, 179, 9, 0], ["N", 12, 1.16, 10, 179, 9, 0],
+      ...ringH(0, [1, 2, 4, 5]), ["H", 9, 1.09, 3, 116, 2, 180], ...methyl(7, 6, 0), ...methyl(8, 6, 0),
+    ], [[5, 0]]);
+    expect(said(s)).toBe("C0=C5 C10=C9 C1=C2 C3=C4 C11#N13 C12#N14".split(" ").sort().join(" "));
+  });
+  it("are given to a molecule whose rings share a donor's pair: isobenzofuran's four double bonds, two of them outside its six-ring", () => {
+    // (its places for C-O 1.34, C=C 1.38 and 1.36, C-C 1.44, 1.41 and 1.42; the other half is its mirror image)
+    const half: [string, number, number][] = [["C", -0.7215, 0], ["C", -1.42, -1.229], ["C", -0.71, -2.39], ["C", -1.078, 1.331], ["H", -2.5, -1.2], ["H", -1.24, -3.33], ["H", -2.1, 1.69]];
+    const atoms = [...half, ...half.map(([el, x, y]) => [el, -x, y] as const), ["O", 0, 2.127] as const].map(([el, x, y]) => ({ el, x, y, z: 0 }));
+    const bonds = [...[[0, 1], [1, 2], [0, 3], [1, 4], [2, 5], [3, 6]].flatMap(([a, b]) => [[a, b], [a + 7, b + 7]]), [0, 7], [2, 9], [3, 14], [10, 14]].map(([a1, a2]) => ({ a1, a2, order: 1 }));
+    expect(said({ atoms, bonds })).toBe("C0=C3 C10=C7 C1=C2 C8=C9");
+  });
+  it("are given to a zwitterion as it is written: 3-hydroxypyridine's, its hydrogen on the nitrogen", () => {
+    const s = solid([...sixRing(0, ["C", "C", "C", "C", "N", "C"], [1.44, 1.375, 1.395, 1.34, 1.335]), ["O", 0, 1.26, 1, 120, 2, 180], ...ringH(0, [1, 2, 3, 5]), ["H", 4, 1.01, 5, 120, 0, 180]], [[5, 0]]);
+    expect(said(s)).toMatch(/ N4\+ O6-$/);
+  });
+  it("count a cumulated group's electrons as they are: a ketene's four, a sulfinylamine's four", () => {
+    const ketene = solid([["C"], ["C", 0, 1.32], ["O", 1, 1.17, 0, 179.9], ["C", 0, 1.47, 1, 121], ...phenyl(3, 0, 1.47, 1, 2).slice(1), ...phenyl(9, 0, 1.48, 1, 3).map((r, i): Row => (i ? r : ["C", 0, 1.48, 1, 119, 3, 180])), ...ringH(3, [1, 2, 3, 4, 5]), ...ringH(9, [1, 2, 3, 4, 5])], [[8, 3], [14, 9]]);
+    expect([read(ketene).clear, said(ketene).split(" ").length, said(ketene).startsWith("C0=C1 "), said(ketene).includes("C1=O2")]).toEqual([true, 8, true, true]);
+    const sulfinyl = solid([["O"], ["S", 0, 1.47], ["N", 1, 1.53, 0, 118], ...phenyl(3, 2, 1.385, 1, 0), ...ringH(3, [1, 2, 3, 4, 5])], [[8, 3]]);
+    expect(said(sulfinyl)).toMatch(/N2=S1 O0=S1$/);
+  });
+  it("leave a ring of four its long and its short bonds: cyclobutadiene", () => {
+    expect(said(solid([["C"], ["C", 0, 1.34], ["C", 1, 1.56, 0, 90], ["C", 2, 1.34, 1, 90, 0, 0], ["H", 0, 1.08, 1, 135, 2, 180], ["H", 1, 1.08, 0, 135, 3, 180], ["H", 2, 1.08, 3, 135, 0, 180], ["H", 3, 1.08, 2, 135, 1, 180]], [[3, 0]]))).toBe("C0=C1 C2=C3");
+  });
+  it("are not given silently to a radical whose lengths they are not: phenoxyl's, read as a phenolate", () => {
+    // (its C-O 1.25, then 1.45, 1.37 and 1.40 round the ring; a phenolate's are 1.27, 1.44, 1.38 and 1.40)
+    const at: [string, number, number][] = [["C", 0, 0], ["C", 1.234, 0.759], ["C", 1.215, 2.126], ["C", 0, 2.819], ["C", -1.215, 2.126], ["C", -1.234, 0.759], ["O", 0, -1.25], ["H", 2.18, 0.24], ["H", 2.15, 2.66], ["H", 0, 3.9], ["H", -2.15, 2.66], ["H", -2.18, 0.24]];
+    const s: Solid = { atoms: at.map(([el, x, y]) => ({ el, x, y, z: 0 })), bonds: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [1, 7], [2, 8], [3, 9], [4, 10], [5, 11]].map(([a1, a2]) => ({ a1, a2, order: 1 })) };
+    expect(said(s)).toMatch(/O6- not certain$/);
+  });
+});
+
+describe("a file with hydrogens missing", () => {
+  /** Two carbons, one bond `d` long, each with two others at a saturated atom's angles: an ethane's with a hydrogen of each left out. */
+  const pair = (d: number, angle: number, turn: number) => solid([["C"], ["C", 0, d], ["H", 0, 1.09, 1, angle], ["H", 0, 1.09, 1, angle, 2, turn], ["H", 1, 1.09, 0, angle, 2, 180], ["H", 1, 1.09, 0, angle, 2, 180 + turn]]);
+  it("is told by its carbons' angles where a poor length does not tell: no double bond between two that are not flat", () => {
+    expect(said(pair(1.41, 110, 120))).toBe("C0=C1 not certain");
+    expect(said(pair(1.41, 120, 180))).toBe("C0=C1");
+    // (by its length alone, as it is in a good structure)
+    expect(said(pair(1.53, 120, 180))).toBe("C0=C1 not certain");
+  });
+  it("is not told by an ylide's carbon, which is no flatter than an amine's nitrogen", () => {
+    const ylide = solid([["P"], ["C", 0, 1.68], ...[0, 120, 240].map((t): Row => ["C", 0, 1.81, 1, 112, t ? 2 : undefined, t]), ["H", 1, 1.09, 0, 110, 2, 60], ["H", 1, 1.09, 0, 110, 2, 180], ...methyl(2, 0, 1), ...methyl(3, 0, 1), ...methyl(4, 0, 1)]);
+    expect(said(ylide)).toBe("C1=P0");
+  });
+  it("is not taken for one by a bond to a carbon that has all four of its own, however short", () => {
+    const acetone = (d: number) => solid([["C"], ["O", 0, 1.22], ["C", 0, 1.5, 1, 121], ["C", 0, d, 1, 121, 2, 180], ...methyl(2, 0, 1), ...methyl(3, 0, 1)]);
+    expect([said(acetone(1.5)), said(acetone(1.33))]).toEqual(["C0=O1", "C0=O1"]);
+  });
+  it.each<[string, () => Solid]>([
+    ["an alcohol's O-H and C-H", () => solid([["C"], ["O", 0, 1.42], ["C", 0, 1.52, 1, 110], ["H", 0, 1.09, 1, 109, 2, 120], ...methyl(2, 0, 1)])],
+    ["an amine's N-H and C-H", () => solid([["C"], ["N", 0, 1.46], ["C", 0, 1.52, 1, 110], ["H", 0, 1.09, 1, 109, 2, 120], ["H", 1, 1.01, 0, 110, 2, 180], ...methyl(2, 0, 1)])],
+    ["a methyl's three, but one", () => solid([["C"], ["C", 0, 1.53], ["C", 1, 1.53, 0, 112], ...methyl(0, 1, 2).slice(0, 2), ["H", 1, 1.09, 0, 109, 2, 120], ["H", 1, 1.09, 0, 109, 2, 240], ...methyl(2, 1, 0)])],
+    ["a cation's charge, and an anion's", () => solid([["C"], ["O", 0, 1.38], ["C", 0, 1.52, 1, 112], ["H", 0, 1.1, 1, 112, 2, 122], ["H", 0, 1.1, 1, 112, 2, 238], ...methyl(2, 0, 1)])],
+  ])("is never given for what it is not: %s", (_, make) => {
+    const r = read(make());
+    expect(r.clear && !r.unsaid.charge).toBe(false);
+  });
+});

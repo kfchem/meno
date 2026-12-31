@@ -179,9 +179,12 @@ describe("a molecule in 3D whose file gives no bond orders", () => {
   });
 
   it("is read as it fits best, the atoms told where a carbon may as well have a hydrogen as a double bond", () => {
-    // (a bond midway between succinic acid's and fumaric acid's, its angles too: the two carbons it joins)
+    // (a bond midway between succinic acid's and fumaric acid's, its angles too: the two carbons it joins - and the rest of fumaric acid's
+    //  heavy atoms, whose bonds with one electron more would have such a middle one)
     const r = read(fourAcid(1.43, 117, 1.5));
-    expect([r.ordersUnknown, r.doubtful.map((i) => r.atoms[i].from).sort((p, q) => p - q)]).toEqual([false, [4, 5]]);
+    expect([r.ordersUnknown, r.doubtful.map((i) => r.atoms[i].from).sort((p, q) => p - q)]).toEqual([false, [0, 1, 2, 4, 5, 6, 7, 8]]);
+    // (nearer to succinic acid's than that, or to fumaric acid's: the one or the other, and nothing told)
+    for (const [middle, angle] of [[1.52, 112], [1.34, 122]]) expect(read(fourAcid(middle, angle, 1.5)).doubtful).toEqual([]);
   });
 
   /** The corners of a ring whose sides are `sides` long, in order round it, on a circle about the origin, the first on its right. */

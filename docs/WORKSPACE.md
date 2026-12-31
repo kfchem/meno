@@ -3674,7 +3674,13 @@ is asked, at hand or not. Pure logic in
     benzyne's are. A bond outside the range of its order's length is told
     (`lib/chem/lengthsOff`), as without them; so is a sulfur's or a
     phosphorus's single bond to oxygen longer than 1.8 A (1.57 to 1.75), but
-    a sulfurane's: sulfur trioxide with a water beside it. A hydrogen on no atom, one
+    a sulfurane's: sulfur trioxide with a water beside it. Not told is a
+    bond to a carbon that has four neighbours, which is single however short
+    it is; and a ring of four's bonds are held to their own orders,
+    not to ones shared round the ring (cyclobutadiene). A carbon read with a
+    double bond to carbon, nitrogen or oxygen whose three angles come to less
+    than 340 degrees (360 where it is flat, 328 where it has a fourth bond)
+    is told too: hydrogens are missing there. A hydrogen on no atom, one
     between two atoms bonded to both, and a hydrogen bond of 1.5 A or less
     from a cation to an anion, whose proton either may have, are told at
     those atoms.
@@ -3691,7 +3697,13 @@ is asked, at hand or not. Pure logic in
     of 5 to 48 atoms (`lib/chem/electronsNear`) the lengths a simple
     molecular orbital calculation gives for the electrons read, and for one
     and two more and fewer, are held against those of the molecule: where
-    another number fits clearly better, every atom of the part is told. A
+    another number fits clearly better, every atom of the part is told. An
+    atom holds its electrons the less the more it has, so that a donor and an
+    acceptor in one molecule (a squaramide, a dimethylaminobenzylidene
+    malononitrile) share them as they do; and all lengths may be 0.01 A or so
+    longer or shorter together, as another method's are. For an ion whose
+    charge the file does not give, less is enough to tell the radical without
+    one: phenoxyl's lengths are not taken for a phenolate's. A
     force field's rings, their six bonds evened out, are not taken for an
     ion's: the evened lengths are one more thing they are held against. A
     metal's porphyrin is told so too, and is drawn as its oxidised ring with

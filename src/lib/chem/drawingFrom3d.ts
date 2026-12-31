@@ -20,12 +20,13 @@ import { COORDINATION_BOND } from "./molecule";
 import { ordersFromGeometry } from "./ordersFromGeometry";
 import { rivalled } from "./orderRivals";
 import { chargesPaired, dianionNear } from "./orderSettled";
-import { aromaticForm } from "./perception/aromatic";
+import { AROMATIC, aromaticForm } from "./perception/aromatic";
 import { metal } from "./perception/elements";
 import { hydrogensFolded, plainHydrogenAtoms } from "./perception/fold";
 import { isQuadruple } from "./perception/graph";
 import { valenceCounts, valencesAt, type Radical } from "./perception/hydrogens";
 import { kekuleOrders } from "./perception/kekule";
+import { smallestRings } from "./perception/rings";
 import { inSmallRing } from "./perception/stereo/candidates";
 import { clearlyConfiguredFrom, type Place } from "./perception/stereo/from3d";
 import { movingCN } from "./perception/stereo/movingCN";
@@ -125,6 +126,8 @@ function heldBetween(atoms: readonly { el: string; x: number; y: number; z: numb
 const CLEAR = 10;
 /** An atom of two double bonds, or of a triple one, has its two neighbours at an angle of at least this, in degrees: 180, and little less in a ring - 163 of cyclonona-1,2-diene's allene, 156 of cyclooctyne's; a carbene's is 100 to 115. */
 const STRAIGHT = 150;
+/** The three angles about a carbon of three neighbours, in degrees all together: 360 where it is flat, 328 where it lacks a fourth; under this it is not flat (./ordersFromGeometry). */
+const PYRAMID_SUM = 340;
 /** A hydrogen bond from a cation to an anion this short, in angstroms, or shorter, is a proton that either may have (1.55 and up where it is the cation's, 1.2 where it is half way). */
 const PROTON_NEAR = 1.5;
 /** A chloride, bromide or iodide has its hydrogen further off by so much, in angstroms: by its radius more than an oxygen's. */
@@ -457,8 +460,18 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   if (doubtful && !ordersUnknown && counts) doubtful.push(...looseOxygens(atoms, read.list));
   else if (doubtful && !ordersUnknown) {
     const { bonds: kinds } = aromaticForm({ atoms: out, bonds });
-    const off = disagreement(lengthsOff(out.map((a) => ({ ...atoms[a.from], charge: a.charge })), kinds));
-    doubtful.push(...(off?.bonds.flatMap(({ bond }) => [out[bonds[bond].a].from, out[bonds[bond].b].from]) ?? []), ...looseOxygens(atoms, read.list));
+    // (a ring of four with its double bonds in turn has them in their places: they are not shared round it)
+    const fours = new Set(smallestRings(out.length, bonds.map((b) => [b.a, b.b] as const)).filter((ring) => ring.length === 4).flat());
+    const held = kinds.map((b, k) => (b.order === AROMATIC && fours.has(b.a) && fours.has(b.b) ? bonds[k] : b));
+    const lengths = lengthsOff(out.map((a) => ({ ...atoms[a.from], charge: a.charge })), held);
+    // (a bond to a carbon of four neighbours, its hydrogens the file's own, is single, however short: no other compound has them all)
+    const full = (i: number) => !marked && all[i].el === "C" && near[i].length > 3;
+    const off = disagreement({ ...lengths, off: lengths.off.filter(({ bond }) => !full(out[bonds[bond].a].from) && !full(out[bonds[bond].b].from)) });
+    // (a carbon read flat that stands as one of four bonds does: hydrogens are missing in the file)
+    const pyramid = (i: number) => all[i].el === "C" && !polar[i] && near[i].length === 3 && !toMetal[i].length && near[i].reduce((sum, p, k) => sum + degreesAt(place(i), place(p), place(near[i][(k + 1) % 3])), 0) < PYRAMID_SUM;
+    // (not one doubly bonded to sulfur or phosphorus, an ylide's)
+    const bent = read.list.flatMap(({ a, b, order }) => (order === 2 ? [[a, b], [b, a]].flatMap(([i, to]) => (["C", "N", "O"].includes(all[to].el) && pyramid(i) ? [i] : [])) : []));
+    doubtful.push(...(off?.bonds.flatMap(({ bond }) => [out[bonds[bond].a].from, out[bonds[bond].b].from]) ?? []), ...bent, ...looseOxygens(atoms, read.list));
   }
   const input = tiedDropped(alikeDropped({ ...folded, atoms: folded.atoms.map((a, k) => ({ ...a, hs: hydrogens[k] })) }));
   return {

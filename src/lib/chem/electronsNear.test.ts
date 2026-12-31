@@ -44,6 +44,41 @@ describe("the lengths a conjugated part's electrons ask", () => {
     expect([benzene.expected(6) != null, benzene.expected(7), benzene.expected(-7)]).toEqual([true, null, null]);
   });
 
+  it("furan's and quinone's, as they are known, within 0.025 angstroms, and pyrrole's within 0.01", () => {
+    // (a ring of `els`, its bonds `sides`; an oxygen on each of `oxo`, a hydrogen on the others but an O)
+    const ring = (els: string[], sides: number[], orders: number[], oxo: number[] = []) => {
+      const m = annulene(sides);
+      const n = els.length;
+      return { atoms: m.atoms.map((a, i) => ({ ...a, el: i < n ? els[i] : oxo.includes(i - n) ? "O" : "H", ...(oxo.includes(i - n) ? { x: (a.x * 1.13), y: (a.y * 1.13) } : {}) })).filter((_, i) => i < n || els[i - n] !== "O"), bonds: m.bonds.map((b, k) => ({ ...b, order: k < n ? orders[k] : oxo.includes(k - n) ? 2 : 1 })).filter((b) => b.b < n || els[b.a] !== "O").map((b) => (b.b >= n && els[0] === "O" ? { ...b, b: b.b - 1 } : b)) };
+    };
+    const furan = ring(["O", "C", "C", "C", "C"], [1.362, 1.361, 1.431, 1.361, 1.362], [1, 2, 1, 2, 1]);
+    const [f] = conjugated(furan.atoms, furan.bonds, none(furan.atoms.length));
+    [1.362, 1.361, 1.431, 1.361, 1.362].forEach((x, k) => expect(Math.abs(f.expected(0)![k] - x), `furan ${k}`).toBeLessThan(0.025));
+    const pyrrole = ring(["N", "C", "C", "C", "C"], [1.37, 1.382, 1.417, 1.382, 1.37], [1, 2, 1, 2, 1]);
+    const [p] = conjugated(pyrrole.atoms, pyrrole.bonds, none(pyrrole.atoms.length));
+    [1.37, 1.382, 1.417, 1.382, 1.37].forEach((x, k) => expect(Math.abs(p.expected(0)![k] - x), `pyrrole ${k}`).toBeLessThan(0.01));
+    const quinone = ring(["C", "C", "C", "C", "C", "C"], [1.481, 1.344, 1.481, 1.481, 1.344, 1.481], [1, 2, 1, 1, 2, 1], [0, 3]);
+    const [q] = conjugated(quinone.atoms, quinone.bonds, none(quinone.atoms.length));
+    [1.481, 1.344, 1.481, 1.481, 1.344, 1.481].forEach((x, k) => expect(Math.abs(q.expected(0)![k] - x), `quinone ${k}`).toBeLessThan(0.025));
+  });
+
+  it("an allene's middle carbon has an orbital to each side, a ketene's oxygen a pair in the other's plane: an even number of electrons", () => {
+    const at = (el: string, x: number, y: number) => ({ el, x, y, z: 0 });
+    const line = (last: string, beyond: boolean) => conjugated(
+      [at("C", 0, 0), at("C", 1.31, 0), at(last, 2.6, 0), at("H", -0.5, 0.9), at("C", -0.7, -1.3), ...(beyond ? [at("C", 3.3, 1.3)] : [])],
+      [{ a: 0, b: 1, order: 2 }, { a: 1, b: 2, order: 2 }, { a: 0, b: 3, order: 1 }, { a: 0, b: 4, order: 1 }, ...(beyond ? [{ a: 2, b: 5, order: 1 }] : [])], none(beyond ? 6 : 5)).map((p) => [p.electrons, [...p.atoms].sort()]);
+    expect(line("C", true)).toEqual([[2, [0, 1]], [2, [1, 2]]]);
+    expect(line("O", false)).toEqual([[4, [0, 1, 2]]]);
+    // (a sulfinylamine's sulfur gives two, its nitrogen and its oxygen one each)
+    const [sulfinyl] = conjugated([at("N", 0, 0), at("S", 1.5, 0), at("O", 2.2, 1.3), at("C", -0.7, 1.2)], [{ a: 0, b: 1, order: 2 }, { a: 1, b: 2, order: 2 }, { a: 0, b: 3, order: 1 }], none(4));
+    expect(sulfinyl.electrons).toBe(4);
+  });
+
+  it("are not another number's for being all a little longer or shorter together", () => {
+    const told = (by: number) => { const m = annulene(none(8).map((_, k) => (k % 2 ? 1.47 : 1.34) + by)); return electronsNear(m.atoms, m.bonds, none(16)).length; };
+    expect([-0.02, 0, 0.02].map(told)).toEqual([0, 0, 0]);
+  });
+
   it("tell a cyclooctatetraene from its dianion; of fewer bonds than five, or of a part too large, nothing is said", () => {
     const told = (sides: number[]) => { const m = annulene(sides); return electronsNear(m.atoms, m.bonds, none(m.atoms.length)).length; };
     expect([told(none(8).map((_, k) => (k % 2 ? 1.47 : 1.34))), told(none(8).map(() => 1.41))]).toEqual([0, 8]);
