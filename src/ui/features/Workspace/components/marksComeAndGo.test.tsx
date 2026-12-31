@@ -129,7 +129,7 @@ describe("the page's marks come and go eased", () => {
 
   it("a shape's handles come and go as strong as its light, and going take no press", async () => {
     const p = await page();
-    const id = p.st().addShape(RECT);
+    const id = p.st().addShape(RECT)!;
     await p.does(() => p.st().selectShapes([]));
     for (let k = 0; k < 14; k++) await p.frame();
     const grips = () => {
