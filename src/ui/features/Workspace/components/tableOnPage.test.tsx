@@ -9,7 +9,7 @@ import { createRoot, extend, _roots, type RootState } from "@react-three/fiber";
 import { connectStoreToDocument, createEditorStore, EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { Caption, Drawn } from "../store/types";
-import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
 import { ACS_1996, DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import type { TextItem } from "../../../../lib/chem/layout2d";
@@ -117,6 +117,8 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
   const st = () => store.getState();
   const id = st().addCaption(tableText(rows), 2, 1, undefined, undefined, undefined, undefined, { grid });
   const canvas = win.part(win.part(win.part()));
+  // (what the page's moves are drawn by, told of each frame before it is drawn, as components/DrawnLayout does)
+  const moves = new DrawnClock();
   const el = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(el);
   await act(async () => {
@@ -125,8 +127,10 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutContext.Provider value={{ atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout}>
           <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
-            <Captions2D />
-            <CaptionTyping2D />
+            <DrawnClockContext.Provider value={moves}>
+              <Captions2D />
+              <CaptionTyping2D />
+            </DrawnClockContext.Provider>
           </DrawnZoomContext.Provider>
         </DrawnLayoutContext.Provider>
       </EditorProvider>,
@@ -164,6 +168,7 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
     for (let i = 0; i < n; i++) {
       clock += 1000 / 60;
       t += 1 / 60;
+      await act(async () => void (moves.tick(1 / 60, false) && moves.tell()));
       await act(async () => three.advance(t, true));
     }
   };

@@ -11,7 +11,7 @@ import { copyTakesOver, dragCopy, pressWithKeys, withKeys } from "../utils/dragC
 import { asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
-import { TAU, easeOut, follow } from "../../../theme/motion";
+import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import { useConversationLit } from "./conversationLit";
@@ -38,6 +38,8 @@ import { EDGE_HOLD_PX, EDGE_PX, EDGE_STRENGTH, TableEdges2D, type EdgePress } fr
 import { TableRules2D } from "./TableRules2D";
 import { cellsOnWay, MOST_EASED, NEW_TABLE, tableLaid, tableSet, type CellsWay, type TableLaid } from "../../../../lib/chem/tableWords";
 import { useMarks } from "./markPresence";
+import { usePageSeen } from "./pageSeen";
+import { markWay } from "../utils/markPresence";
 import { useWayWith, wayOf } from "./wayWith";
 import { NO_RAYCAST, PartFramesProvider, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
@@ -285,8 +287,12 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
   // (given back by what was written in their place: seen at once, as that was - else faded in, as they come)
   const [fadeIn] = useState(() => strength == null && store.getState().captionLeft?.id !== c.id);
   // (as strong as the structure they came or go with; words that never did are asked nothing at a frame)
+  // (a table's letters and its lines are one: as strong as each other, coming from the frame its letters are drawn in)
+  const seen = usePageSeen();
+  const [whole] = useState(() => fadeIn && !!c.grid && seen());
+  const table = useTableComes(whole, gone);
   const strong = useRef(1);
-  strong.current = strength ?? 1;
+  strong.current = (strength ?? 1) * table.strength;
   const [eased, setEased] = useState(false);
   if (strength != null && !eased) setEased(true);
   // (each typeface's words drawn by their own, kept as they were while they go: none of them set anew)
@@ -299,14 +305,14 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
             key={f.n}
             texts={f.items}
             family={f.font}
-            fadeIn={fadeIn}
-            opacity={f.opacity ?? (eased ? strong : undefined)}
-            onDrawn={f.n === face.n && !gone ? (t) => (begins(), store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t), over.drawn(t)) : undefined}
+            fadeIn={fadeIn && !whole}
+            opacity={f.opacity ?? (eased || table.comes ? strong : undefined)}
+            onDrawn={f.n === face.n && !gone ? (t) => (begins(), table.begins(), store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t), over.drawn(t)) : undefined}
           />
         ))}
         {anew?.layers.map((l) => <WholeTexts2D key={l.key} texts={l.items} family={c.font} opacity={l.opacity} onDrawn={l.drawn} />)}
       </group>
-      {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn} at={c} />}
+      {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn && !whole} at={c} strength={strong.current} />}
       {numbers && <NumbersLit2D places={numbers} fs={fs} lit={numbersLit} />}
       <CaptionHold laid={laid} room={c.grid ? undefined : over.room} selected={selected} hovered={hovered} writes={writes} gone={gone} numberUnder={numbers && ((p) => numberAtPoint(c, numbers, fs, p.x - c.x, p.y - c.y))} />
       {relaid.way}
@@ -330,6 +336,29 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
     </group>
   );
 });
+
+/**
+ * How strong a table put down is drawn, its letters and its lines alike: nothing till its letters are drawn (`begins`), then to its
+ * strength over `DURATION.base` by the drawing's clock, as any mark comes. Off the page (`gone`) as strong as it had come, and on from
+ * there if it is back; there at once, where it is not to come (`comes`), and asked nothing at a frame once it has been drawn whole.
+ */
+function useTableComes(comes: boolean, gone: boolean): { strength: number; comes: boolean; begins: () => void } {
+  const ms = DURATION.base * 1000;
+  const [since, setSince] = useState<number | null>(null);
+  const [there, setThere] = useState(!comes);
+  const [, setFrame] = useState(0);
+  const last = useRef(there ? 1 : 0);
+  // (whole in one frame, and done with in the next)
+  const clock = useDrawnClock(!there && !gone && since != null, useCallback(() => (last.current === 1 ? setThere(true) : setFrame((n) => n + 1)), []));
+  const [off, setOff] = useState(gone);
+  let from = since;
+  if (off !== gone) {
+    setOff(gone);
+    if (!gone && !there && since != null) setSince((from = clock.now() - markWay(last.current) * ms));
+  }
+  if (!gone && !there) last.current = from == null ? 0 : easeOut(Math.min(1, Math.max(0, (clock.now() - from) / ms)));
+  return { strength: last.current, comes: !there, begins: () => (there ? undefined : setSince((s) => s ?? clock.now())) };
+}
 
 type Set = { c: InLines; out: number; aside: number };
 
@@ -544,9 +573,12 @@ function useNumbersOver(c: InLines, there: readonly TextItem[], opts: LayoutOpti
 function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: number) => void }) {
   const invalidate = useThree((st) => st.invalidate);
   const now = useRef(from);
+  // (its first frame is one step, whatever time went by with nothing drawn before it)
+  const most = useRef(1 / 60);
   useEffect(() => invalidate(), [to, invalidate]);
   usePartFrame((_, dt) => {
-    now.current = Math.abs(now.current - to) < 0.005 * Math.max(1, Math.abs(to)) ? to : follow(now.current, to, Math.min(dt, 1 / 20), TAU.quick);
+    now.current = Math.abs(now.current - to) < 0.005 * Math.max(1, Math.abs(to)) ? to : follow(now.current, to, Math.min(dt, most.current), TAU.quick);
+    most.current = 1 / 20;
     onStep(now.current);
     invalidate();
   });

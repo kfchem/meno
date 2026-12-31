@@ -252,11 +252,21 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   as the rest of it; a picture decoded while it comes comes over the grey it
   began as. A picture given another size, place or turn by no hand, and a
   cycle another size, go there over `move`, a picture with its frame, drawn
-  larger or smaller and never decoded again. Words given another width
+  larger or smaller and never decoded again; selected, its frame and the
+  handle it is turned by stand by it as it is drawn, moved whole too, and
+  are pressed where they are to be. A table put down comes from the frame
+  its letters are drawn in, its lines as strong as they are, and goes so. Words given another width
   by no hand, and by its undo, break into their new lines as words over an
   arrow do: each word goes from where it was drawn to its place, its light
   and shade with them (`TAU.quick`); with a hand on their edge they are
   there at once.
+- **The first frame of a way is one step** (1/60 s), whatever time went by
+  with nothing drawn before it: the frame's own time, of a page that stood
+  still, took words and a table's lines over half their way in one frame.
+- **What does not change is not drawn again.** Where a page may hold
+  hundreds of a kind (pictures, PDFs, cycles), each hears of its own way by
+  itself (`components/markPresence` `useMarksApart`, `useMarkWay`): one that
+  goes asks nothing of the others.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.

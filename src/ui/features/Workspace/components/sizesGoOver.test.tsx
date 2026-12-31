@@ -184,4 +184,19 @@ describe("what is given another size goes over to it", () => {
     const held = await p.after(() => p.st().updateCaption(id, { width: 8 }), drawn, 30);
     expect(held[0]).toEqual(held[29]);
   });
+
+  it("words set off by one step, however long the page stood still before", async () => {
+    const p = await page();
+    const id = p.st().addCaption("A line of words long enough to break", 0, 0, undefined, undefined, 4);
+    const top = () => Math.max(...words.now.map((t) => t.y)) - Math.min(...words.now.map((t) => t.y));
+    const [was] = (await p.after(() => undefined, top, 30)).slice(-1);
+    await p.does(() => p.st().updateCaption(id, { lines: 2 }));
+    await p.frame(3);
+    await p.frame();
+    const first = top() - was;
+    const there = last(await p.after(() => undefined, top, 60)) - was;
+    expect(there).toBeGreaterThan(0);
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(0.55 * there);
+  });
 });
