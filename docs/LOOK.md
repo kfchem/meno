@@ -273,6 +273,25 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   opened, a page shown - is simply there.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
+- **Fit asked for by hand** (its key, the menu) is always gone to, eased
+  over `move`, the first of a page too; what is opened is simply there,
+  shown whole (`components/FitToContent2D`).
+- **A panel's page chosen** - a section of Settings, Drawing or 3D in
+  Styles - goes over the one left in `quick`, both evenly
+  (`EASE_LEAVE`), the one left under it till it is there and the panel's
+  height with them (`controls/PageOver`). A 3D style's picture drawn
+  after its card is there fades in the same way.
+- **What goes, goes as it came**: Quick Add's groups open and shut in
+  `base`, evenly both ways, so that it stays as high as it is as one
+  takes another's place; an icon's name fades out where it stood; a
+  tab of the column gives its room up as it fades. Going, none of them
+  takes a click or a key, nor is read out.
+- **A row, a form or a button that comes or goes** makes its room eased,
+  what lies by it going along: a row or a form of a card or a panel
+  opens and shuts as a menu's choices do (`MenuChoice` `RowEasing`), an
+  Export kind's own rows go over the last kind's, *Reset all* takes its
+  room from the field beside it. A drawing style's preview goes over to a
+  style chosen or gone back to, and follows a slider as it goes.
 - A highlight's strength is eased, not switched: on in `quick` with
   `EASE`, off in `quick` with `EASE_LEAVE`.
 - **What moves for as long as it lasts** (a running step's turning icon,

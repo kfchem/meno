@@ -1487,7 +1487,7 @@ function WorkspaceContent({
         runCleanUp(around, CLEAN_UP_DEFAULTS, asked);
       } else if (isFitKey(e)) {
         e.preventDefault();
-        requestFit();
+        requestFit(true);
       } else if (isDeleteKey(e) && !busy && st.hoveredMeasure3d) {
         // a measurement under the pointer, before anything else
         e.preventDefault();
@@ -2481,7 +2481,7 @@ function WorkspaceContent({
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)
     ...(slideCount ? [{ name: "Present", part: "slides" as const, keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", part: "slides" as const, keys: "", run: () => store.getState().showStepList(true) }] : []),
-    { name: "Fit to content", part: "drawing", changes: false, keys: shortcutLabel("1"), run: requestFit, divider: true },
+    { name: "Fit to content", part: "drawing", changes: false, keys: shortcutLabel("1"), run: () => requestFit(true), divider: true },
     ...(texts.length || lostTexts || reading
       ? [
           textsOpen
