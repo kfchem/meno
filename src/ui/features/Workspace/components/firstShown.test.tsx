@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { Text } from "troika-three-text";
-import { act, type ReactNode } from "react";
+import { act, useMemo, type ReactNode } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
 import { EditorProvider } from "../store";
 import { createWorkspaceDocument } from "../document";
@@ -16,6 +16,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { labelSetOf, layoutMolecule, type Atom, type Bond } from "../../../../lib/chem/layout2d";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { useTypefaces } from "../../../fonts/typefaces";
 import type { Model } from "../store/types";
 import type { ChemMarks } from "../chem/marks";
 import Labels2D, { WholeTexts2D, type SeenAs } from "./Labels2D";
@@ -49,14 +50,14 @@ function nothingDrawn(): object {
 /** The letters being set, each finished by the test. */
 let setting: (() => void)[] = [];
 let batches: Set<TextBatch>;
-/** The file of the typeface with the degree sign, let go of by the test. */
-let degrees: (() => void) | null = null;
+/** The files of typefaces the first letters of which come late - with the degree sign, or in bold -, let go of by the test. */
+let late: (() => void)[] = [];
 const mounted: (() => Promise<void>)[] = [];
 beforeEach(() => {
-  [setting, batches] = [[], new Set()];
+  [setting, batches, late] = [[], new Set(), []];
   vi.stubGlobal("window", globalThis);
   vi.stubGlobal("fetch", async (url: string) => {
-    if (url.includes("SansJP")) await new Promise<void>((done) => (degrees = done));
+    if (/SansJP|Bold/.test(url)) await new Promise<void>((done) => late.push(done));
     const b = readFileSync(new URL(`../../../../../${/(?:src|src-tauri)\/(?:assets|resources)\/.*$/.exec(url)![0]}`, import.meta.url));
     return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
   });
@@ -103,7 +104,8 @@ function strong(text: string): number | null {
   return null;
 }
 
-const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+const STYLE = styleOf(DEFAULT_STYLE_CHOICE);
+const opts = editorLayoutOptions(STYLE);
 const bonds = [
   { id: 21, a1: 0, a2: 1, order: 2 },
   { id: 22, a1: 1, a2: 2, order: 1 },
@@ -252,30 +254,68 @@ describe("E or Z of a double bond", () => {
   }, 60_000);
 });
 
+/** Words with a light behind them, on a page laid out anew as a typeface's letters come in: measured by them, they are another set of texts then. */
+function Words({ text, light, bold }: { text: string; light: SeenAs; bold?: true }) {
+  const fonts = useTypefaces(STYLE.fontFamily);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: made anew as a typeface's letters come in
+  const d = useMemo(() => ({ ...drawing({}), opts: editorLayoutOptions(STYLE) }), [fonts]);
+  const items = useMemo(() => wordsSet({ text, x: 0, y: 0 }, d.opts, labelSetOf(d.opts), { x: 0, y: 0 }).items.map((t) => (bold ? { ...t, runs: (t.runs ?? [{ text }]).map((r) => ({ ...r, bold })) } : t)), [text, d, bold]);
+  return (
+    <DrawnLayoutContext.Provider value={d}>
+      <Labels2D />
+      <WholeTexts2D texts={items} fadeIn seenAs={light} />
+    </DrawnLayoutContext.Provider>
+  );
+}
+
 describe("the light behind words pasted", () => {
-  it("does not come before their letters while the typeface of one is still being read, and is as strong as they are from then on", async () => {
-    const text = "0 \u00B0C";
-    const { items } = wordsSet({ text, x: 0, y: 0 }, opts, labelSetOf(opts), { x: 0, y: 0 });
+  it.each([["a degree sign", "0 \u00B0C", undefined], ["bold letters", "heat", true]] as const)("does not come before their letters while the typeface of %s is still being read, and is as strong as they are from then on", async (_, text, bold) => {
     const light: SeenAs = { current: 0 };
-    const p = await mount(
-      <DrawnLayoutContext.Provider value={drawing({})}>
-        <WholeTexts2D texts={items} fadeIn seenAs={light} />
-      </DrawnLayoutContext.Provider>,
-    );
-    await vi.waitFor(() => expect(degrees).not.toBeNull(), { timeout: 20_000 });
-    for (let i = 0; i < 60; i++) {
+    const p = await atRest();
+    await p.show(<Words text={text} light={light} bold={bold} />);
+    await vi.waitFor(() => expect(late.length).toBeGreaterThan(0), { timeout: 20_000 });
+    for (let i = 0; i < 30; i++) {
       await p.frame();
-      expect(light.current).toBe(0);
+      await lettersSet();
+      expect([light.current, strong(text) ?? 0]).toEqual([0, 0]);
     }
-    await act(async () => degrees!());
+    await act(async () => late.forEach((done) => done()));
     const seen: number[] = [];
     await vi.waitFor(async () => {
       await lettersSet();
       await p.frame();
-      expect(light.current).toBe(strong(items.map((t) => t.text).join("")) ?? 0);
+      expect(light.current).toBe(strong(text) ?? 0);
       seen.push(light.current);
       expect(light.current).toBe(1);
     }, { timeout: 20_000, interval: 5 });
     expect(seen.filter((s) => s > 0 && s < 1).length).toBeGreaterThanOrEqual(5);
+  }, 60_000);
+
+  it("goes on from as strong as it is where they are set anew while they come, with them", async () => {
+    const light: SeenAs = { current: 0 };
+    const p = await atRest();
+    await p.show(<Words text="heat" light={light} />);
+    await vi.waitFor(async () => {
+      await lettersSet();
+      await p.frame();
+      expect(light.current).toBeGreaterThan(0);
+    }, { timeout: 20_000, interval: 5 });
+    await p.show(<Words text="reflux" light={light} />);
+    const seen = [light.current];
+    for (let i = 0; i < 4; i++) {
+      await p.frame();
+      expect(light.current).toBe(strong("heat"));
+      seen.push(light.current);
+    }
+    await lettersSet();
+    expect(light.current).toBe(seen[seen.length - 1]);
+    for (let i = 0; i < 20; i++) {
+      await p.frame();
+      expect(light.current).toBe(strong("reflux"));
+      seen.push(light.current);
+    }
+    seen.forEach((s, i) => i && expect(s).toBeGreaterThanOrEqual(seen[i - 1]));
+    expect(seen[4]).toBeLessThan(0.99);
+    expect(seen[seen.length - 1]).toBe(1);
   }, 60_000);
 });
