@@ -37,24 +37,26 @@ export const lit = (): Light => ({ u: 1, s: 1, from: null });
  * its time, by the same share of the strength it has in each frame, however
  * little of it has come: taken back along the curve it came by, one barely
  * come was gone in a frame, and a pointer drawn across a structure left a
- * flicker. (Its size goes with it, so that no curve is wanted besides: on
- * `EASE_LEAVE` the two together took more in the middle.) Turned round,
- * either way, it goes on from as it is drawn.
+ * flicker. Its size holds at first and goes at the end: going evenly too, or
+ * the whole of it on `EASE_LEAVE`, an atom's ring barely come lost a third of
+ * its light in a frame. Turned round, either way, it goes on from as it is
+ * drawn: coming, along the curve from the strength it has.
  */
 export function lightStep(l: Light, inward: boolean, dt: number, comes = RING_IN, goes = RING_OUT): Light {
   if (inward) {
     l.from = null;
-    const u = Math.min(1, l.u + dt / comes);
-    // (what is left of its strength to come goes as the cube of what is left of its way: from nothing, `easeOutCubic` itself)
-    if (u >= 1) l.s = 1;
-    else l.s = 1 - (1 - l.s) * ((1 - u) / (1 - l.u)) ** 3;
-    l.u = u;
+    // (how far along the curve it is by its strength, and the same share of what its size wants: from nothing, the two are one)
+    const had = 1 - Math.cbrt(1 - l.s);
+    const now = had + dt / comes;
+    if (now >= 1) return Object.assign(l, lit());
+    l.u = 1 - ((1 - l.u) * (1 - now)) / (1 - had);
+    l.s = easeOutCubic(now);
     return l;
   }
   if (l.u === 0) return l;
   l.from ??= { u: l.u, s: l.s, t: 0 };
   l.from.t = Math.min(1, l.from.t + dt / goes);
-  l.u = l.from.u * (1 - l.from.t);
+  l.u = l.from.u * (1 - l.from.t ** 2);
   l.s = l.from.s * (1 - l.from.t);
   if (l.u === 0) Object.assign(l, unlit());
   return l;

@@ -419,11 +419,16 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   behind a bond, the lines and dots of a drag, an arrow being drawn and a
   stroke's start come quick, for they answer the hand, and go out over
   `quick` by the same share of the strength they have in each frame, however
-  little of it had come. A pointer drawn across a structure leaves no
+  little of it had come. Evenly, not on `EASE_LEAVE`: of all the light of a
+  ring or a band no frame then takes more than about a fifth, where the curve
+  takes up to a third. A pointer drawn across a structure leaves no
   flicker; back on a light still going, it comes up again from where it is.
 - **What waits for its letters fades in from the frame they are there**, and
-  none of its fade is spent before: E and Z, R and S shown the first time or
-  put back. **The light and the shade behind words are as strong as the
+  none of its fade is spent before: E and Z, R and S, an atom's number, what
+  is said by a bond, a bracket or a structure, shown the first time or put
+  back. Each is known by what it is said of, not by its place in the list
+  (`utils/textNames`): one that stays, moves or becomes another number has no
+  new fade, and with a structure coming into view they are as strong as it. **The light and the shade behind words are as strong as the
   words**, coming and going (`Captions2D` `LitAndShaded`).
 - **What moves for as long as it lasts** (a running step's turning icon,
   its wire's moving dashes) moves only while the page is seen, and goes
