@@ -222,8 +222,8 @@ describe("what cannot be made", () => {
     const s = structureOf("C1=CCCCC1");
     const ends = { refs: [5, 2] as [number, number] };
     const asked = (cis: boolean): Structure3d => ({ ...s, bonds: s.bonds.map((b) => (b.order === 2 ? { ...b, stereo: { ...ends, cis } } : b)) });
-    expect(all(tries(ready(asked(true)), { seed: 1, wanted: 3, most: 10 })).counts).toEqual({ tried: 3, given: 3, thrown: {} });
-    expect(all(tries(ready(asked(false)), { seed: 1, wanted: 3, most: 10 })).counts).toEqual({ tried: 10, given: 0, thrown: { "double bond": 10 } });
+    expect(all(tries(ready(asked(true)), { seed: 1, wanted: 3, most: 10 })).counts).toEqual({ tried: 3, given: 3, random: 0, thrown: {} });
+    expect(all(tries(ready(asked(false)), { seed: 1, wanted: 3, most: 10 })).counts).toEqual({ tried: 10, given: 0, random: 0, thrown: { "double bond": 10 } });
   });
 
   it("lengths and angles that fit no places are refused before any try, and a hydrogen that is no atom is not passed over", () => {
@@ -255,7 +255,7 @@ describe("the tries, one by one", () => {
     const run = tries(of, { seed: 1, wanted: 1000, most: 1000 });
     expect(run.next().value).toMatchObject({ index: 0 });
     expect(run.next().value).toMatchObject({ index: 1 });
-    run.return({ tried: 2, given: 2, thrown: {} });
+    run.return({ tried: 2, given: 2, random: 0, thrown: {} });
     expect(run.next().done).toBe(true);
   });
 
@@ -263,7 +263,7 @@ describe("the tries, one by one", () => {
     const crowded = ready({ ...structureOf(BINAPHTHOL), axes: [{ atoms: [10, 11], refs: [8, 12], sense: 1 }] });
     const { n, lower, upper } = crowded.bounds;
     const { made, counts } = all(tries(crowded, { seed: 7, wanted: 40, most: 40 }));
-    expect(counts.thrown.distances).toBeGreaterThan(0);
+    expect(counts.random).toBeGreaterThan(0);
     for (const { places } of made) {
       for (let i = 0; places && i < n; i++) for (let j = 0; j < i; j++) {
         const d = Math.hypot(...place(places, i).map((v, k) => v - place(places, j)[k]));

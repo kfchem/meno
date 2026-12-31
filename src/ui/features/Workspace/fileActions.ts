@@ -622,6 +622,8 @@ const failedToSaid = (what: string, e: unknown): string => `${what} failed: ${e 
 export function useFileActions(nameTab?: (label: string) => void, tabId?: string) {
   const store = useEditorStore();
   const [error, setError] = useState<string | null>(null);
+  // (what the Office document the canvas was opened from did not take, and why: said beside what its file's save says, as long as there is that document)
+  const [notTaken, setNotTaken] = useState<string | null>(null);
   // (the tab is named for the file it is saved to, as for one opened in it)
   const naming = useRef(nameTab);
   naming.current = nameTab;
@@ -630,6 +632,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
   const attempt = useCallback(async <T,>(what: string, run: () => Promise<T>): Promise<T | undefined> => {
     try {
       setError(null);
+      setNotTaken(null);
       return await run();
     } catch (e) {
       setError(failedToSaid(what, e));
@@ -840,15 +843,26 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
     const inFile = (await attempt("Save", () => written(path))) === true;
     // (said after what the file's save says of itself, not in its place)
     const said = await notSent;
-    if (said) setError((e) => (e ? `${/[.!?]$/.test(e) ? e : `${e}.`} ${said}` : said));
+    setNotTaken(said ?? null);
     return inFile && !said;
   }, [attempt, saveAsNow, store, written]);
 
   /** What sends the canvas to the Office document it was opened from alone, its file left as it is, and gives whether that has it: none, where there is not both. */
   const documentSend = useCallback(() => {
     const toOffice = ownFileOf(store.getState()) ? officeSendOf(store) : undefined;
-    return toOffice && (async () => (await attempt("Save", () => toOffice(true))) === true);
-  }, [attempt, store]);
+    return (
+      toOffice &&
+      (async () => {
+        setError(null);
+        const said = await toOffice(true).then(
+          () => null,
+          (e: unknown) => failedToSaid("Save", e),
+        );
+        setNotTaken(said);
+        return !said;
+      })
+    );
+  }, [store]);
 
   // (each in its turn: where it is last saved read as it begins, the workspace written as it is then)
   const saveAs = useCallback(() => turnsOf(store)("saveAs", saveAsNow), [saveAsNow, store]);
@@ -993,7 +1007,9 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
     [attempt, store, tabId],
   );
 
-  return { save, saveAs, documentSend, exportAs, exportReaction3d, error, dismissError: () => setError(null), sizeAsked };
+  const ofDocument = officeSendOf(store) ? notTaken : null;
+  const said = error && ofDocument ? `${/[.!?]$/.test(error) ? error : `${error}.`} ${ofDocument}` : (error ?? ofDocument);
+  return { save, saveAs, documentSend, exportAs, exportReaction3d, error: said, dismissError: () => (setError(null), setNotTaken(null)), sizeAsked };
 }
 
 /**
