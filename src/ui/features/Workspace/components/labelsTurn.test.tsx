@@ -145,7 +145,7 @@ async function mount(first: DrawnLayout) {
   mounted.push(() => act(async () => void root.unmount()));
   const three = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(canvas)!.store.getState();
   let t = 0;
-  return { store: storeOf(doc), render: (value: DrawnLayout) => act(async () => void root.render(drawn(value))), frame: () => act(async () => three.advance((t += 1 / 60), true)) };
+  return { store: storeOf(doc), render: (value: DrawnLayout) => act(async () => void root.render(drawn(value))), frame: (dt = 1 / 60) => act(async () => three.advance((t += dt), true)) };
 }
 
 const letters = (d: DrawnLayout, atom: number) => d.layout.texts.find((t) => t.atom === atom)!.text;
@@ -254,6 +254,15 @@ describe("a label that becomes another where it stands", () => {
     expect(of("H")[0]).toBeGreaterThan(half);
     for (let i = 0; i < 10; i++) await frame();
     expect(seen()).toEqual([["O", 1], ["H", 1]]);
+  });
+
+  it("begins one step on, however long the page drew nothing before it", async () => {
+    const { render, frame } = await there(label("O", true));
+    await frame();
+    await render(label("O", false, {}));
+    await frame(3);
+    expect(of("H")[0]).toBeGreaterThan(0);
+    expect(of("H")[0]).toBeLessThan(0.6);
   });
 
   it("lets the letters gone before go on fading as it changes once more, none of them there or gone at once", async () => {

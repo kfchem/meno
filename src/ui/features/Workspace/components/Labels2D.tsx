@@ -687,10 +687,12 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   });
   // the labels gone, faded out - each to naught in DURATION.quick, then let go by what holds them; one back
   // before then (a redo), or `arriving`, faded in again in as long: its members' opacity, by key
+  const onWay = useRef(false);
   useFrame((_, dt) => {
     const b = batch;
     if (!b) return;
-    const d = Math.min(dt, 1 / 20);
+    // (begun, one step on, whatever time went by before it: a page at rest draws no frames)
+    const d = Math.min(dt, onWay.current ? 1 / 20 : 1 / 60);
     // (no stronger than the rest is drawn, far out)
     const most = Math.min(seen.current.level, opacity?.current ?? 1);
     let going = false;
@@ -717,6 +719,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       b.fadeKey(k, Math.min(most, comingOpacity(level)));
       going = true;
     }
+    onWay.current = going;
     if (going) invalidate();
   });
   // (those not there in a talk, by key: at no strength over all of the above, and as strong again as the rest once back)
