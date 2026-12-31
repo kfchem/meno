@@ -170,7 +170,9 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
   // (one that counts more than a formula has is written out by nothing; a name the dictionary has, or the chemist, counts nothing)
   if (countPastMost(lettersOf(label)) && !abbreviationOf(lettersOf(label))) return null;
   const beside = bonds.length && !chargeOf(label) ? ionsBeside(lettersOf(label)) : null;
-  if (beside) return groupAndIons(beside, bonds) ?? groupAndIons(lastFirst(beside), bonds);
+  const salt = beside && (groupAndIons(beside, bonds) ?? groupAndIons(lastFirst(beside), bonds));
+  // (ions with no space between them that are none here may be a group with charges of its own: NH2+CH2CO2-)
+  if (salt || (beside && /\s/.test(lettersOf(label)))) return salt;
   const ion = chargeSet(label);
   if (ion) {
     const read = readOnBonds(ion, bonds);

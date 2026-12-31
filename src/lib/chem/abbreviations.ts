@@ -28,7 +28,7 @@ import { chargeText } from "./molecule";
 import type { TextRun } from "./layout2d";
 import { ELEMENTS as TABLE } from "./elements";
 import { notMetal } from "./perception/elements";
-import { chargeWritten, elementHasCharge, ionsBeside } from "./chargeWritten";
+import { chargeWritten, elementHasCharge, ionsBeside, ionsSpaced } from "./chargeWritten";
 import { countPastMost } from "./countsWritten";
 import { chargedBrackets, countWithin, HIGHEST_STATE, VALENCE } from "./formula";
 import { forgetNamesHeld, holdsFormula } from "./formulaWhole";
@@ -567,15 +567,14 @@ function oneIon(label: string, element: boolean): GroupStructure | null {
  */
 function ionsTyped(label: string): { s: GroupStructure; kind: "complex" | "reagent" } | null {
   const beside = ionsBeside(label);
-  if (beside) {
+  if (beside && beside.every(({ ion }) => wholeIon(ion))) {
     const atoms: GroupStructure["atoms"] = [];
     const bonds: GroupStructure["bonds"] = [];
     const haptic: NonNullable<GroupStructure["haptic"]> = [];
     const axes: NonNullable<GroupStructure["axes"]> = [];
     let untold = false;
     for (const { ion, before } of beside) {
-      const s = wholeIon(ion);
-      if (!s) return null;
+      const s = wholeIon(ion)!;
       untold ||= !!s.untold;
       for (let k = 0; k < Number(before || 1); k++) {
         const at = atoms.length;
@@ -1527,6 +1526,10 @@ function unitsRead(text: string, longest: readonly string[], whole: boolean): st
     const read = whole || isGroup(text) ? text : /O\d?$/.test(text) && isGroup(`${text}H`) ? `${text}H` : null;
     const s = read && abbreviationStructure(read);
     if (!s) return null;
+    // (the 2 of NH2-ClTrt is where the group on the N has its chlorine, no count: the N has its bond, one H and the group. The atoms do
+    //  not tell the two apart, an H being none of them)
+    const placed = /^(.*NH)(\d-.+)$/.exec(text);
+    if (placed && namesAt(placed[2], 0).some((name) => /^\d-/.test(name))) return [...labelUnits(placed[1]), ...labelUnits(placed[2])];
     const holds = atomsIn(s);
     const has = atomsOfAll(longest);
     if (has && alike(has, holds)) return null;
@@ -1800,7 +1803,7 @@ export function labelRuns(text: string, split: (text: string) => string[] = labe
   }
   const ion = chargedBrackets(text);
   if (ion) return [...labelRuns(ion.body, split, held), { text: chargeText(ion.charge), sup: true }];
-  const beside = ionsBeside(text);
+  const beside = ionsSpaced(text);
   if (beside)
     return beside.flatMap(({ ion: one, before }, k) => {
       const [first, ...rest] = labelRuns(one, split, held);
@@ -1832,7 +1835,7 @@ const signWithin = (text: string) => /[+\u2212]|[\p{L})\]]\d+-/u.test(text.slice
  */
 export function chargeCircled(runs: TextRun[], text: string): TextRun[] {
   const ofOne = (r: TextRun) => !!r.sup && !r.part && /^[+\u2212]$/.test(r.text);
-  if (ionsBeside(text)) return runs.map((r) => (ofOne(r) ? { text: r.text, mark: "charge" } : r));
+  if (ionsSpaced(text)) return runs.map((r) => (ofOne(r) ? { text: r.text, mark: "charge" } : r));
   const k = runs.findIndex(ofOne);
   if (k < 0 || !chargeOfOne(text) || signWithin(text)) return runs;
   return runs.map((r, i) => (i === k ? { text: r.text, mark: "charge" } : r));

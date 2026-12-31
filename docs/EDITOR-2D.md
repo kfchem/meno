@@ -3890,12 +3890,19 @@ All hover-based, as above.
   the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and
   one salt is one label however it is typed: Cl- Me3N+ and Cl- NMe3+ are read,
   kept and drawn as NMe3+ Cl- (lib/chem/labelOnBonds `ionsFromBond`); at a
-  left end the group comes last, at its bond. Alone on the page such a label
+  left end the group comes last, at its bond. So is a salt typed with no
+  space: CO2-Na+, NH3+Cl- and N2+BF4- are kept as CO2- Na+, NH3+ Cl- and
+  N2+ BF4-, where the ions are of both signs and what is behind a hyphen is
+  a metal's ion or ammonium; any other hyphen is a bond, CH2-NMe3+
+  (lib/chem/chargeWritten `ionsBeside`). Alone on the page such a label
   has an H where the group's bond would be, as a group's label has:
   trimethylammonium chloride. What is no ion Meno knows stays words, set
   the same, with the mark words have. A label of a page of an earlier
   version that was words and is an ion now is marked once as read otherwise
-  (chem/labelsSince).
+  (chem/labelsSince). Where a label is not read, or is a symbol - Nu-, E+,
+  M2+ -, *Copy as SMILES* writes its charge on the star that stands for it,
+  [*-], [*+], [*+2] (`chargeInAll`), and none where another sign stands
+  within the label, CH(NH3+)X-: what they come to is then not told.
 - **A label's counts** are read up to a formula's (lib/chem/countsWritten
   `countPastMost`): a text is read by writing out what it counts, so one
   that counts more than 500 atoms and groups in all - CH2999999, or a

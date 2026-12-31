@@ -71,7 +71,7 @@
  * letters, where they were typed, so that the caret stays where it is;
  * rules 3 and 4 are applied as it is kept (`keptLabel`).
  */
-import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, ownForCompound, readsAsResidue, writtenFromBond } from "./abbreviations";
+import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, ownForCompound, readsAsResidue, VARIABLE_NAMES, writtenFromBond } from "./abbreviations";
 import { wordOnAtom } from "./compoundNames";
 import { ELEMENTS } from "./elements";
 import { ionsFromBond } from "./labelOnBonds";
@@ -518,6 +518,12 @@ function symbolInAnyCase(typed: string, reads: Reads): string | null {
   return reads(as)?.element === symbol ? as : null;
 }
 
+/** The symbols for a kind of group that end in small letters - Alk, Hal, Ar, Nu -, where one is typed as it is written. */
+const SYMBOL_TYPED = new RegExp(`(?:${[...new Set([...GENERIC_SYMBOLS.keys(), ...VARIABLE_NAMES])].filter((g) => /^[A-Z][a-z]+$/.test(g)).join("|")})(?![a-z])`, "g");
+
+/** Whether a writing makes another letter of such a symbol typed as it is written a capital: the k of AlkO, for a potassium's. */
+const changesSymbol = (typed: string, text: string): boolean => [...typed.matchAll(SYMBOL_TYPED)].some((m) => text.slice(m.index, m.index + m[0].length) !== m[0]);
+
 /** The reading chosen so far: the writing shown, the label kept, where it stands among the others, whether a whole molecule, and the letters it makes capitals. */
 type Best = { shown: string; kept: string; rank: number[]; whole: boolean; cost: number };
 
@@ -598,6 +604,8 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   const tried = { words: 0, loose: 0 };
   for (const w of ways) {
     if (w.cost > 0 && inCase) break;
+    // (a symbol for a kind of group is that, typed as it is written: AlkO is no aluminate)
+    if (w.cost > 0 && changesSymbol(typed, w.text)) continue;
     if (w.cost > 0) {
       const n = w.loose === 0 ? ++tried.words : ++tried.loose;
       if (tried.words > 120 && tried.loose > 120) break;

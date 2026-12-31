@@ -16,7 +16,7 @@ import {
   type StereoGroup,
 } from "./molecule";
 import { abbreviationOf, chargeCircled, circledRuns, italicUnits, labelRuns, labelUnits, namesRingFirst, raisedCharge, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
-import { chargeWritten, ionsBeside } from "./chargeWritten";
+import { chargeWritten, ionsSpaced } from "./chargeWritten";
 import { chargedEnd, ionsFromBond, minusBeyond, pieceBetween, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
@@ -2864,7 +2864,7 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: 
   }
   // (ions side by side: the group at the bond first - NMe3+ Cl- -, or, read outward from a bond on its right, last: Cl- Me3N+ -, whichever
   //  way they were typed)
-  const beside = ionsBeside((!a.charge && ionsFromBond(a.el, orders)) || a.el);
+  const beside = ionsSpaced(a.el) && ionsSpaced((!a.charge && ionsFromBond(a.el, orders)) || a.el);
   const outward = !!beside && fromRight && !a.charge && !!ionsFromBond(a.el, orders);
   if (beside && (outward || !fromRight)) {
     const [first, ...rest] = beside.map(({ ion, before }, k) => (k ? null : specialLabel({ ...a, el: before + ion }, fromRight, orders, held)) ?? { runs: labelRuns(before + ion, labelUnits, held), anchor: 0 });
