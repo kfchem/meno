@@ -1,6 +1,6 @@
 /**
  * What the Universal Force Field's paper has no numbers or types for (./types, ./bound, ./parameters): each brought to rest from places at
- * random, against shapes and lengths that are known. Lengths by the core's radii are within what those are good for; shapes are exact.
+ * random, against shapes and lengths that are known. Lengths made from radii are within what those are good for; shapes are exact.
  */
 import { describe, expect, it } from "vitest";
 import type { FieldBond, FieldMolecule } from "../field";
@@ -61,9 +61,59 @@ describe("the shape round an atom that no type of the field describes", () => {
     ["xenon difluoride, a line", around("Xe", times("F", 2)), [180]],
     ["boron trifluoride, flat", around("B", times("F", 3)), [120, 120, 120]],
     ["carbon with five bonds", around("C", times("H", 5), 1), [90, 90, 90, 90, 90, 90, 120, 120, 120, 180]],
+    ["sulfur hexafluoride, an octahedron", around("S", times("F", 6)), [...times("", 12).map(() => 90), 180, 180, 180]],
+    ["hexafluorophosphate, an octahedron", around("P", times("F", 6), -1), [...times("", 12).map(() => 90), 180, 180, 180]],
+    ["phosphorus pentafluoride, a trigonal bipyramid", around("P", times("F", 5)), [90, 90, 90, 90, 90, 90, 120, 120, 120, 180]],
+    ["phosphorus pentachloride, a trigonal bipyramid", around("P", times("Cl", 5)), [90, 90, 90, 90, 90, 90, 120, 120, 120, 180]],
+    ["iodine heptafluoride, a pentagonal bipyramid", around("I", times("F", 7)), [...times("", 5).map(() => 72), ...times("", 10).map(() => 90), ...times("", 5).map(() => 144), 180]],
+    ["bromine pentafluoride, a square pyramid", around("Br", times("F", 5)), [...times("", 8).map(() => 90), 180, 180]],
+    ["pentafluoroantimonate(2-), a square pyramid", around("Sb", times("F", 5), -2), [...times("", 8).map(() => 90), 180, 180]],
+    ["chlorine trifluoride, a T", around("Cl", times("F", 3)), [90, 90, 180]],
+    ["triiodide, a line", around("I", times("I", 2), -1), [180]],
+    ["tetrachloroiodate, a square", around("I", times("Cl", 4), -1), [90, 90, 90, 90, 180, 180]],
+    ["perchlorate, a tetrahedron", around("Cl", [["O", 2], ["O", 2], ["O", 2], "O"]), times("", 6).map(() => 109)],
+    ["an iodonium ion, bent at a right angle", around("I", times("Cl", 2), 1), [90]],
+    ["a methyl radical, flat", around("C", times("H", 3)), [120, 120, 120]],
+    ["a trifluoromethyl radical, a pyramid", around("C", times("F", 3)), [109, 109, 109]],
   ])("%s", (_, m, angles) => {
     const seen = anglesOf(shapeOf(m), m.atoms.length - 1);
     expect(seen.map((a, k) => Math.abs(a - angles[k]) <= 1)).toEqual(angles.map(() => true));
+  });
+
+  it("sulfur tetrafluoride: a seesaw, its waist between 90 and 120 degrees (102 measured), its ends across from each other (173)", () => {
+    const seen = anglesOf(shapeOf(around("S", times("F", 4))), 4);
+    for (const a of seen.slice(0, 4)) expect(Math.abs(a - 90)).toBeLessThanOrEqual(2);
+    expect(Math.abs(seen[4] - 102)).toBeLessThanOrEqual(3);
+    expect(seen[5]).toBeGreaterThan(172);
+  });
+
+  it.each<[string, Making, number, number]>([
+    ["the fluorines of a dialkyltrifluorophosphorane", around("P", ["C", "C", "F", "F", "F"]), 5, 1],
+    ["fluorines, not the oxygen, of thionyl tetrafluoride", around("S", [["O", 2], "F", "F", "F", "F"]), 5, 1],
+    ["the chlorines of an iodine(III) dichloride", around("I", ["C", "Cl", "Cl"]), 3, 1],
+    ["the iodines of a diorganyltellurium diiodide", around("Te", ["C", "C", "I", "I"]), 4, 1],
+    ["the fluorines of an iodine(V) tetrafluoride, its carbon the tip", around("I", ["C", "F", "F", "F", "F"]), 5, 2],
+    ["the one oxygen of an alkoxyphosphorane, and a carbon", around("P", ["C", "C", "C", "C", "O"]), 5, 1],
+  ])("lie across from each other: %s", (_, m, n, pairs) => {
+    const x = shapeOf(m);
+    const across = Array.from({ length: n }, (_, i) => Array.from({ length: i }, (_, j) => [j + 1, i + 1])).flat().filter(([i, j]) => angleAt(x, i, 0, j) > 160);
+    expect(across).toHaveLength(pairs);
+    const most = m.atoms.slice(1).some((a) => a.el === "F") ? "F" : m.atoms.slice(1).find((a) => a.el !== "C")!.el;
+    for (const pair of across) expect(pair.map((i) => m.atoms[i].el)).toContain(most);
+    if (m.atoms.filter((a) => a.el === most).length > 1) for (const pair of across) expect(pair.map((i) => m.atoms[i].el)).toEqual([most, most]);
+  });
+
+  it("is a type's own where that has the places: sulfate, sulfuryl fluoride, a phosphate, a sulfoxide", () => {
+    for (const smiles of ["[O-]S(=O)(=O)[O-]", "O=S(=O)(F)F", "COP(=O)(OC)OC", "CS(=O)C", "CS(=O)(=O)C", "CP(C)C", "C[Si](C)(C)C"]) {
+      const t = uffTypes(moleculeOf(smiles));
+      expect("refused" in t ? null : [t.round.size, t.notAcross.size]).toEqual([0, 0]);
+    }
+  });
+
+  it("a carbene's angle is wider where its two electrons are apart", () => {
+    const at = (radical: "singlet" | "triplet") => anglesOf(shapeOf({ ...around("C", times("H", 2)), atoms: [{ el: "C", radical }, { el: "H" }, { el: "H" }] }), 2)[0];
+    // (102 and 134 are measured)
+    expect([at("singlet"), at("triplet")]).toEqual([109, 120]);
   });
 
   it("bends a halide that bridges two metals", () => {
@@ -85,7 +135,9 @@ describe("the shape round an atom that no type of the field describes", () => {
       [withRing(withRing(around("Fe", [], 2), 5), 5), "line"], [withCarbonyls(withRing(around("Cr", []), 6), 3), "face"], [withRing(withRing(around("Zr", ["Cl", "Cl"]), 5), 5), "apart"],
       // (rhodium(I), d8, whose only type is octahedral; nickel(0), d10, whose only type is square)
       [around("Rh", times("Cl", 4), -3), "square"], [withCarbonyls(around("Ni", []), 4), "tetrahedron"], [around("Zn", times("F", 6), -4), "octahedron"],
-      [around("B", times("F", 3)), "apart"], [around("B", times("F", 4), -1), undefined], [around("Sn", times("Cl", 2)), undefined], [around("P", times("F", 5)), undefined],
+      [around("B", times("F", 3)), "apart"], [around("B", times("F", 4), -1), undefined], [around("Sn", times("Cl", 2)), undefined], [around("P", times("F", 5)), "apart"],
+      // (a pair lent to a metal takes no place, nor one of a cluster)
+      [around("S", ["Fe", "Fe", "Fe", "Fe"]), undefined], [around("Te", times("Cl", 4)), "seesaw"], [around("Sn", times("Cl", 4), -2), "seesaw"], [around("Li", times("O", 4), 1), "tetrahedron"], [around("K", times("O", 6), 1), undefined],
     ];
     expect(chosen.map(([m]) => roundAt(m))).toEqual(chosen.map(([, way]) => way));
   });
@@ -160,6 +212,21 @@ describe("lengths the paper has no numbers for", () => {
     expect(toldOf(m, { lengths: () => 2 })).not.toMatch(/covalent radii/);
   });
 
+  it.each<[string, Making, number, number]>([
+    // (as the paper of the rule prints what it works out, but B-O, where its own numbers make 1.38 and it prints 1.36; then what is measured)
+    ["B-F", around("B", times("F", 3)), 1.31, 1.313], ["Al-Cl", around("Al", times("Cl", 3)), 2.1, 2.06], ["Se-F", around("Se", times("F", 6)), 1.73, 1.69], ["B-O", around("B", times("O", 3)), 1.38, 1.37],
+    ["B-N", around("B", times("N", 3)), 1.45, 1.44], ["Sn-C", around("Sn", times("C", 4)), 2.13, 2.14], ["As-Cl", around("As", times("Cl", 3)), 2.17, 2.16], ["Ge-C", around("Ge", times("C", 4)), 1.96, 1.95],
+  ])("are by published radii and electronegativities for boron and the main groups: %s", (_, m, printed, measured) => {
+    const length = between(shapeOf(m), 0, 1);
+    expect(Math.abs(length - printed)).toBeLessThan(0.0075);
+    expect(Math.abs(length - measured)).toBeLessThan(0.05);
+    expect(toldOf(m)).toMatch(/taken from the two covalent radii and electronegativities/);
+  });
+
+  it("are the core's covalent radii for a whole double bond: an aminoborane's B=N 1.38 A (1.39 to 1.40 measured)", () => {
+    expect(between(shapeOf({ atoms: [{ el: "B", charge: -1 }, { el: "N", charge: 1 }, ...times("H", 4).map((el) => ({ el }))], bonds: [{ a: 0, b: 1, order: 2 }, ...[2, 3, 4, 5].map((b, k) => ({ a: k < 2 ? 0 : 1, b, order: 1 }))] }), 0, 1)).toBeCloseTo(1.38, 2);
+  });
+
   it("are the core's covalent radii where none is given, and told", () => {
     const m = around("Ti", times("Cl", 4));
     // (1.36 and 0.99)
@@ -178,7 +245,8 @@ describe("lengths the paper has no numbers for", () => {
 
   it("take a pair lent to boron as half a bond: ammonia borane's B-N longer than an aminoborane's", () => {
     const m: Making = { atoms: [{ el: "B", charge: -1 }, { el: "N", charge: 1 }, ...times("H", 6).map((el) => ({ el }))], bonds: [{ a: 0, b: 1, order: 1 }, ...[2, 3, 4, 5, 6, 7].map((b, k) => ({ a: k < 3 ? 0 : 1, b, order: 1 }))] };
-    expect(Math.abs(between(shapeOf(m), 0, 1) - 1.66)).toBeLessThan(0.06);
+    // (1.58 measured in the crystal, 1.66 in the gas)
+    expect(Math.abs(between(shapeOf(m), 0, 1) - 1.58)).toBeLessThan(0.02);
     expect(toldOf(m)).toMatch(/order of 1\/2|order 1\/2/);
     expect(toldOf(moleculeOf("CN(C)B(C)C"))).not.toMatch(/order 1\/2/);
   });
@@ -192,8 +260,8 @@ describe("lengths the paper has no numbers for", () => {
   });
 });
 
-it("has the gradient of its energy where a ring, a square, five and nine bonds are", () => {
-  for (const m of [withCarbonyls(withRing(around("Cr", []), 6), 3), withRing(withRing(around("Fe", [], 2), 5, false), 5), around("Pt", times("Cl", 4), -2), around("Ta", times("F", 5)), around("La", times("O", 9), 3)]) {
+it("has the gradient of its energy where a ring, a square, five and nine bonds are, and pairs of electrons among the bonds", () => {
+  for (const m of [around("S", times("F", 4)), around("I", ["C", "F", "F", "F", "F"]), around("I", ["C", "Cl", "Cl"]), around("S", [["O", 2], "F", "F", "F", "F"]), withCarbonyls(withRing(around("Cr", []), 6), 3), withRing(withRing(around("Fe", [], 2), 5, false), 5), around("Pt", times("Cl", 4), -2), around("Ta", times("F", 5)), around("La", times("O", 9), 3)]) {
     const [field, x] = [made(uff(m)), scattered(m.atoms.length, 4)];
     const [g, unused] = [new Float64Array(x.length), new Float64Array(x.length)];
     field.energy(x, g);
