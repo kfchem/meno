@@ -9,7 +9,6 @@ import type { Drawn } from "../store/types";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import Labels2D from "./Labels2D";
-import { LETTERS_MOST_MS } from "./lettersFirst";
 import { forgetLetters } from "./setLetters";
 
 // A label that changes is never blank: in every frame drawn the letters are those of the drawing the bonds are drawn from. Through the
@@ -180,43 +179,15 @@ describe("a label that changes", () => {
     }
   });
 
-  it("become one of letters never set is as it was, bonds and all, till they are set, and then the new one whole", async () => {
+  it("become one of letters never set: the drawing is never kept for them, its bonds the new ones in the very next frame; what was there stands where it stood till they are set", async () => {
     const { st, after, n } = await page();
     const [before] = await after(() => {}, 1);
-    const frames = await after(() => st().writeLabel([n], "Se"), 6, 1);
-    expect(st().model.atoms.find((a) => a.id === n)!.el).toBe("Se");
-    // (asked for as it is drawn, set after the second frame)
-    expect(frames.slice(0, 2)).toEqual([before, before]);
-    for (const f of frames.slice(2)) expect([f.letters, f.laid]).toEqual([last(frames).laid, last(frames).laid]);
-    expect(last(frames).letters).toBe([..."HSe"].filter((c) => last(frames).laid.includes(c)).sort().join(""));
-    expect(last(frames).bonds).not.toBe(before.bonds);
-  });
-
-  it("whose letters do not come is drawn all the same soon after, what was there standing where it stood till they do", async () => {
-    const { st, after, n } = await page();
-    const [before] = await after(() => {}, 1);
-    const most = Math.ceil(LETTERS_MOST_MS / (1000 / 60)) + 1;
-    const frames = await after(() => st().writeLabel([n], "Se"), most + 6, most + 3);
-    expect(frames[most].bonds).not.toBe(before.bonds);
-    for (const f of frames.slice(0, most + 3)) expect([f.letters, f.at]).toEqual([before.letters, before.at]);
+    const frames = await after(() => st().writeLabel([n], "Se"), 12, 9);
+    expect(frames[0].bonds).not.toBe(before.bonds);
+    expect(new Set(frames.map((f) => f.bonds)).size).toBe(1);
+    for (const f of frames.slice(0, 10)) expect([f.letters, f.at]).toEqual([before.letters, before.at]);
     expect(last(frames).letters).toBe(last(frames).laid);
-  });
-
-  it("waits for nothing while the pointer has hold of anything, nor where an atom went with it", async () => {
-    for (const how of ["held", "gone"]) {
-      const { st, after, n } = await page();
-      const [before] = await after(() => {}, 1);
-      const [first] = await after(() => {
-        if (how === "held") st().beginPanHold(1);
-        else st().deleteAtom(last(st().model.atoms).id);
-        st().writeLabel([n], "Se");
-      }, 1, 9);
-      expect(first.bonds).not.toBe(before.bonds);
-      expect(first.laid).toContain("S");
-      // (none of them set, for the next page)
-      pending = [];
-      forgetLetters();
-    }
+    expect(last(frames).letters).toContain("S");
   });
 
   it("stays while another typeface's file is read and its letters are set", async () => {

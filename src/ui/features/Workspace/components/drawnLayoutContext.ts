@@ -5,7 +5,6 @@ import type {
   Bond as LBond,
   Layout,
   LayoutOptions,
-  TextItem,
 } from "../../../../lib/chem/layout2d";
 import { frameClock } from "../../../theme/motion";
 
@@ -42,13 +41,8 @@ export type DrawnLevel = { level: number; drawn: DrawnLayout };
 
 const NO_IDS: ReadonlySet<number> = new Set();
 
-/** Those of the letters of `texts` not set yet, each as it is asked for (./setLetters `askLetters`), as what draws the labels tells ahead of drawing them. */
-export type LettersAhead = (texts: readonly TextItem[]) => { font: string; text: string; size: number }[];
-
 /** The letters waited for (`LettersWaiting`), as what draws them tells and hears of them. */
 export type Letters = {
-  /** What draws them says what it can tell ahead (components/lettersFirst). */
-  tells(ahead: LettersAhead): void;
   get(): ReadonlySet<number>;
   set(ids: ReadonlySet<number>): void;
   hear(f: () => void): () => void;
@@ -69,9 +63,6 @@ export class LettersWaiting implements Letters {
   /** What each that draws a share of the letters waits for: the letters of each level of the page are drawn by one of its own. */
   private readonly shares = new Map<unknown, ReadonlySet<number>>();
   private readonly heard = new Set<() => void>();
-  /** As the labels are drawn now: the same of whichever of the page's levels said so last. */
-  ahead: LettersAhead | null = null;
-  readonly tells = (ahead: LettersAhead): void => void (this.ahead = ahead);
   /** The atoms waiting now. */
   get(): ReadonlySet<number> {
     return this.ids;
@@ -91,7 +82,7 @@ export class LettersWaiting implements Letters {
   }
   /** What `from`, which draws a share of the letters, tells of them, and hears of them all. */
   shareOf(from: unknown): Letters {
-    return { tells: this.tells, get: () => this.get(), set: (ids) => this.set(ids, from), hear: (f) => this.hear(f) };
+    return { get: () => this.get(), set: (ids) => this.set(ids, from), hear: (f) => this.hear(f) };
   }
   /** `f` told of each change; what stops it. */
   hear(f: () => void): () => void {

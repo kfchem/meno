@@ -18,7 +18,6 @@ import { tellPageMoving } from "../utils/pageMoving";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { needsFallback, useTypefaces } from "../../../fonts/typefaces";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { useLettersFirst } from "./lettersFirst";
 import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { usePageSeen } from "./pageSeen";
 import { atomLevels } from "../utils/pageOrder";
@@ -893,8 +892,6 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- levels, held: worked out with the atoms, each a new one as it changes; leaving and faded change with the levels
     [written, shownBonds, opts, layout, layoutZoom, levels.current, heldAtoms.current],
   );
-  // (a label become one of letters never set before: the drawing as it was, till they are set)
-  const drawnNow = useLettersFirst(value, letters, moving || pressHeld() || !pageSeen());
   // (how strong the page's structures are drawn, for what is drawn over the page and gives way to them: utils/pageComing)
   const store = useEditorStore();
   useEffect(() => {
@@ -922,7 +919,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   return (
     <DrawnZoomContext.Provider value={drawnZoom}>
       <DrawnClockContext.Provider value={moveClock}>
-        <DrawnLayoutContext.Provider value={drawnNow}>
+        <DrawnLayoutContext.Provider value={value}>
           {children}
         </DrawnLayoutContext.Provider>
       </DrawnClockContext.Provider>

@@ -29,9 +29,6 @@ export function lettersAtHand(font: string | null, text: string, size: number): 
 /** Whether they have been set before. */
 export const isAtHand = (font: string | null, text: string): boolean => known.has(keyOf(font, text));
 
-/** Whether any letters have been set at all: none are, where troika does not answer (a page with no WebGL, a test). */
-export const anySet = (): boolean => known.size > 0;
-
 /**
  * One run of a batch (./textBatch): troika's text, but with the letters it was set with once - by it or by any other - taken at once the
  * next time, not asked for again off the page's thread and drawn a frame or two later. A label that becomes another is nearly always of
