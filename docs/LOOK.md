@@ -263,6 +263,19 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   ones at once, and what was drawn of the label stays as it was, where it
   was, till its new letters are set (`components/textBatch`). So too for
   words on the page, another typeface and another size.
+- **A conversation's words come and go on its card** (`pageGl/cardWords`):
+  what is said comes in over `base` - a bubble with its words, a reply's
+  lines, a step's row, the changes' chips - and a card cleared fades where it
+  stood, over `base` with `EASE_LEAVE`; one deleted goes whole, with its
+  frame. A bubble never stands empty: where its letters were never set, both
+  wait for them, a frame or two, and what they take the place of stands till
+  then. **Of a reply that comes in pieces, what is there stays still**: a line
+  that grows keeps its letters as they are drawn, the new ones coming after
+  them, and in a full card, which goes up as it grows, what stands at its foot
+  does not move. What has to make room goes there with the card's own scroll.
+  All of it goes by the frames drawn, one change in the middle of another on
+  from what is drawn. There at once is what a file opened or a tab chosen
+  shows.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,

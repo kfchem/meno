@@ -2045,7 +2045,8 @@ it, in `features/Workspace/pageGl/`:
   typed into a real field unseen: `PageAsk`) takes 44 page pixels at
   least, growing to four lines, and the history the rest. A line, a ground or a
   chip at an edge that more lies past fades over one line as it nears it,
-  never cut in two; its words scale with the page at every zoom. It is scrolled by a track, *Earlier*
+  never cut in two; its words scale with the page at every zoom, and come, go
+  and grow by `cardWords` (docs/LOOK.md, *Motion*). It is scrolled by a track, *Earlier*
   and *Latest* chips and keys (`conversationScroll`), never by the wheel:
   no region of the page hears one, so a wheel over the card zooms. The
   frame always holds the card (`framedForCard`: at least `FRAME_LEAST`, its

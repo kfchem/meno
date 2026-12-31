@@ -55,6 +55,11 @@ export class TextLayer {
     for (const k of [...this.drawn.keys()]) if (!FACES.some((f) => keep[f].has(k))) this.drawn.delete(k);
   }
 
+  /** Whether the letters of the words `key` are set, and drawn. */
+  shown(key: string): boolean {
+    return FACES.some((f) => this.batches[f].shown(key));
+  }
+
   /** Whether any of its letters are still being set (`TextBatch.setting`). */
   setting(): boolean {
     return FACES.some((f) => this.batches[f].setting());

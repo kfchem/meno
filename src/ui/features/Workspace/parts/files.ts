@@ -59,6 +59,7 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
       `${W}components/ConversationGone2D.tsx`,
       `${W}components/ConversationLit2D.tsx`,
       `${W}pageGl/askCard.ts`,
+      `${W}pageGl/cardWords.ts`,
       `${W}pageGl/conversationCard.ts`,
       `${W}pageGl/conversationCardParts.ts`,
       `${W}pageGl/conversationScroll.ts`,
