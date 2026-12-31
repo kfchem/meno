@@ -56,7 +56,7 @@ afterEach(async () => {
 });
 
 /** The molecule on a page of its own, at rest: its frames, and what is drawn in the last of them. */
-async function page() {
+async function page(body: Omit<Molecule3D, "id"> = bent) {
   vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, setTimeout, clearTimeout, devicePixelRatio: 2 });
   vi.stubGlobal("requestAnimationFrame", () => 0);
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
@@ -64,7 +64,7 @@ async function page() {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
-  doc.edit("add", (d) => addMolecule3d(d, bent));
+  doc.edit("add", (d) => addMolecule3d(d, body));
   const id = store.getState().molecules3d[0].id;
   const look = { now: () => undefined as void };
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -112,8 +112,10 @@ async function page() {
     }
   };
   const seen = (of: "balls" | "sticks"): Seen[] => last[of];
+  /** Where on its ball each atom's number is drawn. */
+  const numbers = () => Array.from((meshes("balls").geometry.getAttribute("ballNumberPlace") as THREE.InstancedBufferAttribute).array, (v) => Math.round(v * 1e4) / 1e4);
   await frames(120);
-  return { doc, store, id, frames, seen, edit: (change: () => void) => act(async () => change()) };
+  return { numbers, doc, store, id, frames, seen, edit: (change: () => void) => act(async () => change()) };
 }
 const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -178,5 +180,18 @@ describe("a molecule in 3D whose atoms change", () => {
     expect(seen("sticks")).toHaveLength(4);
     expect(apart(seen("sticks")[0], was)).toBeLessThan(1e-4);
     expect(seen("sticks")[0].r).toBeCloseTo(was.r, 5);
+  }, measured(1_000));
+
+  it("has each number at rest where a drawing made afresh has it, once atoms deleted are back", async () => {
+    // (the numbers of the ball behind stand clear of the one in front of it, which goes and comes back)
+    const numbered = { ...bent, atoms: bent.atoms.map((a, i) => (i === 3 ? { ...a, x: -0.15, y: -0.55, z: 0.9 } : a)), atomNumbers: { kind: "order" as const } };
+    const { doc, store, id, frames, numbers, edit } = await page(numbered);
+    const were = numbers();
+    expect(were.some((v, i) => i % 4 < 2 && Math.abs(v) > 0.05), "one of them moved off its ball's middle").toBe(true);
+    await edit(() => store.getState().removeParts3d(id, { atoms: [0, 2, 3] }));
+    await frames(60);
+    await edit(() => doc.undo());
+    await frames(120);
+    expect(numbers()).toEqual(were);
   }, measured(1_000));
 });

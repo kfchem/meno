@@ -433,6 +433,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
   }, [jointMesh]);
   const jointScratch = useRef<{ shown: Float32Array; at: THREE.Matrix4 } | null>(null);
   const numbersPlaced = useRef(false);
+  // (its atoms being others, each number goes to where a drawing made afresh has it, not kept to where it was: until all have come, and the numbers are there)
+  const numbersAfresh = useRef(false);
   const numbersAt = useRef("");
   const numberScratch = useRef<{ centres: Float32Array; radii: Float32Array; heights: Float32Array; digits: Float32Array; places: Float32Array; was: Float32Array; now: Float32Array } | null>(null);
   const bondHull = useRef<THREE.InstancedMesh>(null);
@@ -805,6 +807,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       atomCols.current = carried(atomCols.current, from, 3, goal);
     }
     const sc = numberScratch.current;
+    numbersAfresh.current = true;
     if (sc) numberScratch.current = { ...sc, radii: new Float32Array(n), heights: new Float32Array(n), digits: new Float32Array(n), centres: new Float32Array(3 * n), places: new Float32Array(3 * n), was: new Float32Array(3 * n), now: carried(sc.now, from, 4, (k) => (k % 4 === 2 ? 1 : 0)) };
     numbersNow.current = carried(numbersNow.current, from, 1, () => 0);
     const on = layers.current;
@@ -1643,7 +1646,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
         const scale = new THREE.Vector3().setFromMatrixScale(view).x;
         // (worked out again as it turns or changes shape - never as the page zooms or pans: `placesViewKey`)
         const key = placesViewKey(view) + fill.current + risen.current + bondR;
-        if (!numbersPlaced.current || numbersAt.current !== key) {
+        const settled = !comes.size && !comingBonds.current.size && !sized.current;
+        if (!numbersPlaced.current || numbersAt.current !== key || (numbersAfresh.current && settled)) {
           numbersPlaced.current = true;
           numbersAt.current = key;
           const v = new THREE.Vector3();
@@ -1659,7 +1663,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
             sc.heights[i] = numberHeight(sc.digits[i], r / WORLD_PER_ANGSTROM);
             sc.was[3 * i] = sc.now[4 * i];
             sc.was[3 * i + 1] = sc.now[4 * i + 1];
-            sc.was[3 * i + 2] = sc.now[4 * i + 3] > 0 ? sc.now[4 * i + 2] : 0;
+            sc.was[3 * i + 2] = sc.now[4 * i + 3] > 0 && !numbersAfresh.current ? sc.now[4 * i + 2] : 0;
           }
           if (n <= NUMBERS_PLACED_MOST) numberPlaces(sc.centres, sc.radii, sc.heights, sc.digits, sc.places, bondsShown ? { bonds: drawn.bonds, r: bondR * scale } : null, sc.was);
           else for (let i = 0; i < n; i++) sc.places.set([0, 0, 1], 3 * i);
@@ -1680,6 +1684,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
         }
         setBallNumberPlaces(mesh.geometry, sc.now);
         if (!still) moving = true;
+        else if (settled) numbersAfresh.current = false;
       }
     }
     const pxIn = px / mag;
