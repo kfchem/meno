@@ -239,6 +239,17 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   button); going, it shrinks eased, with no swell.
 - **Curves**: `EASE` for what comes in or moves; `EASE_LEAVE` for what
   goes out of view; `EASE_SLIDE` for a panel sliding beside the canvas.
+- **A label that changes is never blank**: its letters are those of the
+  drawing in every frame. Letters set once - in any label, at any size - are
+  at hand from then on (`components/setLetters`), so a label that becomes
+  another is drawn so in the frame its bonds are, and what stays the same in
+  it, the N of an NH become N, neither goes nor fades. The letters of the
+  usual labels are set ahead, a few at a time while the page is idle
+  (`components/lettersAhead`). **The drawing never waits for letters**: where
+  one was never set before, which takes a frame or two, the bonds are the new
+  ones at once, and what was drawn of the label stays as it was, where it
+  was, till its new letters are set (`components/textBatch`). So too for
+  words on the page, another typeface and another size.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
