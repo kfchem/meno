@@ -60,9 +60,6 @@ function ordersRead(m: Molecule3D, atoms: number[]): (Found & { charge?: Offer["
   return { atoms, give: (cur) => withPartOrders(cur, atoms, given, charges, first), ...(read.unsaid.charge ? { charge: read.unsaid.charge } : {}) };
 }
 
-/** What some of a molecule's atoms are charged in all, as it says it. */
-const chargeOf = (m: Molecule3D, atoms: readonly number[]) => atoms.reduce((sum, i) => sum + (m.atoms[i].charge ?? 0), 0);
-
 /** Whether a molecule's frames have not all the same bonds - a reaction's path, a bond made or broken in a scan: then no one set of orders is all of its frames'. */
 const bondsChange = (m: Molecule3D) => frameBondsOf(m)?.present.some((there) => there.includes(0)) ?? false;
 
