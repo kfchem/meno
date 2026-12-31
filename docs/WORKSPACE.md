@@ -3783,6 +3783,20 @@ is asked, at hand or not. Pure logic in
     edge: docs/LAYOUT-2D.md, section 7, *Which face the metal is on*; said
     where the drawing has none); a metal's charge (below); a charge
     or multiplicity it was calculated with that the formula does not have.
+  - **Held to what is drawn.** Each conformer a search gives is read before
+    any is counted, ranked or shown (`chem/heldAsAsked`), and kept only
+    where it has every centre, double bond, axis and run the drawing shows,
+    and what was chosen of what it leaves open. One that has not is another
+    stereoisomer: it is set aside, and *How it was made* says how many ("3
+    of 10 came out as another stereoisomer: set aside", *Stereo*). A wedge
+    at an atom that is no stereocentre asks nothing: two methyls on one
+    carbon, a cyclohexanol's OH. Where none of a search's conformers is as
+    asked, what came is shown and what was not kept is said, atom by atom.
+    So on the page, in a conversation and in a workflow's step. The mirror
+    image's block, where one of two enantiomers is made as the other's, is
+    the drawing's own with each wedge turned over (`chem/blocks3d`
+    `mirrorBlockOf`): a cage drawn in perspective states its centres in
+    both, by the wedges that say its depth.
   - **Which face of a ring in 3D.** A structure drawn with its metal on one
     of a ring's two unlike faces is made in 3D with it there. The toolkit
     that makes conformers has no word for it and gives both, so each that

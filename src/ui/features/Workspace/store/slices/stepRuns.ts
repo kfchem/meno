@@ -23,7 +23,7 @@ import { styleOf } from "../../../../../lib/chem/style";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import { arrangementRows, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows } from "../../chem/make3d";
+import { heldTo, notKeptRows, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows } from "../../chem/make3d";
 import { bareAtomsOf, bareNames, blocksOf, leftWhy, notStatedWhy, blockOf } from "../../chem/blocks3d";
 import { FaceNotMade, facesMade } from "../../chem/facesMade";
 import { stereoAsked } from "../../chem/asked3d";
@@ -1339,9 +1339,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           const axes = axesSent(which.open.read);
           // (of each answer, those with the metal on the face of a ring the drawing has it on - chem/facesMade)
           const faces = facesMade(block.part);
+          // (and those that are the stereoisomer drawn: what was set aside, and what none of them kept, said as the canvas says it - chem/make3d)
+          const held = heldTo(block.part, which.isomers[0]);
           const ask = async (count: number | null, draw?: number) => {
             const [c] = (await chem.request("conformers", { ...searchedFor(block.molblock, which.isomers), ...axes, ...(count != null ? { count } : {}), ...(draw != null ? { draw } : {}), ...(holds ? { holds } : {}), options: { ...options, threads: threadsOf(useAppSettings.getState().calculations) } }, CONFORMERS_MS)).isomers;
-            return c && faces.kept(c, which.isomers[0]);
+            return c && held.kept(faces.kept(c, which.isomers[0]));
           };
           let got = rounds ? undefined : await ask(tries);
           if (rounds) {
@@ -1351,11 +1353,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
               return c as Conformers;
             };
             const { made: all, run } = await inRounds(round, { ...rounds, draws: true }, (first) => roundsJudge(first, rounds.window));
-            got = { ...all, how: [...(all.how ?? []), { label: "Rounds", text: roundsSaid(run, rounds) }] };
+            got = { ...held.among(all), how: [...(all.how ?? []), { label: "Rounds", text: roundsSaid(run, rounds) }] };
           }
           if (got) faces.found(got);
           // (what is said of its stereo: the half of its groups made, and what is said of the structure - chem/groupHalves)
-          made = got && partsSideBySide(keptMade(withChosen(withOwnCip({ ...got, how: [...(got.how ?? []), ...stereoRows(which, 0), ...arrangementRows(got, block.part)] }), which.open), madeChecksOf(block.molblock, holds)), partsOf(got.atoms, got.bonds, holds?.eta));
+          made = got && partsSideBySide(keptMade(withChosen(withOwnCip({ ...got, how: [...(got.how ?? []), ...stereoRows(which, 0), ...notKeptRows(got, block.part, which.isomers[0]), ...held.rows()] }), which.open), madeChecksOf(block.molblock, holds)), partsOf(got.atoms, got.bonds, holds?.eta));
         } catch (e) {
           if (menoStops.has(id)) break;
           // (said by its place, in words: what the plugin's library says of it is none of the chemist's to read)
