@@ -1077,6 +1077,12 @@ src/
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
+  lib/chem/conformers3d/  places in space for a structure from the distances its bonds allow, every configuration asked of it held: the first half of a structure in 3D, which needs no force
+                          field, and nothing in the app calls it yet. bounds.ts - the least and the most two atoms may be apart, by lengths and angles its caller gives - smooth.ts, those bounds by
+                          the triangle inequality, random.ts, a stream of numbers for each try, embed.ts, places from distances in four dimensions, errorFunction.ts, how far places are from what is asked,
+                          with its gradient, minimise.ts, a small minimiser for it, shape.ts, what lies flat, stereoHeld.ts, the configurations as volumes and as the core's readers read them back - and
+                          tries.ts, the one entry: `readyFor` a structure with its hydrogens as atoms, then `tries`, which hands each back as it is made and counts why others were thrown away. Pure: it makes no worker, and a
+                          try depends on its seed, draw and index alone, so workers can share them out in any way.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,
