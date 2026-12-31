@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import type { WorkflowStep } from "../store/types";
-import { Leaving } from "../../../theme/leaving";
+import { RowEasing } from "../MenuChoice";
 import StepCard, { type StepCardProps } from "./StepCard";
 import { kindInfo } from "./kinds";
 
@@ -20,8 +20,7 @@ function parts(more: Partial<StepCardProps> = {}): Any[] {
     if (!isValidElement(n)) return;
     const el = n as Any;
     out.push(el);
-    const inner = el.props.children;
-    walk(el.type === Leaving ? (inner as (held: object, leaving: boolean) => ReactNode)({}, false) : (inner as ReactNode));
+    walk(el.props.children as ReactNode);
   };
   walk(StepCard({ step: { id: 1, kind: "energy-window", x: 0, y: 0, options: {} } as unknown as WorkflowStep, info: kindInfo("energy-window"), who: "Meno", how: "", state: "ready", open: true, inputs: [], optionList: [], options: {}, kinds: [], runs: [], onOptions: noop, onKind: noop, onShowRun: noop, onKeepRun: noop, onCardDown: noop, onContextMenu: noop, onHover: noop, onClose: noop, ...more }));
   return out;
@@ -49,7 +48,9 @@ describe("an open step's card pressed", () => {
   });
 
   it("and its options give up the keys as they go, what is typed in them set then", () => {
-    expect(parts().some((e) => e.type === Leaving)).toBe(true);
-    expect(parts({ open: false }).some((e) => e.type === Leaving)).toBe(false);
+    // (a row that makes its room: going, it lets go of the keys - MenuChoice `RowEasing`, theme/leaving)
+    const options = (open: boolean) => parts({ open }).filter((e) => e.type === RowEasing).at(-1)!.props as { open?: boolean };
+    expect(options(true).open).toBe(true);
+    expect(options(false).open).toBe(false);
   });
 });

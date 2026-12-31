@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { Leaving } from "../../theme/leaving";
-import { ChoicesOpen, EASING_BOX, useRowOpen } from "./choicesOpen";
+import { ChoicesOpen, EASING_BOX, OPENING, useRowOpen } from "./choicesOpen";
 
 /** One choice of a set: its name, whether it is the one the thing has now, and choosing it - a typeface's name shown in itself (`face`). */
 export type ChoiceOption = { name: string; on: boolean; pick: () => void; face?: string };
@@ -14,20 +14,18 @@ export type ChoiceOption = { name: string; on: boolean; pick: () => void; face?:
  */
 export type ChoiceSet = { name: string; now: string; options: readonly ChoiceOption[] };
 
-/** How a row's choices ease open and shut: as the menu's other rows that open in place do. */
-const OPENING = { duration: 0.18, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
-
 /**
  * What opens in place, easing open and shut: a set's choices under the row they open from, the field and the lines under
  * *Number compounds*, a line that comes under a row, a mark's choices (MagnifiedMark). One rule for all of them: it is as high as
  * what it holds, whatever comes into it later, and is never given a height of its own; cut off while it eases, it is no box that
  * scrolls (./choicesOpen `EASING_BOX`), so that a field in it that takes the keys moves nothing. In a menu that scrolls, it is
- * brought into view once it is open (`intoView`).
+ * brought into view once it is open (`intoView`). Open as it is first drawn, it is simply there - but where what it is in came
+ * only now, to open (`comes`: a step's card), it eases open then too.
  */
-export function ChoicesEasing({ open, name, className = "", intoView = false, children }: { open: boolean; name?: string; className?: string; intoView?: boolean; children: ReactNode }) {
+export function ChoicesEasing({ open, name, className = "", intoView = false, comes = false, children }: { open: boolean; name?: string; className?: string; intoView?: boolean; comes?: boolean; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence initial={comes}>
       {open && (
         <motion.div
           key="choices"
@@ -53,9 +51,9 @@ export function ChoicesEasing({ open, name, className = "", intoView = false, ch
  * A row, a line or a form of a card or a panel that comes and goes: its room opens and shuts as a menu's choices do
  * (`ChoicesEasing`), what lies below going along - and going, it takes no click and no key and is not read out.
  */
-export function RowEasing({ open, children }: { open: boolean; children: ReactNode }) {
+export function RowEasing({ open, comes, children }: { open: boolean; comes?: boolean; children: ReactNode }) {
   return (
-    <ChoicesEasing open={open}>
+    <ChoicesEasing open={open} comes={comes}>
       <Leaving>
         {(held, leaving) => (
           <div {...held} inert={leaving}>
