@@ -22,6 +22,7 @@ import { apartFrom, clearOfPort, keptBeside, seenBox } from "./keepInView";
 import { HANDLE_PX } from "./selectionExtent";
 import { MARK_TAU } from "./MagnifiedMarks2D";
 import { GROWN_FROM, MAKE3D_BUTTON_PX, clearOfMarks, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
+import { structuresMade } from "../chem/blocks3d";
 import { pageMotion } from "../pageGl/runningTick";
 import { besidePlace, type Beside } from "./besideDrawing";
 
@@ -87,9 +88,11 @@ export default function Make3dButton2D({ make3d, labels, asking = false, beside 
   const measuredLabels = gesture ? steady.current.labels : labels;
   const picked = useMemo(() => pictures.filter((p) => selPictures.has(p.id)), [pictures, selPictures]);
   const eyeHeight = eyeOf(camera)?.z;
+  // (which structures they are is not asked again at each frame of a way, where only the labels go on)
+  const made = useMemo(() => structuresMade(measuredModel, selAtoms), [measuredModel, selAtoms]);
   const target = useMemo(
-    () => make3dButtonAt(measuredModel, selAtoms, { molecules, sel3d, style, turns, frames, pictures: picked, labels: measuredLabels, eyeHeight }),
-    [measuredModel, measuredLabels, selAtoms, molecules, sel3d, style, turns, frames, picked, eyeHeight],
+    () => make3dButtonAt(measuredModel, selAtoms, { molecules, sel3d, style, turns, frames, pictures: picked, labels: measuredLabels, eyeHeight }, made),
+    [measuredModel, measuredLabels, selAtoms, molecules, sel3d, style, turns, frames, picked, eyeHeight, made],
   );
   const shown = target != null && !gesture && !boxSelect && !asking;
   useEffect(() => invalidate(), [target, shown, invalidate]);

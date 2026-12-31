@@ -501,6 +501,8 @@ export type TextItem = {
   color?: string;
   /** How strongly it is drawn on the page while it comes or goes there by itself, a word gone to an arrow's other side: none, whole. In no picture. */
   opacity?: number;
+  /** Of its runs, by their places among them, those drawn: its letters come and go by themselves on the page as it becomes another label (workspace utils/labelRuns). In no picture. */
+  only?: readonly number[];
   /**
    * Set in a typeface of its own, by name, in pictures too, not the
    * labels': words on the page given one (docs/EDITOR-2D.md, *Text*).
@@ -872,7 +874,8 @@ export type LayoutPart = { atom: number; its?: { atoms: readonly number[]; bonds
 
 /**
  * Whose each line, shape and filled circle of a structure's layout is, in their order: a bond's, by its place `k`; an atom's - a join
- * there, its label's mark -, by `-1 - i`; past the end of the list, or `NOBODY`'s, one that is told of none (a bracket's). What a drawing
+ * there -, by `-1 - i`; past the end of the list, or `NOBODY`'s, one that is told of none (a bracket's); past `NOBODY`, a sign beside an
+ * atom's label or its corner - a charge's, a radical's dots -, by `NOBODY + 1 + i`. What a drawing
  * on its way from one shape to another finds each of them again by (Workspace/utils/layoutOnWay).
  */
 export type Whose = { lines: number[]; polys: number[]; fills: number[] };
@@ -1208,19 +1211,15 @@ function labelMarks(
   const polys: Poly[] = [];
   const fills: Circle[] = [];
   const whose: Whose = { lines: [], polys: [], fills: [] };
-  const all = { lines, polys, fills };
-  let last: TextItem | undefined;
-  // (what was drawn since the last said to be the label's before: its atom's)
-  const said = (next?: TextItem) => {
-    const of = last?.atom ?? last?.markOf;
-    const who = of != null ? -1 - of : NOBODY;
-    for (const kind of ["lines", "polys", "fills"] as const) while (whose[kind].length < all[kind].length) whose[kind].push(who);
-    last = next;
+  const drawn = { lines, polys, fills };
+  // (whose what is drawn since is: the atom's of the label `t`)
+  const said = (t: TextItem) => {
+    const i = t.atom ?? t.markOf;
+    for (const kind of ["lines", "polys", "fills"] as const) while (whose[kind].length < drawn[kind].length) whose[kind].push(i == null ? NOBODY : NOBODY + 1 + i);
   };
   for (const t of texts) {
     // (most labels have neither)
     if (!t.twoElectrons && !t.runs?.some((r) => r.mark)) continue;
-    said(t);
     // (two electrons of the atom's own: a triplet's apart, a singlet's pair together)
     for (const dot of unpairedDots(t, fontSize, set, lineWorld)) fills.push({ ...dot, ...(t.color ? { color: t.color } : {}) });
     for (const run of placeLabel(t, fontSize, set)) {
@@ -1249,8 +1248,8 @@ function labelMarks(
       lines.push({ x1: c.x - arm, y1: c.y, x2: c.x + arm, y2: c.y, widthPx: lwPx * light, ...color });
       if (run.text === "+") lines.push({ x1: c.x, y1: c.y - arm, x2: c.x, y2: c.y + arm, widthPx: lwPx * light, ...color });
     }
+    said(t);
   }
-  said();
   return { lines, polys, fills, whose };
 }
 

@@ -56,9 +56,8 @@ export type Make3dAround = {
  * Workflow2D puts it); up: its turn handle (`selectionExtent`, `handleOf`,
  * as Selection2D puts it).
  */
-export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Make3dAround): { x: number; y: number; marks: CornerMarks[]; handle: { x: number; y: number }; port: { x: number; y: number }; box?: { x0: number; x1: number; y0: number; y1: number } } | null {
+export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Make3dAround, made = structuresMade(model, atoms)): { x: number; y: number; marks: CornerMarks[]; handle: { x: number; y: number }; port: { x: number; y: number }; box?: { x0: number; x1: number; y0: number; y1: number } } | null {
   const selected = new Set(atoms);
-  const made = structuresMade(model, selected);
   if (!made.length) return null;
   // (a part of a structure among them: no frame, no port - and no button)
   const frame = selectionFrame(model, selected, around.molecules, around.sel3d, around.style, around.turns, around.frames, around.labels);

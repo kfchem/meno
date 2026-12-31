@@ -40,15 +40,17 @@ export type ConfigurationChange = { unit: ConfigurationUnit; how: ChangeHow; why
 export function touchedAtoms(before: Model, after: Model): Set<number> {
   const out = new Set<number>();
   if (before === after) return out;
-  const was = new Map(before.atoms.map((a) => [a.id, a]));
-  const now = new Map(after.atoms.map((a) => [a.id, a]));
+  // (what is the same object at the same place in both is no other: only the rest gone through)
+  const rest = <T extends { id: number }>(p: readonly T[], q: readonly T[]) => new Map(p.filter((x, i) => x !== q[i]).map((x) => [x.id, x]));
+  const was = rest(before.atoms, after.atoms);
+  const now = rest(after.atoms, before.atoms);
   const same = <T>(p: T, q: T) => p === q || JSON.stringify(p) === JSON.stringify(q);
   // (one put elsewhere is told by its place, the cheapest to look at: a page cleaned up is thousands of them)
   const moved = (p: Atom, q: Atom | undefined) => !q || p.x !== q.x || p.y !== q.y;
   for (const [id, a] of now) if (moved(a, was.get(id)) || !same(a, was.get(id))) out.add(id);
   for (const id of was.keys()) if (!now.has(id)) out.add(id);
-  const bondsWas = new Map(before.bonds.map((b) => [b.id, b]));
-  const bondsNow = new Map(after.bonds.map((b) => [b.id, b]));
+  const bondsWas = rest(before.bonds, after.bonds);
+  const bondsNow = rest(after.bonds, before.bonds);
   const ends = (b: Bond) => [b.a, b.b, ...(b.endpoints ?? [])];
   for (const [id, b] of bondsNow) {
     const w = bondsWas.get(id);
@@ -77,12 +79,12 @@ export function unitAtoms(unit: ConfigurationUnit): number[] {
 export function partsTouched(before: Model, after: Model): { was: Model; now: Model } | null {
   const touched = touchedAtoms(before, after);
   if (!touched.size) return null;
-  const now = new Set<number>();
-  for (const f of fragmentsHolding(after, touched)) f.forEach((id) => now.add(id));
-  const was = new Set<number>();
-  for (const f of fragmentsHolding(before, [...touched, ...now])) f.forEach((id) => was.add(id));
-  return { was: partOf(before, was), now: partOf(after, now) };
+  const now = structuresHolding(after, touched);
+  return { was: structuresHolding(before, [...touched, ...now.atoms.map((a) => a.id)]), now };
 }
+
+/** The structures of `model` that hold any of `atoms`, as one part of it. */
+export const structuresHolding = (model: Model, atoms: Iterable<number>): Model => partOf(model, new Set(fragmentsHolding(model, atoms).flatMap((f) => [...f])));
 
 /**
  * What the edit from `before` to `after` did to the configurations they state (see the file's header), unit by unit, in the comparison's
