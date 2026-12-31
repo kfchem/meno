@@ -706,7 +706,7 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
       [at, far, ...around[a].filter((e) => held.has(e) && !index.has(e))].map((e, k) => (around[a].includes(e) ? `^${["on", "far"][k] ?? `held${e}`}${order.get(key(a, e)) ?? "pi"}` : "")).sort().join("");
     const atoms = group.map((a) => ({ ...ofGroup(g.atoms[a], index), el: `${g.atoms[a].el}${mark(a)}` }));
     const bonds = g.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
-    const text = canonicalWritten({ atoms, bonds, alikeByFirst: g.alikeByFirst }).text;
+    const text = canonicalWritten({ atoms, bonds, alikeByFirst: g.alikeByFirst, atomByAtom: g.atomByAtom }).text;
     wrote.set(k, text);
     return text;
   };
@@ -826,7 +826,7 @@ function groupsAlike(
       const index = new Map(group.map((a, i) => [a, i]));
       const atoms = group.map((a, i) => ({ ...ofGroup(g.atoms[a], index), el: i === 0 ? `${g.atoms[a].el}^on${order.get(key(at, root))}` : g.atoms[a].el }));
       const bonds = g.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
-      text = canonicalWritten({ atoms, bonds, alikeByFirst: g.alikeByFirst }).text;
+      text = canonicalWritten({ atoms, bonds, alikeByFirst: g.alikeByFirst, atomByAtom: g.atomByAtom }).text;
       wrote.set(k, text);
     }
     texts.set(k, text);

@@ -5,10 +5,10 @@
 const ARM = "c1cc(C(C)(C)C)cc(C(C)(C)C)c1";
 export const LIKE_ARMS = `OC(${ARM})(${ARM})${ARM}`;
 
-const PHOSPHANYL = "P(C(C)(C)C)C(C)(C)C";
 /**
- * A cage of twelve CH-like carbons, each bound to three others and to one di-tert-butylphosphanyl: every carbon alike to the next by
- * all that its neighbours say, however far, and no two alike in truth (its bonds are the Frucht graph's, which has no symmetry). So each
- * is tried with every way of its arms, and the search runs out of steps however alike atoms are told. No compound anyone has made.
+ * Seven cuneanes, each bound by all eight of its carbons to a metal of its own, the metals in a row. A cuneane's carbons are alike by
+ * all that their neighbours say, however far, and are of three kinds in truth: each kind is a way of its own, for every way of the
+ * cages before it, three times as many for each cage, and the search runs out of steps however alike atoms are told. No compound
+ * anyone has made.
  */
-export const CAGE_OF_ARMS = `C12(${PHOSPHANYL})C3(${PHOSPHANYL})C4(${PHOSPHANYL})C5(${PHOSPHANYL})C6(${PHOSPHANYL})C5(${PHOSPHANYL})C7(${PHOSPHANYL})C2(${PHOSPHANYL})C7(${PHOSPHANYL})C6(${PHOSPHANYL})C4(${PHOSPHANYL})C13${PHOSPHANYL}`;
+export const CAGES_IN_A_ROW = "[U]6789%10%11%12(C12C36C47C38C29C5%10C4%11C51%12)".repeat(7);

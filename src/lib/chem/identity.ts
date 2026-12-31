@@ -187,7 +187,7 @@ const METALS_ASKED = 4;
  * unpaired electron and a charge at the atoms they are drawn on, and
  * searched for it: atom by atom, and cut where that took too long.
  */
-function compared(input: IdentityInput, before = false): LayoutInput & Pick<SymmetryInput, "alikeByFirst"> {
+function compared(input: IdentityInput, before = false): LayoutInput & Pick<SymmetryInput, "alikeByFirst" | "atomByAtom"> {
   // (its groups are identity's to write: `grouped`)
   const { groups: _groups, ...drawn } = input;
   // (a metal's hydrogens counted on it drawn as the atoms they are, as a hydride drawn is kept: [PdH]Cl2 is Cl2Pd-H)
@@ -197,7 +197,7 @@ function compared(input: IdentityInput, before = false): LayoutInput & Pick<Symm
   const uncharged = unchargedEnds({ ...folded, atoms });
   const plain = before ? uncharged : faceOnStarred(uncharged);
   const form = aromaticForm(plain);
-  if (before) return smallRingSidesDropped(endsShared({ ...form, bonds: form.bonds.map(({ allyl: _allyl, ...b }) => b) }, true));
+  if (before) return { ...smallRingSidesDropped(endsShared({ ...form, bonds: form.bonds.map(({ allyl: _allyl, ...b }) => b) }, true)), atomByAtom: true };
   // (written before a ligand's donors and a centre's ends are asked: the bonds and charges of a system with an unpaired electron are its own)
   const shared = donorsShared(openShellShared(plain, plain), openShellShared(plain, form));
   return { ...allylsShared(faceOnShared(smallRingSidesDropped(endsShared(shared)))), alikeByFirst: true };

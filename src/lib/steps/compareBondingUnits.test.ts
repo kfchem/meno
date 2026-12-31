@@ -3,6 +3,8 @@
  * quaternary ammonium, hydrogens drawn before their atoms (found in review).
  */
 import { describe, expect, it } from "vitest";
+import { hydrogensWritten } from "../chem/testdata/hydrogensWritten";
+import { smilesInput } from "../layout/smilesInput";
 import { stereoUnits } from "./compareBonding";
 
 type S = Parameters<typeof stereoUnits>[0];
@@ -23,6 +25,16 @@ describe("Compare bonding's stereo units, by the candidates (found in review)", 
   it("an isopropyl's CH is none: two of its groups alike, though a candidate by shape", () => {
     // (C0 C1 C2 O3, the CH's H4: its two methyls alike)
     expect(centres(graph(["C", "C", "C", "O", "H"], [[1, 0], [1, 2], [1, 3], [1, 4]]))).toEqual([]);
+  });
+
+  it("a tert-butyl's quaternary carbon is none, nor a double bond with two alike groups on an end, whatever hydrogens the structure has", () => {
+    const given = (smiles: string): S => {
+      const { atoms, bonds } = hydrogensWritten(smilesInput(smiles));
+      return { atoms: atoms.map((a) => ({ el: a.el })), bonds: bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order as 1 | 2 })) };
+    };
+    // (N,N-di-tert-butylacetamide; 2-methylhept-2-ene)
+    expect(stereoUnits(given("CC(=O)N(C(C)(C)C)C(C)(C)C"))).toEqual({ centres: [], doubleBonds: [] });
+    expect(stereoUnits(given("CC(C)=CCCCC"))).toEqual({ centres: [], doubleBonds: [] });
   });
 
   it("a quaternary ammonium's N is one", () => {

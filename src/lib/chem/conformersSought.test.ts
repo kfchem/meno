@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { smilesInput } from "../layout/smilesInput";
 import { readSmiles } from "./smiles";
+import { hydrogensWritten } from "./testdata/hydrogensWritten";
 import { smallestRings } from "../layout/rings";
 import { factor, GAS_CONSTANT_HARTREE } from "../units";
 import { canFlip, conformersSought, conformersSoughtOf, FEW_CONFORMERS, flatRingAtoms, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber, soughtOptions, soughtRefusal, turningBonds, WITHIN_GUIDE, WITHIN_NEEDED, type SoughtAtom, type SoughtBond } from "./conformersSought";
@@ -103,6 +105,16 @@ describe("the bonds that turn", () => {
     expect(turns("CC(=O)N(C)C")).toBe(0);
     expect(sought("CC(=O)N(C)C")).toBe(FEW_CONFORMERS);
     expect(turns("CC(=O)N(C)CC")).toBe(2);
+  });
+
+  it("count the same with every hydrogen written as an atom: an amide of two alike groups does not turn there, however many hydrogens they have", () => {
+    // (azocane's N-acetyl, N,N-di-tert-butylacetamide, N,N-dicyclohexylacetamide: the two N-C of the last turn, its C-N held flat does not)
+    for (const smiles of ["CC(=O)N1CCCCCCC1", "CC(=O)N(C(C)(C)C)C(C)(C)C", "CC(=O)N(C1CCCCC1)C1CCCCC1"]) {
+      const { atoms, bonds } = hydrogensWritten(smilesInput(smiles));
+      expect([smiles, turningBonds(atoms, bonds).length]).toEqual([smiles, turns(smiles)]);
+    }
+    expect(turns("CC(=O)N1CCCCCCC1")).toBe(0);
+    expect(turns("CC(=O)N(C1CCCCC1)C1CCCCC1")).toBe(2);
   });
 
   it("count a bond to an end N, O or S with hydrogens - an OH's, an amine's, a C=N's NH - but not an amide's NH2 nor an NH3", () => {
