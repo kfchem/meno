@@ -461,7 +461,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   new fade, and with a structure coming into view they are as strong as it.
   **The light and the shade behind words are as strong as the words**, coming
   and going (`Captions2D` `LitAndShaded`), while their typeface is still
-  being read too.
+  being read too. **The light round words being written** goes out evenly
+  over `quick` as they are kept or let go, as the pointer's lights do
+  (`CaptionTyping2D` `WordsLight`): it stays till it is out where the words
+  written are gone, their caption's own drawn in their place in one frame.
+  Written on or opened again meanwhile, they have it from where it is.
 - **What moves for as long as it lasts** (a running step's turning icon,
   its wire's moving dashes) moves only while the page is seen, and goes
   on where it stood when seen again; where the system asks for less

@@ -62,7 +62,7 @@ export function lightStep(l: Light, inward: boolean, dt: number, comes = RING_IN
   return l;
 }
 
-/** An arrow's handles `dt` seconds on: they follow the pointer in (`TAU.quick`), and go out as its lights do (`lightStep`). */
+/** An arrow's handles, or the light round words being written, `dt` seconds on: they follow the pointer in (`TAU.quick`), and go out as its lights do (`lightStep`). */
 export function gripStep(l: Light, inward: boolean, dt: number): Light {
   if (!inward) return lightStep(l, false, dt);
   const s = follow(l.s, 1, dt, TAU.quick);
