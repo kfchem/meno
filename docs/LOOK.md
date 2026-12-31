@@ -318,6 +318,13 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   All of it goes by the frames drawn, one change in the middle of another on
   from what is drawn. There at once is what a file opened or a tab chosen
   shows.
+- **A step's card that says something else** (`pageGl/cardWay`), as it is
+  wired, set, run, failed or undone: its new words come as the last ones go,
+  its state's icon, its log's line and its bar with them, and its height and
+  what stands under a longer setting go along, all evenly over `base`, also
+  of what a step asks under its card. A line that stays the same stays as it
+  is. What only counts on, a run's seconds or how many of its jobs have
+  ended, is written at once, as on the opened card.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
