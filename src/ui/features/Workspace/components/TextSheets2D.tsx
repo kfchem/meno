@@ -27,6 +27,7 @@ import { DOUBLE_CLICK_MS } from "../constants";
 import { iconScaleOf, restWords, SHEET_LINE_PT, SHEET_PAD_PT, SHEET_TYPE_PT, sheetBoxAt, sheetNameRoom, sheetOfText } from "../utils/textSheets";
 import { dragSelection } from "../utils/dragSelection";
 import { DURATION, follow, TAU, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { lookShaped, useEasedValues } from "../pageGl/faded";
 import { needsFallback, useLabelFontUrl } from "../../../fonts/typefaces";
 import { DEFAULT_LABEL_FAMILY, labelFont } from "../../../../lib/chem/labelFonts";
@@ -180,14 +181,10 @@ function Sheet({
   // the light round it while the pointer is on it, coming and going
   const lightMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => lightMaterial.dispose(), [lightMaterial]);
+  const lit = useRef(restingAt(0));
   useFrame((_, dt) => {
-    const m = lightMaterial;
-    const to = hovered ? LIT : 0;
-    if (Math.abs(m.opacity - to) < 1e-3) {
-      m.opacity = to;
-      return;
-    }
-    m.opacity = follow(m.opacity, to, frameStep(dt), TAU.quick);
+    if (!levelStep(lit.current, hovered ? LIT : 0, dt)) return;
+    lightMaterial.opacity = lit.current.at;
     invalidate();
   });
   // taken hold of by a press held on it: where on the page, lit from there

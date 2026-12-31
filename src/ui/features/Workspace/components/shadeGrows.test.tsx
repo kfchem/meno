@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { act, useLayoutEffect } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
-import { TAU } from "../../../theme/motion";
+import { DURATION, TAU } from "../../../theme/motion";
 import SelectionShade2D from "./SelectionShade2D";
 import { SELECTION_SHADE } from "./selectionShade";
 import type { Model } from "../store/types";
@@ -138,10 +138,10 @@ describe("the shade of what is selected where it stands", () => {
     expect(levels()[0]).toBeGreaterThan(on);
     for (let i = 0; i < 60; i++) await w.frame();
     expect(levels()).toEqual([1, 1].map((v) => expect.closeTo(v, 6)));
-    // (and let go)
+    // (and let go: evenly, by the same share in each frame)
     await w.again(none);
     await w.frame(0.04);
-    expect(levels()).toEqual([1, 1].map((v) => expect.closeTo(v - STEP, 4)));
+    expect(levels()).toEqual([1, 1].map((v) => expect.closeTo(v - 1 / 60 / DURATION.quick, 4)));
   });
 });
 

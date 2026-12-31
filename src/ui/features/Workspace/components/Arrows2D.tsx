@@ -34,7 +34,7 @@ import { useWayWith } from "./wayWith";
 import { useConversationLit } from "./conversationLit";
 import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow, frameStep } from "../../../theme/motion";
-import { gripStep, unlit, type Light } from "./ringTiming";
+import { gripStep, levelStep, restingAt, unlit, type Light } from "./ringTiming";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { drawnBack } from "../utils/arrowsClear";
@@ -211,7 +211,7 @@ export default function Arrows2D() {
       const to = (reshaping === a.id || (hoveredArrow === a.id && !selectedAmong(store.getState(), "arrow", a.id))) && !goesTo.current.has(a.id) ? 1 : 0;
       const was = handleLevel.current.get(a.id);
       if ((was?.u ?? 0) === to) continue;
-      const next = gripStep(was ?? unlit(), to === 1, d);
+      const next = gripStep(was ?? unlit(), to === 1, dt);
       if (next.u === 0) handleLevel.current.delete(a.id);
       else handleLevel.current.set(a.id, next);
       moving = true;
@@ -766,11 +766,10 @@ function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number
   const material = useMemo(() => new THREE.MeshBasicMaterial({ ...UNDER_INK, color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => invalidate(), [shown, invalidate]);
+  const level = useRef(restingAt(0));
   useFrame((_, dt) => {
-    const to = shown ? CHOSEN : 0;
-    if (material.opacity === to) return;
-    const n = follow(material.opacity, to, frameStep(dt), TAU.quick);
-    material.opacity = Math.abs(n - to) < 1e-3 ? to : n;
+    if (!levelStep(level.current, shown ? CHOSEN : 0, dt)) return;
+    material.opacity = level.current.at;
     invalidate();
     if (material.opacity === 0 && !shown) gone();
   });

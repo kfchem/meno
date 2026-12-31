@@ -50,7 +50,6 @@ import { IS_MAC, plusOrEquals } from "../../../../lib/doc/shortcuts";
 import { fontStack, labelSetOf, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { COLORS } from "../../../theme/colors";
-import { frameStep } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import { tiedOpened, writtenPlace } from "../utils/tiedCaptions";
 import { wordsBeyond } from "../../../../lib/chem/cycle";
@@ -135,7 +134,7 @@ function WordsLight({ of: { light, room, margin }, on, gone }: { of: Glow; on: b
   useEffect(() => invalidate(), [on, invalidate]);
   useFrame((_, dt) => {
     if (light.s === (on ? 1 : 0)) return on ? undefined : gone?.();
-    gripStep(light, on, frameStep(dt));
+    gripStep(light, on, dt);
     if (seen.current) seen.current.opacity = LIT * light.s;
     invalidate();
   });

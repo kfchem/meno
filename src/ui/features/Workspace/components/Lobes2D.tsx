@@ -20,6 +20,7 @@ import { isFree, orbitalsOf, type Relation } from "../../../../lib/chem/relation
 import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, TAU, easeOut, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import { RelationGroup } from "../presenting/AwayGroup";
 import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { useEditor, useEditorStore } from "../store";
@@ -241,7 +242,7 @@ function Lobes({ orbitals, draft, marks }: { orbitals: readonly Relation[]; draf
   useEffect(() => showOrbitals(store, drawn.filter((d) => d.orbital.id !== DRAFT_ORBITAL).map((d) => ({ id: d.orbital.id, points: d.lobes.map((l) => l.middle) }))), [store, drawn]);
 
   // how far each one's light, shade and handle are in view
-  const levels = useRef(new Map<number, { lit: number; chosen: number; said: number }>());
+  const levels = useRef(new Map<number, { lit: Level; chosen: Level; said: Level }>());
   const [dragging, setDragging] = useState<number | null>(null);
   const thin = useMemo(() => new ThinStrokes(), []);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -269,8 +270,10 @@ function Lobes({ orbitals, draft, marks }: { orbitals: readonly Relation[]; draf
       }
       s.phase = toward(s.phase, r.shape?.swapped ? 0 : 1);
       s.there = toward(s.there, r.id === DRAFT_ORBITAL ? PALE : 1);
-      const l = levels.current.get(r.id) ?? { lit: 0, chosen: 0, said: 0 };
-      levels.current.set(r.id, { lit: toward(l.lit, hovered === r.id || dragging === r.id || chosen.has(r.id) ? 1 : 0), chosen: toward(l.chosen, chosen.has(r.id) ? 1 : 0), said: toward(l.said, litNow.has(r.id) ? 1 : 0) });
+      const l = levels.current.get(r.id) ?? { lit: restingAt(0), chosen: restingAt(0), said: restingAt(0) };
+      levels.current.set(r.id, l);
+      const goes = [levelStep(l.lit, hovered === r.id || dragging === r.id || chosen.has(r.id) ? 1 : 0, dt), levelStep(l.chosen, chosen.has(r.id) ? 1 : 0, dt), levelStep(l.said, litNow.has(r.id) ? 1 : 0, dt)];
+      if (goes.some(Boolean)) changed = true;
     }
     if (changed) {
       setTick((t) => t + 1);
@@ -339,13 +342,14 @@ function Lobes({ orbitals, draft, marks }: { orbitals: readonly Relation[]; draf
     });
   };
 
-  const handled = hovered != null || dragging != null || [...levels.current.values()].some((l) => l.lit > 0);
+  const handled = hovered != null || dragging != null || [...levels.current.values()].some((l) => l.lit.at > 0);
   const zoom = useDrawnZoom((z) => (handled ? z : 1));
   const handle = HANDLE_PX / Math.max(zoom, 1e-6);
   return (
     <group>
       {drawn.map((d, i) => {
-        const l = levels.current.get(d.orbital.id) ?? { lit: 0, chosen: 0, said: 0 };
+        const seen = levels.current.get(d.orbital.id);
+        const l = { lit: seen?.lit.at ?? 0, chosen: seen?.chosen.at ?? 0, said: seen?.said.at ?? 0 };
         const { k, strength: with_ } = levelOf(d.orbital);
         const strength = with_ * (marks.wayIn(d.orbital.id)?.strength ?? 1);
         return (

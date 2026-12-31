@@ -3,13 +3,12 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { COLORS } from "../../../theme/colors";
-import { frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { useEditor } from "../store";
 
 /** The rings' size, as a bond's length, and how long they take to come and go. */
 const RING = 0.32;
 const WIDTH = 0.045;
-const TAU = 0.06;
 
 /**
  * The stereocentres and double bonds a structure is drawn without a
@@ -21,20 +20,18 @@ export default function OpenStereo2D({ atoms, bonds }: { atoms: number[]; bonds:
   const model = useEditor((s) => s.model);
   const invalidate = useThree((s) => s.invalidate);
   const group = useRef<THREE.Group>(null!);
-  const level = useRef(0);
+  const level = useRef(restingAt(0));
   // (not while a talk is given: docs/PRESENTING.md)
   const talking = useEditor((s) => s.presenting != null);
   const shown = !talking && atoms.length + bonds.length > 0;
   useEffect(() => invalidate(), [shown, atoms, bonds, invalidate]);
   useFrame((_, dt) => {
-    const to = shown ? 1 : 0;
-    const v = to + (level.current - to) * Math.exp(-frameStep(dt) / TAU);
-    level.current = Math.abs(v - to) < 0.005 ? to : v;
+    const moving = levelStep(level.current, shown ? 1 : 0, dt);
     group.current.children.forEach((c) => {
-      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.9 * level.current;
+      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.9 * level.current.at;
     });
-    group.current.visible = level.current > 0;
-    if (level.current !== to) invalidate();
+    group.current.visible = level.current.at > 0;
+    if (moving) invalidate();
   });
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   const at = [

@@ -12,6 +12,7 @@ import { asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts
 import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
 import { DURATION, TAU, easeOut, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import { useConversationLit } from "./conversationLit";
@@ -966,13 +967,13 @@ function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone
   );
   // (words not to be seen yet: lit with them, and not by itself)
   const [withThem] = useState(() => as.strong.current * as.seenAs.current === 0);
-  const litBy = useRef(withThem && lit ? LIT : 0);
-  const shadedBy = useRef(withThem && shaded ? 1 : 0);
+  const litBy = useRef(restingAt(withThem && lit ? LIT : 0));
+  const shadedBy = useRef(restingAt(withThem && shaded ? 1 : 0));
   const put = useCallback(() => {
     const strong = as.strong.current * as.seenAs.current;
-    light.opacity = litBy.current * strong;
-    shade.color.set("#ffffff").lerp(SHADE_COLOR, shadedBy.current * strong);
-    shade.visible = shadedBy.current * strong > 1e-3;
+    light.opacity = litBy.current.at * strong;
+    shade.color.set("#ffffff").lerp(SHADE_COLOR, shadedBy.current.at * strong);
+    shade.visible = shadedBy.current.at * strong > 1e-3;
   }, [as, light, shade]);
   // (told by the letters in the frame they are drawn so, whichever of the two has its frame first)
   useEffect(() => {
@@ -980,20 +981,8 @@ function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone
     return () => void (as.seenAs.heard = undefined);
   }, [as, put]);
   usePartFrame((_, dt) => {
-    const d = frameStep(dt);
-    const to = lit ? LIT : 0;
-    let moving = false;
-    if (Math.abs(litBy.current - to) < 1e-3) litBy.current = to;
-    else {
-      litBy.current = follow(litBy.current, to, d, TAU.quick);
-      moving = true;
-    }
-    const k = shaded ? 1 : 0;
-    if (Math.abs(shadedBy.current - k) < 1e-3) shadedBy.current = k;
-    else {
-      shadedBy.current = follow(shadedBy.current, k, d, TAU.quick);
-      moving = true;
-    }
+    const lights = levelStep(litBy.current, lit ? LIT : 0, dt);
+    const moving = levelStep(shadedBy.current, shaded ? 1 : 0, dt) || lights;
     put();
     if (moving) invalidate();
     else if (!lit && !shaded) gone();
@@ -1058,12 +1047,12 @@ function CaptionEdge({
   const invalidate = useThree((st) => st.invalidate);
   const seen = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => seen.dispose(), [seen]);
+  const level = useRef(restingAt(0));
   useEffect(() => invalidate(), [shown, invalidate]);
   usePartFrame((_, dt) => {
-    const to = shown ? EDGE_STRENGTH : 0;
     // (let go of before a frame of it was drawn: gone too)
-    if (seen.opacity === to) return shown ? undefined : gone?.();
-    seen.opacity = Math.abs(seen.opacity - to) < 1e-3 ? to : follow(seen.opacity, to, frameStep(dt), TAU.quick);
+    if (!levelStep(level.current, shown ? EDGE_STRENGTH : 0, dt)) return shown ? undefined : gone?.();
+    seen.opacity = level.current.at;
     invalidate();
   });
   return (

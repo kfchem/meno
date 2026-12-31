@@ -40,6 +40,7 @@ import { useEditor, useEditorStore } from "../store";
 import type { Slide } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { setCursor } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
 import { swallowRelease } from "../utils/press";
@@ -356,7 +357,7 @@ const SlideFrame = memo(function SlideFrame({
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.base, transparent: true, opacity: REST, depthTest: false, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => material.dispose(), [material]);
   // (how much it is seen, eased; and its line's ink - thinner than a device pixel, as much fainter: pageGl/units `thinLine`)
-  const shown = useRef(REST);
+  const shown = useRef(restingAt(REST));
   const strong = useRef(strength);
   strong.current = strength;
   const ink = useRef(1);
@@ -380,10 +381,9 @@ const SlideFrame = memo(function SlideFrame({
     }
     const to = (lit || selected ? LIT : REST) * seen.current;
     material.color.set(selected ? COLORS.highlight : COLORS.base);
-    const near = Math.abs(shown.current - to) < 1e-3;
-    shown.current = near ? to : follow(shown.current, to, frameStep(dt), TAU.quick);
-    material.opacity = shown.current * ink.current * strong.current;
-    if (!near) invalidate();
+    const lights = levelStep(shown.current, to, dt);
+    material.opacity = shown.current.at * ink.current * strong.current;
+    if (lights) invalidate();
   });
 
   // (what is drawn on the page under its edge is pressed, not the slide)
@@ -482,7 +482,7 @@ const SlideFrame = memo(function SlideFrame({
       const drawn = thinLine(pageLength(LINE_PX), px / gl.getPixelRatio());
       const line = drawn.width;
       ink.current = drawn.ink;
-      material.opacity = shown.current * ink.current * strong.current;
+      material.opacity = shown.current.at * ink.current * strong.current;
       const edge = 2 * EDGE_PX * px;
       // (its top edge where it is: only the bottom one comes and goes)
       const down = (s.h - high.current) / 2;
