@@ -181,8 +181,8 @@ describe("texts drawn as a batch", () => {
     b.onSynced(() => told++);
     b.set("a", {}, [run("OH")], 1);
     b.set("b", {}, [run("NH"), run("2", { y: 1.8, size: 0.35 })], 1);
-    const chunk = b.root.children[0] as THREE.Object3D & { sync: () => void };
-    const packs = vi.spyOn(chunk, "sync");
+    const chunk = b.root.children[0] as THREE.Object3D & { pack: () => void };
+    const packs = vi.spyOn(chunk, "pack");
     expect(b.setting()).toBe(true);
     // (one member's letters set, two to come: not packed yet)
     pending.shift()!();
@@ -209,13 +209,13 @@ describe("texts drawn as a batch", () => {
 
   it("draws every letter packed where its own label stands until the chunk is packed again without those let go of: none by another's place", async () => {
     // (each label one letter, set at once)
-    const sheet = { image: Object.assign(new EventTarget(), { width: 1, height: 1 }) };
+    const sheet = { image: Object.assign(new EventTarget(), { width: 1, height: 1 }) } as unknown as THREE.Texture;
     sync.mockImplementation(function (this: Text) {
       const t = this as unknown as Text & { _needsSync: boolean; _textRenderInfo: object; geometry: { updateGlyphs: (...of: unknown[]) => void } };
       if (!t._needsSync) return t;
       t._needsSync = false;
       const [glyphAtlasIndices, glyphBounds, blockBounds] = [new Float32Array(1), new Float32Array(4), [0, 0, 1, 1]];
-      t._textRenderInfo = { glyphAtlasIndices, glyphBounds, blockBounds, sdfTexture: sheet, sdfGlyphSize: 64 };
+      t._textRenderInfo = Object.assign({ glyphAtlasIndices, glyphBounds, blockBounds, sdfTexture: sheet }, { sdfGlyphSize: 64 });
       t.geometry.updateGlyphs(glyphBounds, glyphAtlasIndices, blockBounds);
       t.dispatchEvent({ type: "synccomplete" } as never);
       return t;

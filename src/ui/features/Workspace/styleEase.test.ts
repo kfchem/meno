@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "./document";
 import { bondPtOf, labelPtOf, restyledDocument } from "./restyle";
-import { easeStyle } from "./styleEase";
+import { easeStyle, styleChosen } from "./styleEase";
 
 const ACS = { preset: "acs1996", changes: {} };
 const RSC = { preset: "rsc", changes: {} };
@@ -33,6 +33,8 @@ describe("a preset taken without a jump", () => {
     while (frames.length) {
       clock += 16;
       widths.push(d.getState().slides![0].w);
+      // (known all the way as on its way to the one chosen)
+      expect(styleChosen(d.getState().style!)).toBe(RSC);
       frames.shift()!();
     }
     // (on its way: the slide's width going from where it was to where it ends, never back)

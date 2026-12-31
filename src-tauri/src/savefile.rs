@@ -984,8 +984,13 @@ mod tests {
             })
         });
         let held = whole.recv_timeout(Duration::from_secs(20)).unwrap();
-        // (written, and tried in vain for a while)
-        std::thread::sleep(Duration::from_millis(200));
+        // (written to the disk, however long that takes, and tried in vain for a while)
+        let till = std::time::Instant::now() + Duration::from_secs(20);
+        while !all.placing() {
+            assert!(std::time::Instant::now() < till, "never put in place");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        std::thread::sleep(Duration::from_millis(100));
         let going = std::thread::spawn(move || all.leave(true, Duration::ZERO, Duration::from_secs(20)));
         std::thread::sleep(Duration::from_millis(100));
         assert!(!going.is_finished());

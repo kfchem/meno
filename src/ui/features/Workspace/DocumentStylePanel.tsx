@@ -1,12 +1,14 @@
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import PageOver from "../../controls/PageOver";
 import StyleEditor from "../StyleEditor";
 import clsx from "clsx";
-import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import { usePanelEscape } from "./usePanelEscape";
+import { RowEasing } from "./MenuChoice";
 import { useEditor, useEditorStore } from "./store";
 import Styles3DPart from "./Styles3DPart";
+import { styleChosen } from "./styleEase";
 import { settingsDiffer, settingsStylesOf } from "./styleOffer";
 
 /**
@@ -61,25 +63,16 @@ export default function DocumentStylePanel({
           The styles this workspace is drawn in. New workspaces take the ones in
           Settings.
         </p>
-        <AnimatePresence initial={false}>
+        <RowEasing open={!!differ}>
           {differ && (
-            <motion.div
-              key="use-settings"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-              className="overflow-hidden"
+            <button
+              onClick={() => store.getState().adoptSettingsStyles(differ.drawing ? settings.drawing : null, differ.d3 ? settings.roles : null)}
+              className="mt-2 h-7 px-3 rounded-md border border-gh-line text-xs text-gh-black hover:bg-gh-base"
             >
-              <button
-                onClick={() => store.getState().adoptSettingsStyles(differ.drawing ? settings.drawing : null, differ.d3 ? settings.roles : null)}
-                className="mt-2 h-7 px-3 rounded-md border border-gh-line text-xs text-gh-black hover:bg-gh-base"
-              >
-                Use Settings' styles
-              </button>
-            </motion.div>
+              Use Settings' styles
+            </button>
           )}
-        </AnimatePresence>
+        </RowEasing>
         <div className="mt-3 flex rounded-md border border-gh-line overflow-hidden" role="group" aria-label="Which styles">
           {(["drawing", "3d"] as const).map((p) => (
             <button
@@ -96,11 +89,14 @@ export default function DocumentStylePanel({
             </button>
           ))}
         </div>
+        <PageOver page={part}>
         {part === "drawing" ? (
         <div className="mt-3">
           <StyleEditor
             layout="narrow"
-            choice={style}
+            // (one chosen is what is set from its first frame on: its lengths on their way are no changes made to it)
+            choice={styleChosen(style)}
+            now={style}
             onChange={(next, setting) =>
               // (a slider's or a box's setting: converted as it goes; a preset: eased in)
               setting ? setDocumentStyle(next, `style:${setting}`) : easeDocumentStyle(next)
@@ -112,6 +108,7 @@ export default function DocumentStylePanel({
           <Styles3DPart />
         </div>
         )}
+        </PageOver>
       </div>
     </aside>
   );

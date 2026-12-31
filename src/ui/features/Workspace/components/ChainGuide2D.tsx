@@ -10,7 +10,8 @@ import { traceEndedBy } from "../utils/press";
 import { cellOf, cellsWithin, type Honeycomb } from "../utils/honeycomb";
 import { setLinePoints } from "../utils/linePoints";
 import { trailShown } from "../utils/chain";
-import { follow } from "../../../theme/motion";
+import { DURATION, follow } from "../../../theme/motion";
+import { markStrength } from "../utils/markPresence";
 import { pageLength } from "../utils/pageScale";
 import { useHost } from "../../../../lib/page/host";
 
@@ -27,6 +28,12 @@ const LINE_PX = 1.2;
 /** How strongly the trail is shown: fainter than what is moved or drawn out (components/blueMark), for it holds nothing. */
 const TRAIL_STRENGTH = 0.35;
 const easeOut = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
+
+/** The honeycomb's middle as it folds: `left` of it left, 1 to 0, on its way from the chain's end to where the chain started. */
+export function foldingAt(end: { x: number; y: number }, start: { x: number; y: number }, left: number): { x: number; y: number } {
+  const k = easeOut(left);
+  return { x: start.x + (end.x - start.x) * k, y: start.y + (end.y - start.y) * k };
+}
 
 /**
  * The honeycomb a chain is traced on (utils/chain), while it is: opening
@@ -45,6 +52,10 @@ export default function ChainGuide2D() {
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const mesh = useRef<THREE.Mesh>(null!);
+  // (how far open it was as the chain was done)
+  const foldsFrom = useRef(1);
+  // (how much of the trail is left, 1 to 0, once the chain is done)
+  const trailLeft = useRef(1);
   const trailLine = useMemo(() => {
     const line = new THREE.Line(
       new THREE.BufferGeometry(),
@@ -165,7 +176,14 @@ export default function ChainGuide2D() {
     if (trail.length > 1) {
       setLinePoints(trailLine.geometry, trail, -0.03);
       trailLine.visible = true;
-    } else trailLine.visible = false;
+      trailLeft.current = 1;
+    } else if (trailLine.visible) {
+      // (the chain done: it goes as the page's marks do, where it was)
+      trailLeft.current = Math.max(0, trailLeft.current - Math.min(dt, 1 / 60) / DURATION.quick);
+      trailLine.visible = trailLeft.current > 0;
+      invalidate();
+    }
+    (trailLine.material as THREE.Material).opacity = TRAIL_STRENGTH * markStrength(trailLeft.current);
     if (!shown.current) {
       mesh.current.visible = false;
       return;
@@ -174,7 +192,9 @@ export default function ChainGuide2D() {
     // (its bonds as long as the honeycomb's: a structure's shown magnified, as large)
     const L = honeycomb.length;
     // it opens out from where the chain started, and folds back into it
-    const centre = chain ? head : honeycomb.origin;
+    //  (its middle going there from the chain's end as it folds, not at once)
+    if (chain) foldsFrom.current = open;
+    const centre = chain ? head : foldingAt(head, honeycomb.origin, open / foldsFrom.current);
     const reach = REACH * L * easeOut(open);
     const { edges } = cellsWithin(honeycomb, centre, reach + L);
     const half = pageLength(LINE_PX) / 2;

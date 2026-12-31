@@ -20,12 +20,13 @@ import { COORDINATION_BOND } from "./molecule";
 import { ordersFromGeometry } from "./ordersFromGeometry";
 import { rivalled } from "./orderRivals";
 import { chargesPaired, dianionNear } from "./orderSettled";
-import { aromaticForm } from "./perception/aromatic";
+import { AROMATIC, aromaticForm } from "./perception/aromatic";
 import { metal } from "./perception/elements";
 import { hydrogensFolded, plainHydrogenAtoms } from "./perception/fold";
 import { isQuadruple } from "./perception/graph";
 import { valenceCounts, valencesAt, type Radical } from "./perception/hydrogens";
 import { kekuleOrders } from "./perception/kekule";
+import { smallestRings } from "./perception/rings";
 import { inSmallRing } from "./perception/stereo/candidates";
 import { clearlyConfiguredFrom, type Place } from "./perception/stereo/from3d";
 import { movingCN } from "./perception/stereo/movingCN";
@@ -125,6 +126,8 @@ function heldBetween(atoms: readonly { el: string; x: number; y: number; z: numb
 const CLEAR = 10;
 /** An atom of two double bonds, or of a triple one, has its two neighbours at an angle of at least this, in degrees: 180, and little less in a ring - 163 of cyclonona-1,2-diene's allene, 156 of cyclooctyne's; a carbene's is 100 to 115. */
 const STRAIGHT = 150;
+/** The three angles about a carbon of three neighbours, in degrees all together: 360 where it is flat, 328 where it lacks a fourth; under this it is not flat (./ordersFromGeometry). */
+const PYRAMID_SUM = 340;
 /** A hydrogen bond from a cation to an anion this short, in angstroms, or shorter, is a proton that either may have (1.55 and up where it is the cation's, 1.2 where it is half way). */
 const PROTON_NEAR = 1.5;
 /** A chloride, bromide or iodide has its hydrogen further off by so much, in angstroms: by its radius more than an oxygen's. */
@@ -215,6 +218,9 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
     return sum <= most && (!complete(i) || (c.count.hs[i] === 0 && (most - sum) % 2 === 0));
   };
 
+  // (one molecule with every hydrogen, whose calculation says its charge and no unpaired electron: how many electrons it has is known, and
+  //  its lengths are not asked whether it has two more or fewer, nor a hydrogen less. Read with another charge, it is held to the calculation's: `ran`)
+  const counts = run.charge != null && (run.multiplicity ?? 1) === 1 && parts.length === 1 && someH && !polarOnly;
   let charges = stated;
   let read = counted(orderOf, charges);
   let ordersUnknown = false;
@@ -224,8 +230,8 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   const whollySingle = fits(read, charges);
   const open = parts.map((p, k) => single && !ionsIn.parts.has(k) && !(p.every(complete) && p.every(whollySingle)));
   if (kept.length && open.some(Boolean)) {
-    /** The orders its shape gives, with its hydrogens' word (`hydrogens`; `ions`, an ion's that no neutral compound has among them) or by its heavy atoms alone; `off`, the molecules of it that is no reading of. */
-    const estimated = (how: "hydrogens" | "ions" | "heavy", of: (p: number) => boolean) => {
+    /** The orders its shape gives, with its hydrogens' word (`hydrogens`; `neutral`, none of its atoms charged; `ions`, an ion's that no neutral compound has among them) or by its heavy atoms alone; `off`, the molecules of it that is no reading of. */
+    const estimated = (how: "hydrogens" | "neutral" | "ions" | "heavy", of: (p: number) => boolean) => {
       const among = all.flatMap((_, i) => (!open[part[i]] || !of(part[i]) || (how === "heavy" && plainH(i)) || inCarbonyl.has(i) ? [] : [i]));
       const at = new Map(among.map((i, k) => [i, k]));
       const on = kept.flatMap((b, k) => (at.has(b.a1) && at.has(b.a2) ? [k] : []));
@@ -235,7 +241,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
         [...among.map((i) => atoms[i]), ...held.map((h) => ({ ...atoms[h.metal], el: "F", charge: 0 }))],
         [...on.map((k) => ({ a1: at.get(kept[k].a1)!, a2: at.get(kept[k].a2)! })), ...held.map((h, k) => ({ a1: h.a1, a2: among.length + k }))],
         // (read by its heavy atoms and held to its hydrogens after: they say what its groups are, not the groups)
-        { hydrogens: how !== "heavy", bare: false, ions: how === "ions", most: MOST_NODES },
+        { hydrogens: how !== "heavy", bare: false, ions: how === "ions", neutral: how === "neutral", most: MOST_NODES },
       );
       const orders = [...orderOf];
       on.forEach((k, j) => { if (kept[k].order === 1) orders[k] = est.orders[j]; });
@@ -243,9 +249,11 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
       for (const { bond, c, o } of carbonyls) [orders[bond], found[c], found[o]] = [3, -1, 1];
       const paired = chargesPaired(all, kept.map((b) => ({ a: b.a1, b: b.a2 })), orders, found, stated);
       const next = counted(paired.orders, paired.charges);
-      const dianion = dianionNear(atoms, next.list, paired.charges);
+      const dianion = counts ? { open: [], doubtful: [] } : dianionNear(atoms, next.list, paired.charges);
       const fit = fits(next, paired.charges);
-      const off = new Set([...est.open.flatMap((k) => (k < among.length ? [among[k]] : [])), ...paired.open, ...dianion.open, ...bentAcross(atoms, next.list, isMetal), ...among.filter((i) => !fit(i))].map((i) => part[i]));
+      // (a neutral molecule whose lengths are those of another number of electrons is not taken for one before the ion they say: a viologen)
+      const others = how === "neutral" && !counts ? electronsNear(atoms, next.list, paired.charges, (i) => open[part[i]] && of(part[i]) && !isMetal(i)) : [];
+      const off = new Set([...est.open.flatMap((k) => (k < among.length ? [among[k]] : [])), ...paired.open, ...dianion.open, ...bentAcross(atoms, next.list, isMetal), ...others, ...among.filter((i) => !fit(i))].map((i) => part[i]));
       est.tired.forEach((k) => k < among.length && tired.add(part[among[k]]));
       return { charges: paired.charges, orders: paired.orders, doubtful: dianion.doubtful, off };
     };
@@ -268,6 +276,12 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
       if (!left().length) return;
       by.push(estimated("hydrogens", (p) => of.has(p)));
       for (const p of left()) take(p, (e) => parts[p].every((i) => !e.charges[i] || inCarbonyl.has(i)));
+      if (!left().length) return;
+      // (where lengths give charges: is there one without? Each atom's valence is known, and no ion is read where a neutral molecule has
+      //  the same atoms and hydrogens - a nitrosamine, N-N=O, whose lengths lie as near N=N-O; a porphine; a flavin)
+      const neutral = estimated("neutral", (p) => of.has(p) && !chosen[p] && !tired.has(p));
+      by.push(neutral);
+      for (const p of left()) take(p, (e) => e === neutral && parts[p].every((i) => !e.charges[i]));
       if (!left().length) return;
       by.unshift(estimated("heavy", (p) => of.has(p) && !chosen[p] && !tired.has(p)));
       for (const p of left()) take(p, (e) => !net(e, p));
@@ -440,12 +454,24 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   const loose = single && !ordersUnknown ? looseHydrogens(atoms.map((a, i) => ({ ...a, charge: charges[i] })), near, toMetal) : [];
   if (loose.length) (doubtful ??= []).push(...loose);
   // (the same atoms with an electron or two more or fewer)
-  if (doubtful && !ordersUnknown && !polarOnly) doubtful.push(...electronsNear(atoms, read.list, charges, (i) => !isMetal(i) && !inCarbonyl.has(i)));
+  if (doubtful && !ordersUnknown && !polarOnly && !counts) doubtful.push(...electronsNear(atoms, read.list, charges, (i) => !isMetal(i) && !inCarbonyl.has(i)));
   // (and its bonds held to the lengths of their orders: places so poor that some are another's do not tell its compound for certain)
-  if (doubtful && !ordersUnknown) {
+  // (but where its calculation says how many electrons it has: every atom is there, and each has its valence - the places are only poor)
+  if (doubtful && !ordersUnknown && counts) doubtful.push(...looseOxygens(atoms, read.list));
+  else if (doubtful && !ordersUnknown) {
     const { bonds: kinds } = aromaticForm({ atoms: out, bonds });
-    const off = disagreement(lengthsOff(out.map((a) => ({ ...atoms[a.from], charge: a.charge })), kinds));
-    doubtful.push(...(off?.bonds.flatMap(({ bond }) => [out[bonds[bond].a].from, out[bonds[bond].b].from]) ?? []), ...looseOxygens(atoms, read.list));
+    // (a ring of four with its double bonds in turn has them in their places: they are not shared round it)
+    const fours = new Set(smallestRings(out.length, bonds.map((b) => [b.a, b.b] as const)).filter((ring) => ring.length === 4).flat());
+    const held = kinds.map((b, k) => (b.order === AROMATIC && fours.has(b.a) && fours.has(b.b) ? bonds[k] : b));
+    const lengths = lengthsOff(out.map((a) => ({ ...atoms[a.from], charge: a.charge })), held);
+    // (a bond to a carbon of four neighbours, its hydrogens the file's own, is single, however short: no other compound has them all)
+    const full = (i: number) => !marked && all[i].el === "C" && near[i].length > 3;
+    const off = disagreement({ ...lengths, off: lengths.off.filter(({ bond }) => !full(out[bonds[bond].a].from) && !full(out[bonds[bond].b].from)) });
+    // (a carbon read flat that stands as one of four bonds does: hydrogens are missing in the file)
+    const pyramid = (i: number) => all[i].el === "C" && !polar[i] && near[i].length === 3 && !toMetal[i].length && near[i].reduce((sum, p, k) => sum + degreesAt(place(i), place(p), place(near[i][(k + 1) % 3])), 0) < PYRAMID_SUM;
+    // (not one doubly bonded to sulfur or phosphorus, an ylide's)
+    const bent = read.list.flatMap(({ a, b, order }) => (order === 2 ? [[a, b], [b, a]].flatMap(([i, to]) => (["C", "N", "O"].includes(all[to].el) && pyramid(i) ? [i] : [])) : []));
+    doubtful.push(...(off?.bonds.flatMap(({ bond }) => [out[bonds[bond].a].from, out[bonds[bond].b].from]) ?? []), ...bent, ...looseOxygens(atoms, read.list));
   }
   const input = tiedDropped(alikeDropped({ ...folded, atoms: folded.atoms.map((a, k) => ({ ...a, hs: hydrogens[k] })) }));
   return {
