@@ -78,6 +78,8 @@ const LEAST_PX = 48;
 /** How a frame is seen at rest, and lit. */
 const REST = 0.45;
 const LIT = 0.95;
+/** Its handles are drawn before its line and its number (40 and on). */
+const GRIP_ORDER = 0;
 /** Its line's colour at rest, and selected. */
 const BASE = new THREE.Color(COLORS.base);
 const HIGHLIGHT = new THREE.Color(COLORS.highlight);
@@ -634,10 +636,11 @@ function Handles({ s, on, toWorld, grips, pressed }: { s: Slide; /** As it is dr
             <circleGeometry args={[HANDLE_HIT, 20]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <mesh renderOrder={46} material={grips.ground}>
+          {/* (under the slide's number, which lies over the handle at its corner) */}
+          <mesh renderOrder={GRIP_ORDER} material={grips.ground}>
             <circleGeometry args={[1, 20]} />
           </mesh>
-          <mesh renderOrder={47} material={grips.ring}>
+          <mesh renderOrder={GRIP_ORDER + 0.1} material={grips.ring}>
             <ringGeometry args={[0.68, 1, 20]} />
           </mesh>
         </group>

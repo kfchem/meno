@@ -143,7 +143,8 @@ describe("slides, cycles and writing come and go eased", () => {
         const drawn = new Map<number, THREE.MeshBasicMaterial>();
         p.three.scene.traverseVisible((o) => void ((o as THREE.Mesh).isMesh && drawn.set(o.renderOrder, (o as THREE.Mesh).material as THREE.MeshBasicMaterial)));
         const [rest, blue] = [new THREE.Color(COLORS.base), new THREE.Color(COLORS.highlight)];
-        frames.push({ grip: drawn.get(47)?.opacity ?? 0, blue: (drawn.get(40)!.color.b - rest.b) / (blue.b - rest.b) });
+        // (its handles' rings, drawn before the line and the number, so that neither is covered)
+        frames.push({ grip: drawn.get(0.1)?.opacity ?? 0, blue: (drawn.get(40)!.color.b - rest.b) / (blue.b - rest.b) });
       }
       return frames;
     };
