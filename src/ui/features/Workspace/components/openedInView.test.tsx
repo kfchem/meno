@@ -17,7 +17,7 @@ import { flatMolfile } from "../chem/testdata/flatSeed";
 import { readRecord } from "../utils/copyPaste";
 import { processFileContent } from "../utils/io";
 import { putPointed } from "../utils/arrivalView";
-import { openGiven, putOpened, putSeveral, putStructure } from "../utils/readEach";
+import { openGiven, openRecorded, putOpened, putSeveral, putStructure } from "../utils/readEach";
 import type { Drawn } from "../store/types";
 import FitToContent2D from "./FitToContent2D";
 import { PanZoom2D } from "./PanZoom2D";
@@ -144,6 +144,18 @@ describe("a file opened onto an empty page", () => {
     expect(view.y0).toBeLessThan(model.atoms[0].y);
     // (no closer to one side than to the other: what is there in the middle of the view)
     expect(view.x1 - (words.x + HALF)).toBeCloseTo(model.atoms[0].x - view.x0, 0);
+  });
+
+  it("a structure of an Office document, drawn far from its page's middle: in the middle of the view from the first, and the fit asked for once the canvas is up moves nothing", async () => {
+    const { store, seen, frames, rest } = await page();
+    // (one bond in a box from 28.2 to 33.6 across and from 8.2 to 11.8 up)
+    const far = { ...framed, atoms: framed.atoms.map((a) => ({ ...a, x: a.x + 30, y: a.y + 10 })), shapes: framed.shapes!.map((b) => ({ ...b, x0: b.x0 + 30, x1: b.x1 + 30, y0: b.y0 + 10, y1: b.y1 + 10 })) };
+    await act(async () => openRecorded(store, far));
+    const first = seen();
+    expect([(first.x0 + first.x1) / 2, (first.y0 + first.y1) / 2]).toEqual([expect.closeTo(30.9, 3), expect.closeTo(10, 3)]);
+    await rest();
+    await act(async () => store.getState().requestFit());
+    for (const v of await frames(30)) for (const k of ["x0", "x1", "y0", "y1", "zoom"] as const) expect(v[k]).toBeCloseTo(first[k], 6);
   });
 
   it("a structure's: the view as it has been, its middle where the page's was", async () => {

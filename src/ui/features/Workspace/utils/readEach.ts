@@ -150,6 +150,12 @@ export async function openSaved(store: { getState: () => EditorState }, saved: s
   return [missing.length ? `${missing.join(", ")} could not be read from the workspace.` : null, leftOutSaid(ws.leftOut)].filter(Boolean).join(" ") || null;
 }
 
+/** Meno's own record of a structure a canvas is opened with - one from an Office document - as it is: where its document starts, seen whole in the middle of the view, wherever on its page it was drawn. */
+export function openRecorded(store: { getState: () => EditorState }, record: Drawn): void {
+  store.getState().openModel(record, schemeOf(record));
+  store.getState().keepFit();
+}
+
 /** The drawing a reader gave of the file a canvas is opened with: where its document starts, as a structure's file is (store `openModel`) - nothing to undo, nothing unsaved -, in the workspace's style, its middle at the page's, seen whole; on a canvas drawn on as it was read, put beside that (`putOpened`). */
 export function openGiven(store: { getState: () => EditorState }, drawn: Drawn): void {
   const st = store.getState();

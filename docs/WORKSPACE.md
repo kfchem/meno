@@ -4746,8 +4746,9 @@ whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`), and a
-structure's file about the middle it was put at, or where some of it would
+with its words and arrows, however far to one side (`keepFit`), as is a
+structure opened from an Office document, wherever on its page it was
+drawn, and a structure's file about the middle it was put at, or where some of it would
 be past the view's edge there, moved as little as shows it. Dropped on one,
 a file of either kind is fitted as that structure's is, about the point it
 was let go at (`fitDropped`). A page is empty where nothing is seen on it
