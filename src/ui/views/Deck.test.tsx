@@ -1,4 +1,5 @@
 import { container, type FakeNode } from "../../test/fakeDom";
+import { DURATION } from "../theme/motion";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -107,7 +108,10 @@ describe("a tab closed", () => {
     await d.show(["a", "b"], "b");
     await d.show(["a"], "a");
     expect(d.layersNow()).toEqual([["workspace", "in front"], ["settings", "beneath"]]);
-    await act(async () => void vi.advanceTimersByTime(200));
+    // (the one coming in is there after `meno-fade-in`'s time)
+    await act(async () => void vi.advanceTimersByTime(DURATION.base * 1000));
+    expect(d.layersNow()).toEqual([["workspace", "in front"], ["settings", "beneath"]]);
+    await act(async () => void vi.advanceTimersByTime(40));
     expect(d.layersNow()).toEqual([["workspace", "in front"]]);
   });
 

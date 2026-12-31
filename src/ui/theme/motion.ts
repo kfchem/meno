@@ -162,21 +162,25 @@ export function frameClock(most = 1 / 60) {
 /** How long something takes to go out of view, and how: `DURATION.base`, with `EASE_LEAVE`. */
 export const LEAVE = { duration: DURATION.base, ease: EASE_LEAVE } as const;
 
+/** How something fades into view: `DURATION.base`, evenly (`evenly`; CSS's `meno-fade-in`). */
+const COME = { duration: DURATION.base, ease: "linear" } as const;
+
 /**
  * For motion's components: a fade, and a fade with a small rise, in
- * `DURATION.base` - coming with `EASE`, going with `EASE_LEAVE`.
+ * `DURATION.base` - coming evenly, its rise with `EASE`, going with
+ * `EASE_LEAVE`.
  */
 export const FADE = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
   exit: { opacity: 0, transition: LEAVE },
-  transition: { duration: DURATION.base, ease: EASE },
+  transition: COME,
 } as const;
 export const RISE = {
   initial: { opacity: 0, y: 4, scale: 0.985 },
   animate: { opacity: 1, y: 0, scale: 1 },
   exit: { opacity: 0, y: 4, scale: 0.985, transition: LEAVE },
-  transition: { duration: DURATION.base, ease: EASE },
+  transition: { duration: DURATION.base, ease: EASE, opacity: COME },
 } as const;
 
 /**

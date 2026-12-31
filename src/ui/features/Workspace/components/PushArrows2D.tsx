@@ -421,12 +421,20 @@ export default function PushArrows2D() {
   const chosenBy = useRef(new Map<number, number>());
   const chosen = useEditor((s) => s.selPushes);
   const lit = useConversationLit().relations;
+  // (whose handles were drawn as they were lit: those of one gone go as they were)
+  const gripped = useRef(new Set<number>());
+  // (those gone, as they were and as strong as they are drawn: their light and handles go with them, taking no pointer)
+  const there = new Set(shapes.map((x) => x.push.id));
+  const gone = [...wereShapes, ...goingShapes].filter((x) => !there.has(x.push.id));
+  const strengthGone = (r: Relation) => levelOf(r).strength * (wereOf.find((g) => g.item === r)?.strength ?? 1);
   const [, setTick] = useState(0);
   useFrame((_, dt) => {
     let changed = false;
     const d = frameStep(dt);
-    for (const { push } of shapes) {
-      const to = hoveredPush === push.id || moving?.of === push.id || chosen.has(push.id) ? 1 : 0;
+    // (let go of once it is gone: one done again is not lit as it was)
+    for (const { current: seen } of [level, litBy, chosenBy, gripped]) for (const id of seen.keys()) if (!there.has(id) && !gone.some((x) => x.push.id === id)) seen.delete(id);
+    for (const { push } of [...shapes, ...gone]) {
+      const to = there.has(push.id) && (hoveredPush === push.id || moving?.of === push.id || chosen.has(push.id)) ? 1 : 0;
       const was = level.current.get(push.id) ?? 0;
       if (was !== to) {
         const n = follow(was, to, d, TAU.quick);
@@ -502,49 +510,114 @@ export default function PushArrows2D() {
           </mesh>
         ));
       })}
-      {shapes.map(({ push, shape }) => (
-        <PushHold
-          key={push.id}
-          id={push.id}
-          on={levelNow(push)}
-          shape={shape}
-          level={level.current.get(push.id) ?? 0}
-          shade={litBy.current.get(push.id) ?? 0}
-          chosen={chosenBy.current.get(push.id) ?? 0}
-          handle={k}
-          grips={!chosen.has(push.id) || !selectedAmong(store.getState(), "push", push.id)}
-          moving={moving?.of === push.id ? moving.end : undefined}
-          onEnter={() => store.getState().setHoveredPush(push.id)}
-          onLeave={() => {
-            if (store.getState().hoveredPush === push.id) store.getState().setHoveredPush(null);
-          }}
-          onBend={(e) => startBend(push.id, e)}
-          takes={(p, at, key) => {
-            const s = store.getState();
-            // (its handles seen: lit, or selected)
-            const seen = s.hoveredPush === push.id || moving?.of === push.id || s.selPushes.has(push.id);
-            if (seen) return handleTakes(p, at, atoms, reach);
-            return handleTakes(p, at, atoms, reach, key === "middle" ? [] : atomOf(push.ends[key === "from" ? 0 : 1]), bondLines(), bondHalf);
-          }}
-          onTake={(key) => {
-            const s = store.getState();
-            s.clearHovered();
-            if (s.hoveredPush !== push.id || s.hoveredPushGrip !== key) s.setHoveredPush(push.id, key);
-          }}
-          onGive={() => {
-            if (store.getState().hoveredPush === push.id) store.getState().setHoveredPush(null);
-          }}
-          onHold={(key, e) => {
-            // (a Mac's Ctrl-press on the tail where it leaves an atom, or over an atom or a bond, is the right press's: it draws from
-            //  there - utils/rightDrag)
-            if (rightDragPush(store.getState(), e.nativeEvent, undefined, () => partUnder(store, e.point)) != null) return;
-            if (key === "middle" || selectedAmong(store.getState(), "push", push.id)) startBend(push.id, e, true);
-            else startEnd(push.id, key, e);
-          }}
-        />
-      ))}
+      {gone.map(({ push, shape }) => {
+        const [lv, ch, lt] = [level, chosenBy, litBy].map(({ current: seen }) => (seen.get(push.id) ?? 0) * strengthGone(push));
+        return (
+          <group key={`gone-${push.id}`} name={`push-gone-${push.id}`}>
+            <PushLight shape={shape} on={levelNow(push)} level={lv} shade={lt} chosen={ch} />
+            {gripped.current.has(push.id) && <Grips shape={shape} level={lv} handle={k} />}
+          </group>
+        );
+      })}
+      {shapes.map(({ push, shape }) => {
+        const grips = !chosen.has(push.id) || !selectedAmong(store.getState(), "push", push.id);
+        gripped.current[grips ? "add" : "delete"](push.id);
+        // (one on its way in - put down, done again - lit as strong as it is drawn)
+        const strength = marks.wayIn(push.id)?.strength ?? 1;
+        return (
+          <PushHold
+            key={push.id}
+            id={push.id}
+            on={levelNow(push)}
+            shape={shape}
+            level={(level.current.get(push.id) ?? 0) * strength}
+            shade={(litBy.current.get(push.id) ?? 0) * strength}
+            chosen={(chosenBy.current.get(push.id) ?? 0) * strength}
+            handle={k}
+            grips={grips}
+            moving={moving?.of === push.id ? moving.end : undefined}
+            onEnter={() => store.getState().setHoveredPush(push.id)}
+            onLeave={() => {
+              if (store.getState().hoveredPush === push.id) store.getState().setHoveredPush(null);
+            }}
+            onBend={(e) => startBend(push.id, e)}
+            takes={(p, at, key) => {
+              const s = store.getState();
+              // (its handles seen: lit, or selected)
+              const seen = s.hoveredPush === push.id || moving?.of === push.id || s.selPushes.has(push.id);
+              if (seen) return handleTakes(p, at, atoms, reach);
+              return handleTakes(p, at, atoms, reach, key === "middle" ? [] : atomOf(push.ends[key === "from" ? 0 : 1]), bondLines(), bondHalf);
+            }}
+            onTake={(key) => {
+              const s = store.getState();
+              s.clearHovered();
+              if (s.hoveredPush !== push.id || s.hoveredPushGrip !== key) s.setHoveredPush(push.id, key);
+            }}
+            onGive={() => {
+              if (store.getState().hoveredPush === push.id) store.getState().setHoveredPush(null);
+            }}
+            onHold={(key, e) => {
+              // (a Mac's Ctrl-press on the tail where it leaves an atom, or over an atom or a bond, is the right press's: it draws from
+              //  there - utils/rightDrag)
+              if (rightDragPush(store.getState(), e.nativeEvent, undefined, () => partUnder(store, e.point)) != null) return;
+              if (key === "middle" || selectedAmong(store.getState(), "push", push.id)) startBend(push.id, e, true);
+              else startEnd(push.id, key, e);
+            }}
+          />
+        );
+      })}
       <NearlyMarks said={near} />
     </group>
+  );
+}
+
+/** The band round an arrow's line that lights it. */
+function useBand(shape: PushShape) {
+  const band = useMemo(() => {
+    const L = NOMINAL_BOND_LENGTH;
+    const [line] = pushOutlines(shape, false, { thickness: 2 * HOLD * L, headLength: 0, headWidth: 0, headInset: 0, round: true, bondLength: L });
+    return shapesGeometry([line]);
+  }, [shape]);
+  useEffect(() => () => band.dispose(), [band]);
+  return band;
+}
+
+/** Where an arrow's handles are: its ends and its middle. */
+const handlesOf = (shape: PushShape): [Grip, P][] => [
+  ["from", shape.start],
+  ["middle", pointAt(shape, 0.5)],
+  ["to", shape.end],
+];
+
+/** What an arrow's band is lit with: `level` under the pointer, `shade` by a conversation, `chosen` selected. */
+function LightInk({ level, shade, chosen }: { level: number; shade: number; chosen: number }) {
+  return <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={Math.max(LIT * Math.max(level, shade), CHOSEN * chosen)} visible={level > 0 || shade > 0 || chosen > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />;
+}
+
+/** An arrow's handles as they are drawn, `level` in view. */
+function Grips({ shape, level, handle }: { shape: PushShape; level: number; handle: number }) {
+  if (level <= 0) return null;
+  return handlesOf(shape).map(([key, at]) => (
+    <group key={key} position={[at.x, at.y, 0.03]} scale={handle * (0.6 + 0.4 * level)}>
+      <mesh renderOrder={41} raycast={() => {}}>
+        <circleGeometry args={[1, 24]} />
+        <meshBasicMaterial color="#ffffff" depthTest={false} toneMapped={false} transparent opacity={level} />
+      </mesh>
+      <mesh renderOrder={42} raycast={() => {}}>
+        <ringGeometry args={[0.68, 1, 24]} />
+        <meshBasicMaterial color={COLORS.highlight} depthTest={false} toneMapped={false} transparent opacity={level} />
+      </mesh>
+    </group>
+  ));
+}
+
+/** The light of an arrow gone, going with it: it takes no pointer. */
+function PushLight({ shape, on, level, shade, chosen }: { shape: PushShape; on: number; level: number; shade: number; chosen: number }) {
+  const band = useBand(shape);
+  return (
+    <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} userData={chosen > 0 ? litOverAll(on) : atLevel(on)} raycast={() => {}}>
+      <LightInk level={level} shade={shade} chosen={chosen} />
+    </mesh>
   );
 }
 
@@ -593,17 +666,8 @@ function PushHold({
   /** A press on a handle where the handle takes it: its middle bends the arrow, an end is taken where it is let go. */
   onHold: (key: Grip, e: { nativeEvent: PointerEvent; point: P; stopPropagation: () => void }) => void;
 }) {
-  const band = useMemo(() => {
-    const L = NOMINAL_BOND_LENGTH;
-    const [line] = pushOutlines(shape, false, { thickness: 2 * HOLD * L, headLength: 0, headWidth: 0, headInset: 0, round: true, bondLength: L });
-    return shapesGeometry([line]);
-  }, [shape]);
-  useEffect(() => () => band.dispose(), [band]);
-  const handles: [Grip, P][] = [
-    ["from", shape.start],
-    ["middle", pointAt(shape, 0.5)],
-    ["to", shape.end],
-  ];
+  const band = useBand(shape);
+  const handles = handlesOf(shape);
   const grabs = useRef(new Map<Grip, THREE.Mesh>());
   // (a handle's grab, beside an atom: which handle's it is, and whether the pointer there is the handle's or the atom's)
   const grabbed = (e: { object: THREE.Object3D }) => handles.find(([key]) => key !== moving && grabs.current.get(key) === e.object);
@@ -642,7 +706,7 @@ function PushHold({
       >
         {/* (taking the pointer always, drawn only while lit: unlit, it is nothing to see, and drawing it cost every frame) */}
         <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} userData={chosen > 0 ? litOverAll(on) : atLevel(on)} onPointerDown={onBend}>
-          <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={Math.max(LIT * Math.max(level, shade), CHOSEN * chosen)} visible={level > 0 || shade > 0 || chosen > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+          <LightInk level={level} shade={shade} chosen={chosen} />
         </mesh>
         {/* (the handles' grabs, taking the pointer lit or not, as large as a lit handle's - never drawn) */}
         {handles.map(([key, at]) => (
@@ -656,20 +720,7 @@ function PushHold({
             }}
           />
         ))}
-        {level > 0 &&
-          grips &&
-          handles.map(([key, at]) => (
-            <group key={key} position={[at.x, at.y, 0.03]} scale={handle * (0.6 + 0.4 * level)}>
-              <mesh renderOrder={41} raycast={() => {}}>
-                <circleGeometry args={[1, 24]} />
-                <meshBasicMaterial color="#ffffff" depthTest={false} toneMapped={false} transparent opacity={level} />
-              </mesh>
-              <mesh renderOrder={42} raycast={() => {}}>
-                <ringGeometry args={[0.68, 1, 24]} />
-                <meshBasicMaterial color={COLORS.highlight} depthTest={false} toneMapped={false} transparent opacity={level} />
-              </mesh>
-            </group>
-          ))}
+        {grips && <Grips shape={shape} level={level} handle={handle} />}
       </group>
     </group>
   );
