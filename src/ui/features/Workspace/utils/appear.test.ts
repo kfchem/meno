@@ -584,7 +584,7 @@ describe("the reaction arrows that go with a structure", () => {
 
 describe("what came onto the page with a structure (broughtWith)", () => {
   const at = (id: number, x: number) => ({ id, x, y: 0 });
-  const pageOf = (atoms: { id: number; x: number; y: number }[], arrows: object[] = [], pluses: object[] = [], captions: object[] = []) => ({ model: { atoms }, arrows, pluses, captions }) as never;
+  const pageOf = (atoms: { id: number; x: number; y: number }[], arrows: object[] = [], pluses: object[] = [], captions: object[] = [], relations: object[] = [], bonds: object[] = []) => ({ model: { atoms, bonds }, arrows, pluses, captions, relations, shapes: [] }) as never;
   const arrow = (id: number, x: number) => ({ id, x, y: 0, angle: 0, length: 4 });
 
   it("is each arrow, + and words new in the step, by the nearest new atom or the one they belong to", () => {
@@ -601,7 +601,22 @@ describe("what came onto the page with a structure (broughtWith)", () => {
   it("is what it was where no atom came or went, and nothing of an arrow drawn by itself", () => {
     const page = [at(1, 0)];
     const was = new Map([["arrow:1", 1]]);
-    expect(broughtWith(was, pageOf(page), pageOf(page, [arrow(2, 5)]))).toBe(was);
+    expect(broughtWith(was, pageOf(page, [arrow(1, 3)]), pageOf(page, [arrow(1, 3), arrow(2, 5)]))).toBe(was);
+  });
+
+  it("is each arrow between atoms and orbital new on an atom new, or on a bond of one; not one new on what stood there", () => {
+    const on = (id: number, ...ends: object[]) => ({ id, kind: "push", ends });
+    const page = (atoms: number[], relations: object[]) => pageOf(atoms.map((n) => at(n, n)), [], [], [], relations, [{ id: 7, a: 2, b: 3 }]);
+    const got = broughtWith(NONE_BROUGHT, page([1], []), page([1, 2, 3], [on(1, { atom: 1 }, { atom: 3 }), on(2, { bond: 7 }), on(3, { atom: 1 })]));
+    expect([...got]).toEqual([["relation:1", 3], ["relation:2", 2]]);
+  });
+
+  it("is no more what was taken off by itself: back, it comes by itself", () => {
+    const page = [at(1, 0)];
+    const both = pageOf(page, [arrow(1, 5)], [at(1, 3)]);
+    const without = broughtWith(new Map([["arrow:1", 1], ["plus:1", 1]]), both, pageOf(page, [], [at(1, 3)]));
+    expect([...without]).toEqual([["plus:1", 1]]);
+    expect(broughtWith(without, pageOf(page, [], [at(1, 3)]), both)).toBe(without);
   });
 });
 

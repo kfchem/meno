@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { BatchedText, Text } from "troika-three-text";
+import { BatchedText, type Packed, type Text, type TextRenderInfo } from "troika-three-text";
 import { createDerivedMaterial } from "troika-three-utils";
 import { keepLetterSheet } from "../../../fonts/letterSheet";
 import { fadeLetters } from "./labelFade";
+import { RunText, isAtHand } from "./setLetters";
 import { LEANED, THICKENED } from "../../../../lib/chem/labelFonts";
 import type { TextItem } from "../../../../lib/chem/layout2d";
 
@@ -27,7 +28,11 @@ export const BOLD = `${(100 * THICKENED).toFixed(1)}%`;
  */
 export const BATCH_MOST = 8192;
 
-type Held = { item: object; members: Text[]; chunk: BatchedText };
+/** A label as it is held: its members, and - while any of theirs is still being set - those it had, `standing`, drawn as they were till then. */
+type Held = { item: object; members: Text[]; standing?: Text[]; chunk: PageBatch };
+
+/** Whether a member's letters are set, none asked for since. */
+const isSet = (t: Text) => !t._needsSync && !t._isSyncing;
 
 /** The line of troika's batch shader that unpacks a member's colour from its packed hex, which `PageBatch` replaces. */
 export const PACKED_COLOUR = "return mod(floor(vec3(v / 65536.0, v / 256.0, v)), 256.0) / 256.0;";
@@ -41,7 +46,7 @@ const SRGB_COLOUR =
  * sheet made smaller before they are packed again gave the letters of those let go of another label's place - two structures gone at
  * once, their F and H stood on the O's of the one that stayed, for a frame.
  */
-class PackedMembers extends Map<Text, unknown> {
+class PackedMembers extends Map<Text, Packed> {
   private packed = 0;
   /** Its letters packed: as many as there are now. */
   pack(): void {
@@ -61,13 +66,55 @@ class PackedMembers extends Map<Text, unknown> {
  *
  * And with room kept for every member its letters were packed with
  * (`PackedMembers`), until they are packed without those let go of.
+ *
+ * And packed as it is told to be (`pack`), at once. troika's own packing
+ * is done some time after the frame that asks for it, of whatever is set
+ * by then: a label changed was let go of with its new letters still to
+ * come, and nothing stood in its place for a frame or two.
  */
 class PageBatch extends BatchedText {
-  constructor() {
+  private readonly packed = new PackedMembers();
+  /** `before`: called as a frame is begun, before the renderer takes its letters. */
+  constructor(private readonly before: (c: PageBatch) => void) {
     super();
-    const members = new PackedMembers();
-    this._members = members;
-    this.addEventListener("synccomplete" as never, () => members.pack());
+    this._members = this.packed;
+  }
+
+  /** Its letters are packed by `pack` alone. */
+  sync(callback?: () => void): void {
+    callback?.();
+  }
+
+  updateMatrixWorld(force?: boolean): void {
+    this.before?.(this);
+    super.updateMatrixWorld(force);
+  }
+
+  /** The letters of `drawn`, of its members, what it draws from now on: each with the number its place, colour and strength are read by. */
+  pack(drawn: ReadonlySet<Text>): void {
+    const sets: TextRenderInfo[] = [];
+    let n = 0;
+    for (const [t, p] of this.packed) {
+      const set = drawn.has(t) ? t.textRenderInfo : null;
+      p.index = set?.glyphBounds ? sets.length : -1;
+      if (!set?.glyphBounds) continue;
+      sets.push(set);
+      n += set.glyphAtlasIndices.length;
+      this._textRenderInfo = set;
+    }
+    const [of, letters, boxes] = [new Uint16Array(n), new Float32Array(n), new Float32Array(4 * n)];
+    let at = 0;
+    sets.forEach((set, i) => {
+      of.fill(i, at, at + set.glyphAtlasIndices.length);
+      letters.set(set.glyphAtlasIndices, at);
+      boxes.set(set.glyphBounds, 4 * at);
+      at += set.glyphAtlasIndices.length;
+    });
+    this.geometry.updateAttributeData("aTroikaTextBatchMemberIndex", of, 1);
+    this.geometry.updateAttributeData("aTroikaGlyphIndex", letters, 1);
+    this.geometry.updateAttributeData("aTroikaGlyphBounds", boxes, 4);
+    this.updateBounds();
+    this.packed.pack();
   }
 
   createDerivedMaterial(base: THREE.Material): THREE.Material {
@@ -93,32 +140,22 @@ class PageBatch extends BatchedText {
  */
 export class TextBatch {
   readonly root = new THREE.Group();
-  private readonly chunks: BatchedText[] = [];
+  private readonly chunks: PageBatch[] = [];
   private readonly held = new Map<string, Held>();
-  private readonly count = new Map<BatchedText, number>();
-
+  private readonly count = new Map<PageBatch, number>();
+  /** The label each member is of. */
+  private readonly of = new Map<Text, Held>();
   /**
-   * Its chunks packed before they are drawn: troika packs a chunk's members
-   * into it only as it is drawn, and after that frame - a set of words
-   * shown in place of another (WholeTexts2D) was drawn empty for two or
-   * three frames, a blank where the words were. Each chunk is packed here,
-   * shown or not, once every member it holds has its letters set
-   * (`waiting`: those whose letters are being set), and `setting` says so
-   * until it is.
+   * The chunks to be packed again: soon, shown or not - a set of words shown
+   * in place of another (WholeTexts2D) is packed before it is -, and before
+   * any frame is drawn: what is set in a frame is drawn in it.
    */
-  private readonly chunkOf = new Map<Text, BatchedText>();
-  private readonly waiting = new Map<BatchedText, number>();
-  private readonly counted = new WeakSet<Text>();
-  private readonly toPack = new Set<BatchedText>();
-  /**
-   * Labels made and not drawn yet, by the chunk they are in: drawn once it is
-   * packed with their letters set (`shown`) - a frame or more after they are
-   * asked for. One changed in place keeps what it showed until then.
-   */
-  private readonly fresh = new Map<string, BatchedText>();
-  /** Packs under way, by chunk: a member set again while one is packs it once more. */
-  private readonly packing = new Map<BatchedText, number>();
+  private readonly toPack = new Set<PageBatch>();
+  /** Labels made with letters still to be set, and nothing to stand for them meanwhile: not drawn yet. */
+  private readonly fresh = new Set<string>();
   private packAsked = false;
+  /** The members whose letters are being set. */
+  private readonly asked = new Set<Text>();
 
   /**
    * `drawn` is asked for a frame each time a member's letters are set, and
@@ -134,59 +171,68 @@ export class TextBatch {
     this.drawn();
     for (const l of [...this.listeners]) l();
   };
-  /** A member's letters set: its chunk packed once none of its members is still being set. */
+  /** A member's letters set, off the page's thread: its chunk packed with them, where they are the last of its label's. */
   private readonly heard = (e: { target: unknown }) => {
     const t = e.target as Text;
     // (one sheet for every text there is: a workspace's first letters, WarmShaders2D's, are set in a batch)
     keepLetterSheet(t.textRenderInfo?.sdfTexture);
-    const c = this.chunkOf.get(t);
-    if (c) {
-      if (this.counted.has(t)) {
-        this.counted.delete(t);
-        this.waiting.set(c, (this.waiting.get(c) ?? 1) - 1);
-      }
-      this.packWhenSet(c);
-    }
+    if (isSet(t)) this.asked.delete(t);
+    const h = this.of.get(t);
+    if (h?.members.every(isSet)) this.toPack.add(h.chunk);
+    // (those of a thousand labels, set one by one, are packed once a frame; the last of them at once, shown or not)
+    if (h && !this.asked.size) this.packSoon(h.chunk);
     this.tell();
   };
-  /** A chunk's members packed into it. */
-  private readonly packed = (e: { target: unknown }) => {
-    const c = e.target as BatchedText;
-    // (its labels made with their letters set now drawn)
-    for (const [key, of] of [...this.fresh]) if (of === c && !this.held.get(key)?.members.some((t) => t._needsSync || t._isSyncing)) this.fresh.delete(key);
-    const n = (this.packing.get(c) ?? 1) - 1;
-    if (n > 0) this.packing.set(c, n);
-    else this.packing.delete(c);
-    this.tell();
-  };
-  private readonly packStarted = (e: { target: unknown }) => {
-    const c = e.target as BatchedText;
-    this.packing.set(c, (this.packing.get(c) ?? 0) + 1);
-  };
 
-  /** A member's letters set again (troika's `sync`), counted as waiting where it is. */
-  private resync(t: Text, c: BatchedText): void {
-    t.sync();
-    if (t._isSyncing && !this.counted.has(t)) {
-      this.counted.add(t);
-      this.waiting.set(c, (this.waiting.get(c) ?? 0) + 1);
-    }
-  }
-
-  /** `c` packed - soon, once - where none of its members' letters is still being set. */
-  private packWhenSet(c: BatchedText): void {
-    if ((this.waiting.get(c) ?? 0) > 0) return;
+  /** `c` packed again - soon, once, and before the next frame at the latest. */
+  private packSoon(c: PageBatch): void {
     this.toPack.add(c);
     if (this.packAsked) return;
     this.packAsked = true;
     queueMicrotask(() => {
       this.packAsked = false;
-      for (const k of [...this.toPack]) {
-        this.toPack.delete(k);
-        if (this.chunks.includes(k)) k.sync();
-      }
+      for (const k of [...this.toPack]) this.packNow(k);
       this.tell();
     });
+  }
+
+  /**
+   * `c` packed, where it is to be: each label by its members once the
+   * letters of all of them are set, and by those it had till then - the
+   * whole of it in one frame, never some of its letters, nor none.
+   */
+  private readonly packNow = (c: PageBatch): void => {
+    if (!this.toPack.delete(c) || !this.chunks.includes(c)) return;
+    const drawn = new Set<Text>();
+    for (const [key, h] of this.held) {
+      if (h.chunk !== c) continue;
+      if (h.members.every(isSet)) {
+        this.letGo(h, h.standing);
+        h.standing = undefined;
+        this.fresh.delete(key);
+        for (const t of h.members) drawn.add(t);
+      } else for (const t of h.standing ?? []) drawn.add(t);
+    }
+    c.pack(drawn);
+  };
+
+  /** `t`'s letters set, as it is dressed now: at once, or asked for. */
+  private setLetters(t: Text): void {
+    t.sync();
+    if (!isSet(t)) this.asked.add(t);
+  }
+
+  /** `texts` of the label `h` out of its chunk. */
+  private letGo(h: Held, texts: readonly Text[] | undefined): void {
+    if (!texts) return;
+    for (const t of texts) {
+      t.removeEventListener("synccomplete" as never, this.heard);
+      h.chunk.removeText(t);
+      this.of.delete(t);
+      this.asked.delete(t);
+      t.dispose();
+    }
+    this.count.set(h.chunk, (this.count.get(h.chunk) ?? 0) - texts.length);
   }
 
   /** Whether `key` is drawn, from whatever item. */
@@ -204,37 +250,57 @@ export class TextBatch {
     return this.held.get(key)?.item === item;
   }
 
-  /** The label `key` drawn as `runs` (from `item`), as opaque as `opacity`: its members made again, in its chunk. */
+  /**
+   * The label `key` drawn as `runs` (from `item`), as opaque as `opacity`.
+   * With letters set before - nearly always (./setLetters) - it is so in the
+   * next frame drawn; with any other, what was drawn there stands as it
+   * was, where it was, till all of them are set.
+   */
   set(key: string, item: object, runs: readonly BatchRun[], opacity: number): void {
-    // (one there already with as many runs: changed in place - its letters set again, the batch's members
-    // the same - so that a label changing at every frame, a structure growing, never takes another's place
-    // while the batch sets its letters anew)
     const was = this.held.get(key);
-    if (was && was.members.length === runs.length) {
+    const whole = was?.members.every(isSet);
+    const atHand = runs.every((r, i) => {
+      const [font, t] = [r.font ?? this.font, whole ? was!.members[i] : undefined];
+      return isAtHand(font, r.text) || (t?.text === r.text && t.font === font && t.fontSize === r.size);
+    });
+    const stays = atHand ? undefined : whole ? was!.members : was?.standing;
+    // (as many runs, and none of them to stand meanwhile: changed in place, the batch's members the same, so that a label changing at
+    // every frame, a structure growing, never takes another's place)
+    if (was && was.members.length === runs.length && stays !== was.members) {
       runs.forEach((run, i) => dress(was.members[i], run, opacity, this.font));
-      for (const t of was.members) this.resync(t, was.chunk);
-      this.held.set(key, { ...was, item });
-      this.packWhenSet(was.chunk);
+      for (const t of was.members) this.setLetters(t);
+      was.item = item;
+      if (was.members.every(isSet)) this.packSoon(was.chunk);
       return;
     }
-    this.drop(key);
-    const chunk = this.chunkFor(runs.length);
-    const members = runs.map((run) => {
-      const t = new Text();
+    const chunk = was && (this.count.get(was.chunk) ?? 0) + runs.length <= BATCH_MOST ? was.chunk : this.chunkFor(runs.length);
+    // (in another chunk, what stood in the one it was in goes: a chunk full to its last text)
+    const held: Held = { item, members: [], chunk, standing: was?.chunk === chunk ? stays : undefined };
+    held.members = runs.map((run) => {
+      const t = new RunText();
       t.anchorX = "left";
       t.anchorY = "top-baseline";
       dress(t, run, opacity, this.font);
       t.addEventListener("synccomplete" as never, this.heard);
       chunk.addText(t);
-      this.chunkOf.set(t, chunk);
+      this.of.set(t, held);
       // (its letters set now, not only as its chunk is drawn: a batch not shown - WholeTexts2D's next set, waiting to be shown once set - would never set them, and never be shown)
-      this.resync(t, chunk);
+      this.setLetters(t);
       return t;
     });
-    this.count.set(chunk, (this.count.get(chunk) ?? 0) + members.length);
-    this.held.set(key, { item, members, chunk });
-    if (members.length) this.fresh.set(key, chunk);
-    this.packWhenSet(chunk);
+    this.count.set(chunk, (this.count.get(chunk) ?? 0) + runs.length);
+    if (was) {
+      if (was.members !== held.standing) this.letGo(was, was.members);
+      if (was.standing !== held.standing) this.letGo(was, was.standing);
+      if (was.chunk !== chunk) this.packWithout(was.chunk);
+    }
+    for (const t of held.standing ?? []) this.of.set(t, held);
+    this.held.set(key, held);
+    const ready = held.members.every(isSet);
+    if (!held.standing && !ready) this.fresh.add(key);
+    else this.fresh.delete(key);
+    // (not ready: what is drawn of it is what was)
+    if (ready) this.packSoon(chunk);
   }
 
   /**
@@ -246,7 +312,7 @@ export class TextBatch {
     const was = h?.item as TextItem | undefined;
     if (!h || !was || !setTheSame(was, item) || h.members.some((t) => (t.matrixAutoUpdate ? t.scale.x : t.matrix.elements[0]) !== 1)) return false;
     const [dx, dy] = [item.x - was.x, item.y - was.y];
-    for (const t of h.members) {
+    for (const t of [...h.members, ...(h.standing ?? [])]) {
       if (t.matrixAutoUpdate) t.position.set(t.position.x + dx, t.position.y + dy, 0);
       else {
         t.matrix.elements[12] += dx;
@@ -262,23 +328,17 @@ export class TextBatch {
   drop(key: string): void {
     const h = this.held.get(key);
     if (!h) return;
-    for (const t of h.members) {
-      t.removeEventListener("synccomplete" as never, this.heard);
-      h.chunk.removeText(t);
-      this.chunkOf.delete(t);
-      if (this.counted.has(t)) {
-        this.counted.delete(t);
-        this.waiting.set(h.chunk, (this.waiting.get(h.chunk) ?? 1) - 1);
-      }
-      t.dispose();
-    }
-    const left = (this.count.get(h.chunk) ?? 0) - h.members.length;
-    this.count.set(h.chunk, left);
+    this.letGo(h, h.members);
+    this.letGo(h, h.standing);
     this.held.delete(key);
     this.fresh.delete(key);
-    // (a chunk left empty goes: a page set again whole would otherwise leave one more behind each time - else packed again without it)
-    if (left <= 0) this.dropChunk(h.chunk);
-    else this.packWhenSet(h.chunk);
+    this.packWithout(h.chunk);
+  }
+
+  /** `c`, some of its members let go of: packed again without them - or gone, left empty: a page set again whole would otherwise leave one more behind each time. */
+  private packWithout(c: PageBatch): void {
+    if ((this.count.get(c) ?? 0) <= 0) this.dropChunk(c);
+    else this.packSoon(c);
   }
 
   /** Every label but those in `keep` no longer drawn. */
@@ -289,12 +349,15 @@ export class TextBatch {
   /** The label `key` as opaque as `level`, its members' letters (a fade out, label by label). */
   fadeKey(key: string, level: number): void {
     const h = this.held.get(key);
-    if (h) for (const t of h.members) fadeLetters(t, level);
+    if (h) for (const t of [...h.members, ...(h.standing ?? [])]) fadeLetters(t, level);
   }
 
-  /** Every member, for a fade to go over. */
+  /** Every member, those standing for others too, for a fade to go over. */
   *members(): Generator<Text> {
-    for (const h of this.held.values()) yield* h.members;
+    for (const h of this.held.values()) {
+      yield* h.members;
+      if (h.standing) yield* h.standing;
+    }
   }
 
   /** How many labels, members and draw calls (chunks with any member) it holds. */
@@ -311,12 +374,12 @@ export class TextBatch {
    * second.)
    */
   setting(): boolean {
-    if (this.toPack.size || this.packing.size) return true;
-    for (const t of this.members()) if (t._needsSync || t._isSyncing) return true;
+    if (this.toPack.size) return true;
+    for (const t of this.members()) if (!isSet(t)) return true;
     return false;
   }
 
-  /** Letters set - a member's, or a chunk's packed: `heard` told (it may be told more than once), shown or not. */
+  /** Letters set - a member's, or a chunk packed: `heard` told (it may be told more than once), shown or not. */
   onSynced(heard: () => void): () => void {
     this.listeners.add(heard);
     return () => void this.listeners.delete(heard);
@@ -328,12 +391,8 @@ export class TextBatch {
   }
 
   /** A chunk no longer drawn: out of the page, and let go. */
-  private dropChunk(c: BatchedText): void {
-    c.removeEventListener("synccomplete" as never, this.packed);
-    c.removeEventListener("syncstart" as never, this.packStarted);
+  private dropChunk(c: PageBatch): void {
     this.toPack.delete(c);
-    this.packing.delete(c);
-    this.waiting.delete(c);
     this.root.remove(c);
     c.dispose();
     this.chunks.splice(this.chunks.indexOf(c), 1);
@@ -341,12 +400,10 @@ export class TextBatch {
   }
 
   /** A chunk with room for `n` more members: the first that has it, or a new one. */
-  private chunkFor(n: number): BatchedText {
+  private chunkFor(n: number): PageBatch {
     const room = this.chunks.find((c) => (this.count.get(c) ?? 0) + n <= BATCH_MOST);
     if (room) return room;
-    const c = new PageBatch();
-    c.addEventListener("synccomplete" as never, this.packed);
-    c.addEventListener("syncstart" as never, this.packStarted);
+    const c = new PageBatch(this.packNow);
     c.renderOrder = this.renderOrder;
     c.frustumCulled = false;
     const m = c.material as THREE.MeshBasicMaterial;

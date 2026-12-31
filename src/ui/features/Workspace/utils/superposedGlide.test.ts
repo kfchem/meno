@@ -148,4 +148,29 @@ describe("superposed structures drawn", () => {
     glide.keep(new Set([2, 3]));
     expect(glide.corner(id, 3, { x: 1, y: 1, signed: true })).toMatchObject({ x: 3, y: 5, before: 0 });
   });
+
+  it("holds every atom of every structure still as one of them loses an atom, and gains it back", async () => {
+    for (const which of [0, 1, 2]) {
+      const { doc, state, glide, alone, frame, rest } = page();
+      alone();
+      await state().superpose3d(1, [2, 3]);
+      rest();
+      state().setTurn3d(state().molecules3d[0].id, skew);
+      rest();
+      const ids = state().molecules3d.map((m) => m.id);
+      const seen = () => ids.map((id) => drawnAtom(state(), glide, id));
+      const were = seen();
+      const still = () => {
+        for (let k = 0; k < 40; k++) {
+          frame();
+          seen().forEach((p, i) => expect(Math.hypot(p.x - were[i].x, p.y - were[i].y)).toBeLessThan(1e-4));
+        }
+      };
+      state().removeParts3d(ids[which], { atoms: [3] });
+      expect(state().molecules3d.find((m) => m.id === ids[which])!.atoms.length).toBe(which === 1 ? 3 : 4);
+      still();
+      doc.undo();
+      still();
+    }
+  });
 });

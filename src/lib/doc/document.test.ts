@@ -562,6 +562,26 @@ describe("createDocument", () => {
     expect(doc.history().dirty).toBe(false);
   });
 
+  it("is unsaved while another place that is to have it lacks something of it, whatever its file holds (`markBehind`)", () => {
+    const doc = createDocument(initial);
+    doc.edit("add C", addAtom("C"));
+    let told = 0;
+    doc.subscribe(() => told++);
+    doc.markBehind(true);
+    doc.markSaved();
+    expect([doc.history().dirty, doc.history().behind, told]).toEqual([true, true, 2]);
+    // (said again, nothing is told)
+    doc.markBehind(true);
+    expect(told).toBe(2);
+    // (the other place has it: saved - and what its file lacks is unsaved all the same)
+    doc.markBehind(false);
+    expect([doc.history().dirty, doc.history().behind, told]).toEqual([false, undefined, 3]);
+    doc.edit("add O", addAtom("O"));
+    expect(doc.history().dirty).toBe(true);
+    doc.undo();
+    expect(doc.history().dirty).toBe(false);
+  });
+
   it("marks saved the state that was written, where it changed while it was: what changed meanwhile is still unsaved", () => {
     const doc = createDocument(initial);
     doc.edit("add C", addAtom("C"));

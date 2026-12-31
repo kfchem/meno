@@ -2366,6 +2366,11 @@ space-filling side by side is better science than either alone.
   a start finds its letters made and is drawn with them from its first
   frame, as every later one is. The label and the disc are compiled once
   the page is idle and the letters are set, again as the typeface changes.
+  From then on, four at a time and only while the page has nothing else to
+  do, the runs the usual labels are made of - the elements, H and its
+  counts, charges, Meno's own groups - are set as well
+  (components/lettersAhead), so that a label changed to one of them has its
+  letters in the same frame as its bonds.
   What is kept only for its shaders is no part of the page
   (components/OffPage): it stands in a group that is not in the page's
   scene, so it is never drawn, and in a layer whose pointer events are off,
@@ -3505,12 +3510,10 @@ Built on 2026-10-11, as the maintainer asked: a file of
 coordinates - XYZ, PDB, a calculation's output - gives no bond orders, and
 an X-ray entry no hydrogens. A molecule drawn as if they were known
 misleads as one with its hydrogens hidden does, so a molecule says what is
-missing, and what can be found is found: bond orders from a SMILES, from
-distances and from the CCD by Meno itself; from the molecule's shape by the
-plugin that draws a molecule in 3D as a formula (RDKit's) where it is at
-hand already, and by Meno itself with none, or where the plugin does not
-find them (`lib/chem/drawingFrom3d`). Hydrogens are put on by Meno itself,
-no plugin asked (`chem/protonate.ts`). Pure logic in
+missing, and what can be found is found by Meno itself: bond orders from a
+SMILES, from distances, from the CCD, and from the molecule's shape
+(`lib/chem/drawingFrom3d`), and hydrogens (`chem/protonate.ts`). No plugin
+is asked, at hand or not. Pure logic in
 `utils/completeness.ts`, the requests in `chem/bondOrders.ts`.
 
 - **Said over it.** *No H in file* where the molecule - for a PDB entry,
@@ -3571,7 +3574,20 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     atom then has the hydrogens the molecule shows. Where they are not, a
     plugin that draws one is asked if it is at hand; else the bonds are
     drawn single, no charge is guessed, and Meno says the orders are
-    unknown. A molecule of oxygen is O=O, and it is said that it has two
+    unknown. Where the lengths alone would give atoms charges, one with
+    none is sought first (`unchargedRange` in `ordersFromGeometry`): every
+    hydrogen is there, so each atom's valence is known, and bonds that give
+    each its neutral valence are the neutral molecule's, whichever way its
+    lengths lean - a nitrosamine's N-N=O, a porphine's ring, a flavin's.
+    Sulfur and phosphorus then have the lowest of their valences that the
+    atoms round them allow (2, 4 or 6; 3 or 5), to any neighbour: an
+    ylide's P=C, a sulfur diimide's N=S=N, and sulfur trioxide's three S=O
+    where the three oxygens are no pyramid, as a sulfite's are. This rule is
+    Meno's own. It is not taken where the lengths are those of another
+    number of electrons (below): a viologen is read with its two charges,
+    said. An oxygen that lends a boron of four neighbours a pair keeps its
+    own two bonds: a ketone on boron trifluoride is C=[O+]-[B-]. A molecule
+    of oxygen is O=O, and it is said that it has two
     unpaired electrons, which that does not say. A molecule of more than
     750 atoms, hydrogens counted, is refused and the number said
     (`chem/formulaReadOff` `MOST_DRAWN`): as many are read in 30 ms, or in
@@ -3663,10 +3679,22 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     benzyne's are. A bond outside the range of its order's length is told
     (`lib/chem/lengthsOff`), as without them; so is a sulfur's or a
     phosphorus's single bond to oxygen longer than 1.8 A (1.57 to 1.75), but
-    a sulfurane's: sulfur trioxide with a water beside it. A hydrogen on no atom, one
+    a sulfurane's: sulfur trioxide with a water beside it. Not told is a
+    bond to a carbon that has four neighbours, which is single however short
+    it is; and a ring of four's bonds are held to their own orders,
+    not to ones shared round the ring (cyclobutadiene). A carbon read with a
+    double bond to carbon, nitrogen or oxygen whose three angles come to less
+    than 340 degrees (360 where it is flat, 328 where it has a fourth bond)
+    is told too: hydrogens are missing there. A hydrogen on no atom, one
     between two atoms bonded to both, and a hydrogen bond of 1.5 A or less
     from a cation to an anion, whose proton either may have, are told at
     those atoms.
+  - Where the file is a calculation's output, of one molecule with all its
+    hydrogens, that says its charge and no unpaired electrons, how many
+    electrons it has is known, and every atom is there: neither its lengths
+    nor the compounds an electron or two away (below) make its orders
+    uncertain. A reading of another charge than the calculation's is not
+    taken.
   - The compound two electrons away, or one: a ring system keeps its
     hydrogens as it takes up electrons or gives them, and its lengths alone
     change - cyclooctatetraene and its dianion, naphthalene and its radical
@@ -3674,7 +3702,13 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     of 5 to 48 atoms (`lib/chem/electronsNear`) the lengths a simple
     molecular orbital calculation gives for the electrons read, and for one
     and two more and fewer, are held against those of the molecule: where
-    another number fits clearly better, every atom of the part is told. A
+    another number fits clearly better, every atom of the part is told. An
+    atom holds its electrons the less the more it has, so that a donor and an
+    acceptor in one molecule (a squaramide, a dimethylaminobenzylidene
+    malononitrile) share them as they do; and all lengths may be 0.01 A or so
+    longer or shorter together, as another method's are. For an ion whose
+    charge the file does not give, less is enough to tell the radical without
+    one: phenoxyl's lengths are not taken for a phenolate's. A
     force field's rings, their six bonds evened out, are not taken for an
     ion's: the evened lengths are one more thing they are held against. A
     metal's porphyrin is told so too, and is drawn as its oxidised ring with
@@ -3713,7 +3747,9 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     but not the three without its hydrogen, which is most often put there
     by a program, nor the three without a metal, which stands over a flat
     ring or a double bond that it binds; a SMILES is refused by all four
-    threes only: `plainSenseAt`):
+    threes only: `plainSenseAt`; a bridgehead of bicyclobutane, whose rings
+    hold all four of its bonds to one side of it, is read by the way round
+    its four neighbours stand: `fanned`):
     the bond or the centre is left open, as a drawing leaves one, and one
     sentence says which: *C1 is nearly flat in 3D, and is drawn without a
     configuration*; *C1=C2 is twisted nearly a right angle in 3D ...*; an

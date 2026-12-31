@@ -34,6 +34,8 @@ const typeface = (url: string | null) => {
   fonts.url = url;
   fonts.heard.forEach((f) => f());
 };
+const ahead = vi.hoisted(() => ({ begun: [] as string[], stopped: [] as string[] }));
+vi.mock("./lettersAhead", () => ({ setAhead: (font: string) => (ahead.begun.push(font), () => ahead.stopped.push(font)) }));
 const batches = vi.hoisted(() => ({ made: [] as { font: string; set: unknown[]; setting: boolean; synced: (() => void)[]; disposed: boolean }[] }));
 vi.mock("./textBatch", async () => {
   const THREE = await import("three");
@@ -102,6 +104,7 @@ afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
   vi.unstubAllGlobals();
   batches.made.length = 0;
+  ahead.begun.length = ahead.stopped.length = 0;
   fonts.url = "typeface-a.woff";
   fonts.heard.clear();
   fonts.asked.length = 0;
@@ -220,7 +223,9 @@ describe("the shaders of a drawing, made ready as the page starts", () => {
     expect((disc.material as THREE.MeshBasicMaterial).transparent).toBe(true);
     expect((disc.material as THREE.MeshBasicMaterial).toneMapped).toBe(true);
     // (another typeface: a batch of its own, its letters set, the first let go, compiled again once set)
+    expect(ahead.begun).toEqual(["typeface-a.woff"]);
     await act(async () => typeface("typeface-b.woff"));
+    expect([ahead.begun, ahead.stopped]).toEqual([["typeface-a.woff"], ["typeface-a.woff"]]);
     expect(batches.made.map((b) => [b.font, b.disposed])).toEqual([
       ["typeface-a.woff", true],
       ["typeface-b.woff", false],
@@ -231,6 +236,7 @@ describe("the shaders of a drawing, made ready as the page starts", () => {
     await p.tick();
     await p.frame.run();
     expect(p.compileAsync).toHaveBeenCalledTimes(2);
+    expect(ahead.begun).toEqual(["typeface-a.woff", "typeface-b.woff"]);
   });
 
   it("are made only once the page is idle, its letters set before it", async () => {
@@ -241,6 +247,8 @@ describe("the shaders of a drawing, made ready as the page starts", () => {
     await p.tick();
     await p.frame.run();
     expect(p.compileAsync).not.toHaveBeenCalled();
+    // (nor the runs of labels set ahead: once the page is idle, ./lettersAhead)
+    expect(ahead.begun).toEqual([]);
     await p.idle.run();
     await p.tick();
     await p.frame.run();

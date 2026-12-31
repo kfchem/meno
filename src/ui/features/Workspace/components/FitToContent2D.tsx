@@ -82,7 +82,8 @@ export default function FitToContent2D({
   // zoom alone may not reach.)
   const opened = useRef(false);
   // (the first fit, of a canvas that has shown nothing yet, is where its
-  // view starts; after that a fit goes there)
+  // view starts; after that a fit goes there - and so does the first, asked
+  // for by hand on a page drawn on)
   const fitted = useRef(false);
   // (whether it has held anything yet: what it is first given is opened)
   const held = useRef(false);
@@ -290,7 +291,8 @@ export default function FitToContent2D({
     // (the middle of what can be seen lies half the column to the left of the canvas's)
     const cx = seen.cx + cover / 2 / z;
     const cy = seen.cy + space.lift / z;
-    if (fitted.current) {
+    if (fitted.current || (trigger !== lastTriggerRef.current && store.getState().fitByHand === trigger)) {
+      fitted.current = true;
       went("fit", viewGoalOf(cam) ?? now, { zoom: z, x: cx, y: cy });
       setViewGoal(cam, { zoom: z, x: cx, y: cy });
     } else {

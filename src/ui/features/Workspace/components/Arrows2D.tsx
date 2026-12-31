@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds, reshapedArrow } from "../../../../lib/chem/reactionScheme";
@@ -12,6 +12,7 @@ import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { ArrowHeld } from "../document";
+import type { Arrow } from "../store/types";
 import { selectedAmong } from "../store/slices/selectionSlice";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty, type EmptyPress } from "../utils/clickCount";
@@ -27,6 +28,8 @@ import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import ArrowsLeaving2D from "./ArrowsLeaving2D";
 import ReactionArrow2D from "./ReactionArrow2D";
+import { useMarks } from "./markPresence";
+import { wordOf, type MarkPlace } from "../utils/markPresence";
 import { useWayWith } from "./wayWith";
 import { useConversationLit } from "./conversationLit";
 import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
@@ -34,7 +37,7 @@ import { TAU, follow } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { drawnBack } from "../utils/arrowsClear";
-import { glidden, poseOf, type Pose } from "../utils/arrowGlide";
+import { glidden, poseBetween, poseOf, type Pose } from "../utils/arrowGlide";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { useHost } from "../../../../lib/page/host";
 
@@ -59,6 +62,20 @@ const CHOSEN = 0.38;
 
 type Pointerish = { button?: number; clientX: number; clientY: number; pointerId?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean };
 const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).nativeEvent ?? (e as Pointerish));
+
+/** How an arrow looks as it lies (utils/markPresence): not where, what it is not seen by, nor how long, which way and by what corners it goes, nor its one line longer than the other, which are gone over to by themselves. */
+const NOT_LOOK = ["id", "x", "y", "angle", "length", "corners", "level", "color", "atomMap", "nearly", "longer"];
+const lookOf = (a: Arrow) => ({ form: wordOf(a, NOT_LOOK), colour: a.color ?? "" });
+/** How an arrow lies, going over to another length, direction or place no hand gives it, its corners with it (utils/markPresence). */
+const PLACE: MarkPlace<Arrow, Pose> = {
+  of: poseOf,
+  between: poseBetween,
+  put: (a, pose) => laid(a, { corners: undefined, branches: undefined, ...pose }),
+  moved: (was, now) => (JSON.stringify({ ...was, x: 0, y: 0 }) === JSON.stringify({ ...now, x: 0, y: 0 }) ? { x: now.x - was.x, y: now.y - was.y } : null),
+  shifted: (pose, by) => ({ ...pose, x: pose.x + by.x, y: pose.y + by.y }),
+};
+/** Whether an arrow goes over to how it is now by itself: a head grown out of its line or drawn back into it, one drawn back off a structure. */
+const goesOver = (was: Arrow, now: Arrow) => headsOf(was) > 1 || headsOf(now) > 1 || drawnBack(was, now);
 
 /**
  * The arrows: each dragged to move it, the one under the pointer the one a
@@ -133,6 +150,14 @@ export default function Arrows2D() {
   const shownHalves = useRef(new Map<number, ArrowHalves>());
   // how an arrow with several heads was last drawn, and what it goes over to while a head of it comes or goes (its branch still there, drawn in)
   const lastDrawn = useRef(new Map<number, { made: (typeof madeArrows)[number]; drawn: (typeof madeArrows)[number] }>());
+  // (one put down, gone or changed by itself: utils/markPresence. One drawn out from Quick Add is seen already, as `draft`)
+  const drafted = useRef(false);
+  const lastSeen = (a: Arrow): Arrow => {
+    const { drawn } = lastDrawn.current.get(a.id) ?? {};
+    return !drawn ? a : headsOf(drawn) > 1 ? drawn : { ...drawn, length: shownLength.current.get(a.id) ?? drawn.length };
+  };
+  const marks = useMarks("arrow", madeArrows, lookOf, { from: () => (drafted.current ? 1 : null), last: lastSeen, same: goesOver }, PLACE);
+  useLayoutEffect(() => void (drafted.current = !!draft), [draft]);
   const goesTo = useRef(new Map<number, Pose>());
   const lastMade = useRef(new Map<number, (typeof madeArrows)[number]>());
   const [, setFrame] = useState(0);
@@ -587,18 +612,30 @@ export default function Arrows2D() {
   }
   return (
     <group>
+      {marks.gone.map(({ key, item: a, strength }) => {
+        const { from, to } = arrowEnds(a);
+        return (
+          <group key={key} position={[0, 0, 0.02]} userData={atLevel(a.level)}>
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} strength={strength} />
+          </group>
+        );
+      })}
       <ArrowsLeaving2D last={(a) => lastDrawn.current.get(a.id)?.drawn ?? a} />
       {draft && <ReactionArrow2D x1={draft.from.x} y1={draft.from.y} x2={draft.to.x} y2={draft.to.y} z={0.02} />}
       {arrows.map((made) => {
         const glide = glides.current.get(made.id);
         const several = headsOf(made) > 1 || (glide?.branches?.length ?? 0) > 0;
         // (with several heads, as its lines are drawn: its length alone is not how it grows)
-        const a = several ? (glide ? laid(made, { corners: undefined, branches: undefined, ...glide }) : made) : { ...made, length: shownLength.current.get(made.id) ?? made.length, ...glide };
+        const going = glide ? made : marks.placed(made);
+        const a = going !== made ? going : several ? (glide ? laid(made, { corners: undefined, branches: undefined, ...glide }) : made) : { ...made, length: shownLength.current.get(made.id) ?? made.length, ...glide };
         const { from, to } = arrowEnds(a);
         const { line: pts, branches } = arrowLines(a);
         const lines = [pts, ...branches];
+        // (a press takes it where it lies, not on its way there)
+        const lies = going !== made ? arrowLines(made) : null;
+        const pressed = lies ? [lies.line, ...lies.branches] : lines;
         // (one put down with a structure, coming into view as that does)
-        const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+        const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }) ?? marks.wayIn(a.id);
         const level = handleLevel.current.get(a.id) ?? 0;
         const shown = level > 0;
         const places = handlePlaces(a, several);
@@ -654,7 +691,7 @@ export default function Arrows2D() {
               <ArrowLight key={k} points={points} shown={selArrows.has(a.id) || litArrows.has(a.id)} />
             ))}
             {/* invisible thicker hit area to ease dragging: a stretch at a time, where it turns - and each branch's */}
-            {lines.flatMap((points, k) => points.slice(1).map((q, i) => ({ key: `${k}-${i}`, p: points[i], q }))).map(({ key, p, q }) => {
+            {pressed.flatMap((points, k) => points.slice(1).map((q, i) => ({ key: `${k}-${i}`, p: points[i], q }))).map(({ key, p, q }) => {
               const len = Math.hypot(q.x - p.x, q.y - p.y);
               return (
                 <mesh key={key} position={[(p.x + q.x) / 2, (p.y + q.y) / 2, 0.015]} rotation={[0, 0, Math.atan2(q.y - p.y, q.x - p.x)]}>

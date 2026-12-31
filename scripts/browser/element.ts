@@ -1026,6 +1026,8 @@ async function copiedAndPasted(page: Page): Promise<void> {
   await page.evaluate(`(async (el) => { el.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" })); el.value = ${JSON.stringify(turned)}; await el.ready; })(document.getElementById("from"))`);
   await enter("from");
   await key("a", "selectAll");
+  // (what the page is told from here on, should the paste not come)
+  await page.evaluate(`window.told = []; for (const type of ["copy", "paste", "keydown", "focusin", "blur"]) addEventListener(type, (e) => told.push(type + (e.key ? " " + e.key : "") + (type === "paste" ? " of " + [...e.clipboardData.types].join(", ") + ' "' + e.clipboardData.getData("text/plain").slice(0, 40) + '"' : "") + " at " + Math.round(performance.now())), true)`);
   await key("c", "copy");
   // (its height over its width: a line that stands)
   const stands = (id: string) => page.evaluate<number>(`((lines) => { const at = lines.map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")).map((w) => [+w[0], +w[1]]); const wide = (i) => Math.max(...at.map((a) => a[i])) - Math.min(...at.map((a) => a[i])); return wide(1) / Math.max(wide(0), 1e-3); })((document.getElementById("${id}").molfile ?? "").split("\\n"))`);
@@ -1033,7 +1035,8 @@ async function copiedAndPasted(page: Page): Promise<void> {
   held(`what is given while the page to draw on is being made is what it holds (${given.toFixed(1)} times as high as wide)`, given > 100);
   await enter("to");
   await key("v", "paste");
-  await until("the paste", () => has(`!!to.smiles`));
+  if (!(await came(() => has(`!!to.smiles`), 60_000)))
+    throw new Error(`waited for the paste, which did not happen; the page was told: ${await page.evaluate<string>(`told.join("; ") + (document.hasFocus() ? "" : "; it has not the keys")`)}`);
   const how = await stands("to");
   held(`what is copied in one element is pasted into another as it was drawn, with no leave to read the clipboard (${how.toFixed(1)} times as high as wide)`, how > 100 && (await has(`to.smiles === from.smiles`)));
   await key("z", "undo");

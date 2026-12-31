@@ -92,6 +92,9 @@ describe("an icon's name", () => {
     await fire("pointerout", icon, { relatedTarget: icon });
     expect(tip()).toBeDefined();
     await fire("pointerout", icon, { relatedTarget: at });
+    // (fading out where it stood, it is said no more)
+    expect(tip()?.getAttribute("aria-hidden")).toBe("true");
+    await act(async () => void vi.advanceTimersByTime(DURATION.quick * 1000 + 50));
     expect(tip()).toBeUndefined();
     expect(does(icon)).toBeDefined();
   });
