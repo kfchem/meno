@@ -143,8 +143,8 @@ const SIZED_TOP = pageSized("top");
 const PILL_TAU = 0.12;
 /** How quickly a stereo label goes round its atom to the way it stands best, as the molecule turns, in seconds: as `TAU.move`. */
 const STEREO_TAU = 0.07;
-/** How long a stereo label takes to come into view, and to go out of it, in seconds: as the drawing's (CSS's `meno-fade-in` and `meno-fade-out`). */
-const STEREO_FADE = DURATION.quick;
+/** How long a stereo label takes to come into view, and to go out of it, in seconds: as CSS's `meno-fade-in` and `meno-fade-out`. */
+const STEREO_FADE = { in: DURATION.base, out: DURATION.quick };
 /** How many frames labels shown together wait at the most for all of them to be there, before those there fade in. */
 const STEREO_WAIT_FRAMES = 30;
 /** A turn this small is followed at once - a drag's, or a turn on its own; a larger one is gone over to. */
@@ -749,7 +749,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   );
   // (and each hidden kept a while as it fades out - longer than its fade,
   // which counts the frames drawn rather than the time)
-  const stereoPresent = usePresence(stereoMarks, (mark) => mark.key, 2 * STEREO_FADE * 1000);
+  const stereoPresent = usePresence(stereoMarks, (mark) => mark.key, 2 * STEREO_FADE.out * 1000);
   const stereoNow = useRef(stereoPresent);
   stereoNow.current = stereoPresent;
   // (how far each is in view, and its fade: fadeStep)
@@ -1982,10 +1982,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
       for (const e of entries) {
         const best = spots.get(e.mark.key);
         if (!best || !e.ink) continue;
-        // (faded in, or out - in the same time either way, eased)
+        // (faded in evenly, or out)
         let fade = stereoFades.current.get(e.mark.key);
         if (!fade) stereoFades.current.set(e.mark.key, (fade = { v: 0, from: 0, to: 0, t: 0 }));
-        if (fadeStep(fade, e.leaving ? 0 : 1, goIn, step, STEREO_FADE)) moving = true;
+        if (fadeStep(fade, e.leaving ? 0 : 1, goIn, step, e.leaving ? STEREO_FADE.out : STEREO_FADE.in)) moving = true;
         const opacity = risen.current * fade.v;
         // (not there at once where its best way changes as the molecule turns: glided round the atom to it, as everything moves)
         const o = e.o;
