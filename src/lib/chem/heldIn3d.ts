@@ -129,11 +129,6 @@ function chelates(ds: readonly number[], near: Around): number[][] {
  * hardly larger and holds none, and the molecule with one turn another than with the other (`identity`).
  */
 export function heldAxes(input: IdentityInput, places: readonly Place[]): Axial[] {
-  return axesHeld(input, places).flatMap(({ axis, clear }) => (clear ? [axis] : []));
-}
-
-/** Those axes (`heldAxes`), and those too whose places lie too near one plane to show which way they turn (`clear` false, the sense then no answer). Whether one turn is another molecule than the other is asked with the others turned as they are: two axes on one ring alike on both sides are syn or anti. */
-export function axesHeld(input: IdentityInput, places: readonly Place[]): { axis: Axial; clear: boolean }[] {
   const around: { to: number; order: number }[][] = input.atoms.map(() => []);
   for (const b of input.bonds) {
     around[b.a].push({ to: b.b, order: b.order });
@@ -151,17 +146,17 @@ export function axesHeld(input: IdentityInput, places: readonly Place[]): { axis
     }
     return false;
   };
-  const found = input.bonds.flatMap(({ a, b, order }): { axis: Axial; clear: boolean }[] => {
+  const text = (x: Axial) => identity({ ...input, axes: [...(input.axes ?? []), x] }).text;
+  return input.bonds.flatMap(({ a, b, order }): Axial[] => {
     if (order !== 1 || !flat(a, b) || !flat(b, a)) return [];
     const [p, q] = [a, b].map((e) => around[e].map((n) => n.to).filter((x) => x !== a && x !== b));
     if ([...p, ...q].filter(bears).length < 3 || joined(a, b)) return [];
     if (!ringOf(around, a, p[0], p[1]) || !ringOf(around, b, q[0], q[1])) return [];
     const { sense } = clearTurnAt(places[a], places[b], places[p[0]], places[q[0]]);
-    return [{ axis: { atoms: [a, b], refs: [p[0], q[0]], sense: sense || 1 }, clear: sense !== 0 }];
+    if (!sense) return [];
+    const one = (way: 1 | -1): Axial => ({ atoms: [a, b], refs: [p[0], q[0]], sense: way });
+    return text(one(1)) !== text(one(-1)) ? [one(sense)] : [];
   });
-  const text = (turned: number) => identity({ ...input, axes: [...(input.axes ?? []), ...found.map(({ axis }, k) => (k === turned ? { ...axis, sense: axis.sense > 0 ? (-1 as const) : (1 as const) } : axis))] }).text;
-  const as = found.length ? text(-1) : "";
-  return found.filter((_, k) => text(k) !== as);
 }
 
 /** Whether `x` and `y`, both on `e`, are joined by a way of their own: `e` in a ring with them. */

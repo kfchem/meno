@@ -106,15 +106,20 @@ Meno reads it itself (`src/lib/chem/stereoIn3d.ts`), in a worker
 molecule as a drawing of it is laid out from (docs/WORKSPACE.md, *A
 drawing of a molecule in 3D*): its centres, those of three bonds and a
 lone pair among them, its double bonds, allenes and longer cumulenes, and
-how the donors of a metal stand. And, which a drawing does not say:
+how the donors of a metal stand.
 
-- **The bond between two rings that their neighbours hold turned**: three
-  or four of the four places beside it bearing more than a hydrogen or a
-  fluorine, and one turn another molecule than the other
-  (`lib/chem/heldIn3d` `axesHeld`, the one rule the formula's words count
-  such bonds by). BINOL's two hands are two stereoisomers; a biphenyl with
-  fewer turns freely and is one, as is 1,1'-binaphthyl, whose hands change
-  places in hours. How high the barrier is is not worked out.
+**A biaryl's axis counts only where the drawing states it.** A 3D structure
+alone states no axis: every biaryl is twisted, and whether its two hands
+keep apart is not worked out. Where the drawing a molecule was made from
+states one (its signature has it: `utils/drawnLink` `axesStated`), which way
+each conformer is turned there is read from where its atoms are, not taken
+from the drawing: BINOL's two hands are then two stereoisomers, a conformer
+that has gone over to the other hand is another, and one lying nearly flat
+there is left unspecified. Conformers made of BINOL drawn flat, or read from
+a file, are one compound, whichever way each is turned.
+
+And, which a drawing does not say:
+
 - **A helicene's hand**, of six rings or more, and that of **a trans
   double bond in a ring of eight**. [5]Helicene and (E)-cyclononene turn
   over too easily to be kept apart.
@@ -124,12 +129,12 @@ how the donors of a metal stand. And, which a drawing does not say:
   a crowded amide, anilide or styrene, the plane of a cyclophane, a knot or
   a catenane.
 
-A conformer set made of a drawing that leaves such an axis open can hold
-both hands: they are then two compounds. A C=N that moves with its
-hydrogen, an amidine's, has no side of its own. A place too near flat to
-show one or the other is left unspecified, and a molecule whose bond
-orders are not known, one of which may be a double bond with two sides,
-is not perceived, saying so.
+A C=N that moves with its hydrogen, an amidine's, has no side of its own.
+A place too near flat to show one or the other is left unspecified, and a
+molecule whose bond orders are not known, one of which may be a double bond
+with two sides, is not perceived, saying so. A molecule tied to no drawing
+has no axis stated: one made from a structure its step held off the page,
+or a conformer set gathered from several drawings.
 
 The role stays in the contract, for a Meno before this one, and is filled
 so:

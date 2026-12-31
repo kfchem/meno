@@ -4284,8 +4284,9 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   of its atoms changing places as may be, by which every hand of the
   geometry reflected is again what it was - at each centre of four
   neighbours, a CH2's two hydrogens so changing places; at a sulfoxide's S
-  or a phosphine's P, no amine's N; at a metal's donors; along an allene -
-  and each double bond's cis and trans. Where no way does, the mirror
+  or a phosphine's P, no amine's N; at a metal's donors; along an allene,
+  and along a biaryl's axis where its drawing states it - and each double
+  bond's cis and trans. Where no way does, the mirror
   image is another compound, and none is counted in, whether or not the
   key of its configuration tells the two apart. A count above one that a
   conformer came with, its search's own (CREST's `degen`), holds its

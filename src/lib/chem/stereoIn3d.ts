@@ -6,12 +6,14 @@
  * Read as a drawing of it is (./drawingFrom3d): its centres, those of three bonds and a lone pair among them, its double bonds, its allenes
  * and longer cumulenes; and, which a drawing does not say,
  *
- * - the bond between two rings that its neighbours hold turned (./heldIn3d `axesHeld`): the rule the page counts such bonds by, so that a
- *   biphenyl that turns freely is one compound in every conformer, and BINOL two;
  * - a helicene of six rings or more, by the way its inner rim climbs, and a trans double bond in a ring of eight, by the side its chain
  *   passes on. (E)-Cyclononene, [5]helicene and 1,1'-binaphthyl turn over at room temperature or little above: one compound each;
  * - round a metal and round an atom of five or six bonds, how its donors stand (./arrangement), and the face of a ring or chain it is on,
  *   where the two differ (./heldIn3d `facesOf`): a ferrocene with two different groups on one ring is one of two.
+ *
+ * Which way a biaryl's two rings are turned is read only at a bond where the drawing it was made from states it (`stated`): its places alone
+ * state no axis, for every biaryl is twisted in 3D, and whether its two hands keep apart is not worked out. BINOL drawn flat is one compound
+ * in every conformer; drawn with its axis, one of two.
  *
  * A side that moves with a hydrogen, an amidine's, is none. Where its places do not show one of them clearly, that one is said not to be
  * given: never guessed. Refused, saying why, where the orders of its bonds are not known and one of them may be a double bond with sides.
@@ -19,7 +21,6 @@
  */
 import { arrangementKey, arrangementsIn3d, shapedIn3d } from "./arrangement";
 import { drawingFrom3d, type SolidAtom, type SolidBond } from "./drawingFrom3d";
-import { axesHeld } from "./heldIn3d";
 import { hydrogensFolded, identity, identityKey, type IdentityInput } from "./identity";
 import { plainHydrogenAtoms } from "./perception/fold";
 import { inSmallRing } from "./perception/stereo/candidates";
@@ -39,7 +40,8 @@ const RIM = 5;
 /** The largest ring whose trans double bond keeps its hand: trans-cyclooctene's hands change places over some 36 kcal/mol, trans-cyclononene's over some 20. */
 const TRANS_RING = 8;
 
-export function stereoIn3d(atoms: readonly SolidAtom[], bonds: readonly SolidBond[], xyz: readonly number[]): StereoIn3d {
+/** `stated`: the single bonds the drawing it was made from states an axis at, each by its two atoms' numbers here. */
+export function stereoIn3d(atoms: readonly SolidAtom[], bonds: readonly SolidBond[], xyz: readonly number[], stated: readonly (readonly [number, number])[] = []): StereoIn3d {
   const d = drawingFrom3d(atoms, bonds, xyz);
   const moving = new Set(d.standing);
   const standing: IdentityInput = { ...d.input, bonds: d.input.bonds.map((b, k) => (moving.has(k) ? { ...b, stereo: undefined } : b)) };
@@ -50,11 +52,11 @@ export function stereoIn3d(atoms: readonly SolidAtom[], bonds: readonly SolidBon
   const places = from.map((i): Place => [xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
   if (d.ordersUnknown && mayBeDouble(input, places)) return { error: ORDERS_NOT_KNOWN };
 
-  const turned = axesHeld(input, places);
   const hands = handsHeld(input, places);
   const [own, runs] = [input.axes ?? [], input.cumulated ?? []];
-  const key = identityKey({ ...input, axes: [...own, ...turned.map((x) => x.axis), ...hands] });
   const at = new Map(from.map((i, k) => [i, k]));
+  const turned = axesTurned(input, places, stated.map(([a, b]) => [at.get(a) ?? -1, at.get(b) ?? -1] as const));
+  const key = identityKey({ ...input, axes: [...own, ...turned.map((x) => x.axis), ...hands] });
   const faces = d.unsaid.faces.map((x) => ({ metal: at.get(d.atoms[x.metal].from)!, atoms: x.atoms.map((k) => at.get(d.atoms[k].from)!) }));
   const metals = arrangementKey(atoms, bonds, xyz);
   const arranged = metals == null ? [] : arrangementsIn3d(atoms, bonds, xyz);
@@ -81,6 +83,24 @@ export function stereoIn3d(atoms: readonly SolidAtom[], bonds: readonly SolidBon
     ],
     key: faces.length ? `${key}|f${facedKey(input, places, faces)}` : key,
   };
+}
+
+/**
+ * The axes at the single bonds of `stated`, each with the way its places turn it - `clear` false where its two ends lie too near one plane to
+ * show it, the sense then no answer - where one way is another molecule than the other.
+ */
+function axesTurned(input: IdentityInput, places: readonly Place[], stated: readonly (readonly [number, number])[]): { axis: Axial; clear: boolean }[] {
+  const near = aroundIn(input);
+  const found = stated.flatMap(([a, b]): { axis: Axial; clear: boolean }[] => {
+    if (!input.bonds.some((x) => x.order === 1 && ((x.a === a && x.b === b) || (x.a === b && x.b === a)))) return [];
+    const [p, q] = [near[a].find((x) => x !== b), near[b].find((x) => x !== a)];
+    if (p == null || q == null) return [];
+    const { sense } = clearTurnAt(places[a], places[b], places[p], places[q]);
+    return [{ axis: { atoms: [a, b], refs: [p, q], sense: sense || 1 }, clear: sense !== 0 }];
+  });
+  const text = (over: number) => identityKey({ ...input, axes: [...(input.axes ?? []), ...found.map(({ axis }, k) => (k === over ? { ...axis, sense: axis.sense > 0 ? (-1 as const) : (1 as const) } : axis))] });
+  const as = found.length ? text(-1) : "";
+  return found.filter((_, k) => text(k) !== as);
 }
 
 /** The hands its shape keeps besides (./unreadHands), each as an axis with its sense: a long helicene's, across the bonds of its inner rim, and a small ring's trans double bond's. */

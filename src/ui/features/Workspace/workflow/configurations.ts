@@ -2,7 +2,9 @@
  * Which stereoisomer each entry is (docs/WORKFLOWS-FOUNDATION.md, *The
  * entry*, its stereo): Meno's own reading (lib/chem/stereoIn3d), from each
  * entry's own geometry - every conformer its own, so that a set that holds
- * two configurations is seen to, not named for its first. Kept here for the
+ * two configurations is seen to, not named for its first - and, of a
+ * biaryl's axis, which a geometry does not state, whether the drawing it was
+ * made from states one (utils/drawnLink `axesStated`). Kept here for the
  * session by what the entry is and where its atoms are, so that a conformer
  * is read once; derived from the page, never saved with it. Where a plugin's
  * answer is given instead (`Asker`, the role `configurations`), what its key
@@ -15,9 +17,11 @@ import { lonePairsIn3d } from "../../../../lib/chem/lonePairsIn3d";
 import { geometryKey, type EntryStereo, type StereoElement } from "../../../../lib/entry";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import type { Configured } from "../../../../lib/roles/client";
+import { axesStated } from "../utils/drawnLink";
 import type { SetEntry } from "./entries";
 
-type Geometry = Pick<SetEntry, "atoms" | "bonds" | "xyz">;
+/** An entry's geometry, and the drawing it was made from, where it was. */
+type Geometry = Pick<SetEntry, "atoms" | "bonds" | "xyz"> & { keep?: Pick<NonNullable<SetEntry["keep"]>, "drawnFrom" | "drawnAs"> };
 
 /** Who answers, in order: Meno (`read`: the whole answer, known by the way of reading it was made by) - or a plugin (its id and version, and the name it is shown by), of MOL blocks; or nothing to ask, and why. */
 export type Asker = { version: string; read: (entries: readonly Geometry[]) => Promise<Configured[]> } | { plugin: string; version: string; name?: string; ask: (molblocks: string[]) => Promise<Configured[]> } | { none: string };
@@ -31,10 +35,12 @@ const known = new Map<string, EntryStereo>();
 /** Those known only as not asked - nothing added to ask, or the plugin failed altogether: asked again next time. */
 const again = new Set<string>();
 
-/** An entry's place in what is known: its atoms (element, charge, isotope, radical), its bonds, and where its atoms are. */
-/** What a geometry is known by: its atoms, bonds and places. */
+/** The bonds of an entry at which the drawing it was made from states an axis (a biaryl's), each by its two atoms. */
+export const axesOf = (e: Geometry): [number, number][] => (e.keep ? axesStated(e.keep) : []).filter(([p, q]) => e.bonds.some((b) => (b.a1 === p && b.a2 === q) || (b.a1 === q && b.a2 === p)));
+
+/** What an entry is known by: its atoms (element, charge, isotope, radical), its bonds, where its atoms are, and the axes its drawing states, where it states one. */
 export const keyOf = (e: Geometry) =>
-  `${e.atoms.map((a) => `${a.el}${a.charge ?? ""}${a.isotope ? `@${a.isotope}` : ""}${a.radical ?? ""}`).join(",")}|${e.bonds.map((b) => `${b.a1}-${b.a2}:${b.order}`).join(",")}|${geometryKey(e.xyz)}`;
+  `${e.atoms.map((a) => `${a.el}${a.charge ?? ""}${a.isotope ? `@${a.isotope}` : ""}${a.radical ?? ""}`).join(",")}|${e.bonds.map((b) => `${b.a1}-${b.a2}:${b.order}`).join(",")}|${geometryKey(e.xyz)}${axesOf(e).map(([a, b]) => `|a${a}-${b}`).join("")}`;
 
 /** Which stereoisomer an entry is, where it has been asked: absent where it has not. */
 export const stereoKnown = (e: Geometry): EntryStereo | undefined => known.get(keyOf(e));

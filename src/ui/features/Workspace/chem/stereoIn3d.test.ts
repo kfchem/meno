@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "../../../../lib/chem/geometries.fixtures";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { ORDERS_NOT_KNOWN, stereoIn3d } from "../../../../lib/chem/stereoIn3d";
+import { measured } from "../../../../testing/timeouts";
 import { seedIn3d } from "./testdata/flatSeed";
 
 // Which stereoisomer a molecule in 3D is, against known answers: every geometry made up here, by hand or from a SMILES (lib/chem/geometries.fixtures; ./testdata/flatSeed, which keeps the configuration the SMILES writes).
@@ -15,13 +16,15 @@ const solid = (m: Molecule): Solid => ({
 const made = (smiles: string, seed = 1) => solid(standing(smiles, seed));
 /** As the SMILES writes it, its configuration with it. */
 const written = (smiles: string) => solid(seedIn3d(smiles) as unknown as Molecule);
-const read = (m: Solid) => stereoIn3d(m.atoms, m.bonds, m.xyz);
-const key = (m: Solid) => {
-  const r = read(m);
+/** What it is, its drawing stating an axis at the bonds of `stated`: none, unless given. */
+type Stated = [number, number][];
+const read = (m: Solid, stated?: Stated) => stereoIn3d(m.atoms, m.bonds, m.xyz, stated);
+const key = (m: Solid, stated?: Stated) => {
+  const r = read(m, stated);
   return "key" in r ? r.key : `error ${r.error}`;
 };
-const elements = (m: Solid) => {
-  const r = read(m);
+const elements = (m: Solid, stated?: Stated) => {
+  const r = read(m, stated);
   return "key" in r ? r.elements : [];
 };
 const mirrored = (m: Solid): Solid => ({ ...m, xyz: m.xyz.map((v, i) => (i % 3 === 2 ? -v : v)) });
@@ -73,7 +76,9 @@ describe("which stereoisomer a molecule in 3D is", () => {
   it.each([
     ["an amine whose N turns over", "CCN(C)C(C)C"],
     ["2,2'-dimethylbiphenyl, which turns freely", "Cc1ccccc1-c1ccccc1C"],
-    ["1,1'-binaphthyl, which turns over in hours", "c1ccc2c(c1)cccc2-c1cccc2ccccc12"],
+    ["1,1'-binaphthyl", "c1ccc2c(c1)cccc2-c1cccc2ccccc12"],
+    ["BINOL, no axis stated", "Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12"],
+    ["methaqualone, no axis stated", "Cc1ccccc1-n1c(C)nc2ccccc2c1=O"],
     ["meso-tartaric acid", "O[C@H]([C@H](O)C(=O)O)C(=O)O"],
   ])("gives %s one key in it and its mirror image", (_, smiles) => {
     const m = made(smiles);
@@ -82,9 +87,9 @@ describe("which stereoisomer a molecule in 3D is", () => {
 
   it("gives an amidine one key whichever side its C=N stands on, for it moves with its hydrogen", () => {
     const some = [1, 2, 3, 4, 5, 6].map((seed) => made("CCNC(C)=NCC", seed));
-    expect(new Set(some.map(key)).size).toBe(1);
-    expect(some.flatMap(elements)).toEqual([]);
-  });
+    expect(new Set(some.map((m) => key(m))).size).toBe(1);
+    expect(some.flatMap((m) => elements(m))).toEqual([]);
+  }, measured(510));
 
   it("gives (E)-cyclodecene, whose chain slips over the bond, one key in it and its mirror image", () => {
     const m = placed(
@@ -120,30 +125,34 @@ describe("which stereoisomer a molecule in 3D is", () => {
   };
   const biaryl = (own: [string, string], other: [string, string], turn: number) => rings(["", own[0], "H", "H", "H", own[1]], [{ at: 0, ortho: other, turn }]);
 
-  it("tells the two hands of a biaryl its neighbours hold turned, the same however far it is turned, and says one lying flat is not given", () => {
+  it("tells the two hands of a biaryl only where its drawing states the axis, the same however far it is turned, and says one lying flat is not given", () => {
     const at = (turn: number) => biaryl(["Cl", "Br"], ["Cl", "Br"], turn);
-    expect(elements(at(90))).toEqual([expect.objectContaining({ kind: "axis", atoms: [0, 11], specified: true })]);
-    expect(key(at(90))).not.toBe(key(at(-90)));
-    expect(key(at(60))).toBe(key(at(90)));
-    expect(key(at(120))).toBe(key(at(90)));
-    expect(key(renumbered(at(90)))).toBe(key(at(90)));
-    expect(elements(at(3))).toEqual([expect.objectContaining({ kind: "axis", specified: false })]);
-    // (held by three; but not by two, nor by a fluorine: it turns freely, one compound either way round)
-    expect(key(biaryl(["Cl", "Br"], ["Cl", "H"], 90))).not.toBe(key(biaryl(["Cl", "Br"], ["Cl", "H"], -90)));
-    for (const other of ["H", "F"]) {
-      const m = (turn: number) => biaryl(["Cl", other], ["Br", other], turn);
-      expect(elements(m(60))).toEqual([]);
-      expect(new Set([60, -60, 120, 3].map((turn) => key(m(turn)))).size).toBe(1);
-    }
-    // (held, but alike either way round)
-    expect(elements(biaryl(["Cl", "Cl"], ["Br", "Br"], 90))).toEqual([]);
+    // (four groups that hold it, and no axis stated: its places alone tell nothing of it)
+    expect([90, -90, 60, 3].flatMap((turn) => elements(at(turn)))).toEqual([]);
+    expect(new Set([90, -90, 60, 120, 3].map((turn) => key(at(turn)))).size).toBe(1);
+    const axis: Stated = [[0, 11]];
+    expect(elements(at(90), axis)).toEqual([{ kind: "axis", atoms: [0, 11], specified: true }]);
+    expect(key(at(90), axis)).not.toBe(key(at(-90), axis));
+    // (nor is one of either hand the compound whose axis nothing states)
+    expect([90, -90].map((turn) => key(at(turn), axis))).not.toContain(key(at(90)));
+    for (const turn of [60, 120]) expect(key(at(turn), axis)).toBe(key(at(90), axis));
+    expect(key(at(90), [[11, 0]])).toBe(key(at(90), axis));
+    const last = at(90).atoms.length - 1;
+    expect(key(renumbered(at(90)), [[last, last - 11]])).toBe(key(at(90), axis));
+    expect(elements(at(3), axis)).toEqual([{ kind: "axis", atoms: [0, 11], specified: false }]);
+    // (stated, it is taken for one whatever stands beside it: the drawing says so)
+    expect(key(biaryl(["Cl", "H"], ["Br", "H"], 60), axis)).not.toBe(key(biaryl(["Cl", "H"], ["Br", "H"], -60), axis));
+    // (alike either way round, or at no single bond of it: none)
+    expect(elements(biaryl(["Cl", "Cl"], ["Br", "Br"], 90), axis)).toEqual([]);
+    expect(elements(at(90), [[0, 1], [0, 12]])).toEqual([]);
   });
 
-  it("tells syn from anti, and anti's two hands, where a ring alike on both sides carries two such axes", () => {
-    const two = (p: number, q: number) => key(rings(["", "H", "", "Cl", "H", "Cl"], [{ at: 0, ortho: ["Cl", "Br"], turn: p }, { at: 2, ortho: ["Cl", "Br"], turn: q }]));
-    const keys = [two(90, 90), two(-90, -90), two(90, -90), two(-90, 90)];
+  it("tells syn from anti, and anti's two hands, where a ring alike on both sides carries two axes its drawing states", () => {
+    const two = (p: number, q: number, stated: Stated) => key(rings(["", "H", "", "Cl", "H", "Cl"], [{ at: 0, ortho: ["Cl", "Br"], turn: p }, { at: 2, ortho: ["Cl", "Br"], turn: q }]), stated);
+    const ways = [[90, 90], [-90, -90], [90, -90], [-90, 90]] as const;
     // (the two on one side are one compound, whichever the side; the two across are each other's mirror image)
-    expect(new Set(keys).size).toBe(3);
+    expect(new Set(ways.map(([p, q]) => two(p, q, [[0, 10], [2, 21]]))).size).toBe(3);
+    expect(new Set(ways.map(([p, q]) => two(p, q, []))).size).toBe(1);
   });
 
   it("tells the two hands of (E)-cyclooctene, and gives (Z)-cyclooctene one", () => {
