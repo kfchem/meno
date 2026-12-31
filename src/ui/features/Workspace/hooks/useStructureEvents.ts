@@ -8,7 +8,6 @@ import { holdOpening, openingOf, takeOpening, useEditorStore } from "../store";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { endsDrag, movePress, startPress, type Press } from "../utils/press";
 import { processFileContent } from "../utils/io";
-import { schemeOf } from "../document";
 import { structureInDrop } from "../chem/fromClipboard";
 import { putPointed } from "../utils/arrivalView";
 import { putPdfs, putPictures, putSheets } from "../utils/putRows";
@@ -29,7 +28,7 @@ import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
 import { drawingOfFile } from "../utils/drawingFiles";
 import { NO_OPENING, openingOn, type Opening } from "../utils/opening";
-import { openGiven, openSaved, openStructure, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
+import { openGiven, openRecorded, openSaved, openStructure, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
 
@@ -124,7 +123,7 @@ export function useStructureEvents(
       // Meno's own record of a structure - one from a document (lib/ole) - taken as it is
       if (kind?.id === MENO_KINDS.record.id) {
         const record = readRecord(initialPayload);
-        if (record) store.getState().openModel(record, schemeOf(record));
+        if (record) openRecorded(store, record);
         else reportImportError("initial payload", new Error("The structure could not be read."));
         return;
       }

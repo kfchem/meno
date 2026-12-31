@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WindowClosing } from "../update";
-import { allWritten, beingWritten, namesBeingWritten, saveUnderWay, tabsBeingWritten, tabWrites, type Asking } from "./beingWritten";
+import { allWritten, beingWritten, namesBeingWritten, saveUnderWay, tabsBeingWritten, tabWrites, watchWriting, type Asking } from "./beingWritten";
 import { closingOf, closingSaid, stillSaved, tabClosingSaid, unwrittenSaid, waitSaid, WAIT_SHOWN_AFTER_MS, writingSaid, type About, type ClosingWindow, type Goes } from "./closing";
 import { writingTo } from "./savers";
 import { oneAtATime } from "./saveTurns";
@@ -52,6 +52,7 @@ function windowWith(...unsaved: string[]) {
     nothingNew: (then, now) => then.state === now.state,
     onlyStopped: (_then, now) => jobStopped.has(now.id),
     unsaved: () => [...unsaved],
+    watch: watchWriting,
     show: (what, anew) => {
       did.push(`shows ${what ?? "nothing"}`);
       if (anew) anews.push(did.length);
