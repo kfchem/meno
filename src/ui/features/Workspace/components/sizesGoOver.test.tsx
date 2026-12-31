@@ -74,6 +74,7 @@ async function page() {
   return { ...p, st: () => p.store.getState(), after, seen };
 }
 const over = (ms: number) => (k: number) => easeOut(Math.min(1, (k + 1) / 60 / ms));
+const last = <T,>(xs: readonly T[]) => xs[xs.length - 1];
 const [coming, going] = [over(DURATION.base), over(DURATION.move)];
 const PIC = { name: "a.png", sha256: "0".repeat(64), media: "image/png" as const, width: 300, height: 200 };
 /** The grey a picture is till it is decoded. */
@@ -160,8 +161,8 @@ describe("what is given another size goes over to it", () => {
     expect(new Set(there.map((t) => t.y)).size).toBeGreaterThan(1);
     const c = p.st().captions[0];
     // (the page's place of the last word: drawn about the words' middle)
-    const far = Math.hypot(was.at(-1)!.x - c.x - there.at(-1)!.x, was.at(-1)!.y - c.y - there.at(-1)!.y);
-    const off = (f: typeof there) => Math.hypot(f.at(-1)!.x - there.at(-1)!.x, f.at(-1)!.y - there.at(-1)!.y);
+    const far = Math.hypot(last(was).x - c.x - last(there).x, last(was).y - c.y - last(there).y);
+    const off = (f: typeof there) => Math.hypot(last(f).x - last(there).x, last(f).y - last(there).y);
     expect(off(sized[0])).toBeGreaterThan(0.6 * far);
     expect(off(sized[0])).toBeLessThanOrEqual(far + 1e-6);
     for (let k = 1; k < 12; k++) expect(off(sized[k])).toBeLessThan(off(sized[k - 1]) + 1e-9);
