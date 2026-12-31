@@ -65,7 +65,7 @@ describe("the way", () => {
       seen.push(way.now);
     }
     expect(seen).toHaveLength(11);
-    expect(seen.at(-1)).toBe(1);
+    expect(seen[seen.length - 1]).toBe(1);
     const steps = seen.slice(1).map((v, i) => v - seen[i]);
     // (the cubic Bezier 0.4 0 0.6 1 at 1/9.6, 2/9.6 ... of its time: 160 ms are 9.6 such frames)
     const by = [0.02317, 0.07073, 0.11642, 0.15289, 0.17149, 0.16668, 0.13997, 0.09877, 0.05162, 0.00827];
@@ -109,7 +109,7 @@ describe("a surface that becomes another", () => {
     for (let on = true; on; frames++) {
       on = l.step(true, frames ? FRAME : 1);
       expect(through(l)).toBeCloseTo(1 - SURFACE_OPACITY, 10);
-      const now = l.strengths.at(-1)!;
+      const now = l.strengths[l.strengths.length - 1];
       largest = Math.max(largest, now - was);
       was = now;
     }

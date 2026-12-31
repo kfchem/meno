@@ -172,7 +172,7 @@ export default function Surface3D({
 /** A surface of one triangle, drawn nowhere: what a surface's shader is made ready by before the first is shown (./WarmShaders3D). */
 export function WarmSurface() {
   const [mesh] = useState(() => {
-    const layers = new SurfaceLayers("#ffffff", "#ffffff");
+    const layers = new SurfaceLayers();
     layers.become({ positions: new Float32Array(9), normals: new Float32Array(9) }, null);
     return new THREE.Mesh(layers.geometry!, layeredMaterial(layers.uniforms));
   });

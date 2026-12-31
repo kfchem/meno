@@ -80,7 +80,8 @@ export class SurfaceLayers {
   private sortedFor: Vec3 | null = null;
   private scratch = { keys: new Float32Array(0), counts: new Uint32Array(0) };
 
-  constructor(plus: string, minus: string) {
+  /** Its two phases' colours; none given, white. */
+  constructor(plus?: string, minus?: string) {
     this.pair = { plus: new THREE.Color(plus), minus: new THREE.Color(minus) };
   }
 

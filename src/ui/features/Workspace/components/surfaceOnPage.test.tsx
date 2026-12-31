@@ -18,7 +18,7 @@ vi.mock("./WarmShaders3D", () => ({ default: () => null }));
 type Given = { surface: Grid | null; surfaceIso?: number; surfaceAtOnce?: boolean; surfaceDragged: RefObject<{ id: number; iso: number } | null>; list?: ReactElement<{ onIso: (iso: number, dragged: boolean) => void }> };
 const given = vi.hoisted(() => [] as unknown[]);
 vi.mock("./Molecule3DView", async (whole) => ({ ...(await whole<object>()), default: (p: unknown) => (given.push(p), null) }));
-const last = () => given.at(-1) as Given;
+const last = () => given[given.length - 1] as Given;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);

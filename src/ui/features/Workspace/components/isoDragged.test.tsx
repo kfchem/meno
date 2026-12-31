@@ -36,7 +36,7 @@ it("says a value dragged to from one pressed beside the handle or set by a key",
   const [slider] = all;
   const change = () => {
     slider.onChange({ target: { value: "500" } });
-    return onIso.mock.calls.at(-1)![1] as boolean;
+    return onIso.mock.calls[onIso.mock.calls.length - 1][1] as boolean;
   };
   // (the pointer over it, nothing pressed; then pressed beside its handle, which goes there)
   slider.onPointerMove({ buttons: 0 });
