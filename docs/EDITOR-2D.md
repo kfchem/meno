@@ -5586,7 +5586,7 @@ All hover-based, as above.
     pointer ties an end to is one rule, here and for a curved arrow a file
     draws (`lib/chem/relationEnds`; docs/PLUGINS.md, *Curved arrows*). One
     tied for a file's has the small mark at the top right of its curve - or, where
-    a letter or a bond is there, a carbonyl's O, beside it, the nearest place out
+    a letter, a bond, an arrow or another mark is there, the nearest place out
     and up that is clear (`signClear`, `utils/signClear`) - till
     its head, its dots or what it is on is changed, or it is said to have been
     checked; moved, bent or coloured, it keeps it.
