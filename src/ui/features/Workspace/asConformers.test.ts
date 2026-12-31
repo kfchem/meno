@@ -187,7 +187,7 @@ describe("molecules joined as conformers", () => {
     forgetStereo();
     // (an element whose configuration the geometry leaves open)
     const open: Asker = { plugin: "invented", version: "1.0.0", ask: async (blocks) => blocks.map(() => ({ elements: [{ kind: "centre", atoms: [0], specified: false }], key: "A" }) as never) };
-    expect(await notOneCompound(placed, open)).toBe("Not joined as conformers: one of the selected molecules has a stereocentre or double bond left unspecified.");
+    expect(await notOneCompound(placed, open)).toBe("Not joined as conformers: the geometry of one of the selected molecules does not clearly show the configuration of a stereocentre.");
     forgetStereo();
     // (made unlike: two calculations; energies from two sources; stereo labels that differ)
     const withCalc = (method: string) => placed.map((m) => ({ ...m, calc: { program: "invented", method } as never }));
