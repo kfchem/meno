@@ -2,12 +2,13 @@
  * Which open places of a structure decide (lib/chem/isomers `decidingWaited`) worked out off the thread the drawing runs on
  * (decidingWorker.ts), within a time, by the one rule such workers go by (lib/work/keptWorker): the symmetry of a large structure
  * can take a good part of a second, which the page is never held for. Its stereoisomers are counted there too (`countedOff`). Where
- * there are no workers - tests - it is worked out here, the page given back before a large one and after.
+ * there are no workers - tests - it is worked out here, the page given back before a large one and after,
+ * and what works it out fetched only then: it tries ring systems in space, which the page neither loads nor does.
  */
-import { decidingWaited, type OpenDeciding } from "../../../../lib/chem/isomers";
+import { decidingWaitedBy, type OpenDeciding } from "../../../../lib/chem/isomerPlaces";
 import type { IdentityInput } from "../../../../lib/chem/identity";
 import { keptWorker, LetGo, NOT_IN_TIME, NotInTime } from "../../../../lib/work/keptWorker";
-import { countedOf, type CountedIsomers } from "./countedOf";
+import type { CountedIsomers } from "./countedOf";
 
 export { NOT_IN_TIME };
 
@@ -35,6 +36,7 @@ export async function decidingOff(input: IdentityInput, within: number, signal?:
       if (Date.now() >= until) throw new NotInTime();
     };
     wanted();
+    const { decidingWaited } = await import("../../../../lib/chem/isomers");
     const found = await decidingWaited(input, nextFrame);
     wanted();
     return found;
@@ -42,11 +44,25 @@ export async function decidingOff(input: IdentityInput, within: number, signal?:
   return (await worker.ask({ input, until }, { signal, most: within })).deciding;
 }
 
+/** What `decidingHere` is stopped with, where two sets of tied centres would have to be tried in space. */
+const TRIED_ELSEWHERE = new Error("tried in a worker");
+
+/**
+ * The same, told on the page's own thread, given back before a large structure and after (`pause`) - as almost every one is, in less than a
+ * frame - but in the worker where a ring system would have to be tried in space.
+ */
+export function decidingHere(input: IdentityInput, pause: () => Promise<void>): Promise<OpenDeciding | null> {
+  const elsewhere = () => {
+    throw TRIED_ELSEWHERE;
+  };
+  return decidingWaitedBy(input, elsewhere, pause).catch((e: unknown) => (e === TRIED_ELSEWHERE ? decidingOff(input, COUNT_MS) : Promise.reject(e)));
+}
+
 /** How long a structure's stereoisomers are counted for at most, where who asks says no other: many times what the most ways the count writes take. */
 const COUNT_MS = 60_000;
 
 /** The stereoisomers of `input`, its `groups` each turned as a whole (./countedOf), counted in the worker, given up once `within` ms have gone by: refused then, `NOT_IN_TIME`. Dropped where who asks leaves (`signal`). */
 export async function countedOff(input: IdentityInput, groups: number[][], within = COUNT_MS, signal?: AbortSignal): Promise<CountedIsomers> {
-  if (typeof Worker === "undefined") return countedOf(input, groups);
+  if (typeof Worker === "undefined") return (await import("./countedOf")).countedOf(input, groups);
   return (await worker.ask({ input, until: Date.now() + within, groups }, { signal, most: within })).counted;
 }

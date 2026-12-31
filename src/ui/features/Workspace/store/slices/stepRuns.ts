@@ -815,7 +815,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         const blocks = blocksOf(e.drawn, e.drawn.atoms.map((a) => a.id)).map((b) => b.molblock);
         const read = blocks.length ? blocksRead(blocks) : null;
         if (read) {
-          if (leavesOpen(blocks, read)) open.push(recordNumber(e.record) ?? k + 1);
+          if (await leavesOpen(blocks, read)) open.push(recordNumber(e.record) ?? k + 1);
         } else unasked.push(recordNumber(e.record) ?? k + 1);
         if (k % LEFT_OPEN_TURN === LEFT_OPEN_TURN - 1) {
           working({ done: k + 1 });

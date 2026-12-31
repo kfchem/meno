@@ -14,20 +14,17 @@
  * (`isomersOfGroups`). Past `ASSIGNMENTS_TRIED` ways, none is written and the answer says how many there were.
  */
 import { hydrogensFolded } from "./perception/fold";
-import { identity, placesOpen, type IdentityInput } from "./identity";
-import { ASSIGNMENTS_TRIED, decidingAmong, decidingBy, openPlaces, tiedPlaces, type Deciding, type Tied } from "./isomerPlaces";
+import { identity, type IdentityInput } from "./identity";
+import { ASSIGNMENTS_TRIED, decidingBy, decidingWaitedBy, openDecidingBy, openPlaces, tiedPlaces, type Deciding, type OpenDeciding, type Tied } from "./isomerPlaces";
 import { together } from "./ringTried";
 
-export { NOT_COUNTED_CAGE, NOT_COUNTED_TIED, type Deciding } from "./isomerPlaces";
+export { NOT_COUNTED_CAGE, NOT_COUNTED_TIED, type Deciding, type OpenDeciding } from "./isomerPlaces";
 
 /** The open places of `g`, those tied taken as one, sets that share a ring system tried in space. */
 const tiedIn = (g: IdentityInput): Tied | { notCounted: string } => tiedPlaces(g, openPlaces(g), together);
 
 /** One stereoisomer: its identity text and the structure, every open place given, that makes it - and, of one not known to hold in its rings, why (`unsure`). */
 export type Stereoisomer = { text: string; input: IdentityInput; unsure?: string[] };
-
-/** `Deciding` as `openDeciding` tells it: `cut` where a search ran out of steps, and some of the places may decide nothing. */
-export type OpenDeciding = Deciding & { cut?: true };
 
 /**
  * What is said beside a count (`isomersOf`): what it leaves out - an axis no drawing states, and a bridged ring's in,in and out,out
@@ -124,44 +121,11 @@ export function firstWayOf(input: IdentityInput): Stereoisomer | null {
 /** ./isomerPlaces `decidingBy`, sets that share a ring system tried in space: what `openDeciding` is held to. */
 export const decidingOf = (input: IdentityInput, most = ASSIGNMENTS_TRIED): Deciding | null => decidingBy(input, together, most);
 
-/**
- * The open places of `input` whose choice changes the compound (`Deciding`), told by the structure's symmetry (./identity `placesOpen`,
- * the one answer to "is a configuration missing here?": docs/CIP.md, *Open places*), each set of tied centres as one place. No
- * stereoisomer is written, so the number of ways is no limit: a peptide of two hundred residues with every centre given leaves none
- * open, its Val's and Leu's isopropyl CH being no places. The same places as `decidingOf` finds by writing them. Null where `isomersOf`
- * would not count a cage left open; `cut` where the symmetry was not worked out in full.
- */
-export function openDeciding(input: IdentityInput): OpenDeciding | null {
-  const g = hydrogensFolded(input);
-  const tied = tiedIn(g);
-  if ("notCounted" in tied) return null;
-  // (places ./ringRoom ties, which the symmetry does not know of: found by writing them, where they are few)
-  if (tied.byRoom && 2 ** tied.open.length <= WRITTEN_MOST) return decidingOf(input);
-  const places = placesOpen(g);
-  const isOpen = ({ atoms, bond, ends }: Place) =>
-    atoms ? atoms.some((at) => places.centre(at) === "open") : ends ? places.bond(ends[0], ends[1]) === "open" : bond != null && places.bond(g.bonds[bond].a, g.bonds[bond].b) === "open";
-  const left = tied.open.filter((o) => isOpen(o.of));
-  return { ...decidingAmong(left), ...(left.length && !places.complete ? { cut: true as const } : {}) };
-}
+/** ./isomerPlaces `openDecidingBy`, in the same way. */
+export const openDeciding = (input: IdentityInput): OpenDeciding | null => openDecidingBy(input, together);
 
-/** The most ways `openDeciding` writes, of a structure whose places ./ringRoom ties. */
-const WRITTEN_MOST = 64;
-
-/** The most atoms, hydrogens not counted, of a structure told in less than a frame of the page (2 to 8 ms at a hundred, measured): `decidingWaited` waits for nothing there. */
-const AT_ONCE = 100;
-
-/**
- * `openDeciding`, `pause` awaited before it and after where the structure is large (past `AT_ONCE`): the caller's thread given back, or
- * the answer given up where `pause` throws. A small one is told at once: a wait for a frame is many times what it takes to tell, and a
- * large set of small structures would wait for two of each.
- */
-export async function decidingWaited(input: IdentityInput, pause: () => Promise<void>): Promise<OpenDeciding | null> {
-  const large = input.atoms.filter((a) => a.el !== "H").length > AT_ONCE;
-  if (large) await pause();
-  const found = openDeciding(input);
-  if (large) await pause();
-  return found;
-}
+/** ./isomerPlaces `decidingWaitedBy`, in the same way. */
+export const decidingWaited = (input: IdentityInput, pause: () => Promise<void>): Promise<OpenDeciding | null> => decidingWaitedBy(input, together, pause);
 
 /**
  * Whether any place left open decides the compound (`openDeciding`'s not empty). Where that does not count, every candidate stays open

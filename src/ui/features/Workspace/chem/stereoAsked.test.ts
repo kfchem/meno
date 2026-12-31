@@ -100,7 +100,7 @@ describe("what is circled and counted before a structure is made in 3D", () => {
     const said = stereoOpenOf(made.open.left);
     expect(said?.centres ?? 0).toBe(atoms.length);
     // (and the yes or no a step asks, without the whole count, on a fresh reading)
-    expect(leavesOpen([block.molblock], blocksRead([block.molblock])!)).toBe(isomers > 1);
+    expect(await leavesOpen([block.molblock], blocksRead([block.molblock])!)).toBe(isomers > 1);
   });
 
   it("the page's own notice says nothing where the drawing stands for one compound, and only the real centre beside alike groups", async () => {

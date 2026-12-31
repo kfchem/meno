@@ -2,7 +2,7 @@
  * The places a structure leaves open for a configuration, those that stand only one way to each other taken as one, and which of them
  * decide the compound: what the count of stereoisomers (./isomers) starts from, and what the page asks as a bond is drawn. Nothing is tried
  * in space here: whether two sets of tied centres can stand both ways is asked of who is given for it (`Tried`; ./ringTried `together`
- * for the count) - none on the page's own thread, where each set is then a place of its own.
+ * for the count). The page's own thread tries nothing: what would need it is asked of a worker (chem/decidingOff `decidingHere`).
  */
 import { candidates } from "./perception/stereo/candidates";
 import { hydrogensFolded } from "./perception/fold";
@@ -311,7 +311,7 @@ export const NOT_COUNTED_TIED =
  * still without a witness only, the ways one turn away from the first, then the rest in order, each against the same way with that
  * place turned; a place with no witness after every way decides nothing - the longest case, every way written. Null where `isomersOf`
  * would not count: a cage left open, or past `most` ways - a way for every candidate, an isopropyl's CH among them. What the page asks
- * is `openDeciding`, which writes none; this is what that is held to.
+ * is `openDecidingBy`, which writes none; this is what that is held to.
  */
 export function decidingBy(input: IdentityInput, tried: Tried, most = ASSIGNMENTS_TRIED): Deciding | null {
   const g = hydrogensFolded(input);
@@ -389,4 +389,46 @@ export function openPlaces(g: IdentityInput): Open[] {
     }
   }
   return out;
+}
+
+/** `Deciding` as `openDecidingBy` tells it: `cut` where a search ran out of steps, and some of the places may decide nothing. */
+export type OpenDeciding = Deciding & { cut?: true };
+
+/**
+ * The open places of `input` whose choice changes the compound (`Deciding`), told by the structure's symmetry (./identity `placesOpen`,
+ * the one answer to "is a configuration missing here?": docs/CIP.md, *Open places*), each set of tied centres as one place. No
+ * stereoisomer is written, so the number of ways is no limit: a peptide of two hundred residues with every centre given leaves none
+ * open, its Val's and Leu's isopropyl CH being no places. The same places as `decidingBy` finds by writing them. Null where `isomersOf`
+ * would not count a cage left open; `cut` where the symmetry was not worked out in full.
+ */
+export function openDecidingBy(input: IdentityInput, tried: Tried): OpenDeciding | null {
+  const g = hydrogensFolded(input);
+  const tied = tiedPlaces(g, openPlaces(g), tried);
+  if ("notCounted" in tied) return null;
+  // (places ./ringRoom ties, which the symmetry does not know of: found by writing them, where they are few)
+  if (tied.byRoom && 2 ** tied.open.length <= WRITTEN_MOST) return decidingBy(input, tried);
+  const places = placesOpen(g);
+  const isOpen = ({ atoms, bond, ends }: Place) =>
+    atoms ? atoms.some((at) => places.centre(at) === "open") : ends ? places.bond(ends[0], ends[1]) === "open" : bond != null && places.bond(g.bonds[bond].a, g.bonds[bond].b) === "open";
+  const left = tied.open.filter((o) => isOpen(o.of));
+  return { ...decidingAmong(left), ...(left.length && !places.complete ? { cut: true as const } : {}) };
+}
+
+/** The most ways `openDecidingBy` writes, of a structure whose places ./ringRoom ties. */
+const WRITTEN_MOST = 64;
+
+/** The most atoms, hydrogens not counted, of a structure told in less than a frame of the page (2 to 8 ms at a hundred, measured): `decidingWaitedBy` waits for nothing there. */
+const AT_ONCE = 100;
+
+/**
+ * `openDecidingBy`, `pause` awaited before it and after where the structure is large (past `AT_ONCE`): the caller's thread given back, or
+ * the answer given up where `pause` throws. A small one is told at once: a wait for a frame is many times what it takes to tell, and a
+ * large set of small structures would wait for two of each.
+ */
+export async function decidingWaitedBy(input: IdentityInput, tried: Tried, pause: () => Promise<void>): Promise<OpenDeciding | null> {
+  const large = input.atoms.filter((a) => a.el !== "H").length > AT_ONCE;
+  if (large) await pause();
+  const found = openDecidingBy(input, tried);
+  if (large) await pause();
+  return found;
 }

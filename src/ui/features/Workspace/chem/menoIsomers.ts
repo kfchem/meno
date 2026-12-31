@@ -5,7 +5,8 @@
  * find stereoisomers does it instead, first and alone (chem/openStereo `stereoisomersOf`).
  */
 import { automorphismGroup, identityKey, type IdentityInput } from "../../../../lib/chem/identity";
-import { decidesAny, decidingWaited, firstWayOf, openDeciding, type Deciding, type Stereoisomer } from "../../../../lib/chem/isomers";
+import { openDecidingBy, type Deciding } from "../../../../lib/chem/isomerPlaces";
+import type { Stereoisomer } from "../../../../lib/chem/isomers";
 import { tiesOf } from "../../../../lib/chem/perception/stereo/ties";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { symmetryOrbits } from "../../../../lib/chem/perception/symmetry";
@@ -19,7 +20,7 @@ import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils
 import { editorModelOf } from "../utils/io";
 import { identityInputOf } from "./identityOf";
 import type { CountedIsomers } from "./countedOf";
-import { countedOff, decidingOff, nextFrame } from "./decidingOff";
+import { countedOff, decidingHere, decidingOff, nextFrame } from "./decidingOff";
 import { withConfiguration } from "./pageMirror";
 
 /** What a structure's stereoisomers are asked of, where a plugin is chosen to find them: that plugin, by its requests alone (chem/asked3d `stereoAsked`). */
@@ -96,16 +97,16 @@ export async function eachGiven(read: BlocksRead, molblocks: readonly string[], 
   return out;
 }
 
-/** The open places of each structure read whose choice changes the compound (lib/chem/isomers `openDeciding`), found once and kept. */
+/** The open places of each structure read whose choice changes the compound (lib/chem/isomers `openDeciding`), found once and kept. Where nobody waited for them (`decidingAwaited`, `decidingWithin`), two sets of tied centres in one ring system are each open: nothing is tried in space here. */
 const decidingKept = new WeakMap<BlocksRead, Deciding | null>();
 function decidingFor(read: BlocksRead): Deciding | null {
-  if (!decidingKept.has(read)) decidingKept.set(read, openDeciding(read.input));
+  if (!decidingKept.has(read)) decidingKept.set(read, openDecidingBy(read.input, null));
   return decidingKept.get(read)!;
 }
 
 /** `decidingFor`, the page given back before it and after (`pause`): kept for `leftByMeno` to read. */
 export async function decidingAwaited(read: BlocksRead, pause: () => Promise<void>): Promise<void> {
-  if (!decidingKept.has(read)) decidingKept.set(read, await decidingWaited(read.input, pause));
+  if (!decidingKept.has(read)) decidingKept.set(read, await decidingHere(read.input, pause));
 }
 
 /**
@@ -203,11 +204,14 @@ export function leftByMeno(molblocks: readonly string[], read: BlocksRead, every
 
 /**
  * Whether a structure read leaves open some stereo whose choice changes the compound - `leftByMeno`'s centres and double bonds, not
- * none - asked without the count (lib/chem/isomers `decidesAny`).
+ * none - asked without the count, the page given back as `decidingAwaited` does.
  */
-export function leavesOpen(molblocks: readonly string[], read: BlocksRead): boolean {
-  if (decidingKept.has(read)) return anyLeft(leftByMeno(molblocks, read).left);
-  return anyLeft(leftByMeno(molblocks, read, true).left) && decidesAny(read.input);
+export async function leavesOpen(molblocks: readonly string[], read: BlocksRead): Promise<boolean> {
+  if (!decidingKept.has(read)) {
+    if (!anyLeft(leftByMeno(molblocks, read, true).left)) return false;
+    await decidingAwaited(read, nextFrame);
+  }
+  return anyLeft(leftByMeno(molblocks, read).left);
 }
 const anyLeft = (left: StereoLeft) => left.atoms.length + left.bonds.length > 0;
 
@@ -357,7 +361,7 @@ export async function isomersByMeno(
 ): Promise<{ made: Extract<IsomersMade, { isomers: unknown } | { tooMany: unknown }>; said: string[] } | { notCounted: string }> {
   const counted = await countedIsomers(read, beside);
   if ("notCounted" in counted) return counted;
-  const first = "tooMany" in counted && asked.first ? firstWayOf(inputWith(read, beside)!) : null;
+  const first = "tooMany" in counted && asked.first ? counted.first : null;
   if ("tooMany" in counted && !first) return { made: { tooMany: { counted: asked.most + 1, bound: counted.tooMany } }, said: [] };
   const all = "tooMany" in counted ? [first!] : counted.isomers;
   if (asked.whole && all.length > asked.most) return { made: { tooMany: { counted: asked.most + 1, bound: all.length } }, said: [] };
