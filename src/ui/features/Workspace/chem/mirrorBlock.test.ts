@@ -14,7 +14,7 @@ function said(molblock: string) {
   const ct = readMolfile(molblock)!;
   return {
     atoms: ct.atoms.map((a) => a.symbol),
-    bonds: ct.bonds.map((b) => [Math.min(b.a1, b.a2), Math.max(b.a1, b.a2), b.order]),
+    bonds: ct.bonds.map((b) => [Math.min(b.a1, b.a2), Math.max(b.a1, b.a2), b.type]),
     wedges: ct.bonds.flatMap((b, k) => (b.stereo === "up" || b.stereo === "down" ? [{ bond: k, from: b.a1, up: b.stereo === "up" }] : [])),
   };
 }

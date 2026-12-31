@@ -55,7 +55,7 @@ function search(block: Block, always: boolean) {
       isomers: [
         {
           atoms: ct.atoms.map((a) => ({ el: a.symbol, charge: a.charge ?? 0 })),
-          bonds: ct.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order })),
+          bonds: ct.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.type })),
           frames,
           energies: frames.map((f) => (f === one ? 0 : -20 / 627.5)),
           cip: { atoms: {}, bonds: {} },
