@@ -370,7 +370,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   `RISE` by its strength - comes evenly over `base`, as marks on the page
   do (`evenly`); its rise, and any height, keeps Meno's curve. The label of
   an atom that stood bare, its element or mass number set, undone or done
-  again, comes so too, but where it was just written, and an
+  again, comes so too. Of one just written, what was typed stands as it was
+  written, neither moving nor paler for a frame, and what nobody typed of
+  it - the hydrogens Meno adds, a charge the atom had - comes evenly over
+  `base` (`utils/labelRuns` `lettersAdded`): N typed and kept is N in every
+  frame, its H2 coming beside it; NH2 typed is there whole. An
   electron-pushing arrow taken off has its light and handles go with it.
 - **A molecule in 3D holds still as it is changed** (`utils/heldStill`): it
   is drawn and turned about the middle of its atoms, and an atom more or

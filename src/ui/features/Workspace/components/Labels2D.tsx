@@ -18,7 +18,7 @@ import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound } from
 import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { useInkAway, type InkAway } from "./inkAway";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
-import { keepsSymbol, lettersGoing, type Going } from "../utils/labelRuns";
+import { keepsSymbol, lettersAdded, lettersGoing, signTyped, type Going } from "../utils/labelRuns";
 import { atomOf, isLabel, partAtomOf, partOf, textNames } from "../utils/textNames";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
 import { Coming, type NotWholeYet } from "./wholeFrame";
@@ -69,8 +69,10 @@ function LevelLabels() {
   );
   const store = useEditorStore();
   const waited = useEditor((s) => s.labelLeft != null);
-  // (the atom whose label was just written: drawn over by what was written until the label is there, so that it comes by no fade of its own)
-  const writtenAt = useEditor((s) => s.labelLeft?.atomId);
+  // (the label just written, on its atom or on several: drawn over by what was written until it is there, so that what was typed of it comes
+  //  by no fade of its own. What nobody typed - the hydrogens Meno adds, a charge - comes as what comes to a label does)
+  const written = useEditor((s) => s.labelLeft);
+  const writtenOn = (id: number | undefined) => written != null && id != null && (written.atoms?.includes(id) ?? written.atomId === id);
   const pageKey = useEditor((s) => s.pageKey);
   // (a label written over and let go - or kept as it was - comes back as the writing goes: faded in, not there at once)
   const ended = useEditor((s) => s.labelEnd);
@@ -143,7 +145,9 @@ function LevelLabels() {
   // (a label that becomes another as its structure goes over where it stands: its letters each by themselves for as long as that takes, what
   //  stays in place whole, what goes or comes faded - utils/labelRuns; then the label whole again, in one frame)
   const batched = useThree((st) => st.gl.capabilities.isWebGL2);
-  const becoming = useRef({ over: undefined as object | undefined, texts: layout.texts, names, atoms, labels: new Map<string, Going>() });
+  //  (one just written so too, till all that Meno adds to it is there: `fades`, how far each letter coming or going has come)
+  const becoming = useRef({ over: undefined as object | undefined, texts: layout.texts, names, atoms, labels: new Map<string, Going>(), added: new Map<string, { of: TextItem; going: Going }>() });
+  const fades = useRef(new Map<string, number>());
   const labelsGoing = useMemo(() => {
     const was = becoming.current;
     let { labels } = was;
@@ -155,13 +159,25 @@ function LevelLabels() {
       layout.texts.forEach((t, i) => {
         const old = then.get(names[i]);
         const at = old && atomOf(old, was.atoms);
-        const before = was.labels.get(keyOf(i));
+        const before = was.labels.get(keyOf(i)) ?? was.added.get(keyOf(i))?.going;
         if (!old || !at || (old === t && !before) || !keepsSymbol(old, t) || (!before && setAlike(old, t))) return;
         labels.set(keyOf(i), lettersGoing(old, at, t, set, before));
       });
     }
-    becoming.current = { over, texts: layout.texts, names, atoms, labels };
-    return labels;
+    const before = new Set(was.names);
+    const added = new Map([...was.added].filter(([base, { going }]) => !labels.has(base) && [...going.came].some((run) => fades.current.has(`${base}/${run}`))));
+    if (batched && (written || added.size))
+      names.forEach((name, i) => {
+        const [key, of] = [keyOf(i), layout.texts[i]];
+        // (another label by now: whole)
+        if (added.has(key) && !setAlike(added.get(key)!.of, of)) added.delete(key);
+        if (!written || !name.startsWith("atom-") || before.has(name) || !writtenOn(partOf(name))) return;
+        const going = lettersAdded(of, written.text, setIn(opts, undefined));
+        if (going) added.set(key, { of, going });
+      });
+    becoming.current = { over, texts: layout.texts, names, atoms, labels, added };
+    // (one that goes over to another meanwhile, by that)
+    return added.size ? new Map([...[...added].map(([key, { going }]) => [key, going] as const), ...labels]) : labels;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as a way begins, and as the texts are on it
   }, [layout.texts, over, batched]);
   // (what is no atom's label - a number, and1, a bracket's n - not there in the last set drawn, shown for the first time or put back by an
@@ -175,7 +191,7 @@ function LevelLabels() {
       const come = names.filter((n) => !was.names.has(n) && !(growing?.has(partOf(n)!) || holding?.has(partOf(n)!)));
       if (!come.some(isLabel)) return come;
       const stood = new Set(was.atoms.map((a) => a.id));
-      return come.filter((n) => !isLabel(n) || (stood.has(partOf(n)!) && partOf(n) !== writtenAt));
+      return come.filter((n) => !isLabel(n) || (stood.has(partOf(n)!) && (!writtenOn(partOf(n)) || (n.startsWith("mark-") && !signTyped(written!.text)))));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- growing, holding, the page and what was written: as they are when it comes
     [names],
@@ -230,7 +246,11 @@ function LevelLabels() {
         keys.push(key);
         return;
       }
-      for (const [run, k] of g.now) put({ ...t, only: [k] }, run ? `${key}/${run}` : key, t);
+      for (const [run, k] of g.now) {
+        put({ ...t, only: [k] }, run ? `${key}/${run}` : key, t);
+        // (the whole of it going, undone as it came: each letter from as far as it is)
+        if (run && leavingKeys.includes(key)) letting.push(`${key}/${run}`);
+      }
       const a = atomOf(t, atoms)!;
       for (const [run, { item, dx, dy }] of g.gone) {
         put({ ...item, x: a.x + dx, y: a.y + dy, atom: t.atom }, `${key}/${run}`, t);
@@ -274,6 +294,7 @@ function LevelLabels() {
       keyOf={(_, i) => keys[i]}
       leaving={leaving}
       arriving={arriving}
+      fades={fades.current}
       opacity={ink}
       strength={strength}
       scale={scale}
@@ -312,6 +333,8 @@ type TextsProps = {
   leaving?: ReadonlySet<string>;
   /** The texts, by `keyOf`, faded in as they are drawn rather than seen at once: a label back as what was written over it goes (Labels2D). */
   arriving?: ReadonlySet<string>;
+  /** How far each text coming or going has come, by `keyOf` (0 gone, 1 whole): kept in this, for who gives it to know which are on their way. Where they are drawn as a batch. */
+  fades?: Map<string, number>;
   /** How strong an item's letters are, 0 to 1, on top of the rest: as the rest of a structure coming into view or leaving (utils/appear `strengthOf`). */
   strength?: (t: TextItem, key: string) => number;
   /**
@@ -538,7 +561,7 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, scale, waiting, away, family: own, seenAs, behind }: TextsProps) {
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, fades, opacity, strength, scale, waiting, away, family: own, seenAs, behind }: TextsProps) {
   const { opts, growing, held: holding } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
@@ -570,7 +593,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const labelColor = opts.labelColor ?? "black";
   const under = useRef<unknown[]>([]);
   // (how far each label going, or coming back, has come: 1 whole, 0 gone)
-  const out = useRef(new Map<string, number>());
+  const out = useRef(fades ?? new Map<string, number>());
   // (those of them coming in: they and the ones going out go by curves of their own, and one turned round goes on from as it is drawn)
   const inward = useRef(new Set<string>());
   // (what each label drawn was set by: one set by the same, now elsewhere, is taken along)
