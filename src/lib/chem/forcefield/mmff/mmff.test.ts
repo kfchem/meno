@@ -129,6 +129,11 @@ describe("a molecule", () => {
     expect(parts.torsions).toBeCloseTo(sum(turned), 8);
   });
 
+  it("ethylene turned to a right angle: four turns of V2 alone, 12 each", () => {
+    const x = Float64Array.of(0, 0, 0, 0, 0, 1.333, 0.9, 0, -0.5, -0.9, 0, -0.5, 0, 0.9, 1.833, 0, -0.9, 1.833);
+    expect(field("C=C").parts(x).torsions).toBeCloseTo(48, 8);
+  });
+
   it("charges three bonds apart count three quarters, further ones whole; and a dielectric divides them", () => {
     // sodium and chloride ions: no bond, whole
     const x = Float64Array.of(0, 0, 0, 0, 0, 3);
