@@ -131,7 +131,7 @@ import { arrowMoveOf, arrowMoves, arrowsSelected, isArrowKey } from "./utils/arr
 import { selectionMoving } from "./utils/dragSelection";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget, type NumbersOffered } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
-import { aboutDrawing, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
+import { aboutDrawing, drawingChanged, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
 import { lonePairsOn, tailOf } from "./utils/pushes";
 import { readAs, valenceTakenAt } from "./chem/drawing";
 import ColourCard, { type ColourTarget } from "./ColourCard";
@@ -2033,7 +2033,7 @@ function WorkspaceContent({
       }
     : undefined;
   // (a change to the drawing: a menu about the drawing closed, what it was about may be gone - no other, a step's say)
-  useEffect(() => setMenu((m) => (m && aboutDrawing(m) ? null : m)), [model]);
+  useEffect(() => drawingChanged(store, () => setMenu((m) => (m && aboutDrawing(m) ? null : m))), [store]);
   // (what it was about gone otherwise - words, a picture, a PDF undone away while it is open: no menu left over nothing)
   useEffect(() => {
     if (!menu?.kind) return;
