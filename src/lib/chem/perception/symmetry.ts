@@ -55,6 +55,12 @@ export type SymmetryInput = ChemGraph & {
    * least order found where its fewer steps run out, and would only be slower.
    */
   alikeByFirst?: true;
+  /**
+   * Searched as versions to 0.1.37 did, for what a file of theirs says of a structure (../identity `identityBefore`): atom by atom, no end
+   * atoms known alike and no way gone first, in one part. Where such a search ran out of steps the text it had come to is what the file
+   * holds, so it has to stop where it did then.
+   */
+  atomByAtom?: true;
 };
 
 const adjacency = (input: SymmetryInput) => {
@@ -530,8 +536,8 @@ const settleBudget = (n: number, more: boolean) => 200 + 20 * n + (more ? n * n 
  * the text and the orbits are those of the plain search, where that one runs its course.
  */
 function searched({ rank, first, withStereo, input }: Classed): Found {
-  const ends = endsAlike(input);
-  return search(rank, input.atoms.length, withStereo, writer(input, first), ends, symmetriesOfParts(input) ?? swapsOf(ends), input.alikeByFirst);
+  const { ends, swaps } = endsKnown(input);
+  return search(rank, input.atoms.length, withStereo, writer(input, first), ends, symmetriesOfParts(input) ?? swaps, input.alikeByFirst);
 }
 
 /** A symmetry by the atoms it moves alone, each with the one it is taken onto: every other atom stays. */
@@ -589,6 +595,13 @@ const swapsOf = (ends: readonly number[][]): Moved[] =>
     ]),
   );
 
+/** What a search is told of end atoms alike (`endsAlike`, `swapsOf`): nothing, where it goes atom by atom (`atomByAtom`). */
+function endsKnown(input: SymmetryInput): { ends: number[][]; swaps: Moved[] | null } {
+  if (input.atomByAtom) return { ends: [], swaps: null };
+  const ends = endsAlike(input);
+  return { ends, swaps: swapsOf(ends) };
+}
+
 /**
  * The symmetries of a structure in several parts that its parts show by themselves, each worked out alone: a part's own, all else
  * held, and the exchange of each two parts that are alike - written the same, their configurations with them, so two mirror images
@@ -602,8 +615,8 @@ function symmetriesOfParts(input: SymmetryInput): Moved[] | null {
   const last = new Map<string, number[]>();
   for (const { atoms, own } of parts) {
     const { rank, first, withStereo } = classedNow(own);
-    const ends = endsAlike(own);
-    const found = search(rank, atoms.length, withStereo, writer(own, first), ends, swapsOf(ends), own.alikeByFirst);
+    const { ends, swaps } = endsKnown(own);
+    const found = search(rank, atoms.length, withStereo, writer(own, first), ends, swaps, own.alikeByFirst);
     for (const g of found.symmetries) symmetries.push(g.flatMap((b, a) => (a === b ? [] : [[atoms[a], atoms[b]] as const])));
     const order = new Array<number>(atoms.length);
     found.r.forEach((p, a) => (order[p] = atoms[a]));
@@ -630,9 +643,9 @@ type Found = { r: number[]; text: string; symmetries: number[][]; cut: boolean; 
  * atom one of them takes onto one tried, every rank kept, is not tried. And an atom is followed first down one way only: where that
  * writes what a way already gone wrote, a symmetry takes the one onto the other and with it every way on from there, so none of them is
  * gone again. All three leave out only orders that write what one kept writes, so the least is the same, and the first order that writes
- * it; only the steps are fewer. `more`: more steps (`settleBudget`).
+ * it; only the steps are fewer. With `known` null none of the three is done (`atomByAtom`). `more`: more steps (`settleBudget`).
  */
-function search(start: number[], n: number, refined: Refining, writes: (r: number[]) => string, ends: readonly number[][], known: readonly Moved[], more = false): Found {
+function search(start: number[], n: number, refined: Refining, writes: (r: number[]) => string, ends: readonly number[][], known: readonly Moved[] | null, more = false): Found {
   const most = settleBudget(n, more);
   let budget = most;
   let cut = false;
@@ -687,7 +700,7 @@ function search(start: number[], n: number, refined: Refining, writes: (r: numbe
     const root = r.map((_, i) => i);
     const find = (a: number): number => (root[a] === a ? a : (root[a] = find(root[a])));
     const join = (g: readonly number[]) => g.forEach((b, a) => b !== a && (root[find(a)] = find(b)));
-    for (const g of known) if (g.every(([a, b]) => r[a] === r[b])) for (const [a, b] of g) root[find(a)] = find(b);
+    for (const g of known ?? []) if (g.every(([a, b]) => r[a] === r[b])) for (const [a, b] of g) root[find(a)] = find(b);
     let best: Leaf | null = null;
     const tried: number[] = [];
     const symmetries: number[][] = [];
@@ -700,7 +713,7 @@ function search(start: number[], n: number, refined: Refining, writes: (r: numbe
       }
       tried.push(m);
       const way = [best ? first(r, m) : (ready[0] ?? first(r, m))];
-      if (best) {
+      if (known && best) {
         for (let q = way[0]; classes(q) < n; way.push(q)) q = first(q, q.indexOf(cellOf(q)));
         const end = way[way.length - 1];
         const met = texts.get(writes(end));
@@ -732,7 +745,7 @@ function search(start: number[], n: number, refined: Refining, writes: (r: numbe
     for (const [a, b] of moved) g[a] = b;
     return g;
   };
-  return { r: found.r, text: found.text, symmetries: [...known.map(whole), ...found.symmetries], cut, steps: most - budget };
+  return { r: found.r, text: found.text, symmetries: [...(known ?? []).map(whole), ...found.symmetries], cut, steps: most - budget };
 }
 
 /**

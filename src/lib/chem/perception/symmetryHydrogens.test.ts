@@ -148,6 +148,13 @@ describe("a molecule's symmetry with every hydrogen written as an atom", () => {
     expect(text(1)).toBe(text(-1));
   });
 
+  it("goes atom by atom, and stops, where it is asked for what an older file says", () => {
+    // (the text a search came to that ran out of steps is that file's word for the structure: utils/cutKeysSettled.test.ts opens one)
+    const g = written("C1CCCCCCC1");
+    expect(canonicalSearched(g).complete).toBe(true);
+    expect(canonicalSearched({ ...g, atomByAtom: true }).complete).toBe(false);
+  });
+
   it("keeps apart two hydrogens a configuration names, or two donors of a metal whose places are given", () => {
     const g = written("FCCl");
     expect(kinds(g)).toBe(4);
