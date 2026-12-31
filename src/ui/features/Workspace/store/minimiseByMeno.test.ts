@@ -339,7 +339,7 @@ describe("Minimise with restraints, done by Meno", () => {
 
   it("sends a molecule whose bond orders nobody knows out of Failed as it came, and does it once they are given", async () => {
     const { st, doc, step, given, ran } = page([ferrocene(), ethane()]);
-    const orders = (bondOrders?: "unknown" | "estimated") => doc.edit("orders", (d) => ({ ...d, molecules3d: d.molecules3d.map((m, k) => (k ? m : { ...m, bondOrders })) }));
+    const orders = (bondOrders?: "unknown" | "estimated") => doc.edit("orders", (d) => ({ ...d, molecules3d: (d.molecules3d ?? []).map((m, k) => (k ? m : { ...m, bondOrders })) }));
     orders("unknown");
     await st().runStep(step);
     expect(given("out")).toHaveLength(1);

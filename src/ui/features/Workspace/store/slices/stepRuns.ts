@@ -1866,7 +1866,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const skeletons = new Set(skeletonEntries(kind, entries));
     if (skeletons.size === entries.length) return void fail(id, skeletonWhy(entries.length), at, key, undefined, left, MENO.id);
     const before = new Map<number, Refusal>(refused.map((r) => [r.entry, refusalOf(r)]));
-    const molecules = new Map(d.molecules3d.map((m) => [m.id, m]));
+    const molecules = new Map((d.molecules3d ?? []).map((m) => [m.id, m]));
     entries.forEach((e, entry) => {
       const mine = wired?.each[entry];
       const why = (mine && "why" in mine ? mine.why : null) ?? spinUnsaidWhy(kind, e) ?? (skeletons.has(entry) ? skeletonWhy() : null) ?? noFieldWhy(e.from == null ? undefined : molecules.get(e.from));
