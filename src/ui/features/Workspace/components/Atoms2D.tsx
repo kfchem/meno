@@ -19,7 +19,7 @@ import { oncePerEvent, pressNumber } from "../utils/clickCount";
 import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { dragCopy } from "../utils/dragCopy";
 import { commitInstanceMatrices } from "./instances";
-import { useDrawnLayout } from "./drawnLayoutContext";
+import { endOf, useDrawnLayout } from "./drawnLayoutContext";
 import { labelReach } from "../workflow/selectionSet";
 import { atomLitAt, setLabelReach } from "../utils/labelHits";
 import { hapticStars } from "../chem/eta";
@@ -282,7 +282,10 @@ export function Atoms2D() {
   // A label's other letters are its atom (utils/labelHits): each label's box
   // a hit area of its atom's, over the drawing's other hit areas as the
   // atoms' are - and where they reach, for the canvas's own hover
-  const { layout, atoms: laid, opts } = useDrawnLayout();
+  // (where they reach in the document's own drawing, not as they are drawn on their way to it)
+  const drawn = useDrawnLayout();
+  const { opts } = drawn;
+  const { layout, atoms: laid } = endOf(drawn);
   const reach = useMemo(() => labelReach(layout, laid, opts), [layout, laid, opts]);
   useEffect(() => setLabelReach(store, reach), [store, reach]);
   const labelled = useMemo(() => {
