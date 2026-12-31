@@ -93,18 +93,24 @@ function cutRuns(runs: readonly Run[], from: number, to = Infinity): Run[] {
   return out;
 }
 
+const NO_CHIPS: CardChip[] = [];
+
 function blocksOf(layout: CardLayout): Block[] {
+  const { lines, boxes, chips } = layout;
   const blocks: Block[] = [];
-  const by = new Map<number, Block>();
-  layout.lines.forEach((l, i) => {
-    const b = blocks[blocks.length - 1];
-    if (b?.at === l.block) b.to = i + 1;
-    else by.set(l.block, (blocks[blocks.length] = { at: l.block, from: i, to: i + 1, top: l.y, kind: "", chips: [] }));
-  });
-  for (const x of layout.boxes) Object.assign(by.get(x.block) ?? {}, { box: x, top: x.y });
-  for (const c of layout.chips) by.get(c.block)?.chips.push(c);
-  for (const b of blocks) {
-    const [first, second] = [layout.lines[b.from], b.to > b.from + 1 ? layout.lines[b.from + 1] : null];
+  // (its grounds and chips are in the order of its blocks, as its lines are)
+  let [i, box, chip] = [0, 0, 0];
+  while (i < lines.length) {
+    const first = lines[i];
+    const b: Block = { at: first.block, from: i, to: i, top: first.y, kind: "", chips: NO_CHIPS };
+    while (i < lines.length && lines[i].block === b.at) i++;
+    b.to = i;
+    while (box < boxes.length && boxes[box].block < b.at) box++;
+    if (boxes[box]?.block === b.at) [b.box, b.top] = [boxes[box], boxes[box].y];
+    while (chip < chips.length && chips[chip].block < b.at) chip++;
+    if (chips[chip]?.block === b.at) b.chips = chips.filter((c) => c.block === b.at);
+    blocks.push(b);
+    const second = b.to > b.from + 1 ? lines[b.from + 1] : null;
     b.kind = b.box ? "question" : b.chips.length ? "changes" : first.size !== CARD.size ? "quiet" : second?.y === first.y ? "item" : "words";
   }
   return blocks;
@@ -113,9 +119,9 @@ function blocksOf(layout: CardLayout): Block[] {
 /**
  * The blocks of `now` told from those of `was`: for each, the one it is (`same`), or was before it was changed in its place, or none (-1).
  * What both begin with and end with first; between, those there once in each, in their order; and what is left between two of these,
- * taken in turn, while they are of a kind.
+ * taken in turn, while they are of a kind. `start`: how many they begin with alike.
  */
-export function toldApart(was: number, now: number, same: (a: number, b: number) => boolean, word: (of: "was" | "now", i: number) => string, alike: (a: number, b: number) => boolean): number[] {
+export function toldApart(was: number, now: number, same: (a: number, b: number) => boolean, word: (of: "was" | "now", i: number) => string, alike: (a: number, b: number) => boolean): { from: number[]; start: number } {
   const from = new Array<number>(now).fill(-1);
   let p = 0;
   while (p < was && p < now && same(p, p)) from[p] = p++;
@@ -136,7 +142,7 @@ export function toldApart(was: number, now: number, same: (a: number, b: number)
     [last, open] = [a, b + 1];
   }
   between(a1, b1, open);
-  return from;
+  return { from, start: p };
 }
 
 export class CardWords {
@@ -221,7 +227,7 @@ export class CardWords {
       const b = (of === "was" ? old : blocks)[i];
       return `${b.kind}|${(of === "was" ? was : layout).lines.slice(b.from, b.to).map((l) => l.runs.map((r) => `${r.color}${r.mono ? "m" : ""}${r.text}`).join("\u0001")).join("\u0002")}`;
     };
-    const from = toldApart(old.length, blocks.length, same, word, (a, b) => old[a].kind === blocks[b].kind);
+    const { from, start } = toldApart(old.length, blocks.length, same, word, (a, b) => old[a].kind === blocks[b].kind);
 
     const change: Change = { asked: now, start: null, drawn: false, waits: new Set() };
     let fresh = false;
@@ -279,11 +285,42 @@ export class CardWords {
       } else this.ways.set(w, [...leave(before, 1, { cross: true }), { id: w, runs: l.runs, dx: 0, width: l.width, way: wayIn({ cross: true }) }]);
     };
 
-    const stays = new Map<number, number>();
-    const gone = new Set(old.keys());
+    /** Where each block that was is now, or -1. */
+    const into = new Int32Array(old.length).fill(-1);
+    /** The lines of the block `x` from its `k`th on - all of it, its ground and chips too - as they go, by the block `by` of the card as it is now. */
+    const ghostOf = (x: Block, k: number, by: number | null, a: number): Ghost[] => {
+      const dy = dyOf(a);
+      // (held in the view: as strong as the edges and the scroll's chips left it)
+      const left = (id: number) => (by == null ? (this.seen.get(id) ?? 1) : 1);
+      const lines = was.lines.slice(x.from + k, x.to).flatMap((line, j) => {
+        const id = oldIds[x.from + k + j];
+        const pieces = inView(line.y + dy, lineHigh(line)) ? leave(piecesOf(id, line), left(id)) : [];
+        return pieces.length ? [{ line, pieces }] : [];
+      });
+      const whole = k === 0;
+      const d = oldOff.get(a);
+      const box = whole && x.box && inView(x.box.y + dy, x.box.h) ? { ...x.box, x: x.box.x - (d?.dw ?? 0) * rest, w: x.box.w + (d?.dw ?? 0) * rest, h: x.box.h + (d?.dh ?? 0) * rest } : undefined;
+      const chips = whole ? x.chips.filter((c) => inView(c.y + dy, c.h)) : [];
+      if (!lines.length && !box && !chips.length) return [];
+      const way: Way = { kind: "out", from: strengthOf(came.get(a), now) * left(-1 - a), change };
+      // (by a block that stays: with it, wherever it goes)
+      if (by == null) return [{ by, up: dy - this.at, dy: 0, lines, box, chips, way }];
+      return [{ by, up: blocks[by].top - old[from[by]].top, dy: this.off.get(by)?.dy ?? 0, lines, box, chips, way }];
+    };
+
     const ghosts: Ghost[] = [];
     blocks.forEach((b, i) => {
       const a = from[i];
+      if (a >= 0) into[a] = i;
+      // (all as it was, and where it was - nearly the whole of a long conversation)
+      if (i < start && old[i].top === b.top && old[i].from === b.from && !oldOff.has(i) && !came.has(i)) {
+        for (let k = b.from; k < b.to; k++) {
+          const id = oldIds[k];
+          this.ids.push(id);
+          if (ways.has(id)) this.ways.set(id, ways.get(id)!);
+        }
+        return;
+      }
       if (a < 0) {
         const seen = near(b.top, layout.lines[b.to - 1].y + CARD.line - b.top);
         const way = seen ? wayIn() : null;
@@ -296,12 +333,10 @@ export class CardWords {
         }
         return;
       }
-      stays.set(a, i);
-      gone.delete(a);
       const x = old[a];
       const d = oldOff.get(a);
       const off = { dy: x.top + dyOf(a) - b.top, dw: b.box && x.box ? x.box.w + (d?.dw ?? 0) * rest - b.box.w : 0, dh: b.box && x.box ? x.box.h + (d?.dh ?? 0) * rest - b.box.h : 0 };
-      if (Object.values(off).some((v) => Math.abs(v) > 0.01)) this.off.set(i, off);
+      if (Math.max(Math.abs(off.dy), Math.abs(off.dw), Math.abs(off.dh)) > 0.01) this.off.set(i, off);
       const c = came.get(a);
       if (c) this.came.set(i, c);
       const [n, m] = [x.to - x.from, b.to - b.from];
@@ -317,37 +352,17 @@ export class CardWords {
       if (n > m) ghosts.push(...ghostOf(x, m, i, a));
     });
 
-    /** The lines of the block `x` from its `k`th on - all of it, its ground and chips too - as they go, by the block `by` of the card as it is now. */
-    const self = this;
-    function ghostOf(x: Block, k: number, by: number | null, a: number): Ghost[] {
-      const dy = dyOf(a);
-      // (held in the view: as strong as the edges and the scroll's chips left it)
-      const left = (id: number) => (by == null ? (self.seen.get(id) ?? 1) : 1);
-      const lines = was!.lines.slice(x.from + k, x.to).flatMap((line, j) => {
-        const id = oldIds[x.from + k + j];
-        const pieces = inView(line.y + dy, lineHigh(line)) ? leave(piecesOf(id, line), left(id)) : [];
-        return pieces.length ? [{ line, pieces }] : [];
-      });
-      const whole = k === 0;
-      const d = oldOff.get(a);
-      const box = whole && x.box && inView(x.box.y + dy, x.box.h) ? { ...x.box, x: x.box.x - (d?.dw ?? 0) * rest, w: x.box.w + (d?.dw ?? 0) * rest, h: x.box.h + (d?.dh ?? 0) * rest } : undefined;
-      const chips = whole ? x.chips.filter((c) => inView(c.y + dy, c.h)) : [];
-      if (!lines.length && !box && !chips.length) return [];
-      const way: Way = { kind: "out", from: strengthOf(came.get(a), now) * left(-1 - a), change };
-      // (by a block that stays: with it, wherever it goes)
-      if (by == null) return [{ by, up: dy - self.at, dy: 0, lines, box, chips, way }];
-      return [{ by, up: blocks[by].top - old[from[by]].top, dy: self.off.get(by)?.dy ?? 0, lines, box, chips, way }];
-    }
-    const nothingLeft = stays.size === 0 && old.length > 0;
-    for (const a of gone) {
+    const nothingLeft = old.length > 0 && into.every((b) => b < 0);
+    for (let a = start; a < old.length; a++) {
+      if (into[a] >= 0) continue;
       // (the block it stood by: the nearest above that is still there, else the nearest below)
       let by: number | null = null;
-      for (let k = a - 1; k >= 0 && by == null; k--) by = stays.get(k) ?? null;
-      for (let k = a + 1; k < old.length && by == null; k++) by = stays.get(k) ?? null;
+      for (let k = a - 1; k >= 0 && by == null && !nothingLeft; k--) by = into[k] < 0 ? null : into[k];
+      for (let k = a + 1; k < old.length && by == null && !nothingLeft; k++) by = into[k] < 0 ? null : into[k];
       ghosts.push(...ghostOf(old[a], 0, by, a));
     }
     for (const g of this.ghosts) {
-      const by = g.by == null ? null : (stays.get(g.by) ?? null);
+      const by = g.by == null || into[g.by] < 0 ? null : into[g.by];
       const y = g.up + g.dy * rest;
       if (by != null) ghosts.push({ ...g, by, up: g.up + blocks[by].top - old[from[by]].top, dy: this.off.get(by)?.dy ?? 0 });
       else ghosts.push({ ...g, by, up: g.by == null ? g.up : y - this.at, dy: 0 });

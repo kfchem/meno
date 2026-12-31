@@ -45,6 +45,7 @@ function card(blocks: CardBlock[]) {
     },
   };
 }
+const last = <T,>(of: readonly T[]): T => of[of.length - 1];
 const frames = (c: ReturnType<typeof card>, n: number) => Array.from({ length: n }, () => c.frame());
 const at = (n: number) => eased(EASE, (n * STEP) / WORDS_MS);
 const going = (n: number) => 1 - eased(EASE_LEAVE, (n * STEP) / WORDS_MS);
@@ -85,7 +86,7 @@ describe("what is said comes with its words, eased in", () => {
     c.letters(false);
     c.say([q("Hi")]);
     const n = Math.ceil(WAIT_MOST_MS / STEP) + 14;
-    expect(frames(c, n).at(-1)!.boxes[0].strength).toBe(1);
+    expect(last(frames(c, n)).boxes[0].strength).toBe(1);
   });
 });
 
@@ -111,7 +112,7 @@ describe("a reply that comes in pieces", () => {
     c.say([r("The first reply is")]);
     c.frame();
     c.letters(false);
-    expect(frames(c, 12).at(-1)!.words).toEqual(["The first rep", "ly is"]);
+    expect(last(frames(c, 12)).words).toEqual(["The first rep", "ly is"]);
     c.letters(true);
     expect(c.frame().words).toEqual(["The first reply is"]);
   });
@@ -125,7 +126,7 @@ describe("a reply that comes in pieces", () => {
     const f = c.frame();
     expect(f.of("one two ")[0].strength).toBe(1);
     expect([f.of("thr")[0].strength, f.of("four")[0].strength]).toEqual([expect.closeTo(easeOut(1 - STEP / WORDS_MS), 9), expect.closeTo(easeOut(STEP / WORDS_MS), 9)]);
-    expect(frames(c, 12).at(-1)!.words).toEqual(["one two four"]);
+    expect(last(frames(c, 12)).words).toEqual(["one two four"]);
   });
 
   it("holds still, in a full card, what stands at its foot, and never fades its last line for what comes under it", () => {
@@ -141,7 +142,7 @@ describe("a reply that comes in pieces", () => {
     const before = c.look().of("line 31")[0].y;
     c.say([...many, r("line 30", 0), r("line 31", 0)]);
     const down = [before, ...frames(c, 11).map((f) => f.of("line 31")[0].y)];
-    expect(down.at(-1)! - before).toBeCloseTo(26, 6);
+    expect(last(down) - before).toBeCloseTo(26, 6);
     down.slice(1).forEach((y, i) => expect(Math.abs(y - down[i])).toBeLessThan(0.45 * 26));
   });
 
@@ -151,9 +152,9 @@ describe("a reply that comes in pieces", () => {
     const y0 = c.look().of("line 5")[0].y;
     c.say([r("…"), ...Array.from({ length: 10 }, (_, k) => line(k + 3)), note()]);
     expect(c.look().of("line 5")[0].y).toBeCloseTo(y0, 6);
-    const last = frames(c, 11).at(-1)!;
-    expect(last.of("line 5")[0].y).toBeCloseTo(y0 - 3 * 19, 6);
-    expect(last.words).not.toContain("line 0");
+    const end = last(frames(c, 11));
+    expect(end.of("line 5")[0].y).toBeCloseTo(y0 - 3 * 19, 6);
+    expect(end.words).not.toContain("line 0");
   });
 });
 
@@ -178,10 +179,10 @@ describe("what is no more goes where it stood", () => {
   it("goes on from what is drawn where more changes in the middle of it", () => {
     const c = card([q("One"), note()]);
     c.say([q("One"), r("Two")]);
-    const [a, b] = [frames(c, 3).at(-1)!, c.say([])];
+    const [a, b] = [last(frames(c, 3)), c.say([])];
     expect(b.of("Two")[0].strength).toBeCloseTo(a.of("Two")[0].strength, 9);
     expect(b.of("Talking…")[0].strength).toBeCloseTo(a.of("Talking…")[0].strength, 9);
-    expect(frames(c, 11).at(-1)!.words).toEqual([]);
+    expect(last(frames(c, 11)).words).toEqual([]);
   });
 
   it("the changes' chips come and go as one with their words, and take no press going", () => {
@@ -197,7 +198,7 @@ describe("what is no more goes where it stood", () => {
 
 describe("what was told from what is", () => {
   it("finds the blocks that are the same by their ends, then by those there once, and takes the rest in turn", () => {
-    const told = (a: string, b: string) => toldApart(a.length, b.length, (x, y) => a[x] === b[y], (of, i) => (of === "was" ? a : b)[i], () => true);
+    const told = (a: string, b: string) => toldApart(a.length, b.length, (x, y) => a[x] === b[y], (of, i) => (of === "was" ? a : b)[i], () => true).from;
     expect(told("abc", "abc")).toEqual([0, 1, 2]);
     expect(told("abz", "abcdz")).toEqual([0, 1, -1, -1, 2]);
     expect(told("aBCDEz", "aDEFGz")).toEqual([0, 3, 4, -1, -1, 5]);
