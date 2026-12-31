@@ -393,7 +393,7 @@ export async function planStructure(page: WorkspaceDocument, scope: Scope, smile
   return { ok: true, plan };
 }
 
-/** A reaction SMILES (`put`, "structure") as the scheme it is when pasted (chem/reactionDrawn): on a line of its own under the scheme in scope, or in the first clear room. */
+/** A reaction SMILES (`put`, "structure") as the scheme it is when pasted (chem/reactionDrawn): on a line of its own where the frame has one clear, or in the first clear room. */
 async function planReaction(page: WorkspaceDocument, scope: Scope, smiles: string): Promise<Planned<Model>> {
   const style = styleOf(page.style);
   let drawn: ReactionDrawn;
@@ -408,9 +408,10 @@ async function planReaction(page: WorkspaceDocument, scope: Scope, smiles: strin
   const ends = scheme.arrows!.flatMap((a) => Object.values(arrowEnds(a)));
   const box = { x0: Math.min(ink.x0, ...ends.map((p) => p.x)), x1: Math.max(ink.x1, ...ends.map((p) => p.x)), y0: Math.min(ink.y0, ...ends.map((p) => p.y)), y1: Math.max(ink.y1, ...ends.map((p) => p.y)) };
   const [w, h] = [box.x1 - box.x0, box.y1 - box.y0];
-  const above = schemeIn(page, scope).map((p) => p.box);
-  const under = above.length ? { x: Math.min(...above.map((b) => b.x0)) + w / 2, y: Math.min(...above.map((b) => b.y0)) - 2 * SCHEME_GAP_BONDS * NOMINAL_BOND_LENGTH - h / 2 } : null;
-  const spot = placeIn(page, frameOf(page, scope), under, w, h);
+  // (a line clear across the whole frame, so that neither it nor the scheme there is reads as a step of the other)
+  const frame = frameOf(page, scope);
+  const row = clearSpot(page, frame, frame.x1 - frame.x0 - 2 * MARGIN - 1e-6, h);
+  const spot = row.clear && w <= frame.x1 - frame.x0 - 2 * MARGIN ? { at: { x: frame.x0 + MARGIN + w / 2, y: row.at.y }, clear: true } : clearSpot(page, frame, w, h);
   if (!spot.clear) return { ok: false, why: NO_ROOM };
   const [dx, dy] = [spot.at.x - (box.x0 + box.x1) / 2, spot.at.y - (box.y0 + box.y1) / 2];
   const moved = <T extends { x: number; y: number }>(t: T): T => ({ ...t, x: t.x + dx, y: t.y + dy });

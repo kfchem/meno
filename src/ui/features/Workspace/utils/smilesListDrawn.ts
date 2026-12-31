@@ -84,10 +84,10 @@ export async function smilesListDrawn(rows: readonly ListedSmiles[], style: Draw
     const said = smilesSaid(arrived);
     if (said) about.set(said, [...(about.get(said) ?? []), row]);
   }
-  const rows = came.some(({ arrived }) => arrived.arrows?.length) ? inRows(came, style) : undefined;
+  const laid = came.some(({ arrived }) => arrived.arrows?.length) ? inRows(came, style) : undefined;
   return {
     drawn,
-    ...(rows ? { rows } : {}),
+    ...(laid ? { rows: laid } : {}),
     opens: opensOfAll(came.map((c) => c.arrived)),
     said: (open) =>
       [
