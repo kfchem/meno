@@ -154,6 +154,13 @@ describe("a list of SMILES in a text", () => {
   it.each(LISTS)("is one: %j", (text, rows) => expect(lines(text)).toEqual(rows));
   it.each(NONE)("is none: %j", (text) => expect(lines(text)).toBeNull());
 
+  it("has a reaction as a line, its two sides' formulas its own, or why it does not read", () => {
+    const rows = smilesListIn("CCO.[Na+].[I-]>O>CC=O\toxidation\n>>CCO\nCC\nCCO>>C1CC\nCCO>>CC>>C")!.rows;
+    expect(rows.map((r) => [r.name, r.formula])).toEqual([["oxidation", "C2H6O + INa \u2192 C2H4O"], ["", "\u2192 C2H6O"], ["", "C2H6"], ["", undefined], ["", undefined]]);
+    expect(rows[3].why).toBe("In its products, a ring is left open: 1 is opened and not closed.");
+    expect(rows[4].why).toMatch(/give its steps one at a time\.$/);
+  });
+
   it("says each line's formula, its hydrogens and its charge with it, or why it does not read", () => {
     const rows = smilesListIn("CCO\nCC(=O)[O-].[Na+]\nC[NH3+]\n[2H]OC\nC1CC")!.rows;
     expect(rows.map((r) => r.formula)).toEqual(["C2H6O", "C2H3NaO2", "CH6N+", "CH4O", undefined]);

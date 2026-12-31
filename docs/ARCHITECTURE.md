@@ -1036,6 +1036,7 @@ src/
                           and on Windows by it. Everything the layout runs takes these, and no ** (ownMath.sq, ownMath.powInt); eslint
                           (sameEverywhere) and src/lib/layout/sameEverywhere.test.ts hold it, `npm run layout-engines` measures it on a
                           Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
+  lib/chem/reactionSmiles.ts a reaction SMILES read into its compounds, side by side (docs/FILE-IO.md, *A reaction SMILES*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
   lib/chem/atomOrder.ts   two geometries of one compound listed in two atom orders: which atom of one is which of the other, by bonds and by
                           where they stand, or why it is not certain (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*)

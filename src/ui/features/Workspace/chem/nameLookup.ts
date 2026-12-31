@@ -12,6 +12,7 @@
  * (./foundWorkedOut). Plain, to be tested without a page. The service is
  * named by its plugin's own name: Meno's core names none.
  */
+import { isReactionSmiles } from "../../../../lib/chem/reactionSmiles";
 import { timesOf } from "./repeatUnits";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import { fits } from "../../../../lib/plugins/accepts";
@@ -111,9 +112,9 @@ export const lookUpAsked = (plugins: readonly PythonPlugin[]): LookUpAsked => ({
 
 /**
  * The plugins of `finders` (those that fill a names role, in Meno's order) a text is asked of: each whose declaration it fits - every
- * one that declares none - never one for an empty text.
+ * one that declares none - never one for an empty text, nor for a reaction SMILES, which is no compound's name.
  */
-export const fitting = (text: string, finders: readonly PythonPlugin[]): PythonPlugin[] => finders.filter((p) => fits(text, p.roleAccepts?.[namesRoleOf(p)]));
+export const fitting = (text: string, finders: readonly PythonPlugin[]): PythonPlugin[] => (isReactionSmiles(text) ? [] : finders).filter((p) => fits(text, p.roleAccepts?.[namesRoleOf(p)]));
 
 /** Defined and undefined, each a count. */
 type Pair = { defined: number; undefined: number };

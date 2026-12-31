@@ -21,7 +21,6 @@ import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
 import { useSinceAMoment } from "./layingOut";
-import { isReactionSmiles } from "../../../lib/chem/reactionSmiles";
 import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type PartTyped, type TemplateTyped, type WordsTyped } from "./quickAddSmiles";
 import { useDownloads, useFetched } from "../../../lib/pyEnv";
 import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
@@ -752,8 +751,7 @@ function SmilesField({
   // (what the row says, and who can answer now - offline, a dictionary on this computer all the same: chem/nameLookupRun)
   const row = lookUpRow(text.trim(), fit, away, offline);
   // (a group typed is no name to look up)
-  // (a reaction SMILES is no compound's name: never offered to be looked up)
-  const lookable = fit.length > 0 && text.trim().length > 0 && !group && !refused && !isReactionSmiles(text);
+  const lookable = fit.length > 0 && text.trim().length > 0 && !group && !refused;
   // (with a lookup offered, every reading is offered beside it - a SMILES alone too - and the lookup last: ./quickAddSmiles)
   const shown = fieldRows(readings, lookable, group);
   const { offered, rows } = shown;
