@@ -1111,8 +1111,10 @@ src/
                           field, and nothing in the app calls it yet. bounds.ts - the least and the most two atoms may be apart, by lengths and angles its caller gives - smooth.ts, those bounds by
                           the triangle inequality, random.ts, a stream of numbers for each try, embed.ts, places from distances in four dimensions, errorFunction.ts, how far places are from what is asked,
                           with its gradient, minimise.ts, a small minimiser for it, shape.ts, what lies flat, stereoHeld.ts, the configurations as volumes and as the core's readers read them back - and
-                          tries.ts, the one entry: `readyFor` a structure with its hydrogens as atoms, then `tries`, which hands each back as it is made and counts why others were thrown away. Pure: it makes no worker, and a
-                          try depends on its seed, draw and index alone, so workers can share them out in any way.
+                          tries.ts, the entry: `readyFor` a structure with its hydrogens as atoms, then `tries`, which hands each back as it is made and counts why others were thrown away; a try whose distances come
+                          to nothing starts again from places at random, and says so. canBeMade.ts - whether a stereoisomer can stand in 3D: yes, with places; no, and which bridgeheads or double bond its rings
+                          refuse; or not settled, and why. The two ends of cumulated double bonds are asked for at the end of a try (stereoHeld.ts `runsStand`), and are to be asked for again after a force field, which
+                          does not hold them. Pure: it makes no worker, and a try depends on its seed, draw and index alone, so workers can share them out in any way.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,
@@ -1264,7 +1266,8 @@ scripts/figure/draw, scripts/figure/still, scripts/document
   own, by what it is (`ui/views/openFile`, `lib/io/kinds`), told to the tab
   so that it is not asked again: in place of the tab in front if that is a
   canvas nothing is drawn on (`REPLACE_TAB`). A structure from an Office
-  document opens the same way, as Meno's own record.
+  document opens the same way, as Meno's own record; the document gone, its
+  tab closes, or stays as its own file's (docs/FILE-IO.md, *Save and Export*).
 - **Closing the last tab quits Meno.** Cmd+W (Ctrl+W on Windows and Linux)
   closes the tab in front, as its × does, asking what the × asks, and nothing
   while a question is asked (`lib/doc/closeTab`). On a Mac it is an item of the

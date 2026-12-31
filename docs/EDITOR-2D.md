@@ -8507,7 +8507,8 @@ traced from reference drawings.
   showing the frame they showed, as the document's picture has them, not
   as a file's are first seen; each change goes back into the document as it is drawn -
   Meno's record, and the same EMF (EMF+ and all) as the picture shown - and
-  closing the tab, or the document, lets it go. Insert > Object makes a new
+  closing the tab, or the document, lets it go (a tab whose own `.meno` lacks
+  something stays as the document closes: docs/FILE-IO.md, *Save and Export*). Insert > Object makes a new
   one. The installers register the class (the NSIS hooks run
   `Meno.exe --register-ole` and `--unregister-ole`, for the user; the MSI
   writes the same keys for the machine), and so can a developer by hand.
