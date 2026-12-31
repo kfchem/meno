@@ -721,7 +721,8 @@ another time is not there with any.
   has none. The page keeps its last copy whole besides, one for
   every element whether looked at or edited, known again by its words and
   the size of its picture, so a paste on the same page needs nothing of the browser
-  but that. A paste's key is held until the browser's own paste event tells what is
+  but that. A paste into another element while something is still being copied takes
+  what is copied. A paste's key is held until the browser's own paste event tells what is
   pasted, for which it asks no leave; one that tells nothing within 300 ms, and the
   menu's Paste, read the clipboard, for which it may ask. Where the browser refuses a
   copy, the words and the record go by a copy event, or stay on this page alone, and

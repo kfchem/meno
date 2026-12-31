@@ -36,7 +36,7 @@ export async function inkIn(page: Page, box: Box): Promise<Ink> {
 export const pictureIn = async (page: Page, box: Box) => (await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { ...box, scale: 1 } })).data;
 
 /** Two frames drawn by the page, however long it takes to draw them. */
-const framesDrawn = (page: Page) => page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(null))))");
+export const framesDrawn = (page: Page) => page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(null))))");
 /** Whether what `picture` takes comes to stand still: twice the same, half a second and two frames between. What never stands is waited for no longer than 10 s. */
 export async function comesToRest(page: Page, picture: () => Promise<string>): Promise<boolean> {
   let last = await picture();
