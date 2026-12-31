@@ -232,6 +232,20 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   ones at once, and what was drawn of the label stays as it was, where it
   was, till its new letters are set (`components/textBatch`). So too for
   words on the page, another typeface and another size.
+- **A structure drawn otherwise where it stands** goes over from what is
+  drawn to what the document has, in `move`, from the frame of the input: a
+  bond's second line comes from its first, or closes onto it, and goes
+  across as it changes sides; a solid wedge or a bold bond opens from its
+  bond's line, or folds onto it; hashes, dashes and waves fade as the line
+  they stand for does; a ring's circle is as strong as its double bonds are
+  not; a ring's fill and a highlight come and go, and a colour goes over
+  from the old to the new (`quick`, as a control's colours do). A second
+  change on the way goes on from what is drawn then; Undo and Redo go as
+  the change did. The document is changed at once, and it is the document's
+  drawing that a click finds (`endOf`). A label's letters are the new ones
+  at once, and the bonds keep the room for them from that frame on: no line
+  ever runs through letters. A file opened, a tab chosen, a page not yet
+  seen and what the pointer leads are simply there (`utils/layoutOnWay`).
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,

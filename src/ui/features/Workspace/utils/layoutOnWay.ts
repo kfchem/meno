@@ -156,14 +156,18 @@ export const wayBetween = (was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, 
 /** The atoms of a structure's part of `d`, by id. */
 const idsOf = (d: LaidDrawing, p: LayoutPart): number[] => (p.its?.atoms ?? [p.atom]).map((k) => d.atoms[k].id);
 
-/** The structures of `end` laid out again since `was` was, of the atoms they were of, by their places among its parts: not one that an atom came to, or went from. */
+/** The structures of `end` laid out again since `was` was, of the atoms they were of, where those stood, by their places among its parts: not one that an atom came to, or went from, nor one put elsewhere at once (a file opened, whose atoms are numbered as those there were). */
 function laidAgain(was: LaidDrawing, end: LaidDrawing): Set<number> {
   const kept = new Set((was.layout.parts ?? []).map((p) => p.whose));
-  const now = new Set(end.atoms.map((a) => a.id));
+  const now = new Map(end.atoms.map((a) => [a.id, a]));
   const whole = new Set<number>();
   for (const p of was.layout.parts ?? []) {
     const ids = idsOf(was, p);
-    if (ids.every((id) => now.has(id))) for (const id of ids) whole.add(id);
+    const stands = (p.its?.atoms ?? [p.atom]).every((k) => {
+      const [a, b] = [was.atoms[k], now.get(was.atoms[k].id)];
+      return b && Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
+    });
+    if (stands) for (const id of ids) whole.add(id);
   }
   return new Set((end.layout.parts ?? []).flatMap((p, k) => ((p.whose && kept.has(p.whose)) || !idsOf(end, p).every((id) => whole.has(id)) ? [] : [k])));
 }
@@ -534,9 +538,14 @@ function sameLook(kind: Kind, a: Mark, b: Mark, wider: number): boolean {
   return !("r" in a) || a.r === (b as Circle).r;
 }
 
-const HEX = /^#[0-9a-f]{6}$/i;
-/** A colour `u` of the way from `a` to `b`: the one it goes to from half way on, where either is written otherwise than Meno's are. */
-const mixed = (a: string, b: string, u: number): string => (u >= 1 || a === b ? b : HEX.test(a) && HEX.test(b) ? colourMix(a, b, u) : u < 0.5 ? a : b);
+/** A colour written as "#rrggbb", or "#rgb", in full: none of any other. */
+const inFull = (c: string): string | null => (/^#[0-9a-f]{6}$/i.test(c) ? c : /^#[0-9a-f]{3}$/i.test(c) ? `#${[...c.slice(1)].map((d) => d + d).join("")}` : null);
+/** A colour `u` of the way from `a` to `b`: the one it goes to from half way on, where either is written otherwise. */
+function mixed(a: string, b: string, u: number): string {
+  if (u >= 1 || a === b) return b;
+  const [p, q] = [inFull(a), inFull(b)];
+  return p && q ? colourMix(p, q, u) : u < 0.5 ? a : b;
+}
 
 /** The drawing `e` of the way there, 0 to 1, its colours `tint` of theirs: what is on its way each at its place there, what stays as the end has it. */
 export function layoutOnWay(way: LayoutWay, e: number, tint = e): LaidOut {

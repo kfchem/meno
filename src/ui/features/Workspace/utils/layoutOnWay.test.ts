@@ -308,5 +308,10 @@ describe("a structure drawn otherwise where it stands", () => {
     expect(from(a, grown).goes).toBe(false);
     expect(from(grown, a).goes).toBe(false);
     expect(layoutOnWay(from(a, grown), 0).lines).toEqual(grown.layout.lines);
+    // (nor where another drawing stands in its place, its atoms numbered as those there were: a file opened)
+    const other = zigzag({ order: 2 }, "N");
+    const moved = other.atoms.map((x) => ({ ...x, x: x.x + 0.2 }) as Atom);
+    const opened = { ...other, atoms: moved, layout: layoutByStructure(moved, other.bonds as Bond[], opts, 40, structureLayouts(), [], false, new Map()) };
+    expect(from(a, opened).goes).toBe(false);
   });
 });

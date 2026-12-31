@@ -1671,9 +1671,14 @@ moves together, in the same time and the same way.
   go to is laid out once, and between it and the one they leave each line,
   shape, cap and label goes with the atoms it is drawn by
   (`utils/layoutOnWay.ts`, by whose each is: `Whose`, lib/chem/layout2d).
-  What only one of the two has - a double bond's second line that changes
-  sides, a wedge - fades out or in (`Layout.faint`). The first frame is the
-  drawing they leave and the last the one laid out, to the digit.
+  What only one of the two has parts from the line of its bond, or closes
+  onto it, where that bond is drawn by whole lines or one shape in both; else
+  it fades out or in (`Layout.faint`). The first frame is the drawing they
+  leave and the last the one laid out, to the digit. The same way is gone
+  where no atom moves and a structure is only drawn otherwise - an order, a
+  wedge, a colour, a ring's circle or fill (docs/LOOK.md, *Motion*): laid
+  out once at the change, whatever its size, and `DrawnLayout.end` is that
+  drawing meanwhile, which is what is hit.
   A layer of many parts - shapes, writing by hand, words on the page - has
   one frame callback for them all (`components/partFrames.ts`): a part has
   work at each frame (`usePartFrame`) only while something of it moves - a
