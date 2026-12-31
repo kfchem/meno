@@ -216,6 +216,18 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   word at their corner; and the number under one that a step numbered
   is as strong as it. Nothing of a structure, or by it, has a time of
   its own.
+- **Springs**: `SPRING_POP` for a button on the page coming into view: it
+  swells a little past its size once and settles (the selection's 3D
+  button); going, it shrinks eased, with no swell.
+- **Curves**: `EASE` for what comes in or moves; `EASE_LEAVE` for what
+  goes out of view; `EASE_SLIDE` for a panel sliding beside the canvas.
+- **A drawing style chosen** goes over in `move` as one movement: the
+  bonds, the labels and the words, and with them every gap and arrow, by
+  one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
+  *Drawing style*).
+- In CSS: `duration-150 ease-meno` for a control's colours (the base
+  layer does this for every button), `meno-fade-in` and `meno-fade-out`
+  for what comes and goes.
 - **A molecule in 3D holds still as it is changed** (`utils/heldStill`): it
   is drawn and turned about the middle of its atoms, and an atom more or
   fewer moves that middle. In the frame of the change everything drawn of it
@@ -230,18 +242,6 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   Redo do the same, and a change in the middle of one goes on from what is
   drawn. A molecule fewer than half of whose atoms were there before - a file
   opened, a page shown - is simply there.
-- **Springs**: `SPRING_POP` for a button on the page coming into view: it
-  swells a little past its size once and settles (the selection's 3D
-  button); going, it shrinks eased, with no swell.
-- **Curves**: `EASE` for what comes in or moves; `EASE_LEAVE` for what
-  goes out of view; `EASE_SLIDE` for a panel sliding beside the canvas.
-- **A drawing style chosen** goes over in `move` as one movement: the
-  bonds, the labels and the words, and with them every gap and arrow, by
-  one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
-  *Drawing style*).
-- In CSS: `duration-150 ease-meno` for a control's colours (the base
-  layer does this for every button), `meno-fade-in` and `meno-fade-out`
-  for what comes and goes.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
 - A highlight's strength is eased, not switched: on in `quick` with
