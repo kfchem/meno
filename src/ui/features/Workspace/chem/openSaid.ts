@@ -1,9 +1,9 @@
 /** What is said of a structure read from text and laid out (chem/fromSmiles): the stereo it leaves open, and what its drawing does not show. */
-import type { Model } from "../store/types";
+import type { Drawn, Model } from "../store/types";
 import type { NotShown } from "./smilesLaidOut";
 
-/** A structure read from a SMILES, as it goes onto the page: its drawing, and what is said of it - the stereo it leaves open, that it came as it was drawn, and what its marks state that the drawing does not show (`unshown`, a sentence each). */
-export type SmilesDrawn = Model & { stereoOpen?: StereoOpen; asCame?: string; notShown?: NotShown; unshown?: string[] };
+/** A structure read from a SMILES, as it goes onto the page: its drawing, and what is said of it - the stereo it leaves open, that it came as it was drawn, and what its marks state that the drawing does not show (`unshown`, a sentence each). A reaction's with its arrow and "+" signs (./reactionDrawn). */
+export type SmilesDrawn = Model & Pick<Drawn, "arrows" | "pluses"> & { stereoOpen?: StereoOpen; asCame?: string; notShown?: NotShown; unshown?: string[] };
 
 /**
  * A structure read from text, laid out and ready to go onto the page: what stereo it leaves open is worked out once it is there (`opens`,

@@ -23,7 +23,7 @@ import type { Arrow, Caption, EditorState } from "../store/types";
 import { seenArrow } from "./arrowWords";
 import { bondKeyOf } from "./bondKinds";
 import { wordsKey } from "./labelTyping";
-import { plainlyNoSmiles, UNIT } from "./looksLikeSmiles";
+import { plainlyNoSmiles, UNIT, readsAsReaction } from "./looksLikeSmiles";
 import { pastedLines } from "./pastedLines";
 import { pointedIn, unpointed } from "./fieldAim";
 import { putWords, type WordsPut } from "./putRows";
@@ -172,7 +172,8 @@ export function wordsTyped(store: Store, asked: NonNullable<EditorState["quickAd
   const over = asked.arrow != null;
   return {
     read: (text, others) => {
-      if (!text.trim() || !(over || (!others.length && (plainlyWords(text) || ionOfGroup(text))))) return null;
+      // (a reaction SMILES is a scheme of its own, over an arrow too)
+      if (!text.trim() || readsAsReaction(text) || !(over || (!others.length && (plainlyWords(text) || ionOfGroup(text))))) return null;
       return { reading: { typed: text, as: "words", over }, first: !beforeWords(others) };
     },
     draw: (r) => void putDownWords(store, asked, r),

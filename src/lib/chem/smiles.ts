@@ -141,7 +141,7 @@ export function readSmiles(text: string, { after = "refuse", overBonded = "refus
 }
 
 /** Whether every double bond in a ring is in one of seven atoms or fewer, where it is cis whatever is said. */
-function ringDoublesCis(atoms: number, bonds: readonly SmilesBond[], orders: readonly number[]): boolean {
+export function ringDoublesCis(atoms: number, bonds: readonly SmilesBond[], orders: readonly number[]): boolean {
   const rings = smallestRings(atoms, bonds.map((b) => [b.a1, b.a2] as const));
   return bonds.every((b, k) => {
     const own = orders[k] === 2 ? rings.filter((r) => r.includes(b.a1) && r.includes(b.a2)) : [];

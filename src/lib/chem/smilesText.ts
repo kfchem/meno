@@ -64,10 +64,8 @@ export function smilesText(text: string, after: AfterSpace, blocks = false): { m
   while (i < text.length) {
     const c = text[i];
     if (isSpace(c)) {
-      const from = block ? block.end : i;
-      let j = from;
-      while (isSpace(text[j])) j++;
-      if (j < text.length && after === "refuse") return stop(new SmilesError("space", block ? `there is more after the | at ${character(from - 1)}` : `there is ${spaceSaid(c)} after ${character(i - 1)}; a SMILES has none`, { at: from, length: 1 }));
+      const more = after === "refuse" ? afterFault(text, i, block) : null;
+      if (more) return stop(more);
       break;
     }
     if (c === "(" || c === ")" || c === ".") {
@@ -133,6 +131,13 @@ export function smilesText(text: string, after: AfterSpace, blocks = false): { m
     return stop(bareFault(text, i, marks[marks.length - 1]));
   }
   return { marks, fault: null, ...(block ? { block } : {}) };
+}
+
+/** What is wrong after a SMILES that ends at the space at `i`, and the block after it where it has one: anything there, where text after a space is refused. */
+export function afterFault(text: string, i: number, block: BlockPlace | null): SmilesError | null {
+  const from = block ? block.end : i;
+  if (!/[^ \t\n\r]/.test(text.slice(from))) return null;
+  return new SmilesError("space", block ? `there is more after the | at ${character(from - 1)}` : `there is ${spaceSaid(text[i])} after ${character(i - 1)}; a SMILES has none`, { at: from, length: 1 });
 }
 
 /**
