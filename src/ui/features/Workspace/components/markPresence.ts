@@ -3,7 +3,7 @@ import { useEditor } from "../store";
 import type { Talking } from "../store/slices/conversationsSlice";
 import type { Relation } from "../store/types";
 import type { Left } from "../utils/appear";
-import { MarkPresence, wordOf, type MarkGone, type MarkLook, type MarkStep } from "../utils/markPresence";
+import { MarkPresence, wordOf, type MarkGone, type MarkLook, type MarkPlace, type MarkStep } from "../utils/markPresence";
 import { selectionMoving } from "../utils/dragSelection";
 import { FAINT } from "./conversationLit";
 import { useDrawnClock } from "./drawnLayoutContext";
@@ -19,6 +19,9 @@ const KINDS = {
   caption: { left: (l: Gone) => l.captions, said: "captions" },
   shape: { left: (l: Gone) => l.brackets?.map((b) => b.s), said: null },
   relation: { left: (l: Gone) => l.relations, said: "relations" },
+  slide: { left: () => undefined, said: null },
+  cycle: { left: () => undefined, said: null },
+  ink: { left: () => undefined, said: null },
 } as const;
 
 /** The marks of `kind` conversations deleted and draw on, by their ids. */
@@ -34,6 +37,10 @@ export type Marks<T> = {
   wayIn: (id: number) => Way | null;
   /** Those that went, and how others were till they changed, still drawn: nothing of them takes the pointer. */
   gone: readonly MarkGone<T>[];
+  /** The mark, one of the page's, as it is drawn: on its way to a new place or size of its own, or - there - itself. */
+  placed: (item: T) => T;
+  /** Whether any is on its way. */
+  on: boolean;
 };
 
 /** A mark drawn at its size where it lies, `strength` strong. */
@@ -43,10 +50,11 @@ export const atStrength = (strength: number): Way => ({ size: 1, at: { x: 0, y: 
  * The one coming, going and changing of the page's marks of a `kind` by themselves (utils/markPresence), on the clock the drawing goes by:
  * how strong each of `items` is drawn now, and what is drawn on of those gone. What a file opened, a tab chosen or a talk shows is there at
  * once; so is what is there as this is first drawn - a picture's, a print's or a slide's drawing of the page is made anew for it. One that
- * came or went with a structure is that structure's (./wayWith). `look`, `from` and `last` as `MarkStep` has them.
+ * came or went with a structure is that structure's (./wayWith). `look`, `from` and `last` as `MarkStep` has them; `place`, for a kind
+ * whose marks go over to another place or size (the same one at every call).
  */
-export function useMarks<T extends { id: number }>(kind: keyof typeof KINDS, items: readonly T[], look: (item: T) => MarkLook, more: Pick<MarkStep<T>, "from" | "last" | "elsewhere" | "same"> = {}): Marks<T> {
-  const [presence] = useState(() => new MarkPresence<T>(look));
+export function useMarks<T extends { id: number }, P = unknown>(kind: keyof typeof KINDS, items: readonly T[], look: (item: T) => MarkLook, more: Pick<MarkStep<T>, "from" | "last" | "elsewhere" | "same"> = {}, place?: MarkPlace<T, P>): Marks<T> {
+  const [presence] = useState(() => new MarkPresence<T, P>(look, place));
   const [moving, setMoving] = useState(false);
   const [frame, setFrame] = useState(0);
   const step = useCallback(() => setFrame((n) => n + 1), []);
@@ -90,6 +98,8 @@ export function useMarks<T extends { id: number }>(kind: keyof typeof KINDS, ite
         return strength < 1 ? atStrength(strength) : null;
       },
       gone: now.on ? presence.going(now.at).filter((g) => !said.has(g.item.id)) : [],
+      placed: (item) => (now.on ? presence.placed(item, now.at) : item),
+      on: now.on,
     }),
     [presence, now, said],
   );

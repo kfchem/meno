@@ -70,11 +70,12 @@ import { NoticeAt } from "./NotesMark3D";
 import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
 import { atStrength, useMarks } from "./markPresence";
-import { wordOf } from "../utils/markPresence";
+import { wordOf, placeBetween, type MarkPlace } from "../utils/markPresence";
 import { useWayWith, wayOf, type Way } from "./wayWith";
 import { pairMiddles, ThinStrokes, ThinStrokesContext } from "./drawnInk";
 import { devicePx } from "../pageGl/units";
 import { roundHandleAt, roundInOf, roundsOf } from "./shapeRounds";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { boxRaycast, NO_RAYCAST, PartFramesProvider, pixelNow, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { useThingRef } from "../presenting/talkAway";
@@ -112,6 +113,7 @@ const ROUND = new THREE.Color(COLORS.highlight);
 
 type Pt = { x: number; y: number };
 type Box = Pick<ShapeGeometry, "x0" | "y0" | "x1" | "y1">;
+const boxAlone = ({ x0, y0, x1, y1 }: Box): Box => ({ x0, y0, x1, y1 });
 const sameBox = (a: Box, b: Box) => a.x0 === b.x0 && a.y0 === b.y0 && a.x1 === b.x1 && a.y1 === b.y1;
 
 /** Triangles of what a shape draws, in page units: its fill, and its line - told its middle line, to be widened about (components/drawnInk `widensAbout`). */
@@ -203,6 +205,18 @@ function ShapeLook({ s, pointPx, ink, opacity = 1, eases }: { s: ShapeGeometry &
 /** How a shape looks as it lies (utils/markPresence): not where - its box goes over to a new one by itself -, nor what is written at brackets. */
 const NOT_LOOK = ["id", "x0", "y0", "x1", "y1", "level", "stroke", "fill", "word", "around", "nearly"];
 const lookOf = (s: Shape) => ({ form: wordOf(s, NOT_LOOK), colour: `${s.stroke ?? ""} ${s.fill ?? ""}` });
+/** The box a shape lies in, or its ends, going over to another no hand gives it (utils/markPresence): not brackets, which go with what they are round. */
+const PLACE: MarkPlace<Shape, Box | null> = {
+  of: (s) => (s.kind === "brackets" ? null : boxAlone(s)),
+  between: (a, b, k) => a && b && placeBetween(a, b, k),
+  put: (s, box) => (box ? { ...s, ...box } : s),
+  moved: (was, now) => {
+    if (!was || !now) return null;
+    const by = { x: now.x0 - was.x0, y: now.y0 - was.y0 };
+    return Math.hypot(now.x1 - was.x1 - by.x, now.y1 - was.y1 - by.y) < 1e-6 * NOMINAL_BOND_LENGTH ? by : null;
+  },
+  shifted: (b, by) => b && { x0: b.x0 + by.x, y0: b.y0 + by.y, x1: b.x1 + by.x, y1: b.y1 + by.y },
+};
 /** How strong a shape being drawn out is drawn. */
 const DRAFT_INK = 0.75;
 
@@ -248,8 +262,6 @@ export default function Shapes2D() {
     },
     [gl, camera],
   );
-  // (the selected ones, their handles drawn all together)
-  const chosen = useMemo(() => shapes.flatMap((s, i) => (selShapes.has(s.id) ? [{ s: asDrawn(s), z: SHAPES_Z + i * SHAPES_STEP }] : [])), [shapes, selShapes, asDrawn]);
   // (brackets that came with what they are round, or left the page with it: as large and as strong as that is, about its middle - utils/bracketsOnWay)
   const leaving = useEditor((s) => s.leaving);
   const wayWith = useWayWith();
@@ -259,8 +271,16 @@ export default function Shapes2D() {
     : [];
   // (one put down, gone or changed by itself: utils/markPresence. One drawn out is seen already as it is put down, as strong as that was)
   const draftInk = useRef<number | null>(null);
-  const marks = useMarks("shape", shapes, lookOf, { from: () => draftInk.current });
+  const marks = useMarks("shape", shapes, lookOf, { from: () => draftInk.current }, PLACE);
   useLayoutEffect(() => void (draftInk.current = draft ? (draft.pair ? 1 : DRAFT_INK) : null), [draft]);
+  /** Where a shape is drawn, on its way to where it lies; there, none. */
+  const boxOf = (s: Shape): Box | undefined => {
+    const on = marks.placed(s);
+    return on === s ? undefined : on;
+  };
+  // (the selected ones, their handles drawn all together, each shape's where that is drawn)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- boxOf: another in each frame, asked only while any is on its way
+  const chosen = useMemo(() => shapes.flatMap((s, i) => (selShapes.has(s.id) ? [{ s: asDrawn(s), z: SHAPES_Z + i * SHAPES_STEP, on: boxOf(s) }] : [])), [shapes, selShapes, asDrawn, marks.on && marks]);
   // (one gone is under what lay over it; how one was, under how it is)
   const underOf = (id: number) => {
     const at = shapes.findIndex((s) => s.id >= id);
@@ -272,7 +292,7 @@ export default function Shapes2D() {
       <ThinStrokesContext.Provider value={thin}>
       <group>
         {shapes.map((s, i) => (
-          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} way={wayIn(s) ?? marks.wayIn(s.id)} />
+          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} way={wayIn(s) ?? marks.wayIn(s.id)} on={boxOf(s)} />
         )).concat(going.map(({ g, way }, i) => (
           <ShapeItem key={g.s.id} s={asDrawn(g.s)} z={SHAPES_Z + (shapes.length + i) * SHAPES_STEP} pointPx={pointPx} ink={ink} word={g.word} selected={g.selected} hovered={false} toWorld={toWorld} way={way} gone />
         )), marks.gone.map(({ key, item, strength }) => (
@@ -345,6 +365,7 @@ const ShapeItem = memo(function ShapeItem({
   hovered,
   toWorld,
   way = null,
+  on,
   gone = false,
 }: {
   s: Shape;
@@ -360,6 +381,8 @@ const ShapeItem = memo(function ShapeItem({
   toWorld: (cx: number, cy: number) => Pt;
   /** How large and how strong it is drawn while what it came or went with is on its way; there whole, none. */
   way?: Way | null;
+  /** The box it is drawn in, on its way to its own; there, none. */
+  on?: Box;
   /** Off the page, going from view with what it was round: nothing of it takes the pointer. */
   gone?: boolean;
 }) {
@@ -385,7 +408,7 @@ const ShapeItem = memo(function ShapeItem({
   const [shownBox, setShownBox] = useState<Box>(s);
   const going = s.kind === "brackets" && !sameBox(shownBox, s) && !pressHeld();
   if (!going && !sameBox(shownBox, s)) setShownBox(s);
-  const look = easing ? { ...s, radius: shownRound } : going ? { ...s, x0: shownBox.x0, y0: shownBox.y0, x1: shownBox.x1, y1: shownBox.y1 } : s;
+  const look = on ? { ...s, ...boxAlone(on), ...(easing ? { radius: shownRound } : {}) } : easing ? { ...s, radius: shownRound } : going ? { ...s, x0: shownBox.x0, y0: shownBox.y0, x1: shownBox.x1, y1: shownBox.y1 } : s;
   // (its handle drawn where its corners are drawn, not where they are going: the two go together)
   useLayoutEffect(() => {
     rounds.shown.set(s.id, shownRound);
@@ -617,7 +640,7 @@ function cursorOf(h: ShapeHandle | "round"): CursorName {
 }
 
 /** A handle of a selected shape, among all of theirs: the shape, how far over the others it is, which handle and where - the one that rounds a rectangle's corners standing where its curve begins, on the screen. */
-type HandleOf = { s: Shape; z: number; handle: ShapeHandle | "round"; at: Pt };
+type HandleOf = { s: Shape; /** The box it is drawn in, on its way to its own. */ on?: Box; z: number; handle: ShapeHandle | "round"; at: Pt };
 
 /**
  * The selected shapes' handles, drawn all together, the same size on the
@@ -626,7 +649,7 @@ type HandleOf = { s: Shape; z: number; handle: ShapeHandle | "round"; at: Pt };
  * in the highlight's colour. Dragged, each takes what it is at along, as
  * one step.
  */
-function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }[]; toWorld: (cx: number, cy: number) => Pt; pointPx: number }) {
+function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number; on?: Box }[]; toWorld: (cx: number, cy: number) => Pt; pointPx: number }) {
   const host = useHost();
   const store = useEditorStore();
   // (this document's corners, as its canvas draws them: shapeRounds)
@@ -638,7 +661,7 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }
   const px = 1 / useDrawnZoom();
   const all = useMemo<HandleOf[]>(
     () => [
-      ...chosen.flatMap(({ s, z }) => handlesOf(s).map(({ handle, at }) => ({ s, z, handle, at }))),
+      ...chosen.flatMap(({ s, z, on }) => handlesOf(on ? { ...s, ...boxAlone(on) } : s).map(({ handle, at }) => ({ s, z, handle, at }))),
       // (placed as the zoom is taken up: `lay`)
       ...(chosen.length === 1 && chosen[0].s.kind === "rect" ? [{ ...chosen[0], handle: "round" as const, at: { x: 0, y: 0 } }] : []),
     ],
@@ -657,7 +680,7 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }
       const drawn = pageLength(HANDLE_PX);
       const reach = reachAt(HANDLE_PX, 1 / px, drawn);
       all.forEach((h, i) => {
-        const at = h.handle === "round" ? (h.at = roundHandleAt(h.s, pointPx, pageLength(1), rounds)) : h.at;
+        const at = h.handle === "round" ? (h.at = roundHandleAt(h.on ? { ...h.s, ...boxAlone(h.on) } : h.s, pointPx, pageLength(1), rounds)) : h.at;
         m.makeScale(reach, reach, 1).setPosition(at.x, at.y, h.z + 0.003);
         hit.current?.setMatrixAt(i, m);
         m.makeScale(drawn, drawn, 1).setPosition(at.x, at.y, h.z + 0.003);

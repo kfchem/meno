@@ -33,7 +33,7 @@
  */
 import { longPressMs } from "../longPress";
 import * as THREE from "three";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import Text from "./PageText";
 import { useEditor, useEditorStore } from "../store";
@@ -44,6 +44,8 @@ import { setCursor } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
 import { swallowRelease } from "../utils/press";
 import { waitsToSee } from "../utils/pressKeys";
+import { placeBetween, type MarkPlace } from "../utils/markPresence";
+import { useMarks } from "./markPresence";
 import { pageAt } from "../utils/page";
 import { guideScale } from "../utils/guiding";
 import { dragSelection } from "../utils/dragSelection";
@@ -84,6 +86,24 @@ type Pt = { x: number; y: number };
 /** How near another slide's number one dragged is let go to take its place, in screen pixels at least. */
 const NUMBER_REACH_PX = 16;
 
+/** Where a slide lies, going over to another place or size no hand gives it (utils/markPresence): not a journal's column, whose height goes by itself. */
+type Placed = { x: number; y: number; w: number; h: number };
+const PLACE: MarkPlace<Slide, Placed | null> = {
+  of: (s) => (isColumn(s.paper) ? null : { x: s.x, y: s.y, w: s.w, h: s.h }),
+  between: (a, b, k) => a && b && placeBetween(a, b, k),
+  put: (s, at) => (at ? { ...s, ...at } : s),
+};
+/** The numbers and the lines between slides are marks by themselves: a slide's number, another as its place in the talk changes, comes as the last one goes; a line is from one slide to the next. */
+type Numbered = { id: number; n: number };
+type Joined = { id: number; from: Slide; to: Slide };
+const ALIKE = { form: "", colour: "" };
+const slideLook = () => ALIKE;
+const joinLook = () => ALIKE;
+const numberLook = ({ n }: Numbered) => ({ form: String(n), colour: "" });
+/** A number at a slide's corner, and how strong. */
+type NumberSeen = { n: number; strength: number };
+const NO_NUMBERS: readonly NumberSeen[] = [];
+
 export default function Slides2D() {
   const host = useHost();
   const slides = useEditor((s) => s.slides);
@@ -118,11 +138,14 @@ export default function Slides2D() {
   // a number being dragged onto another slide's: where it is, and the slide whose number it is over
   const [carried, setCarried] = useState<{ id: number; at: Pt; over: number | null } | null>(null);
 
-  const toWorld = (cx: number, cy: number): Pt => {
-    const rect = gl.domElement.getBoundingClientRect();
-    const p = pageAt(((cx - rect.left) / rect.width) * 2 - 1, -(((cy - rect.top) / rect.height) * 2 - 1), camera);
-    return { x: p.x, y: p.y };
-  };
+  const toWorld = useCallback(
+    (cx: number, cy: number): Pt => {
+      const rect = gl.domElement.getBoundingClientRect();
+      const p = pageAt(((cx - rect.left) / rect.width) * 2 - 1, -(((cy - rect.top) / rect.height) * 2 - 1), camera);
+      return { x: p.x, y: p.y };
+    },
+    [gl, camera],
+  );
   // the slide of the talk whose number a point is on, or a little way off - the nearest, other than `not`; none anywhere else on a slide,
   // so that a number let go there leaves the talk's order as it was (a print frame is in no talk)
   const numberAt = (p: Pt, not: number): number | null => {
@@ -182,26 +205,60 @@ export default function Slides2D() {
 
   // (the talk's slides - numbered, and joined each to the next - without the print frames)
   const talk = useMemo(() => talkOf(slides), [slides]);
-  const joins = useMemo(() => talk.slice(1).map((s, i) => joinOf(talk[i], s)), [talk]);
-  const numbers = useMemo(() => new Map(talk.map((s, i) => [s.id, i + 1])), [talk]);
-  const joinSeen = useCallback(() => JOIN * seen.current, []);
+  // (one put down, gone, or given another place or size by itself: utils/markPresence - its line, its number and the lines to it as strong
+  //  as each other in every frame. In a talk each is as the talk has it)
+  const numbered = useMemo(() => talk.map((s, i): Numbered => ({ id: s.id, n: i + 1 })), [talk]);
+  const joined = useMemo(() => talk.slice(1).map((s, i): Joined => ({ id: talk[i].id * 1e6 + s.id, from: talk[i], to: s })), [talk]);
+  const marks = useMarks("slide", slides, slideLook, {}, PLACE);
+  const numbers = useMarks("slide", numbered, numberLook);
+  const lines = useMarks("slide", joined, joinLook);
+  const onWay = marks.on || numbers.on || lines.on;
+  const places = new Map(numbered.map((x) => [x.id, x.n]));
+  /** A slide's numbers on their way: the one it has, and those it had. */
+  const numbersOf = (id: number): readonly NumberSeen[] => {
+    if (!numbers.on) return NO_NUMBERS;
+    const n = places.get(id);
+    const were = numbers.gone.filter((g) => g.item.id === id).map((g) => ({ n: g.item.n, strength: g.strength }));
+    const own = n == null ? 1 : (numbers.wayIn(id)?.strength ?? 1);
+    return own === 1 && !were.length ? NO_NUMBERS : [...were, ...(n == null ? [] : [{ n, strength: own }])];
+  };
+  // (what each part draws set as the frame's step is taken, its place with it: the parts' own work may be done before that in the frame)
+  // (and once more as they are there)
+  const wasOn = useRef(false);
+  useLayoutEffect(() => {
+    if (!onWay && !wasOn.current) return;
+    wasOn.current = onWay;
+    const px = 1 / ((camera as THREE.OrthographicCamera).zoom || 1);
+    for (const part of parts) part(px, 0);
+  }, [onWay, marks, numbers, lines, parts, camera]);
   const carriedSeen = useCallback(() => 0.85, []);
-  if (!slides.length || (gone && presenting)) return null;
+  const carry = useRef(startCarry);
+  carry.current = startCarry;
+  const onCarry = useCallback((id: number, ev: PointerEvent) => carry.current(id, ev), []);
+  if ((!slides.length && !onWay) || (gone && presenting)) return null;
   return (
     <PartFrames.Provider value={parts}>
       <group position={[0, 0, Z]}>
-        {joins.map((j, i) => (j ? <Join key={`${talk[i].id}-${talk[i + 1].id}`} from={j.from} to={j.to} h={Math.min(talk[i].h, talk[i + 1].h)} opacity={joinSeen} /> : null))}
-        {slides.map((s) => (
+        {[...joined.map((x) => ({ x, strength: lines.wayIn(x.id)?.strength ?? 1 })), ...lines.gone.map((g) => ({ x: g.item, strength: g.strength }))].map(({ x, strength }) => {
+          const [from, to] = [marks.placed(x.from), marks.placed(x.to)];
+          const j = joinOf(from, to);
+          return j && <SlideJoin key={x.id} from={j.from} to={j.to} h={Math.min(from.h, to.h)} seen={seen} strength={strength} />;
+        })}
+        {[...slides.map((s) => ({ s, strength: marks.wayIn(s.id)?.strength ?? 1, left: false })), ...marks.gone.map((g) => ({ s: g.item, strength: g.strength, left: true }))].map(({ s, strength, left }) => (
           <SlideFrame
             key={s.id}
-            s={s}
-            n={numbers.get(s.id) ?? null}
+            s={left ? s : marks.placed(s)}
+            lies={s}
+            n={places.get(s.id) ?? null}
+            numbers={numbersOf(s.id)}
+            strength={strength}
+            gone={left}
             seen={seen}
             font={font}
-            selected={selSlides.has(s.id)}
-            lit={hovered === s.id || carried?.over === s.id}
+            selected={!left && selSlides.has(s.id)}
+            lit={!left && (hovered === s.id || carried?.over === s.id)}
             toWorld={toWorld}
-            onCarry={startCarry}
+            onCarry={onCarry}
           />
         ))}
         <StepMarks2D font={font} seen={seen} />
@@ -213,6 +270,22 @@ export default function Slides2D() {
       </group>
     </PartFrames.Provider>
   );
+}
+
+/** The line from a slide to the next, `strength` strong while it comes or goes. */
+function SlideJoin({ from, to, h, seen, strength }: { from: Pt; to: Pt; h: number; seen: { readonly current: number }; strength: number }) {
+  const strong = useRef(strength);
+  strong.current = strength;
+  const opacity = useCallback(() => JOIN * seen.current * strong.current, [seen]);
+  return <Join from={from} to={to} h={h} opacity={opacity} />;
+}
+
+/** A slide's number at its corner, `strength` strong while it comes or goes. */
+function NumberSeenAt({ n, font, h, seen, strength }: { n: number; font: string | null; h: number; seen: { readonly current: number }; strength: number }) {
+  const strong = useRef(strength);
+  strong.current = strength;
+  const opacity = useCallback(() => seen.current * strong.current, [seen]);
+  return <SlideNumber n={n} font={font} opacity={opacity} h={h} />;
 }
 
 /**
@@ -245,9 +318,14 @@ function sidesOf(s: Pick<Slide, "w" | "h">, line: number): [number, number, numb
   ];
 }
 
-function SlideFrame({
+// (drawn again only as it changes: one coming, going or growing leaves the others as they are)
+const SlideFrame = memo(function SlideFrame({
   s,
+  lies,
   n,
+  numbers,
+  strength,
+  gone,
   seen,
   font,
   selected,
@@ -255,9 +333,16 @@ function SlideFrame({
   toWorld,
   onCarry,
 }: {
+  /** The slide as it is drawn, and as it lies: the same, but on its way there. */
   s: Slide;
+  lies: Slide;
   /** Its place in the talk, from 1; none for a print frame, which is in no talk. */
   n: number | null;
+  /** Its numbers, where one comes or goes: those going, and the one it has. */
+  numbers: readonly NumberSeen[];
+  /** How strong it is drawn, coming or going; and off the page, going: nothing of it takes the pointer. */
+  strength: number;
+  gone: boolean;
   seen: { readonly current: number };
   font: string | null;
   selected: boolean;
@@ -272,6 +357,8 @@ function SlideFrame({
   useEffect(() => () => material.dispose(), [material]);
   // (how much it is seen, eased; and its line's ink - thinner than a device pixel, as much fainter: pageGl/units `thinLine`)
   const shown = useRef(REST);
+  const strong = useRef(strength);
+  strong.current = strength;
   const ink = useRef(1);
   // (how high it is seen: a column's eased to where what is in it has it, any other's as it is)
   const high = useRef(s.h);
@@ -295,7 +382,7 @@ function SlideFrame({
     material.color.set(selected ? COLORS.highlight : COLORS.base);
     const near = Math.abs(shown.current - to) < 1e-3;
     shown.current = near ? to : follow(shown.current, to, Math.min(dt, 1 / 20), TAU.quick);
-    material.opacity = shown.current * ink.current;
+    material.opacity = shown.current * ink.current * strong.current;
     if (!near) invalidate();
   });
 
@@ -395,7 +482,7 @@ function SlideFrame({
       const drawn = thinLine(pageLength(LINE_PX), px / gl.getPixelRatio());
       const line = drawn.width;
       ink.current = drawn.ink;
-      material.opacity = shown.current * ink.current;
+      material.opacity = shown.current * ink.current * strong.current;
       const edge = 2 * EDGE_PX * px;
       // (its top edge where it is: only the bottom one comes and goes)
       const down = (s.h - high.current) / 2;
@@ -403,13 +490,20 @@ function SlideFrame({
         const y = mid + down;
         lines.current[k]?.position.set(x, y, 0);
         lines.current[k]?.scale.set(w, h, 1);
+        if (lies !== s) return;
         bands.current[k]?.position.set(x, y, 0);
         bands.current[k]?.scale.set(k < 2 ? w + edge : edge, k < 2 ? edge : h + edge, 1);
       });
+      // (a press takes it where it lies, not on its way there)
+      if (lies !== s)
+        sidesOf(lies, line).forEach(([x, y, w, h], k) => {
+          bands.current[k]?.position.set(lies.x - s.x + x, lies.y - s.y + y, 0);
+          bands.current[k]?.scale.set(k < 2 ? w + edge : edge, k < 2 ? edge : h + edge, 1);
+        });
     }),
-    [s.w, s.h],
+    [s.x, s.y, s.w, s.h, lies.x, lies.y, lies.w, lies.h],
   );
-  const opacity = useCallback(() => seen.current, [seen]);
+  const opacity = useCallback(() => seen.current * strong.current, [seen]);
   const now = performance.now();
   return (
     <group position={[s.x, s.y, 0]}>
@@ -419,7 +513,7 @@ function SlideFrame({
         </mesh>
       ))}
       {/* (what a press takes - never drawn: a pointer finds it all the same) */}
-      {[0, 1, 2, 3].map((k) => (
+      {!gone && [0, 1, 2, 3].map((k) => (
         <mesh key={`edge-${k}`} ref={(m) => void (bands.current[k] = m)} onPointerOver={over} onPointerOut={out} onPointerDown={(e) => onDown(e, false)}>
           <planeGeometry args={[1, 1]} />
           <meshBasicMaterial visible={false} transparent opacity={0} depthWrite={false} />
@@ -428,6 +522,7 @@ function SlideFrame({
       <group
         position={[-s.w / 2, s.h / 2, 0.002]}
         onPointerOver={() => {
+          if (gone) return;
           over();
           setCursor(gl.domElement, "move");
         }}
@@ -436,23 +531,26 @@ function SlideFrame({
           setCursor(gl.domElement, null);
         }}
         // (a print frame's name is as its edge: never carried into a talk)
-        onPointerDown={(e) => onDown(e, n != null)}
+        onPointerDown={(e) => !gone && onDown(e, n != null)}
       >
-        {n != null ? <SlideNumber n={n} font={font} opacity={opacity} h={s.h} /> : <FrameName name={s.paper ? frameName(s.paper) : ""} font={font} opacity={opacity} />}
+        {(numbers.length ? numbers : n != null ? [{ n, strength: 1 }] : []).map((x) => (
+          <NumberSeenAt key={x.n} n={x.n} font={font} seen={seen} strength={x.strength} h={s.h} />
+        ))}
+        {s.paper && <FrameName name={frameName(s.paper)} font={font} opacity={opacity} />}
       </group>
       {held && <HeldLight b={{ x0: -s.w / 2, x1: s.w / 2, y0: -s.h / 2, y1: s.h / 2 }} at={held} held={held} now={now} z={-0.001} />}
       {/* (a print frame is as large as its paper: no handles) */}
-      {selected && !s.paper && <Handles s={s} toWorld={toWorld} />}
+      {selected && !s.paper && <Handles s={lies} on={s} toWorld={toWorld} />}
     </group>
   );
-}
+});
 
 /**
  * A selected slide's handles, one at each corner, as large on the page at
  * every zoom, a press taking each from as far on the screen: dragged, it makes the slide larger or smaller - its
  * proportions kept, the opposite corner where it was - as one step.
  */
-function Handles({ s, toWorld }: { s: Slide; toWorld: (cx: number, cy: number) => Pt }) {
+function Handles({ s, on, toWorld }: { s: Slide; /** As it is drawn, on its way to where it lies. */ on: Slide; toWorld: (cx: number, cy: number) => Pt }) {
   const store = useEditorStore();
   const { camera, gl } = useThree();
   const handles = useRef<(THREE.Group | null)[]>([]);
@@ -464,12 +562,13 @@ function Handles({ s, toWorld }: { s: Slide; toWorld: (cx: number, cy: number) =
       h?.children[0]?.scale.setScalar(reach);
     });
   }, []);
-  const corners = [
-    { x: s.x - s.w / 2, y: s.y - s.h / 2 },
-    { x: s.x + s.w / 2, y: s.y - s.h / 2 },
-    { x: s.x + s.w / 2, y: s.y + s.h / 2 },
-    { x: s.x - s.w / 2, y: s.y + s.h / 2 },
+  const cornersOf = (of: Slide): Pt[] => [
+    { x: of.x - of.w / 2, y: of.y - of.h / 2 },
+    { x: of.x + of.w / 2, y: of.y - of.h / 2 },
+    { x: of.x + of.w / 2, y: of.y + of.h / 2 },
+    { x: of.x - of.w / 2, y: of.y + of.h / 2 },
   ];
+  const corners = cornersOf(s);
   const startScale = (k: number, ev: PointerEvent) => {
     const fixed = corners[(k + 2) % 4];
     const grabbed = corners[k];
@@ -501,11 +600,11 @@ function Handles({ s, toWorld }: { s: Slide; toWorld: (cx: number, cy: number) =
   };
   return (
     <group>
-      {corners.map((c, k) => (
+      {cornersOf(on).map((c, k) => (
         <group
           key={k}
           ref={(g) => void (handles.current[k] = g)}
-          position={[c.x - s.x, c.y - s.y, 0.003]}
+          position={[c.x - on.x, c.y - on.y, 0.003]}
           onPointerOver={() => setCursor(gl.domElement, k % 2 === 0 ? "corner-up" : "corner-down")}
           onPointerOut={() => setCursor(gl.domElement, null)}
           onPointerDown={(e) => {

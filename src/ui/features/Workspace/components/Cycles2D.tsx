@@ -18,6 +18,7 @@ import ReactionArrow2D from "./ReactionArrow2D";
 import { useDrawnZoom } from "./drawnLayoutContext";
 import { holdLight, holdOrMove } from "../utils/holdPress";
 import { pressMovedUnder } from "./viewGoal";
+import { useMarks } from "./markPresence";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
@@ -45,6 +46,10 @@ const HANDLE_AT = -Math.PI / 4;
  * a handle at each end of its arrows sets how far that end stops short of
  * what it points at (its menu gives it back the cycle's own).
  */
+/** How a cycle looks (utils/markPresence): one put down or taken off comes and goes; its own changes it eases by itself (`CycleChange`), its size is as it is set. */
+const LOOK = { form: "", colour: "" };
+const lookOf = () => LOOK;
+
 export default function Cycles2D() {
   const cycles = useEditor((s) => s.cycles);
   const model = useEditor((s) => s.model);
@@ -64,23 +69,29 @@ export default function Cycles2D() {
     },
     [gl, camera],
   );
+  const marks = useMarks("cycle", cycles, lookOf);
+  // (one taken off drawn on by what drew it, by the same key: as it was, what lay on it gone or not)
+  const drawn = [...cycles.map((c) => ({ c, strength: marks.wayIn(c.id)?.strength, gone: false })), ...marks.gone.map((g) => ({ c: g.item, strength: g.strength, gone: true }))];
   return (
     <group>
-      {cycles.map((c) => (
+      {drawn.map(({ c, strength, gone }) => (
         <ThingGroup key={c.id} thing={`cycle:${c.id}`}>
-          <CycleItem c={c} things={things} selected={sel.has(c.id)} hovered={hovered === c.id} zoom={zoom} toWorld={toWorld} />
+          <CycleItem c={c} things={things} selected={!gone && sel.has(c.id)} hovered={!gone && hovered === c.id} zoom={zoom} toWorld={toWorld} strength={strength} gone={gone} />
         </ThingGroup>
       ))}
     </group>
   );
 }
 
-function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; things: ReturnType<typeof cycleThings>; selected: boolean; hovered: boolean; zoom: number; toWorld: (cx: number, cy: number) => Pt }) {
+function CycleItem({ c, things, selected, hovered, zoom, toWorld, strength = 1, gone }: { /** How strong it is drawn, coming or going; and off the page, going: nothing of it takes the pointer. */ strength?: number; gone: boolean; c: Cycle; things: ReturnType<typeof cycleThings>; selected: boolean; hovered: boolean; zoom: number; toWorld: (cx: number, cy: number) => Pt }) {
   const store = useEditorStore();
   const invalidate = useThree((st) => st.invalidate);
   const camera = useThree((st) => st.camera);
   // (what is on it, eased: the circle opens round what comes on and closes after what goes off)
-  const now = useMemo(() => membersOn(c, things).map((m) => ({ ...m, key: thingKey(things[m.index]) })), [c, things]);
+  const members = useMemo(() => membersOn(c, things).map((m) => ({ ...m, key: thingKey(things[m.index]) })), [c, things]);
+  const last = useRef(members);
+  if (!gone) last.current = members;
+  const now = last.current;
   const ease = useRef(new CycleEase());
   ease.current.take(now);
   // (and the cycle's own changes: turned round, an arrow coming in or going out put there or taken away)
@@ -303,20 +314,20 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; 
       {arrows.map((a, i) => {
         const dx = (Math.cos(a.angle) * a.length) / 2;
         const dy = (Math.sin(a.angle) * a.length) / 2;
-        return <ReactionArrow2D key={i} x1={a.x - dx} y1={a.y - dy} x2={a.x + dx} y2={a.y + dy} form={a} color={a.color} headScale={a.headScale} />;
+        return <ReactionArrow2D key={i} x1={a.x - dx} y1={a.y - dy} x2={a.x + dx} y2={a.y + dy} form={a} color={a.color} headScale={a.headScale} strength={strength} />;
       })}
       {/* (lit along its line under the pointer, and more while it is selected) */}
       {lit > 0 && (
         <mesh position={[c.x, c.y, -0.001]} userData={selected ? OVER_ALL : AS_ITS_OWN}>
           <ringGeometry args={[Math.max(0, c.r - litWide * 0.7), c.r + litWide * 0.7, 128]} />
-          <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={lit} depthTest={false} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={lit * strength} depthTest={false} depthWrite={false} toneMapped={false} />
         </mesh>
       )}
       {/* (what takes a press on its line: unseen) */}
-      <mesh position={[c.x, c.y, 0.001]} userData={{ takes: onLine }} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown}>
+      {!gone && <mesh position={[c.x, c.y, 0.001]} userData={{ takes: onLine }} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown}>
         <ringGeometry args={[Math.max(0, c.r - slack), c.r + slack, 128]} />
         <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
-      </mesh>
+      </mesh>}
       {ends.map((end) => (
         <group key={end.key} position={[c.x + c.r * Math.cos(end.at), c.y + c.r * Math.sin(end.at), 0.002]} userData={OVER_ALL} onPointerDown={(e) => onEnd(e, end)}>
           {/* (what a press takes: the hand's reach on the screen, unseen) */}
