@@ -5,14 +5,14 @@ import { PAGE_PX } from "./pageScale";
 type P = { x: number; y: number };
 type Seg = { x1: number; y1: number; x2: number; y2: number };
 
-/** What a sign is kept off: the drawing's letters, each its outline (convex, in order round), and its lines. */
+/** What a sign is kept off: the drawing's letters and the signs beside it, each its outline (convex, in order round), and the lines there, its bonds' and its arrows'. */
 export type InkNear = { letters: readonly (readonly P[])[]; lines: readonly Seg[] };
 
 const SIGN = NOTES_MARK_PX * PAGE_PX;
 const GAP = NOTES_MARK_GAP_PX * PAGE_PX;
-/** The steps a sign is moved by - fine, so that it does not hop as an atom is dragged past it -, and how many of them out and up it may go: a sign and a half, so that it stays the curve's. */
+/** The steps a sign is moved by - fine, so that it does not hop as an atom is dragged past it -, and how many of them out and up it may go: two signs, past a letter that hangs beside it, and no further, so that it stays the curve's. */
 const STEP = SIGN / 12;
-const STEPS = 18;
+const STEPS = 24;
 /** How far from a letter or a line a sign is kept. */
 const CLEAR = SIGN / 8;
 
@@ -26,7 +26,7 @@ export const SIGN_REACH = GAP + SIGN + STEPS * STEP + CLEAR;
 
 /**
  * Where the sign of a curved arrow stands (components/PushArrows2D): beside the top right corner `at` of its curve, as that of any other
- * thing is, or, where it would lie there on a letter or a line of the drawing - an O the curve ends at, a bond it goes round -, the nearest
+ * thing is, or, where it would lie there on a letter, a line or another sign - an O the curve ends at, a bond it goes round, the next arrow's head -, the nearest
  * place out and up from there that is clear of them; clear of the letters alone, where none is of both; and at its corner where none is.
  */
 export function signClear(at: P, { letters, lines }: InkNear): P {
@@ -43,7 +43,23 @@ export function signClear(at: P, { letters, lines }: InkNear): P {
     });
   };
   const onLine = (way: P) => lines.some((l) => segmentMeetsBox({ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }, box(way)));
-  const off = WAYS.filter((way) => !onLetter(way));
-  const way = off.find((w) => !onLine(w)) ?? off[0] ?? { x: 0, y: 0 };
-  return { x: at.x + way.x, y: at.y + way.y };
+  let off: P | null = null;
+  let way: P | null = null;
+  for (const w of WAYS) {
+    if (onLetter(w)) continue;
+    off ??= w;
+    if (onLine(w)) continue;
+    way = w;
+    break;
+  }
+  const by = way ?? off ?? { x: 0, y: 0 };
+  return { x: at.x + by.x, y: at.y + by.y };
 }
+
+/** The box the sign of the place `at` takes, for the next one to be kept off it. */
+export const signBox = (at: P): P[] => [
+  { x: at.x + GAP, y: at.y - SIGN },
+  { x: at.x + GAP + SIGN, y: at.y - SIGN },
+  { x: at.x + GAP + SIGN, y: at.y },
+  { x: at.x + GAP, y: at.y },
+];

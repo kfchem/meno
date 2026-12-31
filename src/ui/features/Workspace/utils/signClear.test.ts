@@ -5,7 +5,7 @@ import { acsWorldOptions, NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/
 import { labelHulls, labelSetOf, layoutMolecule, type Atom, type Bond } from "../../../../lib/chem/layout2d";
 import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "./molecule3d";
 import { PAGE_PX } from "./pageScale";
-import { signClear } from "./signClear";
+import { signBox, signClear } from "./signClear";
 
 const [SIGN, GAP] = [NOTES_MARK_PX * PAGE_PX, NOTES_MARK_GAP_PX * PAGE_PX];
 /** A box of ink, its corners in order round. */
@@ -44,6 +44,18 @@ describe("the sign of a curved arrow", () => {
     const letter = block(0, -2 * SIGN, GAP + SIGN / 3, 2 * SIGN);
     expect(signAt(signClear(at, { letters: [letter], lines: grid })).x0).toBeGreaterThan(GAP + SIGN / 3);
     expect(signClear(at, { letters: [block(-9, -9, 9, 9)], lines: [] })).toEqual(at);
+  });
+
+  it("is off the sign that stands there already", () => {
+    const first = signClear(at, { letters: [], lines: [] });
+    const next = signClear(at, { letters: [signBox(first)], lines: [] });
+    expect(signAt(next).x0 >= signAt(first).x1 || signAt(next).y0 >= signAt(first).y1).toBe(true);
+  });
+
+  it("goes past a whole letter beside it, and no further than two of its own size", () => {
+    // (a letter as high as the sign and four fifths more, and wide: only up past it; one of twice and a half: nowhere, so it stays)
+    expect(signAt(signClear(at, { letters: [block(-L, -2 * SIGN, 9 * SIGN, 0.8 * SIGN)], lines: [] })).y0).toBeGreaterThan(0.8 * SIGN);
+    expect(signClear(at, { letters: [block(-L, -2 * SIGN, 9 * SIGN, 1.5 * SIGN)], lines: [] })).toEqual(at);
   });
 
   it("is off the O a carbonyl's curved arrow ends at", () => {
