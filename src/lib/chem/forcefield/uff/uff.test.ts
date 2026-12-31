@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { FieldMolecule } from "../field";
-import { angleAt, between, built, made, moleculeOf, scattered, settled, stream, type Step } from "../places.fixtures";
+import { angleAt, atRest, between, built, made, moleculeOf, scattered, stream, type Step } from "../places.fixtures";
 import { ELECTRONEGATIVITY } from "./electronegativities";
 import { bending, bendOf, invertingOf, naturalLength, stretching, turningOf } from "./parameters";
 import { UFF_TYPES } from "./table";
@@ -87,7 +87,7 @@ describe("the paper's own numbers", () => {
   ])("%s turns over %f kcal/mol", (_, printed, within, steps, low, high) => {
     const at = (turn: number) => {
       const { molecule, x } = built(steps(turn));
-      return settled(made(uff(molecule)), x, 60);
+      return atRest(made(uff(molecule)), x);
     };
     expect(Math.abs(at(high) - at(low) - printed)).toBeLessThan(within);
   });
@@ -102,7 +102,7 @@ describe("the paper's own numbers", () => {
     ["acrolein", [["C"], ["C", 0, 1.33, undefined, 0, undefined, 0, 2], ["C", 1, 1.47, 0, 121], ["O", 2, 1.22, 1, 121, 0, 180, 2], ["H", 0, 1.09, 1, 120, 2, 0], ["H", 0, 1.09, 1, 120, 2, 180], ["H", 1, 1.09, 0, 120, 2, 180], ["H", 2, 1.09, 3, 120, 1, 180]], [[0, 1, 1.335], [1, 2, 1.472], [2, 3, 1.22]], [[0, 1, 2, 121.2]]],
   ])("%s has the paper's lengths and angle", (_, steps, lengths, angles) => {
     const { molecule, x } = built(steps);
-    settled(made(uff(molecule)), x);
+    atRest(made(uff(molecule)), x);
     for (const [i, j, d] of lengths) expect(Math.abs(between(x, i, j) - d)).toBeLessThan(0.001);
     for (const [i, j, k, a] of angles) expect(Math.abs(angleAt(x, i, j, k) - a)).toBeLessThan(0.06);
   });
@@ -176,25 +176,25 @@ describe("what every force field must do", () => {
     const x = new Float64Array(36);
     const next = stream(3);
     for (let i = 0; i < 12; i++) x.set([(i < 6 ? 1.4 : 2.5) * Math.cos((i * Math.PI) / 3), (i < 6 ? 1.4 : 2.5) * Math.sin((i * Math.PI) / 3), 0.6 * next() - 0.3], 3 * i);
-    settled(made(uff(benzene)), x);
+    atRest(made(uff(benzene)), x);
     // (flat: the turn about every ring bond comes to its angle sum)
     for (let i = 0; i < 6; i++) {
       expect(between(x, i, (i + 1) % 6)).toBeCloseTo(1.399, 2);
       expect(angleAt(x, i, (i + 1) % 6, (i + 2) % 6)).toBeCloseTo(120, 3);
     }
     const ammonia = built([["N"], ["H", 0, 1.04], ["H", 0, 1.04, 1, 119], ["H", 0, 1.04, 1, 119, 2, 170]]);
-    settled(made(uff(ammonia.molecule)), ammonia.x);
+    atRest(made(uff(ammonia.molecule)), ammonia.x);
     expect(angleAt(ammonia.x, 1, 0, 2)).toBeCloseTo(106.7, 1);
   });
 
   it("holds a square planar and an octahedral metal at their angles", () => {
     const platinum: FieldMolecule = { atoms: [{ el: "Pt" }, ...["Cl", "Cl", "F", "F"].map((el) => ({ el }))], bonds: [1, 2, 3, 4].map((b) => ({ a: 0, b, order: 1 })) };
     const square = Float64Array.from([0, 0, 0, 2.3, 0.3, 0.2, 0.2, 2.2, -0.3, -2, 0.1, 0.3, 0.3, -2, 0.1]);
-    settled(made(uff(platinum, WITH_METALS)), square);
+    atRest(made(uff(platinum, WITH_METALS)), square);
     for (const [i, j, a] of [[1, 2, 90], [2, 3, 90], [3, 4, 90], [4, 1, 90], [1, 3, 180], [2, 4, 180]]) expect(Math.abs(angleAt(square, i, 0, j) - a)).toBeLessThan(0.01);
     const cobalt: FieldMolecule = { atoms: [{ el: "Co", charge: -3 }, ...Array.from({ length: 6 }, () => ({ el: "F" }))], bonds: [1, 2, 3, 4, 5, 6].map((b) => ({ a: 0, b, order: 1 })) };
     const eight = Float64Array.from([0, 0, 0, 1.9, 0.2, 0.1, -1.8, 0.1, 0.2, 0.2, 1.9, -0.1, 0.1, -1.9, 0.3, 0.2, -0.1, 1.9, -0.2, 0.2, -1.9]);
-    settled(made(uff(cobalt, WITH_METALS)), eight);
+    atRest(made(uff(cobalt, WITH_METALS)), eight);
     for (let i = 1; i <= 6; i++) for (let j = i + 1; j <= 6; j++) expect(Math.abs(angleAt(eight, i, 0, j) - (j === i + 1 && i % 2 ? 180 : 90))).toBeLessThan(0.01);
   });
 

@@ -7,7 +7,8 @@
  * open. A nitrogen of an amide and a sulfonamide at once is a sulfonamide's: there are bonds from a sulfonamide's nitrogen to a carbonyl
  * carbon, and none from an amide's to a sulfone's sulfur.
  */
-import { bondOrders, oneForm, type Drawn, type MmffMolecule } from "./molecule";
+import type { FieldMolecule, Refused } from "../field";
+import { bondOrders, oneForm, type Drawn } from "./molecule";
 import { typingRings, type TypingRings } from "./rings";
 import { elementOf } from "../../elements";
 import { aromaticTypes, hydrogenTypes, numericTypes } from "./tables";
@@ -22,8 +23,6 @@ export type Typed = {
   cations: readonly (readonly number[])[];
   drawn: Drawn;
 };
-/** Why a molecule has no types: each reason a sentence, and the atoms it is for. */
-export type Refused = { refused: readonly string[]; atoms: readonly number[] };
 
 const HALOGENS = new Map([["F", "F"], ["Cl", "CL"], ["Br", "BR"], ["I", "I"]]);
 const IONS = new Map([
@@ -361,7 +360,7 @@ function reason(a: Around, i: number): string {
 }
 
 /** What the field has nothing for, whatever the atoms: told before any type is looked for. */
-function outside(m: MmffMolecule): string[] {
+function outside(m: FieldMolecule): string[] {
   const told = new Set<string>();
   for (const b of m.bonds) {
     if (b.endpoints?.length) told.add("MMFF94 has nothing for a ring or chain bound through all its atoms.");
@@ -373,7 +372,7 @@ function outside(m: MmffMolecule): string[] {
 }
 
 /** The types of a molecule's atoms, every hydrogen one of them; or why it has none. */
-export function mmffTypes(molecule: MmffMolecule): Typed | Refused {
+export function mmffTypes(molecule: FieldMolecule): Typed | Refused {
   const told = outside(molecule);
   if (told.length) return { refused: told, atoms: [] };
   const drawn = oneForm(molecule);

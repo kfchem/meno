@@ -10,19 +10,20 @@ export type FieldBond = { a: number; b: number; order: number; dative?: boolean;
 /** A molecule, or several: every hydrogen an atom. */
 export type FieldMolecule = { atoms: readonly FieldAtom[]; bonds: readonly FieldBond[] };
 
-/** The kinds of term a field may have. */
-export type TermKind = "bonds" | "angles" | "torsions" | "inversions" | "van der Waals";
+/** The kinds of term a field may have, each by its own field's name for it. */
+export type TermKind = "bonds" | "angles" | "stretch-bends" | "out of plane" | "inversions" | "torsions" | "van der Waals" | "charges";
 
-export type ForceField = {
+/** A field; `Kind`, the kinds of term it always gives, where the field is known. */
+export type ForceField<Kind extends TermKind = never> = {
   /** The field's name, as shown. */
   name: string;
-  /** What it did that is not plain: a type taken for want of the right one, a bond order shared. Each a sentence. */
+  /** What it did that is not plain: a type taken for want of the right one, a bond order shared, a number made by a rule. Each a sentence. */
   told: readonly string[];
   /** The energy (kcal/mol) of the atoms at `x` (three coordinates each, in angstroms), its gradient written into `g`. Nothing is made in a call. */
   energy(x: Float64Array, g: Float64Array): number;
   /** The energy at `x` by kind of term. */
-  parts(x: Float64Array): Readonly<Partial<Record<TermKind, number>>>;
+  parts(x: Float64Array): Readonly<Record<Kind, number> & Partial<Record<TermKind, number>>>;
 };
 
-/** Why a field cannot be made for a molecule: each reason a sentence. */
-export type Refused = { refused: readonly string[] };
+/** Why a field cannot be made for a molecule: each reason a sentence, and the atoms they are for (none where a bond or the whole is meant). */
+export type Refused = { refused: readonly string[]; atoms: readonly number[] };

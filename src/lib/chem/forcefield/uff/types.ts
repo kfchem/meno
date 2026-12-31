@@ -17,7 +17,7 @@ import { dElectrons, groupOf, metalGeometries, type HoldsAtom, type HoldsBond } 
 import { metal as anyMetal, transitionMetal } from "../../perception/elements";
 import { aromaticIn } from "../../perception/flatRings";
 import { smallestRings } from "../../perception/rings";
-import type { FieldMolecule } from "../field";
+import type { FieldMolecule, Refused } from "../field";
 import { UFF_TYPES, type Lie, type UffType } from "./table";
 
 /** The order of an amide's C-N bond, and of an aromatic ring's bonds. */
@@ -37,19 +37,26 @@ const SHAPE: Readonly<Record<Lie, string>> = { end: "one bond", bridge: "a bridg
 const roman = (n: number) => ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"][n] ?? `${n}`;
 
 /** The types and orders of `molecule`; or why it has none, each reason a sentence. */
-export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | { refused: readonly string[] } {
+export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   const refused = new Set<string>();
+  const without = new Set<number>();
+  const refuse = (why: string, ...on: number[]) => {
+    refused.add(why);
+    for (const i of on) without.add(i);
+  };
   const told = new Set<string>();
   const near: { to: number; bond: number; order: number; lent: boolean }[][] = atoms.map(() => []);
   bonds.forEach((b, bond) => {
-    if (b.endpoints?.length) refused.add(`UFF as published has nothing for a ring or chain bound through all its atoms, as one is here to ${anyMetal.has(atoms[b.a].el) ? atoms[b.a].el : atoms[b.b].el}.`);
-    else if (![1, 2, 3].includes(b.order)) refused.add(`UFF as published has no bond of order ${b.order}.`);
+    if (b.endpoints?.length) refuse(`UFF as published has nothing for a ring or chain bound through all its atoms, as one is here to ${anyMetal.has(atoms[b.a].el) ? atoms[b.a].el : atoms[b.b].el}.`);
+    else if (![1, 2, 3].includes(b.order)) refuse(`UFF as published has no bond of order ${b.order}.`);
     near[b.a].push({ to: b.b, bond, order: b.order, lent: !!b.dative });
     near[b.b].push({ to: b.a, bond, order: b.order, lent: !!b.dative });
   });
-  for (const { el } of atoms) if (el !== "*" && !BY_ELEMENT.has(el)) refused.add(elementOf(el) ? `UFF as published has no atom type for ${el}.` : `UFF has no atom type for ${el}, which is no element.`);
-  if (atoms.some((a) => a.el === "*") && !refused.size) refused.add("UFF as published has nothing for a ring or chain bound through all its atoms.");
-  if (refused.size) return { refused: [...refused] };
+  atoms.forEach(({ el }, i) => {
+    if (el !== "*" && !BY_ELEMENT.has(el)) refuse(elementOf(el) ? `UFF as published has no atom type for ${el}.` : `UFF has no atom type for ${el}, which is no element.`, i);
+  });
+  if (atoms.some((a) => a.el === "*") && !refused.size) refuse("UFF as published has nothing for a ring or chain bound through all its atoms.");
+  if (refused.size) return { refused: [...refused], atoms: [...without] };
 
   const charge = (i: number) => atoms[i].charge ?? 0;
   const isMetal = (i: number) => anyMetal.has(atoms[i].el);
@@ -163,7 +170,7 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | { refused: re
     const name = all.length === 1 ? all[0].name : nameOf(i);
     const n = near[i].length;
     if (name === null) {
-      refused.add(`UFF as published has no atom type for ${el} with ${n} bonds.`);
+      refuse(`UFF as published has no atom type for ${el} with ${n} bonds.`, i);
       return all[0];
     }
     const type = UFF_TYPES.get(name)!;
@@ -173,5 +180,5 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | { refused: re
     else if (type.state !== null && n > 0 && el !== "P" && type.state !== state(i) && type.lies === "3") told.add(`${el}(${roman(state(i))}) is taken as ${name}, the only type UFF has near it.`);
     return type;
   });
-  return refused.size ? { refused: [...refused] } : { types, orders, told: [...told] };
+  return refused.size ? { refused: [...refused], atoms: [...without] } : { types, orders, told: [...told] };
 }

@@ -2,6 +2,7 @@
  * The numbers MMFF94 has for every bond, angle, torsion and pair of a molecule: looked up by numeric type, then by the plainer types that
  * stand for it (T. A. Halgren, J. Comput. Chem. 1996, 17, 490, p. 513 and note 68), then made by a rule (./rules). Each says which.
  */
+import type { Refused } from "../field";
 import { bondClass } from "./charges";
 import { angleByRule, bendByRule, lengthByRule, stretchByRule, torsionByRule } from "./rules";
 import { levels, numbers, once, properties } from "./tables";
@@ -32,8 +33,6 @@ export type TorsionTerm = { atoms: Atoms<4>; kind: number; v1: number; v2: numbe
 export type PairTerm = { atoms: Atoms<2>; distance: number; depth: number; near: boolean };
 
 export type Parameters = { bonds: BondTerm[]; angles: AngleTerm[]; stretchBends: StretchBendTerm[]; outOfPlane: OutOfPlaneTerm[]; torsions: TorsionTerm[]; pairs: PairTerm[] };
-/** What has no number in the tables and none by a rule: each a sentence, and the atoms it is for. */
-export type Lacking = { refused: readonly string[]; atoms: readonly number[] };
 
 const keyed = (text: string, key: number) => once(() => new Map(numbers(text).map((r) => [r.slice(0, key).join(" "), r.slice(key)])));
 const bondTable = keyed(BONDS, 3);
@@ -97,7 +96,7 @@ export function contact(p: number, q: number): { distance: number; depth: number
 
 export type Variant = "MMFF94" | "MMFF94s";
 
-export function mmffParameters(typed: Typed, variant: Variant): Parameters | Lacking {
+export function mmffParameters(typed: Typed, variant: Variant): Parameters | Refused {
   const { types, rings, drawn } = typed;
   const n = types.length;
   const near = drawn.links.map((ls) => ls.map((l) => l.to));

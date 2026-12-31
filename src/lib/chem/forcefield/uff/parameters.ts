@@ -6,7 +6,9 @@
  */
 import { elementOf } from "../../elements";
 import { transitionMetal } from "../../perception/elements";
+import type { FieldMolecule, Refused } from "../field";
 import { CHALCOGEN_BARRIER, TETRAHEDRAL_BARRIER, TRIGONAL_BARRIER, type UffType } from "./table";
+import type { Typed } from "./types";
 
 /** How a bond's length falls with its order's logarithm (equation 3). */
 const BY_ORDER = 0.1332;
@@ -102,4 +104,59 @@ export function invertingOf(at: UffType, besideOxo: boolean): Inverting | null {
   if (!["P_3+3", "As3+3", "Sb3+3", "Bi3+3"].includes(at.name)) return null;
   const cos = -Math.cos(at.angle * DEGREES) / Math.cos((at.angle * DEGREES) / 2);
   return { constant: PYRAMID / (2 * (1 - cos) ** 2), c0: 2 * cos * cos + 1, c1: -4 * cos, c2: 1 };
+}
+
+type Atoms<N extends number> = readonly number[] & { length: N };
+export type BondTerm = { atoms: Atoms<2>; length: number; constant: number };
+/** The second atom is the centre; `form`: the energy's polynomial for a constant of 1 (`bendOf`). */
+export type AngleTerm = { atoms: Atoms<3>; size: number; constant: number; form: readonly number[] };
+/** The barrier is this one turn's share of its bond's. */
+export type TorsionTerm = Turning & { atoms: Atoms<4> };
+/** The first atom is the centre, the last the one whose bond is measured against the plane of the others; the constant this one's third. */
+export type InversionTerm = Inverting & { atoms: Atoms<4> };
+export type Parameters = { bonds: BondTerm[]; angles: AngleTerm[]; torsions: TorsionTerm[]; inversions: InversionTerm[] };
+
+/** Every bonded term's numbers for a molecule's types; or which elements' electronegativity (eV, by element) is wanting for a bond to another element. */
+export function uffParameters({ atoms, bonds: drawn }: FieldMolecule, { types, orders }: Typed, electronegativity: Readonly<Record<string, number>>): Parameters | Refused {
+  const without = new Set<number>();
+  const chiOf = (a: number, b: number): readonly [number, number] | null => {
+    const [p, q] = [atoms[a].el, atoms[b].el];
+    if (p === q) return null;
+    for (const i of [a, b]) if (!(atoms[i].el in electronegativity)) without.add(i);
+    return [electronegativity[p], electronegativity[q]];
+  };
+  const bonds = drawn.map(({ a, b }, i): BondTerm => {
+    const length = naturalLength(types[a], types[b], orders[i], chiOf(a, b));
+    return { atoms: [a, b], length, constant: stretching(types[a], types[b], length) };
+  });
+  if (without.size)
+    return {
+      refused: [...new Set([...without].map((i) => atoms[i].el))].map((el) => `UFF as published has no complete numbers for ${el}: how long its bonds to another element are needs an electronegativity that is not in print.`),
+      atoms: [...without],
+    };
+
+  const near: { to: number; length: number }[][] = atoms.map(() => []);
+  for (const { atoms: [a, b], length } of bonds) {
+    near[a].push({ to: b, length });
+    near[b].push({ to: a, length });
+  }
+  const angles = near.flatMap((es, j) => {
+    if (es.length < 2) return [];
+    const [form, size] = [bendOf(types[j]), types[j].angle];
+    return es.flatMap((p, k) => es.slice(k + 1).map((q): AngleTerm => ({ atoms: [p.to, j, q.to], size, constant: bending(types[p.to], types[j], types[q.to], p.length, q.length), form })));
+  });
+  const torsions = drawn.flatMap(({ a: j, b: k }, bond) => {
+    const [flat, other] = trigonal(types[j]) ? [j, k] : [k, j];
+    const besideFlat = near[flat].some((e) => e.to !== other && trigonal(types[e.to]));
+    const turns = near[j].flatMap(({ to: i }) => near[k].flatMap(({ to: l }) => (i !== k && l !== j && i !== l ? [[i, l] as const] : [])));
+    return turns.flatMap(([i, l]): TorsionTerm[] => {
+      const turning = turningOf(types[i], types[j], types[k], types[l], orders[bond], besideFlat);
+      return turning?.barrier ? [{ ...turning, atoms: [i, j, k, l], barrier: turning.barrier / turns.length }] : [];
+    });
+  });
+  const inversions = near.flatMap((es, o) => {
+    const inverting = es.length === 3 ? invertingOf(types[o], es.some((e) => types[e.to].name === "O_2")) : null;
+    return inverting ? [[0, 1, 2], [0, 2, 1], [1, 2, 0]].map(([i, j, k]): InversionTerm => ({ ...inverting, atoms: [o, es[i].to, es[j].to, es[k].to], constant: inverting.constant / 3 })) : [];
+  });
+  return { bonds, angles, torsions, inversions };
 }

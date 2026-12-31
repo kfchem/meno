@@ -1,7 +1,8 @@
-/** For the tests of the force fields: molecules with places from lengths, angles and turns, or from a SMILES without any; and a small minimiser. */
+/** For the tests of the force fields: molecules with places from lengths, angles and turns, or from a SMILES without any, and brought to rest. */
 import { smilesInput } from "../../layout/smilesInput";
 import { hydrogenCounts } from "../perception/hydrogens";
 import type { FieldMolecule, ForceField, Refused } from "./field";
+import { lowest } from "./lbfgs";
 
 const DEGREES = Math.PI / 180;
 
@@ -60,48 +61,11 @@ export const made = (f: ForceField | Refused): ForceField => {
   return f;
 };
 
-/** `x` brought to where the energy is lowest near it, by steps along the gradient turned by the last ones (limited-memory BFGS); the energy there. */
-export function settled({ energy }: ForceField, x: Float64Array, steps = 2000): number {
-  const dot = (a: Float64Array, b: Float64Array) => a.reduce((s, v, i) => s + v * b[i], 0);
-  const g = new Float64Array(x.length);
-  let e = energy(x, g);
-  let kept: { s: Float64Array; y: Float64Array }[] = [];
-  for (let step = 0; step < steps && Math.sqrt(dot(g, g)) > 1e-5; step++) {
-    const d = g.map((v) => -v);
-    const shares: number[] = [];
-    for (const { s, y } of [...kept].reverse()) {
-      const a = dot(s, d) / dot(s, y);
-      shares.unshift(a);
-      y.forEach((v, i) => (d[i] -= a * v));
-    }
-    const last = kept[kept.length - 1];
-    const scale = last ? dot(last.s, last.y) / dot(last.y, last.y) : 0.05 / Math.sqrt(dot(g, g));
-    d.forEach((v, i) => (d[i] = v * scale));
-    kept.forEach(({ s, y }, k) => {
-      const b = shares[k] - dot(y, d) / dot(s, y);
-      s.forEach((v, i) => (d[i] += b * v));
-    });
-    const next = new Float64Array(x.length);
-    const h = new Float64Array(x.length);
-    let t = 1;
-    let to = Infinity;
-    for (; t > 1e-12; t /= 2) {
-      x.forEach((v, i) => (next[i] = v + t * d[i]));
-      to = energy(next, h);
-      if (to <= e + 1e-4 * t * dot(g, d)) break;
-    }
-    if (!(to < e)) {
-      if (!kept.length) break;
-      kept = [];
-      continue;
-    }
-    const pair = { s: next.map((v, i) => v - x[i]), y: h.map((v, i) => v - g[i]) };
-    if (dot(pair.s, pair.y) > 1e-12) kept = [...kept, pair].slice(-8);
-    x.set(next);
-    g.set(h);
-    e = to;
-  }
-  return e;
+/** `x` brought to where the energy is lowest near it, its symmetry kept, as ./settle does not; the energy there. */
+export function atRest({ energy }: ForceField, x: Float64Array): number {
+  const end = lowest(energy, x);
+  x.set(end.x);
+  return end.energy;
 }
 
 export const between = (x: Float64Array, i: number, j: number): number => Math.hypot(x[3 * i] - x[3 * j], x[3 * i + 1] - x[3 * j + 1], x[3 * i + 2] - x[3 * j + 2]);
