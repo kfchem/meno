@@ -174,6 +174,7 @@ export async function mountedOn(content: (model: Model) => ReactNode, told: (err
   const three = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(canvas)!.store.getState();
   let t = 0;
   return {
+    doc,
     store,
     three,
     /** The next frame, `dt` seconds on. */
