@@ -172,12 +172,14 @@ function Tab({
       exit={{ opacity: 0, y: 20, width: 0, minWidth: 0, marginRight: 0, transition: { ...LEAVE, width: SHUT, minWidth: SHUT, marginRight: SHUT } }}
       // Chosen or not, a tab goes over in the same time and the same
       // way as its curved corners, which are drawn beside it: the
-      // two change together, never one ahead of the other. The line
+      // two change together, never one ahead of the other: evenly, no
+      // half of the way in the first frame, and what is in the tab has
+      // no way of its own for a colour it has from it. The line
       // under the tabs is the bar's, drawn once: the chosen tab covers it
       // with its white and its corners turn out into it, and a tab not
       // chosen is clear, so the line runs on under it unbroken.
       className={clsx(
-        "@container relative rounded-t-lg h-8.5 text-xs flex justify-between items-top0 transition-[background-color,border-color,color] duration-150 ease-meno",
+        "@container relative rounded-t-lg h-8.5 text-xs flex justify-between items-top0 transition-[background-color,border-color,color] duration-150 ease-meno-leave",
         selected
           ? "bg-white text-gh-black border border-gh-line border-b-transparent"
           : "bg-transparent text-gh-gray border border-transparent"
@@ -188,8 +190,9 @@ function Tab({
       <Shoulders shown={selected} />
       <div
         className={clsx(
-          "flex items-center w-full py-1 justify-between rounded-lg h-7 mx-0.5 px-2 transition-colors duration-150 ease-meno",
-          !selected && "hover:bg-gh-gray/10"
+          "flex items-center w-full py-1 justify-between rounded-lg h-7 mx-0.5 px-2 transition-[background-color] duration-150 ease-meno-leave",
+          // (under the pointer it answers quick)
+          !selected && "hover:bg-gh-gray/10 hover:ease-meno"
         )}
       >
         <span className="truncate">
@@ -232,7 +235,7 @@ function Tab({
             onClose();
           }}
           className={clsx(
-            "h-4 w-4 rounded-full p-0.5 transition-colors duration-150 ease-meno hover:bg-gh-line shrink-0",
+            "h-4 w-4 rounded-full p-0.5 transition-[background-color] duration-150 ease-meno hover:bg-gh-line shrink-0",
             // (a tab not chosen, too narrow for its name and its ×, its name; chosen, it has both)
             !selected && "@max-[5rem]:hidden",
           )}
@@ -253,7 +256,7 @@ function Tab({
  */
 function Shoulders({ shown }: { shown: boolean }) {
   return (
-    <div className={clsx("transition-opacity duration-150 ease-meno", shown ? "opacity-100" : "opacity-0")}>
+    <div className={clsx("transition-opacity duration-150 ease-meno-leave", shown ? "opacity-100" : "opacity-0")}>
       <div className="absolute -bottom-[1px] -left-2 h-2 w-2 bg-white" />
       <div className="absolute -bottom-[1px] -left-2 h-2 w-2 bg-gh-base rounded-br-xl border-b border-r border-gh-line" />
       <div className="absolute -bottom-[1px] -right-2 h-2 w-2 bg-white" />

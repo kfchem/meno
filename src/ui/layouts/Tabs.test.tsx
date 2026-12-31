@@ -26,6 +26,22 @@ describe("the tabs in the title bar", () => {
     expect(html).toMatch(/class="absolute inset-y-0 left-1\.5 right-2 pointer-events-none"/);
   });
 
+  it("chosen or not, go over evenly and whole: the ground, the border, the words and the corners together, hovered before or not", () => {
+    const html = renderToStaticMarkup(
+      <TabStrip tabOrder={["a", "b"]} tabsById={{ a: { id: "a", label: "One" }, b: { id: "b", label: "Two" } }} activeId="a" reorder={() => {}} select={() => {}} close={() => {}} />,
+    );
+    for (const tab of html.split("<li").slice(1)) {
+      const eases = [...tab.matchAll(/class="([^"]*)"/g)].map((m) => m[1].split(" ")).filter((c) => c.some((x) => x.startsWith("transition")));
+      const [own, corners, ground, close] = eases;
+      expect(eases).toHaveLength(4);
+      expect(own).toEqual(expect.arrayContaining(["transition-[background-color,border-color,color]", "duration-150", "ease-meno-leave"]));
+      expect(corners).toEqual(expect.arrayContaining(["transition-opacity", "duration-150", "ease-meno-leave"]));
+      expect(ground).toEqual(expect.arrayContaining(["transition-[background-color]", "duration-150", "ease-meno-leave"]));
+      // (the colour of the words and of the cross is the tab's: eased again where it is only come by, it would be late)
+      expect(close).toContain("transition-[background-color]");
+    }
+  });
+
   it("say that a workspace is being saved, between its name and its ×, once its save has gone on for a moment - and of no other tab", async () => {
     const strip = () =>
       renderToStaticMarkup(

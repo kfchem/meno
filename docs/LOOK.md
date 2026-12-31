@@ -392,6 +392,12 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   A bond led out by the pointer grows as a chain's do when it is begun, and
   its end is never behind the pointer (`utils/chainGrow` `ledShare`); let
   go, it goes on from where it is drawn.
+- **A larger card chosen of several, and the page's tab chosen**, go over
+  evenly and whole in the time of a control's colours, on `EASE_LEAVE`: a
+  card's border, its ring and its ground (`controls/cardLook`), a tab's
+  ground, border, words and corners. What is under the pointer, not chosen,
+  takes its ground quick. The names that say which style in 3D is set go
+  over with its card, each over the last one (`controls/PageOver`).
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes. What fades in - `meno-fade-in`, `FADE`, and
@@ -561,6 +567,8 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   `bg-white hover:bg-gh-base`.
 - **Choice of cards** (a look, a format, each a picture or a word with a
   note): the chosen one `border-accel-base bg-accel-lightbase`.
+  A style, a style in 3D or a set of colours, a larger card, has
+  a ring round that border as well (`controls/cardLook`).
 - **Radio**: a 14 px circle, `gh-line`, the chosen one's dot
   `accel-base`.
 - **Checkbox**: a 14 px square, its corners 2.5 px round, `gh-line`,

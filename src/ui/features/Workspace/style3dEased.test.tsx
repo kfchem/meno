@@ -23,7 +23,7 @@ it("gives a look chosen at once, and keeps it as the light is changed after it",
   vi.stubGlobal("cancelAnimationFrame", () => (waiting = []));
   const given: Style3D[] = [];
   const Canvas = ({ style }: { style: Style3D }) => (given.push(useEasedStyle3D(style)), null);
-  root = createRoot(container());
+  root = createRoot(container() as unknown as Element);
   const draw = (style: Style3D) => act(async () => root!.render(<Canvas style={style} />));
   const frame = () => act(async () => { clock += 1000 / 60; for (const f of waiting.splice(0)) f(); });
   await draw(STYLE_3D);

@@ -6,6 +6,7 @@ import { heardAt } from "../../page";
 import { RowEasing } from "../Workspace/MenuChoice";
 import { RISE } from "../../theme/motion";
 import Takes from "../../controls/Takes";
+import { cardLook } from "../../controls/cardLook";
 import { takesSaid } from "../../controls/number";
 import { useRefused } from "../../controls/refused";
 import { useAppSettings } from "../../../lib/settings/appSettings";
@@ -92,9 +93,9 @@ export default function ColourSettings() {
                 setOpen({ kind: "set", id: s.id, ...at(e) });
               }}
               className={clsx(
-                "text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer outline-none",
+                cardLook(on, { on: "bg-accel-lightbase/40", off: "bg-white hover:bg-gh-base" }),
+                "text-left px-3 py-2 cursor-pointer",
                 !there.has(s.id) && "meno-fade-in",
-                on ? "border-accel-base bg-accel-lightbase/40 ring-1 ring-accel-base" : "border-gh-line bg-white hover:bg-gh-base",
               )}
             >
               {renaming?.id === s.id ? (
