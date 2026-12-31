@@ -20,7 +20,7 @@ class Watch {
 }
 /** The panel's own height and how far it is scrolled down: the room is all it holds. */
 const PANEL = { clientHeight: 700, scrollTop: 0 };
-const going = (el: FakeNode, what: string) => runs.filter((r) => r.of === el && what in r.frames[0] && !r.cancelled && r.seen !== null).at(-1);
+const going = (el: FakeNode, what: string) => runs.filter((r) => r.of === el && what in r.frames[0] && !r.cancelled && r.seen !== null).pop();
 const tall = (el: FakeNode): number => Number(el.getAttribute("data-tall") ?? 0) || Math.max(0, ...el.childNodes.map(tall));
 const inFlow = (room: FakeNode) => room.childNodes.filter((c) => !c.hasAttribute("data-leaving"));
 
@@ -82,7 +82,7 @@ async function panel(first: string) {
   return { show, room, page, names: () => room().childNodes.map((p) => p.textContent) };
 }
 const EVEN = { duration: DURATION.quick * 1000, easing: `cubic-bezier(${EASE_LEAVE.join(",")})` };
-const last = (what: string, of?: FakeNode) => runs.filter((r) => what in r.frames[0] && (!of || r.of === of)).at(-1)!;
+const last = (what: string, of?: FakeNode) => runs.filter((r) => what in r.frames[0] && (!of || r.of === of)).pop()!;
 const between = (r: Run) => r.frames.map((f) => parseFloat(String(Object.values(f)[0])));
 /** Every easing under way brought to its end. */
 const end = () => act(async () => { for (const r of [...runs]) if (!r.cancelled && r.seen !== null) { r.seen = null; r.onfinish?.(); } });

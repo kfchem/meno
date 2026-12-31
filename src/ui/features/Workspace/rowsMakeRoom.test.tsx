@@ -4,6 +4,7 @@ import { act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { WRITERS } from "../../../lib/io/writers";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../lib/chem/style";
+import AbbreviationSettings from "../SettingsPanel/AbbreviationSettings";
 import StyleEditor from "../StyleEditor";
 import ExportCard from "./ExportCard";
 import { RowEasing } from "./MenuChoice";
@@ -12,7 +13,7 @@ import { RowEasing } from "./MenuChoice";
 // (docs/LOOK.md, *Motion*). Mounted into a stand-in document (src/test/fakeDom); what is easing stays till it is said to be over.
 
 // (motion's own elements: each as it stands, told how it goes, and kept by the presence it is in till `over` is called)
-const { over, pages } = vi.hoisted(() => ({ over: new Set<() => void>(), pages: [] as string[] }));
+const { over, pages, drawn } = vi.hoisted(() => ({ over: new Set<() => void>(), pages: [] as string[], drawn: [] as string[] }));
 vi.mock("motion/react", async (importOriginal) => {
   const real = await importOriginal<typeof import("motion/react")>();
   const { createElement, useEffect } = await import("react");
@@ -31,6 +32,8 @@ vi.mock("motion/react", async (importOriginal) => {
 });
 // (the pages as they are asked for: how one goes over the other is controls/pageOver.test's)
 vi.mock("../../controls/PageOver", () => ({ default: ({ page, children }: { page: string; children: ReactNode }) => (pages.push(page), children) }));
+// (the Dictionary's entries, each told as it is made)
+vi.mock("../../abbreviations/AbbreviationPicture", () => ({ default: ({ keep }: { keep: string }) => (drawn.push(keep), null) }));
 
 const roots: Root[] = [];
 class Watch { observe() {} disconnect() {} }
@@ -98,7 +101,7 @@ describe("the settings of a drawing style", () => {
 
   it("the preview follows a setting under the hand, and goes over to a style gone back to", async () => {
     const { at, show, choice } = await settings(DEFAULT_STYLE_CHOICE);
-    const seen = () => pages.at(-1);
+    const seen = () => pages[pages.length - 1];
     const first = seen();
     const slider = at.all("input").find((x) => props(x).type === "range")!;
     await act(async () => props(slider).onChange({ target: { value: "20" } }));
@@ -113,10 +116,26 @@ describe("the settings of a drawing style", () => {
 
   it("a style still on its way to the one chosen counts as no change made to it", async () => {
     const { at, show } = await settings(DEFAULT_STYLE_CHOICE);
-    const before = pages.at(-1);
+    const before = pages[pages.length - 1];
     await show({ ...DEFAULT_STYLE_CHOICE, changes: { bondLengthPt: styleOf(DEFAULT_STYLE_CHOICE).bondLengthPt + 1 } });
     expect(at.all("button").filter((b) => b.textContent.startsWith("Reset all"))).toEqual([]);
-    expect(pages.at(-1)).toBe(before);
+    expect(pages[pages.length - 1]).toBe(before);
+  });
+});
+
+describe("the Dictionary", () => {
+  it("a new label's form makes its room, *None yet.* giving up its own, and none of Meno's hundreds of entries is made again", async () => {
+    const { at } = await mounted(<AbbreviationSettings />);
+    const said = () => at.all("p").find((p) => p.textContent === "None yet.");
+    expect(drawn.length).toBeGreaterThan(100);
+    drawn.length = 0;
+    await act(async () => props(button(at, "Add a label")!).onClick({}));
+    expect(said()!.parentNode!.hasAttribute("inert")).toBe(true);
+    await act(async () => over.forEach((f) => f()));
+    expect(said()).toBeUndefined();
+    await act(async () => props(button(at, "Cancel")!).onClick({}));
+    expect(eased(button(at, "Cancel"))).not.toBeNull();
+    expect(drawn).toEqual([]);
   });
 });
 
@@ -129,10 +148,10 @@ describe("Export's card", () => {
       <ExportCard writers={[WRITERS.mol, WRITERS.sdf, NONE]} from="mol" what={{ solid: false, reaction: false, drawn: true }} selected={[]} known={() => ({})} skeletons={() => 0} bare={() => null} onExport={() => {}} onCancel={() => {}} />,
     );
     const kinds = () => at.all("button").filter((b) => b.getAttribute("role") === "radio" && b.parentNode!.getAttribute("aria-label") === "Kind of file");
-    const shown = [pages.at(-1)];
+    const shown = [pages[pages.length - 1]];
     for (const k of kinds().slice(1)) {
       await act(async () => props(k).onClick({}));
-      shown.push(pages.at(-1));
+      shown.push(pages[pages.length - 1]);
     }
     expect(shown).toEqual(["mol:", "sdf:", "none"]);
   });
