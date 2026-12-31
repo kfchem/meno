@@ -1890,13 +1890,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     menoStops.delete(id);
     menoKills.set(id, () => leaving.abort());
     working({ done: 0 });
-    let said: Awaited<ReturnType<typeof minimiseEach>> = [];
+    const inRepeat = repeatHolding(d, id) != null;
+    const madeOf = new Map<number, Worked | Failure>();
     let stopped = false;
     let saidAt = at;
     try {
       const asked = sent.map((i) => minimiseAskedOf(entries[i], rowsWired(wired, i) ?? [], valuesFor.get(i)!));
       const atOnce = pageThreadsOf(useAppSettings.getState().calculations);
-      said = await minimiseEach(asked, {
+      const said = await minimiseEach(asked, {
         atOnce,
         signal: leaving.signal,
         // (hundreds done one after another: not a change of the page for each)
@@ -1906,6 +1907,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           working({ done });
         },
       });
+      sent.forEach((i, k) => {
+        const rows = rowsWired(wired, i);
+        const made = minimisedOf(entries[i], said[k], rows, valuesFor.get(i)!, inRepeat && rows?.length ? { rows, numbering: numberingOf(entries[i]) } : !!rows?.length);
+        madeOf.set(i, isFailure(made) ? made : bondsSaidOn(kind, entries[i], made, rows ?? []));
+      });
+      // (what hundreds made is worked out, and then put on the page: the page's thread not held for both at once)
+      await new Promise((go) => setTimeout(go, 0));
+      stopped = leaving.signal.aborted;
     } catch (e) {
       if (!leaving.signal.aborted) return void fail(id, message(e), at, key);
       stopped = true;
@@ -1921,8 +1930,6 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const worked: Worked[] = [];
     const failedOnes: Worked[] = [];
     const failures: Failure[] = [];
-    const saidOf = new Map(sent.map((i, k) => [i, said[k]]));
-    const inRepeat = repeatHolding(d, id) != null;
     let aside = 0;
     entries.forEach((e, i) => {
       const not = before.get(i);
@@ -1931,14 +1938,13 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         failedOnes.push(withSaid(e, SET_ASIDE, not.why));
         return;
       }
-      const rows = rowsWired(wired, i);
-      const made = not ? { kind: not.kind, why: not.why } : minimisedOf(e, saidOf.get(i)!, rows, valuesFor.get(i)!, inRepeat && rows?.length ? { rows, numbering: numberingOf(e) } : !!rows?.length);
+      const made = not ? { kind: not.kind, why: not.why } : madeOf.get(i)!;
       if (isFailure(made)) {
         failures.push({ kind: made.kind, why: made.why });
         failedOnes.push({ ...e, failed: { kind: made.kind, why: made.why } });
         return;
       }
-      (made.failed ? failedOnes : worked).push(bondsSaidOn(kind, e, made, rows ?? []));
+      (made.failed ? failedOnes : worked).push(made);
       if (made.failed) failures.push(made.failed);
     });
     const total = entries.length;

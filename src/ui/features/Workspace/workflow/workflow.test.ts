@@ -21,6 +21,7 @@ import { factor } from "../../../../lib/units";
 
 const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
 import { rmsd } from "../../../../lib/chem/rigidFit";
+import { turnOver } from "../utils/align3d";
 import { addSet, addStep, connect, moveSet, removeSet, removeStep, removeWire, updateStep } from "./model";
 import { frameAround, framesFitted, framesSettled, structureBox } from "./fitFrames";
 import { energiesBy, laidOver, placeResults, resultsOf, runStep, type RunWith } from "./run";
@@ -1167,6 +1168,23 @@ describe("results laid over what went in", () => {
     expect(u!.map((v) => Math.abs(v))).toEqual([expect.closeTo(0, 6), expect.closeTo(1, 6), expect.closeTo(0, 6), expect.closeTo(0, 6)]);
     // (no entry of its atoms: left as it is)
     expect(laidOver([{ atoms: back.atoms.map((a) => ({ ...a, el: "C" })) }], entries, () => undefined)).toEqual([undefined]);
+  });
+
+  it("finds, among many shapes of one molecule, the one the plain comparison of each with each finds", () => {
+    let seed = 11;
+    const some = () => (seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5;
+    // (four shapes, six of each a little apart: each given nearly as near to five others as to its own)
+    const shape = (k: number): Omit<Molecule3D, "id"> => ({ ...bent({ x: 0, y: 0 }), atoms: Array.from({ length: 9 }, (_, i) => ({ el: i % 3 ? "H" : "C", x: 1.2 * i + 0.2 * some(), y: Math.sin(i * (1 + (k % 4))) + 0.2 * some(), z: Math.cos((k % 4) + i) + 0.2 * some() })), bonds: [] });
+    const entries = Array.from({ length: 24 }, (_, k) => into(shape(k), 10 + k)[0]);
+    // (each moved a little and turned a third of a turn about the line x = y = z)
+    const given = entries.map((e) => ({ atoms: e.atoms.map((a, i) => ({ el: a.el, x: e.xyz[3 * i + 1] + 0.3 * some(), y: e.xyz[3 * i + 2] + 0.3 * some(), z: e.xyz[3 * i] + 0.3 * some() })) }));
+    const nearest = given.map((m) => {
+      const xyz = m.atoms.flatMap((a) => [a.x, a.y, a.z]);
+      const far = entries.map((e) => rmsd(xyz, e.xyz));
+      return turnOver(xyz, entries[far.indexOf(Math.min(...far))].xyz);
+    });
+    expect(laidOver(given as never, entries, () => undefined)).toEqual(nearest);
+    expect(new Set(nearest.map(String)).size).toBe(24);
   });
 
   it("gives each molecule room as it will be turned", () => {
