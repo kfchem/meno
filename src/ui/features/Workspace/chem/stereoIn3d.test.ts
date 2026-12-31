@@ -147,6 +147,16 @@ describe("which stereoisomer a molecule in 3D is", () => {
     expect(elements(at(90), [[0, 1], [0, 12]])).toEqual([]);
   });
 
+  it("tells the two hands of an anilide where its drawing states the axis, and gives it one key where none does", () => {
+    // (the nitrogen its atom 3, the ring's atom beside it 5)
+    const m = made("CC(=O)N(C)c1c(C)cccc1Cl");
+    const axis: Stated = [[3, 5]];
+    expect([3, 5].map((i) => m.atoms[i].el)).toEqual(["N", "C"]);
+    expect(elements(m, axis)).toEqual([{ kind: "axis", atoms: [3, 5], specified: true }]);
+    expect(key(mirrored(m), axis)).not.toBe(key(m, axis));
+    expect(key(mirrored(m))).toBe(key(m));
+  });
+
   it("tells syn from anti, and anti's two hands, where a ring alike on both sides carries two axes its drawing states", () => {
     const two = (p: number, q: number, stated: Stated) => key(rings(["", "H", "", "Cl", "H", "Cl"], [{ at: 0, ortho: ["Cl", "Br"], turn: p }, { at: 2, ortho: ["Cl", "Br"], turn: q }]), stated);
     const ways = [[90, 90], [-90, -90], [90, -90], [-90, 90]] as const;

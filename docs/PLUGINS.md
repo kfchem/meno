@@ -108,15 +108,17 @@ drawing of a molecule in 3D*): its centres, those of three bonds and a
 lone pair among them, its double bonds, allenes and longer cumulenes, and
 how the donors of a metal stand.
 
-**A biaryl's axis counts only where the drawing states it.** A 3D structure
-alone states no axis: every biaryl is twisted, and whether its two hands
-keep apart is not worked out. Where the drawing a molecule was made from
-states one (its signature has it: `utils/drawnLink` `axesStated`), which way
-each conformer is turned there is read from where its atoms are, not taken
-from the drawing: BINOL's two hands are then two stereoisomers, a conformer
-that has gone over to the other hand is another, and one lying nearly flat
-there is left unspecified. Conformers made of BINOL drawn flat, or read from
-a file, are one compound, whichever way each is turned.
+**The axis of a single bond, a biaryl's or an anilide's, counts only
+where the drawing states it.** A 3D structure alone states no such axis:
+every biaryl is twisted, and whether its two hands keep apart is not
+worked out. Where the drawing a molecule was made from states one (its
+signature has it: `utils/drawnLink` `axesStated`), which way each
+conformer is turned there is read from where its atoms are, not taken
+from the drawing: BINOL's two hands are then two stereoisomers, a
+conformer that has gone over to the other hand is another, and one lying
+nearly flat there is left unspecified. Conformers made of BINOL drawn
+flat, or read from a file, are one compound, whichever way each is
+turned.
 
 And, which a drawing does not say:
 
@@ -125,9 +127,8 @@ And, which a drawing does not say:
   over too easily to be kept apart.
 - **The face of a ring or chain a metal is on**, where the two differ: a
   ferrocene with two different groups on one ring.
-- Not read, so that two that differ there alone have one key: the axis of
-  a crowded amide, anilide or styrene, the plane of a cyclophane, a knot or
-  a catenane.
+- Not read, so that two that differ there alone have one key: the plane of
+  a cyclophane, a knot or a catenane.
 
 A C=N that moves with its hydrogen, an amidine's, has no side of its own.
 A place too near flat to show one or the other is left unspecified, and a

@@ -11,8 +11,8 @@
  * - round a metal and round an atom of five or six bonds, how its donors stand (./arrangement), and the face of a ring or chain it is on,
  *   where the two differ (./heldIn3d `facesOf`): a ferrocene with two different groups on one ring is one of two.
  *
- * Which way a biaryl's two rings are turned is read only at a bond where the drawing it was made from states it (`stated`): its places alone
- * state no axis, for every biaryl is twisted in 3D, and whether its two hands keep apart is not worked out. BINOL drawn flat is one compound
+ * Which way the two ends of a single bond are turned, a biaryl's or an anilide's, is read only where the drawing it was made from states that
+ * axis (`stated`): its places alone state none, for every biaryl is twisted in 3D, and whether its two hands keep apart is not worked out. BINOL drawn flat is one compound
  * in every conformer; drawn with its axis, one of two.
  *
  * A side that moves with a hydrogen, an amidine's, is none. Where its places do not show one of them clearly, that one is said not to be
