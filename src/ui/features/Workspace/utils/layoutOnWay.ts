@@ -160,6 +160,8 @@ type Name = number | string;
 type Of = { name: Name; a: number; b: number; /** Of a bond going over by its shape: which mark of that. */ as?: As };
 /** The name of a sign beside the label of an atom: a charge's, a radical's dots. */
 const signOf = (id: number) => `sign-${id}`;
+/** The name of a bracket's line, told of no atom (`NOBODY`), by the atom nearest to it. */
+const bracketOf = (id: number) => `bracket-${id}`;
 /** Whose what is on its way out is: said nowhere in its drawing (`LayoutPart.whose` is the end's), and asked for where the drawing changes again meanwhile. */
 const going = new WeakMap<Mark, Of>();
 
@@ -182,8 +184,10 @@ function* thingsOf(d: LaidDrawing, kind: Kind, moves: ReadonlySet<number>, by: R
         if (by && one !== undefined && !by.has(d.atoms[one].id) && !by.has(d.atoms[bond?.a2 ?? one].id)) continue;
         const mark = list[i];
         const at = one ?? nearestOf(d.atoms, its, pointsOf(kind, mark)[0]);
+        // (a repeat unit's brackets: the only lines a drawing that tells whose each is tells of none)
+        const bracket = kind === "lines" && !!told && one === undefined;
         const [a, b] = [d.atoms[at].id, d.atoms[bond?.a2 ?? at].id];
-        out.push({ mark, i, of: (one === undefined && going.get(mark)) || { name: who > NOBODY ? signOf(a) : (kind === "circles" && (mark as Circle).key) || named(a, b), a, b } });
+        out.push({ mark, i, of: (one === undefined && going.get(mark)) || { name: who > NOBODY ? signOf(a) : bracket ? bracketOf(a) : (kind === "circles" && (mark as Circle).key) || named(a, b), a, b } });
       }
       yield;
     }
@@ -1005,10 +1009,11 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     const core = (points: readonly Vec2[]): Vec2 => ({ x: points.reduce((n, q) => n + q.x, 0) / points.length, y: points.reduce((n, q) => n + q.y, 0) / points.length });
     const none = (m: Mark): Mark => ("r" in m ? { ...m, r: 0 } : m);
     // (what has no line of its own to grow from comes and goes by its strength: a light under the drawing, a sign, a bond that is in one of the
-    //  two drawings alone and hangs on no atom that comes or goes)
-    const fades = ({ name, a, b }: Of) => kind === "under" || name === signOf(a) || (a === b ? !placeOf.has(a) || !ends.has(a) : !drew.has(name) || !draws.has(name));
+    //  two drawings alone and hangs on no atom that comes or goes, a repeat unit's brackets - where they stand, all their lines alike)
+    const fades = ({ name, a, b }: Of) => kind === "under" || name === signOf(a) || name === bracketOf(a) || (a === b ? !placeOf.has(a) || !ends.has(a) : !drew.has(name) || !draws.has(name));
     // (a sign - a charge's, a radical's dots - goes and comes as the letters it is by do: faded where they are, as quick)
-    const quick = (of: Of) => of.name === signOf(of.a) && relabelled.has(of.a) && !renamed.has(of.a);
+    //  (and brackets, by the same share in every frame as what is written at them)
+    const quick = (of: Of) => of.name === bracketOf(of.a) || (of.name === signOf(of.a) && relabelled.has(of.a) && !renamed.has(of.a));
     const lost = (of: Of) => of.a === of.b && relabelled.has(of.a) && !quick(of) && !hung.has(of.a) && !goesOf(of.a)!.part;
     const answered = new Map<number, Drawn>();
     for (const e of wanted) {

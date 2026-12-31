@@ -314,6 +314,32 @@ describe("a structure drawn otherwise where it stands", () => {
     for (const f of now.fills) expect(Math.min(...tips.map((t) => Math.hypot(t.x - f.c.x, t.y - f.c.y)))).toBeLessThan(1e-6);
   });
 
+  it("has the brackets of a repeat unit come and go where they stand, all their lines as strong as each other, by the same share in every step", () => {
+    const [bare, round, square] = [undefined, "paren", "bracket"].map((bracketStyle) => {
+      const unit = { sgroups: [{ id: 90, type: "SRU", label: "n", bracketStyle }] } as Partial<Atom>;
+      const d = zigzag({});
+      const atoms = d.atoms.map((a, i) => (bracketStyle && (i === 1 || i === 2) ? { ...a, ...unit } : a));
+      return { atoms, bonds: d.bonds, layout: layoutByStructure(atoms, d.bonds, opts, 40, structureLayouts(), [], false, new Map()) };
+    });
+    /** The lines of the brackets as they are drawn now, by how strong each is; the chain's own three left out. */
+    const at = (l: LineSeg) => [l.x1, l.y1, l.x2, l.y2].map((v) => v.toFixed(4)).join(" ");
+    const chain = new Set(bare.layout.lines.map(at));
+    const brackets = (l: Layout) => l.lines.flatMap((x, i) => (chain.has(at(x)) || (l.faint?.lines?.[i] ?? 1) === 0 ? [] : [[at(x), l.faint?.lines?.[i] ?? 1] as const]));
+    for (const d of [round, square]) {
+      const drawn = brackets(d.layout);
+      expect(drawn.length).toBeGreaterThan(5);
+      const [comes, goes] = [from(bare, d), from(d, bare)];
+      for (const tint of [0.125, 0.5, 0.875]) {
+        // (further on by the drawing's curve than by its own share: it is by this that they go)
+        const e = 1 - (1 - tint) ** 3;
+        expect(brackets(layoutOnWay(comes, e, tint)).map(([k]) => k).sort()).toEqual(drawn.map(([k]) => k).sort());
+        for (const [, v] of brackets(layoutOnWay(comes, e, tint))) expect(v).toBeCloseTo(tint, 5);
+        for (const [, v] of brackets(layoutOnWay(goes, e, tint))) expect(v).toBeCloseTo(1 - tint, 5);
+      }
+      expect(brackets(layoutOnWay(goes, 1, 1))).toEqual([]);
+    }
+  });
+
   it("goes over from one colour to another, by its own share, its lines and letters whole", () => {
     const [black, red] = [zigzag({}, "N"), zigzag({ color: "#ff0000" }, "N", structureLayouts(), { color: "#ff0000" } as Partial<Atom>)];
     const now = layoutOnWay(from(black, red), 0.2, 0.5);

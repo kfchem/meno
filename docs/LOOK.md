@@ -360,7 +360,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   all of a ring's at once, the same way round. A line more comes from the
   nearest of its bond, a line less closes onto it. A ring's circle grows from
   its middle as the double bonds close. All of it back again the same way.
-  Only a ring's fill and a highlight come and go by their strength - they
+  A repeat unit's brackets come and go where they stand, all their lines as
+  strong as each other, evenly over `quick`, as the count at them does.
+  Only a ring's fill and a highlight come and go by their strength too - they
   are light on the paper, with no line of their own to grow from - and, of
   what atoms come with or go with (below), letters and a bond that no other
   stands beside; a colour goes over from the old to the new (`quick`, as a
