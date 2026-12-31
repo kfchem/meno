@@ -501,10 +501,10 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     return out;
   };
   const [toldWas, toldEnd] = [yield* toldOf(was, wasMoving), yield* toldOf(end, moving)];
-  /** How the bonds of a drawing are drawn, those by the atoms gone through; and how far along each its drawing reaches - of any other, as it is asked for. */
-  const looksOf = (told: Record<Kind, Thing[]>, d: LaidDrawing, moves: ReadonlySet<number>, at: ReadonlyMap<number, LAtom>): [Look, Spans] => {
+  /** How the bonds of a drawing are drawn, those by the atoms gone through; and how far along each its drawing reaches: what comes or goes, and what it hangs on, is all among them. */
+  const looksOf = (told: Record<Kind, Thing[]>, at: ReadonlyMap<number, LAtom>): [Look, Spans] => {
     const looks: Look = new Map();
-    const spans = new Map<Name, Span | undefined>();
+    const spans = new Map<Name, Span>();
     const see = (kind: "lines" | "polys", { mark, of }: { mark: Mark; of: Of }) => {
       const [a, b] = [at.get(of.a), at.get(of.b)];
       if (of.a === of.b || !a || !b) return;
@@ -515,17 +515,9 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       else if (looks.get(of.name) !== "strokes") looks.set(of.name, kind === "lines" ? "lines" : "shape");
     };
     for (const kind of ["lines", "polys"] as const) for (const t of told[kind]) see(kind, t);
-    const get = (a: number, b: number) => {
-      const name = named(a, b);
-      if (changed && !spans.has(name)) {
-        spans.set(name, undefined);
-        for (const kind of ["lines", "polys"] as const) for (const t of atOnce(thingsOf(d, kind, moves, new Set([a])))) if (t.of.name === name) see(kind, t);
-      }
-      return spans.get(name);
-    };
-    return [looks, { get }];
+    return [looks, { get: (a, b) => spans.get(named(a, b)) }];
   };
-  const [[looked, spanned], [looks, spans]] = [looksOf(toldWas, was, wasMoving, placeOf), looksOf(toldEnd, end, moving, ends)];
+  const [[looked, spanned], [looks, spans]] = [looksOf(toldWas, placeOf), looksOf(toldEnd, ends)];
   // (what hangs on two atoms or more - a ring fused on a bond, a bridge - opens evenly out of the line through them, flat at first: each atom
   //  from its own place along it. What hangs on one:
   //  an atom that came grows out of the one it hangs on, its bond from no length, as far from it as letters at either end need; one that went
