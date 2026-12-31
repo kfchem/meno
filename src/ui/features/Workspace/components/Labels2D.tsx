@@ -335,7 +335,19 @@ type TextsProps = {
   opacity?: { readonly current: number };
   /** The typeface they are set in, where it is not the labels': words on the page given one of their own (Captions2D). */
   family?: string;
+  /** Told how strong they are drawn as they first come, for what is lit behind them: they begin to come only once letters of theirs are there. */
+  seenAs?: SeenAs;
 };
+
+/** How strong words are drawn as they first come (0 to 1), and who hears of it, in the frame it is so. */
+export type SeenAs = { current: number; heard?: () => void };
+const tellSeen = (s: SeenAs | undefined, level: number) => {
+  if (!s || s.current === level) return;
+  s.current = level;
+  s.heard?.();
+};
+/** Those first drawn as strong as they are told no more of: let go of, they are as strong as what is drawn in their place. */
+const useSeenLetGo = (s: SeenAs | undefined) => useEffect(() => () => tellSeen(s, 1), [s]);
 
 /** How texts given `family` are set: as the labels are, in it. */
 const setIn = (opts: Parameters<typeof labelSetOf>[0], family: string | undefined) => {
@@ -372,8 +384,10 @@ function EachText2D({
   keyOf,
   leaving,
   family: own,
+  seenAs,
 }: TextsProps) {
   const { opts } = useDrawnLayout();
+  useSeenLetGo(seenAs);
 
   // Set in the style's typeface, where the layout has placed each run: the
   // font the layout measures in is the one drawn with, so nothing needs
@@ -422,9 +436,11 @@ function EachText2D({
   const invalidate = useThree((st) => st.invalidate);
   useFrame((_, dt) => {
     const s = seen.current;
-    if (s.font === null || s.level === 1) return;
+    if (s.font === null) return;
+    if (s.level === 1) return tellSeen(seenAs, 1);
     const n = pageSeen() ? follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick) : 1;
     s.level = n > 0.99 ? 1 : n;
+    tellSeen(seenAs, s.level);
     if (moved) return;
     group.current?.traverse((o) => fadeLetters(o, s.level));
     invalidate();
@@ -518,7 +534,8 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, scale, waiting, away, family: own }: TextsProps) {
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, scale, waiting, away, family: own, seenAs }: TextsProps) {
+  useSeenLetGo(seenAs);
   const { opts, growing, held: holding } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
@@ -556,10 +573,17 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   // (what each label drawn was set by: one set by the same, now elsewhere, is taken along)
   const setBy = useRef(new Map<string, object>());
   const by = useMemo(() => ({ opts, own, labelZoom, labelColor, batch, font, runFonts, cuts }), [opts, own, labelZoom, labelColor, batch, font, runFonts, cuts]);
-  // (the labels not drawn at all yet, for want of a file still being read)
+  // (the labels not drawn at all yet, for want of a file still being read; and those `arriving` told of, till they are begun: told once,
+  // maybe before there is a file to set any by, which is how a mark shown the first time was there at once)
   const late = useRef(new Set<string>());
+  const toCome = useRef(new Set<string>());
   useLayoutEffect(() => {
     const b = batch;
+    if (arriving)
+      items.forEach((t, i) => {
+        const key = keyOf ? keyOf(t, i) : `txt-${i}`;
+        if (arriving.has(key) && !b?.holds(key) && !out.current.has(key)) toCome.current.add(key);
+      });
     if (!b) return;
     // (what every label is drawn by: all of them set again where it changes - each in its place, drawn as it was till its letters are
     // set: let go of first, every letter of the page was gone for a frame as the first one came that its typeface has not, a degree
@@ -604,7 +628,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       // (come after the rest: faded in as they were, not there at once)
       if (late.current.delete(key) && fade && !strength && !out.current.has(key)) begin(key);
       // (one coming back: from naught, or from as far as it had faded)
-      if (arriving?.has(key) && !b.holds(key) && !out.current.has(key)) begin(key);
+      if (toCome.current.delete(key) && !b.holds(key) && !out.current.has(key)) begin(key);
       const back = out.current.get(key);
       // (set at its size, drawn as large as its structure is by its own transform: the same letters at every size, set once)
       const k = scale ? scale(t, key) : 1;
@@ -628,6 +652,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       b.set(key, t, runs, strongNow);
     });
     b.keepOnly(keep);
+    for (const key of [...toCome.current]) if (!keep.has(key)) toCome.current.delete(key);
     for (const key of [...setBy.current.keys()]) if (!keep.has(key)) setBy.current.delete(key);
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf, strength, scale: what each is drawn by, as the texts are and as the structures come and go
@@ -668,10 +693,14 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   useFrame((_, dt) => {
     const s = seen.current;
     const b = batch;
-    if (s.font === null || s.level === 1 || !b) return;
+    if (s.font === null || !b) return;
+    if (s.level === 1) return tellSeen(seenAs, 1);
+    // (words with a light behind them: they begin to come in the frame their letters are there, whatever these took to be set)
+    if (seenAs && pageSeen() && b.unseen()) return;
     const n = pageSeen() ? follow(s.level, 1, Math.min(dt, 1 / 20), TAU.quick) : 1;
     s.level = n > 0.99 ? 1 : n;
     for (const t of b.members()) fadeLetters(t, s.level);
+    tellSeen(seenAs, s.level);
     invalidate();
   });
   // (as opaque as they are told, frame by frame: a batch's members are not in the scene's tree, for a traverse to reach)
@@ -709,6 +738,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     }
     for (const [k, was] of [...out.current]) {
       if (leaving?.has(k)) continue;
+      // (its letters still being set: it comes from the frame they are there - counted from before, the fade was over by then, and it was
+      // there at once. The batch asks for that frame)
+      if (!b.due(k)) continue;
       const level = Math.min(1, was + d / DURATION.quick);
       if (level >= 1) {
         out.current.delete(k);
@@ -762,6 +794,7 @@ export function WholeTexts2D({
   renderOrder,
   opacity,
   family,
+  seenAs,
 }: {
   texts: readonly TextItem[];
   fadeIn?: boolean;
@@ -771,6 +804,8 @@ export function WholeTexts2D({
   opacity?: { readonly current: number };
   /** Their own typeface, where it is not the labels' (Texts2D `family`). */
   family?: string;
+  /** Told how strong they are as they first come (Texts2D `seenAs`): by the set of them that is shown. */
+  seenAs?: SeenAs;
 }) {
   // (two sets, one shown and one being set - each set made anew, so that it waits in its own Suspense - and the latest, to be set next: textSets)
   const sets = useRef(noTextSets<readonly TextItem[]>());
@@ -794,7 +829,7 @@ export function WholeTexts2D({
         return (
           <Suspense key={i} fallback={<Coming />}>
             <group visible={i === s.front}>
-              <Texts2D texts={items} fade={fadeIn && first.current} onDrawn={(t) => drawn(i, t)} renderOrder={renderOrder} opacity={opacity} family={family} />
+              <Texts2D texts={items} fade={fadeIn && first.current} onDrawn={(t) => drawn(i, t)} renderOrder={renderOrder} opacity={opacity} family={family} seenAs={i === s.front ? seenAs : undefined} />
             </group>
           </Suspense>
         );

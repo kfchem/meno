@@ -245,6 +245,17 @@ export class TextBatch {
     return this.held.has(key) && !this.fresh.has(key);
   }
 
+  /** Whether a label is there in the frame about to be drawn: drawn already, or its letters set since the last, which that frame packs. */
+  due(key: string): boolean {
+    const h = this.held.get(key);
+    return !!h && (!this.fresh.has(key) || h.members.every(isSet));
+  }
+
+  /** Whether it holds labels, and none of them is there in the frame about to be drawn: their letters are still being set. */
+  unseen(): boolean {
+    return this.held.size > 0 && ![...this.held.keys()].some((key) => this.due(key));
+  }
+
   /** Whether `key` is drawn from `item` already. */
   has(key: string, item: object): boolean {
     return this.held.get(key)?.item === item;

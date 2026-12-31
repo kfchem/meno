@@ -414,6 +414,17 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   style chosen or gone back to, and follows a slider as it goes.
 - A highlight's strength is eased, not switched: on in `quick` with
   `EASE`, off in `quick` with `EASE_LEAVE`.
+- **The pointer's own blue goes out evenly from where it is**
+  (`components/ringTiming` `lightStep`): the ring behind an atom, the band
+  behind a bond, the lines and dots of a drag, an arrow being drawn and a
+  stroke's start come quick, for they answer the hand, and go out over
+  `quick` by the same share of the strength they have in each frame, however
+  little of it had come. A pointer drawn across a structure leaves no
+  flicker; back on a light still going, it comes up again from where it is.
+- **What waits for its letters fades in from the frame they are there**, and
+  none of its fade is spent before: E and Z, R and S shown the first time or
+  put back. **The light and the shade behind words are as strong as the
+  words**, coming and going (`Captions2D` `LitAndShaded`).
 - **What moves for as long as it lasts** (a running step's turning icon,
   its wire's moving dashes) moves only while the page is seen, and goes
   on where it stood when seen again; where the system asks for less

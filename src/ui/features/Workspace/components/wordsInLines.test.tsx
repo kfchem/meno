@@ -14,6 +14,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { labelSetOf, type TextItem } from "../../../../lib/chem/layout2d";
 import { captionPlace, wordsSet } from "../../../../lib/chem/captions";
+import { SELECTION_SHADE } from "./selectionShade";
 import { OVER_ALL } from "../pageGl/levels";
 import { pageEvents } from "../utils/pageEvents";
 import { arrowsAsLaid, wordsAsLaid, type Laid } from "../utils/arrowWords";
@@ -32,11 +33,19 @@ vi.mock("./pageField", async (original) => ({
     return { field: new Proxy({}, { get: () => () => undefined }), dispose: () => undefined };
   },
 }));
-// (what is set, where it is drawn: told drawn at once)
+// (what is set, where it is drawn: told drawn at once, as strong as `letters` says)
+const letters = vi.hoisted(() => ({ strong: 1, told: undefined as undefined | { current: number; heard?: () => void }, opacity: undefined as undefined | { readonly current: number } }));
 vi.mock("./Labels2D", async () => {
   const { useLayoutEffect, createElement } = await import("react");
   return {
-    WholeTexts2D: ({ texts, onDrawn }: { texts: readonly TextItem[]; onDrawn?: (t: readonly TextItem[]) => void }) => {
+    WholeTexts2D: ({ texts, onDrawn, seenAs, opacity }: { opacity?: { readonly current: number }; texts: readonly TextItem[]; onDrawn?: (t: readonly TextItem[]) => void; seenAs?: { current: number; heard?: () => void } }) => {
+      letters.opacity = opacity;
+      useLayoutEffect(() => {
+        if (!seenAs) return;
+        letters.told = seenAs;
+        seenAs.current = letters.strong;
+        seenAs.heard?.();
+      }, [seenAs]);
       // eslint-disable-next-line react-hooks/exhaustive-deps -- told once for each set of letters
       useLayoutEffect(() => onDrawn?.(texts), [JSON.stringify(texts)]);
       return createElement("group", { userData: { texts } });
@@ -168,8 +177,19 @@ async function page(text: string | null = LONG) {
     return out.sort((p, q) => p.y0 - q.y0);
   };
   const field = () => io.fields[io.fields.length - 1] as Opened;
+  /** How strong the shade behind the words is: 0 the page's white, 1 what is selected at rest; none, not there. */
+  const shadeStrong = () => {
+    let k: number | null = null;
+    three.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.userData !== OVER_ALL || !(o.material as THREE.Material).visible) return;
+      const to = new THREE.Color(SELECTION_SHADE);
+      k = (1 - (o.material as THREE.MeshBasicMaterial).color.r) / (1 - to.r);
+    });
+    return k;
+  };
   return {
     shades,
+    shadeStrong,
     st,
     words,
     arrow,
@@ -375,6 +395,39 @@ describe("words over an arrow as something comes to stand beside them", () => {
     const c = p.laid();
     expect([up.x0, up.x1, up.y1]).toEqual([c.x + above.x0 - 0.3 * em, c.x + above.x1 + 0.3 * em, c.y + above.y1 + 0.3 * em].map((v) => expect.closeTo(v, 6)));
     expect([low.x0, low.x1, low.y0]).toEqual([c.x + below.x0 - 0.3 * em, c.x + below.x1 + 0.3 * em, c.y + below.y0 - 0.3 * em].map((v) => expect.closeTo(v, 6)));
+  });
+});
+
+describe("the shade behind words selected", () => {
+  it("comes with their letters, in the same frame and as strong", async () => {
+    letters.strong = 0;
+    try {
+      const p = await page(FITTING);
+      await act(async () => p.st().selectAlone("caption", p.st().captions[0].id));
+      await settled(p);
+      // (their letters not there yet: no shade before them)
+      expect(p.shadeStrong()).toBeNull();
+      for (const strong of [0.3, 0.7, 1]) {
+        Object.assign(letters.told!, { current: strong });
+        letters.told!.heard!();
+        expect(p.shadeStrong()).toBeCloseTo(strong, 6);
+      }
+    } finally {
+      letters.strong = 1;
+    }
+  });
+
+  it("does not go before them, taken off while they are selected: as strong as they are in every frame", async () => {
+    const p = await page(FITTING);
+    await act(async () => p.st().selectAlone("caption", p.st().captions[0].id));
+    await settled(p);
+    expect(p.shadeStrong()).toBeCloseTo(1, 6);
+    await act(async () => p.st().removeCaption(p.st().captions[0].id));
+    // (the drawing's clock stands still on this page, and the words with it: nothing of the shade goes by itself meanwhile)
+    for (let i = 0; i < 12; i++) {
+      await p.frame();
+      expect(p.shadeStrong()).toBeCloseTo(letters.opacity!.current, 6);
+    }
   });
 });
 
