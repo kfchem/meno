@@ -71,15 +71,16 @@ describe("the number of an R atom behind a label", () => {
   });
 
   it("is lowered, as any count, with no such R atom behind the label", () => {
-    for (const el of ["R2N", "NR2", "NR1R2", "(R1O)2CH", "NR1,2"]) {
-      expect(drawn(el, undefined).set, el).toBe(written(labelRuns(el)));
+    for (const [el, at] of [["R2N", "NR2"], ["NR2", "NR2"], ["NR1R2", "NR1R2"], ["(R1O)2CH", "CH(OR1)2"], ["NR1,2", "NR1,2"]]) {
+      // (its atom bonded at the bond, whichever way it was typed: ./labelVariables)
+      expect(drawn(el, undefined).set, el).toBe(written(labelRuns(at)));
       expect(rNumbersIn(el, undefined), el).toBeNull();
     }
-    expect(drawn("R2N", undefined).set).toBe("R_2N");
+    expect(drawn("R2N", undefined).set).toBe("NR_2");
     // (two R's of no number, or two R's by their letter: counted)
-    for (const two of [group("N", [], []), group("N", "R", "R")]) expect(drawn("R2N", two).set).toBe("R_2N");
+    for (const two of [group("N", [], []), group("N", "R", "R")]) expect(drawn("R2N", two).set).toBe("NR_2");
     // (R(1) and R(2), written as two R's; two R(2), of which R2N names one; another number; an R atom that is 1 or 2, written as 1)
-    for (const other of [group("N", [1], [2]), group("N", [2], [2]), group("N", [3]), group("N", [2, 3])]) expect(drawn("R2N", other).set).toBe("R_2N");
+    for (const other of [group("N", [1], [2]), group("N", [2], [2]), group("N", [3]), group("N", [2, 3])]) expect(drawn("R2N", other).set).toBe("NR_2");
     // (some of them named, not all: none raised)
     expect(drawn("R1N", group("N", [1], [2])).set).toBe("R_1N");
   });
@@ -172,7 +173,7 @@ describe("the number of an R atom that a label's own letters raise, with nothing
 
   it("leaves a charge written so a charge, and R2N an N with two R's", () => {
     expect(drawn("SO4^2-", undefined).set).toBe("SO_4^2\u2212");
-    expect(drawn("R2N", undefined).set).toBe("R_2N");
+    expect(drawn("R2N", undefined).set).toBe("NR_2");
   });
 
   it("an R atom alone is typed with its number or numbers, raised or not", () => {
