@@ -114,7 +114,7 @@ describe("the groups of a step, each value of a property", () => {
     const [typed, exact] = ["G-DFT", "g-dft"].map((property) => runMeno("ensemble", [g(es[0], 0), g(es[1], 1)], "molecules", { ...o, property }));
     expect(came(typed).kept).toEqual([1]);
     expect(came(typed).said).toContain("G-DFT read as g-dft");
-    if (typed.ok && exact.ok && typed.holds !== "structures" && exact.holds !== "structures") expect(typed.kept[0].properties).toEqual(exact.kept[0].properties);
+    if (typed.ok && exact.ok) expect(typed.kept[0].properties).toEqual(exact.kept[0].properties);
   });
 });
 
@@ -139,7 +139,7 @@ describe("two inputs matched on a property", () => {
   });
   it("Compare bonding writes its reference's value of it", () => {
     const out = pair("compare-bonding", a().slice(0, 1), b(), { reference: "each", writes: "is", from: "Species" });
-    expect(out.ok && out.holds !== "structures" && out.kept[0].properties?.is?.value).toBe("s2");
+    expect(out.ok && out.kept[0].properties?.is?.value).toBe("s2");
   });
   it("Path search pairs its ends, how each was paired by the entries' name", () => {
     const [typed, exact] = ["Species", "species"].map((name) => pairEntries(a(), b(), "property", name, PATH_PAIR));
@@ -164,12 +164,12 @@ describe("Join", () => {
   const put = (carry: string) => pair("join", onto(), from(), { on: "Path", carry });
   it("puts a value on under the name the entries hold, never a second one beside it", () => {
     const out = put("MW");
-    expect(out.ok && out.holds !== "structures" && Object.keys(out.kept[0].properties ?? {}).sort()).toEqual(["mw", "path"]);
+    expect(out.ok && Object.keys(out.kept[0].properties ?? {}).sort()).toEqual(["mw", "path"]);
     expect(out.said).toContain("Path read as path, MW read as mw");
   });
   it("puts it on under another name where one is given", () => {
     const out = put("MW as weight");
-    expect(out.ok && out.holds !== "structures" && out.kept[0].properties?.weight?.value).toBe(34);
+    expect(out.ok && out.kept[0].properties?.weight?.value).toBe(34);
   });
   it("refuses one put on twice, however each is written", () => {
     expect(line(put("MW; mw"))).toBe('"mw" is put on twice');
@@ -187,7 +187,7 @@ describe("the other steps", () => {
   it("Restraints names each row by the entries' own", () => {
     const out = runMeno("restraints", set({ species: text("s1") }), "molecules", { on: "Species", coordination: false, fixed: "1, 2" });
     expect(out.said).toContain("Species read as species");
-    expect(out.ok && out.holds !== "structures" && JSON.stringify(out.tables)).toMatch(/"species"/);
+    expect(out.ok && JSON.stringify(out.tables)).toMatch(/"species"/);
   });
   it("Torsion restraints: whose rows, its reference, and the strength taken from a property", () => {
     const es = () => set({ species: text("s1"), k: num(5, "kcal/mol/rad2") });

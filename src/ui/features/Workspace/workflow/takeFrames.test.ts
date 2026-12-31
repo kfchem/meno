@@ -94,7 +94,7 @@ describe("Take frames", () => {
     const other: Molecule3D = { ...irc, id: 8, title: "irc b", properties: [{}, {}, { species: value("species-3") }, {}, {}] as Record<string, Property>[] };
     expect(ok(takeFrames([irc, other], "last", 1, ["Path", "path"])).said).toBe("2 frames of 2 molecules: the last, keeping its molecule's path · Path read as path · path not on 1 molecule");
     // (its own capitals kept in the line, where that is how it is held; and one that fits two is asked for)
-    const capitals = { ...irc, properties: [{}, {}, {}, {}, { MW: value(46.07), mw: value(46), Mark: value("a") }] as Record<string, Property>[] };
+    const capitals = { ...irc, properties: [{}, {}, { MW: value(46.07), mw: value(46), Mark: value("a") }, {}, {}] as Record<string, Property>[] };
     expect(ok(takeFrames([capitals], "first", 1, ["mark", "MW"])).kept[0].properties).toEqual({ Mark: value("a"), MW: value(46.07) });
     expect(takeFrames([capitals], "last", 1, ["Mw"])).toEqual({ ok: false, said: '"Mw" may be MW or mw: write it as one of them is' });
     // (its entry frame taken, holding its molecule's own: no "kept its own" said)
