@@ -50,11 +50,11 @@ export function bending(a: UffType, at: UffType, c: UffType, p: number, q: numbe
 /**
  * An angle's energy for a force constant of 1, as a polynomial in its cosine, the lowest power first: so its gradient has no exception
  * where three atoms lie in a line. At an atom whose bonds lie evenly round it - linear, trigonal, square planar, octahedral - it is
- * equation 10; at any other, equations 11 and 12.
+ * equation 10; at any other, and at all of them where `general`, equations 11 and 12.
  */
-export function bendOf({ lies, angle }: UffType): readonly [number, number, number, number, number] {
+export function bendOf({ lies, angle }: UffType, general = false): readonly [number, number, number, number, number] {
   if (angle === 180) return [1, 1, 0, 0, 0];
-  if (angle === 120) return [1 / 9, 3 / 9, 0, -4 / 9, 0];
+  if (angle === 120 && !general) return [1 / 9, 3 / 9, 0, -4 / 9, 0];
   if (lies === "4" || lies === "6") return [0, 0, 8 / 16, 0, -8 / 16];
   const cos = Math.cos(angle * DEGREES);
   const c2 = 1 / (4 * (1 - cos * cos));
@@ -83,11 +83,17 @@ export const ROUND: Readonly<Record<Round, { size: number; form: readonly [numbe
 
 /**
  * Where pairs of electrons keep places among the bonds, the bonds lie at right angles or in line, as `face` has them, and the sum of the bonds'
- * directions says which of the octahedron's corners are left free: the tip of a square pyramid and the stem of a T lie `along` it by 1, a
+ * directions says which of the octahedron's corners are left free, where there is a choice: the stem of a T lies `along` it by 1, a
  * seesaw's waist by 1 + cos 104.5 degrees each, half way between an octahedron's right angle and a bipyramid's 120 degrees (102 are measured of SF4); all
  * others lie across it; and `square` is what they come to together. No pair has a place of its own to be kept, so the energy is smooth.
  */
-export const FREE: Readonly<Partial<Record<Round, { square: number; along: number }>>> = { pyramid: { square: 1, along: 1 }, T: { square: 1, along: 1 }, seesaw: { square: 1.5, along: 0.75 } };
+export const FREE: Readonly<Partial<Record<Round, { square: number; along: number }>>> = { T: { square: 1, along: 1 }, seesaw: { square: 1.5, along: 0.75 } };
+
+/**
+ * A trigonal atom's angle by the paper's equations 11 and 12, as it has every other atom's: as stiff at 120 degrees as its equation 10, which is
+ * as low again at 0, so that an allyl's two hydrogens on one carbon could end on one place.
+ */
+const WIDE = bendOf({ lies: "3", angle: 120 } as UffType, true);
 
 /** Two bonds that do not lie across from each other (./types `notAcross`): cos^2, low at 90 degrees alone; at a bipyramid `apart` and cos^2 (cos + 1/2)^2, which adds nothing at its 90 and 120 degrees. */
 const NOT_ACROSS = { octahedron: [0, 0, 1, 0, 0], bipyramid: [1 / 16, 4 / 16, 6 / 16 + 1 / 4, 4 / 16 + 1, 1 / 16 + 1] } as const;
@@ -167,7 +173,7 @@ export type Lengths = (bond: AskedLength) => number | undefined;
 const CENTRE_HOLD = 700;
 
 /** Every term's numbers for a molecule's types. */
-export function uffParameters({ atoms, bonds: drawn }: FieldMolecule, { types, orders, round, notAcross, bound }: Typed, electronegativity: Readonly<Record<string, number>>, lengths?: Lengths): Parameters {
+export function uffParameters({ atoms, bonds: drawn }: FieldMolecule, { types, orders, round, wide, notAcross, bound }: Typed, electronegativity: Readonly<Record<string, number>>, lengths?: Lengths): Parameters {
   const told = new Set<string>();
   const count = atoms.map(() => 0);
   for (const { a, b } of drawn) for (const i of [a, b]) count[i]++;
@@ -219,7 +225,7 @@ export function uffParameters({ atoms, bonds: drawn }: FieldMolecule, { types, o
   }
   const angles = near.flatMap((es, j): AngleTerm[] => {
     const way = round.get(j);
-    const { form, size } = way ? ROUND[way] : { form: bendOf(types[j]), size: types[j].angle };
+    const { form, size } = way ? ROUND[way] : { form: wide.has(j) ? WIDE : bendOf(types[j]), size: types[j].angle };
     const at = way ? { ...types[j], angle: way === "apart" ? 90 : size } : types[j];
     const angle = (p: { to: number; length: number }, q: { to: number; length: number }, by = 1, as = form): AngleTerm => ({ atoms: [p.to, j, q.to], size, constant: by * bending(types[p.to], at, types[q.to], p.length, q.length), form: as });
     const rings = bound.filter((r) => r.metal === j);

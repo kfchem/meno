@@ -63,6 +63,8 @@ export type Typed = {
   told: readonly string[];
   /** The atoms whose angles are not their type's. */
   round: ReadonlyMap<number, Round>;
+  /** The trigonal atoms the paper has no word for, of a ring or chain on a metal and of a radical: their angles by its general form (./parameters `WIDE`). */
+  wide: ReadonlySet<number>;
   /** Of the crowded ones, each two neighbours that do not lie across from each other, where the elements say which do. */
   notAcross: ReadonlyMap<number, readonly (readonly [number, number])[]>;
   /** The rings and chains bound to a metal through all their atoms. */
@@ -222,7 +224,8 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
         return n > 3 ? "B_3" : "B_2";
       case "C":
         if (inBound.has(i)) return "C_R";
-        if (n > 4) return "C_3";
+        // (a ring's carbon bound to a metal by itself, as a cyclopentadienyl's may be, is a tetrahedron's middle)
+        if (n > 3) return "C_3";
         return aromatic.has(i) || amideCarbon.has(i) || conjugated(i) ? "C_R" : letter(i) === "3" ? (flatCarbon(i) ? "C_2" : "C_3") : `C_${letter(i)}`;
       case "N":
         if (inBound.has(i)) return "N_R";
@@ -268,6 +271,19 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   /** The bonds as a metal's electrons are counted by: a carbonyl lends its pair, also where it is drawn without charges by a plain bond. */
   const carbonyl = (c: number) => atoms[c].el === "C" && near[c].some((e) => e.order === 3 && atoms[e.to].el === "O");
   const lending = holds.map((b) => ((isMetal(b.a) && carbonyl(b.b)) || (isMetal(b.b) && carbonyl(b.a)) ? { ...b, dative: true } : b));
+  /** Whether two atoms on `i` are in one small ring with it, as a chelate's donors are. */
+  const inSmallRing = (i: number, p: number, q: number) => rings.some((r) => r.length <= SMALL_RING && r.includes(p) && r.includes(i) && r.includes(q));
+  /**
+   * Whether four of the atoms on a metal hold it in their plane, whatever its electrons: a porphyrin's or a phthalocyanine's, each beside the next
+   * in a small ring, or a salen's, three such rings in a row and all four atoms trigonal.
+   */
+  const heldInPlane = (i: number): boolean => {
+    const on = near[i].map((e) => e.to);
+    const pairs = on.flatMap((p, k) => on.slice(k + 1).filter((q) => inSmallRing(i, p, q)).map((q) => [p, q] as const));
+    const donors = on.filter((p) => pairs.some((pair) => pair.includes(p)));
+    if (donors.length !== 4 || donors.some((p) => pairs.filter((pair) => pair.includes(p)).length > 2)) return false;
+    return pairs.length === 4 || (pairs.length === 3 && donors.every((p) => types[p].lies === "R" || types[p].lies === "2"));
+  };
   /** Four bonds at a metal of `d` electrons (null where they cannot be counted): a square at d8, and where the element's only type is one, but at d10. */
   const fourAt = (i: number, d: number | null): Round => (d === SQUARE_PLANAR_D || (types[i].lies === "4" && d !== TETRAHEDRAL_D) ? "square" : "tetrahedron");
   const bonded = (p: number, q: number) => near[p].some((e) => e.to === q);
@@ -316,9 +332,11 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
     // (lithium's and sodium's four; the bonds of heavier ones, and of six, go where the ligands hold them, as a crown ether's do)
     if (typedAs(el) in ELECTRONEGATIVITY) return n === 4 && (el === "Li" || el === "Na") ? "tetrahedron" : undefined;
     if (el === "B") return n === 4 ? undefined : n === 2 ? "line" : "apart";
-    if (n === 2) return "line";
-    if (n === 4) return fourAt(i, dElectrons(held, lending, i));
-    return n === 6 ? "octahedron" : "apart";
+    // (two atoms of one small ring do not lie in line: a chelate's bite is near a right angle)
+    if (n === 2) return inSmallRing(i, near[i][0].to, near[i][1].to) ? "face" : "line";
+    const plane = groupOf(el) !== null && n < 6 && heldInPlane(i);
+    if (n === 4) return plane ? "square" : fourAt(i, dElectrons(held, lending, i));
+    return n === 6 || plane ? "octahedron" : "apart";
   };
   const round = new Map(atoms.flatMap((_, i) => {
     const way = roundOf(i);
@@ -332,13 +350,13 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
     if (!ends || columnOf(atoms[i].el) < 14 || !single.length) return [];
     const most = Math.max(...single.map(pull));
     const first = single.filter((k) => most - pull(k) < CLEAR);
-    const within = (p: number, q: number) => rings.some((r) => r.length <= SMALL_RING && r.includes(p) && r.includes(i) && r.includes(q));
-    if (ends === 2 && first.length === 2 && within(first[0], first[1])) return [];
+    if (ends === 2 && first.length === 2 && inSmallRing(i, first[0], first[1])) return [];
     const others = ends - first.length;
     const all = near[i].map((e) => e.to);
     const across = (p: number, q: number) => others > 1 || (others > 0 ? first.includes(p) || first.includes(q) : first.includes(p) && first.includes(q));
     return all.flatMap((p, k) => all.slice(k + 1).flatMap((q) => (across(p, q) ? [] : [[p, q] as const])));
   };
   const notAcross = new Map([...round].map(([i, way]) => [i, apartAt(i, way)] as const).filter(([, pairs]) => pairs.length));
-  return { types, orders, told: [...told], round, notAcross, bound };
+  const wide = new Set(atoms.flatMap((_, i) => (types[i].angle === 120 && !round.has(i) && (inBound.has(i) || (types[i].el === "C" && !charge(i) && letter(i) === "3" && flatCarbon(i))) ? [i] : [])));
+  return { types, orders, told: [...told], round, wide, notAcross, bound };
 }

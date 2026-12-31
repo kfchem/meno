@@ -8,6 +8,7 @@ import { fieldFor } from "../fieldFor";
 import { angleAt, between, made, moleculeOf, scattered } from "../places.fixtures";
 import { settled } from "../settle";
 import { uff, type UffOptions } from "./index";
+import { uffParameters } from "./parameters";
 import { uffTypes } from "./types";
 
 type Making = { atoms: { el: string; charge?: number }[]; bonds: FieldBond[] };
@@ -103,6 +104,18 @@ describe("the shape round an atom that no type of the field describes", () => {
     if (m.atoms.filter((a) => a.el === most).length > 1) for (const pair of across) expect(pair.map((i) => m.atoms[i].el)).toEqual([most, most]);
   });
 
+  it("keeps a double bond off the ends, whatever its atom: an iodine(V) oxide trichloride's chlorines lie across from each other", () => {
+    const x = shapeOf(around("I", [["O", 2], "Cl", "Cl", "Cl"]));
+    for (const k of [2, 3, 4]) expect(angleAt(x, 1, 0, k)).toBeLessThan(110);
+  });
+
+  it("leaves three bonds no other shape than the T: at right angles to each other all three, chlorine trifluoride is higher by far", () => {
+    const m = around("Cl", times("F", 3));
+    const field = made(uff(m));
+    const at = (third: readonly number[]) => field.energy(Float64Array.from([0, 0, 0, 1.7, 0, 0, 0, 1.7, 0, ...third]), new Float64Array(12));
+    expect(at([0, 0, 1.7]) - at([-1.7, 0, 0])).toBeGreaterThan(50);
+  });
+
   it("is a type's own where that has the places: sulfate, sulfuryl fluoride, a phosphate, a sulfoxide", () => {
     for (const smiles of ["[O-]S(=O)(=O)[O-]", "O=S(=O)(F)F", "COP(=O)(OC)OC", "CS(=O)C", "CS(=O)(=O)C", "CP(C)C", "C[Si](C)(C)C"]) {
       const t = uffTypes(moleculeOf(smiles));
@@ -140,6 +153,24 @@ describe("the shape round an atom that no type of the field describes", () => {
       [around("S", ["Fe", "Fe", "Fe", "Fe"]), undefined], [around("Te", times("Cl", 4)), "seesaw"], [around("Sn", times("Cl", 4), -2), "seesaw"], [around("Li", times("O", 4), 1), "tetrahedron"], [around("K", times("O", 6), 1), undefined],
     ];
     expect(chosen.map(([m]) => roundAt(m))).toEqual(chosen.map(([, way]) => way));
+  });
+
+  it("is a square where four atoms hold the metal in their plane, whatever its electrons, and a right angle in one small ring", () => {
+    const roundAt = (smiles: string, el: string) => {
+      const m = moleculeOf(smiles);
+      const t = uffTypes(m);
+      return "refused" in t ? null : t.round.get(m.atoms.findIndex((a) => a.el === el));
+    };
+    // (zinc's porphine; its salen; two ethylenediamines, a tetrahedron as four amines are; a catecholate; no chelate)
+    const seen = [["C1=Cc2cc3ccc4cc5[n]6[Zn]7([n]2c1cc1ccc(cc6C=C5)[n]17)[n]34", "Zn"], ["C1CN2=Cc3ccccc3O[Zn]24Oc5ccccc5C=N14", "Zn"], ["C1C[NH2][Zn+2]2([NH2]1)[NH2]CC[NH2]2", "Zn"], ["[Zn]1OC2=CC=CC=C2O1", "Zn"], ["CO[Zn]OC", "Zn"]].map(([s, el]) => roundAt(s, el));
+    expect(seen).toEqual(["square", "square", "tetrahedron", "face", "line"]);
+  });
+
+  it("is a tetrahedron at a ring's carbon that alone of its ring is bound to a metal", () => {
+    const t = uffTypes(moleculeOf("[Fe]C1C=CC=C1"));
+    expect("refused" in t ? null : t.types[1].name).toBe("C_3");
+    const q = uffTypes(moleculeOf("[Fe][cH-]1cccc1"));
+    expect("refused" in q ? null : q.types[1].name).toBe("C_3");
   });
 
   it("tells it", () => {
@@ -188,6 +219,22 @@ describe("rings and chains bound to a metal through all their atoms", () => {
     // (across the plane: each chlorine beside it as far from one carbon as from the other)
     const beside = [1, 2, 3].filter((k) => angleAt(x, k, 0, 10) < 120);
     for (const k of beside) expect(Math.abs(between(x, k, 4) - between(x, k, 5))).toBeLessThan(0.1);
+  });
+
+  it("an allyl's two hydrogens on one carbon, and a radical's, are pushed off one place, where the paper's own term is as low", () => {
+    const allyl = around("Pd", ["Cl"]);
+    allyl.atoms.push(...["C", "C", "C", ...times("H", 5), "*"].map((el) => ({ el })));
+    allyl.bonds.push({ a: 2, b: 3, order: 2 }, { a: 3, b: 4, order: 1 }, ...[[2, 5], [2, 6], [3, 7], [4, 8], [4, 9]].map(([a, b]) => ({ a, b, order: 1 })), { a: 0, b: 10, order: 1, endpoints: [2, 3, 4] });
+    for (const [m, at] of [[allyl, [2, 3, 4]], [around("C", times("H", 3)), [0]]] as const) {
+      const t = uffTypes(m);
+      if ("refused" in t) throw new Error("refused");
+      expect([...t.wide].sort()).toEqual(at);
+      const { angles } = uffParameters(m, t, {});
+      const at0 = (form: readonly number[], c: number) => form.reduce((s, f, k) => s + f * c ** k, 0);
+      for (const a of angles.filter((b) => t.wide.has(b.atoms[1]))) expect([at0(a.form, -0.5), at0(a.form, 1)].map((e) => +e.toFixed(9))).toEqual([0, 1.5]);
+    }
+    const ethylene = uffTypes(moleculeOf("C=C"));
+    expect("refused" in ethylene ? null : ethylene.wide.size).toBe(0);
   });
 
   it("is the same ring drawn by a bond to each of its atoms", () => {
