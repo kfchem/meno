@@ -53,6 +53,15 @@ export async function until(what: string, ask: () => Promise<boolean>): Promise<
   if (!(await came(ask, 60_000))) throw new Error(`waited for ${what}, which did not happen`);
 }
 
+let leavings = 0;
+
+/** `by`, which takes the page to another address, run on it, and the page waited for to be left. It runs only once this is answered: a page left while it still answers gives an error in place of its answer. */
+export async function goneFrom(page: Page, by: string): Promise<void> {
+  const mark = (leavings += 1);
+  await page.evaluate(`window.leaving = ${mark}; void setTimeout(() => { ${by}; })`);
+  await until("the page to be left", () => page.evaluate<boolean>(`window.leaving !== ${mark}`));
+}
+
 /** Every error the console of `page` says from now on, added to `errors`. */
 export async function errorsHeard(page: Page, errors: string[]): Promise<void> {
   page.on("Runtime.exceptionThrown", (p) => errors.push(consoleError("exception", p)));
