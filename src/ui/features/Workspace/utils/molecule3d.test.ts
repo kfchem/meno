@@ -1017,7 +1017,7 @@ describe("fadeStep", () => {
     expect(frames).toBeGreaterThan(3);
   });
 
-  it("takes as long to go out of view as to come into it, eased and never back", () => {
+  it("comes into view by the same share in every frame, and goes out of it eased, never back", () => {
     const f = fresh();
     const seen: number[] = [];
     let inFrames = 0;
@@ -1034,9 +1034,7 @@ describe("fadeStep", () => {
     }
     expect(f.v).toBe(0);
     expect(outFrames).toBe(inFrames);
-    // (into view quick out of its start, as a mark comes; never a jump to the end)
-    expect(seen[0]).toBeGreaterThan(DT / TIME);
-    expect(seen[0]).toBeLessThan(0.5);
+    seen.forEach((v, k) => expect(v).toBeCloseTo(((k + 1) * DT) / TIME, 9));
   });
 
   it("goes out of view from where it stands, hidden as it comes, at once - waiting for no other", () => {
