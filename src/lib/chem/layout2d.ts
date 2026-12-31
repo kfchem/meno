@@ -491,6 +491,12 @@ export type TextItem = {
   /** Written of a group of atoms (an S-group), no label of one - what stands at its bracket, n or ht, or its data: the group, by its id, and the first made of its atoms, by index. */
   by?: { group: number; atom: number };
   /**
+   * What is said of an atom, a bond or a whole structure, beside it - a number, inv, and1, a bond's topology, and enantiomer -: of which of
+   * them, by index the atom, the bond's two, or the structure's first made. What draws it knows it again by that in the next layout,
+   * whatever place it has in the list.
+   */
+  about?: { what: "atom" | "bond" | "structure"; atom: number; to?: number };
+  /**
    * Two electrons of its atom's own, and where they go round its symbol: a triplet's two unpaired electrons on two opposite sides, well
    * apart - above and below, or left and right where a bond or its H are in the way (Brecher 2008, GR-5.3: two dots next to each other stand
    * for a lone pair); a singlet's pair - a lone pair in GR-5.2's sense - two dots together on one side, square above, below, left or right of
@@ -6098,7 +6104,7 @@ function bondNotes(atoms: Atom[], bonds: Bond[], groupsAt: Set<number>, opts: La
     const sides = [1, -1].map((s) => vadd(mid, vscale(n, off * s)));
     const at = room(sides[0]) >= room(sides[1]) - 1e-9 ? sides[0] : sides[1];
     taken.push(at);
-    out.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true });
+    out.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true, about: { what: "bond", atom: b.a1, to: b.a2 } });
   });
   return out;
 }
@@ -6348,7 +6354,7 @@ function atomNotes(
     );
     taken.push(textBox(item, halfW, halfH));
     fileBox(taken.length - 1);
-    out.push(item);
+    out.push({ ...item, about: { what: "atom", atom: i } });
   });
   return out;
 }
@@ -6373,9 +6379,13 @@ function structureNotes(atoms: Atom[], notes: { atoms: number[]; text: string }[
       runs: [{ text: n.text }],
       anchorRun: 0,
       beside: true,
+      about: { what: "structure", atom: firstMade(atoms, n.atoms) },
     };
   });
 }
+
+/** Of some atoms, by index, the first made, whatever the order they are given in. */
+const firstMade = (atoms: readonly Atom[], of: Iterable<number>) => [...of].reduce((p, q) => ((atoms[q].id ?? q) < (atoms[p].id ?? p) ? q : p));
 
 /** About how long a structure's bonds are: from how far its atoms lie from their nearest. */
 function typicalBond(atoms: Atom[], part: number[]): number {
@@ -6556,7 +6566,7 @@ function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: 
   const note = (at: Vec2, text: string, by: TextItem["by"]) =>
     texts.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true, by });
   // (the first made, whatever the order they are given in: the same as its structure is drawn on, leaving the page)
-  const byOf = (group: number, members: ReadonlySet<number>) => ({ group, atom: [...members].reduce((p, q) => ((atoms[q].id ?? q) < (atoms[p].id ?? p) ? q : p)) });
+  const byOf = (group: number, members: ReadonlySet<number>) => ({ group, atom: firstMade(atoms, members) });
   let dataRow = 0;
   for (const { mark, members } of groups.values()) {
     if (mark.type === "DAT") {

@@ -19,6 +19,7 @@ import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { useInkAway, type InkAway } from "./inkAway";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { keepsSymbol, lettersGoing, type Going } from "../utils/labelRuns";
+import { atomOf, isLabel, partAtomOf, partOf, textNames } from "../utils/textNames";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
 import { Coming, type NotWholeYet } from "./wholeFrame";
 
@@ -33,33 +34,6 @@ function slanted(x: number, y: number): THREE.Matrix4 {
 
 /** No label on its way to being another. */
 const NONE_GOING: Map<string, Going> = new Map();
-
-/** The atom a label, or a charge set beside one, belongs to. */
-const atomOf = <A,>(t: TextItem, atoms: readonly A[]): A | undefined => atoms[(t.beside ? t.markOf : t.atom) ?? -1];
-
-/**
- * What each of a layout's texts is drawn by from one frame to the next, whatever place it has among them: its atom, or the atom whose
- * mark it is; one written at a bracket, or a group's data, by its group, the first of the group's atoms and which of the group's it is.
- */
-function namesOf(texts: readonly TextItem[], atoms: readonly { id: number }[]): string[] {
-  const nth = new Map<string, number>();
-  return texts.map((t, i) => {
-    const id = atomOf(t, atoms)?.id;
-    if (id != null) return `${t.beside ? "mark" : "atom"}-${id}`;
-    const first = t.by && atoms[t.by.atom]?.id;
-    if (first == null) return `txt-${i}`;
-    const group = `group-${first}-${t.by!.group}`;
-    const n = nth.get(group) ?? 0;
-    nth.set(group, n + 1);
-    return `${group}-${n}`;
-  });
-}
-
-/** The atom whose structure a text drawn by `name` (`namesOf`) is part of, by id: how strong and how large it is drawn is told by that. */
-const partOf = (name: string): number | undefined => {
-  const id = /^(?:atom|mark|group)-(-?\d+)/.exec(name)?.[1];
-  return id == null ? undefined : Number(id);
-};
 
 /** Whether a label's symbol stands on its atom by its middle rather than by its first letter, where the two differ: a symbol of two letters, or of more. */
 const byItsMiddle = (t: TextItem) => !!t.centreSymbol && (t.runs?.[t.anchorRun ?? 0]?.text ?? t.text).length > 1;
@@ -103,7 +77,7 @@ function LevelLabels() {
   const held = useEditor((s) => s.panHold.active);
   const generation = useRef(new Map<string, number>());
   const ghosts = useRef(new Map<string, { item: TextItem; atom: number; dx: number; dy: number }>());
-  const names = useMemo(() => namesOf(layout.texts, atoms), [layout.texts, atoms]);
+  const names = useMemo(() => textNames(layout.texts, atoms), [layout.texts, atoms]);
   const settled = useRef<{ held: boolean; way?: object; texts: readonly TextItem[]; names: readonly string[]; atoms: readonly { id: number; x: number; y: number }[] }>({ held, texts: layout.texts, names, atoms, way });
   const resetNow = useMemo(() => {
     const was = settled.current;
@@ -187,12 +161,24 @@ function LevelLabels() {
     return labels;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as a way begins, and as the texts are on it
   }, [layout.texts, over, batched]);
+  // (what is no atom's label - a number, and1, a bracket's n - not there in the last set drawn, shown for the first time or put back by an
+  //  undo: faded in as its letters are there. As a drawing is first shown, and with a structure coming into view, as strong as that)
+  const were = useRef<ReadonlySet<string> | null>(null);
+  const notesCome = useMemo(
+    () => (were.current ? names.filter((n) => !isLabel(n) && !were.current!.has(n) && !(growing?.has(partOf(n)!) || holding?.has(partOf(n)!))) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- growing, holding: as they are when it comes
+    [names],
+  );
+  useLayoutEffect(() => {
+    were.current = new Set(names);
+  });
   const came = useMemo(() => [...labelsGoing].flatMap(([base, g]) => [...g.came].map((run) => `${base}/${run}`)), [labelsGoing]);
   const arriving = useMemo(() => {
     const typed = ended && ended.how !== "kept" ? [`atom-${ended.atomId}`, `mark-${ended.atomId}`] : [];
     const reset = resetNow.map((k) => `${k}~${generation.current.get(k)}`);
-    return typed.length || reset.length || came.length ? new Set([...typed, ...reset, ...came]) : undefined;
-  }, [ended, resetNow, came]);
+    const notes = notesCome.map((k) => (generation.current.has(k) ? `${k}~${generation.current.get(k)}` : k));
+    return typed.length || reset.length || came.length || notes.length ? new Set([...typed, ...reset, ...came, ...notes]) : undefined;
+  }, [ended, resetNow, came, notesCome]);
   // (a label gone - its atom undone or deleted, its label taken back - kept a moment, by what it was drawn by, as it fades out)
   const at = new Map(layout.texts.map((t, i) => [t, i]));
   // (kept a little past the fade, so that it ends at naught, not cut short by a slow frame)
@@ -269,7 +255,7 @@ function LevelLabels() {
     : undefined;
   // (the atoms whose letters are asked for and not drawn yet: a structure put down is held for them - components/drawnLayoutContext `LettersWaiting`)
   const waiting = letters
-    ? (items: readonly TextItem[]) => letters.set(new Set(items.map((t) => atomOf(t, atoms)?.id ?? (t.by && atoms[t.by.atom]?.id)).filter((id): id is number => id != null)))
+    ? (items: readonly TextItem[]) => letters.set(new Set(items.map((t) => partAtomOf(t, atoms)?.id).filter((id): id is number => id != null)))
     : undefined;
   return (
     <Texts2D
@@ -653,6 +639,8 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     });
     b.keepOnly(keep);
     for (const key of [...toCome.current]) if (!keep.has(key)) toCome.current.delete(key);
+    // (nor is one let go before its fade was over - frames slow in coming - to come back from as far as it had got)
+    for (const key of [...out.current.keys()]) if (!keep.has(key)) out.current.delete(key);
     for (const key of [...setBy.current.keys()]) if (!keep.has(key)) setBy.current.delete(key);
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf, strength, scale: what each is drawn by, as the texts are and as the structures come and go
