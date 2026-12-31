@@ -592,6 +592,8 @@ describe("a workspace saved again and again in one session", () => {
           documentOf: () => ({ kind: "workspace", doc: w.doc }),
           select: (id) => void front.push(id),
           close: () => undefined,
+          unlink: () => undefined,
+          closeWithDocument: () => undefined,
           show: (what) => void (shown = what),
           say: () => undefined,
         });
