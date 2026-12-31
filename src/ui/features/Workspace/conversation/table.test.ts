@@ -742,7 +742,7 @@ describe("the one table of commands, swept", () => {
   }, measured(500));
 
   it("searches for a pattern by a SMARTS, and says which of the two texts a search takes", async () => {
-    const answer = async (args: object) => {
+    const answer = async (args: Args) => {
       const p = page();
       await readTurn(p, "search", args);
       const { ok, answer: said } = p.tools()[0];
