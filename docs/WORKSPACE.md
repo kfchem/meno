@@ -1247,9 +1247,9 @@ Taken on 2026-10-13:
     order.* Where they are not one compound they are not
     joined, and why is said in one plain sentence of the molecules
     selected - not all one compound; not all the same stereoisomer; nothing added tells which
-    stereoisomer they are; one's stereoisomer could not be told; one has
-    a stereocentre or double bond left unspecified; from different
-    calculations; energies from different sources; stereo labels that
+    stereoisomer they are; one's stereoisomer could not be told; what
+    one's geometry does not clearly show, a stereocentre, a double bond or
+    an axis; from different calculations; energies from different sources; stereo labels that
     differ - never a count alone. Undo gives a joined set back as the
     molecules were, each at its place, with its own names and energies,
     and showing the frame it showed. Saved and opened again, a joined set
