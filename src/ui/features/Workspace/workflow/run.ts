@@ -101,6 +101,8 @@ export function runStep(doc: WorkspaceDocument, id: number, w: RunWith, depth = 
   const none = emptyIn(doc, step, by);
   if (none) return ranEmpty(doc, id, none, key, w);
   if (by !== "meno" || !MENO_DOES.includes(step.kind)) return fail("Nothing added does this step");
+  // (one worked out in workers of its own - the store's `minimiseHere` - never here on the page's thread)
+  if (kindInfo(step.kind).menoToo) return fail(`${kindInfo(step.kind).name} runs by itself: run it from the page`);
   // (a Repeat runs its steps pass by pass - the store's `runRepeat` - never as one step of its own here)
   if (step.kind === "repeat") return fail("A Repeat runs pass by pass, with its steps: run it from the page");
   // (its options' values: its own, else Settings' for its kind, else each option's default - doers `stepValues`)

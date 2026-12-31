@@ -5,6 +5,7 @@
  * fails as it starts. workers.test.ts holds the list to the workers the sources start.
  */
 import { readFileSync } from "node:fs";
+import { minimiseAsked } from "../../src/lib/calc/minimiseWork";
 import { menoAnswer } from "../../src/lib/calc/menoReads";
 import { pack } from "../../src/lib/calc/packed";
 import { constitutionKey, type IdentityInput } from "../../src/lib/chem/identity";
@@ -86,6 +87,10 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
   builtin: () => {
     const asked = { kind: "xyz", op: "read", name: "water.xyz", text: WATER_XYZ } as const;
     return { sent: [asked], answer: { ok: true, result: pack(menoAnswer(asked)).packed } };
+  },
+  minimise: () => {
+    const asked = { atoms: [{ el: "O" }, { el: "H" }, { el: "H" }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }], xyz: [0, 0, 0.117, 0, 0.757, -0.469, 0, -0.757, -0.469], restraints: [], field: "MMFF94", steps: 500 } as const;
+    return { sent: [asked], answer: { ok: true, said: minimiseAsked(asked) } };
   },
   cageTip: () => {
     const { atoms, bonds } = drawingOf(drawnFromSmiles(NORBORNANE));

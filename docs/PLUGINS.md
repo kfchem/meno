@@ -777,8 +777,10 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   back every one, as RDKit made them (below): Meno's own page keeps each
   once (WORKSPACE.md, *The page's conformers*), and in a workflow a
   *Remove duplicates* step does.
-- **Minimise with restraints, and a search that holds them.** The RDKit
-  plugin fills *Minimise with restraints*: each entry minimised in MMFF94
+- **Minimise with restraints, and a search that holds them.** Meno does
+  *Minimise with restraints* itself (WORKFLOWS.md, *Minimise with restraints,
+  by Meno*), and a plugin may fill it besides, a step being the one's it was
+  put down as. The RDKit plugin fills it: each entry minimised in MMFF94
   (or MMFF94s, or UFF, as the step asks; where MMFF has no parameters,
   UFF in its place, or the entry refused, as the step's *Where MMFF has no
   parameters* says - UFF unless chosen otherwise; refused, said, where
