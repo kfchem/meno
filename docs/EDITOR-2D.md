@@ -3896,6 +3896,17 @@ All hover-based, as above.
   the same, with the mark words have. A label of a page of an earlier
   version that was words and is an ion now is marked once as read otherwise
   (chem/labelsSince).
+- **A label's counts** are read up to a formula's (lib/chem/countsWritten
+  `countPastMost`): a text is read by writing out what it counts, so one
+  that counts more than 500 atoms and groups in all - CH2999999, or a
+  hydrate of a hundred thousand waters, each count as often as the bracket
+  round it says - is found so by its figures alone, before anything is
+  written out, and is words: not read, with the mark words have. Quick Add
+  names the count it does not read. The largest formulas there are, a
+  polyoxotungstate's 240 atoms, are far within it, and no name in the
+  dictionary counts so much. Nor is a complex read with more than twelve
+  ligands and groups to each metal its formula has, the most one holds
+  (lib/chem/ligands `boundPastMost`): Rh13(CO)24 is, Ni(CO)99 is not.
 - **A carbon whose bonds run straight through it is written** (`cumulatedShown`):
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide

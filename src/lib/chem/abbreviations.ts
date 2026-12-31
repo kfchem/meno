@@ -29,6 +29,7 @@ import type { TextRun } from "./layout2d";
 import { ELEMENTS as TABLE } from "./elements";
 import { notMetal } from "./perception/elements";
 import { chargeWritten, elementHasCharge, ionsBeside } from "./chargeWritten";
+import { countPastMost } from "./countsWritten";
 import { chargedBrackets, countWithin, HIGHEST_STATE, VALENCE } from "./formula";
 import { forgetNamesHeld, holdsFormula } from "./formulaWhole";
 import { ionsWritten } from "./ions";
@@ -1012,7 +1013,8 @@ export function abbreviationOf(label: string): Abbreviation | undefined {
   const l = pieces.join("·");
   const listed = BY_LABEL.get(l) ?? custom.get(l);
   if (listed) return listed;
-  if (!COMPOSED_SEEN.has(l)) COMPOSED_SEEN.set(l, NAMED_WHOLE.get(l) ?? residueNamed(l) ?? composedOf(l) ?? ionNamed(l));
+  // (one that counts more than a formula has is none: ./countsWritten)
+  if (!COMPOSED_SEEN.has(l)) COMPOSED_SEEN.set(l, countPastMost(l) ? undefined : (NAMED_WHOLE.get(l) ?? residueNamed(l) ?? composedOf(l) ?? ionNamed(l)));
   return COMPOSED_SEEN.get(l);
 }
 

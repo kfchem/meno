@@ -3,6 +3,7 @@
  * SMILES has nothing to say of it. Asked where neither the dictionary nor the reader of SMILES reads a text.
  */
 import { abbreviationOf } from "./abbreviations";
+import { countPastMost } from "./countsWritten";
 import { elementOf } from "./elements";
 import { counterIonStructure, DONOR_TEXT_METAL, ligandOf } from "./ligands";
 
@@ -60,6 +61,9 @@ export function formulaNotRead(text: string): FormulaNotRead | null {
 
 /** The same said: what of the formula Meno does not read. Null where the text is no formula. */
 export function formulaNotReadSaid(text: string): { said: string; place?: { at: number; length: number } } | null {
+  // (a count no formula has: ./countsWritten - not the figures that close rings at an atom of a SMILES with a slip in it, C1234)
+  const past = countPastMost(text);
+  if (past && (past.figures.length > 6 || !/(?:Cl|Br|[BCNOPSFIbcnops])$/.test(text.slice(0, past.at)))) return { said: `Meno does not read a count as high as ${past.figures} in a formula.`, place: { at: past.at, length: past.figures.length } };
   const f = formulaNotRead(text);
   if (!f) return null;
   if (f.what == null) return { said: `Meno reads each part of ${text.trim()}, but no compound of them together.` };
