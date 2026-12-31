@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { DROP } from "../../theme/motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInFront } from "../../layouts/inFront";
 import { heardAt } from "../../page";
@@ -77,10 +78,7 @@ export default function AskCard({
       ref={box}
       role="dialog"
       aria-labelledby={id}
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
       className={`absolute ${at ? "" : "top-3 left-1/2 "}-translate-x-1/2 z-50 w-[420px] max-w-[90%] rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black`}
       style={at}
       onMouseDown={(e) => e.stopPropagation()}

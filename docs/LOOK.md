@@ -437,8 +437,12 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes. What fades in - `meno-fade-in`, `FADE`, and
-  `RISE` by its strength - comes evenly over `base`, as marks on the page
-  do (`evenly`); its rise, and any height, keeps Meno's curve. The label of
+  `RISE` and `DROP` by their strength - comes evenly over `base`, as marks on
+  the page do (`evenly`); its rise, or a card's drop from above at the top of
+  the canvas, and any height, keeps Meno's curve. A fade takes its time and
+  its curve from there, and writes neither itself. A card answered goes the
+  same way as another, no click, key or focus its own meanwhile
+  (`theme/leaving`). The label of
   an atom that stood bare, its element or mass number set, undone or done
   again, comes so too. Of one just written, what was typed stands as it was
   written, neither moving nor paler for a frame, and what nobody typed of

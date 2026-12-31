@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { DROP } from "../../theme/motion";
 import { useEffect, useRef, useState } from "react";
 import { EXPORT_ROLE, optionsFor, writeRole, type Writer } from "../../../lib/io/writers";
 import type { Holds } from "./fileActions";
@@ -153,10 +154,7 @@ export default function ExportCard({
       role="dialog"
       aria-labelledby="export-title"
       layout
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
       className={`absolute z-50 overflow-y-auto rounded-lg border border-gh-line shadow-lg p-3 text-sm text-gh-black ${overWords ? "bg-white" : "bg-white/95"}`}
       style={exportCardStyle(beside, cover)}
       onMouseDown={(e) => e.stopPropagation()}

@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { DROP } from "../../theme/motion";
 import { useEffect, useRef, useState } from "react";
 import { useInFront } from "../../layouts/inFront";
 import { ordersRefused } from "./chem/bondOrders";
@@ -64,10 +65,7 @@ export default function OrdersCard({ onGive, onDone }: { onGive: (smiles: string
     <motion.div
       role="dialog"
       aria-labelledby="orders-title"
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
       className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[380px] max-w-[90%] rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
