@@ -2466,8 +2466,10 @@ browser alike (`minimised.ts`; the field and the way down, ARCHITECTURE.md,
   double bond turned over, an allene's ends drawn into one plane, which no
   force field hinders - goes out of *Failed*, saying which atoms.
 - **Off the page's thread** (`lib/calc/minimisers`): one entry to a worker,
-  as many workers as Settings' cores less one for the page. The results come
-  in together, in the order the entries came, however the workers ended.
+  as many workers as the cores Settings, *Calculations*, gives a job where it
+  gives a number; where it gives none, one less than all jobs may use - than
+  the computer has, unless that is set - so that one is the page's. The
+  results come in together, in the order the entries came, however the workers ended.
   *Stop* ends those at work, and nothing is brought in.
 
 ### Restraints wired in

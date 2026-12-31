@@ -1843,7 +1843,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   /**
    * *Minimise with restraints* done by Meno itself (workflow/minimised): what comes in taken as a plugin's step of the kind takes it, with
    * the same refused before anything is begun - then each entry minimised in workers of Meno's own, as many at once as the cores Settings
-   * gives leave beside the page, the results brought in together in the order the entries came. Stopped, those at work are ended and
+   * gives a job, or, where it gives no number, all but one of those there are (lib/cores `pageThreadsOf`), the results brought in together in the order the entries came. Stopped, those at work are ended and
    * nothing is brought in. Its card says how many are done, as Meno's steps do.
    */
   async function minimiseHere(id: number, at: number): Promise<void> {

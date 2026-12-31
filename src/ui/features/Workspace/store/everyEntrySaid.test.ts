@@ -104,7 +104,7 @@ describe("every entry that goes into a step", () => {
       expect(ran).toEqual(
         drawings
           ? ["filter", "check-structures", "onto-structures"]
-          : ["energy-window", "duplicates", "filter", "rank", "take-frames", "tag", "species", "combine", "measure", "merge", "fewer-side", "rebond", "compare-bonding", "barrier", "displace"],
+          : ["minimise", "energy-window", "duplicates", "filter", "rank", "take-frames", "tag", "species", "combine", "measure", "merge", "fewer-side", "rebond", "compare-bonding", "barrier", "displace"],
       );
     }, 20_000);
 

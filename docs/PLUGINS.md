@@ -799,8 +799,10 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   saying so. Its energy is the force field's own at the places reached,
   the restraints' not in it. How far it missed what its restraints hold -
   the largest distance miss, in Å, and the largest torsion miss, in
-  degrees - comes back as results on the molecule (*Restraints*), so a
-  strength set too weak shows rather than passing in silence. Each energy
+  degrees - comes back as results on the molecule (*Restraints*:
+  `restraint-distance-missed`, `restraint-torsion-missed`, the ids any doer of
+  the step gives them by, Meno too, so that a table has them in one column),
+  so a strength set too weak shows rather than passing in silence. Each energy
   law is tested against energies worked by hand, across ±180° for a
   dihedral (`meno-plugins/tests/test_plugin_rdkit.py`). Asked to start *where its restraints were
   first held*, it starts from the entry's `start`, which Meno writes on its
