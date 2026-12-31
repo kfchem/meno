@@ -927,8 +927,9 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     /** The middle of `points`: where a mark that has none to answer to grows from, and draws in to. */
     const core = (points: readonly Vec2[]): Vec2 => ({ x: points.reduce((n, q) => n + q.x, 0) / points.length, y: points.reduce((n, q) => n + q.y, 0) / points.length });
     const none = (m: Mark): Mark => ("r" in m ? { ...m, r: 0 } : m);
-    // (a light under the drawing, and what is lettering, have no line to grow from: they come and go by their strength)
-    const fades = (of: Of) => kind === "under" || of.name === signOf(of.a);
+    // (what has no line of its own to grow from comes and goes by its strength: a light under the drawing, a sign, a bond that is in one of the
+    //  two drawings alone and hangs on no atom that comes or goes)
+    const fades = ({ name, a, b }: Of) => kind === "under" || name === signOf(a) || (a === b ? !placeOf.has(a) || !ends.has(a) : !drew.has(name) || !draws.has(name));
     // (a sign - a charge's, a radical's dots - goes and comes as the letters it is by do: faded where they are, as quick)
     const quick = (of: Of) => of.name === signOf(of.a) && relabelled.has(of.a) && !renamed.has(of.a);
     const lost = (of: Of) => of.a === of.b && relabelled.has(of.a) && !quick(of) && !hung.has(of.a) && !goesOf(of.a)!.part;
@@ -966,7 +967,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
           put(0, g.x, g.y, q.x - g.x, q.y - g.y, g.x, g.y);
         }
         // (its circle as strong as the lines it opens with)
-        answered.set(i, { mark, ...(fades(of) ? {} : { was: none(mark) }), at, n, from: fades(of) || !ring.over ? 0 : 1, to: 1 });
+        answered.set(i, { mark, was: none(mark), at, n, from: kind === "under" || !ring.over ? 0 : 1, to: 1 });
         continue;
       }
       // (what is drawn at an atom whose label is another, there with its letters)
@@ -1018,8 +1019,8 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
           const [x, y] = [q.x + short * (stem?.dx ?? 0), q.y + short * (stem?.dy ?? 0)];
           put(0, x, y, g.x - x, g.y - y, x, y);
         }
-        const whole = (ring?.over && !fades(s.of)) || (ofLine(kind, s.mark, s.of, placeOf) && (flat ? flat.over : !spansGap(s.of, stem, endOf)));
-        const d: Drawn = { mark: ring && !fades(s.of) ? none(s.mark) : s.mark, was: s.mark, at, n, from: s.strength, to: whole ? 1 : 0, of: s.of, ...(!flat && besideLetters(s.of) ? { shuts: true } : {}) };
+        const whole = (ring?.over && kind !== "under") || (ofLine(kind, s.mark, s.of, placeOf) && (flat ? flat.over : !spansGap(s.of, stem, endOf)));
+        const d: Drawn = { mark: ring ? none(s.mark) : s.mark, was: s.mark, at, n, from: s.strength, to: whole ? 1 : 0, of: s.of, ...(!flat && besideLetters(s.of) ? { shuts: true } : {}) };
         putBy(leaves, to, d);
         continue;
       }
@@ -1053,7 +1054,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       const hides = unseen.size > 0 && moving.has(k);
       if (hides) {
         const told = kind === "lines" || kind === "polys" || kind === "fills" ? p.whose?.[kind] : undefined;
-        if (told) p.whose![kind] = Array.from({ length: to - first }, (_, i) => told[i] ?? NOBODY).filter((_, i) => !unseen.has(first + i));
+        if (told) p.whose = { ...p.whose!, [kind]: Array.from({ length: to - first }, (_, i) => told[i] ?? NOBODY).filter((_, i) => !unseen.has(first + i)) };
         out = out.concat(own.slice(from, to).filter((_, i) => !unseen.has(from + i)));
         from = to;
       }

@@ -849,6 +849,7 @@ describe("a structure that atoms come to, or go from", () => {
     const C3 = (order: 1 | 2 = 1, stereo?: "up" | "down", el = "C", charge?: number) => laid([[1, 0, 0], [2, 1.3, 0.75], [3, 2.6, 0, el, charge]], [[1, 2], [2, 3, order, stereo]]);
     const C4 = (order: 1 | 2 = 1, stereo?: "up" | "down", el = "C", charge?: number) => laid([[1, 0, 0], [2, 1.3, 0.75], [3, 2.6, 0, el, charge], [4, 3.9, 0.75]], [[1, 2], [2, 3, order, stereo], [3, 4]]);
     const hexagon = (n: number, first: 1 | 2, more: B[] = []) => laid([0, 1, 2, 3, 4, 5].slice(0, n).map((k): A => [k + 1, 1.5 * Math.cos((k * Math.PI) / 3), 1.5 * Math.sin((k * Math.PI) / 3)]), [...[0, 1, 2, 3, 4, 5].flatMap((k): B[] => (k < n - 1 || (n === 6 && k === 5) ? [[k + 1, ((k + 1) % 6) + 1, (k % 2 ? 3 - first : first) as 1 | 2]] : [])), ...more]);
+    const open6 = (more: B[] = []) => laid([0, 1, 2, 3, 4, 5].map((k): A => [k + 1, 1.5 * Math.cos((k * Math.PI) / 3), 1.5 * Math.sin((k * Math.PI) / 3)]), [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], ...more]);
     const ROOM = [-2, -2, 4.4, 2] as const;
     /** What the drawings `a` and `b` differ by, in ink, each point as strong as it is there. */
     const change = (a: Layout, b: Layout) => {
@@ -898,12 +899,39 @@ describe("a structure that atoms come to, or go from", () => {
       "a wedge during its atom's coming": [laid([[1, 0, 0], [2, 1.3, 0.75]], [[1, 2]]), C3(), C3(1, "up")],
       "a hashed wedge during its atom's coming, by letters": [laid([[1, 0, 0], [2, 1.3, 0.75]], [[1, 2]]), C3(1, undefined, "N"), C3(1, "down", "N")],
       "a wedge turned hashed during its atom's coming": [laid([[1, 0, 0], [2, 1.3, 0.75]], [[1, 2]]), C3(1, "up"), C3(1, "down")],
+      "a bond that closes a ring wedged as it comes": [open6(), open6([[6, 1]]), open6([[6, 1, 1, "up"]])],
       "a bond's order during a ring's opening": [hexagon(2, 1), hexagon(6, 1), hexagon(6, 2)],
       "Undo of an atom and a double bond in the middle": [C3(), C4(2), C3()],
       "Undo of an atom and a hashed wedge in the middle": [C3(), C4(1, "down"), C3()],
       "a charge put on during a wedge's way": [C4(1, undefined, "N"), C4(1, "up", "N"), C4(1, "up", "N", 1)],
       "a charge put on during its atom's coming": [laid([[1, 0, 0], [2, 1.3, 0.75]], [[1, 2]]), C3(1, undefined, "N"), C3(1, undefined, "N", 1)],
     };
+    it("has a bond still growing go from one line to two and back as lines, however little of it letters leave drawn, its caps at their ends", () => {
+      const ETHYL = laid([[1, 0, 0], [2, 1.3, 0.75]], [[1, 2]]);
+      for (const el of ["C", "N"])
+        for (const [first, then] of [[1, 2], [2, 1]] as const) {
+          const mid = at(ETHYL, C3(first, undefined, el), 0.1);
+          for (const e of [0.2, 0.5, 0.8]) {
+            const l = layoutOnWay(from(mid, C3(then, undefined, el)), e);
+            expect(l.polys).toEqual([]);
+            for (const { c } of l.fills) expect(Math.min(...l.lines.flatMap((x) => [Math.hypot(x.x1 - c.x, x.y1 - c.y), Math.hypot(x.x2 - c.x, x.y2 - c.y)]))).toBeLessThan(1e-6);
+          }
+        }
+    });
+    it("has a bond that closes a ring come and go in strength, where it is; and the circle of a ring no bond is under as strong as its lines", () => {
+      const [open, shut] = [open6(), open6([[6, 1]])];
+      const its = shut.layout.lines.findIndex((l) => [l.x1, l.x2].every((x) => x > 0.7) && Math.max(l.y1, l.y2) < 0.1);
+      for (const [a, b, e] of [[open, shut, 0.3], [shut, open, 0.7]] as const) {
+        const l = layoutOnWay(from(a, b), e);
+        const i = l.lines.findIndex((x) => JSON.stringify([x.x1, x.y1, x.x2, x.y2]) === JSON.stringify([shut.layout.lines[its]].map((y) => [y.x1, y.y1, y.x2, y.y2])[0]));
+        expect(l.faint!.lines![i]).toBeCloseTo(0.3, 6);
+      }
+      const round = (d: LaidDrawing): LaidDrawing => ({ ...d, layout: { ...d.layout, circles: [{ c: { x: 0, y: 0 }, r: 0.9, key: "ring" }], parts: d.layout.parts!.map((p, k, all) => ({ ...p, circles: k === all.length - 1 ? 1 : 0 })) } });
+      const l = layoutOnWay(from(laid(open6().atoms.slice(0, 3).map((a): A => [a.id, a.x, a.y]), [[1, 2], [2, 3]]), round(open6([[6, 1]]))), 0.25);
+      expect(l.circles[0].r).toBeCloseTo(0.9 / 4, 6);
+      expect(l.faint!.circles![0]).toBeCloseTo(0.25, 6);
+      expect(Math.min(...l.faint!.lines!)).toBeCloseTo(0.25, 6);
+    });
     for (const [name, [a, b, c]] of Object.entries(TWICE))
       for (const e of [0.3, 0.7])
         it(`goes on from what is drawn, with no jump: ${name}, ${e} of the way`, () => {
