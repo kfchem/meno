@@ -19,6 +19,7 @@ import { elementOf } from "../../elements";
 import { dElectrons, groupOf, metalGeometries, type HoldsAtom, type HoldsBond } from "../../metalHolds";
 import { metal as anyMetal, transitionMetal } from "../../perception/elements";
 import { aromaticIn } from "../../perception/flatRings";
+import { D_ORBITAL_VALENCE } from "../../perception/hydrogens";
 import { smallestRings } from "../../perception/rings";
 import type { FieldMolecule, Refused } from "../field";
 import { UFF_TYPES, type Lie, type UffType } from "./table";
@@ -26,9 +27,8 @@ import { UFF_TYPES, type Lie, type UffType } from "./table";
 /** The order of an amide's C-N bond, and of an aromatic ring's bonds. */
 const AMIDE_ORDER = 1.41;
 const AROMATIC_ORDER = 1.5;
-/** The order of a double bond that is more than its atom's valence, and that valence, by element. */
+/** The order of a double bond that is more than its atom's valence (the core's `D_ORBITAL_VALENCE`). */
 const BEYOND_ORDER = 3;
-const VALENCE: Readonly<Record<string, number>> = { P: 3, As: 3, Sb: 3, S: 2, Se: 2, Te: 2, Cl: 1, Br: 1, I: 1 };
 /** The least ring held to be aromatic by its atoms alone: the ring of four between two aromatic ones, a biphenylene's, is not. */
 const AROMATIC_RING = 5;
 
@@ -84,7 +84,7 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
       });
 
   own.forEach((es, i) => {
-    if (count[i] > (VALENCE[atoms[i].el] ?? Infinity)) for (const e of es) if (e.order === 2 && (atoms[e.to].el === "O" || atoms[e.to].el === "N")) orders[e.bond] = BEYOND_ORDER;
+    if (count[i] > (D_ORBITAL_VALENCE[atoms[i].el] ?? Infinity)) for (const e of es) if (e.order === 2 && (atoms[e.to].el === "O" || atoms[e.to].el === "N")) orders[e.bond] = BEYOND_ORDER;
   });
 
   /** The end atoms of one element round `i` that share its double bonds with a charge, and their bonds. */
