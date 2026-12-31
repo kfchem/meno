@@ -228,6 +228,20 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.
+- **A molecule in 3D holds still as it is changed** (`utils/heldStill`): it
+  is drawn and turned about the middle of its atoms, and an atom more or
+  fewer moves that middle. In the frame of the change everything drawn of it
+  is told about the new middle, so that no atom that stays moves by a pixel,
+  in any frame, and its labels, numbers, measured distances, shade and chip
+  go with it - in a superposition, every structure's
+  (`utils/superposedGlide`). An atom that comes grows out of the atom it
+  hangs on over `base`, one that goes shrinks back into it, a group whole;
+  where it hangs on none, or on two as near, it does so where it is. A bond
+  that comes or goes thickens or thins with them, and the sticks of a bond of
+  another order part or close as the other look is gone over to. Undo and
+  Redo do the same, and a change in the middle of one goes on from what is
+  drawn. A molecule fewer than half of whose atoms were there before - a file
+  opened, a page shown - is simply there.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
 - A highlight's strength is eased, not switched: on in `quick` with
