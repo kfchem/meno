@@ -20,7 +20,7 @@ import { configurationIn, lone, partsAlone, sameConfiguration, takesNoSearch, wh
 import { roundsJudge } from "./roundsJudge";
 import { WITHIN_3D, type CalculationSettings, type ChemistrySettings } from "../../../../lib/settings/appSettings";
 import { pageThreadsOf } from "../../../../lib/cores";
-import { chemMolblock, isElementSymbol } from "../../../../lib/roles/molblock";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecule";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
@@ -54,7 +54,7 @@ import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
 import { axesSent, blocksRead, type BlocksRead, type StereoAsked } from "./menoIsomers";
-import { arrangementsMade, bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers, sidesNotGiven } from "./pageMirror";
+import { arrangementsMade, bySense, hasConfiguration, madeAs, mirroredConfiguration, notKept, reflectedConformers, sidesNotGiven } from "./pageMirror";
 import { placesSaid } from "./placesSaid";
 import type { Configuration, IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { unmarked } from "../../../../lib/chem/askedAs";
@@ -63,7 +63,7 @@ import { keptMade, madeChecksOf, metalHoldsOf } from "../../../../lib/chem/metal
 import { partsOf, partsSideBySide } from "./partsApart";
 import { GAP, placeBeside } from "./besideDrawings";
 import { notStatedIn } from "./notStatedIn";
-import { standsForMolecule, type Block, blocksOf, type Box, NAMED, listed } from "./blocks3d";
+import { standsForMolecule, type Block, blocksOf, type Box, NAMED, listed, mirrorBlockOf } from "./blocks3d";
 import { type Formula, chargeWords } from "./formulaSaid";
 
 
@@ -570,7 +570,7 @@ async function conformersMade(
   const mine = searched.filter((_, i) => as[i] === "itself");
   const twins = searched.filter((_, i) => as[i] === "mirror");
   const own = await ask(block.molblock, mine);
-  const mirrorBlock = twins.length ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
+  const mirrorBlock = twins.length ? mirrorBlockOf(block.part) : "";
   const reflected = (await ask(mirrorBlock, twins.map(mirroredConfiguration))).map((c) => c && reflectedConformers(c));
   const missed = twins.filter((iso, k) => !reflected[k] || !hasConfiguration(reflected[k]!, block.part, iso));
   const again = await ask(block.molblock, missed);
@@ -796,7 +796,7 @@ async function growthOf(
   //  its metal on one face of a ring, which none of a look's few may have)
   const k = parts || faces.any ? 0 : (look ?? firstLookOf(block.molblock, sent.threads, rounds.first));
   const as = parts ? [] : await Promise.all(made.isomers.map((iso, i) => (made.halves?.[i]?.mirrorOf != null ? ("itself" as const) : madeAs(block.part, iso))));
-  const mirrorBlock = as.includes("mirror") ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
+  const mirrorBlock = as.includes("mirror") ? mirrorBlockOf(block.part) : "";
   // (a stereoisomer's search, its first round run - laid over its look, where it has one; a half that is another's reflection, that one's)
   const unitOf = async (i: number, iso: Configuration, onto?: readonly number[]): Promise<Unit> => {
     at.place = i;

@@ -20,6 +20,7 @@ import type { ConfiguredAxis, ConfiguredRun } from "../../../../lib/chem/percept
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readIn } from "./drawing";
 import type { Conformers } from "../../../../lib/roles/client";
+import type { WriterModel } from "../../../../lib/chem/molWriter";
 import type { Model } from "../store/types";
 import { arrangementMarked } from "../utils/arrangement";
 import { facesShown } from "./facesDrawn";
@@ -32,7 +33,7 @@ import { symmetryOrbits } from "../../../../lib/layout/canonical";
 import { sideOfLine, torsionSense } from "../../../../lib/chem/perception/stereo/geometry";
 
 /** A drawing seen in a mirror: each wedge turned over (up for down), each depth turned (a cage drawn in perspective). */
-export function mirroredPart(part: Model): Model {
+export function mirroredPart<M extends WriterModel>(part: M): M {
   return {
     ...part,
     atoms: part.atoms.map((a) => (a.z != null ? { ...a, z: -a.z } : a)),
