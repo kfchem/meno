@@ -119,6 +119,22 @@ describe("a drawing laid out", () => {
     expect(whose!.fills).toHaveLength(was.layout.parts![0].fills);
     expect(whose!.fills.some((k) => k >= 0 && k < its!.bonds.length)).toBe(true);
   });
+
+  it("tells a charge's sign and its circle its own atom's, and a radical's dot, whichever atom they stand nearest to", () => {
+    // (diethylamine: set beside the NH2, the sign stands nearer to the end of the chain than to the N)
+    const chain = (n: Partial<Atom>, el: "N" | "C") => ({
+      atoms: [0, 1, 2, 3, 4].map((i): Atom => ({ id: i + 1, x: 1.3 * i, y: i % 2 ? 0.75 : 0, r: 0.9, el: i === 2 ? el : "C", ...(i === 2 ? n : {}) })),
+      bonds: [0, 1, 2, 3].map((i) => ({ a1: i, a2: i + 1, order: 1 as const })),
+    });
+    for (const [n, el] of [[{ charge: 1 }, "N"], [{ charge: 1 }, "C"], [{ radical: "doublet" }, "C"]] as const) {
+      const [bare, marked] = [drawing([chain({}, el)]), drawing([chain(n, el)])];
+      const { whose, lines, polys, fills } = marked.layout.parts![0];
+      const plain = bare.layout.parts![0];
+      const more = { lines: lines - plain.lines, polys: polys - plain.polys, fills: fills - plain.fills };
+      expect(more).toEqual("charge" in n ? { lines: 2, polys: 40, fills: 0 } : { lines: 0, polys: 0, fills: 1 });
+      for (const kind of ["lines", "polys", "fills"] as const) if (more[kind]) expect(new Set(whose![kind].slice(-more[kind]))).toEqual(new Set([-3]));
+    }
+  });
 });
 
 describe("a drawing on its way between two laid out", () => {
