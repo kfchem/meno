@@ -2806,7 +2806,7 @@ export type EditorState = {
   fitKept: number | null;
   /** The atoms a put-down brought into view lately, each by when (utils/appear): the drawing grows each structure of them from its middle, till its time is up. Not the document's. */
   appeared: Appeared;
-  /** What came onto the page in one step with a structure lately - arrows, "+" signs, words (utils/appear `broughtWith`): each comes into view as that structure does. Not the document's. */
+  /** What came onto the page in one step with a structure lately - arrows, "+" signs, words, what is drawn on it (utils/appear `broughtWith`): each comes into view as that structure does. Not the document's. */
   brought: Brought;
   /** The structures taken off the page lately, as they were (utils/appear `leftNow`): the drawing shrinks each to its middle till its time is up. Not the document's: the document has no part of them. */
   leaving: readonly Left<Atom, Bond>[];

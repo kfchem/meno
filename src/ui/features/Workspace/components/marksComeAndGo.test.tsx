@@ -106,6 +106,21 @@ describe("the page's marks come and go eased", () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.5);
   });
 
+  it("one that came with a structure, taken off by itself and undone, comes back eased too", async () => {
+    const p = await page();
+    await p.after(() => p.st().putRead(ETHANE as never), 30);
+    await p.after(() => p.st().addArrow(9, 0));
+    await p.after(() => (p.st().selectAll(), p.st().deleteSelection()), 30);
+    await p.after(() => p.doc.undo(), 30);
+    expect(p.st().brought.size).toBeGreaterThan(0);
+    const whole = p.inks();
+    const id = p.st().arrows[0].id;
+    await p.after(() => p.st().removeArrow(id), 30);
+    const back = await p.after(() => p.doc.undo());
+    expect(Math.min(...back[0].map((x) => x.ink))).toBeCloseTo(coming(0), 6);
+    expect(back[back.length - 1]).toEqual(whole);
+  });
+
   it("an electron arrow goes with its atoms while it fades", async () => {
     const p = await page();
     await p.does(() => p.st().putRead(ETHANE as never));
