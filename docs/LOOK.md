@@ -328,7 +328,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   then. **Of a reply that comes in pieces, what is there stays still**: a line
   that grows keeps its letters as they are drawn, the new ones coming after
   them, and in a full card, which goes up as it grows, what stands at its foot
-  does not move. What has to make room goes there with the card's own scroll.
+  does not move. What has to make room goes there with the card's own scroll:
+  the same share in every frame by what is said or taken back, on `EASE` by a
+  hand - the wheel, a key, the frame sized.
   All of it goes by the frames drawn, one change in the middle of another on
   from what is drawn. There at once is what a file opened or a tab chosen
   shows.
@@ -406,6 +408,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   A bond led out by the pointer grows as a chain's do when it is begun, and
   its end is never behind the pointer (`utils/chainGrow` `ledShare`); let
   go, it goes on from where it is drawn.
+- **What is chosen goes over evenly, everywhere**, and what is pointed at or
+  pressed answers quick: a segment, a radio's dot, a switch, a box ticked, a
+  row of a list, a colour's ring on `EASE_LEAVE`, by one rule of `App.css` for
+  whatever says to a reader that it is chosen (`aria-checked`, `aria-pressed`,
+  `aria-selected`; `data-chosen` where nothing is said of it).
 - **A larger card chosen of several, and the page's tab chosen**, go over
   evenly and whole in the time of a control's colours, on `EASE_LEAVE`: a
   card's border, its ring and its ground (`controls/cardLook`), a tab's

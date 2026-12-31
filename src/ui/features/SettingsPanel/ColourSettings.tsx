@@ -149,6 +149,7 @@ export default function ColourSettings() {
               <button
                 key={c}
                 role="listitem"
+                data-chosen={open?.kind !== "set" && open?.index === i}
                 aria-label={c}
                 title={c}
                 draggable
