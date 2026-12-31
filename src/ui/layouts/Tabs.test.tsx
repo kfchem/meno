@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SAVING_SAID_AFTER_MS, SAVING_SAID_FOR_MS, savingTab } from "../../lib/doc/saving";
@@ -40,6 +41,11 @@ describe("the tabs in the title bar", () => {
       // (the colour of the words and of the cross is the tab's: eased again where it is only come by, it would be late)
       expect(close).toContain("transition-[background-color]");
     }
+  });
+
+  it("closed, gives up all of its room, in the time and on the curve of the rest of it", () => {
+    const source = readFileSync(new URL("./Tabs.tsx", import.meta.url), "utf8");
+    expect(source).toContain("...TAB_SHUT, transition: { ...LEAVE, width: SHUT, minWidth: SHUT, marginRight: SHUT }");
   });
 
   it("say that a workspace is being saved, between its name and its ×, once its save has gone on for a moment - and of no other tab", async () => {

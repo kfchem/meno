@@ -1,11 +1,11 @@
 import { AnimatePresence, Reorder, motion, useMotionValue } from "motion/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useSavingSaid } from "../../lib/doc/saving";
 import { DURATION, EASE, EASE_SLIDE, FADE, LEAVE } from "../theme/motion";
 import { dragTo, dragWithin, reorders, scrollToShow, tabGestures, watchDragEnds, type DragMark } from "./tabDrag";
-import { risesAfter, tabInitial, tabRoom, useMovedAlong, useRises } from "./tabMotion";
+import { TAB_SHUT, risesAfter, tabInitial, useMovedAlong, useRises } from "./tabMotion";
 
 export type TabMeta = { id: string; label: string; dirty?: boolean };
 
@@ -143,6 +143,7 @@ function Tab({
   // (motion's own dragConstraints, given the room, left a tab closed meanwhile in the strip, unseen, taking up its room)
   const x = useMotionValue(0);
   const saving = useSavingSaid(tab.id);
+  const [room] = useState(() => tabInitial(selected));
   const self = useRef<HTMLLIElement>(null);
   useRises(self, rises);
   useMovedAlong(self, count, "add");
@@ -166,10 +167,10 @@ function Tab({
       style={{ x }}
       data-tab={tab.id}
       // (its room is taken at once: it rises by transform and opacity, `useRises`, where the browser's compositor can run it
-      // as the page it opens mounts; and in a full bar the chosen tab widening for its name and the one left narrowing, together)
-      initial={tabInitial(selected)}
-      animate={{ ...tabRoom(selected), transition: { duration: DURATION.base, ease: EASE } }}
-      exit={{ opacity: 0, y: 20, width: 0, minWidth: 0, marginRight: 0, transition: { ...LEAVE, width: SHUT, minWidth: SHUT, marginRight: SHUT } }}
+      // as the page it opens mounts)
+      initial={room}
+      animate={{ ...room, transition: { duration: DURATION.base, ease: EASE } }}
+      exit={{ opacity: 0, y: 20, ...TAB_SHUT, transition: { ...LEAVE, width: SHUT, minWidth: SHUT, marginRight: SHUT } }}
       // Chosen or not, a tab goes over in the same time and the same
       // way as its curved corners, which are drawn beside it: the
       // two change together, never one ahead of the other: evenly, no
