@@ -40,6 +40,8 @@ vi.mock("./textBatch", async () => {
       for (const k of [...this.held.keys()]) if (!keep.has(k)) this.held.delete(k);
     }
     shown = (key: string) => !!this.held.get(key)?.set;
+    due = (key: string) => this.shown(key);
+    unseen = () => ![...this.held.keys()].some((key) => this.shown(key));
     members = () => [][Symbol.iterator]();
     fadeKey(key: string, level: number) {
       const h = this.held.get(key);

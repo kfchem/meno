@@ -158,7 +158,7 @@ function laidOut(part: Part, opts: LayoutOptions, zoom: number): Laid {
   for (const x of layout.texts) {
     const [text, owner] = own(x, () => ({ atom: nearest(x) }));
     // (its atom's place among the first's atoms or the second's says nothing of the two together)
-    const { atom: _atom, markOf: _markOf, ...rest } = text;
+    const { atom: _atom, markOf: _markOf, about: _about, ...rest } = text;
     pieces.push({ ink: { text: rest }, owner });
   }
   return { atoms, bonds, pieces, near };

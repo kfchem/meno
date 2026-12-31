@@ -30,7 +30,7 @@ import { asTyped, pressedIn, seenArrow, type PartBox, type Laid as InLines } fro
 import { branchDropped } from "../utils/cycles";
 import { type Held } from "./held";
 import { HeldGlow } from "./HeldLight";
-import { WholeTexts2D } from "./Labels2D";
+import { WholeTexts2D, type SeenAs } from "./Labels2D";
 import { SELECTION_SHADE } from "./selectionShade";
 import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
@@ -293,6 +293,9 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
   const table = useTableComes(whole, gone);
   const strong = useRef(1);
   strong.current = (strength ?? 1) * table.strength;
+  // (and what is lit behind them, as strong as they are: as they first come, told by their letters)
+  const seenAs = useRef<SeenAs>({ current: fadeIn && !whole ? 0 : 1 }).current;
+  const drawnAs = useRef<DrawnAs>({ strong, seenAs }).current;
   const [eased, setEased] = useState(false);
   if (strength != null && !eased) setEased(true);
   // (each typeface's words drawn by their own, kept as they were while they go: none of them set anew)
@@ -307,6 +310,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
             family={f.font}
             fadeIn={fadeIn && !whole}
             opacity={f.opacity ?? (eased || table.comes ? strong : undefined)}
+            seenAs={f.n === 0 ? seenAs : undefined}
             onDrawn={f.n === face.n && !gone ? (t) => (begins(), table.begins(), store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t), over.drawn(t)) : undefined}
           />
         ))}
@@ -314,7 +318,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
       </group>
       {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn && !whole} at={c} strength={strong.current} />}
       {numbers && <NumbersLit2D places={numbers} fs={fs} lit={numbersLit} />}
-      <CaptionHold laid={laid} room={c.grid ? undefined : over.room} selected={selected} hovered={hovered} writes={writes} gone={gone} numberUnder={numbers && ((p) => numberAtPoint(c, numbers, fs, p.x - c.x, p.y - c.y))} />
+      <CaptionHold laid={laid} room={c.grid ? undefined : over.room} selected={selected} hovered={hovered} writes={writes} gone={gone} drawnAs={drawnAs} numberUnder={numbers && ((p) => numberAtPoint(c, numbers, fs, p.x - c.x, p.y - c.y))} />
       {relaid.way}
       {cells.fading}
       {anew?.way}
@@ -359,6 +363,9 @@ function useTableComes(comes: boolean, gone: boolean): { strength: number; comes
   if (!gone && !there) last.current = from == null ? 0 : easeOut(Math.min(1, Math.max(0, (clock.now() - from) / ms)));
   return { strength: last.current, comes: !there, begins: () => (there ? undefined : setSince((s) => s ?? clock.now())) };
 }
+
+/** How strong a caption's words are drawn: with what they came or go with, or as a table comes (`strong`), and as their letters first come (`seenAs`). */
+type DrawnAs = { strong: { readonly current: number }; seenAs: SeenAs };
 
 type Set = { c: InLines; out: number; aside: number };
 
@@ -592,7 +599,7 @@ const drawnRoom = (boxes: readonly PartBox[], { halfW, halfH }: Laid, room: Room
 };
 
 /** Where a caption is taken hold of: the room round its words, lit while the pointer is on it, shaded while it is selected; `writes`, selected alone - a click on it writes it anew. */
-function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid.halfH }, selected, hovered, writes, gone: leaving, numberUnder }: { laid: Laid; /** The room its words are drawn in, on their way to other lines: its light and its shade are round that, a press taking it where it lies. */ room?: Room; selected: boolean; hovered: boolean; writes: boolean; /** Going from view: not to be pressed. */ gone: boolean; /** The compound's number tied among them at a place on the page. */ numberUnder?: (p: Pt) => NumberInWords | null }) {
+function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid.halfH }, selected, hovered, writes, gone: leaving, drawnAs, numberUnder }: { laid: Laid; /** How strong its words are drawn. */ drawnAs: DrawnAs; /** The room its words are drawn in, on their way to other lines: its light and its shade are round that, a press taking it where it lies. */ room?: Room; selected: boolean; hovered: boolean; writes: boolean; /** Going from view: not to be pressed. */ gone: boolean; /** The compound's number tied among them at a place on the page. */ numberUnder?: (p: Pt) => NumberInWords | null }) {
   const host = useHost();
   const { c, halfW, halfH, fs } = laid;
   const store = useEditorStore();
@@ -913,7 +920,7 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
       {!leaving && pressedIn(c, laid, margin).map((b, i) => (
         <mesh key={i} args={[SQUARE, UNSEEN]} position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} />
       ))}
-      {glowing && <LitAndShaded boxes={drawnRoom(pressedIn(c, laid, margin, TO_ARROW * fs), laid, room)} lit={hovered} shaded={selected} gone={() => setGlowing(false)} />}
+      {glowing && <LitAndShaded boxes={drawnRoom(pressedIn(c, laid, margin, TO_ARROW * fs), laid, room)} lit={hovered} shaded={selected} leaving={leaving} as={drawnAs} gone={() => setGlowing(false)} />}
       {held && <HeldGlow held={held} b={box} at={held} z={0.005} gone={() => setHeld(null)} />}
       {edges && c.grid && (
         <TableEdges2D c={{ ...c, grid: c.grid }} fs={fs} halfW={halfW} halfH={halfH} margin={margin} active={hovered || resizing} toWorld={toWorld} onResizing={setResizing} onPointer={onEdge} onPress={onDown} gone={() => setEdges(false)} />
@@ -933,8 +940,15 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
  * shade under it while it is selected (`shaded`): each coming and going,
  * `gone` told once neither shows. `boxes`, its words' room: over an arrow and
  * under it, one for each part, the arrow between them seen as it is.
+ * As strong as the words themselves (`as`): with words that come it is
+ * there from the first frame of them, no sooner and no later, and with
+ * words that go (`leaving`) it stays as it was behind them and goes as they
+ * do.
  */
-function LitAndShaded({ boxes, lit, shaded, gone }: { boxes: readonly PartBox[]; lit: boolean; shaded: boolean; gone: () => void }) {
+function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone }: { boxes: readonly PartBox[]; lit: boolean; shaded: boolean; leaving: boolean; as: DrawnAs; gone: () => void }) {
+  const stood = useRef({ lit: litNow, shaded: shadedNow });
+  if (!leaving) stood.current = { lit: litNow, shaded: shadedNow };
+  const { lit, shaded } = stood.current;
   const invalidate = useThree((st) => st.invalidate);
   const light = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
   // (shaded as a structure is, under the drawing: the page's white going over to the shade - opaque, so behind the bonds)
@@ -950,14 +964,28 @@ function LitAndShaded({ boxes, lit, shaded, gone }: { boxes: readonly PartBox[];
     },
     [light, shade],
   );
-  const shadedBy = useRef(0);
+  // (words not to be seen yet: lit with them, and not by itself)
+  const [withThem] = useState(() => as.strong.current * as.seenAs.current === 0);
+  const litBy = useRef(withThem && lit ? LIT : 0);
+  const shadedBy = useRef(withThem && shaded ? 1 : 0);
+  const put = useCallback(() => {
+    const strong = as.strong.current * as.seenAs.current;
+    light.opacity = litBy.current * strong;
+    shade.color.set("#ffffff").lerp(SHADE_COLOR, shadedBy.current * strong);
+    shade.visible = shadedBy.current * strong > 1e-3;
+  }, [as, light, shade]);
+  // (told by the letters in the frame they are drawn so, whichever of the two has its frame first)
+  useEffect(() => {
+    as.seenAs.heard = put;
+    return () => void (as.seenAs.heard = undefined);
+  }, [as, put]);
   usePartFrame((_, dt) => {
     const d = Math.min(dt, 1 / 20);
     const to = lit ? LIT : 0;
     let moving = false;
-    if (Math.abs(light.opacity - to) < 1e-3) light.opacity = to;
+    if (Math.abs(litBy.current - to) < 1e-3) litBy.current = to;
     else {
-      light.opacity = follow(light.opacity, to, d, TAU.quick);
+      litBy.current = follow(litBy.current, to, d, TAU.quick);
       moving = true;
     }
     const k = shaded ? 1 : 0;
@@ -966,8 +994,7 @@ function LitAndShaded({ boxes, lit, shaded, gone }: { boxes: readonly PartBox[];
       shadedBy.current = follow(shadedBy.current, k, d, TAU.quick);
       moving = true;
     }
-    shade.color.set("#ffffff").lerp(SHADE_COLOR, shadedBy.current);
-    shade.visible = shadedBy.current > 1e-3;
+    put();
     if (moving) invalidate();
     else if (!lit && !shaded) gone();
   });

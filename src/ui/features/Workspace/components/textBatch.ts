@@ -245,6 +245,17 @@ export class TextBatch {
     return this.held.has(key) && !this.fresh.has(key);
   }
 
+  /** Whether a label is there in the frame about to be drawn: drawn already, or its letters set since the last, which that frame packs. */
+  due(key: string): boolean {
+    const h = this.held.get(key);
+    return !!h && (!this.fresh.has(key) || h.members.every(isSet));
+  }
+
+  /** Whether no label is there in the frame about to be drawn: none is held yet, or the letters of all of them are still being set. */
+  unseen(): boolean {
+    return ![...this.held.keys()].some((key) => this.due(key));
+  }
+
   /** Whether `key` is drawn from `item` already. */
   has(key: string, item: object): boolean {
     return this.held.get(key)?.item === item;
@@ -432,7 +443,7 @@ const SET_BY = Object.keys({
   halo: 0,
   among: 0,
   only: 0,
-} satisfies Record<keyof Omit<TextItem, "x" | "y" | "opacity" | "atom" | "markOf" | "by" | "overBond">, 0>) as (keyof TextItem)[];
+} satisfies Record<keyof Omit<TextItem, "x" | "y" | "opacity" | "atom" | "markOf" | "by" | "about" | "overBond">, 0>) as (keyof TextItem)[];
 
 /** Whether two items are set the same but for where they stand: every letter of one where the other's is, taken along. */
 export function setTheSame(a: TextItem, b: TextItem): boolean {

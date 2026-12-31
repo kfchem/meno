@@ -6,7 +6,7 @@ import { linkOutlines, pushMeasures, pushOutlines } from "../../../../lib/chem/p
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { COLORS } from "../../../theme/colors";
 import { markStrength } from "./blueMark";
-import { ringStep } from "./ringTiming";
+import { lightStep, unlit } from "./ringTiming";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { Relation } from "../store/types";
@@ -187,7 +187,7 @@ export default function PushDraw2D() {
   // It comes in and goes out as the lines of a drag do (components/ringTiming), let go where it last was; on the end it has
   // found it is the arrow itself, whole, and the arrow put down there takes its place at once.
   const mesh = useRef<THREE.Mesh>(null!);
-  const seen = useRef(0);
+  const seen = useRef(unlit());
   const found = !!draw?.to;
   const color = draw?.link ? (style.linkArrowColor ?? opts.bondColor ?? "black") : (opts.bondColor ?? "black");
   const none = useMemo(() => new THREE.BufferGeometry(), []);
@@ -207,11 +207,12 @@ export default function PushDraw2D() {
   }, []);
   useFrame((_, dt) => {
     const m = mesh.current;
-    if (!preview && seen.current === 0) return;
-    seen.current = !preview && m.userData.found ? 0 : ringStep(seen.current, !!preview, Math.min(Math.max(dt || 0.016, 0.001), 0.05));
-    m.visible = seen.current > 0;
-    (m.material as THREE.MeshBasicMaterial).opacity = found ? 1 : markStrength(seen.current);
-    if (seen.current !== (preview ? 1 : 0)) invalidate();
+    if (!preview && seen.current.u === 0) return;
+    if (!preview && m.userData.found) seen.current = unlit();
+    const { u, s } = lightStep(seen.current, !!preview, Math.min(Math.max(dt || 0.016, 0.001), 0.05));
+    m.visible = u > 0;
+    (m.material as THREE.MeshBasicMaterial).opacity = found ? 1 : markStrength(s);
+    if (u !== (preview ? 1 : 0)) invalidate();
   });
   return (
     <mesh ref={mesh} geometry={none} visible={false} renderOrder={22} frustumCulled={false} raycast={() => {}}>
