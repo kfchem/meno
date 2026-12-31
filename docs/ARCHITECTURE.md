@@ -1104,7 +1104,7 @@ src/
                           energy by kind of term: a caller asks whichever is chosen in one way. uff/ is the
                           Universal Force Field (Rappe and others, J. Am. Chem. Soc. 1992, 114, 10024): table.ts, its atom types and barriers, electronegativities.ts, those in print, types.ts, an atom's type and a
                           bond's order by the core's own perception, parameters.ts, each term's numbers by the paper's equations, terms.ts, the terms and their gradients, index.ts, `uff`. Where the paper's
-                          words leave a choice, or an equation does not give its printed results, the reading that gives them is taken and said at its place. It has no charges, as it was fitted. An element
+                          words leave a choice, or an equation does not give its printed results, the reading that gives them is taken and said at its place. A double bond that is more than its sulfur's or phosphorus's valence is of order 3, and a nitro group's or a carboxylate's end atoms are resonant, as in the lengths the field's authors calculated. It has no charges, as it was fitted. An element
                           whose electronegativity is not in print - every metal but the alkali ones, and boron - is refused unless the caller gives one; so is a ring or chain bound through all its atoms. A
                           trigonal atom in a ring of three or four is pushed far by its angle term, which has its lowest energy at 120 degrees only and nothing in the paper for such a ring.
   lib/chem/conformers3d/  places in space for a structure from the distances its bonds allow, every configuration asked of it held: the first half of a structure in 3D, which needs no force

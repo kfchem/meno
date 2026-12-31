@@ -8,9 +8,12 @@
  * thioanisole (1.7) come out only so - and a nitrogen of three neighbours with a double bond, whose bonds lie in one plane (a nitro
  * group's, an iminium's): N_2's angle is one beside a lone pair.
  *
- * **Bond orders** are those drawn, but for an aromatic ring's bonds (1.5) and an amide's C-N (1.41), as the paper gives them; and where a
- * group's end atoms are alike but for how it is drawn - a carboxylate's oxygens, a nitro group's, a sulfonate's - each has its share of
- * their orders, or the energy would tell one from the other. A bond a donor gives to a metal is a single one.
+ * **Bond orders** are those drawn, but for an aromatic ring's bonds (1.5) and an amide's C-N (1.41), as the paper gives them; and for the
+ * double bond to an oxygen or a nitrogen of a sulfur, phosphorus or their like with more bonds than its valence, which is of order 3, as the
+ * field's authors take it for the main groups (C. J. Casewit, K. S. Colwell, A. K. Rappe, J. Am. Chem. Soc. 1992, 114, 10046: by a double
+ * bond's order S=O is 0.09 A too long). Where a group's end atoms are alike but for how it is drawn - a carboxylate's oxygens, a nitro
+ * group's, a sulfonate's - each has its share of their orders, or the energy would tell one from the other; on carbon and nitrogen they are
+ * resonant, as the authors' lengths of nitromethane have them (N-O 1.300 A). A bond a donor gives to a metal is a single one.
  */
 import { elementOf } from "../../elements";
 import { dElectrons, groupOf, metalGeometries, type HoldsAtom, type HoldsBond } from "../../metalHolds";
@@ -23,6 +26,9 @@ import { UFF_TYPES, type Lie, type UffType } from "./table";
 /** The order of an amide's C-N bond, and of an aromatic ring's bonds. */
 const AMIDE_ORDER = 1.41;
 const AROMATIC_ORDER = 1.5;
+/** The order of a double bond that is more than its atom's valence, and that valence, by element. */
+const BEYOND_ORDER = 3;
+const VALENCE: Readonly<Record<string, number>> = { P: 3, As: 3, Sb: 3, S: 2, Se: 2, Te: 2, Cl: 1, Br: 1, I: 1 };
 /** The least ring held to be aromatic by its atoms alone: the ring of four between two aromatic ones, a biphenylene's, is not. */
 const AROMATIC_RING = 5;
 
@@ -77,16 +83,20 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
         if (e) orders[e.bond] = AROMATIC_ORDER;
       });
 
+  own.forEach((es, i) => {
+    if (count[i] > (VALENCE[atoms[i].el] ?? Infinity)) for (const e of es) if (e.order === 2 && (atoms[e.to].el === "O" || atoms[e.to].el === "N")) orders[e.bond] = BEYOND_ORDER;
+  });
+
   /** The end atoms of one element round `i` that share its double bonds with a charge, and their bonds. */
   const shared = atoms.map((_, i) => {
     const ends = own[i].filter((e) => near[e.to].length === 1 && (atoms[e.to].el === "O" || atoms[e.to].el === "S") && (e.order === 2 ? !charge(e.to) : e.order === 1 && charge(e.to) === -1));
     const of = ends.filter((e) => atoms[e.to].el === atoms[ends[0].to].el);
     return of.length === ends.length && of.some((e) => e.order === 2) && of.some((e) => e.order === 1) ? of : [];
   });
-  const sharedEnd = new Set(shared.flatMap((es) => es.map((e) => e.to)));
+  const sharedEnd = new Map(shared.flatMap((es, i) => es.map((e) => [e.to, atoms[i].el === "C" || atoms[i].el === "N" ? "R" : "2"] as const)));
   shared.forEach((es, i) => {
     if (!es.length) return;
-    const order = es.reduce((s, e) => s + e.order, 0) / es.length;
+    const order = es.reduce((s, e) => s + orders[e.bond], 0) / es.length;
     for (const e of es) orders[e.bond] = order;
     told.add(`The ${atoms[es[0].to].el} atoms that share a double bond and a charge at ${atoms[i].el} are given one bond order, ${Number(order.toFixed(2))}.`);
   });
@@ -148,7 +158,8 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
       case "O":
         if (n > 4) return null;
         if (aromatic.has(i)) return "O_R";
-        if (sharedEnd.has(i) || doubles[i] === 1) return "O_2";
+        if (sharedEnd.has(i)) return `O_${sharedEnd.get(i)}`;
+        if (doubles[i] === 1) return "O_2";
         if (triple[i]) return "O_1";
         if (n === 2 && near[i].every((e) => atoms[e.to].el === "Si" || atoms[e.to].el === "Al") && near[i].some((e) => atoms[e.to].el === "Si")) return "O_3_z";
         return beside(i) ? "O_R" : "O_3";
@@ -156,7 +167,8 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
         return n === 4 && near[i].some((e) => transitionMetal.has(atoms[e.to].el)) ? "P_3+q" : state(i) > 3 ? "P_3+5" : "P_3+3";
       case "S":
         if (aromatic.has(i)) return "S_R";
-        if (n === 1 && (doubles[i] === 1 || sharedEnd.has(i))) return "S_2";
+        if (sharedEnd.has(i)) return `S_${sharedEnd.get(i)}`;
+        if (n === 1 && doubles[i] === 1) return "S_2";
         if (n === 2 && beside(i)) return "S_R";
         return state(i) > 4 ? "S_3+6" : state(i) > 2 ? "S_3+4" : "S_3+2";
       default:

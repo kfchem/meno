@@ -239,7 +239,7 @@ describe("the atom types", () => {
     ["CP(=O)(C)C", "C_3 P_3+5 O_2 C_3 C_3"],
     ["C[Si](C)(C)O[Si](C)(C)C", "C_3 Si3 C_3 C_3 O_3_z Si3 C_3 C_3 C_3"],
     ["C[N+](C)(C)C", "C_3 N_3 C_3 C_3 C_3"],
-    ["C[N+](=O)[O-]", "C_3 N_R O_2 O_2"],
+    ["C[N+](=O)[O-]", "C_3 N_R O_R O_R"],
     ["ClB(Cl)Cl", "Cl B_2 Cl Cl"],
   ])("%s: %s", (smiles, names) => {
     expect(typesOf(smiles).types.filter((t) => t.el !== "H").map((t) => t.name).join(" ")).toBe(names);
@@ -250,6 +250,10 @@ describe("the atom types", () => {
     expect(typesOf("c1ccccc1").orders.slice(0, 6)).toEqual([1.5, 1.5, 1.5, 1.5, 1.5, 1.5]);
     // (biphenylene: the two bonds between its rings are drawn single)
     expect(typesOf("c1ccc2c(c1)-c1ccccc1-2").orders.slice(0, 14).filter((o) => o === 1.5)).toHaveLength(12);
+    // (sulfur with more bonds than its valence: a sulfone's S=O 3 each, a sulfonate's three (3 + 3 + 1) / 3; a thioketone's C=S as drawn)
+    expect(typesOf("CS(=O)(=O)C").orders.slice(0, 4)).toEqual([1, 3, 3, 1]);
+    expect(typesOf("CS(=O)(=O)[O-]").orders.slice(1, 4)).toEqual([7 / 3, 7 / 3, 7 / 3]);
+    expect(typesOf("CC(C)=S").orders.slice(0, 3)).toEqual([1, 1, 2]);
     const { orders, told } = typesOf("CC(=O)[O-]");
     expect(orders.slice(0, 3)).toEqual([1, 1.5, 1.5]);
     expect(told).toHaveLength(1);
