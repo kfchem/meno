@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrangementKey, arrangementsIn3d, shapedIn3d } from "./arrangement";
+import { arrangementDecides, arrangementKey, arrangementsIn3d, shapedIn3d } from "./arrangement";
 import { identityKey } from "./identity";
 import { arrangementsIn, leastTurned, type Polyhedral, type Shape } from "./perception/polyhedral";
 
@@ -113,5 +113,37 @@ describe("a complex of five or six donors in 3D", () => {
     const prism = [...round(3, 49), ...round(3, 131)];
     expect(key(complex("Co", "OC-6", ["F", "Cl", "Br", "I", "N", "O"], prism))).toContain("not read at Co");
     expect(key(complex("W", "OC-6", ["C", "C", "C", "C", "C", "C"], prism))).toBe(key(complex("W", "OC-6", ["C", "C", "C", "C", "C", "C"])));
+  });
+
+  it("decides which compound it is only where the same donors can stand another way: counted by hand", () => {
+    /** Donors at ±x, ±y, ±z in turn, those of `bridged` joined two by two by a CH2CH2, as an ethylenediamine's N are. */
+    const six: V[] = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const decides = (el: string, ends: readonly string[], bridged: readonly [number, number][] = []) => {
+      const atoms = [{ el }, ...ends.map((e) => ({ el: e }))];
+      const bonds = ends.map((_, k) => ({ a1: 0, a2: k + 1, order: 1 }));
+      const xyz = [0, 0, 0, ...ends.flatMap((_, k) => six[k].map((x) => 2.1 * x))];
+      for (const [p, q] of bridged) {
+        const at = atoms.length;
+        for (const [k, w] of [[p, q], [q, p]]) {
+          atoms.push({ el: "C" });
+          xyz.push(...[0, 1, 2].map((x) => 3.1 * six[k - 1][x] + 0.8 * six[w - 1][x]));
+        }
+        bonds.push({ a1: p, a2: at, order: 1 }, { a1: at, a2: at + 1, order: 1 }, { a1: at + 1, a2: q, order: 1 });
+      }
+      return arrangementDecides(atoms, bonds, xyz);
+    };
+    const [cl4, cl4br2] = [["Cl", "Cl", "Cl", "Cl"], ["Cl", "Br", "Cl", "Br", "Cl", "Cl"]];
+    // (one way each: all alike, one unlike the rest, a chelate whose two N cannot lie across)
+    expect([decides("Pt", cl4), decides("Pt", ["Cl", "Cl", "Cl", "Br"]), decides("Co", [...cl4, "Cl", "Cl"]), decides("Co", [...cl4, "Cl", "Br"])]).toEqual([[], [], [], []]);
+    expect([decides("Pt", ["N", "N", "Cl", "Cl"], [[1, 2]]), decides("Pt", ["N", "N", "N", "N"], [[1, 2], [3, 4]]), decides("Co", ["N", "N", ...cl4], [[1, 2]])]).toEqual([[], [], []]);
+    // (cis or trans; six unlike; the two hands of three chelates)
+    expect([decides("Pt", ["Cl", "Cl", "N", "N"]), decides("Co", cl4br2), decides("Co", ["F", "Cl", "Br", "I", "N", "O"])]).toEqual([[0], [0], [0]]);
+    expect(decides("Co", ["N", "N", "N", "N", "N", "N"], [[1, 2], [3, 5], [4, 6]])).toEqual([0]);
+    // (five on an axis and round a middle: P on the axis or not; and no metal)
+    const five = (ends: string[]) => complex("Fe", "TBPY-5", ends);
+    const at = (m: ReturnType<typeof complex>) => arrangementDecides(m.atoms, m.bonds, m.xyz);
+    expect([at(five(["P", "C", "C", "C", "C"])), at(five(["C", "C", "C", "C", "C"])), decides("C", ["F", "Cl", "Br", "I"])]).toEqual([[0], [], []]);
+    // (half-way between two shapes, and so not read: it decides all the same, where another would be another compound)
+    expect(at(complex("Co", "OC-6", ["F", "Cl", "Br", "I", "N", "O"], [...PLACES["TBPY-5"], toward(45, 60)]))).toEqual([0]);
   });
 });

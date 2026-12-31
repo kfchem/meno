@@ -19,8 +19,9 @@ import { frameXyz, howUnlike, recordOfSet, setEntries, vibrationsAt } from "../w
 import { countMatched, matchedSaid, noneMatched, orderedLike } from "../workflow/renumbered";
 import { motionsFitting } from "./motions";
 import { inOneOrder } from "../../../../lib/chem/atomOrder";
+import { endedOnce } from "../../../../lib/chem/smilesWhy";
 import { geometryKey, notShown, stereoIdentity } from "../../../../lib/entry";
-import { NO_ANSWER, NOT_ASKED, perceiveStereo, type Asker } from "../workflow/configurations";
+import { perceiveStereo, type Asker } from "../workflow/configurations";
 
 type Framed = Pick<Molecule3D, "atoms" | "bonds" | "frames"> & Partial<Pick<Molecule3D, "bondsFrom" | "atomsDiffer" | "path">>;
 
@@ -124,8 +125,8 @@ export const JOIN_REFUSED = {
  * `perceiveStereo`), then the same judgement - the same constitution and the
  * same stereoisomer, made alike (workflow/entries `unlikeMade`). Null where
  * they are one compound; else why not, in one plain sentence (`JOIN_REFUSED`) -
- * and, where the plugin asked gave words of its own, those after it, by its
- * name ("<name>: <its words>"), as a plugin's own words are shown elsewhere.
+ * and, where it could not be told, why after it: a plugin's own words by its
+ * name ("<name>: <its words>"), as they are shown elsewhere.
  * (Which atom of one is which of another is `joined`'s to say, frame by frame.)
  */
 export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): Promise<string | null> {
@@ -142,12 +143,12 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
   if (unknown) {
     if ("none" in asker) return JOIN_REFUSED.nothingTells;
     const st = unknown.stereo;
-    const open = st?.perceived ? notShown(st.elements) : null;
-    if (st?.perceived) return open ? `${JOIN_REFUSED.unspecified} ${open}.` : JOIN_REFUSED.notTold;
-    // (its own words: what it answered for the molecule, or what went wrong asking it - none where it gave no answer)
-    const own = !st || st.why === NO_ANSWER ? "" : st.why.startsWith(NOT_ASKED) ? st.why.slice(NOT_ASKED.length) : st.why;
-    const who = "read" in asker ? "" : `${asker.name || asker.plugin}: `;
-    return own.trim() ? `${JOIN_REFUSED.notTold} ${who}${own.trim()}${"read" in asker ? "." : ""}` : JOIN_REFUSED.notTold;
+    if (!st) return JOIN_REFUSED.notTold;
+    // (what was said of the molecule, or what went wrong asking: a plugin's words by its name)
+    if (!st.perceived) return `${JOIN_REFUSED.notTold} ${endedOnce(st.why)}`;
+    const open = notShown(st.elements);
+    if (!open) return JOIN_REFUSED.notTold;
+    return st.name ? `Not joined as conformers: ${st.name} does not tell ${open} in one of the selected molecules.` : `${JOIN_REFUSED.unspecified} ${open}.`;
   }
   const unlike = howUnlike(entries);
   if (unlike) return JOIN_REFUSED[unlike];

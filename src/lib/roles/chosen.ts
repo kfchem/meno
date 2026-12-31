@@ -14,6 +14,9 @@ export const chosenWorker = async (role: RoleId): Promise<ChemClient | null> => 
 /** Several lines, or a file's place in one: what a chemist is never shown. */
 const NOT_WORDS = /[\r\n]|(?:^|[\s"'(])(?:~|[A-Za-z]:)?[\\/][\w.-]+[\\/]/;
 
+/** What a plugin says of a thing it could not do, where it is words in a line; none, where it is an interpreter's. */
+export const wordsOf = (said: string): string => (NOT_WORDS.test(said.trim()) ? "" : said.trim());
+
 /**
  * Why the plugin chosen for `role` did not do it, as an error Meno shows as it is: by its name and in its own words, where it refused in
  * a line of them - several lines, or a file's place, are an interpreter's, not words - else by what kind of failure it was
@@ -22,6 +25,6 @@ const NOT_WORDS = /[\r\n]|(?:^|[\s"'(])(?:~|[A-Za-z]:)?[\\/][\w.-]+[\\/]/;
 export function chosenFailed(e: unknown, role: RoleId, where: FailureWhere): Error {
   if (failureKind(e) === null) return e as Error;
   const plugin = rolePlugin(role)?.name ?? "Its plugin";
-  const words = e instanceof ChemRefusal ? e.message.trim() : "";
-  return new Error(words && !NOT_WORDS.test(words) ? `${plugin}: ${words}` : failureSaid(e, where, plugin));
+  const words = e instanceof ChemRefusal ? wordsOf(e.message) : "";
+  return new Error(words ? `${plugin}: ${words}` : failureSaid(e, where, plugin));
 }
