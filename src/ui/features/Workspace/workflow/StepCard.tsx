@@ -1,10 +1,9 @@
 import clsx from "clsx";
 import { ArrowPathIcon, CheckCircleIcon, ClockIcon, ExclamationCircleIcon, StopCircleIcon } from "@heroicons/react/24/outline";
 import type { ComponentProps, CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { DURATION, EASE, LEAVE } from "../../../theme/motion";
-import { Leaving } from "../../../theme/leaving";
+import PageOver from "../../../controls/PageOver";
 import OptionsForm from "../../../options/OptionsForm";
+import { RowEasing } from "../MenuChoice";
 import type { Option, OptionValues } from "../../../../lib/options";
 import type { JobSeen, WorkflowStep } from "../store/types";
 import { finished } from "../../../../lib/jobs";
@@ -171,6 +170,8 @@ export type StepCardProps = {
   /** Selected, with the rest: its border in the accent, as a set's chosen. */
   selected?: boolean;
   open: boolean;
+  /** Its card came only now, to open: its options ease open - open as the page is first shown, they are simply there. */
+  comes?: boolean;
   /** Its options shut: by its Close, or Escape - as by a double-click on it; never by themselves, while the page is worked on. */
   onClose: () => void;
   /** Its inputs, in the kind's order: named beside their ports down its left side, where there is more than one (the ports themselves are on the workflow's ports layer, Workflow2D), with how many wires come into it, where several do. What it gives is its exits' sets, beside it, each from a port of its own down its right side, its set's (on the same layer). */
@@ -270,82 +271,57 @@ export default function StepCard(p: StepCardProps) {
             <span className="h-5 truncate text-[13px] font-medium leading-5 text-gh-black">{p.who}</span>
             <span />
             {/* (laid as its face lays it, pageGl/cardFace `settingLines`: broken between its parts, the face under it the same - opened, whole) */}
-            <span className="text-[11px] leading-4 text-gh-gray" title={summary}>
+            <div className="text-[11px] leading-4 text-gh-gray" title={summary}>
               {lines.map((l, i) => (
                 <span key={i} className="block whitespace-nowrap">
                   {l}
                 </span>
               ))}
-              <AnimatePresence initial={false}>
-                {p.open && more.length > 0 && (
-                  <motion.span
-                    key="more"
-                    className="block overflow-hidden"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0, transition: LEAVE }}
-                    transition={{ duration: DURATION.base, ease: EASE }}
-                  >
-                    {more.map((l, i) => (
-                      <span key={i} className="block whitespace-nowrap">
-                        {l}
-                      </span>
-                    ))}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </span>
+              <RowEasing open={p.open && more.length > 0} comes={p.comes}>
+                {more.map((l, i) => (
+                  <span key={i} className="block whitespace-nowrap">
+                    {l}
+                  </span>
+                ))}
+              </RowEasing>
+            </div>
             <span className={clsx("mt-1.5 flex h-4 items-center transition-colors duration-200 ease-meno", line.tone)}>
               {line.Icon && <line.Icon className={clsx("h-3.5 w-3.5", line.turning && "animate-spin motion-reduce:animate-none [animation-duration:2s]")} aria-hidden />}
             </span>
-            {/* (a failure's words - a program's own error among them - can be selected and copied: COPYABLE) */}
-            <span
-              {...(line.tone === "text-accel-accent" ? COPYABLE : {})}
-              className={clsx("mt-1.5 line-clamp-2 text-[11px] leading-4 transition-colors duration-200 ease-meno", line.tone, line.tone === "text-accel-accent" && "select-text")}
-              title={[line.clock ? "" : line.text, p.step.ran?.named].filter(Boolean).join("\n")}
-            >
-              {line.clock ? (
-                <>
-                  <RunFor since={line.clock.since} />
-                  {line.text.slice(line.clock.words.length)}
-                </>
-              ) : (
-                line.text
-              )}
-            </span>
-            {said && (
-              <>
-                <span />
-                <span {...COPYABLE} className={clsx("truncate select-text text-[10px] leading-4 text-gh-gray", p.step.kind !== "render" && "font-mono")} title={said}>
+            {/* (its words, what its log says and how far it is: other words, a line more or fewer, go over the last ones, and the options under them go along - what only counts on is written at once) */}
+            <PageOver page={`${line.clock ? line.text.slice(line.clock.words.length) : line.text}|${said != null}|${progress != null}`}>
+              {/* (a failure's words - a program's own error among them - can be selected and copied: COPYABLE) */}
+              <span
+                {...(line.tone === "text-accel-accent" ? COPYABLE : {})}
+                className={clsx("mt-1.5 line-clamp-2 text-[11px] leading-4 transition-colors duration-200 ease-meno", line.tone, line.tone === "text-accel-accent" && "select-text")}
+                title={[line.clock ? "" : line.text, p.step.ran?.named].filter(Boolean).join("\n")}
+              >
+                {line.clock ? (
+                  <>
+                    <RunFor since={line.clock.since} />
+                    {line.text.slice(line.clock.words.length)}
+                  </>
+                ) : (
+                  line.text
+                )}
+              </span>
+              {said && (
+                <span {...COPYABLE} className={clsx("block truncate select-text text-[10px] leading-4 text-gh-gray", p.step.kind !== "render" && "font-mono")} title={said}>
                   {said}
                 </span>
-              </>
-            )}
-            {progress != null && (
-              <>
-                <span />
-                {/* (how far its jobs have got: a thin bar, filling as each ends) */}
+              )}
+              {/* (how far its jobs have got: a thin bar, filling as each ends) */}
+              {progress != null && (
                 <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-gh-line">
                   <span className="block h-full rounded-full bg-accel-base transition-[width] duration-300 ease-meno" style={{ width: `${progress * 100}%` }} />
                 </span>
-              </>
-            )}
+              )}
+            </PageOver>
           </div>
         </div>
         {/* (its options open and shut as a card does, never at a jump: the card grows and shrinks with them) */}
-        <AnimatePresence initial={false}>
-        {p.open && (
-          // (shut, it gives up the keys as it goes: what is typed in a field of it is set)
-          <Leaving key="options">
-          {(held) => (
-          <motion.div
-            {...held}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0, transition: LEAVE }}
-            transition={{ duration: DURATION.base, ease: EASE }}
-            style={{ overflow: "hidden" }}
-          >
+        {/* (shut, it gives up the keys as it goes: what is typed in a field of it is set) */}
+        <RowEasing open={p.open} comes={p.comes}>
           <div className="px-3 py-2.5" style={{ paddingTop: `calc(10px + ${HAIR})`, boxShadow: `inset 0 ${HAIR} ${hairInk("var(--color-gh-line)")}` }} onPointerDown={(e) => e.stopPropagation()}>
             {/* (another kind its doer fills to switch to - none for a kind not among them, a Repeat's: no empty choice) */}
             {!p.looked && p.kinds.length > 1 && p.kinds.some((k) => k.kind === p.step.kind) && (
@@ -413,11 +389,7 @@ export default function StepCard(p: StepCardProps) {
               </button>
             </div>
           </div>
-          </motion.div>
-          )}
-          </Leaving>
-        )}
-        </AnimatePresence>
+        </RowEasing>
       </div>
       {/* (an input's name, where there is more than one: outside the card, half a port's step above its port - between its wire, coming in level with the port, and the one above: through neither; on the right side as an exit's name stands there) */}
       {p.inputs.length > 1 &&
