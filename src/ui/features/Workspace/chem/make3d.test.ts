@@ -373,8 +373,8 @@ describe("a molecule in 3D drawn as a formula", () => {
     atoms: [{ el, x: 0, y: 0, z: 0 }, ...[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([x, y, z]) => ({ el: "O", x: d * x, y: d * y, z: d * z }))],
     bonds: [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })),
   });
-  /** A periodate's five atoms, whose orders and charges its shape does not settle. */
-  const unsettled = oxides("I", 1.03);
+  /** Osmium tetroxide's five atoms, 1.71 A from its metal, whose orders are not read from its shape. */
+  const unsettled = oxides("Os", 0.99);
 
   it("is drawn of one without its hydrogens that can take them in one way only, which is said: of the frame shown, tied by the atoms it has", async () => {
     const asked = worker(true);
