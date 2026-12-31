@@ -1241,7 +1241,8 @@ scripts/figure/draw, scripts/figure/still, scripts/document
   own, by what it is (`ui/views/openFile`, `lib/io/kinds`), told to the tab
   so that it is not asked again: in place of the tab in front if that is a
   canvas nothing is drawn on (`REPLACE_TAB`). A structure from an Office
-  document opens the same way, as Meno's own record.
+  document opens the same way, as Meno's own record; the document gone, its
+  tab closes, or stays as its own file's (docs/FILE-IO.md, *Save and Export*).
 - **Closing the last tab quits Meno.** Cmd+W (Ctrl+W on Windows and Linux)
   closes the tab in front, as its × does, asking what the × asks, and nothing
   while a question is asked (`lib/doc/closeTab`). On a Mac it is an item of the
