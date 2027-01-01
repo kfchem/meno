@@ -107,6 +107,8 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-22.2.3", "C1CCCCCOCCNCC1", "1-oxa-4-azacyclododecane", true],
   ["P-22.2.3", "O=C1CCCCCCCCCCO1", "1-oxacyclododecan-2-one", true],
   ["P-14.7.1", "CN1C=CC=C1", "1-methyl-1H-pyrrole", true],
+  ["P-31.1.4.2.4", "OC(=O)Cc1ccn[nH]1", "(1H-pyrazol-5-yl)acetic acid", true],
+  ["P-31.1.4.2.4", "OC(=O)Cc1cnc[nH]1", "(1H-imidazol-5-yl)acetic acid", true],
   ["P-31.1.4.2.4", "O=C1C=COC=C1", "4H-pyran-4-one", true],
   ["P-31.1.4.3.4", "O=C1C=CC=CN1C", "1-methylpyridin-2(1H)-one", true],
   ["P-31.1.4.3.4", "O=c1cc[nH]c(=O)[nH]1", "pyrimidine-2,4(1H,3H)-dione", true],
