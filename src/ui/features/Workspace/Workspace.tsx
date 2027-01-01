@@ -130,6 +130,7 @@ import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import { buttonHeld } from "./components/buttonHeld";
 import { arrowMoveOf, arrowMoves, arrowsSelected, isArrowKey } from "./utils/arrowMove";
 import { selectionMoving } from "./utils/dragSelection";
+import { useNamesFollowed } from "./components/useNamesFollowed";
 import { nameRows } from "./nameRows";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget, type NumbersOffered } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
@@ -1765,6 +1766,8 @@ function WorkspaceContent({
     return structuresSelected(st) === 1 ? ([...st.sel.atoms][0] ?? null) : null;
   };
   // a record of a stack of drawings right-clicked: its stack laid out as a grid, or stacked again
+  // (the names on the page kept those of their structures)
+  useNamesFollowed(store);
   const menuAtom = structureOfMenu(menu);
   // (the names of the structures the menu is of, asked once as it opens: ./nameRows)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- of the menu as it was opened

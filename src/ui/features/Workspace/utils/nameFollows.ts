@@ -3,10 +3,14 @@
  * Which there are, the key of the structure each is the name of, and which are behind; pure. What asks the names: components/useNamesFollowed.
  */
 import { structureInputOf } from "../chem/identityOf";
+import { wordsSet } from "../../../../lib/chem/captions";
 import { identity } from "../../../../lib/chem/identity";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
 import type { Bond, Caption, Model } from "../store/types";
 import { anchorOf, numberPlace } from "./compoundNumbers";
-import { neighbours, structureOf } from "./tiedCaptions";
+import { neighbours, structureOf, tiedOpened, writtenPlace } from "./tiedCaptions";
 
 /** A name for the structure of the atom `atom`, which has the key `key`. */
 export type NamedHere = { atom: number; name: string; key: string };
@@ -72,4 +76,58 @@ export function namesJoined<D extends { captions?: Caption[]; model: { bonds: Bo
     if (had.has(c.of.atom)) gone.add(c.id);
     else for (const a of structureOf(next.model.bonds, c.of.atom, by)) had.add(a);
   return gone.size ? { ...next, captions: next.captions!.filter((c) => !gone.has(c.id)) } : next;
+}
+
+/** A name on the page with the structure it follows, by itself, and that one's key. */
+export type Followed = { id: number; part: Model; key: string };
+
+/** The structures the names of `page` follow, each with its key: those as they were when last asked, `known`, neither looked for nor worked out again. */
+export function followed(page: { captions?: readonly Caption[]; model: Model }, known: ReadonlyMap<number, Followed> = new Map()): Map<number, Followed> {
+  const all = following(page.captions);
+  if (!all.length) return new Map();
+  const { atoms, bonds } = page.model;
+  const [atomsNow, bondsNow] = [new Set(atoms), new Set(bonds)];
+  // (the bonds there are now at each structure known: one more is another structure)
+  const at = new Map([...known.values()].flatMap((f) => f.part.atoms.map((a) => [a.id, f.id] as const)));
+  const count = new Map<number, number>();
+  for (const b of bonds) for (const id of new Set([at.get(b.a), at.get(b.b)])) if (id != null) count.set(id, (count.get(id) ?? 0) + 1);
+  const asItWas = (f: Followed | undefined, atom: number): f is Followed =>
+    !!f && f.part.bonds.length === (count.get(f.id) ?? 0) && f.part.atoms.some((a) => a.id === atom) && f.part.atoms.every((a) => atomsNow.has(a)) && f.part.bonds.every((b) => bondsNow.has(b));
+  let by: Map<number, number[]> | undefined;
+  return new Map(
+    all.map((c) => {
+      const was = known.get(c.id);
+      if (asItWas(was, c.of.atom)) return [c.id, was];
+      const part = partOf(page.model, c.of.atom, (by ??= neighbours(bonds)));
+      return [c.id, { id: c.id, part, key: keyOfPart(part) }];
+    }),
+  );
+}
+
+/**
+ * `doc` with each of the names `names`, by their words' ids, written for the structure of the key `of`: its first line kept where it is towards the structure
+ * (./tiedCaptions `writtenPlace`), a look given to all of it kept, one of some of its letters gone with them. `doc` itself where none changes.
+ */
+export function namesFollowed<D extends Page & { captions?: Caption[] }>(doc: D, names: ReadonlyMap<number, { of: string; text: string }>): D {
+  let changed = false;
+  const captions = doc.captions?.map((c) => {
+    const to = names.get(c.id);
+    if (!to || !isFollowing(c) || (c.name.of === to.of && c.text === to.text)) return c;
+    changed = true;
+    const name = { of: to.of };
+    if (c.text === to.text) return { ...c, name };
+    const { marks: had, ...rest } = c;
+    const marks = to.text ? (had ?? []).flatMap((m) => (m.from === 0 && m.to >= c.text.length ? [{ ...m, to: to.text.length }] : [])) : [];
+    const next: Caption = { ...rest, name, text: to.text, ...(marks.length ? { marks } : {}) };
+    const opts = editorLayoutOptions(styleOf(doc.style ?? DEFAULT_STYLE_CHOICE));
+    const opened = tiedOpened(doc, c, opts);
+    // (by its lines, not by what its letters reach: a name that has a p now stands on the line it stood on without)
+    const half = (words: Caption) => {
+      const { items, halfW } = wordsSet(words, opts, labelSetOf(opts));
+      const ys = items.map((t) => t.y);
+      return { w: halfW, h: opts.fontPx / 2 + (ys.length ? (Math.max(...ys) - Math.min(...ys)) / 2 : 0) };
+    };
+    return opened ? { ...next, ...writtenPlace({ ...opened, half: half(c) }, half(next)) } : next;
+  });
+  return changed ? { ...doc, captions } : doc;
 }

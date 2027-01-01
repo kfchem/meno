@@ -856,7 +856,8 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
       onPointerDown={(e) => onDown(e)}
     >
       {/* (what a press takes: the room round its words, never drawn - over an arrow and under it, that of each part: the arrow's line between them is the arrow's) */}
-      {!leaving && pressedIn(c, laid, margin).map((b, i) => (
+      {/* (an empty name takes none: nothing of it is seen) */}
+      {!leaving && !(c.name && !c.text) && pressedIn(c, laid, margin).map((b, i) => (
         <mesh key={i} args={[SQUARE, UNSEEN]} position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} />
       ))}
       {glowing && <LitAndShaded boxes={drawnRoom(pressedIn(c, laid, margin, TO_ARROW * fs), laid, room)} lit={hovered} shaded={selected} leaving={leaving} as={drawnAs} gone={() => setGlowing(false)} />}
