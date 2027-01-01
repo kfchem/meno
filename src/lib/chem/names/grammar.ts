@@ -7,7 +7,7 @@ import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { CAROTENE } from "./table/carotenes";
 import { LIGNAN } from "./table/lignans";
-import { ON_ANY_PARENT, ONE_PLACE } from "./table/others";
+import { ON_ANY_PARENT, ONE_PLACE, ONE_PLACE_FOR_RING, RING_ENDS } from "./table/others";
 import { SIDES_IN_ROW } from "./table/stereo";
 import { BRIDGES, DIOXY, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
@@ -56,7 +56,9 @@ const ON_AROMATIC = Object.keys(BRIDGES).filter((w) => BRIDGES[w] === "*OCO*");
 const AROMATIC_AFTER = new RegExp([...AROMATIC_NAMES.map((r) => r.word.replace(/\(e\)$/, "")), LIGNAN].join("|"));
 const joinedBefore = (word: string, rest: string) => STEROID_AFTER.test(rest) || (ON_AROMATIC.includes(word) && AROMATIC_AFTER.test(rest)) || (BRIDGES[word] === "*O*" && rest.includes(CAROTENE));
 /** A group of one place, and what ends it: only so does what stands before it, places and all, belong to it as in brackets ("2-naphthalenyloxy)"). */
-const ONE_PLACE_AFTER = new RegExp(`^(?:${ONE_PLACE.join("|")})(?:[)\\]} ]|$)`);
+const wordAfter = (words: readonly string[]) => new RegExp(`^(?:${words.join("|")})(?:[)\\]} ]|$)`);
+const ONE_PLACE_AFTER = wordAfter(ONE_PLACE);
+const RING_AFTER = wordAfter(ONE_PLACE_FOR_RING);
 export type Item = { /** A "phenyl" that begins a word of the parent's as well. */ held?: boolean; from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places, or one more bond between them: its word. */ bridge?: string; /** ... of a parent that is no steroid, flavonoid or lignan. */ anyParent?: true; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
@@ -214,6 +216,8 @@ export class Grammar {
           if (g.group.stereo.length) continue;
           const [first, ...rest] = g.group.items;
           if (next === end && first?.from === end && item.n === 1 && this.united(item, first.to)) continue;
+          // ("dimethylallyl" too, where no places say that its methyls are others)
+          if (next === end && !item.locants && [first?.from === end ? first.to : -1, g.end].some((to) => this.words.at(at, "prefix").some((w) => w.row.united && w.end === to))) continue;
           if (next === end && first?.from === end && item.n === 1 && !first.locants && first.n === 1 && oxyImino(item, first)) continue;
           const close = next === end && first?.from === end && this.low[end] !== "(" && first.group !== "acid hydrogen" && (acylWord(first.group.core) || onSulfur(first.group));
           const strung = !close && next === end && first?.from === end && !first.bridge && !first.locants && first.n === 1 && this.low[end] !== "(";
@@ -291,6 +295,15 @@ export class Grammar {
     }
     // ("n-butyl" is a group too, not only a place on nitrogen; and some words begin with a place of their own: "2-naphthoyl")
     const unbranched = this.words.text.as.startsWith("n-", at) || (!!list && this.words.at(at, "prefix").length > 0);
+    // ("2-naphthalenyloxy)", "1,3-benzodioxol-5-ylmethyl)": the places before the word are its own where what it stands on has one place only;
+    // and "2-naphthyl" has its own before anything else, whose word asks for one: "2-naphthylmyristate")
+    if (list && !unbranched)
+      for (const c of this.cores(at, true)) {
+        const after = this.low.slice(c.end);
+        const ring = "row" in c.core.base ? c.core.base.row : null;
+        if (roleOf(c.core) === "substituent" && !needsGroup(c.core) && (ONE_PLACE_AFTER.test(after) || (ring && RING_AFTER.test(after)) || (ring?.attached && /^[a-z]/.test(after) && RING_ENDS[ring.word]?.includes(list.locants.join()))))
+          out.push({ end: c.end, item: { from: at, to: c.end, locants: null, n: 1, group: { stereo: [], items: [], core: c.core } } });
+      }
     for (const { locants, from } of [...(list ? [{ locants: list.locants, from: list.end }] : []), ...(!list || unbranched ? [{ locants: null, from: at }] : [])]) {
       this.reach(from);
       // ("5,6alpha-epoxy", "9,19-cyclo": of a steroid's own atoms only)
@@ -310,11 +323,6 @@ export class Grammar {
           for (const b of this.body(start)) out.push({ end: b.end, item: { from: at, to: b.end, locants, n: t.n, group: b.group } });
       }
     }
-    // ("2-naphthalenyloxy)", "1,3-benzodioxol-5-ylmethyl)": the places before the word are its own where what it stands on has one place only)
-    if (list && !unbranched)
-      for (const c of this.cores(at, true))
-        if (roleOf(c.core) === "substituent" && !needsGroup(c.core) && ONE_PLACE_AFTER.test(this.low.slice(c.end)))
-          out.push({ end: c.end, item: { from: at, to: c.end, locants: null, n: 1, group: { stereo: [], items: [], core: c.core } } });
     // (a group written without its brackets, P-16.5.1.1: what stands right before another group is taken as on it too. On an acyl word that is
     // how the name is used, "chloroacetyl", and no fault of it)
     for (let i = 0; i < out.length; i++) {
@@ -506,7 +514,8 @@ export class Grammar {
       return parent ? [{ s: { size: parent.els.length, end: f.end }, cage: { size: parent.els.length, bonds: parent.bonds, parent, faces: lead!.faces } as Cage, tail: f.row.tail, own: f.row }] : [];
     });
     const named = atoms.length ? [] : this.words.skeletons(start).map(({ cage, end }) => ({ s: { size: cage.size, end }, cage, tail: undefined, own: undefined }));
-    const hydrides = atoms.length ? [] : this.words.hydrides(shapes[0].end, !!ring).map(({ rows, like, end }) => ({
+    // (a ring of two elements in turn that has a word of its own in use is that one: "cyclotriphosphazene")
+    const hydrides = atoms.length || (ring && this.words.at(start, "functional").length) ? [] : this.words.hydrides(shapes[0].end, !!ring).map(({ rows, like, end }) => ({
       s: { size: rows.length, end },
       cage: undefined,
       tail: undefined,

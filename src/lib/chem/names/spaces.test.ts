@@ -23,6 +23,11 @@ describe("an ester's name whose space is left out", () => {
     // a group with places of its own
     ["2-chloroethylbenzoate", ["O=C(OCCCl)c1ccccc1"]],
     ["4-nitrobenzylacetate", ["CC(=O)OCc1ccc([N+](=O)[O-])cc1", "O=C([O-])CCc1ccc([N+](=O)[O-])cc1"]],
+    // the group whole on the chain, and a methyl of it there, which is not what the name says
+    ["3-methylbenzylsuccinate", ["O=C([O-])CC(Cc1cccc(C)c1)C(=O)[O-]", "O=C([O-])CCC(=O)OCc1cccc(C)c1"]],
+    ["(carbamoylamino)methylcarbamate", ["NC(=O)NCOC(N)=O", "NC(=O)NCNC(=O)[O-]"]],
+    // a number right after a bracket, and letters or words for the whole before the group
+    ["(Z)-[2-methylcyclohexyl]2-methylbut-2-enoate", ["C/C=C(/C)C(=O)OC1CCCCC1C"]],
     // a bracket, and a hyphen, for the space
     ["(2-chloroethyl)benzoate", ["O=C(OCCCl)c1ccccc1"]],
     ["propyl-3-hydroxybenzoate", ["CCCOC(=O)c1cccc(O)c1"]],
@@ -83,5 +88,19 @@ describe("an ester's name whose space is left out", () => {
   ])("%s stays an anion, at each place", (name, smiles, n) => {
     expect(read(name)).toContain(of(smiles));
     expect(read(name)).toHaveLength(n);
+  });
+});
+
+// P-91.2.1.1, P-93.1.3: "rel-" and "rac-" are said of the whole, whatever word comes first
+describe("rel- and rac- before an ester's name whose space is left out", () => {
+  const smiles = (name: string) => {
+    const r = readName(name);
+    return "stopped" in r ? [r.stopped.said] : r.readings.map((x) => x.smiles);
+  };
+  it.each([["rel-(Z)-[(1S,2S)-2-ethenylcyclohexyl]2-methylbut-2-enoate", "o1"], ["rac-[(1S,2S)-2-ethenylcyclohexyl]2-methylbutanoate", "&1"]])("%s", (name, mark) => {
+    const all = smiles(name);
+    expect(all).toHaveLength(1);
+    expect(all[0]).toContain(`|${mark}:`);
+    expect(all[0]).not.toContain("[O-]");
   });
 });

@@ -29,12 +29,15 @@ import { inositolNamed } from "./inositols";
 import { phospholipidNamed } from "./phospholipids";
 import { invertedRead } from "./inverted";
 import { sphingoidNamed } from "./sphingoids";
-import { sugarNamed } from "./sugars";
+import { NoSugar, sugarNamed } from "./sugars";
 import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
+import { understood } from "./understood";
 import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
+import { TABLE } from "./table/index";
+import { TERPENYLS } from "./table/understood";
 import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
@@ -109,11 +112,13 @@ const DEUTERIO = /^deuteri?o(?=[a-z])/;
 function readWhole(typed: string): NameRead {
   const low = textOf(typed.trim()).low;
   const word = WORDS_MEANT_FIRST.find(([written]) => written.test(typed.trim()));
-  const meant = Object.prototype.hasOwnProperty.call(MEANT_FIRST, low) ? MEANT_FIRST[low] : word ? typed.trim().replace(...word) : null;
-  const known = meant === null ? null : readWhole(meant);
+  const first = Object.prototype.hasOwnProperty.call(MEANT_FIRST, low) ? MEANT_FIRST[low] : word ? typed.trim().replace(...word) : null;
+  const { names, others } = understood(typed.trim()) ?? { names: [], others: true };
+  const of = (r: NameRead) => ("stopped" in r ? [] : r.readings);
+  const meant = [...(first === null ? [] : [first]), ...names].flatMap((name) => of(readWhole(name)));
+  if (meant.length && !others) return { readings: eachOnce(meant.map((r) => r.input)) };
   const all = wholeOnEach(typed, readGiven(typed));
-  if (!known || "stopped" in known) return all;
-  return { readings: eachOnce([...known.readings, ...("stopped" in all ? [] : all.readings)].map((r) => r.input)) };
+  return meant.length ? { readings: eachOnce([...meant, ...of(all)].map((r) => r.input)) } : all;
 }
 
 /** "4,5-dihydroxymethylpyridine": before the methyl whose place is left out, the whole group on each of the places; after it, where the methyl is at 1 of benzene. */
@@ -174,7 +179,13 @@ function readGiven(typed: string, signed = true): NameRead {
       groups.set(word, r);
       return r;
     };
-    return coenzymeNamed(text, of, compound, anion) ?? sugarNucleotideNamed(text, of, anion) ?? nucleosideNamed(text, of, anion) ?? phospholipid(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
+    try {
+      return coenzymeNamed(text, of, compound, anion) ?? sugarNucleotideNamed(text, of, anion) ?? nucleosideNamed(text, of, anion) ?? phospholipid(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
+    } catch (e) {
+      // (a sugar's group inside another class's name, in which a part says what cannot be: "UDP-2,3-bis(beta-hydroxymyristoyl)-D-glucosamine")
+      if (e instanceof NoSugar) return { stopped: { said: e.message, at: 0, to: text.length } };
+      throw e;
+    }
   };
   const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
     const r = natural(text, anion);
@@ -275,6 +286,8 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
   if (THIO_EITHER_WAY.test(words.text.low)) return stopped(say.unclear(name), 0, name.length);
+  const row = (words.text.low.match(TERPENYLS) ?? []).find((w) => !TABLE.some((r) => r.kind === "prefix" && r.word === w));
+  if (row) return stopped(say.unclear(row), words.text.low.indexOf(row), words.text.low.indexOf(row) + row.length);
   let grammar = new Grammar(words);
   let trees: Whole[];
   try {
@@ -376,7 +389,8 @@ function byTheRules(pieces: Piece[]): Piece[] {
   const meant = [is("apart", "word"), kept.filter((p) => !["apart", "word", "beside"].some((f) => p.faults.has(f as Fault))), is("beside")]
     .flatMap(after("strung"))
     .flatMap(narrowed);
-  return after("branched")(meant).flat();
+  // (and a ring that keeps the hydrogen its word has before one that loses it to a group)
+  return after("branched")(meant).flatMap(after("moved")).flat();
 }
 
 function bracketFault(text: string, name: string): { said: string; at: number; to: number } | null {

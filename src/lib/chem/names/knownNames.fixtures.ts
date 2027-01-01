@@ -159,6 +159,7 @@ export const KNOWN_STRUCTURES: readonly (readonly [string, string])[] = [
   ["tioxolone", "OC1=CC=C2SC(=O)OC2=C1"],
   ["hydroxyamphetamine", "CC(N)CC1=CC=C(O)C=C1"],
   ["butylhydroxytoluene", "CC1=CC(=C(O)C(=C1)C(C)(C)C)C(C)(C)C"],
+  ["methyldibromoglutaronitrile", "N#CCCC(Br)(CBr)C#N"],
   ["lomustine", "O=NN(CCCl)C(=O)NC1CCCCC1"],
   ["mercaptopurine", "SC1=NC=NC2=C1NC=N2"],
   ["chlorazine", "CCN(CC)C1=NC(Cl)=NC(=N1)N(CC)CC"],

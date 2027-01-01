@@ -162,6 +162,8 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   cotinine: "(5S)-1-methyl-5-(pyridin-3-yl)pyrrolidin-2-one",
   nornicotine: "3-[(2S)-pyrrolidin-2-yl]pyridine",
   anabasine: "3-[(2S)-piperidin-2-yl]pyridine",
+  // (the preservative of this name has its second bromine on the methyl)
+  methyldibromoglutaronitrile: "2-bromo-2-(bromomethyl)pentanedinitrile",
   harmine: "7-methoxy-1-methyl-9H-pyrido[3,4-b]indole",
   harmaline: "7-methoxy-1-methyl-4,9-dihydro-3H-pyrido[3,4-b]indole",
   harman: "1-methyl-9H-pyrido[3,4-b]indole",

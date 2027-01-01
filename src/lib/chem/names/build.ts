@@ -35,7 +35,7 @@ export type Mark = { label: string; locant: string; atom?: number; next?: number
  * for the second, as in "carboxymethylamino". "spread": isotopes are said of the groups after them as well as of the parent, where they are
  * the nearest part's (P-82.2.1).
  */
-export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word" | "strung" | "branched" | "spread";
+export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word" | "strung" | "branched" | "spread" | "moved";
 export type Piece = {
   atoms: Atom[];
   bonds: Bond[];
@@ -367,7 +367,7 @@ export class Builder {
         ways = ways.flatMap(({ p: q, left }) => {
           const free = left.slice();
           // (an acid with S in place of one O: whether the groups are on O or S has to be said, P-67.1.3.2)
-          if (!item.locants && q.esters.some((e) => eitherWay(q, e.atom))) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
+          if (!item.locants && q.esters.some((e) => eitherWay(q, e.atom, p.atoms.length))) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
           const named = item.locants?.map((l) => {
             const k = free.findIndex((i) => q.esters[i].locant === l);
             return k < 0 ? this.stop(say.noPlace(l, this.said(on.from, on.to)), item) : free.splice(k, 1)[0];
@@ -1014,14 +1014,16 @@ export class Builder {
       const whole = ways;
       ways = ways.filter((w) => under.every((i) => w.without.has(i)));
       if (whole.length && !ways.length) this.stop(say.nowhere(EPOXY, on), core);
-      return this.few(ways).map(({ doubled }) => {
+      return this.few(ways).map(({ without, doubled }) => {
         const p = pieceOf(r);
+        // (a group on the one place that turns the ring into another than its word alone is: "2-hydroxyindoleacetic acid" with both groups on 2)
+        const moved = !hydro.length && !core.hydrogens && usual.some((l) => can.includes(at(l)) && !without.has(at(l)));
         for (const i of doubled) {
           p.bonds[i] = { ...p.bonds[i], order: 2 };
           p.atoms[p.bonds[i].a].h--;
           p.atoms[p.bonds[i].b].h--;
         }
-        return { p: { ...p, faults: withFault(p.faults, ...(ways.length > 1 || places.length > 1 ? (["place"] as const) : [])) }, locants };
+        return { p: { ...p, faults: withFault(p.faults, ...(ways.length > 1 || places.length > 1 ? (["place"] as const) : []), ...(moved ? (["moved"] as const) : [])) }, locants };
       });
     });
     if (!out.length) this.stop(say.hydrogenUnfit(on), { from: hydro[0]?.from ?? core.from, to: core.to });
@@ -1315,10 +1317,10 @@ function protectsNitrogen(q: Piece): boolean {
 }
 
 /** Whether an acid's atom that takes an ester's group could as well be the other element: O and S are both on the atom it is on. */
-function eitherWay(p: Piece, atom: number): boolean {
+function eitherWay(p: Piece, atom: number, own: number): boolean {
   const beside = (i: number) => p.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
   const acid = (i: number) => /^[OS]$/.test(p.atoms[i].el);
-  const on = beside(atom).find((i) => p.atoms[i].el !== "H");
+  const on = beside(atom).find((i) => i < own && p.atoms[i].el !== "H");
   const els = new Set(on == null ? [] : beside(on).filter((i) => acid(i) && beside(i).every((x) => x === on)).map((i) => p.atoms[i].el));
   return els.size > 1;
 }

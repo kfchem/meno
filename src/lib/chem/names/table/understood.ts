@@ -1,0 +1,43 @@
+import { RING_ENDS } from "./others";
+
+/**
+ * Words whose places general use leaves out or has on another atom than the rules would: what each stands for, in the order it is meant. A name is
+ * read with the word replaced; `others`, where the readings of the name as it stands come after those, and else only where none of these is one.
+ */
+export type Understood = { at: RegExp; as: readonly string[]; others?: true };
+
+/** What a group's name can end with right before "triazole"; after another word ("benzotriazole") it is part of a fused ring. */
+const AFTER_GROUP = "^|\\s|[([]|[a-z)\\]]-|[)\\]]|yl|oxy|thio|amino|mercapto|hydro|nitro|cyano|chloro|bromo|fluoro|iodo";
+
+/** O-phosphono acids by the older word (P-65.1.2.4, P-67.1.4.1.1): on a hydroxy acid "phospho" is on the oxygen of the place it has. */
+const ON_OXYGEN: Understood[] = ([
+  ["(?:2-)?", "glycol", "", "acet", ""],
+  ["(?:2-)?", "lact", "2-", "propano", ""],
+  ["3-", "glycer", "2-hydroxy-3-", "propano", ""],
+  ["2-", "glycer", "3-hydroxy-2-", "propano", ""],
+  ["3-", "-d-glycer", "2-hydroxy-3-", "propano", "(2R)-"],
+  ["2-", "-d-glycer", "3-hydroxy-2-", "propano", "(2R)-"],
+  ["", "enolpyruv", "2-", "prop-2-eno", ""],
+] as const).flatMap(([place, acid, before, chain, hand]) => [
+  { at: new RegExp(`^${place}phospho${acid}ic acid`, "i"), as: [`${hand}${before}(phosphonooxy)${chain}ic acid`] },
+  // (how many hydrogens the phosphoric group keeps the name does not say)
+  { at: new RegExp(`^${place}phospho${acid}ate`, "i"), as: ["phosphonooxy", "phosphonatooxy"].map((w) => `${hand}${before}(${w})${chain}ate`) },
+  { at: new RegExp(`^${place}phosphonato${acid}ate`, "i"), as: [`${hand}${before}(phosphonatooxy)${chain}ate`] },
+]);
+
+/** The rings whose word has its own number before it. */
+const NUMBERED = `([1-8]-(?:${[...Object.keys(RING_ENDS), "indolyl"].join("|")}))`;
+
+export const UNDERSTOOD: readonly Understood[] = [
+  // (the ring is in the place of phenylalanine's, P-103.2.1, and on the carbon of acetamide: on nitrogen "N" is said)
+  { at: new RegExp(`(^|[\\s([])${NUMBERED}(-(?:[dl]|dl)-)?alanine`, "i"), as: ["$13-($2)$3alanine"], others: true },
+  { at: new RegExp(`(^|[\\s([])${NUMBERED}acetamide`, "i"), as: ["$12-($2)acetamide"], others: true },
+  // (P-22.2.1 asks for the places; without them 1,2,4-triazole is meant more often than 1,2,3-triazole)
+  { at: new RegExp(`(${AFTER_GROUP})triazol(?=e|yl|-\\d)`, "i"), as: ["1,2,4", "1,2,3"].map((places) => `$1-${places}-triazol`) },
+  // (P-15.6.1: indole's acids met in nature have the chain on 3)
+  { at: /^((?!.*(?:^|[-,(])3(?:,\d+)*-).*)indole(?=(?:acetic|propionic|butyric|pyruvic|lactic|acetonitrile|acetamide|acetate|propionate|butyrate|pyruvate|lactate))/i, as: ["$1indole-3-"], others: true },
+  ...ON_OXYGEN,
+];
+
+/** The groups of terpenes: two of them in one word are a longer row only where that has a name in use (./naturalNames). */
+export const TERPENYLS = /(?:geran|ner|farnes)yl(?:geran|ner|farnes)yl/g;

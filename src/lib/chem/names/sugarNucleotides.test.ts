@@ -92,4 +92,7 @@ describe("sugars in the forms that chains and lists have them in", () => {
 
 describe("the group of an imidic acid (P-65.1.7.2.2)", () => {
   it.each([["ethanimidoyl chloride", "CC(=N)Cl"], ["N-phenylethanimidoyl chloride", "CC(=NC1=CC=CC=C1)Cl"], ["4-ethanimidoylbenzoic acid", "CC(=N)C1=CC=C(C=C1)C(=O)O"]])("%s", (name, smiles) => expect(every(name)).toContain(known(smiles)));
+  it("refuses in words a sugar whose groups cannot stand as said, as it does that sugar alone", () => {
+    for (const before of ["UDP-", "uridine 5'-diphospho-", ""]) expect(readName(`${before}2,3-bis(beta-hydroxymyristoyl)-D-glucosamine`)).toHaveProperty("stopped");
+  });
 });
