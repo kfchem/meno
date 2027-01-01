@@ -3,6 +3,7 @@
  * then double and triple bonds, suffix or free valence (P-31.1.4), then the groups on it.
  */
 import { everyLeast, mostPairs } from "../matching";
+import { valencesAt } from "../perception/hydrogens";
 import { DEHYDRO } from "./table/naturalParents";
 import { BRIDGES } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
@@ -87,9 +88,12 @@ export class NotBuilt extends Error {
 }
 
 const withFault = (f: ReadonlySet<Fault>, ...more: Fault[]): ReadonlySet<Fault> => (more.length ? new Set([...f, ...more]) : f);
+/** Whether an atom of a chain, a saturated ring or a hydride can be named with a bonding number: two or more above its usual one, to its highest (P-14.1.2, P-14.1.3). */
+const bondsHigher = (el: string, n: number): boolean => {
+  const [usual, most = usual] = valencesAt(el);
+  return n > usual && n <= most && (n - usual) % 2 === 0;
+};
 /** A ring or chain before its double bonds are set: `h` is what each atom would hold without any. */
-/** The bonding numbers, above the usual one, that the atoms of a chain, a saturated ring or a hydride are named with (P-14.1.2, P-14.1.3). */
-const HIGHER: Readonly<Record<string, readonly number[]>> = { P: [5], As: [5], Sb: [5], Bi: [5], S: [4, 6], Se: [4, 6], Te: [4, 6], Cl: [3, 5, 7], Br: [3, 5, 7], I: [3, 5, 7] };
 type Bare = { atoms: Atom[]; bonds: Bond[]; locants: string[]; /** The bonds that can be double, where the last of them join rings. */ able?: number };
 const bare = (els: string[], bonds: { a: number; b: number }[], locants = els.map((_, i) => String(i + 1))): Bare => {
   const atoms = els.map((el) => ({ el, charge: 0, h: bondsOf(el) }));
@@ -795,7 +799,7 @@ export class Builder {
     for (const [l, n] of core.high) {
       const atom = atoms[l ? (p.places.get(l) ?? -1) : p.open[0]];
       // (of N and O as an ion only, and anything else is no bonding number)
-      if (!atom || !(HIGHER[atom.el] ?? []).includes(n)) return { ...p, atoms: this.bonded(p.atoms, core, (x) => (x ? (p.places.get(x) ?? -1) : p.open[0])) };
+      if (!atom || !bondsHigher(atom.el, n)) return { ...p, atoms: this.bonded(p.atoms, core, (x) => (x ? (p.places.get(x) ?? -1) : p.open[0])) };
       atom.h += n - bondsOf(atom.el);
     }
     return { ...p, atoms };
