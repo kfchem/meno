@@ -93,3 +93,9 @@ export const RINGS: Row[] = [
   ring("piperidyl", "N1CCCCC1", { attached: true, rule: "P-29.6.2.3", ...general }),
   { word: "hydro", kind: "hydrogenation", rule: "P-31.2.2", status: "preferred", source: "read" },
 ];
+
+/** Rings with many atoms other than carbon that are in general use for one of the ways those can stand, though the name does not say it (P-22.2.2.1.7). */
+export const RINGS_MEANT: readonly { size: number; atoms: string; places: readonly number[] }[] = [
+  // ("tetrazine", as the reagents for click reactions and the dyes have it)
+  { size: 6, atoms: "NNNN", places: [1, 2, 4, 5] },
+];

@@ -27,6 +27,8 @@ export const onlyOnCarbon = (group: string) => `${quoted(group)} is two nitrogen
 export const ketoneAtEnd = (name: string) => `${quoted(name)} puts a ketone at the end of a chain, where its C=O is an aldehyde: another place is meant, or another ending.`;
 export const hydroxyThere = (at: string, of: string) => `${quoted(of)} already has a hydroxy group at ${at}, and no other group on oxygen is put there.`;
 export const unclear = (word: string) => `${quoted(word)} by itself does not say one compound.`;
+export const placesNeeded = (word: string, n: number) => `${quoted(word)} is a ring with ${n} atoms that are not carbon, and does not say where they stand: their places go before its name.`;
+export const halogenInRing = (word: string) => `${quoted(word)} would have a halogen atom in its ring, and does not say where or with how many bonds.`;
 export const manyCentres = (label: string) => `${label} is given without a place, and it could stand at several.`;
 export const handUnfit = (hand: string) => `${quoted(hand)} is given to an amino acid that has no such centre here, or another one than its descriptors say.`;
 export const threeUnfit = "The descriptors given are not those of this amino acid, in either hand: its two centres stand to each other as its name says.";
