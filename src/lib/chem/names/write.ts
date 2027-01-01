@@ -122,9 +122,18 @@ function bracketed(text: string): string {
   return marks[0] + text + marks[1];
 }
 
-/** What a group is put in order by: its letters, then its numbers (P-14.5); a configuration and "tert" do not count. */
-const letters = (p: Part) => p.text.replace(SYMBOLS, "").replace(/\((?:(?:\d+[a-z]?)?[RSrsEZ],?)+\)-/g, "").replace(/tert-/g, "").replace(/[^a-z]/g, "");
-const numbers = (p: Part) => (p.text.replace(/\((?:(?:\d+[a-z]?)?[RSrsEZ],?)+\)-/g, "").match(/\d+/g) ?? []).map(Number);
+/** The configuration before a part, "(2R,3'aS)-": of no account in the order of groups. */
+const CENTRES = /\((?:(?:\d+(?:\^\d+)?'*[a-z]?'*)?[RSrsEZ],?)+\)-/g;
+/** The letters in the brackets of a fused ring's word, "[1,2-a]", "[b,d]"; those of a place, "4a", "3'a". */
+const OF_FUSION = /\[(?:[\d',:-]|(?<![a-z])[a-z]{1,4}(?![a-z]))*\]/g;
+const OF_PLACES = /(\d'*)[a-z](?=[-,')^H])/g;
+/** What a group is put in order by (P-14.5): its Roman letters, then the italic ones of its fusion (P-14.5.3), then its numbers; the letter of a place, a configuration, an isotope's symbol and "tert" do not count. */
+const letters = (p: Part) => {
+  const text = p.text.replace(SYMBOLS, "").replace(CENTRES, "").replace(/tert-/g, "");
+  const italic = (text.match(OF_FUSION) ?? []).join("").replace(/[^a-z]/g, "");
+  return text.replace(OF_FUSION, "").replace(OF_PLACES, "$1").replace(/[^a-z]/g, "") + (italic && `\u0001${italic}`);
+};
+const numbers = (p: Part) => (p.text.replace(CENTRES, "").match(/\d+/g) ?? []).map(Number);
 
 /** A letter before any number, N before N' and N1 before N2 (P-14.3.5). */
 const rank = (l: string): number[] => (/^[A-Z]/.test(l) ? [0, l.charCodeAt(0), Number(/\d+/.exec(l)?.[0] ?? 0), l.length] : [1, ...(/^\d+(?:\^\d+)?/.exec(l)?.[0] ?? "0").split("^").map(Number), /[a-z]/.exec(l)?.[0].charCodeAt(0) ?? 0, /'*$/.exec(l)![0].length]);
@@ -174,7 +183,8 @@ function joined(start: string, endings: readonly Ending[], stem: boolean): strin
     const many = e.n > 1 ? numeral(e.n) : "";
     // (a number's "a" goes before a and o, P-16.7.1)
     const said = (many ? (/^[ao]/.test(e.word) ? bare(many) : full(many)) : "") + (e.heavy ? (many ? `[${e.heavy}${full(e.word)}]` : e.heavy + bare(e.word)) : bare(e.word));
-    const vowel = /^[aeiouy]/.test(e.heavy && !many ? bare(e.word) : said);
+    // (a vowel goes before that of an ending, not before that of its number: "-triene-1,2,3,4,5,6,7,8-octol", P-16.7.1 (a), P-93.5.5.2)
+    const vowel = !many && /^[aeiouy]/.test(e.heavy ? bare(e.word) : said);
     // (only the last word of what stands before gives up its vowel)
     if (last) text = vowel ? text.replace(/\(\w\)$/, "") : full(text);
     else if (stem && i === 0 && (many || !vowel)) text += word("joiner");
@@ -302,7 +312,10 @@ class Writer {
     const twin = this.near[x].some((n) => n.to !== from && this.inRing(x, n.to)) && !this.inRing(x, from) && this.naming.substituent(x, from).some((w) => this.assembled(w, from));
     // (an ester of nitric, nitrous or a hypohalous acid has its acid's name, P-67.1.3: as a prefix not the preferred one)
     const ester = this.m.atoms[x].el === "O" && this.near[x].some((n) => /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el) || (this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")));
-    const part = { ...made, sure: made.sure && !doubt && !row && !twin && !ester && !hydrideUnsettled(this.m, x, false, (i) => this.near[i].some((n) => this.inRing(i, n.to))) };
+    // (held by a carbon with a double bond to N, it has the name of an imidic acid's acyl group, "ethanimidoyl", "benzenecarboximidoyl", P-65.1.7.2.2:
+    // not built; only of an aldehyde's oxime on oxygen does the text show the other way, "(ethoxyimino)methyl", P-68.3.1.1.2)
+    const imidic = this.m.atoms[x].el === "C" && order === 1 && !this.inRing(x, from) && /imino/.test(made.text) && this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "N" && !this.inRing(x, n.to) && !(this.m.atoms[x].hs && this.m.atoms[from].el === "C" && this.near[n.to].some((o) => this.m.atoms[o.to].el === "O")));
+    const part = { ...made, sure: made.sure && !doubt && !imidic && !row && !twin && !ester && !hydrideUnsettled(this.m, x, false, (i) => this.near[i].some((n) => this.inRing(i, n.to))) };
     this.parts.set(key, part);
     return part;
   }
@@ -779,7 +792,8 @@ class Writer {
       (size === 2 && ends === 2 && numbered.length === 2 && !unsaturated.length && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1 && w.atoms.every((a) => !left(a))) ||
       (ends > 2 && ends === all && w.atoms.every((a) => !left(a))) ||
       (size === 2 && unsaturated.length === 1 && numbered.length === free.length * 1 && free.every((a) => !left(a)) && !ends && !end && numbered.length === 4 && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1) ||
-      (atEnd && !onN && groups[0].rank !== CLASS.aldehyde && (free.length === 1 || (suffix!.n === 2 && size === 4 && all === 1 && !unsaturated.length))));
+      // (a triple bond keeps its place though there is no other: "prop-2-ynoic acid", P-14.3.4.4)
+      (atEnd && !onN && !unsaturated.length && groups[0].rank !== CLASS.aldehyde && (free.length === 1 || (suffix!.n === 2 && size === 4 && all === 1))));
     const endings: Ending[] = [];
     for (const order of [2, 3]) {
       const these = unsaturated.filter((u) => u.order === order);
@@ -959,7 +973,7 @@ class Writer {
     return found.length === 1 ? { row: found[0].row, part: this.part(found[0].c, found[0].o) } : null;
   }
 
-  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
+  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2), an amide of nitric or nitrous acid, which is senior to amines and imines (P-67.1.2.6.3), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
   unranked(): boolean {
     const chalcogen = (x: number) => /^(O|S|Se|Te)$/.test(this.m.atoms[x].el) && !this.near[x].some((n) => n.order > 1);
     const large = (a: number, b: number) => {
@@ -968,6 +982,9 @@ class Writer {
       return (far.get(b) ?? 0) > 6;
     };
     if (this.m.bonds.some((b, i) => (chalcogen(b.a) && chalcogen(b.b) && !this.inRing(b.a, b.b)) || (b.order === 2 && b.stereo && !this.sides.has(i) && large(b.a, b.b)))) return true;
+    const oxo = (x: number) => this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O");
+    const nitramide = (x: number) => this.m.atoms[x].el === "N" && !oxo(x) && this.near[x].every((n) => !this.inRing(x, n.to)) && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && oxo(n.to));
+    if (this.m.atoms.some((_, x) => nitramide(x))) return true;
     const { orbit } = symmetryOrbits({ atoms: this.m.atoms.map((a) => ({ ...a, tetra: undefined })), bonds: this.m.bonds.map((b) => ({ ...b, stereo: undefined })) });
     const stated = [...this.centres.keys()];
     return stated.some((c) => orbit.some((o, x) => o === orbit[c] && !this.centres.has(x))) && stated.some((c) => new Set(this.near[c].map((n) => orbit[n.to])).size < this.near[c].length);

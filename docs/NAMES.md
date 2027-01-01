@@ -378,6 +378,10 @@ An isocyanate, an isothiocyanate and a nitroso group are prefixes (P-61.8, P-61.
 
 A group on the one carbon of methanamine, methanimine or methanesulfonamide has the locant 1, for the N has hydrogen too ("1-phenylmethanamine", P-14.3.4.3); on methanol and methanethiol it has none.
 
+The groups of a name are put in order by their Roman letters, then by the italic letters of a fusion, then by their numbers (P-14.5): the hydrogen a ring's word begins with and the letter of a place do not count, so that "(1H-indol-5-yl)methyl" goes before "methyl" and "bromo" before "4a-methyldecahydronaphthalen-1-yl". The place of a triple bond is said in "prop-2-ynoic acid" though there is no other (P-14.3.4.4), and an e stays before a number: "-ene-1,2,3,4,5,6,7,12-octol" (P-16.7.1).
+
+A group held by a carbon with a double bond to nitrogen is written as it is built, "4-(1-iminoethyl)benzoic acid", and the name not said to be preferred: the preferred group is that of an imidic acid, "ethanimidoyl" (P-65.1.7.2.2). Only "carbamimidoyl" is written so. An aldehyde's oxime on oxygen has the imino group in the text too, "[(methoxyimino)methyl]" (P-68.3.1.1.2). Nor is a name with a nitro or nitroso group on a nitrogen outside a ring, "2-(nitroimino)piperidine": the amide of nitric or nitrous acid is the senior parent (P-67.1.2.6.3).
+
 Of chains that differ only in configuration, like centres (RR, SS) go before unlike, then R before S (P-44.4.1.12.2). This is built for up to two centres in a chain. The name is not said to be preferred where there are more, where a stated centre would be chosen over one that is not stated, where a descriptor rests on such a difference, or where a double bond of a ring is stated E or Z and the name does not say it.
 
 A ring of three whose hydrogens are all of one kind has no place in its name as a group either (P-14.3.4.3, P-44.1.2.1): "oxiranylmethanol"; "(oxiran-2-yl)methanol" is read too. Aziridine has two kinds and keeps it: "aziridin-2-yl". For a larger ring of one kind of hydrogen with an atom that is not carbon ("pyrazin-2-yl", "1,4-dioxan-2-yl") the place is written, and the name is not said to be the preferred one.

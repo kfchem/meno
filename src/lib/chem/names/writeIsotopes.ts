@@ -76,5 +76,5 @@ export function placesOf(heavy: Heavy, spots: readonly Spot[]): string[][] {
   return [all.map((x) => x.locant), ...kinds.map((k) => all.filter((x) => x.el === k.el && x.mass === k.mass).map((x) => x.locant))];
 }
 
-/** The nuclide symbols in a name, which have no part in its order of letters. */
-export const SYMBOLS = /\((?:[\d,'NOSa-z]+-)?\d+[A-Z][^()\s]*\)/g;
+/** The nuclide symbols in a name, which have no part in its order of letters: "(2-13C)", "(2H2,18O)", not the hydrogen a ring's word begins with, "(1H-indol-5-yl)". */
+export const SYMBOLS = /\((?:(?:[\dNOS][\d,'NOSa-z^]*-)?\d+[A-Z][a-z]?\d*(?:,(?=[\dNOS])|(?=\))))+\)/g;
