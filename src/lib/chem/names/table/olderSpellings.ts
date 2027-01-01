@@ -103,6 +103,27 @@ const SPACES: Understood[] = [
   { at: /([\da-z)\]'])\s+-(?=[\da-z([])/i, as: ["$1-"] },
 ];
 
+/** What an acid's or an ion's name ends with, or a word for a class: after a group and a space it has the group on its oxygen, or is a second part. */
+const SECOND_WORD = "\\S*(?:ate|ite|ide|ium|ether|ester|ketone|alcohol|acid|glycol|salt)(?:\\s|$)";
+/** Parents that take a group as one word and make no ester with it. */
+const TAKES_A_GROUP = "(?:benzen|toluen|xylen|naphthalen|biphenyl|anthracen|pyridin|piperidin|piperazin|pyrrolidin|morpholin|quinolin|indol|imidazol|pyrazol|pyrrol|thiazol|furan|thiophen|silan|hydrazin|guanidin|acetylen|(?:cyclo)?(?:meth|eth|prop|but|pent|hex|hept|oct)an)(?:e|ol|one|amine)?|phenol|aniline|urea|amine";
+
+/**
+ * A space inside one word (P-16.2 has one only between the words of an ester, a salt, an acid and the like), where no such name can be meant:
+ * "phenyl acetate" and "ethyl glycine" stay as they are.
+ */
+const INSIDE_A_WORD: Understood[] = [
+  // (an ending is no word by itself: "benzene sulfonic acid", "methyl benzene sulfonate")
+  { at: /([a-z]{3}(?:ene|ane|ine|ole|an)) (?=(?:di|tri)?(?:sulf|sulph)(?:on|in)(?:ic acid|ate|amide|yl)|(?:di|tri)?carbo(?:x(?:ylic acid|ylate|amide)|nitrile|hydrazide)|(?:di)?carbaldehyde)/i, as: ["$1"] },
+  // (nor is a group that no ester's name begins with: "2-chloro ethanol", "amino acetic acid", "methyl 4-amino benzoate")
+  { at: /((?:chloro|bromo|fluoro|iodo|nitro|nitroso|amino|hydroxy|methoxy|ethoxy|phenoxy|acetoxy|cyano|mercapto|acetamido)) (?=[a-z]{4})/i, as: ["$1"] },
+  // (on nitrogen the group is the word's own)
+  { at: new RegExp(`^((?:N|N,N|N\\(?alpha\\)?)-[a-z]+yl) (?!${SECOND_WORD})(?=[a-z-]+$)`, "i"), as: ["$1"] },
+  { at: new RegExp(`((?:^|[-\\s\\])])(?:di|tri|tetra)?(?:iso)?(?:meth|eth|prop|but|pent|hex|hept|oct|non|dec|phen|benz|all|vin)yl) (?=(?:${TAKES_A_GROUP})(?: (?:di)?hydrochloride)?$)`, "i"), as: ["$1"] },
+  // (of the acids those of a chain with an aromatic ring at its end, whose esters are said otherwise)
+  { at: /((?:phenyl|naphthyl|tolyl|indolyl|pyridyl|thienyl)) (?=(?:acetic|propionic|propanoic|butyric|butanoic|acrylic|glyoxylic|pyruvic|phosphonic|boronic) acid$)/i, as: ["$1"] },
+];
+
 /** A Greek letter spelled or not, and the number it stands for on a group's chain, on naphthalene and on a chain of carbon alone. */
 const LETTERS_AS_PLACES: Understood[] = ([["alpha", "\u03b1", 1], ["beta", "\u03b2", 2], ["gamma", "\u03b3", 3], ["delta", "\u03b4", 4]] as const).flatMap(([word, letter, place]): Understood[] => {
   const said = `(^|[^a-z])(?:${word}|${letter})`;
@@ -131,6 +152,7 @@ export const WHERE_UNREAD: readonly Understood[] = [
   // (the charge or the oxidation number stands right after the metal: P-65.6.2.1)
   { at: /^([a-z]{3,}) (?=\((?:i{1,3}|iv|[1-4]\+)\) [a-z])/i, as: ["$1"] },
   ...SPACES,
+  ...INSIDE_A_WORD,
   ...LETTERS_AS_PLACES,
   // (the benzopyrones by the places of the ring's oxygen and its C=O: P-25.2.2.4 names the ring chromene)
   { at: /(?:2H-)?(?:1,2-|2-|alpha-|\u03b1-)benzopyrone/i, as: ["chromen-2-one"] },

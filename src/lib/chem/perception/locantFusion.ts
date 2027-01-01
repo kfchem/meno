@@ -205,7 +205,9 @@ export function orientations(rings: readonly (readonly number[])[], carbon: (a: 
   // for the numbers such systems have in general use are those of it leaning; whether there is a way at all is the same for the mirror image)
   const upright = layouts(way, SHAPES, 0);
   if (upright?.length) {
-    const one = orientedFrom(way, free ? { ...SHAPES, 4: FREE[4] } : SHAPES, 0, [0], carbon, false);
+    // (two rings of five and a third about one atom at the edge: which of the two is drawn with its right angles there is open, so both ways are asked)
+    const crowded = (edgeOf(way) ?? []).some((a) => { const at = way.filter((r) => r.includes(a)); return at.length > 2 && at.filter((r) => r.length === 5).length > 1; });
+    const one = orientedFrom(way, free ? { ...SHAPES, 4: FREE[4], ...(crowded ? { 5: LEANING_FREE } : {}) } : SHAPES, 0, [0], carbon, false);
     return one && [one];
   }
   // (which ring takes up what is out of shape goes by the one put down first: each is, and all must reach a drawing and say the same)

@@ -627,7 +627,7 @@ function configured(p: Piece, name: string): Lettered {
       found = at && { m, ...(at.bond != null ? { bond: at.bond } : { atom: at.atom }) };
       if (eitherWay && open.length > 1 && found?.atom != null) unplaced.push(found.atom);
     }
-    if (!found) return stop(say.notACentre(m.both ?? m.label, m.locant));
+    if (!found) return stop(!m.locant && /^(?:R|S|RS|SR)$/.test(m.both ?? m.label) && heldAxis(near, draft.bonds) ? say.axisHand(m.both ?? m.label) : say.notACentre(m.both ?? m.label, m.locant));
     const twice = set.find((s) => s.atom === found!.atom && s.bond === found!.bond && s.m.label !== m.label);
     if (twice) stop(say.twoHands(m.locant, twice.m.label, m.label));
     set.push(found);
@@ -781,4 +781,19 @@ function acrossOf(m: Mark, d: Draft, near: number[][], double: (i: number) => bo
       return { atom: a, volume: swaps % 2 ? -1 : 1 };
     }),
   };
+}
+
+/** Whether two flat rings are joined by a bond that they cannot turn about freely, each with something beside it (P-92.1.2.2.1). */
+function heldAxis(near: readonly (readonly number[])[], bonds: readonly { a: number; b: number; order: number }[]): boolean {
+  /** Whether `to` is reached from `from` by other bonds than the one between them. */
+  const closes = (from: number, to: number) => {
+    const met = new Set([from]);
+    for (const i of met) for (const j of near[i]) if (i !== from || j !== to) met.add(j);
+    return met.has(to);
+  };
+  const side = (i: number, other: number) => {
+    const beside = near[i].filter((j) => j !== other);
+    return beside.length === 2 && bonds.some((b) => b.order === 2 && (b.a === i || b.b === i)) && closes(i, beside[0]) && beside.some((j) => near[j].length > 2);
+  };
+  return bonds.some(({ a, b, order }) => order === 1 && side(a, b) && side(b, a) && !closes(a, b));
 }

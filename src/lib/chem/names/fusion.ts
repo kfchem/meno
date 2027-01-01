@@ -17,11 +17,11 @@ import type { Words } from "./words";
 
 /** A ring, or rings with a name of their own, to be fused: its atoms in the order of their locants. */
 type Part = { els: string[]; locants: string[]; bonds: { a: number; b: number }[]; /** A single ring of carbon: where it is joined needs no saying. */ plain?: true };
-type Named = { part: Part; end: number; /** By its atoms and its size, no name of its own. */ byAtoms?: true };
+type Named = { part: Part; end: number; /** By its atoms and its size, no name of its own. */ byAtoms?: true; /** By its own parts. */ fused?: true };
 /** Several alike from a place on; `closed`: the name is in brackets; `one`: the word with its "di" is also one ring by its atoms ("dioxole"). */
 type Several = { from: number; n: number; closed: boolean; one: boolean };
 /** Rings put together. */
-type Made = { els: string[]; bonds: { a: number; b: number }[] };
+type Made = { els: string[]; bonds: { a: number; b: number }[]; /** Where rings of one part meet: a ring of another may be put beside it. */ meet?: number[] };
 /** A part on a side of the last ring, and a part on it in turn: "benzo[4,5]imidazo[1,2-a]". */
 type On = { part: Part; side: string; outer?: { part: Part; side: string } };
 type Atoms = { row: Row; n: number; locants: string[] | null }[];
@@ -50,14 +50,19 @@ const starting = new Map<string, typeof prefixes>();
 for (const p of prefixes) starting.set(p.word.slice(0, 2), [...(starting.get(p.word.slice(0, 2)) ?? []), p]);
 
 export class Fusions {
-  /** Why rings that are begun to be fused here are not read, the first of them. */
-  why: { said: string; at: number; to: number } | null = null;
+  private readonly stops: { said: string; at: number; to: number }[] = [];
   private readonly known = new Map<number, { row: Row; end: number; whole: boolean }[]>();
   constructor(
     private readonly words: () => Words,
     private readonly atoms: (at: number) => { end: number; atoms: Atoms }[],
     private readonly fits: (ending: Row, atoms: Atoms) => boolean,
   ) {}
+
+  /** Why rings that are begun to be fused here are not read, the first of them that is no part of a longer name that is ("benzo[b,f]thiepin" in "dibenzo[b,f]thiepin"). */
+  get why(): { said: string; at: number; to: number } | null {
+    const inside = (s: { at: number; to: number }) => [...this.known].some(([place, all]) => place < s.at && all.some((f) => f.end >= s.to));
+    return this.stops.find((s) => !inside(s)) ?? null;
+  }
 
   private get low() {
     return this.words().text.low;
@@ -146,7 +151,7 @@ export class Fusions {
   }
 
   private stop(said: string, at: number, to: number) {
-    this.why = this.why ?? { said, at, to };
+    this.stops.push({ said, at, to });
   }
 
   /** What stands in the brackets after a ring: "3,2-b". */
@@ -242,14 +247,14 @@ export class Fusions {
   private whole(at: number): (Named & { whole: boolean })[] {
     // (of two names only: of more, which are on which is not said)
     const two = (end: number) => (this.low.slice(at, end).match(/[a-z]\)?\([\d',:;-]*[a-z]+[\d',a-z:;-]*\)/g) ?? []).length === 1;
-    return this.at(at).filter((f) => two(f.end)).map(({ row, end, whole }) => ({ part: partOf(row), end, whole }));
+    return this.at(at).filter((f) => two(f.end)).map(({ row, end, whole }) => ({ part: partOf(row), end, whole, fused: true as const }));
   }
 
   private fused(place: number, base: Named & { whole: boolean }, on: On[], n: number): { row: Row; end: number; whole: boolean }[] {
     // (of a part on a part, the bracket that does not fit)
     const [{ part, side, outer }] = on;
     const said = outer ? (/\d/.test(side) && assembled(base.part, [{ part, side }]) ? outer.side : side) : on.map((o) => o.side).join(on.every((o) => !o.side.includes("-")) ? "," : ":");
-    return this.numbered(place, base, said, on.length === n ? assembled(base.part, on) : null);
+    return this.numbered(place, base, said, on.length === n ? assembled(base.part, on, !outer && !base.fused) : null);
   }
 
   /** The rings put together, by the numbers of the whole; `middle`: about one in the middle. */
@@ -257,8 +262,9 @@ export class Fusions {
     const name = this.text(place, base.end);
     const stop = (why: string) => (this.stop(why, place, base.end), []);
     if (!made) return stop(say.fusedUnfit(said, name));
-    // (two rings on neighbouring sides give the atom between them a fourth ring bond: about one in the middle there are such names, P-25.3.7.1)
-    if (made.els.some((_, i) => made.bonds.filter((b) => b.a === i || b.b === i).length > 3)) return stop(middle ? say.fusedUnnumbered(name) : say.fusedUnfit(said, name));
+    // (two rings on neighbouring sides give the atom between them a fourth ring bond: about one in the middle there are such names, P-25.3.7.1.
+    // a ring on a side that ends where the other's own rings meet is ortho-fused like any other, P-25.3.1.1.1)
+    if (made.els.some((_, i) => made.bonds.filter((b) => b.a === i || b.b === i).length > (made.els[i] === "C" && made.meet?.includes(i) ? 4 : 3))) return stop(middle ? say.fusedUnnumbered(name) : say.fusedUnfit(said, name));
     const way = fusionNumbering({ atoms: made.els.map((el) => ({ el })), bonds: made.bonds.map((b) => ({ ...b, order: 1 })) }, name);
     if (!way) return stop(say.fusedUnnumbered(name));
     if (way === "own") return stop(say.fusedOwn(name));
@@ -300,6 +306,16 @@ function rowOf(part: Part, said: string, length: number): number[] | null {
   return fits.length === 1 ? fits[0] : null;
 }
 
+/** The one side of a single ring whose two atoms are these, where its two ways on give one compound: then its places need no saying ("oxireno[e]chromene", P-25.3.1.3). */
+function onlySide(part: Part, els: readonly string[]): number[] | null {
+  const n = part.els.length;
+  if (part.bonds.length !== n || els.length !== 2) return null;
+  const fits = part.els.flatMap((_, i) => [[i, (i + 1) % n], [(i + 1) % n, i]]).filter(([a, b]) => part.els[a] === els[0] && part.els[b] === els[1]);
+  const [row] = fits;
+  // (turned round on that side the ring is the same)
+  return fits.length === 2 && part.els.every((el, k) => el === part.els[(row[0] + row[1] - k + 2 * n) % n]) ? row : null;
+}
+
 /** A part put on rings that are there, the atoms of `row` on those of `onto`: where each of its atoms is then, null where two that meet differ. */
 function put(made: Made, part: Part, row: number[], onto: number[]): number[] | null {
   // (an atom two rings share is named in both, P-25.3.2.5.1)
@@ -321,18 +337,23 @@ const PART_ON_PART = new RegExp(`^(?:(${NUMBERS}):)?(${NUMBERS})$`);
 /** Whether each number has so many primes: they say which part it is a place of (P-25.3.4.1.1, P-25.3.6.1). */
 const primed = (said: string, n: number) => said.split(",").every((l) => l.length - l.replace(/'/g, "").length === n);
 
-/** The rings put together: null where what is said does not fit them, or leaves more than one way. */
-function assembled(base: Part, on: readonly On[]): Made | null {
-  const made: Made = { els: base.els.slice(), bonds: base.bonds.slice() };
+/** The atoms of a part where its own rings meet. */
+const meeting = (part: Part) => part.els.flatMap((_, i) => (part.bonds.filter((b) => b.a === i || b.b === i).length > 2 ? [i] : []));
+
+/** The rings put together: null where what is said does not fit them, or leaves more than one way; `beside`: whether two sides next to each other may be taken where rings meet. */
+function assembled(base: Part, on: readonly On[], beside = false): Made | null {
+  const made: Made = { els: base.els.slice(), bonds: base.bonds.slice(), ...(beside ? { meet: meeting(base) } : {}) };
   for (const [k, { part, side, outer }] of on.entries()) {
     const m = SIDE.exec(side);
     const onto = m && sideOf(base, m[2]);
     if (!m || !onto) return null;
     // (the second has primes and the third two, or the same word is used for all without: "2',3'")
-    if (m[1] ? !primed(m[1], 0) && !primed(m[1], k) : !part.plain || onto.length >= part.els.length) return null;
-    const row = m[1] ? rowOf(part, m[1], onto.length) : onto.map((_, i) => i);
+    const only = m[1] || part.plain ? null : onlySide(part, onto.map((i) => made.els[i]));
+    if (m[1] ? !primed(m[1], 0) && !primed(m[1], k) : !only && (!part.plain || onto.length >= part.els.length)) return null;
+    const row = m[1] ? rowOf(part, m[1], onto.length) : only ?? onto.map((_, i) => i);
     const place = row && put(made, part, row, onto);
     if (!place) return null;
+    made.meet?.push(...meeting(part).map((a) => place[a]));
     if (!outer) continue;
     // (a ring of carbon at the end needs no places of its own, the ring between all of them: P-25.3.8.2, P-25.3.8.3)
     const o = PART_ON_PART.exec(outer.side);

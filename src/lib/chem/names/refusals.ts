@@ -25,6 +25,8 @@ export const twoHands = (locant: string, hand: string, side: string) => `${hand}
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0]);
 export const cannotStand = (locants: readonly string[]) => `The configurations ${locants.length ? `at ${listed(locants)}` : "given"} cannot all be as the name says them: no ring system can be built so.`;
 export const onlyRelative = (locant: string) => `The name says how two centres of its parent stand to each other, and not how they stand to the one${locant ? ` at ${locant}` : ""}.`;
+/** R or S for an axis (P-92.1.2.2.1, P-93.5.5.1): two rings that cannot turn past each other. */
+export const axisHand = (label: string) => `${label} is given without a place. If it is the hand of the axis between two rings, which cannot turn past each other, Meno does not hold that from a name: without "(${label})" the name is read, for both hands.`;
 export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
 export const acidUnclear = (on: string) => `"${on}" has an O(-) on a phosphorus or sulfur that also has hydrogen, which no acid or anion has.`;
 export const onlyOnCarbon = (group: string) => `${quoted(group)} is two nitrogens on a carbon atom, and here there is none for it.`;
