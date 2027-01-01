@@ -1,4 +1,4 @@
-/** Groups that are rings held by a nitrogen beside another nitrogen (P-29.3.4, P-31.1.4.2.4): the ring is named, not the two nitrogens as hydrazine (P-68.3.1.2.1). */
+/** Rings in groups: held by a nitrogen beside another nitrogen, where the ring is named, not the two nitrogens as hydrazine (P-68.3.1.2.1); and held by an amide's carbon. */
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { writeNames } from "./write";
@@ -17,4 +17,12 @@ describe("a ring held by a nitrogen that has another beside it", () => {
   ])("%s is %s", (smiles, name) => expect(names(smiles)).toEqual([name]));
   it("leaves the hydrazine outside a ring its word", () => expect(names("OC(=O)CCNN")).toEqual(["3-hydrazinylpropanoic acid"]));
   it("names the ring where one of the two is in it", () => expect(names("OC(=O)CCNN1CCCCC1")).toEqual(["3-[(piperidin-1-yl)amino]propanoic acid"]));
+});
+
+describe("the amide of a ring's acid as a group", () => {
+  it.each([
+    ["OC(=O)c1ccccc1NC(=O)C1CCCCC1", "2-(cyclohexanecarboxamido)benzoic acid (preferred)"],
+    ["OC(=O)CCCCNC(=O)c1ccccn1", "5-(pyridine-2-carboxamido)pentanoic acid (preferred)"],
+    ["OC(=O)CCCCN(C)C=O", "5-(N-methylformamido)pentanoic acid (preferred)"],
+  ])("%s is %s: no formamido with the ring on its carbon (P-66.1.1.4.3)", (smiles, name) => expect(names(smiles)).toEqual([name]));
 });
