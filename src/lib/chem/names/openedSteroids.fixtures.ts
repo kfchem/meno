@@ -9,7 +9,6 @@ export const OPENED_STEROIDS: readonly (readonly [string, string])[] = [
   ["ercalciol", "(1S,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R,3E,5R)-5,6-dimethylhept-3-en-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],
   ["ergocalciferol", "(1S,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R,3E,5R)-5,6-dimethylhept-3-en-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],
   ["(6Z)-(3S)-9,10-secocholesta-5(10),6,8-trien-3-ol", "(1S)-3-[(1Z)-2-[(1R,3aR,7aR)-7a-methyl-1-[(2R)-6-methylheptan-2-yl]-2,3,3a,6,7,7a-hexahydro-1H-inden-4-yl]ethenyl]-4-methylcyclohex-3-en-1-ol"],
-  ["9,10-secocholesta-5,7,10(19)-trien-3beta-ol", "-"],
   ["2,10-secocholestane", "-"],
   ["vitamin D3", "(1S,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],
   ["25-hydroxycholecalciferol", "(1S,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-hydroxy-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],

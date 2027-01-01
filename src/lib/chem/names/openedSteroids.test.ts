@@ -19,7 +19,7 @@ const check = (name: string, said: string) => {
 };
 describe("a ring opened, and the D vitamins", () => {
   it.each(OPENED_STEROIDS)("%s", check);
-  it("says that the opened ring has no alpha and beta (3S-8.2)", () => expect(one("9,10-secocholesta-5,7,10(19)-trien-3beta-ol")).toMatch(/a ring that is open/));
+  it("says that the opened ring has no alpha and beta (3S-8.2)", () => expect(one("9,10-secocholestan-6beta-ol")).toMatch(/a ring that is open/));
   it("reads the rule's own example", () => expect(one("2,3-secohopane")).toMatch(/\|/));
 });
 describe("one more bond, and a ring taken off", () => {

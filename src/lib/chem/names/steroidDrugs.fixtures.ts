@@ -1,0 +1,23 @@
+/** The vitamins D with the sides of the steroid, ketals and bridges by their words, and drugs by their long names, each with what it is: a systematic name or a SMILES, written by hand before the name was read; "-" is not read. */
+export const VITAMINS_D: readonly (readonly [string, string])[] = [
+  ["(1alpha,3beta,5Z,7E)-9,10-secocholesta-5,7,10(19)-triene-1,3,25-triol", "(1R,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-hydroxy-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["(1\u03b1,3\u03b2,5Z,7E)-9,10-secocholesta-5,7,10(19)-triene-1,3,25-triol", "(1R,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-hydroxy-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["(3beta,5Z,7E)-9,10-secocholesta-5,7,10(19)-trien-3-ol", "(1S,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],
+  ["(5Z,7E)-9,10-secocholesta-5,7,10(19)-trien-3beta-ol", "(1S,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],
+  ["(1beta,3beta,5Z,7E)-9,10-secocholesta-5,7,10(19)-triene-1,3-diol", "(1R,3R,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["(1alpha,3alpha,5Z,7E)-9,10-secocholesta-5,7,10(19)-triene-1,3-diol", "(1S,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["(3alpha,5Z,7E)-9,10-secocholesta-5,7,10(19)-trien-3-ol", "(1R,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],
+  ["(3beta,5Z,7E,22E)-9,10-secoergosta-5,7,10(19),22-tetraen-3-ol", "(1S,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R,3E,5R)-5,6-dimethylhept-3-en-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],
+  ["(1alpha,3beta,7E,22E)-19-nor-9,10-secoergosta-5,7,22-triene-1,3,25-triol", "(1R,3R)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R,3E,5S)-6-hydroxy-5,6-dimethylhept-3-en-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]cyclohexane-1,3-diol"],
+  ["ercalcitriol", "(1R,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R,3E,5S)-6-hydroxy-5,6-dimethylhept-3-en-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["calcitetrol", "(1R,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R,5R)-5,6-dihydroxy-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["1alpha,25-dihydroxyvitamin D3", "(1R,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-hydroxy-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["1\u03b1,25-dihydroxycholecalciferol", "(1R,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-hydroxy-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["25-hydroxyvitamin D3", "(1S,3Z)-3-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-hydroxy-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexan-1-ol"],
+  ["1alpha-hydroxyvitamin D2", "(1R,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R,3E,5R)-5,6-dimethylhept-3-en-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["1alpha-hydroxycalciol", "(1R,3S,5Z)-5-[(2E)-2-[(1R,3aS,7aR)-7a-methyl-1-[(2R)-6-methylheptan-2-yl]-2,3,3a,5,6,7-hexahydro-1H-inden-4-ylidene]ethylidene]-4-methylidenecyclohexane-1,3-diol"],
+  ["4beta-hydroxyvitamin D3", "-"],
+  ["9,10-secocholestan-6beta-ol", "-"],
+  ["5,6-secocholestan-3beta-ol", "-"],
+  ["1-hydroxycalciol", "-"],
+];

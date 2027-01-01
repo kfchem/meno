@@ -5,6 +5,8 @@
 export type SteroidName = {
   /** What stands before the whole name: E, Z, R and S. A name with it takes no more groups, which could turn a letter (note 3 of 3S-9.1). */
   lead?: string;
+  /** The hydroxy groups that such a name takes all the same, because they stand where they turn no letter. */
+  takes?: RegExp;
   hydroxy: readonly string[];
   oxo?: readonly string[];
   /** The sides of the parent and what else is said of its rings, then the parent with its double bonds, without a final e. */
@@ -14,7 +16,10 @@ export type SteroidName = {
   acetate?: string;
 };
 const s = (parent: string, hydroxy: string, oxo = "", more: Partial<SteroidName> = {}): SteroidName => ({ parent, hydroxy: hydroxy ? hydroxy.split(" ") : [], ...(oxo ? { oxo: oxo.split(" ") } : {}), ...more });
-const calciol = (words: string[], hydroxy: string, lead: string, parent = "9,10-secocholesta-5,7,10(19)-trien") => Object.fromEntries(words.map((w) => [w, s(parent, hydroxy, "", { lead })]));
+// (at 1 with its side, and at 25: neither changes which side of 5(6), 7(8) or 22(23) comes first)
+const VITAMIN_TAKES = /^(?:1-?alpha|25|1-?alpha,25-di)-?hydroxy-?$/;
+const calciol = (words: string[], hydroxy: string, lead: string, parent = "9,10-secocholesta-5,7,10(19)-trien", more: Partial<SteroidName> = {}) => Object.fromEntries(words.map((w) => [w, s(parent, hydroxy, "", { lead, ...more })]));
+const D2 = "9,10-secoergosta-5,7,10(19),22-tetraen";
 const A = { before: "5alpha-" };
 const B = { before: "5beta-" };
 const ESTRA = "estra-1,3,5(10)-trien";
@@ -44,11 +49,14 @@ export const STEROID_NAMES: Readonly<Record<string, SteroidName>> = {
   testosterone: s("androst-4-en", "17beta", "3"),
   tigogenin: s("spirostan", "3beta", "", { ...A, lead: "(25R)-" }),
   // (the D vitamins, table 3 of 3S-9.1, with the other names its first column has)
-  ...calciol(["calciol", "cholecalciferol", "vitamin d3"], "3", "(5Z,7E)-(3S)-"),
-  ...calciol(["calcidiol", "25-hydroxycholecalciferol"], "3 25", "(5Z,7E)-(3S)-"),
-  ...calciol(["calcitriol", "1,25-dihydroxycholecalciferol"], "1 3 25", "(5Z,7E)-(1S,3R)-"),
-  ...calciol(["alfacalcidol"], "1 3", "(5Z,7E)-(1S,3R)-"),
-  ...calciol(["ercalciol", "ergocalciferol", "vitamin d2"], "3", "(5Z,7E,22E)-(3S)-", "9,10-secoergosta-5,7,10(19),22-tetraen"),
+  ...calciol(["calciol", "cholecalciferol", "vitamin d3"], "3beta", "(5Z,7E)-", undefined, { takes: VITAMIN_TAKES }),
+  ...calciol(["calcidiol"], "3beta 25", "(5Z,7E)-"),
+  ...calciol(["calcitriol", "1,25-dihydroxycholecalciferol", "1,25-dihydroxyvitamin d3"], "1alpha 3beta 25", "(5Z,7E)-"),
+  ...calciol(["alfacalcidol"], "1alpha 3beta", "(5Z,7E)-"),
+  ...calciol(["ercalciol", "ergocalciferol", "vitamin d2"], "3beta", "(5Z,7E,22E)-", D2, { takes: VITAMIN_TAKES }),
+  // (table 3 prints both 1S,3S and calcitriol 1S,3R; they have calcitriol's ring A, and the chain is too far from it to turn a letter)
+  ...calciol(["ercalcitriol"], "1alpha 3beta 25", "(5Z,7E,22E)-", D2),
+  ...calciol(["calcitetrol"], "1alpha 3beta 24 25", "(5Z,7E)-(24R)-"),
   ...calciol(["tacalciol"], "3", "(6E)-(3S)-", "9,10-secocholesta-5(10),6,8-trien"),
   ...calciol(["(6z)-tacalciol"], "3", "(6Z)-(3S)-", "9,10-secocholesta-5(10),6,8-trien"),
 };
