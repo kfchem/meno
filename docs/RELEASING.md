@@ -478,7 +478,8 @@ Once, for the account holder:
    Application* certificate; export it with its key as a `.p12`, and take
    its base64 text.
 2. Make an App Store Connect API **team** key (Users and Access ›
-   Integrations; an individual key has no issuer), and keep its `.p8` file.
+   Integrations; an individual key has no issuer), and keep its `.p8` file, which
+   can be downloaded only once.
 3. Add these repository secrets (Settings › Secrets and variables ›
    Actions); values are never written in the repository:
    - `APPLE_CERTIFICATE`: the `.p12`, base64.
@@ -498,22 +499,27 @@ Once, for the account holder:
 
 The job's steps, in `.github/workflows/release.yml`:
 
-- *Apple's signing material* puts the certificate in a keychain of the run's
-  own and the API key in a file, both in the runner's temporary folder.
-- *The build's configuration* runs `scripts/release-config.mjs`. Signed, it
-  names the identity and, for the build, the entitlements file
+- *What the app is signed with* (`scripts/mac/signing.sh`) puts the
+  certificate in a keychain of the run's own and the API key in a file, both
+  in the runner's temporary folder, and runs `scripts/release-config.mjs`.
+  Signed, that names the identity and, for the build, the entitlements file
   `src-tauri/Entitlements.developer-id.plist` in place of the ad hoc build's
   `Entitlements.plist`: Tauri merges `--config` over `tauri.macos.conf.json`,
   so the one key `bundle.macOS.entitlements` is replaced and nothing else.
 - Tauri's build then signs the bundle (the hardened runtime, and PDFium's
   library inside it with the same identity), has Apple notarize the app, and
   staples it; the update (`Meno.app.tar.gz`) is made from that app.
-- *The app is signed and notarized* checks the signature, the hardened
-  runtime flag, Gatekeeper's verdict, and the ticket on the app and on the app
-  in the update. The draft of a run that fails here must not be published.
-- *The disk image is signed and notarized* does the same for the `.dmg`
-  (Tauri does it for the app only) and puts it in the draft in place of the
-  one the build uploaded.
+- *The app and its disk image are signed and notarized*
+  (`scripts/mac/signed.sh`) checks the signature, the hardened runtime flag,
+  Gatekeeper's verdict, and the ticket on the app and on the app in the
+  update, then does the same for the `.dmg` (Tauri does it for the app only)
+  and puts it in the draft in place of the one the build uploaded. The draft
+  of a run that fails here must not be published.
+
+**To try it without a release**: on GitHub, Actions > *Mac signing, a trial* >
+*Run workflow*. It builds the branch chosen with the same two scripts, makes
+no release, and keeps the disk image and the update with the run for three
+days. Run it once the secrets are in, and again when one of them is replaced.
 
 The hardened runtime carries no exception: PDFium's library is signed with
 the app's identity, so library validation takes it; the web view's scripts
@@ -522,8 +528,8 @@ environments, downloaded tools) are processes of their own. If a first
 signed build shows one of these wrong, the exception goes in
 `Entitlements.developer-id.plist`, with its reason beside it.
 
-Renewal: a Developer ID certificate has an end date, shown in the developer account, and the
-membership for a year. An expired certificate cannot sign a new release, and
+Renewal: a Developer ID certificate issued by Apple's present authority (G2, the
+one to choose where Apple asks) is valid for a year, and so is the membership. An expired certificate cannot sign a new release, and
 a lapsed membership stops notarization; apps already released keep opening.
 To renew, make a new certificate, replace `APPLE_CERTIFICATE`,
 `APPLE_CERTIFICATE_PASSWORD` and `APPLE_SIGNING_IDENTITY`, and release. A new
