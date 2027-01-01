@@ -88,10 +88,8 @@ function plugin(wrongWhenMirrored = false) {
   return { chem, asked };
 }
 
-/** The plugin that finds stereoisomers: the drawing's one centre given, nothing left open. */
-const stereo = {
-  request: async (op: string) => (op === "stereo_elements" ? { read: true, elements: [{ kind: "centre", at: 1, state: "specified" }] } : Promise.reject(new Error(`no ${op} here`))),
-} as unknown as ChemClient;
+/** Meno counts the stereoisomers: the drawing's one centre given, nothing left open. */
+const stereo = null;
 
 describe("the page's mirror images", () => {
   it("makes one of two enantiomers itself and the other as its mirror image, by which identity comes first", async () => {
@@ -291,17 +289,13 @@ describe("the page's mirror images", () => {
   }
 
   /**
-   * The plugin that makes stereoisomers: given one whole (Meno's count, chem/menoIsomers), it makes it where it is one of `isomers`,
-   * and says it cannot be made in 3D where it is not. `_at`: the centres Meno leaves open, by its own reading.
+   * A plugin chosen to find stereoisomers: it finds `isomers`, so many as are asked for. `_at`: the centres Meno leaves open, by its own
+   * reading.
    */
   const opener = (_at: number[], isomers: { centres: ReturnType<typeof centre>[]; doubles: [] }[]) =>
     ({
-      request: async (op: string, args: { configured: { centres: ReturnType<typeof centre>[] } }) => {
-        if (op !== "stereoisomers") return Promise.reject(new Error(`no ${op} here`));
-        const key = (cs: readonly ReturnType<typeof centre>[]) => JSON.stringify([...cs].sort((p, q) => p.atom - q.atom));
-        const one = isomers.find((i) => key(i.centres) === key(args.configured.centres));
-        return one ? { isomers: [{ configured: one, smiles: key(one.centres) }], free: false } : { isomers: [], free: true };
-      },
+      request: async (op: string, args: { most: number }) =>
+        op === "stereoisomers" ? { isomers: isomers.slice(0, args.most).map((configured) => ({ configured, smiles: JSON.stringify(configured) })), free: !isomers.length } : Promise.reject(new Error(`no ${op} here`)),
     }) as unknown as ChemClient;
 
   it("gives each stereoisomer its own, where one is made itself and the other as its mirror image", async () => {
@@ -316,7 +310,7 @@ describe("the page's mirror images", () => {
       const { chem, asked } = shaper();
       const [block] = blocksOf(open, [1]);
       const made = await conformersOf(chem, opener([1], isomers), block, "all");
-      // (one asked for itself, one as its mirror image: each its own, in Meno's order whichever way they were listed)
+      // (one asked for itself, one as its mirror image: each its own, in the order the plugin gives them)
       expect(asked).toEqual([1, 1]);
       expect(made).toHaveLength(2);
       made.forEach((c, k) => expect(isomers.some((i) => hasConfiguration(c, block.part, i)), `${order} ${k}`).toBe(true));
@@ -453,12 +447,12 @@ describe("the page's mirror images", () => {
     };
     const rounds = { window: 3, first: 10, most: 5000 };
     type Made = { how?: { label: string; text: string }[]; frames: number[][] };
-    /** The page's three ways to ask: whole, in rounds, and growing. */
-    const ways: [string, (chem: ChemClient, block: Block, which: "one" | "all", stereo?: ChemClient) => Promise<Made[]>][] = [
-      ["whole", (chem, block, which, stereo = opener([1, 2], isomers)) => conformersOf(chem, stereo, block, which, {}, 10)],
-      ["in rounds", (chem, block, which, stereo = opener([1, 2], isomers)) => conformersOf(chem, stereo, block, which, {}, 10, rounds)],
-      ["growing", async (chem, block, which, stereo = opener([1, 2], isomers)) => (await conformersGrowing(chem, stereo, block, which, {}, { calculations: {} }, rounds, () => false)).first],
-      ["growing, after a first look", async (chem, block, which, stereo = opener([1, 2], isomers)) => (await conformersGrowing(chem, stereo, block, which, {}, { calculations: {} }, rounds, () => false, undefined, 2)).first],
+    /** The page's three ways to ask: whole, in rounds, and growing - the stereoisomers Meno's count, or a plugin's given. */
+    const ways: [string, (chem: ChemClient, block: Block, which: "one" | "all", stereo?: ChemClient | null) => Promise<Made[]>][] = [
+      ["whole", (chem, block, which, stereo = null) => conformersOf(chem, stereo, block, which, {}, 10)],
+      ["in rounds", (chem, block, which, stereo = null) => conformersOf(chem, stereo, block, which, {}, 10, rounds)],
+      ["growing", async (chem, block, which, stereo = null) => (await conformersGrowing(chem, stereo, block, which, {}, { calculations: {} }, rounds, () => false)).first],
+      ["growing, after a first look", async (chem, block, which, stereo = null) => (await conformersGrowing(chem, stereo, block, which, {}, { calculations: {} }, rounds, () => false, undefined, 2)).first],
     ];
     const text = (c: Made) => (c.how ?? []).map((r) => r.text).join("; ");
 

@@ -67,8 +67,8 @@ export type ChemRequests = {
    */
   stereo_elements: { args: { molblocks: string[] }; result: { read: boolean; problem?: string; elements?: StereoElement[] } };
   /**
-   * A structure's stereoisomers as Meno asks for them (Workspace/chem/
-   * openStereo `stereoisomersOf`): `configured` made first, the rest of what
+   * A structure's stereoisomers as Meno asks a plugin chosen to find them
+   * (Workspace/chem/openStereo `isomersByPlugin`): `configured` made first, the rest of what
    * is unassigned given each configuration - tried in 3D where `inThreeD` -
    * the C=N bonds `notEnumerated` passed by; at most `most`, refused whole
    * past it where `whole`; within `withinMs`. Each made: its configuration of

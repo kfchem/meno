@@ -4,7 +4,7 @@ import { useEditor } from "../store";
 import type { Talking } from "../store/slices/conversationsSlice";
 import type { Relation } from "../store/types";
 import type { Left } from "../utils/appear";
-import { MarkPresence, wordOf, type MarkGone, type MarkLook, type MarkPlace, type MarkStep } from "../utils/markPresence";
+import { MarkPresence, wordOf, type MarkGone, type MarkLook, type MarkPlace, type MarkStep, type Paint } from "../utils/markPresence";
 import { selectionMoving } from "../utils/dragSelection";
 import { FAINT } from "./conversationLit";
 import { DrawnClockContext, useDrawnClock } from "./drawnLayoutContext";
@@ -42,6 +42,8 @@ export type Marks<T> = {
   gone: readonly MarkGone<T>[];
   /** The mark, one of the page's, as it is drawn: on its way to a new place or size of its own, or - there - itself. */
   placed: (item: T) => T;
+  /** The colours the mark is drawn in, part by part, on their way to its own (utils/markPresence `MarkLook`): there, none. */
+  paints: (id: number) => readonly Paint[] | null;
   /** Whether any is on its way. */
   on: boolean;
 };
@@ -50,7 +52,7 @@ export type Marks<T> = {
 export const atStrength = (strength: number): Way => ({ size: 1, at: { x: 0, y: 0 }, strength });
 
 /** What of a kind's marks is asked with them (utils/markPresence `MarkStep`). */
-type More<T> = Pick<MarkStep<T>, "from" | "last" | "elsewhere" | "same">;
+type More<T> = Pick<MarkStep<T>, "from" | "last" | "elsewhere" | "same" | "own">;
 
 /**
  * The coming, going and changing of the page's marks of a `kind` (utils/markPresence), and what brings it up to date with the page as it is
@@ -72,7 +74,7 @@ function usePresence<T extends { id: number }, P>(kind: keyof typeof KINDS, item
   const said = useMemo(() => saidGone(talking, kind), [talking, kind]);
   const saidBefore = useRef(said);
   const step = (now: number): boolean => {
-    const { from, last, elsewhere, same } = latest.current;
+    const { from, last, elsewhere, same, own } = latest.current;
     const other = page.current !== pageKey;
     page.current = pageKey;
     const faint = saidBefore.current;
@@ -84,6 +86,7 @@ function usePresence<T extends { id: number }, P>(kind: keyof typeof KINDS, item
       elsewhere: (item) => said.has(item.id) || leaving.some((l) => KINDS[kind].left(l)?.some((x) => x.id === item.id)) || !!elsewhere?.(item),
       last,
       same,
+      own,
     });
   };
   return { presence, step, pageKey, talk, said };
@@ -114,14 +117,15 @@ export function useMarks<T extends { id: number }, P = unknown>(kind: keyof type
       },
       gone: now.on ? presence.going(now.at).filter((g) => !said.has(g.item.id)) : [],
       placed: (item) => (now.on ? presence.placed(item, now.at) : item),
+      paints: (id) => (now.on ? presence.paints(id, now.at) : null),
       on: now.on,
     }),
     [presence, now, said],
   );
 }
 
-/** A mark as it is drawn now: itself or on its way there, and how strong. */
-export type MarkDrawn<T> = { at: T; strength: number };
+/** A mark as it is drawn now: itself or on its way there, how strong, and, on their way, in which colours. */
+export type MarkDrawn<T> = { at: T; strength: number; paints?: readonly Paint[] | null };
 
 /**
  * The marks of a kind on their way, each told by itself of every frame of it (`useMarkWay`): what draws the others, however many, is not
@@ -134,7 +138,7 @@ export class MarkWays<T extends { id: number }, P = unknown> {
 
   /** The page's mark `item`, or one gone, by its key (`gone`), as it is drawn now. */
   drawn(item: T, gone?: string): MarkDrawn<T> {
-    return gone != null ? { at: item, strength: this.presence.strengthGone(gone, this.at) } : { at: this.presence.placed(item, this.at), strength: this.presence.strength(item.id, this.at) };
+    return gone != null ? { at: item, strength: this.presence.strengthGone(gone, this.at) } : { at: this.presence.placed(item, this.at), strength: this.presence.strength(item.id, this.at), paints: this.presence.paints(item.id, this.at) };
   }
   /** Whether the mark `key` - its id, or, gone, its key - is on its way now. */
   going(key: string | number): boolean {
@@ -233,4 +237,4 @@ export function OnItsWay<T extends { id: number }, P>({ ways, item, gone, childr
 
 /** How an arrow between atoms or an orbital looks as it lies (utils/markPresence): not on what, nor how it bends, turns or is sized, which it goes over to by itself. */
 const NOT_LOOK = ["id", "ends", "at", "level", "color", "nearly", "bend", "side", "way", "size", "swapped", "noPair", "fromPair"];
-export const relationLook = (r: Relation) => ({ form: wordOf(r, NOT_LOOK), colour: r.color ?? "" });
+export const relationLook = (r: Relation) => ({ form: wordOf(r, NOT_LOOK), colour: r.color ?? "", paints: [r.color ?? ""] });

@@ -5,7 +5,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { NextSlide, Notes } from "../../../presenter/PresenterView";
-import { DURATION, EASE } from "../../../theme/motion";
+import { FADE } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import { talkPresenterOf, type TalkPresenter } from "./talkPresenter";
 
@@ -27,10 +27,7 @@ function Held({ of }: { of: TalkPresenter }) {
       {view.held && (
         <motion.div
           data-held-notes
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: DURATION.base, ease: EASE }}
+          {...FADE}
           className="pointer-events-none absolute inset-x-0 bottom-0 flex h-[42%] gap-5 bg-gh-black p-5"
         >
           <Notes view={view} />

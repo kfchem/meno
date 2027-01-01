@@ -919,6 +919,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             list={
               list ? (
                 <CalcList3D
+                  key={list.id}
                   list={list}
                   title={titled(list, openable)}
                   chosen={open.row}

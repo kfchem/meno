@@ -11,7 +11,6 @@ import { pack } from "../../src/lib/calc/packed";
 import { floatsText } from "../../src/lib/calc/results";
 import { constitutionKey, type IdentityInput } from "../../src/lib/chem/identity";
 import { hydrogensByShape, type ShapedAtom } from "../../src/lib/chem/hydrogensByShape";
-import { openDeciding } from "../../src/lib/chem/isomers";
 import { freeOfCage } from "../../src/lib/chem/perception/projection/cageWords";
 import { mapOnto, mapReaction } from "../../src/lib/chem/reactionMap";
 import { sn2 } from "../../src/lib/chem/reactionMap.fixtures";
@@ -28,6 +27,7 @@ import type { Box, PageObject } from "../../src/lib/pdf/figures";
 import type { PageText } from "../../src/lib/pdf/text";
 import { cipAnswersOf, cipJobsOf } from "../../src/ui/features/Workspace/chem/cipMarks";
 import { RoundsSeen } from "../../src/ui/features/Workspace/chem/conformerRounds";
+import { countedOf } from "../../src/ui/features/Workspace/chem/countedOf";
 import { formulaRead } from "../../src/ui/features/Workspace/chem/formulaRead";
 import { Growing, roundSent, roundTaken, type ShownWith } from "../../src/ui/features/Workspace/chem/growing";
 import { identityInputOf, identityOfDrawn } from "../../src/ui/features/Workspace/chem/identityOf";
@@ -118,7 +118,11 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     const { atoms, bonds } = CHLOROETHANE;
     return { sent: [{ atoms, bonds, xyz: Float64Array.from(TURNED.frames.flat()) }], answer: { ok: true, are: measuredOf({ atoms, bonds, frames: TURNED.frames }) } };
   },
-  deciding: () => ({ sent: [{ input: input(OPEN_BUTANOL), until: Date.now() + 600_000 }], answer: { ok: true, deciding: openDeciding(input(OPEN_BUTANOL)) } }),
+  deciding: () => {
+    // (which open places decide, and - where groups are given, here none - the stereoisomers themselves)
+    const asked = { input: input(OPEN_BUTANOL), until: Date.now() + 600_000 };
+    return { sent: [asked, { ...asked, groups: [] }], answers: 2, answer: { ok: true, counted: countedOf(asked.input, []) } };
+  },
   decode: () => {
     const png = new Uint8Array(bytes(GIBBERELLIC_PNG));
     const [width, height] = [16, 20].map((at) => new DataView(png.buffer).getUint32(at));

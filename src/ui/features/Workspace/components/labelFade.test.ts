@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound } from "./labelFade";
+import { comingOpacity, fadeLetters, fadedOpacity, fadingOut, turnedRound, yielding } from "./labelFade";
 
 describe("labels fading in (Labels2D)", () => {
   it("brings a bold run's thickening up with its letters: words set bold, opened again, drawn bold", () => {
@@ -44,5 +44,15 @@ describe("a label turned round on its way", () => {
       expect(fadedOpacity(turnedRound(level, false))).toBeCloseTo(comingOpacity(level), 4);
       expect(comingOpacity(turnedRound(level, true))).toBeCloseTo(fadedOpacity(level), 4);
     }
+  });
+
+  it("has letters a bond is to run through go sooner, by the same share of them in each frame, from however strong they are", () => {
+    const strengths: number[] = [];
+    let level = 1;
+    for (let i = 0; i < 6; i++) strengths.push(fadedOpacity((level = yielding(level, 1 / 60))));
+    const step = 1 / 60 / 0.08;
+    strengths.slice(0, 4).forEach((v, i) => expect(v).toBeCloseTo(1 - step * (i + 1), 6));
+    expect(strengths.slice(4)).toEqual([0, 0]);
+    expect(fadedOpacity(yielding(1 - Math.sqrt(0.5), 1 / 60))).toBeCloseTo(0.5 - step, 6);
   });
 });

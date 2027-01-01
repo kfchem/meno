@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TAB_RISE, flipFrom, placeBefore, risesAfter, tabInitial, tabRoom } from "./tabMotion";
+import { numberValueTypes } from "motion/react";
+import { TAB_RISE, TAB_SHUT, flipFrom, placeBefore, risesAfter, tabInitial, tabRoom } from "./tabMotion";
 import { DURATION } from "../theme/motion";
 
 describe("a tab coming in", () => {
@@ -18,8 +19,8 @@ describe("a tab coming in", () => {
   });
 
   it("has its room at once, as wide as the bar lets a tab be, the chosen tab keeping more of it", () => {
-    expect(tabRoom(true)).toEqual({ width: 192, minWidth: 96, marginRight: 4 });
-    expect(tabRoom(false)).toEqual({ width: 192, minWidth: 32, marginRight: 4 });
+    expect(tabRoom(true)).toEqual({ width: 192, minWidth: "96px", marginRight: 4 });
+    expect(tabRoom(false)).toEqual({ width: 192, minWidth: "32px", marginRight: 4 });
   });
 
   it("comes in with its room and nothing else: no width, minimum or margin opening from 0 as it rises", () => {
@@ -27,8 +28,19 @@ describe("a tab coming in", () => {
       const initial = tabInitial(selected);
       expect(initial).toEqual(tabRoom(selected));
       expect(Object.keys(initial).sort()).toEqual(["marginRight", "minWidth", "width"]);
-      for (const v of Object.values(initial)) expect(v).toBeGreaterThan(0);
+      for (const v of Object.values(initial)) expect(parseFloat(String(v))).toBeGreaterThan(0);
     }
+  });
+
+  it("has each length of its room, there and closed, written so that the browser takes it: by motion's own px, or its own", () => {
+    for (const room of [tabRoom(true), tabRoom(false), TAB_SHUT])
+      for (const [name, v] of Object.entries(room)) expect(typeof v === "string" ? /^\d+px$/.test(v) : name in numberValueTypes, `${name}: ${v}`).toBe(true);
+  });
+
+  it("closed, takes no room at all, the lines at its sides counted: nothing moves as it is taken away", () => {
+    expect(TAB_SHUT.width + 2 + TAB_SHUT.marginRight).toBe(0);
+    expect(parseFloat(TAB_SHUT.minWidth)).toBe(0);
+    expect(Object.keys(TAB_SHUT).sort()).toEqual(Object.keys(tabRoom(false)).sort());
   });
 
   it("rises when it was added after the bar was first drawn, and not when it was there at the first draw", () => {
