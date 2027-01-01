@@ -87,6 +87,7 @@ export const STEROID_ACIDS: Readonly<Record<string, SteroidName>> = {
   deoxychol: s("cholan-24-o", "3alpha 12alpha", "", B),
   ursodeoxychol: s("cholan-24-o", "3alpha 7beta", "", B),
   chenodeoxychol: s("cholan-24-o", "3alpha 7alpha", "", B),
+  hyodeoxychol: s("cholan-24-o", "3alpha 6alpha", "", B),
   lithochol: s("cholan-24-o", "3alpha", "", B),
 };
 /** The group a sterol's name makes (note 2 of 3S-4.3), and the sterol. */

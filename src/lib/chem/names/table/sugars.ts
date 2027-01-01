@@ -77,4 +77,4 @@ export const SIGN_OF_D: Readonly<Record<string, "+" | "-">> = {
 };
 
 /** Hydroxy acids whose D and L are fixed by use, as the name with R and S that is read for the D and for the L compound. */
-export const HANDS_OF_ACIDS: Readonly<Record<string, { D: string; L: string }>> = { tartar: { D: "(2S,3S)", L: "(2R,3R)" }, tartr: { D: "(2S,3S)", L: "(2R,3R)" }, lact: { D: "(2R)", L: "(2S)" } };
+export const HANDS_OF_ACIDS: Readonly<Record<string, { D: string; L: string }>> = { tartar: { D: "(2S,3S)", L: "(2R,3R)" }, tartr: { D: "(2S,3S)", L: "(2R,3R)" }, lact: { D: "(2R)", L: "(2S)" }, mal: { D: "(2R)", L: "(2S)" } };

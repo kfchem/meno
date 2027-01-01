@@ -55,6 +55,8 @@ export const KEPT: Row[] = [
 const GENERAL = "P-65.1.1.2.2";
 type Acid = [stem: string, rest: string, locants: readonly string[], rule: string, status: Status, acyl: string | null, more?: Partial<Row>];
 /** Acids by what is on their first hydroxy group: the acid, its ester and, where one hydroxy group only is there, its acyl group are made from it. */
+/** A straight chain's acid with every double bond at `at` of one geometry. */
+const unsaturated = (stem: string, n: number, at: readonly number[], mark: "E" | "Z"): Acid => [stem, `C(=O)${Array.from({ length: n - 1 }, (_, i) => `${at.includes(i + 1) ? "=" : ""}C`).join("")}`, ["", "", ...Array.from({ length: n - 1 }, (_, i) => String(i + 2))], "P-65.1.2.1", "read", null, { ...none, marks: at.map((a) => `${a}${mark}`).join(",") }];
 const ACIDS: Acid[] = [
   ["acet", "C(=O)C", ["", "", "2"], "P-65.1.1.1", "preferred", "acetyl"],
   ["benzo", `C(=O)${RING}`, ["", "", ...SIX], "P-65.1.1.1", "preferred", "benzoyl"],
@@ -87,6 +89,10 @@ const ACIDS: Acid[] = [
   ["pyruv", "C(=O)C(=O)C", ["", "", "2", "", "3"], "P-65.1.1.2.3", "general", null, none],
   ["tartar", "C(=O)C(O)C(O)C(=O)O", ["", "", "2", "", "3", "", "", "", ""], "P-65.1.1.2.3", "general", null, none],
   ["citr", "C(=O)CC(O)(C(=O)O)CC(=O)O", ["", "", "", "", "", "", "", "", "", "", "", ""], "P-65.1.1.2.3", "general", null, none],
+  // (kept by use alone: read, never written)
+  ["mal", "C(=O)C(O)CC(=O)O", ["", "", "2", "", "3", "", "", ""], "P-65.1.2.1", "read", null, none],
+  ...([["linole", 18, [9, 12]], ["alpha-linolen", 18, [9, 12, 15]], ["gamma-linolen", 18, [6, 9, 12]], ["arachidon", 20, [5, 8, 11, 14]], ["eicosapentaeno", 20, [5, 8, 11, 14, 17]], ["docosahexaeno", 22, [4, 7, 10, 13, 16, 19]]] as const).map(([stem, n, at]) => unsaturated(stem, n, at, "Z")),
+  unsaturated("elaid", 18, [9], "E"),
 ];
 
 /** Acids that keep their names, their esters (P-65.6.3.2.1) and acyl groups (P-65.1.7.2, P-65.1.7.3.1). */
