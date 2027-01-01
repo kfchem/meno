@@ -4,6 +4,7 @@
  */
 import { cipLabels } from "../cip";
 import { hydrogensFolded, identity, symmetryOrbits, type IdentityInput } from "../identity";
+import { oxoBonding } from "../perception/bondingNumber";
 import { valencesAt } from "../perception/hydrogens";
 import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
 import { namingOf, type Naming, type PartWord, type Way } from "../perception/locants";
@@ -30,7 +31,7 @@ import { placedDoubleBonds, steroidOf, type Steroid } from "./writeStereoparents
 import { SYMBOLS, placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
-import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord } from "./rings";
+import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord, withNumbers } from "./rings";
 import { fragmentOf, structuresOf, type Kind, type Row } from "./table";
 import { cageWord } from "./cages";
 import { fusionWord } from "./writeFusion";
@@ -455,10 +456,13 @@ class Writer {
     return /^(S|Se|Te)$/.test(el) && onN && !(el === "S" && twice.length === 2);
   }
 
-  /** How many O a sulfur atom has that has two bonds besides and nothing else (P-64.4.2); 0 for any other atom. */
-  private oxides(a: number): number {
-    const oxo = this.near[a].filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
-    return this.m.atoms[a].el === "S" && !this.m.atoms[a].charge && !this.m.atoms[a].hs && this.near[a].length === oxo + 2 && this.near[a].every((n) => n.order === 1 || this.m.atoms[n.to].el === "O") ? oxo : 0;
+  /** Whether each atom of the ring with another bonding number is the one of its element there, so that no rule has to say which is first (P-25.6), and has O on it, not S. */
+  private alone(w: Way, some: number): boolean {
+    return !some || w.atoms.every((a) => !this.raised(a) || (w.atoms.every((b) => b === a || this.m.atoms[b].el !== this.m.atoms[a].el) && this.near[a].every((n) => n.order === 1 || this.m.atoms[n.to].el === "O")));
+  }
+  /** The bonding number of a ring's atom that is not its usual one (P-14.1.3); 0 for any other atom. */
+  private raised(a: number): number {
+    return oxoBonding(this.m.atoms, a, this.near[a]);
   }
 
   /** The word of a ring with atoms that are not carbon, its hydrogen with it, by ./rings. `held`: the ring's atoms with a suffix or free valence that a double bond has no room beside. */
@@ -469,7 +473,7 @@ class Writer {
     if (this.fused(w)) return { ...this.fusedOf(w, held), unsaturated: false };
     if (this.caged(w)) return this.cageOf(w);
     const one = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && this.near[a].some((n) => n.to === w.atoms[(i + 1) % els.length]) && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2);
-    const high = new Map(w.atoms.flatMap((a, i): [number, number][] => (this.oxides(a) ? [[i, 2 + 2 * this.oxides(a)]] : [])));
+    const high = new Map(w.atoms.flatMap((a, i): [number, number][] => (this.raised(a) ? [[i, this.raised(a)]] : [])));
     const usual = w.atoms.every((a, i) => high.has(i) || this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
     if (!one || !usual) throw new NoName(say.noRing);
     const single = w.atoms.flatMap((a, i) => ((bondsOf(els[i]) > 2 || high.has(i)) && !this.near[a].some((n) => n.order === 2 && w.atoms.includes(n.to)) ? [i] : []));
@@ -478,7 +482,7 @@ class Writer {
     const made = els.length > 10 ? { before: replacing(els, numeral, alone), word: word("ring") + bare(numeral(els.length)), added: null, sure: true } : ringWord(els, single, on, numeral, high);
     if (!made || this.unsaturated(w).some((u) => u.order > 2)) throw new NoName(say.noRing);
     // (which of several such atoms is numbered first is not settled here)
-    return { ...made, sure: made.sure && (!high.size || els.filter((el) => el === "S").length === 1), unsaturated: els.length > 10 };
+    return { ...made, sure: made.sure && this.alone(w, high.size), unsaturated: els.length > 10 };
   }
 
   /**
@@ -549,7 +553,8 @@ class Writer {
   private cageOf(w: Way): { word: string; before: string; added: null; unsaturated: boolean; sure: boolean } {
     const size = w.atoms.length;
     const els = w.atoms.map((a) => this.m.atoms[a].el);
-    const plain = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(els[i]));
+    const high = new Map(w.atoms.flatMap((a, i): [number, number][] => (this.raised(a) ? [[i, this.raised(a)]] : [])));
+    const plain = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && (high.has(i) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(els[i])));
     const word = plain ? cageWord({ size, bonds: this.inside(w) }) : null;
     if (!word) throw new NoName(say.noRing);
     const double = this.unsaturated(w);
@@ -561,7 +566,7 @@ class Writer {
     const alkaloid = (word === "bicyclo[3.2.1]" && at("N") === "8") || (word === "bicyclo[3.2.0]" && at("N") === "1") || (word === "bicyclo[4.2.0]" && at("N") === "1");
     const kept = TABLE.some((r) => r.rule === "P-23.7" && r.status === "preferred" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === word);
     const sure = this.spiro(w) ? els.includes("C") : !terpene && !alkaloid && (carbon || this.inside(w).length === size + 1) && !kept && double.length < 3 && double.every((u) => !u.locant.includes("("));
-    return { word: word + (size < 5 ? stemOf(size) : bare(numeral(size))), before: carbon ? "" : replacing(els, numeral, false), added: null, unsaturated: true, sure };
+    return { word: word + (size < 5 ? stemOf(size) : bare(numeral(size))), before: carbon ? "" : replacing(els, numeral, false, high), added: null, unsaturated: true, sure: sure && this.alone(w, high.size) };
   }
   private inside(w: Way): { a: number; b: number }[] {
     return this.m.bonds.flatMap((b) => (w.atoms.includes(b.a) && w.atoms.includes(b.b) ? [{ a: w.atoms.indexOf(b.a), b: w.atoms.indexOf(b.b) }] : []));
@@ -575,13 +580,15 @@ class Writer {
     const parts = whole ? null : fusionWord(els, bonds, fusedWordOf, numeral);
     const name = parts?.word ?? whole;
     const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
-    const able = w.atoms.flatMap((a, i) => (bondsOf(els[i]) > own(a).length ? [i] : []));
+    const high = new Map(w.atoms.flatMap((a, i): [string, number][] => (this.raised(a) ? [[w.locants[i], this.raised(a)]] : [])));
+    const able = w.atoms.flatMap((a, i) => ((high.get(w.locants[i]) ?? bondsOf(els[i])) > own(a).length ? [i] : []));
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
-    const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el)) && !w.atoms.some((a) => own(a).some((n) => n.order > 2));
-    const made = name && usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true }) : null;
+    const usual = w.atoms.every((a, i) => high.has(w.locants[i]) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el)) && !w.atoms.some((a) => own(a).some((n) => n.order > 2));
+    const made = name && usual ? hydrogenOf({ word: high.size ? withNumbers(name, high) : name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true }) : null;
     // (an atom inside, its place a superscript: not built)
     if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
-    return { ...made, sure: made.sure && !w.open && (parts?.sure ?? true) };
+    // (which of several atoms of sulfur is numbered first is not settled here)
+    return { ...made, sure: made.sure && !w.open && (parts?.sure ?? true) && this.alone(w, high.size) };
   }
 
   /**

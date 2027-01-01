@@ -18,9 +18,12 @@ type Part = { rings: number[]; atoms: number[]; word: string; places: string; wa
 type Put = { part: Part; letters: number[]; at: string[]; outer?: { part: Part; at: string[]; on: string[] } };
 type Made = { text: string; puts: Put[]; order: number[][] };
 
-/** The order of P-25.3.2.4 (a), and that of (f). */
-const FIRST = ["N", "O", "S", "Se"];
-const THEN = ["O", "S", "Se", "N"];
+/** The order of P-25.3.2.4 (a) and (b), and that of (f): table 2.4, with nitrogen first in the one and in its own place in the other. */
+const AFTER = ["Te", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl"];
+const FIRST = ["N", "O", "S", "Se", ...AFTER];
+const THEN = ["O", "S", "Se", "Te", "N", ...AFTER.slice(1)];
+/** Atoms whose systems with a name of their own all have a row. */
+const PROVED = ["C", "N", "O", "S", "Se"];
 /** More rings than this are not tried. */
 const MOST_RINGS = 7;
 
@@ -328,7 +331,7 @@ function textOf(cited: readonly Put[], prefix: (p: Part) => string, many: (n: nu
  * could be the senior one. Carbon alone is sure only for benzene on a ring of seven; three rings of six only where they are none of these.
  */
 function doubted(els: readonly string[], rings: readonly (readonly number[])[], meet: readonly number[][], sets: readonly number[][], named: (s: number[]) => boolean, top: Part): boolean {
-  if (els.some((el) => !["C", ...FIRST].includes(el))) return true;
+  if (els.some((el) => !PROVED.includes(el))) return true;
   // (benzene on a ring of eight or more with two other atoms, and more rings: which way such a system is numbered is not proved, P-25.3.3.1)
   const benzene = (r: readonly number[]) => r.length === 6 && r.every((a) => els[a] === "C");
   if (rings.some((r, i) => r.length > 7 && r.filter((a) => els[a] !== "C").length > 1 && meet[i].some((k) => benzene(rings[k])))) return true;

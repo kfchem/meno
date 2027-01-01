@@ -449,12 +449,14 @@ export class Grammar {
         if (f.row.amino && !f.elided && f.row.structure!.includes("@")) out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, hand: hand.hand, ...(own ? { isotopes: own.isotopes } : {}), unsaturated: [], end: null } });
     }
     out.push(...this.assemblies(at));
-    const which = this.words.isomer(at);
+    // ("1\u03bb6,2-benzothiazole": a bonding number stands at its atom's place, P-25.6)
+    const raised = this.words.bonding(at);
+    const which = this.words.isomer(at) ?? (raised && { key: raised.locants.join(), end: raised.end, high: raised.high });
     if (which)
       for (const f of this.words.at(which.end, "parent", "functional", "prefix")) {
-        if (!f.row.isomers?.[which.key]) continue;
+        if (!f.row.isomers?.[which.key] || ("high" in which && !f.row.fused)) continue;
         this.reach(f.end);
-        const core: Core = { from: at, to: f.end, base: { row: f.row, isomer: which.key }, unsaturated: [], end: null };
+        const core: Core = { from: at, to: f.end, base: { row: f.row, isomer: which.key }, ...("high" in which ? { high: which.high } : {}), unsaturated: [], end: null };
         if (f.row.fused) out.push(...this.ended(core, f.end, !f.elided));
         else if (!f.elided) out.push({ end: f.end, core });
       }

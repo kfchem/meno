@@ -121,8 +121,8 @@ function atomWords(ring: readonly string[], many: (n: number) => string): { at: 
 }
 
 /** In a large ring, and wherever atoms stand for carbon, each kind has its own places before it (P-22.2.3): `alone`, one atom without its place. */
-export const replacing = (ring: readonly string[], many: (n: number) => string, alone: boolean): string =>
-  atomWords(ring, many).map(({ at, words }, _, all) => (alone && all.length === 1 && at.length === 1 ? "" : `${at.map((i) => i + 1).join(",")}-`) + words.map(whole).join("")).join("-");
+export const replacing = (ring: readonly string[], many: (n: number) => string, alone: boolean, high: ReadonlyMap<number, number> = new Map()): string =>
+  atomWords(ring, many).map(({ at, words }, _, all) => (alone && all.length === 1 && at.length === 1 ? "" : `${at.map((i) => i + 1 + (high.has(i) ? LAMBDA + high.get(i) : "")).join(",")}-`) + words.map(whole).join("")).join("-");
 
 /**
  * The word of a ring of up to ten atoms, numbered from 1 in the order of `ring`: a kept one, or one of table 2.5. `single`: the
@@ -143,11 +143,17 @@ export function ringWord(ring: readonly string[], single: readonly number[], hel
 
 /** A ring's word with the bonding numbers at the places of its atoms; null where the word would need places it has not got. */
 function bonded(word: string, ring: readonly string[], high: ReadonlyMap<number, number>): string | null {
-  const said = (i: number) => `${i + 1}${high.has(i) ? LAMBDA + high.get(i) : ""}`;
-  const places = /^([\d,]+)-/.exec(word);
-  if (places) return `${places[1].split(",").map((l) => said(Number(l) - 1)).join(",")}-${word.slice(places[0].length)}`;
+  const numbers = new Map([...high].map(([i, n]) => [String(i + 1), n]));
   // (a kept word has one numbering, so that its places need not be said: "1\u03bb6-thiomorpholine")
-  return ring.filter((el) => el !== "C").length === 1 || RINGS.some((r) => r.word === word && r.status === "preferred") ? `${[...high.keys()].map(said).join(",")}-${word}` : null;
+  return /^\d/.test(word) || ring.filter((el) => el !== "C").length === 1 || RINGS.some((r) => r.word === word && r.status === "preferred") ? withNumbers(word, numbers) : null;
+}
+
+/** A word with bonding numbers by place: each after its atom's place where the word says that, else all before it (P-25.6): "1\u03bb6,2-benzothiazole", "1\u03bb6-benzothiophene", "7\u03bb4-[1,2]dithiolo[5,1-e][1,2]dithiole". */
+export function withNumbers(word: string, high: ReadonlyMap<string, number>): string {
+  const said = (l: string) => `${l}${high.has(l) ? LAMBDA + high.get(l) : ""}`;
+  const places = /^([\d,]+)-/.exec(word);
+  const own = places?.[1].split(",") ?? [];
+  return [...high.keys()].every((l) => own.includes(l)) ? `${own.map(said).join(",")}-${word.slice(places![0].length)}` : `${[...high.keys()].map(said).join(",")}-${word}`;
 }
 
 /** A single ring's word, its double bonds as many as it can have or (`saturated`) none: a kept one, or one of table 2.5. */
