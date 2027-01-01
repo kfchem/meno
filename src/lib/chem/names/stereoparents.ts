@@ -17,7 +17,8 @@ export const sideOf = (s: string) => SIDES[s.replace("-", "")] ?? s;
 export const withSides = (l: string) => l.replace(/^(\d+[a-z]?)-?(alpha|beta|xi)$/, (_, n: string, s: string) => n + SIDES[s]);
 
 const FACES = new RegExp(`\\(?((?:\\d+a?${SIDE}|\\d+[ab])(?:,(?:\\d+a?${SIDE}|\\d+[ab]))*)\\)?-(?!${Object.keys(IN_PLACE).join("|")})`, "y");
-const CHANGE = new RegExp(`(?:([a-d])|(\\d+[a-z]?(?:,\\d+[a-z]?)*))-(?:di|tri|tetra)?(${TAKEN_OUT}|${PUT_IN}|${Object.keys(IN_PLACE).join("|")})-?`, "y");
+// (not before "born": norbornane is a word of its own, whose numbers are its own; "8,9,10-trinorbornane" is bornane less three)
+const CHANGE = new RegExp(`(?:([a-d])|(\\d+[a-z]?(?:,\\d+[a-z]?)*))-(?:di|tri|tetra)?(${TAKEN_OUT}(?!born)|(?<=tri)${TAKEN_OUT}|${PUT_IN}|${Object.keys(IN_PLACE).join("|")})-?`, "y");
 export function beforeParent(low: string, at: number): { faces: Face[]; changes: Change[]; end: number } {
   const [faces, changes]: [Face[], Change[]] = [[], []];
   for (let end = at; ; ) {

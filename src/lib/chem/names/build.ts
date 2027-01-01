@@ -335,7 +335,9 @@ export class Builder {
         if (s.locant && atom == null) this.stop(say.noPlace(s.locant, this.said(g.core.from, g.core.to)), g.core);
         return { label: s.label, locant: s.locant, ...scope, ...(atom != null ? { atom, next: p.places.get(String(Number(s.locant) + 1)) } : {}) };
       });
-      const aldehyde = p.ketones.some((a) => p.atoms[a].h > 0 && p.atoms.length > 2);
+      // (with a double bond at the chain's end its carbon has no hydrogen left and is a ketene's: no ketone either)
+      const ends = (a: number) => p.bonds.filter((b) => (b.a === a || b.b === a) && p.atoms[b.a === a ? b.b : b.a].el !== "O").length < 2;
+      const aldehyde = p.ketones.some((a) => p.atoms.length > 2 && (p.atoms[a].h > 0 || ends(a)));
       return { ...p, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(aldehyde ? (["terminal"] as const) : [])) };
     });
   }
@@ -845,6 +847,12 @@ export class Builder {
     else if (e.n === 1 && (e.row.at === "end" || ring || (valence && !core.onWhole && p.atoms[p.open[0]].h >= need))) ways = [[p.open[0]]];
     else if (e.row.at === "end") ways = e.n === 2 && p.open.length > 1 ? [[p.open[0], p.open[p.open.length - 1]]] : [];
     else ways = this.few(choices(p.open.map((a) => Math.floor(p.atoms[a].h / need)), e.n)).map((w) => w.map((k) => p.open[k]));
+    // (an aldehyde's carbon is the chain's own last one: on a ring it is "carbaldehyde", P-66.6.1.1.3)
+    if (e.row.word === "al") {
+      const chained = ways.filter((w) => !w.some((i) => ringBound(p, i)));
+      if (ways.length && !chained.length) this.stop(say.nowhere(e.row.word, on), core);
+      ways = chained;
+    }
     if (e.row.onRing) ways = ways.filter((w) => w.every((a) => ringBound(p, a)));
     if (!ways.length) this.stop(say.nowhere(e.row.word, on), core);
     return ways.map((way) => {

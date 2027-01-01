@@ -242,7 +242,7 @@ function numbered(words: Words, last: number, before: string, read: (text: strin
 const alcoholic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => m.atoms[n.to].el === "C") && !acidic(m).includes(i));
 
 /** The acid on every hydroxy group of an alcohol, which has as many as are named. */
-function esterified(m: IdentityInput, acid: IdentityInput, n: number): IdentityInput | null {
+export function esterified(m: IdentityInput, acid: IdentityInput, n: number): IdentityInput | null {
   const lost = only(acidic(acid));
   if (lost == null || alcoholic(m).length !== n) return null;
   return alcoholic(m).reduceRight((made, o) => condensed(beside([made, acid]), [o, made.atoms.length + lost]), m);
