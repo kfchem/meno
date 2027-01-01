@@ -4,11 +4,12 @@
  */
 import { withSides } from "./stereoparents";
 import { skeletonsOf, type Cage } from "./cages";
-import { finderOf, type Found, type Kind } from "./table";
+import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
 import { GREEK } from "./table/conjunctive";
 import { LAMBDAS } from "./table/rings";
+import { SIGNS } from "./table/naturalNames";
 
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
 export type Text = { as: string; low: string };
@@ -29,6 +30,12 @@ export function textOf(typed: string): Text {
 }
 
 const finder = finderOf(TABLE);
+
+/** By a word that says a known compound's configuration, the rows it may stand before, each with the configuration it says there. */
+const SAID = new Map<string, Map<Row, Row>>();
+for (const row of TABLE)
+  for (const [key, marks] of Object.entries(row.hands ?? {}))
+    for (const word of SIGNS[key] ?? [key.toLowerCase()]) SAID.set(word, (SAID.get(word) ?? new Map<Row, Row>()).set(row, { ...row, marks }));
 /** A place with a bonding number behind it: "1\u03bb6", "1lambda^6". */
 const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(\\d))?([,-])`, "y");
 
@@ -154,6 +161,13 @@ export class Words {
     list.lastIndex = place;
     const m = list.exec(this.text.low);
     return m ? { key: m[1], end: place + m[0].length } : null;
+  }
+
+  /** A known compound or its group with a word before it that says its configuration: "(-)-menthol", "l-menthyl", "9-cis-retinal". */
+  said(place: number): Found[] {
+    return [...SAID].flatMap(([word, rows]) =>
+      this.text.low.startsWith(word, place) ? this.at(place + word.length, "functional", "prefix").flatMap((f) => (rows.has(f.row) && !f.elided ? [{ ...f, row: rows.get(f.row)! }] : [])) : [],
+    );
   }
 
   /** The hand of an amino acid (P-103.1.3.1), a capital: a small l or d is the sense light is turned in. */

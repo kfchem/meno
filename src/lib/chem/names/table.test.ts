@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NATURAL_NAMES } from "./table/naturalNames";
 import { UNCLEAR } from "./table/everyday";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,6 +15,8 @@ const whole = (row: Row) => formsOf(row)[0].text;
 function shown(row: Row): [string, string] | null {
   // (a skeleton is no compound: ./fused.test.ts has these, each by a structure of its own)
   if (row.fused || UNCLEAR.has(row.word)) return null;
+  // (those with a configuration of their own: ./naturalNames.test.ts, each by its systematic name)
+  if (NATURAL_NAMES.includes(row) && row.marks) return null;
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;
   if (row.kind === "prefix" && row.isomers) return null;
   if (row.kind === "prefix" && row.needs) {
@@ -74,7 +77,7 @@ describe("the one table of nomenclature", () => {
   });
 
   it("gives the ester of each kept acid of carbon its groups (P-65.6.3.2.1)", () => {
-    for (const r of TABLE.filter((x) => x.ester && !x.amino && x.rule !== "P-67.1.3.2")) {
+    for (const r of TABLE.filter((x) => x.ester && !x.amino && x.rule !== "P-67.1.3.2" && !NATURAL_NAMES.includes(x))) {
       // (the first acid group is written from its oxygen, every other ends in one)
       const acids = 1 + (r.structure!.match(/C\(=O\)O(?!C)/g) ?? []).length;
       const methylated = `C${(r.marks ? withMark(r) : r.structure!).replace(/C\(=O\)O(?=\)|$)/g, "C(=O)OC")}`;

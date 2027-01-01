@@ -144,7 +144,7 @@ export class Grammar {
         if (this.low[h.end] === " ") out.push(...this.esters(h.end + 1, [...groups, { from: at, to: h.end, locants: null, n: t.n, group: "acid hydrogen" }], free));
     for (const { item, end } of this.item(at)) if (this.low[end] === " ") out.push(...this.esters(end + 1, [...groups, item], free));
     for (const { group, end } of this.group(at))
-      if (this.low[end] === " " && roleOf(group.core) === "substituent" && (group.items.length || group.stereo.length || this.words.locants(at)))
+      if (this.low[end] === " " && roleOf(group.core) === "substituent" && (group.items.length || group.stereo.length || this.words.locants(at) || this.words.said(at).length))
         out.push(...this.esters(end + 1, [...groups, { from: at, to: end, locants: null, n: 1, group }], free));
     return out;
   }
@@ -160,7 +160,8 @@ export class Grammar {
       this.reach(marks.end);
       for (const g of this.group(marks.end)) out.push({ end: g.end, group: { ...g.group, stereo: [...marks.marks, ...g.group.stereo] } });
     }
-    for (const w of this.words.at(at, "stereo")) {
+    // (a sign that says the hand of the name after it is that name's: ./cores)
+    for (const w of this.words.said(at).length ? [] : this.words.at(at, "stereo")) {
       this.reach(w.end);
       for (const g of this.group(w.end)) out.push({ end: g.end, group: { ...g.group, stereo: [{ word: w.row.word.slice(0, -1) }, ...g.group.stereo] } });
     }
@@ -301,6 +302,10 @@ export class Grammar {
     if (indicated) {
       this.reach(indicated.end);
       for (const c of this.cores(indicated.end, lead)) if (canHaveHydro(c.core.base) && !c.core.hydrogens) out.push({ end: c.end, core: { ...c.core, from: at, hydrogens: indicated.locants } });
+    }
+    for (const f of this.words.said(at)) {
+      this.reach(f.end);
+      out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
     }
     const hand = this.words.hand(at);
     if (hand) {

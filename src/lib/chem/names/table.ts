@@ -112,6 +112,8 @@ export type Row = {
   otherLocants?: readonly string[];
   /** The configuration the word itself says: "2E". */
   marks?: string;
+  /** The configuration by a word right before its own, where it is settled which that is: by the sign of "(-)-" and "l-" (./table/naturalNames SIGNS), or by the word itself, "9-cis-". */
+  hands?: Readonly<Record<string, string>>;
   /** What the rules let be put on it: nothing, or the groups of P-15.1.8.2.2 only. Read all the same where its atoms have locants; for writing. */
   substitution?: "none" | "listed";
   /** Of a ring's ending: saturated; the nitrogen it asks for; the atoms one of which is named last. */

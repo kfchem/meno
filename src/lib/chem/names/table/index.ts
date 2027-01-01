@@ -16,8 +16,9 @@ import { REAGENTS } from "./reagents";
 import { CLASSES, KEPT, KEPT_ACIDS, KEPT_PREFIXES, NITRIC_ESTERS } from "./retained";
 import { ATOMS, RINGS, STEMS } from "./rings";
 import { STEREO } from "./stereo";
+import { NATURAL_NAMES } from "./naturalNames";
 import { NATURAL_PARENTS } from "./naturalParents";
 import { STEREOPARENTS } from "./stereoparents";
 
 /** Every word of nomenclature Meno knows. */
-export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...CONJUNCTIVE, ...STEREO, ...STEREOPARENTS, ...NATURAL_PARENTS, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...BASES, ...CAGES, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY, ...REAGENTS, ...BOTTLES, ...PROTECTING, ...OTHERS, ...JOINING];
+export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...CONJUNCTIVE, ...STEREO, ...STEREOPARENTS, ...NATURAL_PARENTS, ...NATURAL_NAMES, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...BASES, ...CAGES, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY, ...REAGENTS, ...BOTTLES, ...PROTECTING, ...OTHERS, ...JOINING];
