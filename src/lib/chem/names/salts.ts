@@ -6,6 +6,8 @@ import type { IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import type { Row } from "./table";
 import * as say from "./refusals";
+import { LEAVES_ONE_ACID } from "./table/amino";
+import { MONO } from "./table/numbers";
 import { textOf, Words } from "./words";
 
 export type Role = "compound" | "cation" | "anion";
@@ -33,6 +35,25 @@ export function beside(all: readonly IdentityInput[]): IdentityInput {
   return groups.length ? { ...rest, groups } : rest;
 }
 
+const near = (m: IdentityInput, i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
+const acyl = (m: IdentityInput, i: number) => m.atoms[i].el === "C" && near(m, i).some((n) => n.order === 2 && m.atoms[n.to].el === "O");
+/** With a hydrogen on these atoms in place of their charges. */
+export const hydronated = (m: IdentityInput, at: readonly number[]): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => { if (!at.includes(i)) return a; const { charge: _, ...rest } = a; return { ...rest, hs: (a.hs ?? 0) + 1 }; }) });
+
+/**
+ * A carboxylic acid's anion with `left` of its acid groups whole, each way these can be; none where it has no more than that. An amino acid's
+ * acid beside its amino group is the strongest, and the last to be whole; `amino`: of such an acid only.
+ */
+function acidsLeft(m: IdentityInput, left: number, amino = false): IdentityInput[] {
+  const acids = m.atoms.flatMap((a, i) => (a.el === "O" && a.charge === -1 && near(m, i).some((c) => acyl(m, c.to)) ? [{ i, c: near(m, i)[0].to }] : []));
+  const amine = (i: number) => m.atoms[i].el === "N" && !m.atoms[i].charge && !near(m, i).some((n) => acyl(m, n.to));
+  const first = acids.filter(({ c }) => near(m, c).some((a) => near(m, a.to).some((n) => amine(n.to))));
+  const others = acids.filter((a) => !first.includes(a));
+  const from = (others.length >= left ? others : acids).map(({ i }) => i);
+  const sets = from.reduce<number[][]>((all, i) => [...all, ...all.map((s) => [...s, i])], [[]]);
+  return left < acids.length && (first.length || !amino) ? sets.filter((s) => s.length === left).map((s) => hydronated(m, s)) : [];
+}
+
 const MOST_WAYS = 64;
 const across = (parts: readonly Part[]): IdentityInput[] =>
   parts.reduce<IdentityInput[][]>((all, p) => all.flatMap((a) => p.ways.map((w) => [...a, ...Array.from({ length: p.n }, () => w)])).slice(0, MOST_WAYS), [[]]).map(beside);
@@ -42,10 +63,12 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   const text = textOf(name).as;
   const last = text.lastIndexOf(" ") + 1;
   if (!last) return null;
+  /** The numbers at the front; "mono" is one of them here alone, where it says that no more are there. */
+  const counts = (words: Words): { n: number; end: number }[] => [...(words.text.low.startsWith(MONO) ? [{ n: 1, end: MONO.length }] : []), ...words.times(0)];
   /** A word that is a row's, with its number before it. */
   const rowAt = (from: number, to: number, kind: "salt" | "hydrohalide"): Part | null => {
     const words = new Words(textOf(name.slice(from, to)));
-    for (const t of [{ n: 1, end: 0 }, ...words.times(0)]) {
+    for (const t of [{ n: 1, end: 0 }, ...counts(words)]) {
       const held = t.n > 1 && name[from + t.end] === "(" && name[to - 1] === ")" ? 1 : 0;
       const f = words.at(t.end + held, kind).find((x) => x.end === to - from - held && !(x.row.apart && t.n > 1 && !held));
       if (f) return { n: t.n, counted: t.end > 0, ways: [structureOf(f.row)], kind: f.row.ion ?? kind };
@@ -64,7 +87,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     if (row) return row.kind === role ? row : { stopped: { said: say.notAnIon(name.slice(from, to), role), at: from, to } };
     const one = read(name.slice(from, to), role);
     if (!("stopped" in one)) return { n: 1, counted: false, ways: one.ways, kind: role };
-    for (const t of new Words(textOf(name.slice(from, to))).times(0)) {
+    for (const t of counts(new Words(textOf(name.slice(from, to))))) {
       const held = name[from + t.end] === "(" && name[to - 1] === ")" ? 1 : 0;
       const many = read(name.slice(from + t.end + held, to - held), role, ...(held ? [] : [true as const]));
       if (!("stopped" in many)) return { n: t.n, counted: true, ways: many.ways, kind: role };
@@ -83,6 +106,15 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   const anion = ionAt(at, name.length, "anion");
   if ("stopped" in anion) return anion;
   const parts = [...cations, anion];
+  const first: IdentityInput[] = [];
+  if (cations.length === 1 && !anion.counted) {
+    const [plus, minus] = parts.map((p) => Math.abs(chargeOf(p.ways[0])));
+    const said = cations[0].n * plus;
+    // (a number of metal ions that leaves acid groups over: "monosodium", "disodium citrate")
+    if (cations[0].counted && said < minus) anion.ways = anion.ways.flatMap((w) => acidsLeft(w, minus - said));
+    // (glutamate and aspartate without a number are on bottles with one acid group whole: that salt first, then the one the ending says)
+    else if (!cations[0].counted && minus === 2 && LEAVES_ONE_ACID.test(text.slice(at))) first.push(...across([cations[0], { ...anion, n: plus, ways: anion.ways.flatMap((w) => acidsLeft(w, 1, true)) }]));
+  }
   // (where no number is given and there is one kind of each, the charges alone say how many: "calcium acetate")
   if (cations.length === 1 && !parts.some((p) => p.counted)) {
     const [plus, minus] = parts.map((p) => Math.abs(chargeOf(p.ways[0])));
@@ -92,7 +124,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
         break;
       }
   }
-  const ways = across(parts).filter((m) => chargeOf(m) === 0);
+  const ways = [...first, ...across(parts)].filter((m) => chargeOf(m) === 0);
   const ions = parts.every((p) => p.ways.every((w) => (p === anion ? chargeOf(w) < 0 : chargeOf(w) > 0)));
   return ways.length && ions ? { ways } : { stopped: { said: say.unbalanced, at: 0, to: name.length } };
 }
