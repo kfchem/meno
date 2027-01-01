@@ -59,6 +59,11 @@ const ringedOf = (m: IdentityInput): boolean[] => {
   return out;
 };
 
+/** Whether a charge is held by a thio acid's group, which has no name here (P-65.1.5, P-65.2.1.5): a thiolate or an olate beside =S would be no name of it. */
+const ofThioAcid = (plain: IdentityInput, charged: readonly number[], ringed: readonly boolean[]): boolean =>
+  groupsOf(plain.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), plain.bonds, ringed)
+    .some((g) => g.rank === CLASS.thioAcid && plain.bonds.some((b) => (b.a === g.at && charged.includes(b.b)) || (b.b === g.at && charged.includes(b.a))));
+
 /**
  * An ion is senior to every class of neutral groups (P-41), and the parent is the one with the charge (P-73.7 (a)): a likeness of the
  * structure in which only the groups that hold a charge belong to a class. `all`: whether every other group could be put out of sight.
@@ -112,6 +117,7 @@ function ionNamed(m: IdentityInput, draft: Draft, readsAs: (ion: IdentityInput, 
   const charged = m.atoms.flatMap((_, i) => (held[i] ? [i] : []));
   const ringed = ringedOf(m);
   const plain = { ...m, atoms: m.atoms.map((a, i) => (held[i] ? { ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!) } : a)) };
+  if (ofThioAcid(plain, charged, ringed)) return null;
   const { seen, all } = chargedFirst(plain, charged, ringed);
   const made = draft(plain, four, seen);
   if ("none" in made) return null;
@@ -161,6 +167,7 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string) =
   if (!minus.length || inRing.length > 1 || minus.length < plus.length) return null;
   const off = new Set([...minus, ...inRing]);
   const plain = { ...m, atoms: m.atoms.map((a, i) => (off.has(i) ? { ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!) } : a)) };
+  if (ofThioAcid(plain, minus, ringed)) return null;
   const { seen = plain, all } = chargedFirst(plain, minus, ringed);
   // (the cations outside rings are prefixes only: out of sight for the parent, as any other group is)
   const cations = new Set(plus.filter((i) => !ringed[i]));
