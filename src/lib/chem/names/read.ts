@@ -26,6 +26,7 @@ import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { inRow, lettersMeant } from "./lettersInFront";
+import { onHydroxy, onPlaces, saysPlaces, type OnHydroxy } from "./onHydroxy";
 import { primesMeant } from "./primes";
 import { handBesideAcid } from "./handBesideAcid";
 import { OLDER_WORDS } from "./table/olderWords";
@@ -176,7 +177,10 @@ function readGiven(typed: string, signed = true): NameRead {
   const bySign = signRead(name, readWhole, (input) => eachOnce([input])[0], signed ? (as) => readGiven(as, false) : null);
   if (bySign) return "stopped" in bySign ? stopped(bySign.stopped.said, bySign.stopped.at, bySign.stopped.to) : bySign;
   const steroid = steroidSaid(name) ?? alkaloidSaid(name);
-  if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
+  if (steroid === "unclear") {
+    const on = groupsOnHydroxy(name);
+    return on && "ways" in on ? { readings: eachOnce(on.ways) } : stopped(say.unclear(name), 0, name.length);
+  }
   if (steroid && typeof steroid !== "string") return stopped(say.hydroxyThere(steroid.taken, steroid.of), 0, name.length);
   if (steroid) {
     const of = readWhole(steroid);
@@ -184,13 +188,17 @@ function readGiven(typed: string, signed = true): NameRead {
     // (named after the alcohol, "cholesterol sulfate", it is the acid first)
     return { readings: [...of.readings.filter((r) => !chargeOf(r.input)), ...of.readings.filter((r) => chargeOf(r.input))] };
   }
-  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens | Ketals): ReturnType<typeof saltRead> & {} => {
+  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens | Ketals | OnHydroxy): ReturnType<typeof saltRead> & {} => {
     const chain = role === "compound" && !whole && !oxygens ? peptide(text) : null;
     if (chain) return chain;
     const r = handedPart(text, role, whole, oxygens);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
-  const derived = (text: string) => estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+  const derived = (text: string): ReturnType<typeof derivedRead> => {
+    const r = estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+    const on = (r && "ways" in r) || !saysPlaces(text) ? null : groupsOnHydroxy(text);
+    return on && ("ways" in on || !r) ? on : r;
+  };
   const compound = (text: string): ReturnType<typeof sugarNamed> => {
     const r = readWhole(text);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
@@ -260,7 +268,19 @@ function readGiven(typed: string, signed = true): NameRead {
   }
   if (!("stopped" in read)) return read;
   const after = inWhole(groupsAfterName(name, ofGroup, (text) => compound(text) ?? { ways: [] }), name);
-  return after && !("stopped" in after) ? { readings: eachOnce(after.ways) } : stopped(read.stopped.said, read.stopped.at, read.stopped.to);
+  if (after && !("stopped" in after)) return { readings: eachOnce(after.ways) };
+  const on = saysPlaces(name) ? null : groupsOnHydroxy(name);
+  return !on ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : "stopped" in on ? stopped(on.stopped.said, 0, name.length) : { readings: eachOnce(on.ways) };
+}
+
+/** A name that says esters or ethers of a compound after its own name, or null. */
+function groupsOnHydroxy(name: string): { ways: IdentityInput[] } | { stopped: Stopped } | null {
+  const ways = (r: NameRead) => ("stopped" in r ? r : { ways: r.readings.map((x) => x.input) });
+  const kept = (word: string) => {
+    const as = steroidSaid(word) ?? alkaloidSaid(word);
+    return typeof as === "string" && as !== "unclear" ? as : null;
+  };
+  return onHydroxy(name, (text) => ways(readWhole(text)), kept, (of, on) => ways(handedPart(of, "compound", undefined, on)));
 }
 
 /** The structures as readings, each compound once. */
@@ -313,7 +333,7 @@ function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
 }
 
 /** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets; `oxygens`: put on it. */
-function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals): NameRead {
+function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals | OnHydroxy): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
@@ -378,6 +398,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
   for (const p of meant)
     made.push(...tried(() => {
       try {
+        if (oxygens && "group" in oxygens) return [{ faults: p.faults, whole: onPlaces(configured(p, name), p.places, oxygens, name) }];
         return [{ faults: p.faults, whole: configured(!oxygens ? p : "n" in oxygens ? ketalized(p, oxygens, name) : oxidized(p, oxygens, name), name) }];
       } catch (e) {
         if (e instanceof NotBuilt && e.open) unsaid.push({ faults: p.faults, why: e });

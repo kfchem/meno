@@ -224,7 +224,8 @@ function within(m: IdentityInput): IdentityInput | null {
 
 const once = (ways: IdentityInput[]) => [...new Map(ways.map((w) => [identity(w).text, w])).values()];
 
-const A_STEROID = new RegExp(STEROIDS_ONLY, "i");
+/** A name on a steroid's parent, or on another whose numbers the kept names on it have too. */
+export const A_STEROID = new RegExp(STEROIDS_ONLY, "i");
 /** What a name of two such words is of, or null where the last word is no such word. `read`: the name of a compound, with its structures; `placed`: with oxygens on places of its parent. */
 export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens | Ketals) => Read): Read | null {
   const lactoneOf = OF_ACID.exec(name)?.[1];

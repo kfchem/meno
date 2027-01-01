@@ -117,6 +117,8 @@ export const whichKetone = (of: string) => `${quoted(of)} does not say where its
 export const whichHydroxy = (of: string) => `${quoted(of)} does not say which of several hydroxy groups it is on, and general use has no one place for it.`;
 export const noLactone = (of: string) => `${quoted(of)} does not have one acid and one hydroxy group on the third carbon from it, as a gamma-lactone is made of.`;
 export const noLactoneThere = (of: string) => `The two places do not both have a hydrogen on ${quoted(of)} and one atom between them, as the lactone of a ring of five needs.`;
+export const fewerHydroxy = (of: string, has: number, n: number) => `${quoted(of)} has ${has} OH group${has === 1 ? "" : "s"}, and the name has ${n} groups for ${has === 1 ? "it" : "them"}.`;
+export const noHydroxyAt = (place: string, of: string) => `Place ${place} of ${quoted(of)} has no one hydroxy group for the group said to be there.`;
 export const noEsterThere = (of: string) => `Not every place the acid of ${quoted(of)} is said to be on has one hydroxy group.`;
 export const noKetal = (of: string) => `The name does not say surely which oxygens of ${quoted(of)} the ketal is on, or that place has none for it.`;
 export const nucleosideOxygen = (name: string) => `${quoted(name)} does not say which oxygen of the sugar is not there: the place is missing, as in "2'-deoxy".`;
