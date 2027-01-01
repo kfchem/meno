@@ -37,7 +37,7 @@ export class BridgedFused {
       const own = match(HYDROGEN, low, end);
       return this.rings(own ? end + own[0].length : end).flatMap((r) => {
         const name = as.slice(place, r.end);
-        const made = bridged(r.part, bridges);
+        const made = putOn(r.part, bridges);
         if (!made) {
           if (!this.why || (r.whole && r.end > this.why.to)) this.why = { said: say.bridgeUnfit(name), at: place, to: r.end };
           return [];
@@ -83,7 +83,7 @@ export class BridgedFused {
 }
 
 /** The system with its bridges, or null where they do not fit it. `held`: the atoms of the bridges that have no double bond. */
-function bridged(part: Ring["part"], bridges: readonly Bridge[]): (Ring["part"] & { held: string[] }) | null {
+function putOn(part: Ring["part"], bridges: readonly Bridge[]): (Ring["part"] & { held: string[] }) | null {
   const els = part.els.slice();
   const locants = part.locants.slice();
   const bonds = part.bonds.map(({ a, b }) => ({ a, b }));
