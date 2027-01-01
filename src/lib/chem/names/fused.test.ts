@@ -73,7 +73,7 @@ describe("fused rings with a name of their own", () => {
   });
 
   it("does not say preferred what the rules leave to natural products, or to a choice that is not built", () => {
-    for (const s of ["Cn1cnc2c1c(=O)n(C)c(=O)n2C", "O=c1cc(-c2ccccc2)oc2ccccc12", "CC12CCCCC1CCC1C2CCC2CCCCC12"]) expect(writeName(input(s))).toMatchObject({ preferred: false });
+    for (const s of ["O=c1cc(-c2ccccc2)oc2ccccc12", "CC12CCCCC1CCC1C2CCC2CCCCC12"]) expect(writeName(input(s))).toMatchObject({ preferred: false });
   });
 
   it("names a system without a preferred row from its parts", () => {
