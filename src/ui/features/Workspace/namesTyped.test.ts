@@ -80,7 +80,9 @@ describe("a name pasted", () => {
     const several = await compoundNamed("dichlorobenzene").catch((e: unknown) => e);
     expect(several instanceof NameOfSeveral && several.list.rows.map((r) => r.name)).toEqual(["1,2-dichlorobenzene", "1,3-dichlorobenzene", "1,4-dichlorobenzene"]);
     // (an ester without its space, and the anion the same letters name)
-    expect(await compoundNamed("methylbenzoate")).toHaveProperty("smiles", (await compoundNamed("methyl benzoate"))!.smiles);
+    const apart = (await compoundNamed("methyl benzoate")) as { smiles: string };
+    expect(apart).toHaveProperty("smiles");
+    expect(await compoundNamed("methylbenzoate")).toHaveProperty("smiles", apart.smiles);
     const both = await compoundNamed("ethylacetate").catch((e: unknown) => e);
     expect(both instanceof NameOfSeveral && both.list.rows).toHaveLength(2);
     expect((await namesListed("pentan-2-ol\nhexan-3-one"))?.rows.map((r) => r.name)).toEqual(["pentan-2-ol", "hexan-3-one"]);

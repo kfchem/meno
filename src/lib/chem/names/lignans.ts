@@ -20,22 +20,22 @@ function rowOf(word: string, rule: string, { joined, double, lost, acid }: Parts
   const on = new Map<string, { closed: string; branch: string; extra: string[] }>();
   const at = (l: string) => on.get(l) ?? on.set(l, { closed: "", branch: "", extra: [] }).get(l)!;
   const used = new Map<string, number>();
-  const use = (l: string, n: number) => used.set(l, (used.get(l) ?? 0) + n);
+  const taken = (l: string, n: number) => used.set(l, (used.get(l) ?? 0) + n);
   joined.forEach(({ a, b, by }, k) => {
     const mark = `%${10 + k}`;
     if (by) at(a).extra.push("");
     at(a)[by ? "branch" : "closed"] += by ? `(${by}${mark})` : mark;
     at(b).closed += mark;
-    for (const l of [a, b]) use(l, 1);
+    for (const l of [a, b]) taken(l, 1);
   });
   if (acid) {
     at(acid).branch += "(=O)";
     at(acid).extra.push("");
-    use(acid, 2);
+    taken(acid, 2);
   }
   const next = (l: string) => `${Number(l[0]) + 1}${l.slice(1)}`;
   if (double.some((l) => !/^[78]/.test(l))) return null;
-  for (const l of double) [l, next(l)].forEach((x) => use(x, 1));
+  for (const l of double) [l, next(l)].forEach((x) => taken(x, 1));
   const room = (l: string) => (l[0] === "1" ? 0 : l[0] === "9" ? 3 : /[78]/.test(l[0]) ? 2 : 1);
   if ([...used].some(([l, n]) => n > room(l) || lost.includes(l)) || joined.some(({ a, b }) => a === b)) return null;
   const locants: string[] = [];
