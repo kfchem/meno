@@ -23,7 +23,7 @@ Meno reads the name of an organic compound, and writes one, by the 2013 recommen
 - `ions.ts`: an ion or a zwitterion by its name alone.
 - `glycerides.ts`, `table/lipids.ts`: glycerol numbered in space, and the groups on its oxygens.
 - `phospholipids.ts`: glycerol with its groups, a phosphate and what that is joined to; `glycerides.ts` has the names with letters before them.
-- `salts.ts`, `writeSalts.ts`, `table/ions.ts`: salts read and written, and their ions.
+- `salts.ts`, `writeSalts.ts`, `table/ions.ts`: salts read and written, and their ions. Written for a cation with one charge on an atom of a ring: that ring is the parent, whatever the other rings are (P-73.7 (a)), and a ring with its charge on O or S has its own word, pyrylium, chromenylium or xanthylium (P-73.3.2).
 - `table/everyday.ts`: older and everyday words, read and never written. `derive.ts`: names whose last word says what is made from a compound.
 - `writeAcids.ts`: parents of one atom with its oxygens (acids of phosphorus, boron and sulfur, with N, S or a halogen in place of O too, phosphane oxides), an ester of a di-, tri- or tetraphosphate with its one group on an end, and disiloxane. An ester that keeps an OH is an acid, and comes before the esters of carboxylic acids (P-41).
 - `meantOnEnds.ts`: a group on a triphosphate without a place is on an end (P-106.2).

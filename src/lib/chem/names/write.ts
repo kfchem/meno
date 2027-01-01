@@ -15,7 +15,7 @@ import { KEPT_HYDROGEN } from "./table/others";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
-import { ionWritten, saltWritten, type Charges } from "./writeSalts";
+import { ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { inositolDrafted } from "./writeInositols";
 import { sugarDrafted } from "./writeSugars";
 import { ON_OXYGEN } from "./table/sugars";
@@ -197,7 +197,7 @@ class Writer {
   readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
   readonly naming: Naming;
-  constructor(private readonly m: IdentityInput, turned = false, seen = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy) {
+  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy) {
     if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
@@ -214,7 +214,7 @@ class Writer {
         const l = stated(r);
         if (l && i < own) to.set(i, other[l] ?? l);
       }
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -1243,7 +1243,7 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
 }
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. */
-export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: IdentityInput, whole?: Whole): { name: string; sure: boolean } | { none: string } {
+export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole): { name: string; sure: boolean } | { none: string } {
   const light = withoutIsotopes(hydrogensFolded(input));
   const folded = light?.plain ?? hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
