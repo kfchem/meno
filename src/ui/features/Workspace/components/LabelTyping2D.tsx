@@ -32,6 +32,8 @@ import { useEditor, useEditorStore } from "../store";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { labelBegunOnSelection, labelKey, labelReading, mayWrite } from "../utils/labelTyping";
+import { isBoldChord } from "../../../../lib/doc/shortcuts";
+import { boldTyped } from "../utils/boldKey";
 import { LabelWords } from "../utils/labelWords";
 import { pageAt } from "../utils/page";
 import { begunOver } from "../utils/wordsTyped";
@@ -220,7 +222,7 @@ function Typing({ session }: { session: Session }) {
   const shownText = c ? text.slice(0, c.from) + c.text + text.slice(c.to) : text;
   // (its first letter on the atom - a two-letter symbol's middle - as the drawing sets a label: utils/writtenLetters, as its bonds make room for it)
   const { laid, dx, places: shownPlaces } = writtenLetters(shownText, fs, set, atoms[index]);
-  const items = lettersOver(atoms[index], laid.items);
+  const items = lettersOver(atoms[index], laid.items, opts);
   const mid = { x: at.x + dx, y: at.y };
   const onAtom = (p: CaptionPlaces): CaptionPlaces => ({ at: p.at.map((q) => ({ ...q, x: at.x + q.x })), lines: p.lines.map((l) => ({ y: at.y + l.y, x0: at.x + l.x0, x1: at.x + l.x1 })) });
   const shown = onAtom(shownPlaces);
@@ -302,14 +304,14 @@ function Typing({ session }: { session: Session }) {
   // the field: made as it is written, given the keys, laid at the caret - gone once it is kept or let go
   useLayoutEffect(() => {
     if (!typing) return;
-    const { field: f, dispose } = pageField(gl.domElement, ed, { label: "Label", lines: false, keep: (byEnter) => finishing.current(true, byEnter), letGo: () => finishing.current(false) });
+    const { field: f, dispose } = pageField(gl.domElement, ed, { label: "Label", lines: false, keep: (byEnter) => finishing.current(true, byEnter), letGo: () => finishing.current(false), key: (e) => isBoldChord(e) && boldTyped(store) });
     field.current = f;
     f.sync();
     return () => {
       dispose();
       field.current = null;
     };
-  }, [ed, gl, typing]);
+  }, [ed, gl, store, typing]);
   const caretRef = useWriting(ed, field, () => setTick((t) => t + 1));
   usePressAmong({ ed, field, among, world, off: !typing });
 
@@ -409,7 +411,7 @@ function Typing({ session }: { session: Session }) {
       </group>
       {echoes.map((a) => (
         <group key={a.id} position={[a.x + dx, a.y, 0.07]}>
-          <WholeTexts2D texts={lettersOver(a, laid.items)} renderOrder={TEXT_ORDER} opacity={opacity} />
+          <WholeTexts2D texts={lettersOver(a, laid.items, opts)} renderOrder={TEXT_ORDER} opacity={opacity} />
         </group>
       ))}
       {/* (how many it is written on, by the caret: those out of view counted too - nothing changed unseen) */}

@@ -10,8 +10,8 @@ import { looksOffered, renderOptions } from "../render/renderOptions";
 import { chosenFrom, presetOffer } from "../render/presets";
 import { absentName, anyPluginById, pluginById, PLUGINS, PLUGINS_ADDED_WHERE, presetsFor, UNNAMED_PLUGIN } from "../../../../lib/calc/catalog";
 import { addedNow, useReaders } from "../../../../lib/plugins/added";
-import { defaultsFrom, valuesOf, type Option, type OptionValues } from "../../../../lib/options";
-import { RING_CONFORMERS, roundsChosen, soughtOptions } from "../../../../lib/chem/conformersSought";
+import { defaultsFrom, rememberable, valuesOf, type Option, type OptionValues } from "../../../../lib/options";
+import { RING_CONFORMERS, roundsChosen, soughtOptions, WITHIN_3D } from "../../../../lib/chem/conformersSought";
 import { isRole, roleOptionsRole } from "../../../../lib/plugins/roles";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { platform } from "../../../../lib/platform";
@@ -194,6 +194,42 @@ export const stepRole = (kind: StepKind, by: string) => `step:${by}:${kind}`;
  * step's own values stay its own (decided: 17).
  */
 export const stepOptions = (step: Pick<WorkflowStep, "kind" | "by">, by = byOf(step)) => defaultsFrom(optionsFor(step.kind, by), useAppSettings.getState().options[stepRole(step.kind, by)]);
+
+/** Whether Settings gives a *Conformers* step done by `by` its window for new conformers: the page's (Chemistry), or its kind's own (Calculations). */
+function windowSettled(by: string): boolean {
+  const { chemistry, options } = useAppSettings.getState();
+  const own = options[stepRole("conformers", by)]?.within;
+  return chemistry.within3d != null || (typeof own === "number" && own >= 0);
+}
+
+/**
+ * Whether the window for new conformers among a *Conformers* step's
+ * `values` is only the one Meno starts from (lib/chem/conformersSought
+ * `WITHIN_3D`), which neither the step nor Settings gives: its key (flow
+ * `inputKey`) then says none, as it did when Meno had none to start from.
+ * A run of then - of a number of the chemist's own, or of molecules in 3D,
+ * each asked once: the window plays no part in either - is so still one of
+ * the same, and a saved step that is done stays done. What it costs: should
+ * Meno's number ever be another, a step that holds none of its own and ran
+ * in rounds with the one before does not say that it has changed.
+ */
+export const windowMenos = (step: Pick<WorkflowStep, "kind" | "options">, by: string, values: OptionValues): boolean =>
+  // (Meno's own options of rounds, never a plugin's that goes by the same name: with their first round)
+  step.kind === "conformers" && "first" in values && values.within === WITHIN_3D && step.options?.within == null && !windowSettled(by);
+
+/**
+ * What Settings, Calculations, keeps of `values`, the defaults of `kind` as
+ * the chemist set them, `was` those it kept: all but what is never
+ * remembered (options `rememberable`), and Meno's window for new conformers
+ * where a step starts from it anyway, which is none of the chemist's own -
+ * so that another default set beside it changes no step that ran with none
+ * (`windowMenos`).
+ */
+export function defaultsKept(kind: StepKind, options: readonly Option[], values: OptionValues, was: Readonly<Record<string, unknown>> | undefined): OptionValues {
+  const { within, ...rest } = rememberable(options, values);
+  const menos = kind === "conformers" && "first" in rest && within === WITHIN_3D && options.find((o) => o.id === "within")?.default === within;
+  return within === undefined || (menos && was?.within !== within) ? rest : { ...rest, within };
+}
 
 /** Whether step `s` is done by a plugin that cannot be had here: one Meno knows nothing of, in a shell that has no plugins (a page in a browser). */
 export const beyondReach = (by: string): boolean => !!by && by !== MENO.id && platform().plugins === null && !pluginById(by);

@@ -673,18 +673,15 @@ export function readsFromFirst(text: string, orders: number, charge = 0): boolea
 
 /**
  * Whether the minus of a label on bonds of `orders` in all - written last in it, or `charge` set at it - is on an atom beyond the one it is
- * bonded by: CH2SO3-, OSO3-, OCH2CO2-, CH2O-. Not where that one has it itself (BF3-), nor where it is the acid's own atom, the minus shared
- * by its O (CO2-, SO3-, PO3H-).
+ * bonded by: CH2SO3-, OSO3-, OCH2CO2-, CH2O-, and an acid's at the bond itself, whose O or S has it, not its C, S or P (CO2-, SO3-, PO3H-,
+ * CS2-). Not where the atom at the bond has it itself (BF3-).
  */
 export function minusBeyond(text: string, orders: number, charge = 0): boolean {
   if ((charge || (signWritten(text)?.charge ?? 0)) >= 0) return false;
   const s = readOnBonds({ el: text, ...(charge ? { charge } : {}) }, [{ order: orders }])?.s;
   if (!s || s.attach.length !== 1) return false;
-  const on = s.attach[0];
   const minus = s.atoms.flatMap((a, i) => ((a.charge ?? 0) < 0 ? [i] : []));
-  const beside = s.bonds.flatMap((b) => (b.a1 === on ? [{ to: b.a2, order: b.order }] : b.a2 === on ? [{ to: b.a1, order: b.order }] : []));
-  const acid = beside.some((b) => b.order === 2 && s.atoms[b.to].el === "O") && beside.some((b) => minus.includes(b.to));
-  return minus.length > 0 && !minus.includes(on) && !acid;
+  return minus.length > 0 && !minus.includes(s.attach[0]);
 }
 
 /** A label that ends in its charge - NMe3+, SO3-, PO3(2-), PO32- (./chargeWritten) -, as its letters and that charge; null for any other, and for one in brackets. */

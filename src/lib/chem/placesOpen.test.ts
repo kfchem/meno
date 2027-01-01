@@ -89,10 +89,8 @@ describe("the open places are the deciding ones", () => {
         "ginkgolide-b nothing read",
         "ginkgolide-b nothing read",
         "monensin nothing read",
-        "picrotoxinin as read",
-        "picrotoxinin nothing read",
       ]);
-      expect(compared).toBe(75);
+      expect(compared).toBe(77);
     },
     measured(3000),
   );
@@ -118,8 +116,8 @@ describe("the open places are the deciding ones", () => {
         }
       }
       // (the two cages of gibberellic acid and gelsemine counted one by one: ten more of their epimers, as read and with nothing
-      //  read; and ibogaine's epimer at the indole's carbon on its cage's bridge no longer, the 7-ring unable to close round it)
-      expect(compared).toBe(112);
+      //  read; and ibogaine's epimer at the indole's carbon on its cage's bridge no longer, the 7-ring unable to close round it; and the epimers of a cage whose bridgeheads are tried in space, eight more)
+      expect(compared).toBe(120);
     },
     measured(13_000),
   );

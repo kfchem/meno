@@ -94,6 +94,25 @@ export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): As
   return a && offers(q, a.choice) ? a : undefined;
 }
 
+/**
+ * The answer given to `q` on an earlier run, where the SMILES of what it offers were written otherwise then - by another writer - and its
+ * key was so another (`questionOn`): of the same kind, row and parts asked about, with as many answers, each the `same` as one offered now.
+ */
+export function answerRespelt(step: Pick<WorkflowStep, "answers" | "ran">, q: AskedQuestion, same: (a: string, b: string) => boolean): AskedAnswer | undefined {
+  const parts = (x: AskedQuestion) => JSON.stringify([x.kind, x.row, x.atoms, x.bonds, x.every, x.choices.length]);
+  const now = parts(q);
+  for (const before of step.ran?.answered ?? []) {
+    const given = step.answers?.[before.key];
+    if (!given || before.key === q.key || parts(before) !== now) continue;
+    const at = before.choices.map((c) => q.choices.findIndex((x) => same(c, x)));
+    if (at.includes(-1) || new Set(at).size !== at.length) continue;
+    const k = before.choices.indexOf(given.choice);
+    const choice = k < 0 ? given.choice : q.choices[at[k]];
+    if (offers(q, choice)) return { ...given, choice };
+  }
+  return undefined;
+}
+
 /** What a step's run found open in what came into it: the questions that wait, those answered - each with the answer it went on by -, and the key of every one it met. */
 export type LeftAsked = { asked: AskedQuestion[]; answered: AnsweredQuestion[]; met: Set<string> };
 export const nothingAsked = (): LeftAsked => ({ asked: [], answered: [], met: new Set() });

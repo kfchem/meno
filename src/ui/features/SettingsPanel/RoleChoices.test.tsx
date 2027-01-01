@@ -73,12 +73,12 @@ describe("the plugins that look names up, in Settings", () => {
 describe("a role Meno does itself, in Settings", () => {
   const before = MANIFESTS;
   const inPlace = (more: InstalledPlugin[]) => setInstalled([...before.map((m) => ({ id: m.id, version: m.version, dir: `/data/plugins/${m.id}/${m.version}`, manifest: JSON.stringify({ ...m, roles: [] }), grammars: {} })), ...more]);
-  /** A plugin that fills the two roles of a drawing, in place. */
+  /** A plugin that fills each of these, in place. */
   const draws = (id: string, name: string): InstalledPlugin => ({
     id,
     version: "1.0.0",
     dir: `/data/plugins/${id}/1.0.0`,
-    manifest: JSON.stringify({ id, name, version: "1.0.0", description: "Draws structures.", licence: "MIT", homepage: "https://example.org", environment: "uv", roles: [{ role: "smiles" }, { role: "drawing" }] }),
+    manifest: JSON.stringify({ id, name, version: "1.0.0", description: "Draws structures.", licence: "MIT", homepage: "https://example.org", environment: "uv", roles: [{ role: "smiles" }, { role: "drawing" }, { role: "configurations" }] }),
     grammars: {},
   });
   /** The row of `name` in a part of Settings: its pull-down, or the words in its place. */
@@ -88,7 +88,7 @@ describe("a role Meno does itself, in Settings", () => {
     const select = (rows.drawn as Row[]).find((x) => x.label === `Who does this: ${name}`);
     return select ?? /<span[^>]*>([^<]*)</.exec(html.split(`>${name}</span>`)[1])![1];
   };
-  const ROWS = [["chemistry", "Structures from SMILES", "smiles"], ["molecules3d", "Formulas drawn from molecules in 3D", "drawing"]] as const;
+  const ROWS = [["chemistry", "Structures from SMILES", "smiles"], ["molecules3d", "Formulas drawn from molecules in 3D", "drawing"], ["molecules3d", "Which stereoisomer each molecule in 3D is", "configurations"]] as const;
   afterEach(() => useAppSettings.setState((s) => ({ ...s, plugins: { ...s.plugins, roles: {}, removed: [] } })));
   afterAll(() => setInstalled(before.map((m) => ({ id: m.id, version: m.version, dir: `/data/plugins/${m.id}/${m.version}`, manifest: JSON.stringify(m), grammars: {} }))));
 

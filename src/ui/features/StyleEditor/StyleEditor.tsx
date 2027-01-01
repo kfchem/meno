@@ -43,11 +43,14 @@ import { exportStyles } from "./exportStyle";
 import { chosenCard, presetCards } from "./styleMenus";
 import TypefacePicker from "./TypefacePicker";
 import PageOver from "../../controls/PageOver";
+import { cardLook } from "../../controls/cardLook";
 import { Leaving } from "../../theme/leaving";
 import { LEAVE } from "../../theme/motion";
 import Checkbox from "../../controls/Checkbox";
 import { KEPT_ON_LEAVING } from "../../controls/keptOnLeaving";
 import Select from "../../controls/Select";
+import { requestTypeface, useLabelFonts } from "../../fonts/typefaces";
+import { boldMadeUp, weightName, weightSet, weightsOf } from "../../../lib/chem/labelFonts";
 import Takes from "../../controls/Takes";
 import { takesSaid, typedNumber } from "../../controls/number";
 import { useRefused } from "../../controls/refused";
@@ -297,10 +300,8 @@ function PresetPicker({
               }}
               title={p.description || undefined}
               className={clsx(
-                "text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-                on
-                  ? "border-accel-base bg-accel-lightbase/40 ring-1 ring-accel-base"
-                  : "border-gh-line bg-white hover:bg-gh-base",
+                cardLook(on, { on: "bg-accel-lightbase/40", off: "bg-white hover:bg-gh-base" }),
+                "text-left px-3 py-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-accel-base",
               )}
             >
               {renaming === p.key ? (
@@ -848,6 +849,8 @@ function Control({
           onChange={set}
         />
       );
+    case "weight":
+      return <WeightPicker label={field.label} family={style.fontFamily} value={value as number} onChange={set} />;
     case "choice":
       return (
         <Segmented
@@ -858,6 +861,15 @@ function Control({
         />
       );
   }
+}
+
+/** The weights `family` has, by name, the one letters set in `value` are drawn in chosen: a weight it has not stays the style's, for a typeface that has it. */
+function WeightPicker({ label, family, value, onChange }: { label: string; family: string; value: number; onChange: (v: number) => void }) {
+  // (what it has is known once its file is read)
+  useEffect(() => requestTypeface(family), [family]);
+  useLabelFonts((s) => s.version);
+  const options = weightsOf(family).map((w) => ({ value: `${w}`, label: weightName(w, boldMadeUp(family)) }));
+  return <Select label={label} value={`${weightSet(family, value)}`} options={options} onChange={(v) => onChange(Number(v))} className="shrink-0" />;
 }
 
 function Segmented({

@@ -1,8 +1,9 @@
 /** A SMILES read and laid out by Meno alone, through the one door, as every way of putting one down does (./fromSmiles gives these on) - apart from the plugins and files ./fromSmiles goes to, so that a structure can be drawn where neither is. */
 import { atomSaid } from "../../../../lib/chem/smilesStereo";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
-import { laidOut } from "./cleanUp";
+import { laidOut, type OpenDoubles } from "./cleanUp";
 import { fragmentsOf } from "./pieces";
 import { partOf } from "./structuresIn";
 import type { Given } from "./givenConfiguration";
@@ -23,7 +24,7 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import { comparedTo, type Polyhedral } from "../../../../lib/chem/perception/polyhedral";
 import { shapesOfDrawing } from "./shapesOfDrawing";
-import { ownElectrons, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
+import { blockUnshown, ownElectrons, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
 import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 
 /** What follows a space in a SMILES's text: refused, as in a field a person types in, or ignored, as a SMILES pasted, listed or sent with a name after it is (SO-Q4). */
@@ -36,16 +37,12 @@ export const NOT_LAID_OUT_IN_TIME = "It was not laid out in time.";
 export const NOT_LAID_OUT = "It could not be laid out.";
 
 /**
- * The text of a SMILES as it is read: past any spaces at its start, up to the first space after it - all of it, where text after a
- * space is refused (the reader refuses it before this is asked).
+ * The text of a SMILES as it is read: past any spaces at its start, up to the first space after it, and the block between bars after that
+ * where it has one (lib/chem/smilesBlock) - all of it, where text after a space is refused (the reader refuses it before this is asked).
  */
 export function smilesOf(text: string): string {
-  const space = (c: string | undefined) => c === " " || c === "\t" || c === "\n" || c === "\r";
-  let i = 0;
-  while (space(text[i])) i++;
-  let j = i;
-  while (j < text.length && !space(text[j])) j++;
-  return text.slice(i, j);
+  const { smiles, block } = withBlock(text);
+  return block ? `${smiles} ${block}` : smiles;
 }
 
 /**
@@ -57,7 +54,7 @@ export function smilesOf(text: string): string {
 export async function smilesLaidOut(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<SmilesLaidOut> {
   let read: SmilesRead;
   try {
-    read = readSmiles(text, { after });
+    read = readSmiles(text, { after, block: true });
   } catch (e) {
     throw e instanceof SmilesError ? new SmilesNotRead(e) : e;
   }
@@ -68,7 +65,7 @@ export async function smilesLaidOut(text: string, style?: DrawingStyle, after: A
   const said = <M extends Model>(m: M, shown: ReadonlySet<number> = new Set(), across = true): M & { unshown?: string[] } => {
     // (`across`: the drawing shows which groups are across, which the sentence of an octahedron's hand says it does)
     const of = (n: MarkNotShown) => (across || !n.said.startsWith("the drawing shows") ? n.said : octahedronUnshownSaid(n.atom, text.slice(n.at, n.at + n.length)));
-    const unshown = [...read.notShown.flatMap((n) => (shown.has(n.atom) ? [] : [of(n)])), ...open].map((x) => endedOnce(x.charAt(0).toUpperCase() + x.slice(1)));
+    const unshown = [...read.notShown.flatMap((n) => (shown.has(n.atom) ? [] : [of(n)])), ...open, ...blockUnshown(read)].map((x) => endedOnce(x.charAt(0).toUpperCase() + x.slice(1)));
     return unshown.length ? { ...m, unshown } : m;
   };
   let placed: Awaited<ReturnType<typeof ownLaidOut>>;
@@ -144,7 +141,6 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   await turn();
   const ids = model.atoms.map((a) => a.id);
   const marks = (input.arrangements ?? []).map((x) => ({ metal: ids[x.metal], pairs: x.pairs.map(([p, q]) => [ids[p], ids[q]] as [number, number]) }));
-  const arranged = new Set(marks.map((m) => m.metal));
   const centres = input.atoms.flatMap((a, atom) =>
     a.tetra ? [{ atom, neighbours: a.tetra.neighbours.filter((n) => n !== -1), sense: a.tetra.volume } satisfies ConfiguredCentre] : [],
   );
@@ -154,6 +150,18 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles }, ...(faces?.length ? { faces } : {}), ...(shaped.length ? { shaped } : {}), ...(ends.length ? { ends } : {}) };
   const open = openDoubleBonds(input);
   const opened = open.straight.length || open.either.length ? open : undefined;
+  const { model: kept, across } = await marksLaidOut(model, marks, given, opened, style, signal);
+  // (a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a drawing out with what of
+  //  the text's given it can keep)
+  const lonePairs = centres.filter((c) => c.neighbours.length === 3 && !(input.atoms[c.atom].hs ?? 0)).map((c) => ids[c.atom]);
+  return { model: kept, lost: lonePairsUnshown(kept, lonePairs), shown: shapesShown(kept, input.shaped ?? [], ids), across };
+}
+
+/**
+ * `model` laid out with each metal's donors set round it as `marks` pair them, each metal then checked against the drawing and marked where
+ * the pairs drawn are not its own (`marksKept`); `across`, whether the engine could lay them out so.
+ */
+export async function marksLaidOut(model: Model, marks: readonly MarkById[], given: Given, opened?: OpenDoubles, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; across: boolean }> {
   // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide
   //  for its corner - is laid out as one nobody gave the arrangement of, as Clean-up lays such a structure out, and then marked so where
   //  the pairs drawn are not the mark's: never another isomer unsaid, nor no drawing at all where Meno can make one)
@@ -161,17 +169,14 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   //  PPh3 they do: what the text gives is drawn, rather than said not to be given. cleanUp `laidOut`, `shows`)
   let across = true;
   const over = (e: unknown) => !marks.length || e instanceof LetGo || e instanceof NotInTime;
+  const arranged = new Set(marks.map((m) => m.metal));
   const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal, (m) => !marksKept(m, marks).atoms.some((a) => arranged.has(a.id) && a.unsure?.said.includes(arrangementSaid(a.el)))).catch((e: unknown) => {
     if (over(e)) throw e;
     console.warn("the SMILES's marked metals are laid out as nobody gave their arrangement", e);
     across = false;
     return laidOut(model, style, { ...given, shaped: undefined }, opened, true, new Set(), true, signal);
   });
-  const kept = marksKept(laid, marks);
-  // (a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a drawing out with what of
-  //  the text's given it can keep)
-  const lonePairs = centres.filter((c) => c.neighbours.length === 3 && !(input.atoms[c.atom].hs ?? 0)).map((c) => ids[c.atom]);
-  return { model: kept, lost: lonePairsUnshown(kept, lonePairs), shown: shapesShown(kept, input.shaped ?? [], ids), across };
+  return { model: marksKept(laid, marks), across };
 }
 
 /**
@@ -209,7 +214,7 @@ function lonePairsUnshown(model: Model, centres: readonly number[]): NotShown | 
 }
 
 /** A metal's mark's pairs across, by atom id: which of its donors the mark states are across from each other. */
-type MarkById = { metal: number; pairs: readonly (readonly [number, number])[] };
+export type MarkById = { metal: number; pairs: readonly (readonly [number, number])[] };
 
 /**
  * `model` - not drawn yet, its atoms on one point - with each metal whose mark states its pairs (`marks`, by id) and its donors set where

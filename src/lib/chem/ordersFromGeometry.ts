@@ -40,7 +40,7 @@
  */
 import { elementOf } from "./elements";
 import { aromaticAtoms, piElectrons } from "./perception/aromatic";
-import { inValenceSums } from "./perception/elements";
+import { inValenceSums, metal } from "./perception/elements";
 import { pairKey, ringSystems } from "./perception/flatRings";
 import { valencesAt } from "./perception/hydrogens";
 import { porphyrinsIn } from "./porphyrinShape";
@@ -344,11 +344,38 @@ const NONE: ReadonlySet<number> = new Set();
 export const work = { steps: 0 };
 
 /**
+ * The most neighbours an atom that is no metal has in a molecule. An atom shut in a cluster of metals has the most there are: six about a
+ * carbide, twelve about a tin or an antimony inside twelve nickel or rhodium atoms. A boron of a closo borane has six. Metals have their
+ * neighbours by other rules, a large one sixteen carbons of two rings, and are not asked.
+ */
+const NEIGHBOURS_MOST = 12;
+
+/**
+ * Whether these atoms are a crowd and no molecule: one that is no metal has more neighbours by distance than any is known with
+ * (`NEIGHBOURS_MOST`). So comes a crystal's ion disordered over many places, each atom bonded to nearly every other: its places are
+ * those of many molecules at once, and say no order.
+ */
+export function crowded(atoms: readonly { el: string }[], bonds: readonly GeoBond[]): boolean {
+  const count = new Int32Array(atoms.length);
+  for (const { a1, a2 } of bonds) {
+    count[a1]++;
+    count[a2]++;
+  }
+  return atoms.some((a, i) => count[i] > NEIGHBOURS_MOST && !metal.has(a.el));
+}
+
+/**
  * A molecule's bond orders and formal charges estimated from its atoms'
  * places (see above). Bonds to metals stay single; so does every bond of a
- * conjugated part where the estimate is not decided.
+ * conjugated part where the estimate is not decided, and every one of a
+ * crowd (`crowded`), whose orders are not asked for in any other way.
  */
 export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly GeoBond[], { hydrogens = atoms.some((a) => a.el === "H"), bare = !hydrogens, held = NONE, ions = false, oxonium = false, neutral = false, most: nodes = MOST_NODES }: Within = {}): GeometryOrders {
+  // (asked before all else: what follows grows with the neighbours, its rings with their sixth power)
+  if (crowded(atoms, bonds)) {
+    const all = atoms.map((_, i) => i);
+    return { orders: bonds.map(() => 1), charges: atoms.map(() => 0), decided: false, open: all, tired: all, misread: [], guessed: [] };
+  }
   const counted = (i: number) => inValenceSums.has(atoms[i].el);
   const near: number[][] = atoms.map(() => []);
   bonds.forEach((b) => {

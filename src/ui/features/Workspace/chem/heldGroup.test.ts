@@ -1340,9 +1340,9 @@ describe("labels bonded to each other, as a file has them contracted", () => {
       "/src/ui/features/Workspace/utils/labelMarks.ts",
       "/src/utils/importers.ts",
     ]);
-    // (and what a label says on its bonds is read from the same; one typed in the Quick Add field has none yet, and what lays one out is given them)
+    // (and what a label says on its bonds is read from the same; one typed in the Quick Add field has none yet, what lays one out is given them, and what the charge keys write is read as on one bond, by itself)
     expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(drawing));
-    expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(uses(/\blabel(?:Read|OnBonds)\(/).filter((f) => !f.endsWith("/labelOutward.ts") && !f.endsWith("/namedArriving.ts") && !f.endsWith("/abbreviationPlace.ts"))));
+    expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(uses(/\blabel(?:Read|OnBonds)\(/).filter((f) => !f.endsWith("/labelOutward.ts") && !f.endsWith("/namedArriving.ts") && !f.endsWith("/abbreviationPlace.ts") && !f.endsWith("/chargedLabel.ts"))));
     expect(uses(/\.map\(standingBeside\)/)).toEqual(["/src/ui/features/Workspace/chem/labelOutward.ts"]);
   });
 });

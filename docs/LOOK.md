@@ -227,11 +227,17 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   "+", a shape, an electron-pushing arrow, an arrow between atoms and an
   orbital put down come from nothing to their strength over `base`, at
   their size and in their place, eased out (`easeOut`); taken off, they go
-  the same way back, as words do. One changed where it lies - an arrow's
+  evenly in as long, the same share in every frame, as words do, their
+  light and shade with them: the way they came backwards, the last frame
+  took more than a quarter of them. One changed where it lies - an arrow's
   kind, its dashes, its weight, its place where no hand is on it - goes
   over there: what it was goes as what it is comes, the two together never
-  fainter than either; a colour alone, a shape's fill, in `quick`. Words
-  given another colour or typeface do so once their new letters are drawn.
+  fainter than either. One given another colour alone - an arrow, a shape's
+  line, a cycle, an orbital, writing - is the one mark all the while, its
+  colour going over evenly in `quick` as a bond's does; a fill or a line it
+  is given, or that is taken from it, comes or goes in its own colour in as
+  long (`utils/markPresence`, `Paint`). Words
+  given another typeface do so once their new letters are drawn.
   Undo and redo do the same, and a change in the middle of another goes on
   from what is drawn. One on a structure stays on its atoms, wherever they
   go meanwhile. The document is changed at once, and nothing of what is
@@ -283,6 +289,39 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   own blue does, so that no part of a selection is further than another. No
   part of the page follows such a strength by itself
   (`components/lightsSetOut.test.tsx`).
+- **A label made bold, or regular again**, by the menu, Undo or Redo, grows
+  into it where it stands, over `move`: its strokes by as much in every
+  frame, each letter as wide and as tall on the way as between the two, and
+  none fainter (`components/textBatch` `weigh`, `weighedAt`: the regular
+  letters made thicker, the bold ones thinner, one of them whole all the
+  while). A charge's sign is the one sign, its strokes growing with it, and
+  the bonds' ends go back from it meanwhile. Turned round on the way, it goes
+  back from where it is.
+- **Words changed by no hand go over letter by letter** (`components/wordsAnew`,
+  by the rule words of a talk do, `presenting/wordsBetween`): by an undo, a
+  redo, a conversation, a menu or a compound numbered again; over an arrow,
+  under a structure, in a table's cell or anywhere on the page. The letters
+  both have, of a word written otherwise too, stand where they stand or go to
+  their new place; those that go fade out as those that come fade in, each in
+  its line beside the letters that stay; and another size, colour, way of
+  lying or place is gone over to as that, no letter fainter for it. All of it
+  in one time, `base`, by the same share in every frame, the light and shade
+  behind them along with them, from the frame the new letters are set in: till
+  then the words stand as they were. None goes through the line of the arrow
+  it stands by: it fades there and comes where it is to be. Changed again on
+  the way, they are there at once, whole, and nothing is left of the letters
+  before; so for as long as such changes come one on another, so that each
+  step can be read while an undo is held down. Words taken off on the way go
+  as strong as they are. Words written by hand are there as they are typed;
+  more than 150 words, in a table in all its cells, and those a hand sizes,
+  at once: they are counted before anything of the way is worked out.
+- **A chip under a stack or a molecule** (`pageGl/PagePlaced`), its box, its
+  words and its icons together, comes evenly over `base` and goes so, by a
+  menu, Undo and Redo, still drawn where it was as it goes; there at once
+  with a file opened, however long its molecules take to be drawn, or a tab
+  chosen; and one on its way goes with its page. As a stack goes over to its next the
+  chip is the same one, and what only counts on it, *3 / 60*, is written at
+  once.
 - **What does not change is not drawn again.** Where a page may hold
   hundreds of a kind (pictures, PDFs, cycles), each hears of its own way by
   itself (`components/markPresence` `useMarksApart`, `useMarkWay`): one that
@@ -312,10 +351,19 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   then. **Of a reply that comes in pieces, what is there stays still**: a line
   that grows keeps its letters as they are drawn, the new ones coming after
   them, and in a full card, which goes up as it grows, what stands at its foot
-  does not move. What has to make room goes there with the card's own scroll.
+  does not move. What has to make room goes there with the card's own scroll:
+  the same share in every frame by what is said or taken back, on `EASE` by a
+  hand - the wheel, a key, the frame sized.
   All of it goes by the frames drawn, one change in the middle of another on
   from what is drawn. There at once is what a file opened or a tab chosen
   shows.
+- **A step's card that says something else** (`pageGl/cardWay`), as it is
+  wired, set, run, failed or undone: its new words come as the last ones go,
+  its state's icon, its log's line and its bar with them, and its height and
+  what stands under a longer setting go along, all evenly over `base`, also
+  of what a step asks under its card. A line that stays the same stays as it
+  is. What only counts on, a run's seconds or how many of its jobs have
+  ended, is written at once, as on the opened card.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
@@ -335,7 +383,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   all of a ring's at once, the same way round. A line more comes from the
   nearest of its bond, a line less closes onto it. A ring's circle grows from
   its middle as the double bonds close. All of it back again the same way.
-  Only a ring's fill and a highlight come and go by their strength - they
+  A repeat unit's brackets come and go where they stand, all their lines as
+  strong as each other, evenly over `quick`, as the count at them does.
+  Only a ring's fill and a highlight come and go by their strength too - they
   are light on the paper, with no line of their own to grow from - and, of
   what atoms come with or go with (below), letters and a bond that no other
   stands beside; a colour goes over from the old to the new (`quick`, as a
@@ -346,8 +396,16 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   the change did. The document is changed at once, and it is the document's
   drawing that a click finds (`endOf`). A label that is another goes over
   letter by letter, its symbol staying, and is the new one at once where its
-  symbol is another; the bonds keep the room for the new letters from the
-  first frame on: no line ever runs through letters. While an atom is dragged, the
+  symbol is another. What is written at a bracket - a repeat unit's count, ht -
+  has no symbol on an atom: 12 is 15 by its last letter alone, the 1 staying,
+  and one written by hand is there as it was written (`utils/labelRuns`,
+  `lettersApart`). The bonds keep the room for the new letters from the
+  first frame on: no line ever runs through letters. Nor through letters that
+  go, faint as they are: where a bond is to run through them - a mass number
+  undone, a bond put on NH2 - they go first, by the same share in every
+  frame and sooner than others (`YIELDS`), the bond as far as they reach
+  not drawn till then, and then it closes up to its atom, before the way of
+  the rest is over. While an atom is dragged, the
   second line of a double bond that changes sides goes across in `quick`, on
   the bond as the drag has it: the atom under the pointer is never late
   (`utils/sideOver`). A file opened, a tab chosen, a page not yet
@@ -378,11 +436,26 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   A bond led out by the pointer grows as a chain's do when it is begun, and
   its end is never behind the pointer (`utils/chainGrow` `ledShare`); let
   go, it goes on from where it is drawn.
+- **What is chosen goes over evenly, everywhere**, and what is pointed at or
+  pressed answers quick: a segment, a radio's dot, a switch, a box ticked, a
+  row of a list, a colour's ring on `EASE_LEAVE`, by one rule of `App.css` for
+  whatever says to a reader that it is chosen (`aria-checked`, `aria-pressed`,
+  `aria-selected`; `data-chosen` where nothing is said of it).
+- **A larger card chosen of several, and the page's tab chosen**, go over
+  evenly and whole in the time of a control's colours, on `EASE_LEAVE`: a
+  card's border, its ring and its ground (`controls/cardLook`), a tab's
+  ground, border, words and corners. What is under the pointer, not chosen,
+  takes its ground quick. The names that say which style in 3D is set go
+  over with its card, each over the last one (`controls/PageOver`).
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes. What fades in - `meno-fade-in`, `FADE`, and
-  `RISE` by its strength - comes evenly over `base`, as marks on the page
-  do (`evenly`); its rise, and any height, keeps Meno's curve. The label of
+  `RISE` and `DROP` by their strength - comes evenly over `base`, as marks on
+  the page do (`evenly`); its rise, or a card's drop from above at the top of
+  the canvas, and any height, keeps Meno's curve. A fade takes its time and
+  its curve from there, and writes neither itself. A card answered goes the
+  same way as another, no click, key or focus its own meanwhile
+  (`theme/leaving`). The label of
   an atom that stood bare, its element or mass number set, undone or done
   again, comes so too. Of one just written, what was typed stands as it was
   written, neither moving nor paler for a frame, and what nobody typed of
@@ -404,6 +477,14 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   Redo do the same, and a change in the middle of one goes on from what is
   drawn. A molecule fewer than half of whose atoms were there before - a file
   opened, a page shown - is simply there.
+- **A style in 3D chosen is gone over to, one drawn along a slider follows
+  the hand** (`utils/styleWay`, `Molecule3DView`): chosen on a card or in a
+  menu, typed, or undone, its balls, its sticks, their finish, colours and
+  lines go there together from what is drawn, in the time the other look
+  takes, every molecule of the page at once and each by itself; none is made
+  anew on the way. While a button of the pointer is held they are in every
+  frame what the hand has set. The page's light goes over beside them
+  (`style3d` `useEasedStyle3D`). In a very large drawing both are there at once.
 - **A surface on a molecule changes its shape into the next one**
   (`utils/surfaceShape`, `utils/surfaceWay`): it does not fade. Over `move`,
   as evenly out of the start as into the end (`EASE_LEAVE`), each frame is
@@ -423,6 +504,17 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   where the system is asked for less motion.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
+- **A tab of the column**, chosen, or come to as the shown one is closed
+  (`components/columnOver`): what it shows is there from the first frame, to
+  be read, scrolled and clicked, and what was shown lies over it and goes in
+  `quick`, by the same share in every frame, taking no click and no key. It
+  is one rule whatever draws the two, the canvas a text or a PDF, the page's
+  HTML a table, a conversation or the slides' steps: each has a share of what
+  is seen, and all are stepped by the frames the canvas draws. Of what the
+  canvas drew one picture is kept meanwhile, never more. Another tab pressed
+  on the way: on from what is seen to that one, none between waited for. The
+  first the column opens with is simply there, and the last one closed goes
+  with the column. The page put away on the way, it is over.
 - **Fit asked for by hand** (its key, the menu) is always gone to, eased
   over `move`, the first of a page too; what is opened is simply there,
   shown whole (`components/FitToContent2D`).
@@ -437,7 +529,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - **What goes, goes as it came**: Quick Add's groups open and shut in
   `base`, evenly both ways, so that it stays as high as it is as one
   takes another's place; an icon's name fades out where it stood; a
-  tab of the column gives its room up as it fades. Going, none of them
+  tab of the column gives its room up as it fades. A list of a
+  molecule's results closed, or another opened in its place, fades where it
+  hung; and a tab of the page closed gives up all of its room, those after
+  it closing up at one pace. Going, none of them
   takes a click or a key, nor is read out.
 - **A row, a form or a button that comes or goes** makes its room eased,
   what lies by it going along: a row or a form of a card or a panel
@@ -528,6 +623,8 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   `bg-white hover:bg-gh-base`.
 - **Choice of cards** (a look, a format, each a picture or a word with a
   note): the chosen one `border-accel-base bg-accel-lightbase`.
+  A style, a style in 3D or a set of colours, a larger card, has
+  a ring round that border as well (`controls/cardLook`).
 - **Radio**: a 14 px circle, `gh-line`, the chosen one's dot
   `accel-base`.
 - **Checkbox**: a 14 px square, its corners 2.5 px round, `gh-line`,

@@ -106,6 +106,59 @@ describe("the page's marks come and go eased", () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.5);
   });
 
+  it("given another colour alone, an arrow and a shape's line stay as they are drawn, whole, their colour going over evenly", async () => {
+    const p = await page();
+    const [arrow, shape] = [p.st().addArrow(0, 0), p.st().addShape(RECT)!];
+    await p.after(() => undefined);
+    const reds = () => {
+      const out: number[] = [];
+      p.three.scene.traverseVisible((o) => {
+        const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+        if (m.isMesh && m.geometry.attributes.position?.count && m.material.opacity > 0) out.push(new THREE.Color().copy(m.material.color).convertLinearToSRGB().r);
+      });
+      return out;
+    };
+    const there = reds().length;
+    // (the ink they are drawn in, till then)
+    const plain = Math.min(...reds());
+    for (const edit of [() => p.st().colourTogether({ arrows: [arrow] }, "#ff0000"), () => p.st().colourShapes([shape], "stroke", "#ff0000")]) {
+      const were = reds().filter((r) => r > 0.99).length;
+      await p.does(() => void edit());
+      const seen: number[] = [];
+      for (let k = 0; k < 10; k++) {
+        await p.frame();
+        const now = reds();
+        expect(now.length).toBe(there);
+        seen.push(...now.filter((r) => r > plain + 0.01 && r < 0.99));
+      }
+      const steps = seen.slice(1).map((r, k) => r - seen[k]);
+      expect(seen.length).toBeGreaterThanOrEqual(6);
+      expect([Math.min(...steps) > 0.1, Math.max(...steps) < 0.16]).toEqual([true, true]);
+      expect(reds().filter((r) => r > 0.99).length).toBeGreaterThan(were);
+    }
+  });
+
+  it("a fill given to a shape is painted before its line, on its way and there: opaque ink is painted in the order its materials were made", async () => {
+    const p = await page();
+    const id = p.st().addShape(RECT)!;
+    await p.after(() => undefined);
+    const order = () => {
+      const out: { z: number; made: number }[] = [];
+      p.three.scene.updateMatrixWorld(true);
+      p.three.scene.traverseVisible((o) => {
+        const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+        if (m.isMesh && m.geometry.attributes.position?.count && m.material.opacity > 0) out.push({ z: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).z, made: (m.material as unknown as { id: number }).id });
+      });
+      return out.sort((a, b) => a.z - b.z).map((x) => x.made);
+    };
+    await p.does(() => void p.st().colourShapes([id], "fill", "#ffd54a"));
+    for (let k = 0; k < 14; k++) {
+      await p.frame();
+      const [fill, line] = order();
+      expect(fill).toBeLessThan(line);
+    }
+  });
+
   it("what an arrow was lies under what it is while the two cross: ink is painted once at one height, and what comes, faint yet, would take its pixels", async () => {
     const p = await page();
     const id = p.st().addArrow(0, 0);

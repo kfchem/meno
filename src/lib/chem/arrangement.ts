@@ -223,6 +223,34 @@ export function shapedIn3d(atoms: readonly AtomIn3d[], bonds: readonly BondIn3d[
  * however they lie (`fiveEndsAlike`).
  */
 export function arrangementKey(atoms: readonly AtomIn3d[], bonds: readonly BondIn3d[], xyz: readonly number[]): string | null {
+  const read = arrangedInput(atoms, bonds, xyz);
+  if (!read) return null;
+  const { input, key } = read;
+  // (a centre not read: said so where another arrangement of its donors is another compound)
+  const says = read.unread.filter((m) => unreadDecides(input, key, m, read.around[m]));
+  return says.length ? `${key}|not read at ${says.map((m) => atoms[m].el).sort().join(", ")}` : key;
+}
+
+/** Whether how the donors `sites` of a centre of five or six whose places do not show it stand decides which compound it is: any arrangement stated there is written in the key. */
+const unreadDecides = (input: IdentityInput, key: string, m: number, sites: readonly number[]): boolean =>
+  identityKey({ ...input, shaped: [...(input.shaped ?? []), { metal: m, shape: sites.length === 6 ? "OC-6" : "TBPY-5", sites }] }) !== key;
+
+/**
+ * The centres of `arrangementKey` at which another arrangement of the same donors is another compound, by atom number from 0 - cisplatin's
+ * Pt, not PtCl4 2-'s, and not one a chelate leaves one way: those whose arrangement, left out, identity does not fill in as it is. What a
+ * key that says nothing of a metal's arrangement leaves out of which stereoisomer a molecule is.
+ */
+export function arrangementDecides(atoms: readonly AtomIn3d[], bonds: readonly BondIn3d[], xyz: readonly number[]): number[] {
+  const read = arrangedInput(atoms, bonds, xyz);
+  if (!read) return [];
+  const { input, key } = read;
+  const without = (m: number): IdentityInput => ({ ...input, arrangements: input.arrangements?.filter((x) => x.metal !== m), shaped: input.shaped?.filter((x) => x.metal !== m) });
+  const given = new Set([...(input.arrangements ?? []), ...(input.shaped ?? [])].map((x) => x.metal));
+  return [...[...given].filter((m) => identityKey(without(m)) !== key), ...read.unread.filter((m) => unreadDecides(input, key, m, read.around[m]))].sort((p, q) => p - q);
+}
+
+/** What `arrangementKey` is made of, and it as far as its places are read; `unread` as `shapedIn3d` gives it. None for a molecule with no such centre. */
+function arrangedInput(atoms: readonly AtomIn3d[], bonds: readonly BondIn3d[], xyz: readonly number[]): { input: IdentityInput; key: string; unread: number[]; around: readonly number[][] } | null {
   const around = aroundOf(atoms.length, bonds);
   const near = (i: number) => around[i];
   if (!atoms.some((a, m) => (arrangedCentre(a.el, around[m].length) || shapedCentre(a.el, around[m].length)) && (isMetal(a.el) || !(cagesCorner(around[m], near) || fiveEndsAlike(atoms, near, m))))) return null;
@@ -243,10 +271,7 @@ export function arrangementKey(atoms: readonly AtomIn3d[], bonds: readonly BondI
     ...(arrangements.length ? { arrangements } : {}),
     ...(shaped.length ? { shaped } : {}),
   };
-  const key = identityKey(input);
-  // (a centre not read: said so where another arrangement of its donors is another compound - any of five or six stated there is written)
-  const says = unread.filter((m) => identityKey({ ...input, shaped: [...shaped, { metal: m, shape: around[m].length === 6 ? "OC-6" : "TBPY-5", sites: around[m] }] }) !== key);
-  return says.length ? `${key}|not read at ${says.map((m) => atoms[m].el).sort().join(", ")}` : key;
+  return { input, key: identityKey(input), unread, around };
 }
 
 /**

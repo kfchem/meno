@@ -2,4 +2,4 @@
 font_families {}
 # one asked for, and its bold
 font_file {"family":"Georgia"}
-font_file {"family":"Georgia","bold":true,"italic":false}
+font_file {"family":"Georgia","weight":700,"italic":false}

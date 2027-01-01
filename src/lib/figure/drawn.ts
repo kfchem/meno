@@ -160,9 +160,10 @@ export function narrowestBox(pts: readonly Point[]): { u: Point; mid: Point; lon
 /**
  * A filled shape read: a bar (a line drawn as a thin filled box), a wedge
  * (narrow at one end), or neither. How wide it is at each end is taken
- * where its edges cross a tenth of its length in from that end.
+ * where its edges cross a tenth of its length in from that end. `line`, how
+ * wide the figure's lines are drawn (`lineOf`).
  */
-function filledShape(pts: Point[], curved: boolean): { stroke: Stroke } | { wedge: Wedge } | null {
+function filledShape(pts: Point[], curved: boolean, line: number): { stroke: Stroke } | { wedge: Wedge } | null {
   if (pts.length < 3) return null;
   // (a wedge cut back to an H set close, wider than it is long: three corners, two sides from its tip as long as each other and the
   // third, its wide end, longer - its narrowest box lies along that end, not down the wedge)
@@ -206,8 +207,11 @@ function filledShape(pts: Point[], curved: boolean): { stroke: Stroke } | { wedg
   const [w0, w1] = m1 >= m0 ? [n0, m1] : [m0, n1];
   const fill = Math.abs(area(pts)) / (long * short);
   const at = (t: number): Point => ({ x: mid.x + u.x * t, y: mid.y + u.y * t });
+  // (narrow at one end: under two fifths of the other - or, in a figure of heavy lines, which a wedge is drawn hardly three times as wide as,
+  // no wider than such a line there and twice as wide at the other)
+  const narrows = Math.min(w0, w1) < 0.4 * Math.max(w0, w1) || (Math.min(w0, w1) <= 1.05 * line && Math.max(w0, w1) >= 2 * line);
   // (all but convex: a letter of straight lines alone - an F, wide at one end - is not, a wedge of however many corners is)
-  if (!curved && (corners.length <= 6 || Math.abs(area(pts)) >= 0.85 * Math.abs(area(hull(corners)))) && Math.max(w0, w1) > 0 && Math.min(w0, w1) < 0.4 * Math.max(w0, w1) && fill > 0.35 && fill < WEDGE_FILL) {
+  if (!curved && (corners.length <= 6 || Math.abs(area(pts)) >= 0.85 * Math.abs(area(hull(corners)))) && Math.max(w0, w1) > 0 && narrows && fill > 0.35 && fill < WEDGE_FILL) {
     // (its tip the middle of its narrow end's points; its base the middle of its wide end's outermost two, of
     // all its points that far along - so the middle of a wide end cut slanting)
     const toWide = w0 < w1 ? 1 : -1;
@@ -219,11 +223,17 @@ function filledShape(pts: Point[], curved: boolean): { stroke: Stroke } | { wedg
     return { wedge: { tip, base: { x: (lo.x + hi.x) / 2, y: (lo.y + hi.y) / 2 }, w: b(hi) - b(lo), outline: pts } };
   }
   if (fill > 0.75 && long >= 2.5 * short) return { stroke: { a: at(-long / 2), b: at(long / 2), w: short, outline: pts } };
+  // (the piece of a bond left between a label and a bond in front of it, its end cut along that one: four corners, as wide as the
+  // figure's own lines - in heavy lines it is hardly longer than wide)
+  if (!curved && corners.length === 4 && fill > 0.75 && long >= SHORT_BAR * short && Math.abs(short - line) <= 0.05 * line) return { stroke: { a: at(-long / 2), b: at(long / 2), w: short, outline: pts } };
   // (a wedge cut flat at its narrow end, a line's width across - four corners: its narrowest box lies along a
   // side, not down its middle, so it is told by its ends instead)
   const cut = curved ? null : flatTipped(pts);
   return cut ? { wedge: cut } : null;
 }
+
+/** How many of a line's widths long a filled piece as wide as the figure's lines is at least, for which way it goes to be told. */
+const SHORT_BAR = 1.5;
 
 /**
  * How much of its narrowest box a wedge fills at most: a triangle half; one whose sides run in to near half its wide end before
@@ -355,8 +365,15 @@ export function barsOfOutline(parts: readonly { pts: Point[]; straight: boolean[
   return bars.map((b) => ({ a: b.a, b: b.b, w: b.w }));
 }
 
+/** How wide a figure's lines are drawn: as wide as the middle one of them, its bonds being most of them; 0 where none is drawn as a line. */
+function lineOf(paths: readonly FigurePath[]): number {
+  const widths = paths.filter((p) => blank(p.fill) && !blank(p.stroke) && p.width > 0).map((p) => p.width).sort((a, b) => a - b);
+  return widths.length ? widths[Math.floor(widths.length / 2)] : 0;
+}
+
 /** The shapes a figure's paths make: what is drawn in paper's colour left out. */
 export function shapesOf(drawn: FigureDrawn): Shapes {
+  const line = lineOf(drawn.paths);
   const out: Shapes = { strokes: [], wedges: [], curves: [], blobs: [] };
   // (each filled shape read as a line or as a shape of no kind, and its corners)
   const cornersOf = new Map<object, Point[]>();
@@ -394,7 +411,7 @@ export function shapesOf(drawn: FigureDrawn): Shapes {
       }
       for (const p of parts) {
         const pc = p.straight.some((s) => !s);
-        const read = filledShape(p.pts, pc);
+        const read = filledShape(p.pts, pc, line);
         if (read && "wedge" in read) {
           out.wedges.push({ ...read.wedge, ink });
           continue;
@@ -661,8 +678,8 @@ export function uprightOf(drawn: FigureDrawn, given?: number): { drawn: FigureDr
   };
 }
 
-/** How many times as wide as a bond's own line one is at the least to be a highlight behind it, and no bond's line of its own. */
-const HIGHLIGHT = 4;
+/** How many times as wide as a bond's own line one is at the least to be a highlight behind it, and no bond's line of its own: as wide as `read` says a bar is (`BAR_TIMES`). */
+const HIGHLIGHT = 3.8;
 /** ... how far beside a highlight's middle the ink of the bond it marks may lie, in its width, and how far off its way that may run (the angle's sine). */
 const HIGHLIGHT_ASIDE = 0.25;
 const HIGHLIGHT_LEVEL = 0.1;

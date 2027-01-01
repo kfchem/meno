@@ -352,7 +352,8 @@ model could ask the person instead.
 **To search** - Meno's judgements, so core:
 - the same compound, by Meno's identity (`identityKey`);
 - a substructure, by Meno's own matcher (WORKFLOWS-FOUNDATION.md, *Whether one structure holds another*). A search that stops at its limit says it could not tell, never "not found".
-- Similarity, properties, searches in 3D and SMARTS queries come in stage 2.
+- a pattern, by Meno's own reading of SMARTS (FILE-IO.md, *SMARTS*): `{"smarts": "[NX3;H1]C=O", "how": "matches"}`. A pattern not read is said to be one, with where. It is looked for in each structure by at most 10,000 steps, and one it stops at is one it could not tell; between structures the page's thread is given back.
+- Similarity, properties and searches in 3D come in stage 2.
 
 **To ask** - where it may read:
 - `ask`: a question put to the person by one structure in scope, answered by the atom they pick in it, by the name `read` and `put` give it - or none. The person picks, never the tool.
@@ -368,6 +369,7 @@ model could ask the person instead.
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
 - Put an arrow between two atoms, an electron arrow, an orbital, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow, an orbital (its filled phase) or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, set a label bold, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
 - Turn a molecule in 3D, show another of its frames, measure a distance, an angle or a torsion angle of it, and set one to a value (`change`'s `set`) - as the selection's handle, its frames chip, *Measure* and *Set distance…* do it (*A molecule in 3D*, as built).
+- Put a reaction down from its SMILES (`put`'s `structure`; docs/FILE-IO.md, *A reaction SMILES*): laid out as a scheme on a line of its own, clear across the frame where there is one, and its arrow and structures answered by name.
 - Make a structure in 3D (`put`'s `3D structure`), and read a structure out of a picture or a figure on a PDF's page (`put`'s `structure from a figure`) - as the person's own *3D structure* and *Read as structure* do, through the same plugins asked the same way, on this computer (*3D structures and figures read*, as built).
 - Put a PDF's compounds in a set by their numbers as `read` gives them (`put`'s `compounds as a set`), as the person's *Compounds as a set* puts them, its pages read for their numbers first as that menu reads them (*A PDF's compounds as a set*, as built).
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire (`delete` of a wire), move, delete, put down a procedure (`put`'s `procedure`, *A procedure put down*, as built), and set a step's options.
@@ -646,7 +648,7 @@ Each is independent, from main, with its tests and its part of this file.
 
 Stage 2: a model run on the person's own machine;
 confirming each change; structures read from PDFs; similarity and searches
-in 3D; SMARTS; notes kept across conversations; the question of a right to
+in 3D; notes kept across conversations; the question of a right to
 run.
 
 ## Decided (2026-11-04)

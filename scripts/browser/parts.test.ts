@@ -52,3 +52,7 @@ it("refuses a part over its ceiling, one with none, and a ceiling of no part", (
   expect(overCeilings({ element: 11, other: 1 }, { element: 10, picture: 20 })).toHaveLength(3);
   expect(overCeilings({ editing: 3 }, { editing: 2 }, "files")).toEqual(["editing is 3 files, over its ceiling of 2."]);
 });
+
+it("counts a file the page shares as the page's, though the module it is named for is called worker", () => {
+  expect(["editing/worker-AbCd_-12.js", "editing/workers-AbCd_-12.js", "editing/stereoWorker-AbCd_-12.js", "editing/layoutWorkerWhole-AbCd_-12.js"].map(partOf)).toEqual(["editor", "editor", "editorWorkers", "editorWorkers"]);
+});

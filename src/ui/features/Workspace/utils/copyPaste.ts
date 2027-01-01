@@ -616,10 +616,10 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     for (const k of ["color", "highlight"] as const) if (!isColour(x[k])) delete out[k];
     return out;
   };
-  // (an atom's label bold, only where it reads as such: docs/EDITOR-2D.md, *Label weight*)
+  // (an atom's label bold or regular, only where it reads as such: docs/EDITOR-2D.md, *Label weight*)
   const withWeight = <T extends { weight?: unknown }>(x: T): T => {
     const out = { ...x };
-    if (x.weight !== "bold") delete out.weight;
+    if (x.weight !== "bold" && x.weight !== "regular") delete out.weight;
     return out;
   };
   // (where it was read from a figure, and what was unsure of it then, only where they read as such)

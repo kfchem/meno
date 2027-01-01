@@ -1,5 +1,4 @@
 import RoleOffer from "./RoleOffer";
-import type { RoleId } from "../../../lib/plugins/roles";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePage } from "../../page";
@@ -21,7 +20,9 @@ import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
 import { useSinceAMoment } from "./layingOut";
-import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type PartTyped, type TemplateTyped, type WordsTyped } from "./quickAddSmiles";
+import { answersSaid, chemistryLine, faultInField, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type PartTyped, type TemplateTyped, type WordsTyped } from "./quickAddSmiles";
+import { withPattern, type PatternTyped } from "./quickAddPattern";
+import { usePatternFound } from "./usePatternFound";
 import { useDownloads, useFetched } from "../../../lib/pyEnv";
 import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import { ATOM_ORBITALS, BOND_ORBITALS, type OrbitalForm } from "../../../lib/chem/orbitals";
@@ -375,6 +376,7 @@ export default function QuickAdd({
   onTemplate,
   onPart,
   onWords,
+  onPattern,
 }: {
   /** Opened by Space pressed twice: its field for a SMILES or a name alone, the caret in it, the card standing about (`x`, `y`) - the middle of the view - rather than up and to the right of it. */
   typed?: boolean;
@@ -388,6 +390,7 @@ export default function QuickAdd({
   onPart?: PartTyped;
   /** A text typed in its field set as words: over the arrow it is for, or, plainly no structure, where the field is aimed (utils/wordsTyped `wordsTyped`). */
   onWords?: WordsTyped;
+  onPattern?: PatternTyped;
   /** The canvas, for it to stand at its point on the page and the view to ease along for it (useMenuAt). */
   anchor?: MenuAnchor;
   x: number;
@@ -583,7 +586,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} widest={within.width - 2 * MENU_MARGIN - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onWords={onWords} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} widest={within.width - 2 * MENU_MARGIN - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onWords={onWords} onPattern={onPattern} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </Room>
       )}
@@ -696,6 +699,7 @@ function SmilesField({
   onTemplate,
   onPart,
   onWords,
+  onPattern,
 }: {
   width: number;
   /** The widest it may be made for the words of what it reads as. */
@@ -719,11 +723,12 @@ function SmilesField({
   onTemplate?: TemplateTyped;
   onPart?: PartTyped;
   onWords?: WordsTyped;
+  onPattern?: PatternTyped;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // (a SMILES no plugin here reads: the plugins online that do, each to add - RoleOffer)
-  const [needs, setNeeds] = useState<RoleId | null>(null);
+  // (the plugins online that look names up offered, each to add - RoleOffer)
+  const [findersOffered, setFindersOffered] = useState(false);
   const [busy, setBusy] = useState(false);
   // (what is being laid out for the field - typed as a SMILES or by its name, or found - said under it once it takes longer than a moment, with Stop: a protein's chain takes minutes)
   const layingSince = useSinceAMoment(busy);
@@ -740,7 +745,10 @@ function SmilesField({
   // (a group - a ring's size, a group the dictionary has, a SMILES with its "*" - read by the same reader, named and offered as the
   //  dictionary's molecules are, as it goes where the field is aimed; refused where it cannot go there: its chip says why, and Enter
   //  draws nothing - ./quickAddSmiles `fieldReadings`)
-  const { readings, group, refused, beside } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate, onPart, onWords), [text, named, onGroup, onTemplate, onPart, onWords]);
+  const read0 = useMemo(() => fieldReadings(text, named, onGroup, onTemplate, onPart, onWords), [text, named, onGroup, onTemplate, onPart, onWords]);
+  // (a pattern, a SMARTS: what it matches on the page offered to be selected, once it is found - ./quickAddPattern)
+  const pattern = usePatternFound(text, read0, onPattern);
+  const { readings, group, refused, beside } = useMemo(() => (onPattern ? withPattern(text, read0, pattern.found) : read0), [text, read0, pattern.found, onPattern]);
   // (the plugins that look names up, and of them those that take the text; the network's state, for a lookup that cannot go out)
   const finders = onFound ? nameFinders() : [];
   const fit = fitting(text, finders);
@@ -780,8 +788,6 @@ function SmilesField({
   const asked = useRef(0);
   // (a SMILES being read: a second Enter as quick as the first finds it so, though React has not drawn the first's yet)
   const reading = useRef(false);
-  // (a compound found that a plugin missing kept from being drawn: drawn once that plugin is added, not looked up again)
-  const foundAgain = useRef<FoundBy | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (open) input.current?.focus();
@@ -792,7 +798,7 @@ function SmilesField({
     setText(seed.text);
     setChoice(null);
     setError(null);
-    setNeeds(null);
+    setFindersOffered(false);
   }, [seed]);
   /** Something begun to be laid out for the field - a SMILES, a name of the dictionary's, a compound found - said and let go of alike, whichever it is. */
   const drawingBegun = (): AbortController => {
@@ -817,15 +823,13 @@ function SmilesField({
   };
   /** The SMILES read and drawn, or a name of the dictionary's (`by`: `onNamed`); or why not - the characters at fault selected in the field, where Meno's reader says where (./quickAddSmiles). */
   const read = (smiles: string, by = onSmiles) => {
-    foundAgain.current = null;
-    setNeeds(null);
+    setFindersOffered(false);
     const drawing = drawingBegun();
     void readSmiles(smiles, (s) => by(s, drawing), smilesDoer(), by === onSmiles ? "SMILES" : "compound")
       .then((r) => {
         // (let go of: nothing went wrong)
         if (!r || drawing.signal.aborted) return;
         setError(r.error);
-        setNeeds(r.needs);
         const field = input.current;
         const fault = r.place && field ? faultInField(field.value, smiles, r.place) : null;
         if (field && fault) {
@@ -838,21 +842,18 @@ function SmilesField({
   /** A compound found (by the name `name`) drawn; or why not, said under the field - or, Quick Add closed since, on the page. */
   const draw = (found: FoundBy, name: string): Promise<void> => {
     if (!onFound) return Promise.resolve();
-    foundAgain.current = null;
     const drawing = drawingBegun();
     return onFound(found.f, found.by.name, ask, drawing)
       .catch((e: unknown) => {
         // (let go of: nothing went wrong)
         if (drawing.signal.aborted) return;
-        // (said as a SMILES not drawn is - a plugin missing offered as there, and drawn once it is added: `foundAgain`)
+        // (said as a SMILES not drawn is)
         const r = notDrawnSaid(e, "compound", smilesDoer());
         if (ask.closed) {
           if (!ask.cancelled) onSaid?.(`“${name}” was not added: ${r.error}`);
           return;
         }
-        foundAgain.current = r.needs ? found : null;
         setError(r.error);
-        setNeeds(r.needs);
       })
       .finally(() => drawingDone(drawing));
   };
@@ -862,7 +863,7 @@ function SmilesField({
     if (!now.length) return;
     const mine = ++asked.current;
     setError(null);
-    setNeeds(null);
+    setFindersOffered(false);
     setPick(0);
     setLooked({ name, going: true, since: Date.now() });
     void sendLookUp(
@@ -896,12 +897,19 @@ function SmilesField({
   const enter = () => {
     const smiles = text.trim();
     // (a group refused: nothing drawn - its chip says why)
-    if (!smiles || busy || going || reading.current || notRead) return;
+    if (!smiles || busy || going || reading.current) return;
+    // (a pattern chosen, or nothing else, still looked for: what it matches selected as soon as it is found)
+    if (pattern.looking && (chosen?.as === "pattern" || (!readings.length && (pattern.plain || !lookable)))) {
+      const nth = Math.max(0, offered.filter((r) => r.as === "pattern").findIndex((r) => r === chosen));
+      return pattern.whenFound((rows) => onPattern!.draw(rows[nth] ?? rows[0]));
+    }
+    if (notRead) return;
     const does = enterDoes(shown, at, !!several, group);
     if (does === "group" && group) onGroup!.draw(group);
     else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
     else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
     else if (does === "words" && chosen?.as === "words") onWords!.draw(chosen);
+    else if (does === "pattern" && chosen?.as === "pattern") onPattern!.draw(chosen);
     else if (does === "spiro" && chosen?.as === "ring") onGroup!.draw(chosen);
     else if (does === "beside" && chosen?.as === "label") onGroup!.draw(chosen);
     else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
@@ -926,22 +934,22 @@ function SmilesField({
   });
   // (and what could not be drawn is said)
   useEffect(() => {
-    if (error || needs) onWaits?.();
-  }, [error, needs, onWaits]);
+    if (error || findersOffered) onWaits?.();
+  }, [error, findersOffered, onWaits]);
   // (the row of what it reads as, wider than the card: the field made as wide as its words, eased, as far as the canvas goes)
   const [words, setWords] = useState(0);
   const wide = rows > 0 && !several ? Math.max(width, Math.min(words, widest)) : width;
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
-  const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;
+  const standing = !error && !findersOffered ? chemistryLine(chem, share, card, fetched) : null;
   // (nothing here takes it as a name, and nothing reads it: the plugins online that look names up offered)
-  const offerName = !!error && !needs && !!onFound && !fit.length && !readings.length;
+  const offerName = !!error && !findersOffered && !!onFound && !fit.length && !readings.length;
   /** The field's text is `value` now. */
   const typed = (value: string) => {
     setText(value);
     setChoice(null);
     setError(null);
-    setNeeds(null);
+    setFindersOffered(false);
     // (another text: what was asked for by the last is let go - a lookup under way, and what it found, and what is being laid out)
     letGo();
     letGoDrawing();
@@ -1081,23 +1089,20 @@ function SmilesField({
       {/* (no plugin looks names up and nothing here reads the text: the role offered, quietly - looked up later only on the chemist's Enter) */}
       <Under shown={offerName}>
         {offerName && (
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setNeeds("names")} className="px-0.5 pt-1 text-[11px] text-gh-gray hover:text-gh-black transition-colors duration-150 ease-meno">
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setFindersOffered(true)} className="px-0.5 pt-1 text-[11px] text-gh-gray hover:text-gh-black transition-colors duration-150 ease-meno">
             Look it up as a name…
           </button>
         )}
       </Under>
-      <Under shown={!!needs}>
-        {needs && (
+      <Under shown={findersOffered}>
+        {findersOffered && (
           <div className="flex flex-wrap items-center gap-1.5 px-0.5 pt-1 text-[11px]">
             <RoleOffer
-              role={needs}
-              // (added: what was typed is read again, and drawn - not typed again; a name is looked up only on the chemist's Enter)
+              role="names"
+              // (added: a name is looked up only on the chemist's Enter)
               done={() => {
-                const letGo = () => {
-                  setError(null);
-                  setNeeds(null);
-                };
-                offerDone(needs, foundAgain.current, text, reading.current, { read, draw: (f) => draw(f, looked?.name ?? text.trim()), letGo });
+                setError(null);
+                setFindersOffered(false);
               }}
             />
           </div>
@@ -1219,7 +1224,7 @@ export function DrawAs({
   return (
     // (one line, always - the card keeps its height from key to key: where the chips do not fit, the lookup gives way first, then the readings)
     // (and the one the keys choose brought along into it, where the readings are more than fit: the residues of one number)
-    <div ref={line} role="radiogroup" aria-label={offered.some((r) => r.as === "part") ? "Select or draw as" : offered.some((r) => r.as === "words") ? "Set or draw as" : "Draw as"} className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
+    <div ref={line} role="radiogroup" aria-label={offered.some((r) => r.as === "part" || r.as === "pattern") ? "Select or draw as" : offered.some((r) => r.as === "words") ? "Set or draw as" : "Draw as"} className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
       {offered.map((r, i) => (
         <button
           key={i}

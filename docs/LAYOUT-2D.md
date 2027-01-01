@@ -763,8 +763,13 @@ they hang from.
     fewer is asked of the drawing (`smilesInput.ts`); one at an allyl or an
     alkene with both atoms on a metal is, as before.
 
-  Laid as before: a ring whose N bears something else (an
-  N-methylporphyrin), and two rings on one metal (a cerium's two).
+  A methyl on an N (an N-methylporphyrin's zinc chloride) moves nothing: the
+  square, its metal and the metal's other ligand are laid out as without it,
+  and it stands inside the square, a bond from its N along the side of the
+  square where it has most room, whether that N holds the metal or not
+  (`metalInSquare.ts` `methylsInside`). Which corner its N has follows from the
+  structure alone. With no metal such a ring is laid as before, and so is one
+  whose N bears something larger, and two rings on one metal (a cerium's two).
 
   **A donor the ring's own chain carries round to its metal** - vitamin B12's
   benzimidazole on its nucleotide, an imidazole on a haem's propionic acid -
@@ -994,7 +999,13 @@ they hang from.
   narrowest such breaks leave too little, the bond behind is drawn whole,
   and which of the two is in front is then not shown; a bond of strokes
   drawn so leaves out a stroke the front's line lies on, where two others
-  are left. A wedge's piece keeps the wedge's own edges, so it narrows
+  are left. In heavy lines - a style whose usual bond is under 17 widths
+  of its line long (`CROSSING_ROOM`), too short ever to keep that much
+  behind two others - shorter pieces do: the narrowest breaks are made
+  where they leave the clear space or more at each end, a width and a half
+  or more between two breaks (`CROSSING_SHORTEST_PIECE`) and half of the
+  bond in all, so that camphor laid flat shows a gap at each methyl there
+  too. A wedge's piece keeps the wedge's own edges, so it narrows
   toward the narrow end; how plainly depends on its length - a piece as
   long as the clear space on a bond of the usual length differs in width
   across it by about a twelfth of the broad end's. In a picture of pixels laid
@@ -3509,6 +3520,21 @@ round, as elements either).
   side by side, opposite a lone tub. The metal, its tubs and that ring
   system are one system (left out of it, the tub's stars had no place, and
   Clean-up threw).
+- **A diene bound to its metal by a bond to each of its four carbons** -
+  norbornadiene's or cod's, two C=C or more of one ligand, both atoms of each
+  on the metal - is laid out as its C=C, each bound by its face, as the same
+  compound typed by its formula is (`src/lib/layout/perceive.ts`
+  `dienesBondedAtomByAtom`): PdCl2(nbd) is one drawing by either way. Only a
+  C=C whose carbons have their four bonds without the metal is taken so: one
+  with a bond of its own to the metal, no H left, is a metallacycle's. One C=C
+  alone keeps its two bonds. The two C=C of norbornadiene stand some 60 degrees
+  apart at the metal, and Clean-up reads which ligands of a metal of four are
+  across from each other with each C=C at its middle, where it is drawn.
+  Which way round each C=C is drawn is read with the metal's lines to it left
+  out (`src/ui/features/Workspace/chem/engineLayout.ts` `dienesWayRound`): with
+  them it is in a ring of three, which has no cis or trans, and a cod laid out
+  would have shown one its drawing was not read to state. One drawn trans is
+  never laid out cis: Clean-up refuses it and says so.
 - **Two metals bridged by two atoms** - [Rh(cod)Cl]2's chlorides,
   [Rh(cod)OMe]2's methoxides; or a transition metal and a main-group one,
   the Tebbe reagent's Ti and Al, the transition metal first - are their
@@ -3606,8 +3632,13 @@ round, as elements either).
   behind is drawn broken there: the bridge, or, where the wedges of a stated
   arrangement bring the two donors it joins nearer than the third, that bond
   (`crownBehind`). Which donor is in the middle is told by the structure
-  alone. A ring whose carbons carry something, or a metal whose other donors
-  are a chelate's, is laid out as before.
+  alone. Where a chelate holds two of the three places below -
+  [RuCl(bpy)(tacn)]+ - its donors stand on two neighbouring spokes, so one of
+  them is across from the donor in the middle, and it is given its room as any
+  chelate on three lines is. Which donor is across from which, where nobody has
+  drawn it, is the way that is straightest over all three. A ring whose carbons
+  carry something, or a metal whose three other donors are one ligand's, is
+  laid out as before.
 - **Two metals bound to each other with four ligands of one atom on each**
   - octachlorodirhenate, [Re2Cl8]2- - are drawn as the symmetric thing they
   are (`chem/metalPairEven.ts`, after the layout, on every path): the bond
@@ -4095,8 +4126,9 @@ writes them where a placement has the groups (`namesStanding`).
   *Several complexes in one text* are each laid out so alone - its groups by
   name, its faults, its eight layouts its own - with those alike laid out
   once, and then set beside each other as the engine sets a mixture's
-  pieces: the largest on the left, a bond and a half from ink to ink, their
-  middles on one line (`chem/complexesApart`). So each is drawn as it is
+  pieces: the largest on the left - of two whose charges cancel, the cation
+  before its anion -, a bond and a half from ink to ink, their middles on
+  one line (`chem/complexesApart`). So each is drawn as it is
   where it comes alone, and seven take as long as the seven do one after
   another. What is no complex among them - ions, a solvent - is laid out
   together, as a mixture is, and set beside them; a salt of one complex is
@@ -4461,7 +4493,28 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
 6. Set the pieces of a salt or a mixture side by side, the largest first,
    with a bond and a half of paper between one's ink and the next's: a
    label's symbol, its H beside it and its charge count as ink (an OH
-   facing an HO stands off further than two carbons).
+   facing an HO stands off further than two carbons). The ions of one salt
+   go as one, where the largest of them would: the cations first, then the
+   anions - a cation is written before its anion: NaN3, CaCl2 -, those of
+   one sign in the order of the text, and three quarters of a bond apart
+   (`lib/chem/saltRow`; a choice of Meno's, not a measured distance). That
+   gap is measured between the glyphs as they are drawn, a charge's circle
+   with them (`labelsRead` `inkAcross`), so that the gaps of Ca2+ Cl- Cl-
+   are alike; between two structures a label's width is counted roughly
+   (`inkReach`).
+   One salt is ions whose charges cancel, those nearest each other in the
+   text first (`lib/chem/salts` `saltsByNearest`). A salt with a metal
+   bonded in one of its ions - KMnO4, K3[Fe(CN)6], [Co(NH3)6]Cl3 - is set in
+   the same order, its ions as far apart as two structures. Ions that do not
+   cancel stand as two compounds do; a metal ion given with a tetrapyrrole
+   goes to the middle of its four N.
+   The finished drawings kept (`chem/complexesKept`) stand in the same order
+   and at the same gaps. A structure put down has its groups drawn out, and
+   each ion laid out once more by itself, after the row is set; the row is
+   then set again by the same rule, from the ink as it is in the end
+   (`chem/saltRowSet`), so that no ion is left over another.
+   This is where nobody has placed the ions: Clean up keeps each on the
+   side it stands on (docs/EDITOR-2D.md, `chem/ionsBeside`).
 7. Put the stereo on (section 6).
 8. Last of all, where most C=O of a large ring point into it, go through
    this once more for each outline found for the ring that can be better,

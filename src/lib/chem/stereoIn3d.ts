@@ -20,7 +20,7 @@
  * given: never guessed. Refused, saying why, where the orders of its bonds are not known and one of them may be a double bond with sides.
  * Pure: no plugin, no page.
  */
-import { arrangementKey, arrangementsIn3d, shapedIn3d } from "./arrangement";
+import { arrangementDecides, arrangementKey, arrangementsIn3d, shapedIn3d } from "./arrangement";
 import { drawingFrom3d, type SolidAtom, type SolidBond } from "./drawingFrom3d";
 import { hydrogensFolded, identity, identityKey, type IdentityInput } from "./identity";
 import { plainHydrogenAtoms } from "./perception/fold";
@@ -86,6 +86,18 @@ export function stereoIn3d(atoms: readonly SolidAtom[], bonds: readonly SolidBon
     ],
     key: `${key}${faces.length ? `|f${facedKey(joined, places, faces)}` : ""}${charge ? `|q${charge}` : ""}`,
   };
+}
+
+/**
+ * What decides which stereoisomer a molecule in 3D is and a toolkit's key may hold nothing of, unsaid: an axis - of a single bond, where the
+ * drawing states it (`stated`), and an allene's - a longer cumulene, a metal's arrangement where another is another compound
+ * (./arrangement `arrangementDecides`), the hand of a helicene or of a trans double bond in a ring of eight, and the face of a ring a metal
+ * is on. Only which of them it has: a plugin asked which stereoisomer it is that does not name one of these has not told it.
+ */
+export function oftenUntold(...[atoms, bonds, xyz, stated]: Parameters<typeof stereoIn3d>): ElementIn3d[] {
+  const read = stereoIn3d(atoms, bonds, xyz, stated);
+  const named = "error" in read ? [] : read.elements.filter((el) => el.kind === "axis" || el.kind === "cumulene" || (el.kind === "other" && el.atoms.length > 1));
+  return [...named, ...arrangementDecides(atoms, bonds, xyz).map((m): ElementIn3d => ({ kind: "other", atoms: [m], specified: true }))];
 }
 
 /**

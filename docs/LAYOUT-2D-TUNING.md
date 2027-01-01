@@ -69,7 +69,8 @@ molecules with their references.
 6. `squareUp` (a piece with no square ring), by the bonds as they lay
    before step 5; the pieces set side by side,
    the largest first, a bond and a half of paper between their ink
-   (`inkReach`: how far each atom's label reaches left and right); the
+   (`inkReach`: how far each atom's label reaches left and right), a salt's
+   ions in order and nearer each other (`lib/chem/saltRow`); the
    depth of a bridge seen from its other side; and `placeStereo`.
 
 The engine proposes and the measure judges. Every convention is a term in

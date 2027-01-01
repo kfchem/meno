@@ -871,7 +871,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       const was = unseen.current ?? lastLaid.current;
       if (!anew || !was || (g && g.plan !== STAYS) || moving || pressHeld() || extend.active || !pageSeen() || written !== drawnAtoms || shownBonds !== bonds || drawnAtoms.length !== ended.length || leavingNow.current || appearing.current) return layout;
       const end: LaidDrawing = { atoms: ended, bonds, layout };
-      const way = wayBetween(strokeMade(was, end), end, STAYS, inksOf(opts), () => labelReach(layout, ended, opts));
+      const way = wayBetween(strokeMade(was, end), end, STAYS, inksOf(opts), { was: () => labelReach(was.layout, was.atoms, opts), end: () => labelReach(layout, ended, opts) });
       if (!way.goes) {
         // (changed back to what is drawn: there already)
         glide.current = null;

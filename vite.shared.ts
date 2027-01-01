@@ -260,9 +260,9 @@ export function restOf(m: Module): string {
   return lines.join("\n");
 }
 
-/** What makes the object `import()` gives of a module that shares its file, as the bundler calls its own; and how a file takes that alone from the file of the bundler's helpers. */
+/** What makes the object `import()` gives of a module that shares its file, as the bundler calls its own; and how a file takes that alone from the file that holds the bundler's helpers, one of their own or another's they were put in. */
 const NAMESPACE = "(all, untold) => { const given = {}; for (const name in all) Object.defineProperty(given, name, { get: all[name], enumerable: true }); return untold ? given : Object.defineProperty(given, Symbol.toStringTag, { value: \"Module\" }); }";
-const HELPER_TAKEN = /import\s*\{\s*\w+ as (__exportAll[$\w]*)\s*\}\s*from\s*"[^"]*rolldown-runtime[^"]*";/;
+const HELPER_TAKEN = /import\s*\{\s*\w+ as (__exportAll[$\w]*)\s*\}\s*from\s*"[^"]+";/;
 
 /** One of the files the picture's parts come in: what it begins at; `within`, what others begin at brings it, and it asks for nothing more; `there`, the file of what in it the page has from the first. */
 export type FirstPart = { name: string; begins: readonly string[]; within?: true; there?: string };
@@ -327,10 +327,13 @@ export function sharedFirst(parts: readonly FirstPart[], { apart, both, page }: 
     name: "meno:shared-first-by-itself",
     apply: "build",
     // (the bundler keeps its helpers in a file of their own once the page takes one: a picture would wait for that after its part has come. The one these parts call keeps nothing, and is written into each)
-    renderChunk(code, chunk) {
-      if (!parts.some(({ name, there }) => chunk.name === name || chunk.name === there)) return null;
+    renderChunk(code, chunk, _options, { chunks }) {
+      // (by what is in it: the bundler names a file of the page's after a module of it, which may be called as a part is)
+      const isPart = (file: { name: string; moduleIds: string[] } | undefined) => !!file?.moduleIds.some((id) => partOf.get(id) === file.name);
+      if (!isPart(chunk)) return null;
       const alone = code.replace(HELPER_TAKEN, (_, as: string) => `var ${as} = ${NAMESPACE};`);
-      if (/from\s*"[^"]*rolldown-runtime/.test(alone)) this.error(`${chunk.name} takes a helper of the bundler's from a file of its own, which a picture would wait for`);
+      const waited = chunk.imports.find((file) => !isPart(chunks[file]) && alone.includes(file.split("/").pop()!));
+      if (waited) this.error(`${chunk.name} takes what ${waited} holds, no part of a picture's, which a picture would wait for`);
       return alone === code ? null : { code: alone, map: null };
     },
   };

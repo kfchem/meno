@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { STYLE_PRESETS, styleOf } from "../../../../lib/chem/style";
-import type { FigureDrawn, FigurePath } from "../../../../lib/figure/drawn";
-import { BESIDE_READ, BESIDE_UNREAD, DASHED_BOND, DASHED_ROW, ENDS_AT_BOND, HASH_OF_ONE, INK_UNREAD, LETTERS_UNREAD } from "../../../../lib/figure/read";
+import { shapesOf, type FigureDrawn, type FigurePath } from "../../../../lib/figure/drawn";
+import { BESIDE_READ, BESIDE_UNREAD, DASHED_BOND, DASHED_ROW, ENDS_AT_BOND, figureBond, HASH_OF_ONE, INK_UNREAD, LETTERS_UNREAD } from "../../../../lib/figure/read";
 import { figureOfSvg, letterAt } from "../../../../testing/drawnFigure";
 import { measured } from "../../../../testing/timeouts";
 import { partFormula } from "../chem/formulasWritten";
@@ -53,6 +53,7 @@ const GINKGOLIDE_B = "C[C@@H]1C(=O)O[C@@H]2[C@]1([C@@]34C(=O)O[C@H]5[C@]3([C@@H]
 const GLUTATHIONE = "C(CC(=O)N[C@@H](CS)C(=O)NCC(=O)O)[C@@H](C(=O)O)N";
 const CORTISOL = "C[C@]12CCC(=O)C=C1CC[C@@H]3[C@@H]2[C@H](C[C@]4([C@H]3CC[C@@]4(C(=O)CO)O)C)O";
 const KAINIC_ACID = "CC(=C)[C@H]1CN[C@@H]([C@H]1CC(=O)O)C(=O)O";
+const PAEONIFLORIN = "C[C@]12C[C@@]3([C@@H]4C[C@]1([C@@]4([C@H](O2)O3)COC(=O)C5=CC=CC=C5)O[C@H]6[C@@H]([C@H]([C@@H]([C@H](O6)CO)O)O)O)O";
 const SIROLIMUS =
   "C[C@@H]1CC[C@H]2C[C@@H](/C(=C/C=C/C=C/[C@H](C[C@H](C(=O)[C@@H]([C@@H](/C(=C/[C@H](C(=O)C[C@H](OC(=O)[C@@H]3CCCCN3C(=O)C(=O)[C@@]1(O2)O)[C@H](C)C[C@@H]4CC[C@H]([C@@H](C4)OC)O)C)/C)O)OC)C)C)/C)OC";
 const KNOWN: [string, string, string][] = [
@@ -371,6 +372,49 @@ describe("the same lines, written another way", () => {
           expect({ id, formula: read.formula }).toEqual({ id, formula });
         }
       });
+});
+
+describe("a ring of four, its lines meeting square", () => {
+  it("is the ring it is where double bonds leave its corners, in every style and with their lines further apart than any draws them", () => {
+    for (const [smiles, formula] of [["C=C1CC(=C)C1", "C6H8"], ["C=C1C(=C)C(=C)C1=C", "C8H8"], ["O=C1C(=O)C(O)=C1O", "C4H2O4"]])
+      for (const way of [...STYLE_PRESETS.map((p) => p.id), ...[0.25, 0.3, 0.34].map((gap) => ({ preset: "acs1996", changes: { doubleGap: ofBond(gap) }, turn: 20 }))]) {
+        const { model, figure } = drawn(smiles, way);
+        const read = readOf(figure);
+        expect([way, read.formula, read.said, identityOfDrawn(read.model).text]).toEqual([way, formula, [], identityOfDrawn(model).text]);
+      }
+  });
+
+  it("has its own sides for the figure's bond, not the longer lines of the double bonds", () => {
+    const { figure } = drawn("C=C1CC(=C)C1", "slides");
+    const sides = shapesOf(figure).strokes.map((s) => Math.hypot(s.a.x - s.b.x, s.a.y - s.b.y)).sort((a, b) => a - b);
+    expect(sides[3]).toBeLessThan(0.95 * sides[4]);
+    expect(figureBond(shapesOf(figure), [])).toBeCloseTo(sides[0], 6);
+  });
+
+  it("is a frame, no ring, where nothing leaves its corners: alone, with a double line within it, or with ticks in pairs", () => {
+    const frame = (bond: number) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y], i, all) => line([100 + bond * x, 100 + bond * y], [100 + bond * all[(i + 1) % 4][0], 100 + bond * all[(i + 1) % 4][1]]));
+    const within = [line([110, 112], [121, 123]), line([112, 110], [123, 121])];
+    const ticks = [line([100, 103.8], [80, 103.8]), line([100, 111.6], [80, 111.6])];
+    for (const [name, more] of [["alone", []], ["a double line within", within], ["ticks in pairs", ticks]] as [string, FigurePath[]][])
+      expect([name, figureFrom(figure([...frame(30), ...more]), SHA, 0)]).toEqual([name, { none: "No structure is drawn there." }]);
+  });
+});
+
+describe("a wedge drawn by heavy lines", () => {
+  it("is a wedge with its narrow end a line's width across and its wide end cut slanting, hardly three times as wide", () => {
+    // (the wedge at the ring's corner runs to a bond that leaves it the other way, and is cut along that bond)
+    for (const turn of [0, 20, 100]) {
+      const { model, figure } = drawn(PAEONIFLORIN, { preset: "slides", changes: {}, turn });
+      const read = readOf(figure);
+      expect([turn, read.formula, identityOfDrawn(read.model).text]).toEqual([turn, "C23H28O11", identityOfDrawn(model).text]);
+    }
+  });
+
+  it("is no wedge where its narrow end is wider than the figure's lines, or its wide end less than twice as wide as they are", () => {
+    const bar = (narrow: number): FigurePath => ({ fill: "#000000ff", stroke: null, width: 0, d: [["M", 100, 100 - narrow / 2], ["L", 114, 98.6], ["L", 114, 101.4], ["L", 100, 100 + narrow / 2], ["Z"]] });
+    for (const [narrow, width, wedges] of [[0.6, 0.6, 1], [1.2, 1.2, 1], [1.2, 1.1, 0], [1.2, 0.6, 0], [1.2, 1.4, 0]] as const)
+      expect([narrow, width, shapesOf(figure([{ ...line([200, 100], [214, 100]), width }, bar(narrow)])).wedges.length]).toEqual([narrow, width, wedges]);
+  });
 });
 
 describe("a hash whose lines are drawn thicker than they are long", () => {

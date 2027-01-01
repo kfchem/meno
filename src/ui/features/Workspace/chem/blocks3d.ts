@@ -17,6 +17,7 @@ import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
 import { drawnBox } from "../../../../utils/importers";
 import { etaBound } from "./etaBound";
+import { mirroredPart } from "./pageMirror";
 import type { OpenStereo } from "./openStereo";
 import { MOST_ISOMERS } from "../../../../lib/chem/stereoOpen";
 import { groupName } from "../../../../lib/chem/perception/stereo/configuration";
@@ -192,20 +193,37 @@ function countedBlockOf(part: Model): Block {
   };
 }
 
-/** A structure drawn, as the plugin is asked about it (`blocksOf`): as it is drawn, a repeat unit once. */
-export function blockOf(part: Model): Block {
-  // (a ring or chain bound to a metal through all its atoms, as one multi-centre bond: etaBound. A bare atom - Na+, a
-  //  lone metal - as Meno counts it, with no hydrogens, which a reader would add to a lone Na: its valence written,
-  //  none, where the drawing sets none of its own. A water or a methane beside one, as a text of several parts gives
-  //  them, keeps its own)
+/** A structure drawn as its block is written of it: a ring or chain bound to a metal through all its atoms as one multi-centre bond (etaBound). */
+function askedOf(part: Model): Model {
+  // (a bare atom - Na+, a lone metal - as Meno counts it, with no hydrogens, which a reader would add to a lone Na: its valence
+  //  written, none, where the drawing sets none of its own. A water or a methane beside one, as a text of several parts gives them,
+  //  keeps its own)
   const bare = !moleculeDrawn(part);
   const hs = undrawnHydrogens(part);
-  const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => (hs.get(a.id) ? a : { ...a, valence: a.valence ?? 0 })) } : part);
+  return etaBound(bare ? { ...part, atoms: part.atoms.map((a) => (hs.get(a.id) ? a : { ...a, valence: a.valence ?? 0 })) } : part);
+}
+
+/**
+ * The MOL block of a structure (`askedOf`), or of its mirror image: the one place either is written. A centre the drawing shows by depth
+ * alone - a cage in perspective, no wedge - is given the wedge that says it, as a file is (chem/drawing `forFlatReaders`), and only then
+ * is each wedge turned over for the mirror image: so the two have the same atoms and bonds in the same places, the hydrogens added to
+ * carry a wedge among them, and state the same centres, each with the other sense.
+ */
+function writtenOf(asked: Model, as: "itself" | "mirror"): string {
+  const flat = forFlatReaders(asked);
+  return chemMolblock(as === "mirror" ? mirroredPart(flat) : flat);
+}
+
+/** The block of a structure's mirror image (`Block.part`): its own block, every wedge turned over (`writtenOf`). */
+export const mirrorBlockOf = (part: Model): string => writtenOf(askedOf(part), "mirror");
+
+/** A structure drawn, as the plugin is asked about it (`blocksOf`): as it is drawn, a repeat unit once. */
+export function blockOf(part: Model): Block {
+  const asked = askedOf(part);
   const index = molIndex(asked);
-  // (a centre the drawing shows by depth alone - a cage in perspective, no wedge - given the wedge that says it, as a file is:
-  //  chem/drawing `forFlatReaders`. It adds an H where the engine drew one, after every atom and bond of the part and its
-  //  stars, so the places the part's atoms and bonds hold in the block - those `index` and `atoms` name - stay as they are)
-  const molblock = chemMolblock(forFlatReaders(asked));
+  // (an H `forFlatReaders` adds to carry a wedge comes after every atom and bond of the part and its stars, so the places the part's
+  //  atoms and bonds hold in the block - those `index` and `atoms` name - stay as they are)
+  const molblock = writtenOf(asked, "itself");
   const centres = centresIn(molblock);
   // (a dative arrow or a coordination bond between two atoms - not a multi-centre bond's to its star, which is none of the molecule's bonds)
   const coordination = index.bonds.flatMap((b, i) => ((b.dative || b.coordination) && !b.endpoints?.length ? [i] : []));

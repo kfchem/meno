@@ -40,11 +40,13 @@ export const SMILES_ERROR_CODES = [
   "centre-count",
   "mark-count",
   "space",
+  "block",
   "too-many-bonds",
   "ring-cannot-alternate",
   "aromatic-no-ring",
   "charge-range",
   "too-long",
+  "reaction",
 ] as const;
 
 export type SmilesErrorCode = (typeof SMILES_ERROR_CODES)[number];

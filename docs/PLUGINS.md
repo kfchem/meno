@@ -62,11 +62,11 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | --- | --- | --- |
 | Files | read a kind; write a kind | Meno (MOL, SDF, RXN, XYZ, cube; MOL, SDF, RXN, SVG); each program's own plugin, for its program's outputs; cclib, as a reading of its own; PySCF - see FILE-IO.md |
 | Chemistry (core) | Structures from SMILES (Meno writes a structure's SMILES itself: *Copy as SMILES*, docs/FILE-IO.md) | Meno: every SMILES is read by its own reader and laid out by its engine (FILE-IO.md, item 13 of *What is unclear today*). Or the plugin chosen for it (*Several plugins, one role*, below): RDKit (its worker's `from_smiles`), whose drawing Meno's engine lays out |
-| Chemistry (core) | stereoisomers: each of Meno's stereoisomers made in 3D, given whole (and a structure with AND or OR groups, its halves) | RDKit (`stereoisomers`; `stereo_elements`, which Meno no longer asks) |
+| Chemistry (core) | stereoisomers: those a drawing left open, or with AND or OR groups, stands for, each with its configuration, SMILES and drawing | Meno (WORKFLOWS.md, *Stereoisomers is Meno's*). RDKit (`stereoisomers`; `stereo_elements`, which Meno no longer asks) where it is chosen in Settings: then it does it first and alone, each tried in 3D |
 | Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Remove duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
 | Molecules in 3D (core) | a structure in 3D, and its conformers | RDKit (`conformers`) |
-| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below): Meno's own reading, no plugin asked | RDKit (`configurations`), for an earlier Meno |
+| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below): Meno's own reading, or the plugin chosen for it | RDKit (`configurations`) |
 | Molecules in 3D (core) | a formula drawn of a structure in 3D: Meno, or the plugin chosen for it (WORKSPACE.md, *A drawing of a molecule in 3D*). A file's bond orders, from its shape or from a SMILES, and its hydrogens, are Meno's own (WORKSPACE.md, *Hydrogens and bond orders*) | RDKit (`drawing_of`; `add_hydrogens` and `orders_from_smiles`, which Meno no longer asks) |
 | Molecules in 3D | pictures and films of them, rendered (RENDER.md) | Blender (a job: Blender, Meno's own copy, fetched as the plugin is set up) |
 | Drawing | 2D layout, Clean-up | Meno (its layout engine) |
@@ -83,9 +83,9 @@ manifest, which roles it fills. A new kind of role comes with Meno, and a
 new plugin for an existing role needs no change to Meno.
 
 A conversation on the page asks a role only as the person's own menu does:
-its *3D structure* asks the plugins for a structure in 3D and for
-stereoisomers - the second only of a drawing that leaves a configuration
-open, which Meno reads itself (`chem/asked3d`) - with the options chosen in
+its *3D structure* asks the plugin for a structure in 3D - and, where one is
+chosen to find stereoisomers, that one, only of a drawing that leaves a
+configuration open, which Meno reads itself (`chem/asked3d`) - with the options chosen in
 Settings, and its *structure from a figure* asks the one chosen to read
 pictures only where asked again for it, as the person's offer is clicked
 (CONVERSATIONS.md, *3D structures and figures read*). The same requests,
@@ -102,7 +102,8 @@ hold two. A conformer search on a structure with a centre left open can
 embed both.
 
 Meno reads it itself (`src/lib/chem/stereoIn3d.ts`), in a worker
-(`workflow/stereoOff.ts`), and needs no plugin for it. It reads the
+(`workflow/stereoOff.ts`), and needs no plugin for it: one is asked only
+where the chemist chose it (below). It reads the
 molecule as a drawing of it is laid out from (docs/WORKSPACE.md, *A
 drawing of a molecule in 3D*): its centres, those of three bonds and a
 lone pair among them, its double bonds, allenes and longer cumulenes, and
@@ -153,8 +154,31 @@ with two sides, is not perceived, saying so. A molecule tied to no drawing
 has no axis stated: one made from a structure its step held off the page,
 or a conformer set gathered from several drawings.
 
-The role stays in the contract, for a Meno before this one, and is filled
-so:
+**A plugin chosen for it in Settings is asked first and alone**
+(`workflow/configurationsAsker.ts`), by *As conformers*, *Join as
+conformers*, *Duplicates* with mirror images counted, and *Populations*:
+
+- What it could not do is said by its name in its words. Meno's reading is
+  not put in its place.
+- Of what a toolkit's key often holds nothing of, Meno looks which the
+  molecule has (`lib/chem/stereoIn3d` `oftenUntold`): an axis the drawing
+  states, an allene, a longer cumulene, a metal's arrangement where another
+  arrangement of the same donors is another compound, a helicene's hand or
+  that of a trans double bond in a ring of eight, the face of a ring a metal
+  is on. One of these the plugin does not name among its elements is said not
+  to be told by it ("Sketchkit does not tell how the groups round an atom
+  stand"), and the entry's stereoisomer is not known. Meno's own key is never
+  added for it. An axis of a single bond that the drawing does not state is
+  asked of nobody.
+- Answers are kept by who gave them, a plugin's by its version too. A step
+  asks one of them for all its entries, so that keys of two are never
+  compared. One that finds two tellers all the same - another chosen while it
+  began - does nothing, and says so.
+- The step's line names the plugin ("stereoisomers told apart by
+  Sketchkit"). A result made before the choice changed stays as it was, with
+  that line, until its step is run again.
+
+The role is filled so:
 
 - **Given**: MOL blocks in 3D (`configurations`, `{ molblocks }`), in order.
 - **Gives**, for each: its elements that could be stereogenic - a centre
@@ -170,7 +194,7 @@ so:
   perceived, matches nothing. CIP labels (R and S, E and Z) are
   Meno's own, for showing (docs/CIP.md), and are never part of it.
 - **A centre of three bonds the plugin leaves unspecified is Meno's to
-  read** (`lib/chem/lonePairsIn3d`). Of every element the plugin gives as a
+  read** (`lib/chem/lonePairsIn3d`), the one thing the role has Meno add. Of every element the plugin gives as a
   centre with no configuration, those of three bonds, a lone pair the
   fourth group - a phosphine's P, an arsine's As, an N-chloro aziridine's
   N, which the toolkit does not fix from a geometry - are taken by Meno's
@@ -525,7 +549,8 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   never the first by its name (the maintainer, 2026-11-02).
 - **What Meno does itself, it does unless a plugin was chosen for it.** Some
   roles need no plugin (`MENO_FILLS` in `lib/plugins/roles`: structures from
-  SMILES, and formulas drawn from molecules in 3D). There nobody's choosing is
+  SMILES, formulas drawn from molecules in 3D, and which stereoisomer each
+  molecule in 3D is). There nobody's choosing is
   Meno, whichever plugins are added, and no plugin is asked behind it:
   what Meno cannot do, it says. *Meno* stands first in the role's list in
   Settings, then each plugin that fills it. One chosen there does it on every
@@ -756,18 +781,25 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   past its time; how it ended is said with how it was made (*Rounds*).
   - The window is the chemist's (*New conformers within*, in kcal/mol):
     in Settings, Chemistry, 3D, for the page, and among a *Conformers*
-    step's options, Settings' its default. On the page Meno's is 5
-    kcal/mol until the chemist gives one, so that a 3D structure is made
-    from fresh Settings with nothing asked first - the maintainer's choice
-    (2026-11-08), no measured basis claimed. A step has none until given,
-    and is not ready until it has one: put down with none, its card opens
-    with the field focused (WORKFLOWS.md, *The window is the chemist's*);
-    run without one on structures drawn, it is refused at once in its
-    card's words ("Give the window for new conformers, in kcal/mol"):
+    step's options, Settings' its default. Until the chemist gives one it
+    is Meno's, 5 kcal/mol (`WITHIN_3D`, lib/chem/conformersSought), on the
+    page and for a step alike, so that a 3D structure is made and a step
+    runs with nothing asked first - the maintainer's choice, first for the
+    page (2026-11-08), then for a step too, no measured basis claimed: the
+    field's guide says it is Meno's, the chemist's to change. A step
+    whose window is no number is refused at once on structures drawn, in
+    its card's words ("Give the window for new conformers, in kcal/mol"):
     nothing is asked of the plugin, and no structure is set aside for it -
     never said as not made in 3D. A step keeps the options it was put down
     with (WORKFLOWS.md, decided: 17): one put down before Settings asked for
-    a number keeps asking for as many as the molecule needs. As a guide,
+    a number keeps asking for as many as the molecule needs. One that
+    holds no window of its own, as one saved when there was none to start
+    from, starts from Meno's too. What its run is known by says none for
+    it, as then, so that such a step that was done - a number of the
+    chemist's own, or molecules in 3D, where the window plays no part -
+    is done still; should Meno's number ever be another, a step that
+    holds none and ran with the one before does not say it has changed
+    (workflow/doers `windowMenos`). As a guide,
     2.73 kcal/mol at 298.15 K is a conformer a hundredth as populated as
     the lowest (RT ln 100).
   - A search that takes no draws is asked once, as before. So is one
@@ -1510,7 +1542,8 @@ The same for every plugin and for Meno's own parts:
     lib/chem/stereoOpen. Meno no longer asks it: what is open is read by
     Meno's candidates, chem/menoIsomers);
     `stereoisomers {molblocks, open, configured?, axes?, notEnumerated, most,
-    whole?, withinMs?, inThreeD, drawings?}` (the stereoisomers of what is
+    whole?, withinMs?, inThreeD, drawings?}` (asked only where the plugin is
+    chosen for the role, for all of a structure's at once: the stereoisomers of what is
     unassigned once `configured` is made - each tried in 3D, with
     `inThreeD`, holding `axes` as `conformers` does - the C=N bonds `notEnumerated` held while the rest are
     given and let go again, and what `configured` gives standing over what
@@ -2494,11 +2527,9 @@ comes in its own pull request.
   a structure made in 3D, a name looked up - and no plugin here fills it,
   the line that says so ("Needs a plugin: Structures in 3D, and their
   conformers.") offers the plugins online that fill it, each to
-  add: got, then set up as any plugin is, asking first. (The plugin for
-  stereoisomers is named only for a drawing that leaves a configuration
-  open: ethanol, or a drawing with its wedges, needs the one that makes
-  structures in 3D alone; where neither is here, that one is named first,
-  whatever is drawn.) Where the list is
+  add: got, then set up as any plugin is, asking first. (No plugin is
+  needed for the stereoisomers of a drawing: Meno counts them, so a
+  structure in 3D needs the one that makes it alone, whatever is drawn.) Where the list is
   not here yet, it offers to list them, asking first too; offline, it says
   the list needs the network. The list is fetched only with the
   chemist's consent - asked first, or already given for the list, when it

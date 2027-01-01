@@ -264,7 +264,7 @@ export const RUNS: Record<string, Run> = {
   "typefaces, those the computer has not": {
     answers: {
       font_families: () => Promise.reject(new Error("not listed")),
-      font_file: (of: { family: string; bold?: boolean }) => (of.family === "Liberation Sans" && !of.bold ? new ArrayBuffer(4) : Promise.reject(new Error("no such face"))),
+      font_file: (of: { family: string; weight?: number }) => (of.family === "Liberation Sans" && of.weight === undefined ? new ArrayBuffer(4) : Promise.reject(new Error("no such face"))),
     },
     go: async ({ step, lines }) => {
       const { cutRead, systemTypefaces, typefaceRead, useLabelFonts } = await import("../../ui/fonts/typefaces");

@@ -35,7 +35,7 @@ export function optionsNeed(s: Pick<WorkflowStep, "kind" | "by" | "options" | "b
  * What a *Conformers* step asked for as many as the molecule needs still
  * needs, where its plugin's search takes draws and so is asked in rounds
  * (lib/chem/conformersSought `roundsAsked`): its window for new conformers,
- * the chemist's own - its own, else Settings' - none until given.
+ * where what it holds - its own, else Settings', else Meno's - is no number.
  */
 export function roundsNeed(kind: StepKind, draws: boolean, values: OptionValues): string | undefined {
   if (kind !== "conformers" || !draws) return undefined;

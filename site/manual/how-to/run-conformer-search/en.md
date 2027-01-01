@@ -13,9 +13,9 @@ Put two structures on the page, make them one set, and send the whole set throug
 9. {#use-as-input} Choose *Use as input*. The two become one set, in a thin frame named *Input*, with a port, a small ring, on its right edge.
 10. {#wire-out} Press on the port and drag: a line, a wire, comes out of it. Let go on empty space to the right. The steps that can take the set are listed there.
 11. {#rdkit-group} Choose *RDKit* in the list. Its steps open under it.
-12. {#conformers} Choose *Conformers*. The step's card is put down, wired to the set, with a frame for its results, *Conformers*, to the right. The card is open at its options and asks for a window, in kcal/mol, for new conformers.
-13. {#window} Click the field *New conformers within* and type `3`. The search ends once a round of it brings no new conformer within 3 kcal/mol of the lowest. The window is a choice of yours: Meno sets none.
-14. {#close-options} Press Escape. The options close, and the card says *Ready*.
+12. {#conformers} Choose *Conformers*. The step's card is put down, wired to the set, with a frame for its results, *Conformers*, to the right. It can run with its options as they are, and says *Ready*.
+13. {#window} Click the card to choose it, and click it again to open its options. Double-click the `5` in the field *New conformers within* and type `3`. The search ends once a round of it brings no new conformer within 3 kcal/mol of the lowest. The 5 is Meno's choice, and yours to change.
+14. {#close-options} Press Escape. The options close, and the card still says *Ready*.
 15. {#wire-duplicates} Drag a wire out of the upper port on the search card's right edge, the one that leads to the frame *Conformers*, and let go on empty space lower and to the right. The steps that can follow are listed there.
 16. {#meno-group} Choose *Meno* in the list. Its steps open under it.
 17. {#duplicates} Choose *Remove duplicates*. Its card takes the place of the frame *Conformers*, wired after the search. It can run with its options as they are, and says *Ready*. It has two exits on its right edge: the upper one leads to a new frame, *Unlike*, and the lower one is named *Alike*.

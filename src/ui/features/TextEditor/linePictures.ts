@@ -230,13 +230,23 @@ export function linePicture(line: string, band: number, dpr: number, ink = INK, 
   return p;
 }
 
-/** The type ready to draw with, once its files have come. */
+/** Which of the type's files had come as the pictures there are were begun; null, not asked for yet. */
+let had: string | null = null;
+
+/** Whether the type has come once, so that a text may be drawn in its first frame. */
+export const typeHad = () => had !== null;
+
+/** The type ready to draw with, once its files have come: what was measured and drawn with fewer of them, done again. */
 export async function typeReady(): Promise<void> {
+  let has = "";
   try {
     await document.fonts.load(FONT, "Ag");
+    has = ["Ag", "\u3042"].map((letters) => document.fonts.check(FONT, letters)).join();
   } catch {
     // (drawn in the system's own until then)
   }
+  if (has === had) return;
+  had = has;
   widths.clear();
   placedCache.clear();
   baseline = null;

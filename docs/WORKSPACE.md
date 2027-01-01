@@ -626,8 +626,8 @@ Taken on 2026-10-13:
   how many stereoisomers - "1 stereocentre is drawn without a
   configuration, so this structure can be either of 2 stereoisomers" - the
   count being the different compounds, never two to the power of the
-  places. Up to 32 the card states how many can be made in 3D, each tried
-  (a bridgehead its rings hold one way is not counted twice:
+  places. Up to 32 the card states how many there are, none counted that its
+  rings cannot take (a bridgehead its rings hold one way is not counted twice:
   2-methylbicyclo[2.2.1]heptane drawn without configurations is 4; nor
   is a centre the rings through its bond hold to its neighbour: ibogaine
   is 4), and
@@ -635,7 +635,8 @@ Taken on 2026-10-13:
   any of up to 528 stereoisomers": the chain HOCH2-(CHOH)10-CH2OH; past ten
   open places, two to the power of the places; aconitine, its two cages
   counted one by one, up to 256) and offers *Make one*
-  alone, which makes the first of them that can be made in 3D. A
+  alone, which makes the first of them that can be made in 3D. The count is
+  Meno's, or a plugin's chosen in Settings to find stereoisomers. A
   *Stereoisomers* step makes more, up to its own *At most*.
   A drawing that stands for one stereoisomer is made at once,
   nothing asked; the note a structure read from text shows of its open
@@ -3650,6 +3651,9 @@ is asked, at hand or not. Pure logic in
     an alkali metal one to another such metal, each held by an atom that is
     no metal: two sodiums across an alkoxide's oxygens. A bond of a metal
     to an alkyl's, an aryl's or a carbonyl's carbon is none of these.
+  - Atoms of which one that is no metal has more than twelve neighbours by
+    distance are a crowd and no molecule - a disordered ion written over all
+    its places. Their orders are not read, and stay unknown.
   - An estimate is no answer where the lengths do not settle it
     (`lib/chem/orderSettled`): where the same hydrogens fit a compound two
     electrons away - a hydroquinone's dianion and its quinone, squarate,
@@ -3783,6 +3787,30 @@ is asked, at hand or not. Pure logic in
     edge: docs/LAYOUT-2D.md, section 7, *Which face the metal is on*; said
     where the drawing has none); a metal's charge (below); a charge
     or multiplicity it was calculated with that the formula does not have.
+  - **Held to what is drawn.** Each conformer a search gives is read before
+    any is counted, ranked or shown (`chem/heldAsAsked`), and kept only
+    where it has every centre, double bond, axis and run the drawing shows,
+    and what was chosen of what it leaves open. One that has not is another
+    stereoisomer: it is set aside, and *How it was made* says how many ("3
+    of 10 came out as another stereoisomer: set aside", *Stereo*). A wedge
+    at an atom that is no stereocentre asks nothing: two methyls on one
+    carbon, a cyclohexanol's OH. Where none of a search's conformers is as
+    asked, what came is shown and what was not kept is said, atom by atom.
+    So on the page, in a conversation and in a workflow's step. The mirror
+    image's block, where one of two enantiomers is made as the other's, is
+    the drawing's own with each wedge turned over (`chem/blocks3d`
+    `mirrorBlockOf`): a cage drawn in perspective states its centres in
+    both, by the wedges that say its depth.
+  - **By relation, not by label.** What a stereoisomer is asked by, and
+    held to, is how its centres stand to each other. In the trans
+    1,3,5-trimethylcyclohexane, one methyl across from two, either of the
+    two turned alone gives the same compound, so neither has a sense of its
+    own to keep; both turned give the cis one. So the three are held: a
+    centre is left free only where no way of turning it, alone or with the
+    other free ones, makes another compound (an isopropyl's CH; the C3 of a
+    pentane-2,3,4-triol whose C2 and C4 are alike) - `lib/chem/identity`
+    `tellingTogether`, asked by `chem/menoIsomers` `asGiven` and by
+    `chem/pageMirror` `elementsOf`.
   - **Which face of a ring in 3D.** A structure drawn with its metal on one
     of a ring's two unlike faces is made in 3D with it there. The toolkit
     that makes conformers has no word for it and gives both, so each that
@@ -4755,14 +4783,24 @@ partly out of view before, nor where the chemist has pressed or typed
 anything meanwhile. A molecule put down in 3D is seen
 whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
-to, and whether the view moves, all count them. Opened onto an empty page,
-it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`), as is a
-structure opened from an Office document, wherever on its page it was
-drawn, and a structure's file about the middle it was put at, or where some of it would
-be past the view's edge there, moved as little as shows it. Dropped on one,
-a file of either kind is fitted as that structure's is, about the point it
-was let go at (`fitDropped`). A page is empty where nothing is seen on it
+to, and whether the view moves, all count them.
+
+**A file that comes onto an empty page stands as large as what is pasted
+there**, by one rule (the maintainer, 2027-01-01; store `fitAsOpened`,
+`components/openingFit` `openedView`): a bond is as long on the screen as
+the view as it is has it - on a new page the length a bond drawn there has,
+two and a half times what it prints (`startingZoom`) - so that ethanol opened
+and ethanol pasted are the same size. It is in the middle of the view: the
+middle of a structure's atoms, or of a molecule in 3D; of a drawing's file
+from a plugin's reader, the middle of all it holds, its words and arrows
+however far to one side. The view is moved as little as shows the whole of
+it, and goes farther out only where it does not fit; never nearer - that is
+*Fit to content*'s. So however it comes: opened, dropped (what was let go to
+one side comes to the middle), one of several, handed to Meno by the system,
+the file a tab or the web element starts with, or two files answered as one
+molecule's frames; a structure and a molecule in 3D alike. A saved
+workspace, and a structure opened from an Office document (`keepFit`), are
+fitted in the view as a canvas opens. A page is empty where nothing is seen on it
 (`nothingOnPage`): one that holds an arrow, a shape or a stroke alone is
 none, and what comes there leaves its view as it would any other's. The step that
 put it there undone, the view eases back to where it was, and to it again

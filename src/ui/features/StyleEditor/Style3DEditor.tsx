@@ -20,6 +20,7 @@ import {
   type Style3DChoice,
   type Style3DField,
 } from "../../../lib/chem/style3d";
+import PageOver from "../../controls/PageOver";
 import { endsShow } from "../Workspace/utils/molecule3d";
 import HideHydrogensAsk from "./HideHydrogensAsk";
 import { useAtLeastWide } from "./sideBySide";
@@ -79,20 +80,25 @@ export default function Style3DEditor({
     <div ref={setBox} className={roomy ? "flex gap-8 items-start" : "flex flex-col gap-6"}>
       <div className="min-w-0 flex-1">
         <StylePicker3D choice={choice} style={style} editing={editing} onEdit={setEditing} onChange={onChange} />
-        <div className="mt-6 flex items-center gap-2">
-          <h3 className="flex-1 text-sm font-semibold text-gh-black">
-            {editedName}
-            {own && <span className="ml-2 text-xs font-normal text-gh-gray">Your style</span>}
-          </h3>
-          {changed > 0 && (
-            <button
-              onClick={() => onChange({ ...choice, looks: Object.fromEntries(Object.entries(choice.looks).filter(([id]) => id !== editing)) })}
-              className="h-8 px-3 rounded-md border border-gh-line bg-white text-xs text-gh-black hover:bg-gh-base whitespace-nowrap"
-              title={`Take all ${changed} changes to ${editedName} back`}
-            >
-              Reset {editedName} ({changed})
-            </button>
-          )}
+        {/* (another style chosen: its name goes over the last one's, here and by the preview, as its card's border does) */}
+        <div className="mt-6">
+          <PageOver page={editing}>
+            <div className="flex items-center gap-2">
+              <h3 className="flex-1 text-sm font-semibold text-gh-black">
+                {editedName}
+                {own && <span className="ml-2 text-xs font-normal text-gh-gray">Your style</span>}
+              </h3>
+              {changed > 0 && (
+                <button
+                  onClick={() => onChange({ ...choice, looks: Object.fromEntries(Object.entries(choice.looks).filter(([id]) => id !== editing)) })}
+                  className="h-8 px-3 rounded-md border border-gh-line bg-white text-xs text-gh-black hover:bg-gh-base whitespace-nowrap"
+                  title={`Take all ${changed} changes to ${editedName} back`}
+                >
+                  Reset {editedName} ({changed})
+                </button>
+              )}
+            </div>
+          </PageOver>
         </div>
         {lookGroups.map((group) => (
           <section key={group} className="mt-3">
@@ -163,15 +169,23 @@ export default function Style3DEditor({
         {/* (what it shows, said: the style being set, as a molecule in it is drawn) */}
         <div className="flex items-baseline gap-2 min-w-0">
           <span className="text-xs font-semibold uppercase tracking-wider text-gh-gray">Preview</span>
-          <span className="min-w-0 truncate text-sm font-medium text-gh-black">{editedName}</span>
+          <div className="min-w-0 flex-1 text-sm font-medium text-gh-black">
+            <PageOver page={editing}>
+              <div className="truncate">{editedName}</div>
+            </PageOver>
+          </div>
         </div>
         <div className="mt-2 h-80 rounded-lg border border-gh-line bg-white overflow-hidden" aria-label={`A molecule drawn in ${editedName}`}>
           <Preview3D style={shownStyle} look={shownLook} onDouble={() => setEditing(choice[other])} />
         </div>
-        <p className="mt-1.5 text-[11px] text-gh-gray">
-          A molecule in {editedName}, the style being set, as it looks on the canvas and in exported pictures. Drag it to turn it;
-          double-click it for {styleName3d(choice, choice[other])}.
-        </p>
+        <div className="mt-1.5 text-[11px] text-gh-gray">
+          <PageOver page={editing}>
+            <p>
+              A molecule in {editedName}, the style being set, as it looks on the canvas and in exported pictures. Drag it to turn it;
+              double-click it for {styleName3d(choice, choice[other])}.
+            </p>
+          </PageOver>
+        </div>
       </div>
       <AnimatePresence>
         {asking && (

@@ -1,4 +1,5 @@
 // A structure drawn, roughly in space as a plugin answers it, each ring bound face-on with its metal on the face asked.
+import { elementsOf } from "../pageMirror";
 import type { Conformers } from "../../../../../lib/roles/client";
 import type { Model } from "../../store/types";
 import { facesDrawn } from "../facesDrawn";
@@ -8,9 +9,11 @@ type P = [number, number, number];
 /** The places of `part`'s atoms, in its order: a metal at the origin, each ring of two unlike faces flat over it or under it - `hands`, by ring, 1 with the metal on the face drawn, -1 on the other - and each other atom clear of the rest; `k` tells one from another. */
 export function frameOf(part: Model, hands: readonly (1 | -1)[], k = 0): number[] {
   // (two atoms on one atom 1.9 apart or more, and any others not bonded 2.4: what a made structure's checks let stand)
+  // (and its centres as they are drawn: a frame of another stereoisomer is set aside for that alone - chem/heldAsAsked)
+  const asked = elementsOf(part, { centres: [], doubles: [] }) ?? [];
   for (let spin = k; spin < k + 40; spin += 0.37) {
     const { frame, least } = laidOut(part, hands, spin);
-    if (least > 1) return frame;
+    if (least > 1 && asked.every((x) => x.held(frame))) return frame;
   }
   throw new Error("no such places: a ring drawn flat, or too crowded");
 }

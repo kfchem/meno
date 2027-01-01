@@ -8,7 +8,7 @@
  */
 import { raisedCharge } from "../../../../lib/chem/abbreviations";
 import { captionRuns, wordSpace, type CaptionPlaces, type CaptionSet } from "../../../../lib/chem/captions";
-import { boldLabel, labelBox, runsPlaces, runsWidth, type Atom, type LabelSet, type TextItem, type TextRun, type Writing } from "../../../../lib/chem/layout2d";
+import { labelBox, runsPlaces, runsWidth, weightedLabel, type Atom, type LabelSet, type LayoutOptions, type TextItem, type TextRun, type Writing } from "../../../../lib/chem/layout2d";
 import { labelRunsOver, rAtomTyped } from "../../../../lib/chem/rNumbers";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { letterStarts } from "../../../../lib/text/editing";
@@ -71,8 +71,8 @@ export function writtenLetters(text: string, fs: number, set: LabelSet, over?: L
   return { laid, dx, items: laid.items.map((t) => ({ ...t, x: t.x + dx })), places: { at, lines: [{ y: 0, x0: dx - wide / 2, x1: dx + wide / 2 }] } };
 }
 
-/** A label's letters `items` as they are written over atom `a`: bold where its label is (`Atom.weight`), as they are drawn once kept. */
-export const lettersOver = (a: Pick<Atom, "weight"> | undefined, items: TextItem[]): TextItem[] => (a?.weight === "bold" ? items.map(boldLabel) : items);
+/** A label's letters `items` as they are written over atom `a`: heavier or lighter where its label is (lib/chem/layout2d `weightedLabel`), as they are drawn once kept. */
+export const lettersOver = (a: Pick<Atom, "weight"> | undefined, items: TextItem[], opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight"> = {}): TextItem[] => (a?.weight ? items.map((t) => weightedLabel(t, a.weight, opts)) : items);
 
 /**
  * How long an atom's bonds take to make room for a label being written over

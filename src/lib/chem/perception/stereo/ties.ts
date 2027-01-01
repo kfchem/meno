@@ -27,45 +27,123 @@ export function tiesOf(g: TiedGraph): Tie[] {
     around[b.a].push(b.b);
     around[b.b].push(b.a);
   }
-  const apart = (p: readonly number[], q: readonly number[]) => !p.some((x) => q.includes(x));
+  const waysFrom = waysIn(around);
   const out: Tie[] = [];
   for (let a = 0; a < g.atoms.length; a++) {
     if (around[a].length < 3) continue;
-    // (every path out of `a` of up to TIE_BRIDGE_MOST + 1 bonds, by the atom it ends at: its atoms between)
-    const paths = new Map<number, number[][]>();
-    const walk = (at: number, between: number[]) => {
-      for (const n of around[at]) {
-        if (n === a || between.includes(n)) continue;
-        if (between.length) paths.set(n, [...(paths.get(n) ?? []), between]);
-        if (between.length < TIE_BRIDGE_MOST) walk(n, [...between, n]);
-      }
-    };
-    walk(a, []);
-    for (const [b, ps] of paths) {
-      if (b < a) continue;
+    for (const { b, three, two } of waysFrom(a)) {
       // (a cage: three bridges sharing no atom)
-      let three: number[][] | null = null;
-      for (let i = 0; i < ps.length && !three; i++)
-        for (let j = i + 1; j < ps.length && !three; j++)
-          for (let k = j + 1; k < ps.length && !three; k++) if (apart(ps[i], ps[j]) && apart(ps[i], ps[k]) && apart(ps[j], ps[k])) three = [ps[i], ps[j], ps[k]];
-      if (three) {
-        out.push({ a, b, ta: three.map((p) => p[0]), tb: three.map((p) => p[p.length - 1]) });
+      const bridges = three();
+      if (bridges) {
+        out.push({ a, b, ta: bridges.map((p) => p[0]), tb: bridges.map((p) => p[p.length - 1]) });
         continue;
       }
       // (a small fused bicycle: a and b bonded, two rings through their bond of TIE_FUSED_MOST atoms between, or fewer, in all)
       if (!around[a].includes(b)) continue;
-      const two = ps.flatMap((p, i) => ps.slice(i + 1).flatMap((q) => (apart(p, q) && p.length + q.length <= TIE_FUSED_MOST ? [[p, q]] : [])))[0];
-      if (two) out.push({ a, b, ta: [b, two[0][0], two[1][0]], tb: [a, two[0][two[0].length - 1], two[1][two[1].length - 1]] });
+      const rings = two();
+      if (rings) out.push({ a, b, ta: [b, rings[0][0], rings[1][0]], tb: [a, rings[0][rings[0].length - 1], rings[1][rings[1].length - 1]] });
     }
   }
   // (two donors tied as a cage's bridgeheads already, by the same three ways between them - a triazacyclohexane's - are not tied twice)
   const tied = new Set(out.map((t) => pairOf(t.a, t.b)));
-  for (const t of ringsOnMetals(g, around)) {
-    if (tied.has(pairOf(t.a, t.b))) continue;
-    tied.add(pairOf(t.a, t.b));
-    out.push(t);
-  }
+  out.push(...ringsOnMetals(g, around, tied));
   return out;
+}
+
+/** Whether two ways share no atom. */
+const apart = (p: readonly number[], q: readonly number[]) => !p.some((x) => q.includes(x));
+
+/**
+ * The ways from an atom to each higher one within reach, by one to TIE_BRIDGE_MOST atoms between, asked for only as far as a tie needs
+ * them: the first three that share no atom (`three`), the first two of TIE_FUSED_MOST atoms in all (`two`), in the order of the bonds.
+ *
+ * A crystal's ion disordered over many places can come as one graph of some fifty atoms, each bonded to nearly every other, with millions
+ * of ways from each atom. They are never listed. Where three ways share no atom, and are the first such three, each of them is the first
+ * way of all that keeps clear of the other two: were there an earlier one, it would take its place and the three would come earlier. So
+ * only the ways are needed that are first past some six atoms or fewer (`needed`), and a way that is first past a set of atoms is found
+ * by asking for the first of all, then, past each of its own atoms in turn, for the first that is left, and so on, six deep at the most.
+ */
+function waysIn(around: readonly (readonly number[])[]) {
+  /** The first way from `a` to `b` by one to `most` atoms, none of them in `not`; null where there is none. */
+  const first = (a: number, b: number, most: number, not: readonly number[]): number[] | null => {
+    const free = (x: number) => x !== a && x !== b && !not.includes(x);
+    const last = new Set(around[b].filter(free));
+    if (!last.size) return null;
+    const no = new Set<number>();
+    for (const x of around[a]) {
+      if (!free(x)) continue;
+      for (const y of around[x]) {
+        if (y === b) return [x];
+        if (most < 2 || y === x || no.has(y) || !free(y)) continue;
+        // (an atom that leads on to none of them, whatever came before it, is asked once)
+        if (!last.has(y) && !(most > 2 && around[y].some((z) => z !== y && last.has(z)))) {
+          no.add(y);
+          continue;
+        }
+        for (const z of around[y]) {
+          if (z === b) return [x, y];
+          if (most > 2 && z !== x && z !== y && last.has(z)) return [x, y, z];
+        }
+      }
+    }
+    return null;
+  };
+  /** Where each step of a way stands among its atom's bonds: an earlier way has the lower number at the first step they differ in. */
+  const steps = (a: number, way: readonly number[], b: number) => [...way, b].map((x, k) => around[k ? way[k - 1] : a].indexOf(x));
+  const inOrder = (p: readonly number[], q: readonly number[]) => {
+    const k = p.findIndex((x, i) => x !== q[i]);
+    return k < 0 ? p.length - q.length : k >= q.length ? 1 : p[k] - q[k];
+  };
+  /** Every way from `a` to `b` by `most` atoms or fewer that is the first past some `past` atoms or fewer. */
+  const needed = (a: number, b: number, most: number, past: number): number[][] => {
+    const found = new Map<string, number[]>();
+    const asked = new Set<string>();
+    const ask = (not: readonly number[]) => {
+      const key = [...not].sort((p, q) => p - q).join();
+      if (asked.has(key)) return;
+      asked.add(key);
+      const way = first(a, b, most, not);
+      if (!way) return;
+      found.set(way.join(), way);
+      if (not.length < past) for (const x of way) ask([...not, x]);
+    };
+    ask([]);
+    return [...found.values()];
+  };
+  const sorted = (a: number, ways: readonly number[][], b: number) =>
+    ways.map((way) => ({ way, at: steps(a, way, b) })).sort((p, q) => inOrder(p.at, q.at)).map(({ way }) => way);
+
+  const three = (a: number, b: number): number[][] | null => {
+    // (the first way, the first clear of it and the first clear of both, where there are such, are the first three)
+    const p = first(a, b, TIE_BRIDGE_MOST, []);
+    const q = p && first(a, b, TIE_BRIDGE_MOST, p);
+    const r = q && first(a, b, TIE_BRIDGE_MOST, [...p, ...q]);
+    if (r) return [p, q, r];
+    const ways = sorted(a, needed(a, b, TIE_BRIDGE_MOST, 2 * TIE_BRIDGE_MOST), b);
+    for (let i = 0; i < ways.length; i++) {
+      const clear = ways.slice(i + 1).filter((w) => apart(w, ways[i]));
+      for (let j = 0; j < clear.length; j++) for (let k = j + 1; k < clear.length; k++) if (apart(clear[j], clear[k])) return [ways[i], clear[j], clear[k]];
+    }
+    return null;
+  };
+  const two = (a: number, b: number): [number[], number[]] | null => {
+    const all = new Map([1, 2, 3].flatMap((most) => needed(a, b, most, TIE_BRIDGE_MOST).map((w) => [w.join(), w] as const)));
+    const ways = sorted(a, [...all.values()], b);
+    for (let i = 0; i < ways.length; i++) for (let j = i + 1; j < ways.length; j++) if (ways[i].length + ways[j].length <= TIE_FUSED_MOST && apart(ways[i], ways[j])) return [ways[i], ways[j]];
+    return null;
+  };
+
+  return (a: number) => {
+    const reach = new Map([[a, 0]]);
+    for (const [x, n] of reach) if (n <= TIE_BRIDGE_MOST) for (const y of around[x]) if (!reach.has(y)) reach.set(y, n + 1);
+    const ends: { b: number; at: number[] }[] = [];
+    for (const b of reach.keys()) {
+      if (b <= a || around[b].length < 3) continue;
+      const way = first(a, b, TIE_BRIDGE_MOST, []);
+      if (way) ends.push({ b, at: steps(a, way, b) });
+    }
+    return ends.sort((p, q) => inOrder(p.at, q.at)).map(({ b }) => ({ b, three: () => three(a, b), two: () => two(a, b) }));
+  };
 }
 
 const pairOf = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
@@ -87,25 +165,20 @@ const pairOf = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
  * - A donor with a second bridge to another of the ring's, of any length, is not tied by the ring. Which of its two bridges is on the
  *   far side is a choice of its own: with two alike no centre comes of it, with two unlike one does, and either way it says nothing of
  *   how the ring's other donors stand.
+ *
+ * `tied`: the pairs tied already, to which these are added. A ring is looked at only where two of its donors are not tied yet: two with
+ * two ways between them besides the metal are a cage's bridgeheads, so in a crowd of atoms all joined to each other none is left.
  */
-function ringsOnMetals(g: TiedGraph, around: readonly (readonly number[])[]): Tie[] {
+function ringsOnMetals(g: TiedGraph, around: readonly (readonly number[])[], tied: Set<string>): Tie[] {
   const out: Tie[] = [];
   for (let m = 0; m < g.atoms.length; m++) {
     const on = donorsOn(g, around, m);
     if (!on) continue;
     const { donors, waysFrom, bridged, links } = on;
-    // (each ring once: from its lowest donor, the donor after it lower than the one before it)
-    const rings: { at: number[]; links: number[][] }[] = [];
-    const close = (at: number[], between: number[][]) => {
-      const taken = new Set(between.flat());
-      for (const { to, between: link } of links.get(at[at.length - 1])!) {
-        if (link.some((x) => taken.has(x))) continue;
-        if (to === at[0] && at.length >= 3 && at[1] < at[at.length - 1]) rings.push({ at, links: [...between, link] });
-        else if (to > at[0] && !at.includes(to) && at.length < 4) close([...at, to], [...between, link]);
-      }
-    };
-    for (const d of donors) close([d], []);
-    for (const { at, links: round } of rings) {
+    const loose = (at: readonly number[]) => at.some((d, k) => at.slice(k + 1).some((e) => !tied.has(pairOf(d, e))));
+    if (!loose(donors)) continue;
+    const worth = ringsWorth(donors, links, loose);
+    const tie = (at: readonly number[], round: readonly number[][]) => {
       const n = at.length;
       const inRing = new Set([...at, ...round.flat()]);
       const next = (k: number) => round[k][0];
@@ -113,16 +186,62 @@ function ringsOnMetals(g: TiedGraph, around: readonly (readonly number[])[]): Ti
       const fourth = (k: number) => around[at[k]].filter((x) => x !== m && !inRing.has(x));
       // (a donor's arm back to the metal: its one neighbour that is neither the metal nor of the ring)
       const armed = (k: number) => fourth(k).some((x) => waysFrom(at[k], ARM_RING_MOST - 3, x).some((w) => !w.between.some((y) => inRing.has(y))));
-      const held = at.map((_, k) => k).filter((k) => (n === 3 || armed(k)) && !fourth(k).some((x) => bridged(x, at[k], inRing)));
-      if (held.length < (n === 3 ? 2 : 3)) continue;
+      const held = at.map((_, k) => k).filter((k) => !fourth(k).some((x) => bridged(x, at[k], inRing)) && (n === 3 || armed(k)));
+      if (held.length < (n === 3 ? 2 : 3)) return;
       held.forEach((k, i) => {
         for (const l of held.slice(i + 1)) {
           const [p, q] = at[k] < at[l] ? [k, l] : [l, k];
+          if (tied.has(pairOf(at[p], at[q]))) continue;
+          tied.add(pairOf(at[p], at[q]));
           out.push({ a: at[p], b: at[q], ta: [next(p), m, before(p)], tb: [before(q), m, next(q)], metal: m });
         }
       });
-    }
+    };
+    // (each ring once: from its lowest donor, the donor after it lower than the one before it)
+    const close = (at: number[], between: number[][]) => {
+      const taken = new Set(between.flat());
+      for (const { to, between: link } of links.get(at[at.length - 1])!) {
+        if (link.some((x) => taken.has(x))) continue;
+        if (to === at[0]) {
+          if (at.length >= 3 && at[1] < at[at.length - 1] && loose(at)) tie(at, [...between, link]);
+        } else if (to > at[0] && worth.has([...at, to].join())) close([...at, to], [...between, link]);
+      }
+    };
+    for (const d of donors) close([d], []);
   }
+  return out;
+}
+
+/**
+ * The beginnings, donor by donor, of the rings of three or four of a metal's donors that can tie any: told from the donors alone, before
+ * any way between them is chosen. Two of the ring's donors are not tied yet (`loose`), and no two have more ways between them, none
+ * sharing an atom with another, than the ring's own atoms can stand in: with one more, a way is left clear of the ring, a second bridge
+ * by which neither donor is tied, and a ring with two such donors ties none. Of `n` links of LINK_MOST atoms at the most, one between
+ * two donors next to each other is one of those ways itself, and every other atom stands in one way at the most.
+ */
+function ringsWorth(donors: readonly number[], links: ReadonlyMap<number, readonly { to: number; between: number[] }[]>, loose: (at: readonly number[]) => boolean): Set<string> {
+  const clear = new Map<string, number>();
+  for (const [d, ways] of links) {
+    const taken = new Map<number, Set<number>>();
+    const count = new Map<number, number>();
+    for (const { to, between } of ways) {
+      const of = taken.get(to) ?? new Set<number>();
+      taken.set(to, of);
+      if (between.some((x) => of.has(x))) continue;
+      for (const x of between) of.add(x);
+      count.set(to, (count.get(to) ?? 0) + 1);
+    }
+    for (const [to, n] of count) clear.set(pairOf(d, to), Math.max(n, clear.get(pairOf(d, to)) ?? 0));
+  }
+  const joined = (p: number, q: number, n: number) => clear.has(pairOf(p, q)) && clear.get(pairOf(p, q))! <= 1 + LINK_MOST * (n - 1);
+  const out = new Set<string>();
+  const close = (at: number[]) => {
+    const n = at.length;
+    const across = n < 4 || Math.max(clear.get(pairOf(at[0], at[2])) ?? 0, clear.get(pairOf(at[1], at[3])) ?? 0) <= LINK_MOST * n;
+    if (n >= 3 && at[1] < at[n - 1] && across && at.every((d, k) => joined(d, at[(k + 1) % n], n)) && loose(at)) for (let k = 2; k <= n; k++) out.add(at.slice(0, k).join());
+    if (n < 4) for (const to of donors) if (to > at[0] && !at.includes(to) && joined(at[n - 1], to, 4)) close([...at, to]);
+  };
+  for (const d of donors) close([d]);
   return out;
 }
 

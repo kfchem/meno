@@ -11,7 +11,7 @@ import { abbreviationOf, apartAtCounts, customAbbreviations, italicUnits, labelR
 import { anionCharge, chargeFigures, chargeWritten, elementHasCharge } from "./chargeWritten";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
-import { ACS_LABEL_SET, automaticBaseline, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
+import { ACS_LABEL_SET, automaticBaseline, inTypeface, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
 import { drawnOutFor, headsOf, wordsHead, wordsLines, type LaidArrow } from "./arrowBranches";
 import { wordsLine, type SchemeArrow } from "./reactionScheme";
 import { smilesWord } from "./smilesWords";
@@ -1036,7 +1036,7 @@ export type Words = { text: string; x: number; y: number; width?: number; align?
 
 /** The way words are set: the drawing's labels' (`set`), in their own typeface where they have one. */
 export function wordsLabelSet(c: { font?: string }, set: LabelSet): LabelSet {
-  return c.font ? { ...set, fontFamily: c.font } : set;
+  return c.font ? inTypeface(set, c.font) : set;
 }
 
 /**

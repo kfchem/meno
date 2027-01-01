@@ -1058,7 +1058,7 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
 });
 
 describe("the Label weight row (docs/EDITOR-2D.md, *Label weight*)", () => {
-  const labelWeight = { bold: true, set: none };
+  const labelWeight = { bold: true, names: ["Regular", "Bold"] as [string, string], set: none };
   const bondKind = { current: "single" as const, choose: none };
   const magnify = { now: 1, set: none };
   const parts = { menu: "parts" as const, thing: "This atom", count: "3 atoms, 2 bonds", more: true, ofKind: "3 atoms", whole: false };

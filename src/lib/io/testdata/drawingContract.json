@@ -394,7 +394,8 @@
     "weight": {
      "is": "one-of",
      "of": [
-      "bold"
+      "bold",
+      "regular"
      ]
     },
     "chargeAt": {

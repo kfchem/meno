@@ -3,17 +3,26 @@
  * the one door (chem/fromSmiles `smilesArriving`), with its name in its record; and what is said of them once they are there - those left
  * out, what a drawing does not show, and the stereo they leave open, counted together, with the structures that leave it.
  */
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { wordsSet } from "../../../../lib/chem/captions";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { arrowEnds } from "../../../../lib/chem/reactionScheme";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import type { Property } from "../../../../lib/entry";
+import { drawnBox } from "../../../../utils/importers";
 import { smilesArriving } from "../chem/cleaningAsked";
 import { OPEN_NOT_TOLD, smilesSaid, withoutStereoOpen, type Arrived, type Opens, type OpenTold, type StereoOpen } from "../chem/openSaid";
 import { drawnHashesAsked } from "../workflow/entries";
-import type { DrawnModel } from "../store/types";
+import type { Drawn, DrawnModel, Model } from "../store/types";
+import { editorLayoutOptions } from "../layoutOptions";
+import { movedBy, numberedApart } from "./renumbered";
 import type { ListedSmiles } from "./smilesList";
 
 export type ListDrawn = {
   /** Those laid out, in the list's order. */
   drawn: DrawnModel[];
+  /** Where a line of the list is a reaction: all of them as they go on the page, one under another, each name before its line - no set, which holds structures and no arrow. */
+  rows?: Drawn;
   /** What is said of them as they go down: none where there is nothing to say. */
   said: (open?: OpenTold) => string;
   /** What they leave open, their atoms told by their places among all of theirs. */
@@ -75,8 +84,10 @@ export async function smilesListDrawn(rows: readonly ListedSmiles[], style: Draw
     const said = smilesSaid(arrived);
     if (said) about.set(said, [...(about.get(said) ?? []), row]);
   }
+  const laid = came.some(({ arrived }) => arrived.arrows?.length) ? inRows(came, style) : undefined;
   return {
     drawn,
+    ...(laid ? { rows: laid } : {}),
     opens: opensOfAll(came.map((c) => c.arrived)),
     said: (open) =>
       [
@@ -87,6 +98,37 @@ export async function smilesListDrawn(rows: readonly ListedSmiles[], style: Draw
         .filter(Boolean)
         .join(" "),
   };
+}
+
+/** How far apart the rows of a list with a reaction in it are, and a name from its row: in bonds. */
+const ROW_GAP_BONDS = 2;
+
+/** A list with a reaction in it, as it goes on the page: each line's structure or scheme a row, one under another, their left ends in line, each one's name as words before it, at its arrow's height. */
+function inRows(came: readonly { row: ListedSmiles; arrived: Arrived }[], style: DrawingStyle): Drawn {
+  const gap = ROW_GAP_BONDS * NOMINAL_BOND_LENGTH;
+  const opts = editorLayoutOptions(style);
+  const models: Model[] = [];
+  const arrows: NonNullable<Drawn["arrows"]> = [];
+  const pluses: NonNullable<Drawn["pluses"]> = [];
+  const captions: NonNullable<Drawn["captions"]> = [];
+  let top = 0;
+  for (const { row, arrived } of came) {
+    const ends = (arrived.arrows ?? []).flatMap((a) => Object.values(arrowEnds(a)));
+    const ink = drawnBox(arrived);
+    const box = { x0: Math.min(ink.minX, ...ends.map((p) => p.x)), y0: Math.min(ink.minY, ...ends.map((p) => p.y)), y1: Math.max(ink.maxY, ...ends.map((p) => p.y)) };
+    const [dx, dy] = [-box.x0, top - box.y1];
+    const moved = <T extends { x: number; y: number }>(t: T): T => ({ ...t, x: t.x + dx, y: t.y + dy });
+    models.push(movedBy({ atoms: arrived.atoms, bonds: arrived.bonds }, dx, dy));
+    for (const a of arrived.arrows ?? []) arrows.push({ ...moved(a), id: arrows.length + 1 });
+    for (const p of arrived.pluses ?? []) pluses.push({ ...moved(p), id: pluses.length + 1 });
+    if (row.name) {
+      const y = arrived.arrows?.length ? arrived.arrows[0].y : (box.y0 + box.y1) / 2;
+      const { halfW } = wordsSet({ text: row.name, x: 0, y: 0 }, opts, labelSetOf(opts));
+      captions.push({ id: captions.length + 1, x: -gap - halfW, y: y + dy, text: row.name });
+    }
+    top -= box.y1 - box.y0 + gap;
+  }
+  return { ...numberedApart(models), arrows, ...(pluses.length ? { pluses } : {}), ...(captions.length ? { captions } : {}) };
 }
 
 /** What several structures leave open, worked out one after another and counted together; not told only where nothing is known to be open and one of them could not be told. */

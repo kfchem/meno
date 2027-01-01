@@ -107,6 +107,14 @@ describe("the plugin chosen for it reads and draws, first and alone", () => {
     expect(there.asked).toEqual(["from_smiles CCO"]);
   });
 
+  it("what stands between bars after a SMILES is not sent, and is said beside the drawing", async () => {
+    const drawn = await structureFromSmiles("C[C@H](F)Cl |&1:1|");
+    expect(there.asked).toEqual(["from_smiles C[C@H](F)Cl"]);
+    expect(drawn.unshown).toEqual([expect.stringContaining("AND and OR groups")]);
+    expect((await structureFromSmiles("CC(C |&1:1|")).unshown).toEqual(["What the text says after the SMILES, between bars, is not drawn."]);
+    expect((await structureFromSmiles("CCO")).unshown).toBeUndefined();
+  });
+
   it("a SMILES's block, and a molecule in 3D, its orders with it", async () => {
     expect(await smilesBlock("[He]")).toContain("COUNTS 3 2 ");
     const { model, ordersUnknown } = await formula(ethene);

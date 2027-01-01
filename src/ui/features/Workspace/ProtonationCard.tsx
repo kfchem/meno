@@ -1,4 +1,6 @@
 import { motion } from "motion/react";
+import { DROP } from "../../theme/motion";
+import { useLeaving } from "../../theme/leaving";
 import { useEffect, useMemo, useState } from "react";
 import { chargeText } from "../../../lib/chem/molecule";
 import { atomsNamed, formName, keptAsDictionary, protonatedSpecies, siteName, type Protonation } from "./chem/protonate";
@@ -38,6 +40,8 @@ export default function ProtonationCard({
   const [error, setError] = useState<string | null>(null);
   const chosen = useMemo(() => ({ forms, charges }), [forms, charges]);
   const species = useMemo(() => protonatedSpecies(p, chosen), [p, chosen]);
+  // (going, it is answered no more as it fades - theme/leaving)
+  const { held } = useLeaving();
   // (Escape lets it go - but not while its hydrogens are being added: they would be added after it had gone)
   useCardEscape(() => {
     if (!busy) onCancel();
@@ -74,10 +78,8 @@ export default function ProtonationCard({
     <motion.div
       role="dialog"
       aria-labelledby="protonation-title"
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
+      {...held}
       style={beside}
       className={`absolute ${beside ? "" : "top-3 left-1/2 -translate-x-1/2 max-h-[80%]"} z-50 w-[440px] max-w-[90%] flex flex-col rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black`}
       onMouseDown={(e) => e.stopPropagation()}

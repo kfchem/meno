@@ -8,7 +8,7 @@ import type { Model } from "../store/types";
 import { smilesUnplaced } from "../utils/smilesDrawn";
 import { cleanUp } from "./cleanUp";
 import { smilesDrawing } from "./fromSmiles";
-import { identityOfDrawn } from "./identityOf";
+import { identityOfDrawn, structureInputOf } from "./identityOf";
 import { liesOnItself } from "./namedWhereCrossed";
 
 // A ring of nine whose three donors cap a metal (./crownOnMetal), seen from the side: the three lines through the metal, the ring's bonds one long, one crossing with a gap.
@@ -25,6 +25,7 @@ const COMPLEXES: [string, string, number][] = [
   ["the N of 1,4,7-triazacyclononane, three CO", `[Mo]12(<-${CO})(<-${CO})(<-${CO})<-[NH]3CC[NH]->1CC[NH]->2CC3`, 1],
   ["the S of 1,4,7-trithiacyclononane, three CO", `[Mn+]12(<-${CO})(<-${CO})(<-${CO})<-S3CCS->1CCS->2CC3`, 1],
   ["a methyl on each N, three chlorides", "Cl[Ru]12(Cl)(Cl)<-N3(C)CCN->1(C)CCN->2(C)CC3", 1],
+  ["an oxalate and a chloride below", "Cl[Co]123(OC(=O)C(=O)O1)<-[NH]4CC[NH]->2CC[NH]->3CC4", 1],
   ["two rings on one metal", "[Co+3]1234(<-[NH]5CC[NH]->1CC[NH]->2CC5)<-[NH]5CC[NH]->3CC[NH]->4CC5", 2],
 ];
 
@@ -189,5 +190,42 @@ describe("a page with a capped metal, cleaned up by its command", () => {
       expect(el(now[0], acrossMethyl(now[0])).el).toBe(el(m, other).el);
       expect(seen(now[0]).ring).toEqual([30, 90, 150]);
     }
+  });
+});
+
+describe("a ring that caps a metal another ligand holds by two donors", () => {
+  const BPY = "Cl[Ru+]123(<-n4ccccc4-c4ccccn->14)<-[NH]4CC[NH]->2CC[NH]->3CC4";
+  const lines = [30, 90, 150, 210, 270, 330];
+
+  it.each([
+    ["a bipyridine", BPY],
+    ["a phenanthroline", "[OH2]->[Ru+2]123(<-n4cccc5ccc6cccn->1c6c54)<-[NH]4CC[NH]->2CC[NH]->3CC4"],
+    ["an acetylacetonate, a methyl on each N", "Cl[Ru+]123(OC(C)=CC(C)=O->1)<-N4(C)CCN->2(C)CCN->3(C)CC4"],
+    ["a diphosphine with its phenyls", "Cl[Ru+]123(<-P(c4ccccc4)(c4ccccc4)CCP->1(c4ccccc4)c4ccccc4)<-[NH]4CC[NH]->2CC[NH]->3CC4"],
+    ["a diphosphine of one carbon, a ring of four with the metal", "Cl[Ru+]123(<-P(c4ccccc4)(c4ccccc4)CP->1(c4ccccc4)c4ccccc4)<-[NH]4CC[NH]->2CC[NH]->3CC4"],
+  ])("%s: its two donors side by side below, one across from the ring's middle donor, nothing on anything but the one bridge; and nothing refused", async (_name, smiles) => {
+    const m = await smilesDrawing(smiles, MENO);
+    const s = seen(m);
+    expect(s.ways).toEqual(lines);
+    expect(liesOnItself(m).length).toBe(1);
+    expect(s.gaps.length).toBe(1);
+    // (the one ligand of one donor beside the lowest line, so that the other two stand side by side)
+    const at = new Map(m.atoms.map((a) => [a.id, a]));
+    const alone = m.bonds.flatMap((b) => (b.a === s.metal ? [b.b] : b.b === s.metal ? [b.a] : [])).map((d) => at.get(d)!).find((d) => ["Cl", "O"].includes(d.el) && !m.bonds.some((b) => (b.a === d.id || b.b === d.id) && b.a !== s.metal && b.b !== s.metal))!;
+    const metal = at.get(s.metal)!;
+    expect(Math.abs(alone.x - metal.x)).toBeGreaterThan(0.5 * NOMINAL_BOND_LENGTH);
+    expect(alone.y).toBeLessThan(metal.y);
+    // (a phenyl by its name read as the group it is, here and below)
+    expect(identityText(structureInputOf(m).input)).toBe(identityText(smilesUnplaced(smiles).input));
+    const { said, now } = await pageCleaned([m]);
+    expect(said).toBeNull();
+    expect(seen(now[0]).ways).toEqual(lines);
+    const [was, is] = [m, now[0]].map((d) => identityText(structureInputOf(d).input));
+    expect(is).toBe(was);
+  });
+
+  it("one drawing, whichever atom the text begins with", async () => {
+    const [p, q] = await Promise.all([BPY, "[NH]1->2CC[NH]->3CC[NH]->4CC1.n1->5ccccc1-c1ccccn->61.[Ru+]23456Cl"].map((t) => smilesDrawing(t, MENO)));
+    expect(apart(q, p)).toBeLessThan(0.01);
   });
 });

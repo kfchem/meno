@@ -935,7 +935,7 @@ export default function PartMenu({
    * Whether the labels of the atoms it is on are bold (docs/EDITOR-2D.md, *Label weight*) - null, where not all alike - and all of them
    * set so, or regular; unset, where none of them has a label: a corner's carbon.
    */
-  labelWeight?: { bold: boolean | null; set: (bold: boolean) => void };
+  labelWeight?: { bold: boolean | null; names: [string, string]; set: (bold: boolean) => void };
   onClose: () => void;
 }) {
   const host = useHost();
@@ -2172,7 +2172,7 @@ export default function PartMenu({
                 <span>{item.name}</span>
                 {/* (a row that is on or off: its tick easing in and out as it is turned) */}
                 {item.checked != null && !item.keys ? (
-                  <CheckIcon aria-label={item.checked ? "Chosen" : undefined} aria-hidden={!item.checked} className={`h-4 w-4 text-gh-gray transition-opacity duration-150 ease-meno ${item.checked ? "opacity-100" : "opacity-0"}`} />
+                  <CheckIcon aria-label={item.checked ? "Chosen" : undefined} aria-hidden={!item.checked} data-chosen={item.checked} className={`h-4 w-4 text-gh-gray transition-opacity duration-150 ease-meno ${item.checked ? "opacity-100" : "opacity-0"}`} />
                 ) : (
                   <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>
                 )}

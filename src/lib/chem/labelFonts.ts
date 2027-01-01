@@ -48,8 +48,8 @@ export interface GlyphSource {
   readonly capHeight: number;
 }
 
-/** How letters are set other than upright and regular: bold, italic, or both. */
-export type Cut = { bold?: boolean; italic?: boolean };
+/** How letters are set other than upright and regular: bold, italic, or both - or in a `weight` of the typeface's by its number, which then stands over `bold`. */
+export type Cut = { bold?: boolean; italic?: boolean; weight?: number };
 
 /**
  * How an upright letter is drawn that stands in for a cut's, for want of
@@ -211,7 +211,97 @@ let fallbacks: GlyphSource[] = [];
 const fonts = new Map<string, LabelFont>();
 
 const key = (family: string) => family.trim().toLowerCase();
-const cutKey = (family: string, as: Cut) => `${key(family)}|${as.bold ? "bold" : ""}${as.italic ? "italic" : ""}`;
+const cutKey = (family: string, as: Cut) => `${key(family)}|${cutCode(family, as)}`;
+
+/** How heavy a regular and a bold face are, as fonts and CSS number weights (OpenType's usWeightClass: 1 to 1000). */
+export const REGULAR = 400;
+export const BOLD = 700;
+/** From which weight on letters are bold ones: where a typeface has none such, they are made up by thickening, as CSS has it. */
+const HEAVY = 600;
+
+/** The weights a typeface's upright letters come in, lightest first, by its name. */
+const weights = new Map<string, readonly number[]>([[key(DEFAULT_LABEL_FAMILY), [400, 500, 600, 700]]]);
+
+/** Hands in the weights `family` has: a face of its own each. */
+export function registerWeights(family: string, has: readonly number[]): void {
+  if (!has.length) return;
+  weights.set(key(family), [...new Set(has)].sort((a, b) => a - b));
+  fonts.clear();
+}
+
+/** The weights known of `family`, or of the default typeface where it is drawn in that; undefined while it is not known. */
+const knownWeights = (family: string | undefined) => weights.get(key(family ?? DEFAULT_LABEL_FAMILY)) ?? (hasLabelFont(family ?? DEFAULT_LABEL_FAMILY) ? undefined : weights.get(key(DEFAULT_LABEL_FAMILY)));
+
+/** Whether the bold of `family` is made up, its regular letters thickened: it comes in one weight alone, and that is no bold one. */
+export function boldMadeUp(family: string | undefined): boolean {
+  const has = knownWeights(family);
+  return has?.length === 1 && has[0] < HEAVY;
+}
+
+/** The weights letters of `family` can be set in, lightest first: its own, and a bold made up where it has one weight alone (`boldMadeUp`). Regular and bold while it is not known. */
+export function weightsOf(family: string | undefined): readonly number[] {
+  const has = knownWeights(family) ?? [REGULAR, BOLD];
+  return boldMadeUp(family) ? [has[0], BOLD] : has;
+}
+
+/** Of the weights `has`, the one letters asked for in `wanted` are set in: the nearest as CSS Fonts 4 finds it (5.2, font-weight) - from 400 to 500 those up to 500 first, then lighter, then heavier ones; below, lighter ones first; above, heavier ones. */
+export function nearestWeight(has: readonly number[], wanted: number): number {
+  const up = has.filter((w) => w >= wanted);
+  const down = has.filter((w) => w < wanted).reverse();
+  const first = wanted < 400 ? [...(has.includes(wanted) ? [wanted] : []), ...down, ...up] : wanted <= 500 ? [...up.filter((w) => w <= 500), ...down, ...up] : [...up, ...down];
+  return first[0] ?? REGULAR;
+}
+
+/** The weight a label meant to stand out is set in, among others in `own`, one of the weights `has`: bold, where that is there and heavier than they are, or else the heaviest there is. */
+export function emphasisedWeight(has: readonly number[], own: number): number {
+  return own < BOLD && has.includes(BOLD) ? BOLD : Math.max(own, ...has);
+}
+
+/**
+ * The weight letters of `family` are drawn in, where the style asks for
+ * `own` (regular when unset): that, the nearest it has, or for letters that
+ * are to stand out - `as` "bold" - `emphasisedWeight`'s. "regular" is a word
+ * of its own in one case alone, where the style's weight is the heaviest
+ * there is and nothing can stand out from it but what is set lighter.
+ */
+export function weightSet(family: string | undefined, own: number | undefined, as?: "regular" | "bold"): number {
+  const has = weightsOf(family);
+  const plain = nearestWeight(has, own ?? REGULAR);
+  if (as === "bold") return emphasisedWeight(has, plain);
+  return as === "regular" && plain === emphasisedWeight(has, plain) ? nearestWeight(has, REGULAR) : plain;
+}
+
+const NAMES: Readonly<Record<number, string>> = { 100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black" };
+
+/** What a weight is called, as OpenType names usWeightClass's hundreds - one between by its number - and a bold that is thickened letters said to be so. */
+export const weightName = (weight: number, madeUp = false): string => (madeUp && weight === BOLD ? "Bold (thickened)" : (NAMES[weight] ?? `${weight}`));
+
+/** The weight `as` asks for by its number, or by `bold`; undefined for the typeface's regular one. */
+const askedWeight = (as: Cut): number | undefined => as.weight ?? (as.bold ? BOLD : undefined);
+
+/** Whether letters set so are bold ones: thickened, where the typeface has no face of its own for them. */
+export const isHeavy = (as: Cut): boolean => (askedWeight(as) ?? REGULAR) >= HEAVY;
+
+/** What tells the cuts of `family` apart: "" for its regular upright letters, "bold", "italic", "bolditalic", and by the number for a weight between, "500italic". */
+export function cutCode(family: string, as: Cut): string {
+  const w = askedWeight(as);
+  const weight = w === undefined || w === nearestWeight(weightsOf(family), REGULAR) ? "" : w === BOLD ? "bold" : `${w}`;
+  return `${weight}${as.italic ? "italic" : ""}`;
+}
+
+/**
+ * The weight a run of a label or of words on the page is drawn in, as a run
+ * holds it: its own (`weight`), or the style's `labelWeight` - which a run in
+ * a typeface of its own does not take - and heavier than that where it is
+ * bold. Empty where `bold` says it all, so that what is drawn regular or
+ * bold is told as it always was.
+ */
+export function runWeight(run: Cut & { family?: string }, set: { fontFamily?: string; labelWeight?: number }): { weight?: number } {
+  if (run.weight !== undefined) return { weight: run.weight };
+  const family = run.family ?? set.fontFamily;
+  const w = weightSet(family, run.family ? undefined : set.labelWeight, run.bold ? "bold" : undefined);
+  return w === (run.bold ? BOLD : nearestWeight(weightsOf(family), REGULAR)) ? {} : { weight: w };
+}
 
 /**
  * Adds a source of `family`'s letters - and of the same family under other
@@ -233,6 +323,21 @@ export function registerGlyphs(
 export function registerCut(family: string, as: Cut, source: GlyphSource): void {
   cuts.set(cutKey(family, as), source);
   fonts.clear();
+}
+
+/** The family a face of `family`'s goes by on its own in programs that know a family by its name, a bold and an italic alone (the name table's name 1): "IBM Plex Sans Medm" for the Medium. By `cutCode` without the italic, which goes with it. */
+const faceFamilies = new Map<string, string>([
+  [`${key(DEFAULT_LABEL_FAMILY)}|500`, "IBM Plex Sans Medm"],
+  [`${key(DEFAULT_LABEL_FAMILY)}|600`, "IBM Plex Sans SmBld"],
+]);
+
+/** Hands in the name 1 of the face of `family`'s that `as` is drawn from. */
+export const registerFaceFamily = (family: string, as: Cut, name: string): void => void faceFamilies.set(cutKey(family, { ...as, italic: false }), name);
+
+/** How a program that knows a family, a bold and an italic alone is told of letters of `family` set as `as`: a weight between by its face's own family, every other by the plain family and whether it is bold. */
+export function familyAndBold(family: string, as: Cut): { family: string; bold: boolean } {
+  const own = askedWeight(as) === undefined ? undefined : faceFamilies.get(cutKey(family, { ...as, italic: false }));
+  return own && key(own) !== key(family) ? { family: own, bold: false } : { family, bold: isHeavy(as) };
 }
 
 /** Where a character no typeface of a label's has comes from, in turn. */
@@ -274,7 +379,7 @@ export function labelFont(family: string | undefined): LabelFont {
   const upright = own.length ? own : (families.get(key(DEFAULT_LABEL_FAMILY)) ?? []);
   const made = new Map<GlyphSource, LabelFont>();
   const font = lettersOf(drawn, upright, (as) => {
-    const source = as.bold || as.italic ? cuts.get(cutKey(drawn, as)) : undefined;
+    const source = as.bold || as.italic || as.weight !== undefined ? cuts.get(cutKey(drawn, as)) : undefined;
     if (!source) return font;
     let cut = made.get(source);
     if (!cut) made.set(source, (cut = lettersOf(drawn, upright, () => cut!, source)));

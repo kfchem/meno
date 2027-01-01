@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Pixels } from "./inkFit";
 import { readFigure } from "./read";
 import type { Blob, Point, Shapes } from "./drawn";
-import { closedJoints, widePieces, widening, inkOf, onPage, patchesOf, shadedOf, thinned, tracePicture, unreadInk, type Piece, type Traced, type Vertex } from "./trace";
+import { closedJoints, crossedThrough, widePieces, widening, inkOf, onPage, patchesOf, shadedOf, thinned, tracePicture, unreadInk, type Piece, type Traced, type Vertex } from "./trace";
 import type { FigureRead } from "./read";
 import type { FigureLetter } from "./drawn";
 import { bondAsRead, finer, LOST_LABEL_SAID, readTracedPicture } from "./tracedRead";
@@ -965,5 +965,42 @@ describe("a label lost from a ring - a heteroatom's letter faint, or not drawn -
     const whole = readTracedPicture(picture(200, 200, ringTo(-1, 0)), { scale: 1, x: 0, y: 0 }, [], () => true);
     if ("none" in whole) throw new Error(whole.none);
     expect(whole.atoms.filter((a) => a.unsure?.includes(LOST_LABEL_SAID))).toHaveLength(0);
+  });
+});
+
+// A bond 60 long runs up the page from (100, 160) to (100, 100), and two lines from one corner at (135, 130) pass over it a third of it from
+// each end, at (100, 120) and (100, 140), with no gap in it: seven pieces at two joints of four, the line drawn 4.5 wide.
+describe("a bond passing behind others with no gap there is one bond", () => {
+  const corners = (long: number) => {
+    const [top, one, two, foot, front] = [vx(100, 120 - long), vx(100, 120), vx(100, 140), vx(100, 140 + long), vx(135, 130)];
+    const [far1, far2] = [vx(65, 110, true), vx(65, 150, true)];
+    const side = (p: Vertex) => layx(p, vx(160, p.at.y), p.at, { x: 160, y: p.at.y });
+    // (three sides of the rings, from the bond's ends and from the corner in front, sixty long, by which a bond's length is known)
+    return { laid: [layx(top, one, top.at, one.at), layx(two, one, two.at, one.at), layx(two, foot, two.at, foot.at), layx(front, one, front.at, one.at), layx(one, far1, one.at, far1.at), layx(front, two, front.at, two.at), layx(two, far2, two.at, far2.at), side(top), side(foot), layx(front, vx(195, 130), front.at, { x: 195, y: 130 })], top, foot, front, far1, far2 };
+  };
+  const ends = (ls: { piece: Piece; length: number }[]) => ls.map((l) => [l.piece.a, l.piece.b]);
+
+  it("the bond behind is whole from corner to corner, and each line in front from the corner to its end", () => {
+    const { laid, top, foot, front, far1, far2 } = corners(20);
+    const whole = crossedThrough(laid, 4.5);
+    expect(whole).toHaveLength(6);
+    const has = (p: Vertex, q: Vertex) => ends(whole).some(([a, b]) => (a === p && b === q) || (a === q && b === p));
+    expect([has(top, foot), has(front, far1), has(front, far2)]).toEqual([true, true, true]);
+    expect(whole.find((l) => [l.piece.a, l.piece.b].includes(top) && [l.piece.a, l.piece.b].includes(foot))!.length).toBeCloseTo(60, 5);
+    // (nothing is left that a joint is closed for)
+    expect(closedJoints(whole, 60).size).toBe(0);
+  });
+
+  it("four bonds of a carbon in two lines, each a bond long, stay four: a spiro carbon", () => {
+    const c = vx(100, 100);
+    const out = [vx(160, 100), vx(40, 100), vx(100, 160), vx(100, 40)];
+    expect(crossedThrough(out.map((v) => layx(c, v, c.at, v.at)), 4.5)).toHaveLength(4);
+  });
+
+  it("a joint thinning left as two, a short piece between them, is no crossing: 2.4 widths of the line long", () => {
+    const [c, near] = [vx(100, 100), vx(100, 100 + 2.4 * 4.5)];
+    const out = [vx(160, 100), vx(40, 100), vx(100, 45)];
+    const laid = [...out.map((v) => layx(c, v, c.at, v.at)), layx(c, near, c.at, near.at), layx(near, vx(100, 160), near.at, { x: 100, y: 160 })];
+    expect(crossedThrough(laid, 4.5)).toHaveLength(5);
   });
 });

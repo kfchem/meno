@@ -6,9 +6,11 @@ import { takeSteps, holdSteps } from "../../../../lib/doc/takeSteps";
 import { ringReading } from "../chem/resolve";
 import { cleanUp } from "../chem/cleaningAsked";
 import { createWorkspaceDocument } from "../document";
-import { slideAround } from "../presenting/slides";
+import { printFrameAround } from "../presenting/printFrames";
+import { boxOf, slideAround } from "../presenting/slides";
 import { connectStoreToDocument, storeOf } from "../store";
 import { putDownGroup } from "../utils/quickAddSmiles";
+import { viewToShow } from "../utils/viewShow";
 import { notFetched, saidOn, undoOfWaiting } from "./asked";
 import { putAroundSelection } from "./askedAbout";
 import { giveLater, need } from "./registry";
@@ -104,3 +106,19 @@ it("a slide stands round what was selected as it stands when its part comes, onc
   expect(moved.st().sel.atoms.size).toBe(2);
   expect([gone.doc.getState() === was, gone.said]).toEqual([true, []]);
 }, 30_000);
+
+it("a print frame put round a small structure asks for the view to show it whole; one in view moves nothing", async () => {
+  giveLater("presenting", async () => (await import("./presenting")).presenting);
+  await need("presenting");
+  const p = pageOf();
+  putAroundSelection(p.store, "print frame", (room) => printFrameAround(room, 0.05), () => ({ zoom: 40 }));
+  await vi.waitFor(() => expect(p.st().slides).toHaveLength(1));
+  const box = boxOf(p.st().slides[0]);
+  expect(p.st().showRequest?.box).toEqual(box);
+  const screen = { w: 800, h: 600, cover: 0 };
+  const close = { x: 1.4, y: 0, zoom: 40 };
+  const to = viewToShow(close, screen, box)!;
+  expect(to.zoom).toBeLessThan(close.zoom);
+  // (seen whole with room to spare)
+  expect(viewToShow({ ...to, zoom: to.zoom * 0.9 }, screen, box)).toBeNull();
+});

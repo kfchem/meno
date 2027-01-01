@@ -11,7 +11,7 @@ import {
   type StyleChoice,
 } from "./style";
 import { automaticBaseline } from "./layout2d";
-import { labelFont } from "./labelFonts";
+import { labelFont, REGULAR } from "./labelFonts";
 
 /**
  * Every drawing setting in words: what it is called in the settings, what it
@@ -64,7 +64,9 @@ export type FieldKind =
   | { type: "colour" }
   /** Any typeface; `suggested` are those that come with Meno or stand for a journal's. */
   | { type: "typeface"; suggested: readonly string[] }
-  | { type: "choice"; options: readonly { value: string; label: string }[] };
+  | { type: "choice"; options: readonly { value: string; label: string }[] }
+  /** A weight of the style's typeface, by its number: those to choose from are the typeface's (./labelFonts `weightsOf`). */
+  | { type: "weight"; min: number; max: number };
 
 export type StyleField = {
   key: keyof DrawingStyle;
@@ -357,6 +359,13 @@ export const STYLE_FIELDS: StyleField[] = [
     kind: length(3, 30, 0.5),
   },
   {
+    key: "labelWeight",
+    group: "Labels",
+    label: "Label weight",
+    description: "How heavy labels are set, and words in no typeface of their own: the weights the typeface has.",
+    kind: { type: "weight", min: 100, max: 1000 },
+  },
+  {
     key: "labelColor",
     group: "Labels",
     label: "Label colour",
@@ -581,6 +590,8 @@ export function automaticValue(
       return "spaced";
     case "hashedWedgeEnd":
       return "short";
+    case "labelWeight":
+      return REGULAR;
     case "reactionArrowThickness":
       return style.lineThickness;
     case "linkArrowColor":
@@ -672,6 +683,8 @@ export function acceptValue(
       const name = value.trim();
       return isTypefaceName(name) ? name : undefined;
     }
+    case "weight":
+      return isFiniteNumber(value) ? clamp(Math.round(value), k.min, k.max) : undefined;
     case "choice":
       return typeof value === "string" &&
         k.options.some((o) => o.value === value)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { conditionText, conditionsIn, conditionsText, filter, namesIn, settled } from "./filter";
+import { conditionText, conditionsIn, conditionsText, filter, settled } from "./filter";
+import { namesIn } from "./names";
 import type { Property } from "../entry";
 import { entry, quantity } from "./testEntries";
 

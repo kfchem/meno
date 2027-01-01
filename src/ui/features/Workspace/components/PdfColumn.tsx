@@ -17,10 +17,13 @@
  *
  * A text read in the column is drawn in its pass likewise, on a sheet of
  * its own (ColumnText).
+ *
+ * Another tab chosen, the pass draws what it shows from the next frame on,
+ * and over it, going out, a picture of what it drew till then (columnOver).
  */
 import * as THREE from "three";
 import { frameStep } from "../../../theme/motion";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import type { EditorState, PdfFlight, PdfItem, PictureFlight as PictureFlightState, WordsFlight as WordsFlightState, WorkspaceText } from "../store/types";
@@ -51,7 +54,8 @@ import { measureText } from "../../TextEditor/markdownType";
 import { spotMoving } from "./figureTie";
 import { inkOnPage } from "../utils/pdfInk";
 import { useLocked } from "../../../../lib/doc/locked";
-import { drawPage } from "../pageGl/drawPage";
+import { drawPage, drawPicture } from "../pageGl/drawPage";
+import { columnOverOf } from "./columnOver";
 
 /** How long a page takes between the page and the column, in ms; and a text's lines, once settled, to hand over to the column's own. */
 export const FLIGHT_MS = 420;
@@ -64,9 +68,27 @@ const READY_MOST_MS = 250;
 /** A rectangle on the canvas, in CSS pixels from its top left. */
 type Rect = { x: number; y: number; w: number; h: number };
 
+/** A page of the PDF read there, by its name in the column's scene. */
+const pageName = (page: number) => `page-${page}`;
+
+/** What the column's pass drew, kept as it is about to draw something else: its dots, as large as they were on the canvas, in CSS pixels. */
+type Kept = { dots: THREE.FramebufferTexture; w: number; h: number };
+
+/** Tells of the change of `what` before anything of it is changed in the scenes: what is drawn can still be drawn as it was. */
+class Before extends Component<{ what: string; changes: () => void }> {
+  getSnapshotBeforeUpdate(was: { what: string }) {
+    if (was.what !== this.props.what) this.props.changes();
+    return null;
+  }
+  componentDidUpdate() {}
+  render() {
+    return null;
+  }
+}
+
 export default function PdfColumn() {
   const store = useEditorStore();
-  const { camera, size, invalidate } = useThree();
+  const { camera, size, invalidate, get } = useThree();
   const open = useEditor((s) => s.textsOpen);
   const shown = useEditor((s) => s.pdfShown);
   const cover = useEditor((s) => s.cover);
@@ -87,6 +109,64 @@ export default function PdfColumn() {
   const drawnSha = pdf?.sha256;
   useEffect(() => (drawnSha ? () => readForgotten(drawnSha) : undefined), [drawnSha]);
   const text = pdf ? null : (texts.find((t) => t.id === drawn.text) ?? null);
+  // what the column shows going over from one tab to another (columnOver): what the pass drew kept as a picture as it is about to draw
+  // something else, and the pass there till that is gone, whatever it has to draw. Stepped, while there is one, by the frames drawn
+  // here, before the pass draws; by the screen's alone where only the page's HTML changes: nothing is drawn again for that
+  const over = columnOverOf(store);
+  const kept = useRef<Kept | null>(null);
+  useLayoutEffect(() => {
+    let frame = 0;
+    let last = 0;
+    const next = (t: number) => {
+      frame = 0;
+      if (kept.current) return;
+      const dt = (t - last) / 1000;
+      last = t;
+      if (over.step(dt)) frame = requestAnimationFrame(next);
+    };
+    over.drawnBy({
+      draws: () => get().frameloop !== "never",
+      ask: () => {
+        if (kept.current) return get().invalidate();
+        if (frame) return;
+        last = 0;
+        frame = requestAnimationFrame(next);
+      },
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      over.drawnBy(null);
+    };
+  }, [over, get]);
+  useFrame((_, dt) => {
+    if (kept.current && over.step(dt)) invalidate();
+  });
+  // (the page put away on the way, another tab of the window's in front: no frame comes to end it, so it ends)
+  const away = useThree((s) => s.frameloop === "never");
+  useLayoutEffect(() => {
+    if (away) over.putAway();
+  }, [away, over]);
+  const source = useShowsSource(store, text?.id ?? null);
+  const what = pdf ? `pdf-${pdf.id}` : text ? `text-${text.id}-${text.markdown && !source ? "read" : "write"}` : "";
+  const taken = useRef<(() => Kept | null) | null>(null);
+  const [, setLetGo] = useState(0);
+  const drew = useRef(what);
+  const leaves = drew.current !== what && over.canvasSeen();
+  useLayoutEffect(() => {
+    drew.current = what;
+  }, [what]);
+  const changes = () => {
+    const now = over.canvasSeen() ? taken.current?.() : null;
+    if (!now) return;
+    kept.current = now;
+    over.keep(() => {
+      now.dots.dispose();
+      if (kept.current !== now) return;
+      kept.current = null;
+      // (the pass there for it alone goes with it)
+      if (!drew.current) setLetGo((n) => n + 1);
+    });
+  };
   // (a text on its way between its sheet and the column)
   const textFlight = useEditor((s) => s.textFlight);
   const flownText = textFlight ? (texts.find((t) => t.id === textFlight.id) ?? null) : null;
@@ -145,18 +225,25 @@ export default function PdfColumn() {
     // (as the flight sets off, once)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rising]);
-  if (!pdf && !text && !flown && !flownBody && !words && !picture) return null;
+  const passes = pdf || text || flown || flownBody || words || picture || kept.current || leaves;
   return (
-    <ColumnPass
-      pdf={pdf}
-      text={text}
-      flight={flight && flown ? flight : null}
-      flown={flown}
-      textFlight={textFlight && flownText && flownBody ? textFlight : null}
-      flownText={flownBody ? flownText : null}
-      words={words}
-      picture={picture}
-    />
+    <>
+      <Before what={what} changes={changes} />
+      {passes && (
+        <ColumnPass
+          pdf={pdf}
+          text={text}
+          flight={flight && flown ? flight : null}
+          flown={flown}
+          textFlight={textFlight && flownText && flownBody ? textFlight : null}
+          flownText={flownBody ? flownText : null}
+          words={words}
+          picture={picture}
+          kept={kept}
+          taken={taken}
+        />
+      )}
+    </>
   );
 }
 
@@ -169,6 +256,8 @@ function ColumnPass({
   flownText,
   words,
   picture,
+  kept,
+  taken,
 }: {
   pdf: PdfItem | null;
   text: WorkspaceText | null;
@@ -178,6 +267,10 @@ function ColumnPass({
   flownText: WorkspaceText | null;
   words: WordsFlightState | null;
   picture: PictureFlightState | null;
+  /** What the column showed before, going from over what it shows. */
+  kept: RefObject<Kept | null>;
+  /** Given how a picture is taken of what the column's pass draws. */
+  taken: RefObject<(() => Kept | null) | null>;
 }) {
   const store = useEditorStore();
   const { gl, size, invalidate, camera } = useThree();
@@ -261,6 +354,50 @@ function ColumnPass({
     flightCam.position.set(0, 0, 10);
   }, [cam, flightCam]);
 
+  /** What the column shows drawn where it is, cut off where it covers the page: laid out as wide as `wide`; over it, going, what it showed before. */
+  const drawColumn = (r: THREE.WebGLRenderer, wide: number) => {
+    const { width: W } = size;
+    const covered = store.getState().cover;
+    cam.left = 0;
+    cam.right = wide;
+    cam.top = 0;
+    cam.bottom = -tall;
+    cam.updateProjectionMatrix();
+    r.autoClear = false;
+    r.setScissorTest(true);
+    r.setScissor(W - covered, 0, covered, tall);
+    r.setViewport(W - covered, 0, wide, tall);
+    r.render(pdf ? scene : textScene, cam);
+    const was = kept.current;
+    const strength = was ? columnOverOf(store).picture() : 0;
+    if (was && strength > 0) {
+      r.setViewport(W - covered, tall - was.h, was.w, was.h);
+      drawPicture(r, was.dots, strength);
+    }
+    r.setScissorTest(false);
+    r.setViewport(0, 0, W, size.height);
+    r.autoClear = true;
+  };
+  // a picture of that as it was last drawn, taken before the scenes are changed (`Before`) - the page that lifts off to its stack is
+  // drawn on its way, and is not left in it
+  useLayoutEffect(() => {
+    taken.current = () => {
+      const { cover: covered, pdfFlight } = store.getState();
+      const dpr = gl.getPixelRatio();
+      const [w, h] = [Math.round(covered * dpr), Math.round(tall * dpr)];
+      if (covered <= 0.5 || h < 1) return null;
+      const lifts = pdfFlight?.to === "page" && pdfFlight.id === pdf?.id ? scene.getObjectByName(pageName(pdfFlight.page)) : undefined;
+      if (lifts) lifts.visible = false;
+      drawColumn(gl, cam.right);
+      if (lifts) lifts.visible = true;
+      const dots = new THREE.FramebufferTexture(w, h);
+      gl.copyFramebufferToTexture(dots, new THREE.Vector2(Math.round((size.width - covered) * dpr), 0));
+      invalidate();
+      return { dots, w: w / dpr, h: h / dpr };
+    };
+  });
+  useEffect(() => () => void (taken.current = null), [taken]);
+
   // (and which way the column last went: up, -1, or down, 1 - where its tiles are asked for ahead)
   // (and its scale, when that last changed, and when tiles were last asked for as it went)
   const clock = useRef({ last: performance.now(), still: 0, levels: new Map<number, number>(), top: 0, way: 0, scale: 0, scaledAt: 0, movingAsked: 0 });
@@ -324,7 +461,8 @@ function ColumnPass({
     const covered = st.cover;
     // (the page drawn only beside the column, where the column runs the whole height: under it, the column's own
     // background covers all of it - drawing it there, every frame of a scroll, kept the graphics card full)
-    const beside = (pdf || text) && covered > 0.5 && tall >= H - 0.5;
+    const shows = (pdf || text || kept.current) && covered > 0.5;
+    const beside = shows && tall >= H - 0.5;
     r.autoClear = true;
     r.setScissorTest(false);
     r.setViewport(0, 0, W, H);
@@ -336,20 +474,7 @@ function ColumnPass({
     }
     if (drawPage(store, r, page, camera)) invalidate();
     r.setScissorTest(false);
-    if ((pdf || text) && covered > 0.5) {
-      cam.left = 0;
-      cam.right = reader.width;
-      cam.top = 0;
-      cam.bottom = -tall;
-      cam.updateProjectionMatrix();
-      r.autoClear = false;
-      r.setScissorTest(true);
-      r.setScissor(W - covered, 0, covered, tall);
-      r.setViewport(W - covered, 0, reader.width, tall);
-      r.render(pdf ? scene : textScene, cam);
-      r.setScissorTest(false);
-      r.setViewport(0, 0, W, H);
-    }
+    if (shows) drawColumn(r, reader.width);
     if (flight || textFlight || words || picture) {
       flightCam.left = 0;
       flightCam.right = W;
@@ -456,20 +581,21 @@ function ColumnPass({
       .map((i) => {
         const p = l.pages[i];
         return (
-          <Page
-            key={i}
-            s={{ x: p.x - left + p.w / 2, y: -(p.y - top + p.h / 2), w: p.w, h: p.h }}
-            pt={pdf.pages[i]}
-            lift={0}
-            z={0}
-            now={now}
-            px={1}
-            preview={pics.preview(pdf, i)}
-            tiles={pics.tilesOf(pdf.sha256, i, clock.current.levels.get(i) ?? 0)}
-            marks={marksOn(pdf, i, pdfSel, pdfFind?.found ?? [], pdfFind ? (pdfFind.found[pdfFind.now] ?? null) : null, redraw, pdfFlash, pdfBox, structuresOnPage(pdf, i))}
-            ink={inkOnPage(pdf, i)}
-            locked={locked.has(pdf.sha256)}
-          />
+          <group key={i} name={pageName(i)}>
+            <Page
+              s={{ x: p.x - left + p.w / 2, y: -(p.y - top + p.h / 2), w: p.w, h: p.h }}
+              pt={pdf.pages[i]}
+              lift={0}
+              z={0}
+              now={now}
+              px={1}
+              preview={pics.preview(pdf, i)}
+              tiles={pics.tilesOf(pdf.sha256, i, clock.current.levels.get(i) ?? 0)}
+              marks={marksOn(pdf, i, pdfSel, pdfFind?.found ?? [], pdfFind ? (pdfFind.found[pdfFind.now] ?? null) : null, redraw, pdfFlash, pdfBox, structuresOnPage(pdf, i))}
+              ink={inkOnPage(pdf, i)}
+              locked={locked.has(pdf.sha256)}
+            />
+          </group>
         );
       });
   })();

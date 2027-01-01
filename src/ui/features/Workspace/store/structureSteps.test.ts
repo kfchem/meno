@@ -1,9 +1,8 @@
 /**
  * Steps on structures drawn: a plugin's at once in its worker - *Descriptors*,
  * Sketchkit's (docs/PLUGINS.md, *Steps on structures drawn*) - *Check structures*,
- * Meno's own reading of each, with no plugin (workflow/checkStructures), and *Stereoisomers*, Meno's on what the plugin
- * that finds stereoisomers perceives and makes, one at a time
- * (workflow/stereoisomers, its answers scripted here): each
+ * Meno's own reading of each, with no plugin (workflow/checkStructures), and *Stereoisomers*, Meno's own count of each, with none either,
+ * one at a time (workflow/stereoisomers, its answers scripted here): each
  * structure given as its MOL blocks; what is said of each taken in, in their
  * order - kept as drawn, made anew (each drawing read as a SMILES's is), or
  * set aside, its record saying why; each made one with the record of the one
@@ -27,15 +26,17 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
   }),
 }));
 
-/** Whether a plugin that reads chemistry is added, by the test. */
+/** Whether a plugin that reads chemistry is added, and whether it is the one chosen in Settings to find stereoisomers, by the test. */
 let atHand = true;
+let chosen = false;
+let setUp = true;
 
-/** What Meno's *Stereoisomers* was asked of each structure - its blocks, the step's options, the toolkit - and what it says, by the test (`answer`'s, in turn). */
-const stereoAsked: { molblocks: readonly string[]; options: Record<string, unknown>; program: string }[] = [];
+/** What Meno's *Stereoisomers* was asked of each structure - its blocks, the step's options, whether a plugin chosen for it does it - and what it says, by the test (`answer`'s, in turn). */
+const stereoAsked: { molblocks: readonly string[]; options: Record<string, unknown>; byPlugin: boolean }[] = [];
 vi.mock("../workflow/stereoisomers", async (actual) => ({
   ...(await actual<typeof import("../workflow/stereoisomers")>()),
-  stereoisomersAnswer: async (_chem: unknown, molblocks: readonly string[], options: Record<string, unknown>, program: string) => {
-    stereoAsked.push({ molblocks, options, program });
+  stereoisomersAnswer: async (molblocks: readonly string[], options: Record<string, unknown>, plugin: unknown) => {
+    stereoAsked.push({ molblocks, options, byPlugin: !!plugin });
     return (answer([]) as { structures: unknown[] }).structures[stereoAsked.length - 1];
   },
 }));
@@ -43,8 +44,9 @@ vi.mock("../workflow/stereoisomers", async (actual) => ({
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
   rolePlugin: () => (atHand ? { id: "sketchkit", name: "Sketchkit", version: "0.3.0", uses: [{ name: "Sketchkit", version: "1" }] } : undefined),
-  chemAtHand: async () => atHand,
-  // (asked for nothing by the steps here: Stereoisomers' own answer is the test's, Check structures asks none)
+  filledByMeno: () => !chosen,
+  chemAtHand: async () => atHand && setUp,
+  // (asked for nothing by the steps here: Stereoisomers and Check structures ask none)
   chemWorker: async () => ({
     request: async (op: string) => {
       asked.push({ step: op, entries: [], options: {}, holds: "structures" });
@@ -149,6 +151,8 @@ describe("a plugin's step on structures drawn", () => {
     asked.length = 0;
     answer = () => ({});
     atHand = true;
+    chosen = false;
+    setUp = true;
   });
 
   it("takes all the structures a large result set holds - those on the page, then those held off it - each given as its blocks, and keeps all it keeps so too", async () => {
@@ -193,14 +197,41 @@ describe("a plugin's step on structures drawn", () => {
     expect(setMembers(doc.getState(), kept).structures.length + kept.drawnCollection!.length).toBe(51);
   }, measured(1_500));
 
+  it("finds the stereoisomers of each with no plugin added", async () => {
+    atHand = false;
+    answer = () => ({ structures: [{ as: "drawn" }, { made: ["iso-1", "iso-2"] }, { as: "drawn" }] });
+    expect((await ran("stereoisomers")).step.ran).toMatchObject({ ok: true, said: expect.stringContaining("2 made from 1") });
+    expect(asked).toEqual([]);
+  });
+
+  it("finds them by the plugin chosen in Settings, signed as that one's - by Meno where it is only added, and nothing done where the one chosen is not set up", async () => {
+    answer = () => ({ structures: [{ as: "drawn" }, { made: ["iso-1", "iso-2"] }, { as: "drawn" }] });
+    const by = async () => {
+      const { out } = await ran("stereoisomers");
+      return [stereoAsked.map((a) => a.byPlugin), out!.records[1]!.properties!.made.by];
+    };
+    const method = "Stereoisomers: 2 made of one";
+    expect(await by()).toEqual([[false, false, false], { plugin: "meno", version: "1", method }]);
+    chosen = true;
+    expect(await by()).toEqual([[true, true, true], { plugin: "sketchkit", version: "0.3.0", program: "Sketchkit 1", method }]);
+    // (chosen while a run goes on: that run stays the one's who began it, and says so)
+    chosen = false;
+    const was = answer;
+    answer = (entries) => ((chosen = true), was(entries));
+    expect(await by()).toEqual([[false, false, false], { plugin: "meno", version: "1", method }]);
+    setUp = false;
+    expect((await ran("stereoisomers")).step.ran).toMatchObject({ ok: false, said: "Sketchkit, chosen in Settings to find stereoisomers, is not set up" });
+    expect(stereoAsked).toEqual([]);
+  });
+
   it("gives each structure as its blocks, with the step's options - and takes in what it says of each, in their order", async () => {
     answer = () => ({ structures: [{ as: "drawn" }, { made: ["iso-1", "iso-2"] }, { aside: "an allene's axis left open", kind: "axis" }] });
     const { step, out, rest, model } = await ran("stereoisomers");
     expect(asked).toHaveLength(0);
     expect(stereoAsked.map((a) => a.molblocks.length)).toEqual([1, 1, 1]);
     expect(stereoAsked[1].molblocks[0]).toMatch(/V3000|V2000/);
-    // (Meno's options, at their defaults; the toolkit the plugin runs, named where it alone failed)
-    expect(stereoAsked[0]).toMatchObject({ options: { open: "every", most: 32, within: 30 }, program: "Sketchkit" });
+    // (Meno's options, at their defaults)
+    expect(stereoAsked[0]).toMatchObject({ options: { open: "every", most: 32, within: 30 } });
     expect(step.ran).toMatchObject({ ok: true, said: "3 in · 3 out · 2 made from 1 · 1 set aside (1: axis)" });
     // (ethanol as drawn, then 2-butanol's two drawings in its place; propanol in the second exit's set)
     const labels = (ids: number[]) => ids.map((id) => model.atoms.find((a) => a.id === id)! as { label?: string; el: string }).map((a) => a.label ?? a.el);
@@ -214,7 +245,7 @@ describe("a plugin's step on structures drawn", () => {
     const old: DrawnRecord = { ...NLL, status: { aside: "an earlier step's word" } };
     const parent: DrawnRecord = { from: ["seed-1"], properties: { ...NLL.properties, smiles: { value: "CC(O)CC", unit: "none", status: "computed" } } };
     const { out, rest } = await ran("stereoisomers", [NLL, parent, old]);
-    const by = { plugin: "sketchkit", version: "0.3.0", program: "Sketchkit 1", method: "Stereoisomers: 2 made of one" };
+    const by = { plugin: "meno", version: "1", method: "Stereoisomers: 2 made of one" };
     const own = (k: string, smiles: string) => ({
       from: ["seed-1"],
       properties: {
@@ -247,7 +278,7 @@ describe("a plugin's step on structures drawn", () => {
       structures: [{ as: "drawn", properties: { stereo_not_enumerated: note } }, { made: ["iso-1", "iso-2"], properties: { stereo_not_enumerated: note } }, { as: "drawn" }],
     });
     const { out } = await ran("stereoisomers", [undefined, NLL]);
-    const said = { value: note.value, unit: "none", status: "computed", by: { plugin: "sketchkit", version: "0.3.0", program: "Sketchkit 1", method: note.method } };
+    const said = { value: note.value, unit: "none", status: "computed", by: { plugin: "meno", version: "1", method: note.method } };
     expect(out!.records[0]).toEqual({ properties: { stereo_not_enumerated: said } });
     for (const k of [1, 2]) {
       expect(out!.records[k]!.properties).toEqual({

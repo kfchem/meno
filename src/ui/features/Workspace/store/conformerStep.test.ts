@@ -11,6 +11,7 @@ import { stereoOpenOf, structureFromSmiles } from "../chem/fromSmiles";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { computerCores } from "../../../../lib/jobs";
+import type { OptionValues } from "../../../../lib/options";
 
 /** What Sketchkit's worker was asked: each structure's molblock, how many to try, and the options it was given. */
 const asked: { molblock: string; count?: number; options: Record<string, unknown> }[] = [];
@@ -53,9 +54,8 @@ vi.mock("../chem/menoIsomers", async (actual) => {
       const cumulenes = openCumulenes(stereoGraphOf(molblocks)!.bonds, bonds);
       return { left: { atoms, bonds, cumulenes, cumulated: cumulatedRuns(stereoGraphOf(molblocks)!.bonds, cumulenes), notEnumerated: [], said: null }, centres: atoms, doubles: bonds, handed: cumulenes.length > 0 };
     },
-    // (Meno's count, where `openAs` gives one: past the 32 made at once, say)
-    countOf: (read: Parameters<typeof real.countOf>[0]) => (worker.openAs.counted != null ? { count: worker.openAs.counted } : real.countOf(read)),
-    isomersByMeno: async () => {
+    isomersByMeno: async (_blocks: unknown, _read: unknown, asked: { most: number; whole?: boolean }) => {
+      if (asked.whole && (worker.openAs.counted ?? 0) > asked.most) return { made: { tooMany: { counted: asked.most + 1, bound: worker.openAs.counted! } }, said: [] };
       const n = worker.openAs.free ? 0 : (worker.openAs.isomers ?? 2);
       return { made: { isomers: Array.from({ length: n }, (_, k) => ({ configured: { centres: [], doubles: [] }, smiles: `isomer ${k}` })), free: n === 0 }, said: [] };
     },
@@ -64,17 +64,10 @@ vi.mock("../chem/menoIsomers", async (actual) => {
 
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  // (the plugin that finds stereoisomers: the elements it perceives, as `openAs` says, and as many stereoisomers - none where none holds)
-  chemWorker: async (role: string) => ({
-    request: async (op: string, _payload: { molblocks: string[] }) => {
-      if (role !== "stereoisomers") throw new Error(`no ${role} here`);
-      if (op === "stereoisomers") {
-        const n = worker.openAs.free ? 0 : (worker.openAs.isomers ?? 2);
-        return { isomers: Array.from({ length: n }, (_, k) => ({ configured: { centres: [], doubles: [] }, smiles: `isomer ${k}` })), free: n === 0 };
-      }
-      throw new Error(`no ${op} here`);
-    },
-  }),
+  // (no plugin asked for stereoisomers: they are Meno's to count)
+  chemWorker: async (role: string) => {
+    throw new Error(`no ${role} here`);
+  },
   pluginWorker: async () => {
     worker.taken++;
     // (the worker goes with the one it cannot make - held past its time, it is stopped: what is asked of it after is refused)
@@ -115,11 +108,12 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
 
 import { connectStoreToDocument, createEditorStore } from ".";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
-import type { Atom, Drawn, DrawnRecord, Model } from "./types";
+import type { Atom, Drawn, DrawnRecord, Model, WorkflowStep } from "./types";
 import { structureFileText } from "../exportMade";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { withoutStereoOpen } from "../chem/openSaid";
 import { styleOf } from "../../../../lib/chem/style";
+import { hasConfiguration } from "../chem/pageMirror";
 import { answerOf, frameOf, handsIn } from "../chem/testdata/madeIn3d";
 import { josiphos, mirrored, pair } from "../chem/testdata/planarChiral";
 import { useReaders } from "../../../../lib/calc/workers";
@@ -128,6 +122,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { optionsFor, stepRole, stepValues } from "../workflow/doers";
 import { notReadyFor, roundsNeed } from "../workflow/stepNeeds";
 import { FEW_CONFORMERS, WITHIN_NEEDED } from "../../../../lib/chem/conformersSought";
+import { inputKey, searchesSolids, stateOf } from "../workflow/flow";
 import { kindInfo } from "../workflow/kinds";
 import { entryOfSet, setEntries, setMembers } from "../workflow/entries";
 import { structureLineage } from "../workflow/entriesMade";
@@ -138,7 +133,7 @@ import { measured } from "../../../../testing/timeouts";
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 
 /** Three structures drawn side by side - water, ethane (which Sketchkit, here, cannot make) and methanol - and a conformer search by Sketchkit on them. */
-async function searched(meanwhile?: (st: () => ReturnType<ReturnType<typeof createEditorStore>["getState"]>, step: number) => Promise<void>, records: (DrawnRecord | undefined)[] = [], third: "methanol" | "allene" = "methanol", bare = false, in3d?: string) {
+async function searched(meanwhile?: (st: () => ReturnType<ReturnType<typeof createEditorStore>["getState"]>, step: number) => Promise<void>, records: (DrawnRecord | undefined)[] = [], third: "methanol" | "allene" = "methanol", bare = false, in3d?: string, own?: OptionValues) {
   const doc = createWorkspaceDocument();
   if (in3d) doc.edit("beside", (d) => addMolecule3d(d, { name: in3d, at: { x: -394, y: 0 }, atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 1.2, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 3 }] }));
   const parts: { el: string; at: [number, number] }[][] = [
@@ -185,6 +180,8 @@ async function searched(meanwhile?: (st: () => ReturnType<ReturnType<typeof crea
   const step = st().addStep("conformers", "sketchkit", 0, 0);
   // (one put down otherwise than on the canvas - a template's, a file's: no options of its own)
   if (bare) doc.edit("bare", (d) => ({ ...d, steps: d.steps!.map((x) => (x.id === step ? { ...x, options: undefined } : x)) }));
+  // (options of its own beside those it was put down with)
+  if (own) doc.edit("own", (d) => ({ ...d, steps: d.steps!.map((x) => (x.id === step ? { ...x, options: { ...x.options, ...own } } : x)) }));
   st().connect({ set }, step);
   const run = st().runStep(step);
   await meanwhile?.(st, step);
@@ -555,21 +552,39 @@ describe("Sketchkit's conformer search as a step, on structures drawn", () => {
       expect(asked[0].options).toMatchObject({ sought: "fixed", count: 6, field: "KF2" });
       // (its own values, where it has them, stay its own: a step put down on the canvas keeps what it started with)
       expect(stepValues({ ...step, options: { sought: "needed", within: 2 } })).toMatchObject({ sought: "needed", within: 2, field: "KF2" });
-      // (and with nothing kept in Settings for it, as on a fresh install: as many as needed, no window - not ready, as the card says)
+      // (and with nothing kept in Settings for it, as on a fresh install: as many as needed, Meno's window - ready)
       useAppSettings.setState((s) => ({ ...s, options: {} }));
-      expect(notReadyFor(step)).toBe(WITHIN_NEEDED);
+      expect(notReadyFor(step)).toBeUndefined();
+      expect(stepValues(step)).toMatchObject({ sought: "needed", within: 5 });
     } finally {
       search.roleDraws = was;
       useAppSettings.setState((s) => ({ ...s, options: {} }));
     }
   });
 
-  it("is refused at once, in its card's words, where it is run with no window - its search taking draws: nothing asked, nothing set aside", async () => {
+  it("runs as it is put down, in rounds to Meno's window for new conformers, where its search takes draws and nobody gave one", async () => {
     const search = PLUGINS.find((p) => p.id === "sketchkit") as unknown as { roleDraws: readonly string[] };
     const was = search.roleDraws;
     search.roleDraws = ["conformers"];
     try {
       const { step, st } = await searched();
+      expect(step.options).toMatchObject({ sought: "needed", within: 5 });
+      expect(step.ran?.ok).toBe(true);
+      const made = st().molecules3d.filter((m) => m.conformerSet);
+      expect(made.map((m) => m.made?.how.find((r) => r.label === "Rounds")?.text)).toEqual(
+        Array(2).fill(`2 rounds, ${2 * FEW_CONFORMERS} tried: the last brought no new conformer within 5 kcal/mol of the lowest`),
+      );
+    } finally {
+      search.roleDraws = was;
+    }
+  });
+
+  it("is refused at once, in its card's words, where it is run with a window that is no number - its search taking draws: nothing asked, nothing set aside", async () => {
+    const search = PLUGINS.find((p) => p.id === "sketchkit") as unknown as { roleDraws: readonly string[] };
+    const was = search.roleDraws;
+    search.roleDraws = ["conformers"];
+    try {
+      const { step, st } = await searched(undefined, [], "methanol", false, undefined, { within: Number.NaN });
       // (none asked, none made, none run through to its Failed exit: the step itself refused, saying what it needs - never that they could not be made in 3D)
       expect(asked).toHaveLength(0);
       expect(st().molecules3d.filter((m) => m.conformerSet)).toHaveLength(0);
@@ -587,6 +602,48 @@ describe("Sketchkit's conformer search as a step, on structures drawn", () => {
     expect(roundsNeed("conformers", false, needed)).toBeUndefined();
     expect(roundsNeed("conformers", true, { ...needed, sought: "fixed" })).toBeUndefined();
     expect(roundsNeed("optimise", true, needed)).toBeUndefined();
+  });
+
+  it("keeps the key a run was known by when Meno had no window for new conformers to start from, so that a saved step that is done stays done", async () => {
+    // (each step as a file of then holds it, no window of its own where none was given, and its key as it was made then: of a number of
+    //  the chemist's own, and of molecules in 3D, each asked once, a run needed no window - of the rest nothing has changed at all)
+    const search = PLUGINS.find((p) => p.id === "sketchkit") as unknown as { roleDraws: readonly string[] };
+    const was = search.roleDraws;
+    const asSaved = (step: WorkflowStep): WorkflowStep => ({ ...step, options: Object.fromEntries(Object.entries(step.options ?? {}).filter(([o, v]) => o !== "within" || v !== 5)) });
+    try {
+      for (const [draws, own, key] of [
+        [true, { sought: "fixed", count: 6 }, "jtr14v"],
+        [false, { sought: "fixed", count: 6 }, "8vya4f"],
+        [false, { sought: "needed" }, "1qwlv74"],
+        [true, { sought: "needed", within: 3 }, "lz2y6y"],
+      ] as const) {
+        search.roleDraws = draws ? ["conformers"] : [];
+        const { step, st } = await searched(undefined, [], "methanol", false, undefined, own);
+        const saved = asSaved(step);
+        expect(step.ran?.ok).toBe(true);
+        expect(inputKey(st(), saved, "sketchkit"), JSON.stringify(own)).toBe(key);
+        expect(stateOf(st(), { ...saved, ran: { ...step.ran!, input: key } }, "sketchkit")).toBe("done");
+        // (a window the chemist typed is another key than none, and than another window)
+        if (draws) expect(new Set([key, ...[2, 5].map((within) => inputKey(st(), { ...saved, options: { ...saved.options, within } }, "sketchkit"))]).size).toBe(3);
+      }
+      search.roleDraws = ["conformers"];
+      const doc = createWorkspaceDocument();
+      doc.edit("beside", (d) => addMolecule3d(d, { name: "a", at: { x: -394, y: 0 }, atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 1.2, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 3 }] }));
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      const set = store.getState().addSet({ x0: -500, y0: -50, x1: -10, y1: 50 });
+      const id = store.getState().addStep("conformers", "sketchkit", 0, 0);
+      store.getState().connect({ set }, id);
+      const solid = asSaved(doc.getState().steps!.find((s) => s.id === id)!);
+      expect([searchesSolids(doc.getState(), solid), stepValues(solid).within]).toEqual([true, 5]);
+      expect(inputKey(doc.getState(), solid, "sketchkit")).toBe("jod6vu");
+      // (a window Settings gives is the chemist's: said, as it was)
+      useAppSettings.setState((s) => ({ ...s, chemistry: { ...s.chemistry, within3d: 5 } }));
+      expect(inputKey(doc.getState(), solid, "sketchkit")).not.toBe("jod6vu");
+    } finally {
+      search.roleDraws = was;
+      useAppSettings.setState((s) => ({ ...s, chemistry: { valenceWarnings: s.chemistry.valenceWarnings } }));
+    }
   });
 
   it("says, run as jobs on molecules in 3D, that it asks each once where it was asked for as many as each needs in rounds", () => {
@@ -694,4 +751,35 @@ describe("a structure drawn with its metal on one face of a ring, in the step", 
     expect(none.hands).toEqual([]);
     expect(none.ran.said).toMatch(/structure 1 of 1 could not be made in 3D$/);
   }, measured(1_900));
+});
+
+describe("a structure drawn with a stereocentre, in the step", () => {
+  beforeEach(() => {
+    asked.length = 0;
+    Object.assign(worker, { taken: 0, noneOfMethanol: false, noneWithS: false, holds: false, stopped: [], open: "", openAs: {}, gives: null });
+  });
+
+  it("the conformers a search gives of its mirror image are set aside, and how many is said with how the rest were made", async () => {
+    // (2-butanol, its O on a wedge)
+    const m = withoutStereoOpen(await structureFromSmiles("CC[C@H](C)O", styleOf(createWorkspaceDocument().getState().style))) as Model;
+    const none = { centres: [], doubles: [] };
+    const lifted = (z: number) => m.atoms.flatMap((a) => [a.x, a.y, a.el === "O" ? z : 0]);
+    const [right, wrong] = hasConfiguration({ frames: [lifted(1)] }, m, none) ? [1, -1] : [-1, 1];
+    worker.gives = () => answerOf(m, [right, wrong, right * 1.2, wrong * 1.2].map(lifted));
+    const doc = createWorkspaceDocument();
+    doc.edit("draw", (d) => ({ ...d, model: m, nextId: 1000 }));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const xs = m.atoms.map((a) => a.x);
+    const ys = m.atoms.map((a) => a.y);
+    const set = st().addSet({ x0: Math.min(...xs) - 3, y0: Math.min(...ys) - 3, x1: Math.max(...xs) + 3, y1: Math.max(...ys) + 3 });
+    const step = st().addStep("conformers", "sketchkit", 0, -80);
+    st().connect({ set }, step);
+    await st().runStep(step);
+    const frames = st().molecules3d.flatMap((x) => (x.frames?.length ? x.frames : [x.atoms.flatMap((a) => [a.x, a.y, a.z])]));
+    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.every((f) => hasConfiguration({ frames: [f] }, m, none))).toBe(true);
+    expect(st().molecules3d.flatMap((x) => (x.made?.how ?? []).filter((h) => h.label === "Stereo").map((h) => h.text))).toContain("2 of 4 came out as another stereoisomer: set aside");
+  });
 });
