@@ -136,7 +136,7 @@ const hydrated = (base: Read, n: number): Read => ("stopped" in base ? base : { 
 function numbered(words: Words, last: number, before: string, read: (text: string) => Read): Read | null {
   const end = words.text.low.length;
   for (const t of words.times(last)) {
-    const is = (...kinds: Row["kind"][]) => words.at(t.end, ...kinds).find((f) => f.end === end)?.row;
+    const is = (...kinds: Row["kind"][]) => words.at(t.end, ...kinds).find((f) => f.end === end && !f.row.onRing)?.row;
     const acid = is("functional", "ester");
     if (is("derivative") === HYDRATE) return hydrated(read(before), t.n);
     if (!acid?.ester || acid.amino || acid.marks) continue;
