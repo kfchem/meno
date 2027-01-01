@@ -52,7 +52,8 @@ function closing(text: string, i: number): number {
 
 /**
  * Words a program is given, as the manual's Markdown shows them as they are: each bracket group - a form, `{"id": "molecule:3"}`, or
- * a mapped atom, `[CH3:12]` - and each word that holds an angle bracket, `pdf:<SHA-256>/<page>`, in code; the rest as it is. Refused
+ * a mapped atom, `[CH3:12]` - with the whole SMILES it stands in where one is quoted, and each word that holds an angle bracket,
+ * `pdf:<SHA-256>/<page>`, in code; the rest as it is. Refused
  * where what is left would read as the manual's Markdown and not as the words: a `*`, a backtick, a link, a tag; `where` says whose.
  */
 export function asWords(text: string, where: string): string {
@@ -74,9 +75,14 @@ export function asWords(text: string, where: string): string {
       prose += c;
       continue;
     }
+    // (a SMILES in quotes that begins before its first bracket: all of it)
+    const before = c === "[" ? /"([^\s"]+)$/.exec(prose)?.[1] : undefined;
+    const last = before ? text.indexOf('"', end) : -1;
+    if (before && last > 0) prose = prose.slice(0, -before.length);
     flush();
-    out += `\`${text.slice(i, end + 1)}\``;
-    i = end;
+    const code = before && last > 0 ? before + text.slice(i, last) : text.slice(i, end + 1);
+    out += `\`${code}\``;
+    i = last > 0 ? last - 1 : end;
   }
   flush();
   const left = out.split("`").filter((_, k) => k % 2 === 0).join(" ");

@@ -168,7 +168,7 @@ Works inside the conversation this chat is joined to.
 To add a thing that is not there, inside the frame and clear of what lies there - never to alter one: use change.
 "what" says what is put: "structure": a structure drawn from a SMILES by Meno, `{"what": "structure", "smiles": "CCO"}` - after the scheme's last piece, on its line, where there is room.
 Gives its name and its atoms' names, in the order the SMILES writes them, and what its SMILES marks that the drawing does not show (notShown): a trigonal bipyramid's arrangement, an octahedron's hand.
-A racemate, or one hand of two not known which, is a SMILES with its centres named after it, counted from 0: "C`[C@H]`(O)CC |&1:1|" is both hands, "|o1:1|" one or the other.
+A racemate, or one hand of two not known which, is a SMILES with its centres named after it, counted from 0: "`C[C@H](O)CC |&1:1|`" is both hands, "|o1:1|" one or the other.
 A reaction SMILES, `"CCO>>CC=O"`, is put down as a scheme on a line of its own, and gives its arrow and its structures too (reaction).
 A SMILES Meno does not read is refused with why, and where: (character 2).
 "arrow": a reaction arrow, after the scheme's last piece, `{"what": "arrow"}`.
