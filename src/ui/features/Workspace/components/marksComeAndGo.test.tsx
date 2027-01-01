@@ -147,7 +147,7 @@ describe("the page's marks come and go eased", () => {
       p.three.scene.updateMatrixWorld(true);
       p.three.scene.traverseVisible((o) => {
         const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-        if (m.isMesh && m.geometry.attributes.position?.count && m.material.opacity > 0) out.push({ z: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).z, made: (m.material as THREE.Material & { id: number }).id });
+        if (m.isMesh && m.geometry.attributes.position?.count && m.material.opacity > 0) out.push({ z: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).z, made: (m.material as unknown as { id: number }).id });
       });
       return out.sort((a, b) => a.z - b.z).map((x) => x.made);
     };
