@@ -32,7 +32,7 @@ const word = (kind: Kind, value?: number) => ROWS.find((r) => r.kind === kind &&
 /** A parent's word, where its atoms are, and the isomer it is ("1,2-xylene"). */
 type Own = { row: Row; at: number[]; word: string };
 const CYCLO = word("ring");
-const PHENYL = "phenyl";
+const PHENYL = TABLE.find((r) => r.kind === "prefix" && r.structure === "*C1=CC=CC=C1")!.word;
 const places = (row: Row | Kept) => (row.locants ?? []).some((l) => /^\d/.test(l));
 const bare = (w: string) => w.replace(/\(\w\)/, "");
 const full = (w: string) => w.replace(/\((\w)\)/g, "$1");
