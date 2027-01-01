@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { IdentityInput } from "./identity";
 import { readSmiles } from "./smiles";
-import { readSmarts, smartsFound, smartsTarget } from "./smarts";
+import { readSmarts, smartsFound, smartsSearch, smartsTarget } from "./smarts";
 import { aromaticIn } from "./aromaticity";
 import { smallestRings } from "./perception/rings";
 
@@ -287,5 +287,46 @@ describe("a search has a limit, and says when it stops there", () => {
   it("a long pattern has no depth to run out of", () => {
     const { found, finished } = smartsFound(readSmarts("C".repeat(5000)), structure("C".repeat(5000)), "first");
     expect([found.length, finished]).toEqual([1, true]);
+  });
+});
+
+describe("a pattern of several parts", () => {
+  const target = (smiles: string) => smartsTarget(structure(smiles));
+  it("each part is begun from an atom of its own, whichever atom elsewhere is asked the same", () => {
+    expect(smartsFound(readSmarts("C.NC"), target("CNNNC"), "all").found).toHaveLength(2);
+    expect(smartsFound(readSmarts("[$(C.NC)]"), target("CNNNC")).found).toHaveLength(2);
+  });
+  it("inside `$(...)` counts its steps against the same limit, and is gone through once for the structure", () => {
+    const long = target(`${"NC(C)C(=O)".repeat(180)}O`);
+    const asked = (text: string, most: number) => smartsFound(readSmarts(text), long, "first", most);
+    // (no uranium: told by going through the structure once for each kind of atom asked)
+    expect(asked(`[$(${"C.".repeat(200)}[U])]`, 10_000)).toEqual({ found: [], finished: true });
+    expect(asked(`[$(${"C.".repeat(3000)}C)]`, 10_000).finished).toBe(false);
+  });
+  it("stops for a breath, and finds the same", () => {
+    const t = target(`${"NC(C)C(=O)".repeat(60)}O`);
+    const search = smartsSearch(readSmarts("[NX3][CX4][CX3](=O)"), t, "unique", 1_000_000);
+    let breaths = 0;
+    for (;;) {
+      const at = search.next();
+      if (at.done) {
+        expect(at.value.found).toHaveLength(60);
+        break;
+      }
+      breaths++;
+    }
+    expect(breaths).toBeGreaterThan(0);
+  });
+  it("one atom asked of a pattern inside is stopped past what a stretch may take", () => {
+    const t = target("C12C3C4C1C5C2C3C45");
+    const last = (hold?: number) => {
+      const search = smartsSearch(readSmarts(`[$(${"*~".repeat(7)}[#92])]`), t, "first", 1_000_000, hold);
+      for (;;) {
+        const at = search.next();
+        if (at.done) return at.value;
+      }
+    };
+    expect(last()).toEqual({ found: [], finished: true });
+    expect(last(100)).toEqual({ found: [], finished: false });
   });
 });

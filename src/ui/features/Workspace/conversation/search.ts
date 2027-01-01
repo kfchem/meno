@@ -5,7 +5,7 @@
  * (lib/chem/substructure) - or in which a pattern, a SMARTS, is found (lib/chem/smarts). Meno's judgements both, so core's. A search that
  * stops at its limit says it could not tell for that structure, never "no".
  */
-import { readSmarts, smartsErrorSaid, smartsFound, smartsTarget, type Smarts } from "../../../../lib/chem/smarts";
+import { readSmarts, smartsErrorSaid, smartsSearch, smartsTarget, type Smarts } from "../../../../lib/chem/smarts";
 import { holdsSubstructure } from "../../../../lib/chem/substructure";
 import type { WorkspaceDocument } from "../document";
 import type { identityInputOf } from "../chem/identityOf";
@@ -21,10 +21,13 @@ import { seenId, type InScope, type SeenId } from "./scope";
 export const SEARCH_MOST = 2000;
 
 /**
- * How many steps a pattern is looked for in one structure, in a search of the page: few enough that a pattern made to be hard holds the
- * page's thread for less than a frame, and some hundred times what a chemist's own pattern takes in a drug (measured: search.test).
+ * How many steps a pattern is looked for in one structure of `atoms` atoms, in a search of the page: some times what an ordinary pattern takes
+ * there, each of its atoms asked of each of the structure's (measured: search.test), and a bound for one made to be hard. The page's thread
+ * is given back between parts of it.
  */
-export const PATTERN_STEPS_MOST = 10_000;
+export const patternSteps = (atoms: number): number => 10_000 + 200 * atoms;
+/** How many of them one atom may take in a pattern inside the pattern, where the thread is not given back: under a frame. */
+const holdSteps = (atoms: number): number => 10_000 + 20 * atoms;
 /** How long a search for a pattern goes on, in milliseconds, before the page's thread is given back: well under one frame. It paces the search alone: what is found hangs on the steps, never on the time. */
 const SLICE_MS = 4;
 
@@ -136,7 +139,13 @@ export async function searchMatching(d: WorkspaceDocument, s: InScope, smarts: s
     await pause();
     const target = smartsTarget(structureInputOf(alone.get(id)!).input);
     await pause();
-    const at = smartsFound(pattern, target, "first", PATTERN_STEPS_MOST);
+    const looking = smartsSearch(pattern, target, "first", patternSteps(target.atoms.length), holdSteps(target.atoms.length));
+    let next = looking.next();
+    while (!next.done) {
+      await pause();
+      next = looking.next();
+    }
+    const at = next.value;
     if (at.found.length) found.push(seenId("structure", id));
     else if (!at.finished) couldNotTell.push(seenId("structure", id));
   }

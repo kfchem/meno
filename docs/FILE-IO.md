@@ -275,7 +275,13 @@ pattern of a reaction, with its `>`.
 A search gives each set of atoms once, every way the pattern lies on them,
 or the first. It counts its steps, those of patterns inside patterns too,
 and one that has taken a million stops and says it did not finish: what it
-found is found, and what it did not is not known.
+found is found, and what it did not is not known. Each part of a pattern is
+begun from the atom of it that fits fewest of the structure's, and the way
+through a pattern is found once for the structure, however many atoms a
+`$(...)` is asked of. A search of the page (`smartsSearch`) stops for a breath
+every thousand steps, so that the page's thread is given back, and takes
+10,000 steps and 200 more for each atom of the structure at the most; one atom
+asked of a `$(...)`, a stretch with no breath in it, 10,000 and 20 for each.
 
 Everything else follows the specification - the quadruple bond `$` among
 it, read and written between any two atoms (docs/EDITOR-2D.md, *A quadruple
