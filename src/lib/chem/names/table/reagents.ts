@@ -66,6 +66,7 @@ const OTHERS: Row[] = [
 
 const GROUPS: Row[] = [
   old("mesyl", "prefix", "*S(=O)(=O)C", "P-65.3.2.2.2", undefined, none),
+  old("tosyl", "prefix", "*S(=O)(=O)C1=CC=C(C)C=C1", "P-65.3.2.2.2", undefined, none),
   old("9-fluorenylmethyl", "prefix", "*CC1C2=CC=CC=C2C2=CC=CC=C12", "P-29.6.3", undefined, none),
   // (protecting groups by their letters)
   old("boc", "prefix", "*C(=O)OC(C)(C)C", "P-65.6.3.2.3", undefined, none),

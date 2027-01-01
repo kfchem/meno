@@ -251,6 +251,12 @@ export class Builder {
     }
     return pieces.flatMap((q) => {
       const order = q.join!.order;
+      // (on an amino acid, a group that protects nitrogen: on each nitrogen that has hydrogen and a place, the one of the centre first)
+      if ("row" in g.core.base && g.core.base.row.amino && protectsNitrogen(q)) {
+        const nitrogens = [...new Set(p.places.values())].filter((a) => p.atoms[a].el === "N" && p.atoms[a].h > 0).sort((a, b) => a - b);
+        const ways = choices(nitrogens.map((a) => p.atoms[a].h), item.n);
+        if (ways.length) return this.few(ways).map((w) => this.joined(p, q, w.map((k) => nitrogens[k]), item, ways.length > 1 ? ["place"] : []));
+      }
       const ways = choices(p.open.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
       // (a group of carbon on a parent that has nitrogen too: "dimethylacetamide" has them on the one or the other, and both are given)
       const letters = "row" in g.core.base && !g.core.end && q.atoms[q.join!.atom].el === "C" ? [...p.places].filter(([l, a]) => /^N'*$/.test(l) && !p.open.includes(a)).map(([, a]) => a) : [];
@@ -569,6 +575,20 @@ function lettered(p: Piece, items: readonly Item[]): Piece {
   (["o", "m", "p"] as const).forEach((l, i) => out.places.set(l, ring[(k + i + 1) % 6]));
   if (alone) out.first = ring[0];
   return out;
+}
+
+/** Whether a group is one that protects nitrogen: held by C=O with carbon or an O that has carbon on it, by SO2 with carbon on it, or by a carbon with three benzene rings. */
+function protectsNitrogen(q: Piece): boolean {
+  const near = (i: number) => q.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
+  const held = q.join!.atom;
+  const oxo = near(held).filter((n) => n.order === 2 && q.atoms[n.to].el === "O").length;
+  const others = near(held).filter((n) => n.order === 1).map((n) => n.to);
+  const carbon = (i: number) => q.atoms[i].el === "C";
+  if (q.atoms[held].el === "S") return oxo === 2 && others.some(carbon);
+  if (!carbon(held)) return false;
+  if (oxo === 1) return others.some((i) => carbon(i) || (q.atoms[i].el === "O" && !q.atoms[i].h && !q.atoms[i].charge));
+  const rings = benzenes(q.atoms.map((a) => a.el), q.bonds);
+  return others.length === 3 && others.every((i) => rings.some((r) => r.includes(i)));
 }
 
 /** The hydroxy groups of an acid, of carbon or of another atom (P-67.1.1), that take an ester's groups, with the locant of the ring atom the acid group is on. */
