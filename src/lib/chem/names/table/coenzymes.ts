@@ -27,14 +27,21 @@ export const THIOLS: Readonly<Record<string, string>> = {
 };
 
 const PANTOTHENIC = "3-[[(2R)-2,4-dihydroxy-3,3-dimethylbutanoyl]amino]propanoic acid";
+/** An adenosyl amino acid by the ways it is written: with its L or without, "adenosyl" with its place or without. */
+const on = (atom: string, acid: string, is: string) => Object.fromEntries(["adenosyl-l-", "adenosyl", "(5'-adenosyl)-l-"].map((w) => [`${atom}-${w}${acid}`, is]));
 export const COENZYMES: Readonly<Record<string, string>> = {
   ...THIOLS,
   "(r)-pantothenic acid": PANTOTHENIC, "d-pantothenic acid": PANTOTHENIC,
   "nad+": `adenosine ${diphosphate(OXIDIZED)}`, nadh: `adenosine ${diphosphate(REDUCED)}`,
   "nadp+": `2'-O-phosphonoadenosine ${diphosphate(OXIDIZED)}`, nadph: `2'-O-phosphonoadenosine ${diphosphate(REDUCED)}`,
   fad: `adenosine ${diphosphate(RIBITYL)}`, fmn: `${RIBITYL} dihydrogen phosphate`,
-  "s-adenosyl-l-methionine": `[(3S)-3-amino-3-carboxypropyl]{${ADENOSYL}}(methyl)sulfanium`,
-  "s-adenosyl-l-homocysteine": `(2S)-2-amino-4-({${ADENOSYL}}sulfanyl)butanoic acid`,
+  // (with no hand said they are those of the L-amino acids, as everywhere in use)
+  ...on("s", "methionine", `[(3S)-3-amino-3-carboxypropyl]{${ADENOSYL}}(methyl)sulfanium`),
+  ...on("s", "homocysteine", `(2S)-2-amino-4-({${ADENOSYL}}sulfanyl)butanoic acid`),
+  ...on("s", "cysteine", `(2R)-2-amino-3-({${ADENOSYL}}sulfanyl)propanoic acid`),
+  ...on("se", "selenomethionine", `[(3S)-3-amino-3-carboxypropyl]{${ADENOSYL}}(methyl)selanium`),
+  ...on("se", "selenohomocysteine", `(2S)-2-amino-4-({${ADENOSYL}}selanyl)butanoic acid`),
+  "s-adenosylmethioninamine": `(3-aminopropyl){${ADENOSYL}}(methyl)sulfanium`,
 };
 /** The sulfur a group is on, said before it: "S-acetylcoenzyme A"; and the ends of an acyl group's word and of its acid's ester. */
 export const ON_SULFUR = "S-";

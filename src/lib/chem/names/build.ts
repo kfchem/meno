@@ -152,6 +152,13 @@ const aldehydic = (p: Piece, at: number) => p.atoms[at].el === "C" && p.atoms[at
   && p.bonds.some((b) => b.order === 2 && (b.a === at || b.b === at) && p.atoms[b.a === at ? b.b : b.a].el === "O")
   // (on nitrogen it is an amide's: "(phenylformamido)")
   && p.bonds.every((b) => (b.a !== at && b.b !== at) || p.atoms[b.a === at ? b.b : b.a].el !== "N");
+/** "4-O-" on a kept word: the oxygen of the one hydroxy group its place 4 has, never that of an acid's C(=O)OH. */
+function hydroxyAt(p: Piece, locant: string): number | undefined {
+  const on = /^O(\d+'*)$/.exec(locant) && p.places.get(locant.slice(1));
+  if (on == null) return undefined;
+  const beside = p.bonds.flatMap((b) => (b.a === on ? [{ i: b.b, order: b.order }] : b.b === on ? [{ i: b.a, order: b.order }] : [])).filter(({ i }) => p.atoms[i].el === "O");
+  return p.atoms[on].el === "C" && beside.length === 1 && beside[0].order === 1 && p.atoms[beside[0].i].h === 1 ? beside[0].i : undefined;
+}
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
 
 /** A word that means one of its two forms by itself, in that form unless a group is where the other one has it: "3-methylxanthine" is 7H, "9-methylxanthine" is not. */
@@ -735,7 +742,7 @@ export class Builder {
     }
     if (item.locants) {
       if (item.locants.length !== item.n) this.stop(say.nowhere(this.said(item.from, item.to), on), item);
-      const at = item.locants.map((l) => p.places.get(l) ?? this.stop(say.noPlace(l, on), item));
+      const at = item.locants.map((l) => p.places.get(l) ?? hydroxyAt(p, l) ?? this.stop(say.noPlace(l, on), item));
       return pieces.map((q) => this.joined(p, q, at, item, [], item.locants!));
     }
     return pieces.flatMap((q) => {

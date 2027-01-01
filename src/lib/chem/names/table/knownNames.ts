@@ -16,6 +16,9 @@ const conjugates = Object.fromEntries(
     return [[`glyco${acid}ic acid`, `N-(${acyl})glycine`], [`tauro${acid}ic acid`, `2-[(${acyl})amino]ethane-1-sulfonic acid`]];
   }),
 );
+/** The cardenolides with three digitoxoses in a row on O-3, by their other hydroxy groups. */
+const DIGITOXOSYL = "2,6-dideoxy-beta-D-ribo-hexopyranosyl";
+const digitoxoside = (hydroxy: string) => `3beta-{[${DIGITOXOSYL}-(1->4)-${DIGITOXOSYL}-(1->4)-${DIGITOXOSYL}]oxy}-${hydroxy}-5beta-card-20(22)-enolide`;
 const tocopherol = (methyls: string, many: string) => `(2R)-2,${methyls}-${many}methyl-2-[(4R,8R)-4,8,12-trimethyltridecyl]-3,4-dihydro-2H-1-benzopyran-6-ol`;
 const GALLATE = "3,4,5-trihydroxybenzoate";
 const rhamnosyl = (at: string) => `[${at}-O-(alpha-L-rhamnopyranosyl)-beta-D-glucopyranosyl]oxy`;
@@ -86,6 +89,12 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   levonorgestrel: "13-ethyl-17-hydroxy-18,19-dinor-17alpha-pregn-4-en-20-yn-3-one",
   digitoxigenin: "3beta,14-dihydroxy-5beta-card-20(22)-enolide",
   digoxigenin: "3beta,12beta,14-trihydroxy-5beta-card-20(22)-enolide",
+  gitoxigenin: "3beta,14,16beta-trihydroxy-5beta-card-20(22)-enolide",
+  strophanthidin: "3beta,5,14-trihydroxy-19-oxo-5beta-card-20(22)-enolide",
+  ouabagenin: "1beta,3beta,5,11alpha,14,19-hexahydroxy-5beta-card-20(22)-enolide",
+  ouabain: "3beta-[(6-deoxy-alpha-L-mannopyranosyl)oxy]-1beta,5,11alpha,14,19-pentahydroxy-5beta-card-20(22)-enolide",
+  digitoxin: digitoxoside("14-hydroxy"), digoxin: digitoxoside("12beta,14-dihydroxy"), gitoxin: digitoxoside("14,16beta-dihydroxy"),
+  vicine: "2,6-diamino-5-(beta-D-glucopyranosyloxy)pyrimidin-4(1H)-one", convicine: "6-amino-5-(beta-D-glucopyranosyloxy)pyrimidine-2,4(1H,3H)-dione",
   bufalin: "3beta,14-dihydroxy-5beta-bufa-20,22-dienolide",
   diosgenin: "(25R)-spirost-5-en-3beta-ol",
   lupeol: `${LUPENE}-3beta-ol`,

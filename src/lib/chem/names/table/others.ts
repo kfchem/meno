@@ -45,6 +45,7 @@ const ACIDS: Row[] = ([
   ["phosphoric acid", "", "O=P(O)(O)O", undefined],
   ["phosphorous acid", "", "P(O)(O)O", undefined],
   ["sulfuric acid", "", "O=S(=O)(O)O", undefined],
+  ["nitric acid", "", "O=[N+]([O-])O", undefined],
   ["boric acid", "borat(e)", "B(O)(O)O", undefined],
   // (one or more OH replaced, P-67.1.2.4)
   ["phosphorochloridic acid", "phosphorochloridat(e)", "O=P(O)(O)Cl", undefined],
