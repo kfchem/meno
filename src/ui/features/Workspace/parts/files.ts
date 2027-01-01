@@ -120,7 +120,7 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
       ...["FramePointer", "RunningClocks"].map((name) => `${W}pageGl/${name}.tsx`),
       ...["cardFace", "cardWay", "framePointed", "questionCard", "wireLook", "workflowMarks"].map((name) => `${W}pageGl/${name}.ts`),
       ...["SetFrame", "StepCard", "ValueBody"].map((name) => `${W}workflow/${name}.tsx`),
-      ...["answerOn", "cardOpen", "filterAsks", "lookEvery", "runRows", "runViews", "saltsSaid", "setSigns", "wireRibbon", "wireTaken"].map((name) => `${W}workflow/${name}.ts`),
+      ...["answerOn", "cardOpen", "comingIn", "filterAsks", "lookEvery", "runRows", "runViews", "saltsSaid", "setSigns", "wireRibbon", "wireTaken"].map((name) => `${W}workflow/${name}.ts`),
     ],
     // (the port that makes a selection an input, there with no workflow: what it is drawn and pressed by)
     page: [`${W}components/SelectionPort2D.tsx`, `${W}components/wireDrawn.ts`, `${W}pageGl/ports.ts`],
