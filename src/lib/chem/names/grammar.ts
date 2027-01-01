@@ -9,7 +9,7 @@ import { CAROTENE } from "./table/carotenes";
 import { LIGNAN } from "./table/lignans";
 import { ON_ANY_PARENT, ONE_PLACE } from "./table/others";
 import { SIDES_IN_ROW } from "./table/stereo";
-import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
+import { BRIDGES, DIOXY, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
 import { FREE_VALENCES, PARENTS } from "./table/parents";
@@ -280,10 +280,11 @@ export class Grammar {
     if (pairs) {
       const word = Object.keys(BRIDGES).find((w) => this.low.startsWith(w, PAIRS.lastIndex));
       const from = PAIRS.lastIndex + (word?.length ?? 0);
-      if (word && joinedBefore(word, this.low.slice(from))) {
+      const own = !!word && joinedBefore(word, this.low.slice(from));
+      if (word && (own || DIOXY.includes(word))) {
         const end = from + (this.low[from] === "-" ? 1 : 0);
         this.reach(end);
-        out.push({ end, item: { from: at, to: end, locants: pairs[1].split(/[,:]/).map(withSides), n: 2, bridge: word, group: "acid hydrogen" } });
+        out.push({ end, item: { from: at, to: end, locants: pairs[1].split(/[,:]/).map(withSides), n: 2, bridge: word, ...(own ? {} : { anyParent: true as const }), group: "acid hydrogen" } });
       }
     }
     // ("n-butyl" is a group too, not only a place on nitrogen; and some words begin with a place of their own: "2-naphthoyl")
@@ -295,7 +296,7 @@ export class Grammar {
         for (const word of [...Object.keys(BRIDGES), ...Object.keys(DEHYDRO)]) {
           if (locants.length !== (DEHYDRO[word] ?? 2) || !this.low.startsWith(word, from)) continue;
           const own = joinedBefore(word, this.low.slice(from));
-          if (!own && !ON_ANY_PARENT.includes(word)) continue;
+          if (!own && !ON_ANY_PARENT.includes(word) && !DIOXY.includes(word)) continue;
           const end = from + word.length + (this.low[from + word.length] === "-" ? 1 : 0);
           this.reach(end);
           out.push({ end, item: { from: at, to: end, locants, n: 2, bridge: word, ...(own ? {} : { anyParent: true as const }), group: "acid hydrogen" } });

@@ -10,7 +10,7 @@ const P = "\\d\\d?'?";
 const LETTER = `(?:${[...Object.keys(GREEK), ...Object.values(GREEK)].join("|")})`;
 const CHANGE = `${P}(?:,${P})*-(?:di|tri|tetra)?(?:${Object.values(CHANGED).join("|")})`;
 /** All double bonds trans, or the cis ones by the lower place of each (Car-12.3). */
-const PARENT = new RegExp(`(${ALL_TRANS}|${P}(?:,${P})*-(?:di-?|tri-?)?${CIS})?((?:${CHANGE}-?)*)(?:(${LETTER})(?:,(${LETTER}))?-)?${CAROTENE}`, "y");
+const PARENT = new RegExp(`(${ALL_TRANS}|${P}(?:,${P})*-(?:di-?|tri-?)?${CIS}|\\((?:${ALL_TRANS.slice(0, -1)}|${P}(?:,${P})*-?${CIS.slice(0, -1)})\\)-)?((?:${CHANGE}-?)*)(?:(${LETTER})(?:,(${LETTER}))?-)?${CAROTENE}`, "y");
 
 const primed = (b: string) => b.replace(/\d+/g, "$&'");
 const ONE_SIDE = ["6-7", "7=8", "8-9", "9=10", "10-11", "11=12", "12-13", "13=14", "14-15", "9-19", "13-20"];
@@ -125,7 +125,7 @@ export function caroteneAt(low: string, place: number): Found[] {
   const m = low.includes(CAROTENE, place) ? PARENT.exec(low) : null;
   if (!m || (!m[2] && !m[3])) return [];
   const [word, bonds, said, first, second] = m;
-  if (!rows.has(word)) rows.set(word, parentOf(word, bonds?.endsWith(CIS) ? bonds.slice(0, bonds.indexOf("-")).split(",") : [], said, first, second));
+  if (!rows.has(word)) rows.set(word, parentOf(word, bonds?.includes(CIS.slice(0, -1)) ? bonds.match(/\d+'*/g) ?? [] : [], said, first, second));
   const row = rows.get(word);
   if (!row) return [];
   const end = place + word.length;

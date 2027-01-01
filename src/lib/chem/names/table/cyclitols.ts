@@ -14,3 +14,5 @@ export const ON_OXYGENS: Readonly<Record<string, string>> = {
   phospho: "P(=O)(~)~", phosphono: "P(=O)(~)~", diphospho: "P(=O)(~)OP(=O)(~)~", sulfo: "S(=O)(=O)~",
 };
 export const CYCLIC_PHOSPHATE = "cyclic phosphate";
+/** The esters a written name says after it: of phosphoric and of diphosphoric acid. */
+export const AS_ESTERS = ["phosphate", "diphosphate"] as const;
