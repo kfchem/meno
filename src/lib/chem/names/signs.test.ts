@@ -149,3 +149,12 @@ describe("a sign before a word that has hands of its own", () => {
     for (const name of ["(+)-(2R)-butan-2-ol", "(-)-17beta-hydroxyestr-4-en-3-one", "(+)-butan-2-ol", "(-)-camphor", "(+)-limonene"]) expect(order(name), name).toHaveLength(1);
   });
 });
+
+// (P-103.1.3.1 has D and L as capitals; the small letters were the sense of rotation)
+describe("small d- and l-", () => {
+  const all = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings.map((x) => x.identity); };
+  it.each([["l-tyrosine", "L-tyrosine"], ["l-proline", "L-proline"], ["d-glucose", "D-glucose"], ["l-malic acid", "L-malic acid"]])("%s: the sign and the hand are of one compound", (small, capital) => expect(all(small)).toEqual(all(capital)));
+  it.each(["l-alanine", "d-fructose", "d-lactic acid"])("%s is refused: they are of two", (name) => expect(all(name)).toContain("old sign of rotation"));
+  // (two signs, by the solvent: not known)
+  it("l-leucine is refused", () => expect(readName("l-leucine")).toHaveProperty("stopped"));
+});

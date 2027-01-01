@@ -63,8 +63,8 @@ describe("the one table of nomenclature", () => {
     expect(seen.filter((w, i) => seen.indexOf(w) !== i)).toEqual([]);
   });
 
-  // (an ion is read in a salt only: salts.test.ts; the letters of a group before an amino acid only: bottles.test.ts; a word of two compounds, and indigo with its E: dyes.test.ts; phenylethylamine, which is three compounds without a place: acidWords.test.ts; one that asks for groups of its own, with them: others.test.ts)
-  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && !r.onAmino && !r.other && r.word !== "indigo" && r.word !== "phenylethylamin(e)" && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
+  // (an ion is read in a salt only: salts.test.ts; the letters of a group before an amino acid only: bottles.test.ts; a word of two compounds, and indigo with its E: dyes.test.ts; phenylethylamine, which is three compounds without a place: acidWords.test.ts, and phenylisopropylamine, which is two: phenylChains.test.ts; one that asks for groups of its own, with them: others.test.ts)
+  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && !r.onAmino && !r.other && r.word !== "indigo" && r.word !== "phenylethylamin(e)" && r.word !== "phenylisopropylamin(e)" && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
     const r = readName(name);
     // (a pyran without its hydrogen said is 2H or 4H; an ethanolamine ester of a phosphate may be meant as its inner salt)
     const other = /pyran$/.test(name) ? [key(smiles.replace("CC=CC=C1", "C=CCC=C1"))] : /phosphoethanolamine$/.test(name) ? [key(smiles.replace("P(=O)(O)OCCN", "P(=O)([O-])OCC[NH3+]"))] : [];

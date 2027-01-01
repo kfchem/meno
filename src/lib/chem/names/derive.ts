@@ -163,6 +163,11 @@ export function oxidized(p: Piece, { locants, at, to }: Oxygens, name: string): 
 /** The hydroxy groups of the carboxylic and sulfonic acids in it. */
 const acidic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => /^[CS]$/.test(m.atoms[n.to].el) && near(m, n.to).some((x) => x.order === 2 && m.atoms[x.to].el === "O")));
 
+/** Whether a compound is a base only: a nitrogen that is not an amide's, a nitro group's or a nitrile's, and no hydroxy group an acid could be on or that is an acid's. */
+export const onlyBase = (m: IdentityInput): boolean =>
+  !m.atoms.some((a, i) => a.charge || (a.el === "O" && !!a.hs) || (a.el === "S" && !!a.hs) || (a.el === "N" && near(m, i).some((n) => n.order === 3))) &&
+  m.atoms.some((a, i) => a.el === "N" && !near(m, i).some((n) => /^[NOS]$/.test(m.atoms[n.to].el) || near(m, n.to).some((x) => x.order === 2 && /^[OS]$/.test(m.atoms[x.to].el))));
+
 /** Two hydroxy groups less one water: the oxygen of the first stays. */
 function condensed(m: IdentityInput, [kept, lost]: number[]): IdentityInput {
   const at = (i: number): number => (i < 0 ? i : i === lost ? at(kept) : i > lost ? i - 1 : i);
