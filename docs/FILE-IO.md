@@ -228,12 +228,15 @@ decided once (`lib/chem/smartsTarget.ts`):
    rings share is single, and so are the two that join a fluoranthene's
    benzene to its naphthalene.
 2. **`R<n>`** counts the rings of a smallest set and every other as small
-   that could stand in the place of one (`Facts.everyRing`). The manual
+   that could stand in the place of one (`Facts.ringFamilies`). The manual
    counts those of a smallest set, which for a cage is not one set: five of
    cubane's six faces make one, and which five would go by the order the
    atoms were drawn in. Each atom of cubane is in three rings to Meno, and a
    bridgehead of bicyclo[2.2.2]octane too. Of ring systems with one smallest
-   set, which nearly all have, the count is the manual's. `r<n>`, the
+   set, which nearly all have, the count is the manual's. Macrocycles (nine
+   atoms or more) as long as each other that share a bond and differ by
+   smaller rings only count as one: a ring through para-phenylenes is one
+   ring, whichever side of each it goes by. `r<n>`, the
    smallest ring an atom is in, and `x<n>`, its ring bonds, are the same by
    any set.
 3. **A plain hydrogen** - no mass number, no charge, one single bond to an
