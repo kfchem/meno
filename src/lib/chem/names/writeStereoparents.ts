@@ -26,6 +26,10 @@ export type Steroid = {
   place: (atom: number, to: number) => string;
   /** The places in no ring of A to D whose hand is not the one the parent implies: said by R and S (P-101.2.6.1.3). */
   spoken: number[];
+  /** Its own ending has the saturated word in it, and its double bonds stand in `before`. */
+  dehydro?: true;
+  /** A terpene or an alkaloid (./writeNaturalParents). */
+  natural?: true;
 };
 
 type Laid = { row: (typeof STEREOPARENTS)[number]; parent: Stereoparent; atoms: number[]; out: string[]; unlike: number };
@@ -43,7 +47,7 @@ function stands(m: IdentityInput, hand: { atom: number; neighbours: readonly num
 const handsOn = ({ parent, atoms }: Pick<Laid, "parent" | "atoms">) => parent.hands.map((h) => ({ ...h, atom: atoms[h.atom], neighbours: h.neighbours.map((n) => (n < 0 ? -1 : atoms[n])) }));
 
 /** The parents whose places are those numbered, each with its atoms; `put`: methyls that are not there, by their locants. */
-function laidOn(m: IdentityInput, put: readonly { on: number; locant: string }[]): Laid[] {
+export function laidOn(m: IdentityInput, put: readonly { on: number; locant: string }[], rows: typeof STEREOPARENTS = STEREOPARENTS): Laid[] {
   const size = m.atoms.length;
   const atoms = [...m.atoms, ...put.map(() => ({ el: "C", hs: 3 }))];
   const bonds = [...m.bonds, ...put.map((p, i) => ({ a: p.on, b: size + i, order: 1 }))];
@@ -54,7 +58,7 @@ function laidOn(m: IdentityInput, put: readonly { on: number; locant: string }[]
   const open: number[] = [];
   for (const [a, l] of numbers) if (l) at.set(l.base + (l.sup ? `^${l.sup}` : ""), a); else open.push(a);
   const out = without(put.map((p) => p.locant));
-  return STEREOPARENTS.filter((r) => r.status !== "read").flatMap((row) => {
+  return rows.filter((r) => r.status !== "read").flatMap((row) => {
     const whole = stereoparentOf(row.stereoparent!, [])!;
     if (whole.els.length !== numbers.size || [...at.keys()].some((l) => !whole.locants.includes(l))) return [];
     // (atoms without a number, or alike: laid by their bonds)
@@ -70,7 +74,7 @@ function laidOn(m: IdentityInput, put: readonly { on: number; locant: string }[]
       }
       return false;
     };
-    if (!lay(0, open) || put.some((p, i) => at.get(p.locant) !== size + i)) return [];
+    if (!lay(0, open) || whole.bonds.some((b) => !around(bonds, image[b.a]).includes(image[b.b])) || put.some((p, i) => at.get(p.locant) !== size + i)) return [];
     const parent = out.length ? stereoparentOf(row.stereoparent!, out.map((l) => ({ out: l })))! : whole;
     const own = image.filter((a) => a < size);
     return [{ row, parent, atoms: own, out, unlike: handsOn({ parent, atoms: own }).filter((h) => stands(m, h) === false).length }];
@@ -98,7 +102,8 @@ export function steroidOf(m: IdentityInput): Steroid | { none: string } {
   return said(m, best);
 }
 
-function said(m: IdentityInput, l: Laid): Steroid | { none: string } {
+/** `natural`: the parent states hands at atoms that are no centres too (a gem-dimethyl, a nitrogen); what a structure leaves open is then found by reading the name back. */
+export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { none: string } {
   const { parent, atoms, row, out } = l;
   const rings = parent.rings.map((r) => r.map((x) => atoms[x]));
   const ringed = (a: number) => rings.some((r) => r.includes(a));
@@ -109,7 +114,7 @@ function said(m: IdentityInput, l: Laid): Steroid | { none: string } {
   const implied = new Map(hands.map((h) => [h.atom, h]));
   const single = (a: number) => m.bonds.every((b) => (b.a !== a && b.b !== a) || b.order === 1);
   const open = hands.find((h) => single(h.atom) && stands(m, h) == null);
-  if (open) return { none: say.openCentre(locant(open.atom)) };
+  if (open && !natural) return { none: say.openCentre(locant(open.atom)) };
   const nucleus = hands.filter((h) => ringed(h.atom) && stands(m, h) != null);
   if (nucleus.length && nucleus.every((h) => !stands(m, h))) return { none: say.mirrored };
 

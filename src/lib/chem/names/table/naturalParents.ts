@@ -31,3 +31,5 @@ export const DRAWN_SIDE: Readonly<Record<string, Readonly<Record<string, string>
 /** One more bond between two neighbours of the parent, by pairs of places (P-101.6). */
 export const DEHYDRO: Readonly<Record<string, number>> = { didehydro: 2, tetradehydro: 4, hexadehydro: 6 };
 export const MIRROR = "ent-";
+/** The parents read by their figure alone, no known compound having proved their hands yet: read, not written. */
+export const UNPROVED = ["aconitane", "aspidospermidine", "crinan", "formosanan", "galanthan", "trichothecane"];

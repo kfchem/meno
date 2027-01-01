@@ -16,6 +16,9 @@ import { hydrideUnsettled } from "./writeHydrides";
 import { peptideWritten, type Groups } from "./writePeptides";
 import { saltWritten } from "./writeSalts";
 import { sugarDrafted } from "./writeSugars";
+import { mirrorOf, naturalOf } from "./writeNaturalParents";
+import { MIRROR } from "./table/naturalParents";
+import { BRIDGES } from "./table/stereoparents";
 import { placedDoubleBonds, steroidOf, type Steroid } from "./writeStereoparents";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
@@ -913,20 +916,25 @@ class Writer {
     const way: Way = { kind: "chain", atoms: s.atoms, locants: places, principal };
     const suffix = principal.length ? this.suffix(way, principal) : null;
     for (const a of [...(suffix?.atoms ?? []), ...linked]) inside.add(a);
+    // (an oxygen between two places of a terpene or an alkaloid)
+    const bridges = s.natural ? this.m.atoms.flatMap((a, o) => (a.el === "O" && !on.has(o) && this.near[o].length === 2 && this.near[o].every((n) => on.has(n.to)) ? [o] : [])) : [];
+    for (const o of bridges) inside.add(o);
     const spots = [...s.atoms.map((atom) => ({ atom, locant: null as string | null })), ...(suffix?.spots ?? [])];
     const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to)).map((n): Item => ({ locant: locant ?? s.place(atom, n.to), part: this.part(n.to, atom) })));
+    for (const o of bridges) items.push({ locant: this.near[o].map((n) => s.place(n.to, o)).sort(byLocant).join(), part: { text: EPOXY, plain: true, grouped: false, sure: true } });
 
     const number = (a: number) => s.locants[s.atoms.indexOf(a)];
     const endings: Ending[] = [];
-    for (const order of [2, 3]) {
+    for (const order of s.dehydro ? [] : [2, 3]) {
       const at = this.m.bonds.filter((b) => b.order === order && on.has(b.a) && on.has(b.b) && number(b.a) && number(b.b)).map((b) => {
         const [low, high] = [number(b.a), number(b.b)].sort(byLocant);
         return Number(high) === Number(low) + 1 ? low : `${low}(${high})`;
       }).sort(byLocant);
       if (at.length) endings.push({ word: word("unsaturated", order), n: at.length, locants: at });
     }
-    if (!endings.length) endings.push({ word: s.tail === "" ? bare(word("saturated")) : word("saturated"), n: 1, locants: null });
-    if (s.tail) endings.push({ word: s.tail, n: 1, locants: null });
+    if (!endings.length && !(s.dehydro && s.tail)) endings.push({ word: s.tail === "" ? bare(word("saturated")) : word("saturated"), n: 1, locants: null });
+    // (strychnidin-10-one, aporphine-10,11-diol)
+    if (s.tail && !(s.dehydro && suffix?.n === 1 && /^[aeio]/.test(suffix.row.word))) endings.push({ word: s.tail, n: 1, locants: null });
     if (suffix) endings.push({ word: suffix.row.word, n: suffix.n, locants: suffix.locants });
     if (esters.length) endings.push({ word: word("valence", 1), n: esters.length, locants: esters.map((g, i) => s.place(g.away!, linked[i])).sort(byLocant) });
 
@@ -990,6 +998,8 @@ class Writer {
 
 const inEveryOrder = <T>(all: readonly T[]): T[][] => (all.length < 2 ? [[...all]] : all.flatMap((x, i) => inEveryOrder(all.filter((_, k) => k !== i)).map((rest) => [x, ...rest])));
 
+/** An oxygen between two places of a parent (P-101.5.2), from the words of ./table/stereoparents. */
+const EPOXY = Object.keys(BRIDGES)[0];
 /** How many rings there are. */
 const rings = (m: IdentityInput) => m.bonds.length - m.atoms.length + 1;
 /** A phenyl group on the oxygen's ring of 1-benzopyran: a flavonoid, a natural product's skeleton with a name of its own (P-101.2). */
@@ -1121,6 +1131,11 @@ function steroidDrafted(input: IdentityInput): { name: string; sure: boolean } |
   const s = steroidOf(m);
   try {
     if ("none" in s) {
+      const plain = s.none === say.noSteroid ? naturalOf(m) : s;
+      const turned = "none" in plain && plain.none === say.mirrored && s.none === say.noSteroid;
+      const own = turned ? naturalOf(mirrorOf(m)) : plain;
+      if (!("none" in own)) return { name: (turned ? MIRROR : "") + new Writer(own.m, false, undefined, true).onSteroid({ ...own.s, natural: true }), sure: false };
+      if (own.none !== say.noSteroid) return own;
       const sugar = s.none === say.noSteroid ? carbohydrateDrafted(m) : null;
       if (!sugar || "none" in sugar) return sugar ?? s;
       return { name: sugar.names.find((n) => readsBack(n, input)) ?? sugar.names[0], sure: false };
