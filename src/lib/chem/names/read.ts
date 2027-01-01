@@ -8,9 +8,11 @@ import { smilesWritten } from "../smiles";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
+import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
 import { UNCLEAR } from "./table/everyday";
+import { handAtWord } from "./table/amino";
 import { textOf, Words } from "./words";
 
 export type Reading = { smiles: string; input: IdentityInput; identity: string };
@@ -25,16 +27,20 @@ export function readName(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
-  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens) => {
-    const r = readPart(text, role, whole, oxygens);
+  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens): ReturnType<typeof saltRead> & {} => {
+    const chain = role === "compound" && !whole && !oxygens ? peptide(text) : null;
+    if (chain) return chain;
+    const r = handedPart(text, role, whole, oxygens);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
   /** What a name of several words is of, or null where it is no such name. */
   const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" && derived(of)) || part(of, role, plain));
-  const whole = (text: string) => several(text) ?? part(text, "compound");
-  const made = several(name);
-  const read = !made ? readPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
+  const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
+  /** A peptide, residue by residue: each is read as the amino acid's own name. */
+  const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
+  const made = peptide(name) ?? several(name);
+  const read = !made ? handedPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
 
@@ -46,6 +52,14 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
     if (!readings.has(text)) readings.set(text, { smiles: smilesOf(input), input, identity: text });
   }
   return [...readings.values()];
+}
+
+/** ... and where it is not read, with the hand of an amino acid moved past the groups it stands before. */
+function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
+  const read = readPart(name, ...more);
+  const moved = "stopped" in read ? handAtWord(name) : null;
+  const again = moved ? readPart(moved, ...more) : read;
+  return "stopped" in again ? read : again;
 }
 
 /** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets; `oxygens`: put on it. */

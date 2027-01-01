@@ -21,7 +21,7 @@ import { pressHeld } from "./pressHeld";
 import { linesPast, type Room } from "./wordsOnWay";
 
 type Pt = { x: number; y: number };
-type Laid = Words & { arrow?: number };
+type Laid = Words & { arrow?: number; name?: { of: string } };
 
 const lookOf = ({ from, to, bold, italic, color, script, font }: WordsMark) => (bold || italic || color || script || font ? [[from, to, bold, italic, color, script, font]] : []);
 /** Whether two words are written and set the same, wherever they lie and whatever their lines break by: nothing of what their letters are tied to. */
@@ -92,7 +92,7 @@ export function useWordsAnew(c: Laid, stood: { readonly current: WordsStood | nu
   /** The letters of the words `a`, as they stood, on their way to being `c`, about the middle of those. */
   const lettersTo = (a: Laid, arrow: number | undefined): Letters[] => {
     const own = wordsLabelSet(c, set);
-    const letters = lettersFrom(wordsBetween(a, c, opts, set, "words"), { x: a.x - c.x, y: a.y - c.y });
+    const letters = lettersFrom(wordsBetween(a, c, opts, set, a.name && c.name ? "name" : "words"), { x: a.x - c.x, y: a.y - c.y });
     return arrow == null ? letters : lettersPast(letters, linesPast([arrows.current.was, arrows.current.now].map((all) => all.find((a) => a.id === arrow)), c), own);
   };
   // (when they were last changed on their way, and so there at once)

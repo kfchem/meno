@@ -40,7 +40,7 @@
 import * as THREE from "three";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, captionWords, keptWords, marksOf, oneFace, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
+import { breaksOf, CAPTION_LINE, captionPlace, captionPlaces, captionSet, captionWords, keptWords, marksOf, oneFace, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
 import { LABEL_TYPEFACES } from "../../../../lib/chem/styleFields";
 import { typefaceRead } from "../../../fonts/typefaces";
 import { faceFor } from "../utils/wordsFont";
@@ -228,7 +228,9 @@ function Writing({ edit, caption, glows, from, left = false, lent = false }: { e
   useWordsWriting(there, n);
   const lies = (t: string, m: Caption["marks"]) => (goes?.arrow != null ? wordsLaidAmong(page, over(t, m)!, opts) : left ? wordsAsLaid(page, opts).find((o) => o.id === edit.id) : alone(t, m));
   const lying = lies(shownText, shownMarks);
-  const [breaks, apart] = [lying?.breaks, lying?.apart];
+  // (a name not typed over yet: in its own lines)
+  const named = (t: string) => (caption && t === caption.text ? breaksOf(caption) : undefined);
+  const [breaks, apart] = [lying?.breaks ?? named(shownText), lying?.apart];
   const laid = breaks ? captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : typed;
   const halfW = Math.max(laid.halfW, fs / 2);
   const halfH = Math.max(laid.halfH, fs / 2);
@@ -249,7 +251,7 @@ function Writing({ edit, caption, glows, from, left = false, lent = false }: { e
   // (without what the IME has so far: in lines of their own, where those stand)
   const before = c ? lies(text, marks) : lying;
   const stood = before && (before.breaks || goes?.arrow != null) ? before : at;
-  const places = corner ? tablePlaces(tableOf(text, marks), fs, ownSet, corner) : captionPlaces(text, stood.x, stood.y, fs, ownSet, width, align, marks, lineEms, before?.breaks, before?.apart);
+  const places = corner ? tablePlaces(tableOf(text, marks), fs, ownSet, corner) : captionPlaces(text, stood.x, stood.y, fs, ownSet, width, align, marks, lineEms, before?.breaks ?? named(text), before?.apart);
   const shown = c && corner ? tablePlaces(tableOf(shownText, shownMarks), fs, ownSet, corner) : c ? captionPlaces(shownText, at.x, at.y, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : places;
   // (gone into other lines over their arrow, or over it, or by another arm of it: each word on its way there from where it was drawn, never through the arrow's lines)
   const by = left ? caption?.arrow : goes?.arrow;

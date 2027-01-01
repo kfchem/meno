@@ -818,6 +818,17 @@ definition (`writeXyz`, `lib/chem/xyzWriter.ts`):
   kept, its atoms the first's - as before - and the molecule remembers it
   (`atomsDiffer`): its frames are not offered as conformers.
 
+### A structure's name on the page
+
+A name that follows its structure (docs/EDITOR-2D.md, *Text*) is written in a
+`.meno` file as the text it is, with the key of the structure it names
+(`name.of`) and whether its width was given by hand (`name.wide`). A name whose
+key is its structure's is opened as it was saved; another is asked anew.
+Pictures, copies for other programs and printed pages leave out a name that is
+empty or not its structure's at that moment; Meno's own record in them keeps
+it. Version 0.1.39 reads it as plain text that belongs to the structure, leaves
+out an empty one, and saves it without the key: it follows no more.
+
 ### The settings file
 
 Meno's settings are kept in `settings.json` in its data folder. Since

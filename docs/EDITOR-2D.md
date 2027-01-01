@@ -6322,6 +6322,43 @@ All hover-based, as above.
 - **Text** (the maintainer, 2026-10-08: reagents' labels): words on the
   page - a reaction's reagents and conditions, or anything else
   (`lib/chem/captions`, `Captions2D`, `CaptionTyping2D`).
+  - A structure's own name (`Caption.name`, `utils/nameFollows`): *Add
+    name*, under *Add text* in a structure's menu, puts the name Meno writes
+    under it, as text that belongs to it, and it follows: a quarter of a
+    second after the last change, with no press held and nothing being typed,
+    the name is asked off the page's thread and its words go over to it, with
+    no step of their own in the history. A structure with no name leaves it
+    empty, its place kept; the menu says why. Typed over, or made free, it is
+    plain words and follows no more; *Remove name* takes it off. R and S
+    stand in it because the name was asked for: nothing is put on the
+    drawing.
+    - Lines: a name's room is the width its structure is drawn in, twelve
+      times its letters' size or its longest piece, whichever is most, and a
+      quarter more. In that room it is one line; longer, it goes on in as few
+      lines as the room lets it have, no wider than so many lines need, so
+      that they are of like length and no "acid" stands alone. This is worked
+      out as the name is written and not again as the structure is only turned
+      or moved. A line ends at a space the
+      name has, after a hyphen it has, after a comma between locants, or
+      between a closing and an opening bracket, and nowhere else: no hyphen is
+      added, and a piece with none of these runs over the width whole
+      (`lib/chem/names/italics` `nameLineStarts`). The recommendations give no
+      rule for the end of a line; that a name has no space it does not need
+      (P-16.2.5) is why one is never put in. An edge dragged gives the name a
+      width of its own (`name.wide`), until *As wide as
+      its words* takes it back.
+    - Italics (P-16.6, `nameItalics`): descriptors of configuration, elements'
+      symbols for locants, indicated and added hydrogen, the letters of a
+      fusion, and *tert*, *sec*, *cis*, *trans*, *rac* and *rel*. A look given
+      to all of the name stays as it changes; one given to some letters, and
+      the look of a name that goes empty, do not.
+    - What belongs to the structure and stands under its name - a compound's
+      number, words of one's own - keeps its distance from the name's lower
+      edge. A name is not the structure's text: *Add text* is offered beside
+      it, and opens under it.
+    - It goes out only as the name of the structure as it is: a picture, a
+      copy for another program and a printed page leave out a name that is
+      empty, or not yet that of the structure just changed (`namesSaid`).
   - Text that belongs to a structure - a compound's name or number under
     it (`Caption.of`, `utils/tiedCaptions`): a structure's menu (an atom's
     or a bond's, or a molecule in 3D's) has *Add text*, which opens new
