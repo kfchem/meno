@@ -1,5 +1,5 @@
 /** A steroid's parent with a ring opened ("9,10-seco", 3S-8.1), taken off ("des-A", 3S-7.2) or closed by one more bond ("3alpha,5-cyclo", 3S-2.10). */
-import { ANGULAR, CLOSED, OFF, OPENED, SIDES } from "./table/stereoparents";
+import { ANGULAR, AS_CLOSED, CLOSED, OFF, OPENED, SIDES } from "./table/stereoparents";
 import type { Stereoparent } from "./stereoparents";
 
 export type Opening = { cut: [string, string] } | { off: string } | { join: [string, string]; sides: (string | undefined)[] };
@@ -40,7 +40,9 @@ export function opened(p: Stereoparent, c: Opening, steroid: boolean): (Stereopa
     // (of a steroid's four rings the rule says which keep alpha and beta, 3S-8.2; of five, only where the one at the end is opened)
     if (p.rings.length < 4 || (!steroid && of.some((i) => i))) return null;
     const without = new Set(of.flatMap((i) => (i === 1 ? [0, 1] : i === 2 ? [2, 3] : [i])));
-    return { ...kept, bonds: p.bonds.filter((x) => !is(x)), hands: p.hands.filter((h) => h.atom !== a && h.atom !== b), rings: p.rings.filter((_, i) => !without.has(i)), open: [...new Set([...without].flatMap((i) => p.rings[i]))] };
+    // (ring A of a 9,10-seco steroid has its sides from the steroid before it was opened, as the names in use mean them, where 3S-8.2 asks for R and S)
+    const meant = steroid && AS_CLOSED.every((l) => c.cut.includes(l));
+    return { ...kept, bonds: p.bonds.filter((x) => !is(x)), hands: p.hands.filter((h) => h.atom !== a && h.atom !== b), rings: p.rings.filter((_, i) => !without.has(i) || (meant && !i)), open: [...new Set([...without].flatMap((i) => p.rings[i]))] };
   }
   const ends = c.join.map(at);
   const [a, b] = ends;

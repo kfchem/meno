@@ -84,3 +84,4 @@ export const nitrogenOnSugar = "Nucleosides and other N-glycosides have no name 
 export const sugarBranched = "Meno writes the names of sugars in one unbranched row only.";
 export const sugarAcetal = "The configuration of an acetal's own carbon has no place in the sugar's name yet.";
 export const sugarGroup = "A group on this sugar has no place in a sugar's name here.";
+export const noKetal = (of: string) => `The name does not say surely which oxygens of ${quoted(of)} the ketal is on, or that place has none for it.`;

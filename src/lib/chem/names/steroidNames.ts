@@ -52,7 +52,7 @@ function said(of: SteroidName, typedBefore: string, ester: string | null, end?: 
     before = before.slice(m[0].length);
   }
   if (before && (!/^[\d(]/.test(before) || CHANGES_PARENT.test(before))) return null;
-  if (of.lead && (before || less)) return null;
+  if (of.lead && (less || (before && !of.takes?.test(before)))) return null;
   const groups = before ? `${before.replace(/-$/, "")}-` : "";
   const made = (left: readonly string[], tail: string) => `${of.lead ?? ""}${groups}${onOxygen}${group(left, GROUPS.oh)}${group(of.oxo ?? [], GROUPS.o)}${of.before ?? ""}${less}${of.parent}${tail}`;
   if (end) return made(hydroxy, end);

@@ -374,6 +374,7 @@ export class Builder {
     const own = p.steroids?.[0]?.own;
     const ends = item.locants!.map((l) => p.places.get(l));
     if (!own || ends.some((a) => a == null)) return this.stop(say.nowhere(word, on), item);
+    if (!DEHYDRO[word] && ends.length > 2) return [0, 2].reduce((q, k) => this.bridged(q, { ...item, locants: item.locants!.slice(k, k + 2) }, word, on), p);
     const [a, b] = ends as number[];
     const out = copy(p);
     if (DEHYDRO[word]) {

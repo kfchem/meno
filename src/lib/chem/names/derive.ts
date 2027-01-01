@@ -4,6 +4,9 @@
  * after its alcohol ("ethane-1,2-diol diacetate"), the ring a boronic acid makes with a diol ("phenylboronic acid pinacol ester"), an acetal (P-66.6.5.1.1), a hydrate (P-14.8.2). The compound is read by its own name, then changed; where
  * it has no one place for the change, the reading stops.
  */
+import { ketalsAt, type Ketals } from "./ketals";
+import { steroidSaid } from "./steroidNames";
+import { STEROIDS_ONLY } from "./table/stereoparents";
 import { identity, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
@@ -122,8 +125,12 @@ function within(m: IdentityInput): IdentityInput | null {
 
 const once = (ways: IdentityInput[]) => [...new Map(ways.map((w) => [identity(w).text, w])).values()];
 
+const A_STEROID = new RegExp(STEROIDS_ONLY, "i");
 /** What a name of two such words is of, or null where the last word is no such word. `read`: the name of a compound, with its structures; `placed`: with oxygens on places of its parent. */
-export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens) => Read): Read | null {
+export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens | Ketals) => Read): Read | null {
+  const ketals = ketalsAt(name);
+  const steroid = ketals && steroidSaid(ketals.of);
+  if (ketals && (steroid || A_STEROID.test(ketals.of))) return placed(steroid && steroid !== "unclear" ? steroid : ketals.of, ketals.ketals);
   const text = textOf(name);
   const last = text.as.lastIndexOf(" ") + 1;
   // (a word of the table that has two words itself is that: "Boc anhydride")

@@ -13,6 +13,7 @@ import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
 import { steroidSaid } from "./steroidNames";
+import { ketalized, type Ketals } from "./ketals";
 import { sugarNamed } from "./sugars";
 import { UNCLEAR } from "./table/everyday";
 import { handOfSide } from "./stereoparents";
@@ -38,7 +39,7 @@ export function readName(typed: string): NameRead {
     const of = readName(steroid);
     return "stopped" in of ? stopped(of.stopped.said, 0, name.length) : of;
   }
-  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens): ReturnType<typeof saltRead> & {} => {
+  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens | Ketals): ReturnType<typeof saltRead> & {} => {
     const chain = role === "compound" && !whole && !oxygens ? peptide(text) : null;
     if (chain) return chain;
     const r = handedPart(text, role, whole, oxygens);
@@ -86,7 +87,7 @@ function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
 }
 
 /** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets; `oxygens`: put on it. */
-function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens): NameRead {
+function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
@@ -126,7 +127,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens): N
     if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
     throw e;
   }
-  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(oxygens ? oxidized(p, oxygens, name) : p, name)])));
+  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(!oxygens ? p : "n" in oxygens ? ketalized(p, oxygens, name) : oxidized(p, oxygens, name), name)])));
   if (readings.length) return { readings };
   const e = why! as NotBuilt;
   return stopped(e.message, e.at, e.to);
