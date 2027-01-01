@@ -677,7 +677,7 @@ export class Grammar {
       // (the number of an ion's ending has brackets after it: "bis(aminium)", P-73.1.2.1, and that of one which "di" makes another: "bis(thioic acid)", P-65.1.5.1; one that begins with a number of its own has them alone too: "hexane(dithioic acid)", P-13.2.2.2)
       [...this.words.at(t.end, ...kinds).filter((f) => t.n === 1 || !this.words.at(from, ...kinds).some((w) => w.end === f.end)), ...(this.low[t.end] === "(" ? this.words.at(t.end + 1, "ion", ...kinds).filter((f) => (t.n > 1 ? f.row.kind === "ion" || f.row.apart : f.row.enclosed)).flatMap((f) => (this.low[f.end] === ")" ? [{ ...f, end: f.end + 1 }] : [])) : [])].flatMap((f) => {
         this.reach(f.end);
-        return list && list.locants.length !== t.n ? [] : [{ end: f.end, ending: { row: f.row, n: t.n, locants: list ? list.locants : null, ...(list?.added.length ? { added: list.added } : {}) } }];
+        return (f.row.only && f.row.only !== t.n) || (list && list.locants.length !== t.n) ? [] : [{ end: f.end, ending: { row: f.row, n: t.n, locants: list ? list.locants : null, ...(list?.added.length ? { added: list.added } : {}) } }];
       }),
     );
   }
