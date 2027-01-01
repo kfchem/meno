@@ -57,6 +57,8 @@ export type Holder = { group: string; el: string };
 export const HOLDERS: readonly Holder[] = [HOLDER, { group: "stannyl", el: "Sn" }, { group: "plumbyl", el: "Pb" }];
 /** The rings a name without one may be of, in the order they are given; the prefixes that say there is none; the sugar of one centre; H in place of OH; all OH acetylated, with a halogen. */
 export const COMMON_RINGS: readonly string[] = ["pyran", "furan"];
+/** The sugars that are met in chains in rings of six, where a long chain's name says no ring (the short symbols' own rule, 2-Carb-38.4). */
+export const SIX_IN_CHAINS: readonly string[] = ["gluc", "galact", "mann", "fuc", "rhamn", "xyl", "quinov"];
 export const CHAIN_ONLY: readonly string[] = ["aldehydo", "keto"];
 export const TRIOSE_WORD = "glyceraldehyde";
 export const WITHOUT_O = "deoxy";
@@ -66,6 +68,9 @@ export const GLUCITOL = "sorbitol";
 /** Water less between two OH groups (P-102.5.6.7.1); the sugars whose 1,2-unsaturated alditols are spoken of as glycals (2-Carb-17.2), by their stems. */
 export const ANHYDRO = "anhydro";
 export const GLYCALS: readonly string[] = ["gluc", "galact", "all", "rhamn", "fuc", "xyl", "arabin"];
+/** Neuraminic acid and its group, with what stands before and after the letter of its anomer in the name made by the rule (2-Carb-31). */
+export const NEURAMINIC = /(^|[- ([])(?:(alpha-|beta-|[\u03b1\u03b2]-)?)(?:D-)?neuramin(yl|ic_acid)/g;
+export const NEURAMINIC_NAME: readonly [string, string] = ["5-amino-3,5-dideoxy-D-glycero-", "D-galacto-non-2-ulo"];
 /** Ascorbic acid, L where no letter says it (2-Carb-21.2): the enol lactone of the three forms it is a mixture of. */
 export const ASCORBIC = /^(?:([DL])-)?ascorbic_acid$/;
 export const ASCORBIC_NAME = "threo-hex-2-enono-1,4-lactone";

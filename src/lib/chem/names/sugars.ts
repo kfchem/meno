@@ -6,7 +6,8 @@
 import { identity, type IdentityInput } from "../identity";
 import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
-import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, KEPT_SUGARS, PREFIXES, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
+import { closedRings, ownRing, ownRings } from "./ringNumbers";
+import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, NEURAMINIC, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
 
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
@@ -17,9 +18,11 @@ const oneOf = (words: Readonly<Record<string, unknown>>) => Object.keys(words).s
 const ANOMER = "(?:(alpha|beta|[\u03b1\u03b2ab])[- ]?|(?:alpha|\u03b1),(?:beta|\u03b2)-)?";
 const HANDED = `[DL][- ]?(?:${oneOf(PREFIXES)})-`;
 /** An alditol's end (P-102.5.6.5), and those of the acids (P-102.5.6.6) with their salts, esters, amides and lactones; "ic_acid" is one word here. */
-const ACID_ENDS = "itol|(?:osid)?uron(?:ic_acid|ate|amide)|uronide|(?:os(?:id)?)?on(?:ic_acid|ate|amide)|ono-1,\\d-lactone|ar(?:ic_acid|ate)";
+const ACID_ENDS = "osyl(?:ur)?onic_acid|(?:os)?(?:ur)?onosyl|itol|(?:osid)?uron(?:ic_acid|ate|amide)|uronide|(?:os(?:id)?)?on(?:ic_acid|ate|amide)|ono-1,\\d-lactone|ar(?:ic_acid|ate)";
 const ENDS = `(?:o(${oneOf(SUGAR_RINGS)}))?(os(?:e|ide|yl(?:amine)?)|osamin(?:e|ide|yl)|${ACID_ENDS})`;
 const END = `${ENDS}$`;
+/** An acid's group, by the name of the rule and by the shorter one (2-Carb-31.2): "glucopyranosyluronic acid" and "glucopyranuronosyl". */
+const ACID_GROUP = /^(?:osyl(?:ur)?onic_acid|(?:os)?(?:ur)?onosyl)$/;
 const KEPT = new RegExp(`(?:^|[- ])${ANOMER}([DL])[- ]?(${oneOf(KEPT_SUGARS)})${END}`);
 const MADE = new RegExp(`(?:^|[- ])((?:${HANDED})*?)${ANOMER}((?:${HANDED})+)(${oneOf(CHAINS)})(?:-(\\d)-en)?(?:-(\\d)-ul)?${END}`);
 const GLYCAL = new RegExp(`(?:^|[- ])([DL])-(${GLYCALS.join("|")})al$`);
@@ -37,10 +40,13 @@ const fault = (said: string): never => {
   throw new NoSugar(said);
 };
 
+/** Whether the name is a group's, joined by its anomeric atom. */
+const isGroup = (s: Sugar) => /yl$/.test(s.end) || ACID_GROUP.test(s.end);
+
 /** What is at one place of the chain: its oxygen (or what is in place of it) with a group, or groups on the carbon; `free`, an OH not yet spoken for. */
 type Place = { o: string; on: string; free: boolean; bare: boolean; groups: string[]; held?: string };
 type Ended = { carbonyl: number; acids: readonly number[]; lactone: number };
-type Sugar = Ended & { text: string; front: string; chain: number; hands: (Side | null)[]; reference: number; anomer: string; ring: string; end: string; deoxy: readonly number[]; amine: boolean; kept: boolean; en: number; anhydro: readonly number[] };
+type Sugar = Ended & { text: string; front: string; chain: number; hands: (Side | null)[]; reference: number; anomer: string; ring: string; end: string; deoxy: readonly number[]; amine: boolean; kept: boolean; six?: boolean; en: number; anhydro: readonly number[] };
 
 /** The sugar's own word at the end of `text`, or null. */
 function parent(text: string): Sugar | null {
@@ -64,7 +70,7 @@ function parent(text: string): Sugar | null {
     const made = ended(k[5], row.chain, row.carbonyl);
     if (!made || (!made.carbonyl && (k[4] || row.carbonyl !== 1))) return null;
     sided(k[2], row.prefix).forEach((s, i) => (hands[row.carbonyl + 1 + i] = s));
-    return { text, front, ...row, ...made, hands, reference: hands.length - 1, anomer: k[1] ?? "", ring: k[4] ?? "", end: k[5], deoxy: row.deoxy ?? [], amine: /^osamin/.test(k[5]), kept: true, en: 0, anhydro: [] };
+    return { text, front, ...row, ...made, hands, reference: hands.length - 1, anomer: k[1] ?? "", ring: k[4] ?? "", end: k[5], deoxy: row.deoxy ?? [], amine: /^osamin/.test(k[5]), kept: true, six: SIX_IN_CHAINS.includes(k[3]), en: 0, anhydro: [] };
   }
   const [, far, anomer, near, chain, en, ul, ring, end] = m!;
   const made = ended(end, CHAINS[chain], ul ? +ul : 1);
@@ -79,6 +85,7 @@ function parent(text: string): Sugar | null {
 function ended(end: string, chain: number, carbonyl: number): Ended | null {
   const made = (at: number, acids: readonly number[], lactone = 0) => ({ carbonyl: at, acids, lactone });
   if (end === "itol") return made(0, []);
+  if (ACID_GROUP.test(end)) return /ur/.test(end) ? (carbonyl === 1 ? made(1, [chain]) : null) : carbonyl > 1 ? made(carbonyl, [1]) : null;
   if (/^ar/.test(end)) return made(0, [1, chain]);
   if (/^(?:osid)?uron/.test(end)) return carbonyl === 1 ? made(1, [chain]) : null;
   if (/^os(?:id)?on/.test(end)) return carbonyl > 1 ? made(carbonyl, [1]) : null;
@@ -86,26 +93,33 @@ function ended(end: string, chain: number, carbonyl: number): Ended | null {
   return made(carbonyl, []);
 }
 
-/** Ring numbers of a sugar's line begin here, past those of a line it may be put into. */
-const FIRST_LABEL = 30;
-let label = 0;
+/** So many sugars without a ring said, and each that is met in rings of six has that one only: else the readings double with every one. */
+const MANY_SUGARS = 4;
+const UNRINGED = new RegExp(`(?:${oneOf(KEPT_SUGARS)})os(?:yl|amin)`, "g");
+let many = false;
+/** What a finished line says. */
+const readOf = (line: string): IdentityInput => inputOf(closedRings(line));
 /** Lines, or null where there is none: what this reader has no line for, another may read. */
 const some = (lines: string[]) => (lines.length ? lines : null);
 
 /** `anion`: the name is that of a salt's anion, "D-gluconate". */
 export function sugarNamed(typed: string, of: Of, anion = false): Read | null {
   // (a name as it begins a line, "D-Glucose", "Sucrose": D, L, O and N stay as they are)
-  const text = textOf(typed).as.replace(/(^|[DL]-)([A-Z])(?=[a-z]{2})/g, (_, before: string, c: string) => before + c.toLowerCase()).replace(/ic acid$/, "ic_acid").replace(new RegExp(`-?(?:([DL])-)?${GLUCITOL}$`), (_, hand: string | undefined, at: number) => `${at ? "-" : ""}${hand ?? "D"}-glucitol`);
-  label = FIRST_LABEL;
+  const text = sialic(textOf(typed).as.replace(/(^|[DL]-)([A-Z])(?=[a-z]{2})/g, (_, before: string, c: string) => before + c.toLowerCase()).replace(/ic acid(?=$|\)?-\(\d->|\)?-\(\d\u2192)/g, "ic_acid").replace(new RegExp(`-?(?:([DL])-)?${GLUCITOL}$`), (_, hand: string | undefined, at: number) => `${at ? "-" : ""}${hand ?? "D"}-glucitol`));
+  many = (text.match(UNRINGED) ?? []).length >= MANY_SUGARS;
   try {
     const meso = text.startsWith("meso-") ? text.slice(5) : null;
     const lines = meso === null ? whole(inOrder(text), of, anion) ?? eitherHand(text, of, anion) ?? (anion ? null : within(text, of)) : symmetric(meso, of);
-    return lines && { ways: lines.map(inputOf) };
+    return lines && { ways: lines.map(readOf) };
   } catch (e) {
     if (e instanceof NoSugar) return { stopped: { said: e.message, at: 0, to: typed.length } };
     throw e;
   }
 }
+
+/** The kept name of the nine-carbon amino acid and of its group (P-102.5.6.6, 2-Carb-31), as the name made by the rule. */
+const sialic = (text: string) => text.replace(NEURAMINIC, (_, at: string | undefined, anomer: string | undefined, end: string) =>
+  `${at ?? ""}${NEURAMINIC_NAME[0]}${anomer ?? ""}${NEURAMINIC_NAME[1]}${end === "yl" ? "pyranosonosyl" : `${anomer ? "pyran" : ""}osonic_acid`}`);
 
 /** Groups said after D or L, put before alpha and beta where the rule has them: "beta-D-1-thiogalacto-" is "1-thio-beta-D-galacto-". */
 const inOrder = (text: string) =>
@@ -142,7 +156,7 @@ function symmetric(text: string, of: Of): string[] | null {
   if (!/(?:itol|aric_acid)$/.test(text)) return null;
   const mirrored = text.replace(/(^|-)([DL])(?=-)/g, (_, before: string, hand: string) => `${before}${hand === "D" ? "L" : "D"}`);
   const sides = mirrored === text ? [eitherHand(text, of)] : [whole(text, of), whole(mirrored, of)];
-  const kinds = new Set(sides.flatMap((lines) => (lines ?? [""]).map((l) => l && identity(inputOf(l)).text)));
+  const kinds = new Set(sides.flatMap((lines) => (lines ?? [""]).map((l) => l && identity(readOf(l)).text)));
   return kinds.size === 1 ? sides[0] : null;
 }
 
@@ -190,7 +204,7 @@ function whole(text: string, of: Of, anion = false): string[] | null {
 function acids(text: string, of: Of, anion: boolean): string[] | null {
   const held = /^(?:(.+) )?\((.+osid)\)((?:ur)?on(?:ate|amide))$/.exec(text);
   const s = parent(held ? held[2] + held[3] : text);
-  if (!s || !(s.acids.length || s.lactone)) return null;
+  if (!s || !(s.acids.length || s.lactone) || ACID_GROUP.test(s.end)) return null;
   const word = s.front.lastIndexOf(" ");
   const before = s.front.slice(0, Math.max(0, word));
   const glycoside = /^(?:osid|uronide)/.test(s.end);
@@ -209,13 +223,13 @@ function acids(text: string, of: Of, anion: boolean): string[] | null {
 function group(text: string, bonds: 1 | 2, of: Of): string[] | null {
   const plain = text.replace(/^\((.*)\)$/, (all, inner: string) => (/^[^()]*(?:\([^()]*\)[^()]*)*$/.test(inner) ? inner : all));
   const s = bonds === 1 ? parent(plain) : null;
-  if (s && /yl$/.test(s.end)) return forms(s, s.front, of, { exo: "" });
+  if (s && isGroup(s)) return forms(s, s.front, of, { exo: "" });
   const read = of(`(${plain})${HOLDER.word}`);
   if (!read || "stopped" in read) return null;
   const lines = read.ways.flatMap((w) => {
     const line = lineFrom(w, w.atoms.findIndex((a) => a.el === HOLDER.el));
     const cut = new RegExp(`^\\[${HOLDER.el}H${4 - bonds}\\]${bonds === 2 ? "=" : "(?![=#])"}`).exec(line);
-    return cut ? [line.slice(cut[0].length)] : [];
+    return cut ? [ownRings(line.slice(cut[0].length))] : [];
   });
   return lines.length ? lines : null;
 }
@@ -226,7 +240,7 @@ function phenol(name: string, place: string, of: Of): string[] {
   const [, hand, rest] = /^((?:\([^()]*[RSEZ]\)-)?)(.*)$/.exec(name)!;
   const read = of(`${hand}O${place}-${HOLDER.group}${rest.startsWith("(") ? "-" : ""}${rest}`);
   const held = `[${HOLDER.el}H3]O`;
-  return !read || "stopped" in read ? [] : read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => a.el === HOLDER.el))).filter((l) => l.startsWith(held)).map((l) => l.slice(held.length));
+  return !read || "stopped" in read ? [] : read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => a.el === HOLDER.el))).filter((l) => l.startsWith(held)).map((l) => ownRings(l.slice(held.length)));
 }
 
 /**
@@ -246,7 +260,7 @@ function within(text: string, of: Of, holders: readonly Holder[] = HOLDERS): str
       const lines = glycosyl(inner.slice(from), of);
       const rest = `${text.slice(0, open + from)}${holder.group}${text.slice(end)}`;
       const more = lines && others.length ? within(rest, of, others) : null;
-      const read = lines && (more ? { ways: more.map(inputOf) } : of(rest.replace("ic_acid", "ic acid")));
+      const read = lines && (more ? { ways: more.map(readOf) } : of(rest.replace("ic_acid", "ic acid")));
       if (!lines || !read || "stopped" in read) continue;
       const leaf = `[${holder.el}H3]`;
       const ways = read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => HOLDERS.every((h) => a.el !== h.el)))).filter((l) => l.includes(leaf));
@@ -275,7 +289,7 @@ function forms(s: Sugar, front: string, of: Of, made: Made): string[] | null {
   const rest = open ? front.slice(open[0].length) : front;
   if (open && (closed || s.ring)) fault(say.sugarOpen(s.text));
   if (!s.carbonyl && (open || s.anomer)) return null;
-  const rings = !s.carbonyl ? ["none"] : s.ring ? [s.ring] : open ? ["none"] : closed ? COMMON_RINGS : [...COMMON_RINGS, "none"];
+  const rings = !s.carbonyl ? ["none"] : s.ring ? [s.ring] : open ? ["none"] : closed ? (many && s.six ? COMMON_RINGS.slice(0, 1) : COMMON_RINGS) : s.en ? ["none", ...COMMON_RINGS] : [...COMMON_RINGS, "none"];
   const lines: string[] = [];
   let why: NoSugar | null = null;
   for (const ring of rings) {
@@ -307,9 +321,9 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   for (const i of s.acids) start[i].free = false;
   if (s.en >= chain) fault(say.noPlace(String(s.en), s.text));
   if (s.lactone) {
-    const ring = ++label;
-    onOxygen(s, start, s.lactone, `%${ring}`);
-    start[1].held = `%${ring}(=O)`;
+    const ring = ownRing();
+    onOxygen(s, start, s.lactone, ring);
+    start[1].held = `${ring}(=O)`;
   }
   if (s.amine) {
     bare(start[2]);
@@ -326,7 +340,7 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   let text = front.replace(/-$/, "");
   const items: RegExpExecArray[] = [];
   const joined = (donor: string, from: string, to: string): boolean => {
-    const own = parent(donor);
+    const own = parent(donor.replace(/^\((.*)\)$/, "$1"));
     const lines = own && own.carbonyl === +from ? group(donor, 1, of) : null;
     if (lines) each(lines, (w, l) => onOxygen(s, w, +to, l));
     return !!lines;
@@ -362,12 +376,12 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   /** Two OH groups less water (P-102.5.6.7.1): the oxygen stays on the first, or on the anomeric atom of a ring. */
   const bridged = (pair: readonly number[]) => {
     const [a, b] = pair[1] === carbonyl ? [pair[1], pair[0]] : pair;
-    const ring = ++label;
+    const ring = ownRing();
     for (const w of ways) {
       if (a === b || !w[b]?.free || !b) unplaced(s, w[b], `O${b}`);
-      onOxygen(s, w, a, `%${ring}`);
+      onOxygen(s, w, a, ring);
       w[b].free = false;
-      w[b].held = `%${ring}`;
+      w[b].held = ring;
     }
   };
   if (s.anhydro.length) bridged(s.anhydro);
@@ -376,7 +390,8 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
     if (spots.length !== 2 * (TIMES[times ?? ""] ?? 1)) fault(say.sugarPlaces(word, s.text));
     for (let i = 0; i < spots.length; i += 2) bridged(spots.slice(i, i + 2));
   }
-  for (const [, at, times, letter, word] of items) {
+  // (an "N-" speaks of the nitrogen that another prefix may bring)
+  for (const [, at, times, letter, word] of [...items.filter((m) => m[3] !== "N"), ...items.filter((m) => m[3] === "N")]) {
     if ((word === WITHOUT_O || word === ANHYDRO) && !letter) continue;
     const spots = at?.split(/[,:]/).map(Number) ?? [];
     const number = times === "per" ? 0 : TIMES[times ?? ""] ?? 1;
@@ -406,10 +421,10 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
         const lines = group(word, 2, of);
         if (!lines) return null;
         for (let i = 0; i < on.length; i += 2) {
-          const ring = ++label;
+          const ring = ownRing();
           each(lines, (w, l) => {
-            onOxygen(s, w, on[i], l.replace(/^(\[[^\]]*\]|[A-Z])/, `$1%${ring}`));
-            onOxygen(s, w, on[i + 1], `%${ring}`);
+            onOxygen(s, w, on[i], l.replace(/^(\[[^\]]*\]|[A-Z])/, `$1${ring}`));
+            onOxygen(s, w, on[i + 1], ring);
           });
         }
         continue;
@@ -482,13 +497,13 @@ function line(s: Sugar, w: readonly Place[], size: number | null, made: Made): s
   const side = (i: number): Side | null => (s.kept ? s.hands[i] ?? null : s.hands[centres.indexOf(i)] ?? null);
   // (the configurational atom of a kept name, P-102.3.3; of a systematic one, the last of the set next to the anomeric centre)
   const reference = s.kept ? centres.find((i) => i === s.reference) : centres[s.reference - 1];
-  const ring = size === null ? 0 : ++label;
+  const ring = size === null ? "" : ownRing();
   const closes = size === null ? 0 : carbonyl + size;
   const at = (i: number, down: boolean): string => {
     const p = w[i];
     kept(s, p, i, ...(i === closes ? ["o" as const] : p.held !== undefined ? ["held" as const] : s.acids.includes(i) ? [] : p.bare ? ["groups" as const] : ["o" as const, "on" as const]));
-    const held = i === closes ? `%${ring}` : p.held !== undefined ? p.held : s.acids.includes(i) ? `(=O)(${made.acyl ?? "O"})` : p.bare ? p.groups.map((g) => `(${g})`).join("") : `(${p.o}${p.on})`;
-    if (!spoken(s, w, i) || !side(i)) return `${s.en && i === s.en + 1 ? "=" : ""}C${held}`;
+    const held = i === closes ? ring : p.held !== undefined ? p.held : s.acids.includes(i) ? `(=O)(${made.acyl ?? "O"})` : p.bare ? p.groups.map((g) => `(${g})`).join("") : `(${p.o}${p.on})`;
+    if (!spoken(s, w, i) || !side(i)) return `${s.en && i === (down ? s.en + 1 : s.en) ? "=" : ""}C${held}`;
     return `[C@${(side(i) === "R") === down ? "" : "@"}H]${held}`;
   };
   const run = (from: number, to: number) => (from <= to ? Array.from({ length: to - from + 1 }, (_, i) => at(from + i, true)).join("") : "");
@@ -502,7 +517,7 @@ function line(s: Sugar, w: readonly Place[], size: number | null, made: Made): s
   // (from its own oxygen: that, H or the chain above, the ring's oxygen, the chain below)
   const mark = right === null ? "" : right ? "@@" : "@";
   const first = up ? (mark ? `[C${mark}](${up})` : `C(${up})`) : mark ? `[C${mark}H]` : "C";
-  const rest = `${first}(${w[closes].o}%${ring})${run(carbonyl + 1, chain)}`;
+  const rest = `${first}(${w[closes].o}${ring})${run(carbonyl + 1, chain)}`;
   if (made.exo !== undefined) return `${made.exo}${rest}`;
   return `${w[carbonyl].o}${made.group ? branch(made.group) : w[carbonyl].on}${rest}`;
 }
