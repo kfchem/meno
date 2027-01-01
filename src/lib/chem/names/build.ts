@@ -478,7 +478,8 @@ export class Builder {
     if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
     if (set) {
       const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
-      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], every, items, "row" in base ? base.row : undefined));
+      const whole = this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], every, items, "row" in base ? base.row : undefined));
+      return core.unsaturated.reduce((all, e) => this.each(all, (p) => [this.beside(p, e, core, ("row" in base && base.row.holds) || [])]), whole);
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row).map((row) => this.ofRow(row, s, core.hand)));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
@@ -684,6 +685,22 @@ export class Builder {
     // (a class name's groups stand where its structure leaves them room)
     for (const j of f.joins) atoms[j.atom].h += j.order;
     return { ...made, marks, join: null, esters: f.joins.map((j) => ({ atom: j.atom, locant: "" })) };
+  }
+
+  /** A double bond in a part of a spiro name that has none of its own, from its place to the next one of that part. */
+  private beside(p: Piece, e: Ending, core: { from: number; to: number }, holds: readonly string[]): Piece {
+    const out = copy(p);
+    for (const l of e.locants ?? [""]) {
+      const [, n, primes, far] = /^(\d+)('*)(?:\((\d+)'*\))?$/.exec(l) ?? [];
+      const next = far ?? String(Number(n) + 1);
+      const ends = [n + primes, next + primes];
+      const [x, y] = ends.map((k) => (holds.includes(k) ? p.places.get(k) : undefined));
+      const i = p.bonds.findIndex((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x));
+      if (x == null || y == null || i < 0) this.stop(say.noPlace(l, this.said(core.from, core.to)), core);
+      for (const a of [x, y]) this.take(out, a, e.row.value! - 1, core, "");
+      out.bonds[i] = { ...out.bonds[i], order: out.bonds[i].order + e.row.value! - 1 };
+    }
+    return out;
   }
 
   /** Double or triple bonds; `first`: the one of a ring without a suffix is at 1 (P-31.1.3.1). */

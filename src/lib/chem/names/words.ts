@@ -17,7 +17,7 @@ export type Text = { as: string; low: string };
 const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u2074": "4", "\u2075": "5", "\u2076": "6", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
 
 export function textOf(typed: string): Text {
-  const as = Array.from({ length: typed.length }, (_, i) => {
+  const plain = Array.from({ length: typed.length }, (_, i) => {
     let c = typed[i];
     const code = c.charCodeAt(0);
     if (code >= 0xff01 && code <= 0xff5e) c = String.fromCharCode(code - 0xfee0);
@@ -26,6 +26,8 @@ export function textOf(typed: string): Text {
     return SAME[c] ?? c;
   }).join("");
   // (a letter whose lower case is two characters would move every place after it)
+  // (the prime of a fusion atom's place stands before its letter or after it, P-14.3.1: "4'a" is read as "4a'", as long as it)
+  const as = plain.replace(/(\d)('+)([a-g])(?=[,\-HRS)])/g, "$1$3$2");
   return { as, low: Array.from({ length: as.length }, (_, i) => (as[i].toLowerCase().length === 1 ? as[i].toLowerCase() : as[i])).join("") };
 }
 

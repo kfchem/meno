@@ -6,7 +6,7 @@ import { cipLabels } from "../cip";
 import { hydrogensFolded, identity, symmetryOrbits, type IdentityInput } from "../identity";
 import { valencesAt } from "../perception/hydrogens";
 import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
-import { namingOf, type Naming, type Way } from "../perception/locants";
+import { namingOf, type Naming, type PartWord, type Way } from "../perception/locants";
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
@@ -22,6 +22,7 @@ import { glycosylDrafted, type Whole } from "./writeGlycosyls";
 import { nucleosideDrafted } from "./writeNucleosides";
 import { mirrorOf, naturalOf } from "./writeNaturalParents";
 import { MIRROR } from "./table/naturalParents";
+import { SPIROBI } from "./table/fusion";
 import { BRIDGES } from "./table/stereoparents";
 import { placedDoubleBonds, steroidOf, type Steroid } from "./writeStereoparents";
 import * as say from "./refusals";
@@ -103,11 +104,12 @@ const byLocants = (r: Row) => fragmentOf(r).bonds.map(({ a, b }) => ({ a: Number
 const SIDES = "(?:\\d[\\d',]*-)?[a-z]{1,4}'*(?:,[a-z]{1,4}'*)*|\\d[\\d',]*";
 const DESCRIPTOR = new RegExp(`\\[(?:[\\d.,^]+|(?:${SIDES})(?::(?:${SIDES}))*)\\]`, "g");
 const ASSEMBLED = /\[[\d^',:a-z]+-(?:bi|ter|quater|quinque|sexi)(?:\([a-z]+\)|[a-z\d,-])+\]/g;
+const SPIRO = new RegExp(`(${SPIROBI.replace("bi", "(?:bi)?")})\\[([^[\\]]*)\\]`, "g");
 function bracketed(text: string): string {
   let deep = 0;
   let most = 0;
   // (the brackets of added hydrogen do not count, P-16.5.4)
-  for (const c of text.replace(/\((?:\d+[a-z]?'*H,?)+\)/g, "").replace(ASSEMBLED, "").replace(DESCRIPTOR, "")) {
+  for (const c of text.replace(/\((?:\d+[a-z]?'*H,?)+\)/g, "").replace(ASSEMBLED, "").replace(DESCRIPTOR, "").replace(SPIRO, "$1$2")) {
     if (/[([{]/.test(c)) most = Math.max(most, ++deep);
     if (/[)\]}]/.test(c)) deep--;
   }
@@ -203,7 +205,7 @@ class Writer {
         const l = stated(r);
         if (l && i < own) to.set(i, other[l] ?? l);
       }
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, orbits: symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } });
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, orbits: symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -424,6 +426,7 @@ class Writer {
   private ringOf(w: Way, held: ReadonlySet<number>, alone: boolean): { word: string; before: string; added: string[] | null; unsaturated: boolean; sure: boolean } {
     const els = w.atoms.map((a) => this.m.atoms[a].el);
     if (w.rings) return { ...this.assembly(w, held), unsaturated: false };
+    if (w.spiro) return { ...this.spiroOf(w, held), unsaturated: false };
     if (this.fused(w)) return { ...this.fusedOf(w, held), unsaturated: false };
     if (this.caged(w)) return this.cageOf(w);
     const one = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && this.near[a].some((n) => n.to === w.atoms[(i + 1) % els.length]) && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2);
@@ -489,12 +492,12 @@ class Writer {
   }
   /** Whether its rings meet in single atoms only: each of its atoms has two or four neighbours in them, the first two (P-24.2.1). */
   private spiro(w: Way): boolean {
-    const near = w.kind === "ring" && !w.rings ? w.atoms.map((a) => this.near[a].filter((n) => w.atoms.includes(n.to)).length) : [];
+    const near = w.kind === "ring" && !w.rings && !w.spiro ? w.atoms.map((a) => this.near[a].filter((n) => w.atoms.includes(n.to)).length) : [];
     return near[0] === 2 && near.includes(4) && near.every((n) => n === 2 || n === 4);
   }
   /** Whether it is named by a descriptor: a spiro system, or numbered as a bridged ring - its first atom is a bridgehead (P-23.2.3), which no fused system's is (P-25.3.3.1.1). */
   private caged(w: Way): boolean {
-    return this.spiro(w) || w.kind === "ring" && !w.rings && this.near[w.atoms[0]].filter((n) => w.atoms.includes(n.to)).length > 2;
+    return this.spiro(w) || w.kind === "ring" && !w.rings && !w.spiro && this.near[w.atoms[0]].filter((n) => w.atoms.includes(n.to)).length > 2;
   }
   /**
    * A bridged ring by its descriptor (P-23.2), or a spiro one (P-24.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
@@ -537,6 +540,61 @@ class Writer {
     // (an atom inside, its place a superscript: not built)
     if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
     return { ...made, sure: made.sure && !w.open && (parts?.sure ?? true) };
+  }
+
+  /**
+   * The word of a ring or a ring system in a spiro name (P-24.5.1), its places in brackets (P-16.5.2.2): one with double bonds by its word with
+   * all it can have, one without by its saturated one. The double bonds of a ring of carbon and of a bridged one are endings of the whole
+   * (P-31.2.3.3.3); other atoms in a bridged ring (P-24.5.2) are not built.
+   */
+  private spiroPart(atoms: readonly number[], locants: readonly string[]): PartWord | null {
+    const w: Way = { kind: "ring", atoms, locants, principal: [] };
+    const els = atoms.map((a) => this.m.atoms[a].el);
+    const bonds = this.inside(w);
+    const double = atoms.some((a) => this.near[a].some((n) => n.order > 1 && atoms.includes(n.to)));
+    const carbon = els.every((el) => el === "C");
+    const stem = (n: number) => (n < 5 ? stemOf(n) : bare(numeral(n)));
+    const said = (text: string, mancude: boolean, sure: boolean): PartWord => ({ word: text.replace(/^(\d[\d,]*)-/, "[$1]"), mancude, sure });
+    if (bonds.length > atoms.length) {
+      if (this.caged(w)) {
+        const cage = carbon ? cageWord({ size: atoms.length, bonds }) : null;
+        const kept = TABLE.some((r) => r.rule === "P-23.7" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === cage);
+        return cage ? said(cage + stem(atoms.length) + word("saturated"), false, !kept) : null;
+      }
+      const own = fusedWords().get(fusedKey(els, bonds));
+      const parts = own ? null : fusionWord(els, bonds, (e, b) => fusedWords().get(fusedKey(e, b)), numeral);
+      return own || parts ? said(own ?? parts!.word, true, parts?.sure ?? true) : null;
+    }
+    if (carbon) return said(CYCLO + stem(atoms.length) + word("saturated"), false, true);
+    const able = els.flatMap((el, i) => (bondsOf(el) > 2 ? [i] : []));
+    const off = double ? [[], ...able.map((i) => [i])].find((o) => paired(new Set(able.filter((i) => !o.includes(i))), bonds)) : able;
+    const ring = off && atoms.length <= 10 ? ringWord(els, off, [], numeral) : null;
+    return ring && said(ring.word, double, ring.sure);
+  }
+
+  /** Two rings or ring systems with one atom in common (P-24.3.1, P-24.5.1), the hydrogen of the whole before them (P-24.3.2). */
+  private spiroOf(w: Way, held: ReadonlySet<number>): { word: string; before: string; added: string[] | null; sure: boolean } {
+    const [p, q] = w.spiro!;
+    const alike = p.word === q.word;
+    const name = alike ? `${p.on},${q.on}'-${SPIROBI}[${p.word}]` : `${SPIROBI.replace(/bi$/, "")}[${full(p.word)}-${p.on},${q.on}'-${q.word}]`;
+    const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
+    const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el) && own(a).every((n) => n.order < 3));
+    const filled = new Set([p, q].flatMap((x) => (x.mancude ? x.atoms : [])));
+    const able = w.atoms.flatMap((a, i) => (filled.has(a) && bondsOf(this.m.atoms[a].el) > own(a).length ? [i] : []));
+    const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
+    const made = usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds: this.inside(w), fused: true }) : null;
+    if (!made || /\^/.test(name + made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
+    // (every place with hydrogen, whose places go away, and hydrogen that is added beside hydro: not settled here)
+    const open = (single.length > 0 && single.length === able.length) || (held.size > 0 && made.before.includes(HYDRO) && /\dH-|\d'H-/.test(made.before));
+    return { ...made, sure: made.sure && p.sure && q.sure && !w.open && !open };
+  }
+
+  /** The double bonds of a spiro name's parts that are named by their saturated words, each part's own way, with its primes. */
+  private besideSpiro(w: Way): { order: number; locant: string }[] {
+    return w.spiro!.flatMap((p, k) => (p.mancude ? [] : this.unsaturated({ kind: "ring", atoms: p.atoms, locants: p.atoms.map((a) => (a === this.spiroAtom(w) ? p.on : w.locants[w.atoms.indexOf(a)].replace(/'$/, ""))), principal: [] }).map((u) => ({ ...u, locant: u.locant + "'".repeat(k) }))));
+  }
+  private spiroAtom(w: Way): number {
+    return w.spiro![0].atoms.find((a) => w.spiro![1].atoms.includes(a))!;
   }
 
   private unsaturated(w: Way): { order: number; locant: string }[] {
@@ -654,7 +712,7 @@ class Writer {
     const hung = (a: number) => (from != null ? this.near[a].find((n) => n.to === from) : groups.length ? this.near[a].find((n) => principal.has(n.to) && !w.atoms.includes(n.to)) : undefined);
     const held = new Set(w.atoms.filter((a) => { const n = hung(a); return !!n && (n.order > 1 || this.m.atoms[a].el !== "C" || (fused && this.near[a].filter((o) => w.atoms.includes(o.to)).length > 2)); }));
     const ring = mixed && !own ? this.ringOf(w, held, !end && !groups.length && !w.atoms.some((a) => this.near[a].some((n) => !w.atoms.includes(n.to))) && !this.unsaturated(w).length) : null;
-    const unsaturated = own || (ring && !ring.unsaturated) ? [] : this.unsaturated(w);
+    const unsaturated = w.spiro ? this.besideSpiro(w) : own || (ring && !ring.unsaturated) ? [] : this.unsaturated(w);
     const on = spots.flatMap((s) => this.near[s.atom].filter((n) => !inside.has(n.to)).map((n) => ({ ...s, to: n.to })));
     const numbered = on.filter((o) => /^\d/.test(o.locant));
     const atEnd = suffix?.row.at === "end";
@@ -695,12 +753,14 @@ class Writer {
     if (end) endings.push({ word: end.word, n: 1, locants: contracted || size === 1 || silent || (acyl && (end.at === "end" || (all === 1 && even))) ? null : [first!], added: ring?.added });
     const stem = own ? own.word : ring ? ring.before + ring.word : (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
     // (a free valence or a group of its own on a whole stem needs no vowel put in)
-    const core = contracted ? stem + end!.word : w.rings && endings.length ? this.enclosed(ring!, endings) : joined(stem, endings, !own && (!ring || ring.unsaturated));
+    const core = contracted ? stem + end!.word : w.spiro && endings.length ? this.inBrackets(ring!, endings) : w.rings && endings.length ? this.enclosed(ring!, endings) : joined(stem, endings, !own && (!ring || ring.unsaturated));
     const spotsOn = spots.filter((s) => !end || s.atom !== from || s.locant === "N");
     // (every hydrogen there is to replace has the same group: dimethylformamide, P-66.1.1.3.1.1)
     const filled = !end && own?.row.kind === "functional" && !!own.row.locants?.some(Boolean) && own.row.locants.every((l) => !l || l.startsWith("N")) && on.length > 1 && spots.every((s) => !s.locant.startsWith("N") || !left(s.atom)) && new Set(on.map((o) => this.part(o.to, o.atom).text)).size === 1;
     // (one numbered place beside an N is said too: P-14.4)
-    const made = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled : !silent), w, from);
+    const named = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled : !silent), w, from);
+    // (the prime of a fusion atom's place is before its letter, P-14.3.1: "4'a")
+    const made = w.spiro ? { ...named, text: named.text.replace(/(\d)([a-z])('+)(?=[,\-HRSrs(])/g, "$1$3$2") } : named;
     const kept = !end && KEPT_PARENTS.some((k) => {
       const at = this.laid(k, null, w);
       return at && groups.every((g) => g.atoms.every((a) => at.includes(a))) && (k.part || w.atoms.every((a) => at.includes(a)));
@@ -722,6 +782,14 @@ class Writer {
     const at = full(inner);
     const cut = text.startsWith(at) ? at : bare(inner);
     return `${ring.before}[${cut}${close}${text.slice(cut.length)}`;
+  }
+
+  /** A spiro name's endings: the vowel given up is the last one in its brackets, "spirobi[fluoren]-2-amine". */
+  private inBrackets(ring: { word: string; before: string }, endings: readonly Ending[]): string {
+    const inner = ring.word.slice(0, -1);
+    const text = joined(inner, endings, false);
+    const cut = text.startsWith(full(inner)) ? full(inner) : bare(inner);
+    return `${ring.before}${cut}]${text.slice(cut.length)}`;
   }
 
   /** Whether the ring of `w` could be numbered from another side with its heteroatoms at the same places and a suffix lower: where hydrogen is added too, which goes first is not settled here (P-14.4, P-58.2). */

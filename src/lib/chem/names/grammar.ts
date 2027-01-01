@@ -353,6 +353,8 @@ export class Grammar {
       const core: Core = { from: at, to: end, base: { row }, unsaturated: [], end: null };
       if (!whole && this.low[end] === ")") out.push({ end, core: { ...core, cut: true } });
       out.push(...this.ended(core, end, whole));
+      // (a double bond of a part that is named without any: "spirobi[bicyclo[2.2.1]heptan]-5-ene", P-31.2.3.3.3)
+      if (row.rule === "P-24.5.1" && row.holds?.length) for (const f of this.ending(end, "unsaturated")) out.push(...this.ended({ ...core, to: f.end, unsaturated: [f.ending] }, f.end, this.low[f.end - 1] === "e"));
     }
     const high = this.words.bonding(at);
     // ("1\u03bb6-thiolane": a word that has no need of places has those of such atoms only)
