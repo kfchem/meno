@@ -85,10 +85,11 @@ describe("a highlight behind a bond is no bond, and hides none", () => {
       const { model, figure } = drawn("N[C@@H](C)C(=O)O", id);
       const { at, bond } = placed(model, figure);
       const wedge = model.bonds.find((b) => b.stereo === "up")!;
-      const others = model.bonds.filter((b) => b !== wedge && [b.a, b.b].includes(wedge.a));
+      const centre = wedge.narrow!;
+      const others = model.bonds.filter((b) => b !== wedge && [b.a, b.b].includes(centre));
       expect([id, others.length]).toEqual([id, 2]);
       for (const o of others) {
-        const colour: FigurePath = { fill: null, stroke: YELLOW, width: 0.3 * bond, d: [wedge.b, wedge.a, o.a === wedge.a ? o.b : o.a].map((i, k): PathStep => [k ? "L" : "M", at(i).x, at(i).y]) };
+        const colour: FigurePath = { fill: null, stroke: YELLOW, width: 0.3 * bond, d: [wedge.a === centre ? wedge.b : wedge.a, centre, o.a === centre ? o.b : o.a].map((i, k): PathStep => [k ? "L" : "M", at(i).x, at(i).y]) };
         expect([id, ...told(under(figure, colour), model)]).toEqual([id, "C3H7NO2", [], true]);
       }
     }

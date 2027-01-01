@@ -92,6 +92,17 @@ describe("stereo", () => {
     expect([0, 4]).toContain(out.wedges[0].to);
   });
 
+  it("marks an OH, an NH2 or a halogen before a methyl, which ends the carbon chain and stays plain", () => {
+    for (const volume of [1, -1] as const) expect(layout2D(butanol(volume)).wedges.map((w) => w.to)).toEqual([4]);
+    for (const [smiles, el] of [["C[C@H](N)C(=O)O", "N"], ["C[C@@H](O)c1ccccc1", "O"], ["C[C@H](Cl)CC", "Cl"], ["CC(C)C[C@@H](C)S", "S"]]) {
+      const input = fromSmiles(smiles);
+      expect(layout2D(input).wedges.map((w) => input.atoms[w.to].el), smiles).toEqual([el]);
+    }
+    // (threonine: each of its two centres by its own OH or NH2, none by the methyl)
+    const threonine = fromSmiles("C[C@@H](O)[C@H](N)C(=O)O");
+    expect(layout2D(threonine).wedges.map((w) => threonine.atoms[w.to].el).sort()).toEqual(["N", "O"]);
+  });
+
   it("shows both of a ring atom's two groups, one in front and one behind", () => {
     // a ring carbon (0) with an OH (6) and a methyl (7), as erythromycin's C6
     for (const volume of [1, -1] as const) {
