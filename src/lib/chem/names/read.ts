@@ -587,11 +587,11 @@ function configured(p: Piece, name: string): Lettered {
     return near[i].length + h === 4 || (!h && near[i].length === 3 && (charge === 1 || el === "P" || draft.bonds.some((x) => x.order === 2 && (x.a === i || x.b === i))));
   };
   const double = (i: number) => draft.bonds[i].order === 2 && near[draft.bonds[i].a].length > 1 && near[draft.bonds[i].b].length > 1;
-  /** Whether a place has a descriptor at all, by itself. */
+  /** Whether a place has a descriptor at all, by itself, the hands not yet set read for none. */
   const says = (k: { atom: number } | { bond: number }): boolean => {
     if ("bond" in k) {
       draft.bonds[k.bond].cis = true;
-      const r = cipLabels(input(), { centres: [], bonds: [k.bond] }).bonds.get(k.bond);
+      const r = cipLabels(input(), { centres: [], bonds: [k.bond], anyWay: true }).bonds.get(k.bond);
       delete draft.bonds[k.bond].cis;
       return !!r && "label" in r;
     }
@@ -600,7 +600,7 @@ function configured(p: Piece, name: string): Lettered {
     // (either hand: of the two ends of a small cage's bridge the one leaves the other only one)
     const any = ([1, -1] as const).some((v) => {
       a.volume = v;
-      const r = cipLabels(input(), { centres: [k.atom], bonds: [] }).centres.get(k.atom);
+      const r = cipLabels(input(), { centres: [k.atom], bonds: [], anyWay: true }).centres.get(k.atom);
       return !!r && "label" in r;
     });
     if (held) a.volume = held;

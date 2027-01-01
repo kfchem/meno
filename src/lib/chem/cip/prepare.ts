@@ -70,6 +70,8 @@ export type Prepared = {
   /** Its charged or radical mesomeric systems (`Mesomeric`), and each atom's, by index; -1 for none. */
   systems: Mesomeric[];
   systemOf: number[];
+  /** The atoms with no configuration given whose descriptor a ranking has read for none: the one thing a ranking writes here (./index `whicheverWay`). */
+  unset: Set<number>;
 };
 
 /**
@@ -189,7 +191,7 @@ export function prepared(input: IdentityInput, asDrawn: ReadonlySet<number> = ne
   });
 
   const mass = atoms.map((a) => (a.isotope ? (isotopeMass(a.el, a.isotope) ?? NaN) : (standardWeight(a.el) ?? NaN)));
-  return { input, z, mass, hs, around, charge, order, bondAt, blended, dups, unsure, systems, systemOf };
+  return { input, z, mass, hs, around, charge, order, bondAt, blended, dups, unsure, systems, systemOf, unset: new Set() };
 }
 
 /**

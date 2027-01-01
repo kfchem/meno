@@ -85,9 +85,11 @@ describe("rule 3: seqcis (Z) precedes seqtrans (E), which precedes a double bond
 });
 
 describe("rules 4a, 4b, 4c and 5: configurations in the ligands", () => {
-  it("4a: a configured centre in a ligand precedes an unconfigured one - the two ligands' places swapped, the label turns", () => {
-    expect(cipOf("O[C@H]([C@H](C)Cl)C(C)Cl")).toEqual(["C1:S", "C2:S"]);
-    expect(cipOf("O[C@H](C(C)Cl)[C@H](C)Cl")).toEqual(["C1:R", "C5:S"]);
+  it("4a: a centre in a ligand precedes one that is none, its two arms alike - whichever way another centre of its arms, left open, is set", () => {
+    // (the first ligand's CH has arms with Cl this way and that: a centre; the second's has two arms alike: none. O, the first, the second, H)
+    expect(cipOf("O[C@H]([C@H]([C@H](Cl)[C@H](F)C)[C@@H](Cl)[C@H](F)C)C([C@H](Cl)[C@H](F)C)[C@H](Cl)[C@H](F)C")[0]).toBe("C1:S");
+    expect(cipOf("O[C@H]([C@H]([C@H](Cl)C(F)C)[C@@H](Cl)[C@H](F)C)C([C@H](Cl)[C@H](F)C)[C@H](Cl)[C@H](F)C")[0]).toBe("C1:S");
+    expect(cipOf("O[C@H](C([C@H](Cl)[C@H](F)C)[C@H](Cl)[C@H](F)C)[C@H]([C@H](Cl)C(F)C)[C@@H](Cl)[C@H](F)C")[0]).toBe("C1:R");
   });
 
   it("4b: a ligand whose two centres are like (R,R or S,S) precedes one whose are unlike - a chiral centre, R or S", () => {
@@ -113,8 +115,8 @@ describe("rules 4a, 4b, 4c and 5: configurations in the ligands", () => {
   });
 
   it("3 leaves a double bond that turns in the mirror image to rules 4a and 5, reading it as none: here it goes on to the Z bonds further out", () => {
-    // (the first ligand's double bond seqTrans, its groups CH(Cl)CH=CHCH3 with E bonds, R and S; the second's, unconfigured, with Z bonds, no unit)
-    expect(cipOf(String.raw`O[C@H](/C=C(\[C@H](Cl)/C=C/C)[C@@H](Cl)/C=C/C)C=C(C(Cl)/C=C\C)C(Cl)/C=C\C`).slice(0, 4)).toEqual(["C1:R", "C4:R", "C9:S", "C2=C3:E turns"]);
+    // (the first ligand's double bond seqTrans, its groups CH(Cl)CH=CHCH3 with E bonds, R and S; the second's with Z bonds, its two groups alike, no unit)
+    expect(cipOf(String.raw`O[C@H](/C=C(\[C@H](Cl)/C=C/C)[C@@H](Cl)/C=C/C)C=C([C@H](Cl)/C=C\C)[C@H](Cl)/C=C\C`)).toEqual(expect.arrayContaining(["C1:R", "C4:R", "C9:S", "C2=C3:E turns"]));
   });
 });
 
@@ -473,5 +475,45 @@ describe("no E or Z on a double bond in a ring of seven or fewer, whoever wrote 
       ["C/C=C/C1CC1", ["C1=C2:E"]],
     ];
     for (const [smiles, labels] of cases) expect([smiles, cipOf(smiles)]).toEqual([smiles, labels]);
+  });
+});
+
+describe("a letter that hangs on a place left open", () => {
+  it("is not given: 1,3,5-trihydroxycyclohexane with two hands given has r,r or s,s with the third set one way, none with it set the other", () => {
+    expect(cipOf("O[C@H]1CC(O)C[C@@H](O)C1")).toEqual(["C1:open", "C6:open"]);
+    // (all on one side: pseudoasymmetric each. The third on the other side: either of the first two turned over leaves one on the other side still, the same compound)
+    const set = ["@", "@@"].map((h) => cipOf(`O[C@H]1C[C${h}H](O)C[C@@H](O)C1`).filter((l) => /^C[16]:/.test(l)).map((l) => l.slice(3)));
+    expect(set.map((l) => l.join("")).sort()).toEqual(["alikealike", expect.stringMatching(/^(rr|ss)$/)]);
+  });
+
+  it("is not given at the phosphate's carbon of an inositol with four centres open, and stays at the one the phosphate tells the ring's two ways apart for", () => {
+    const l = cipOf("COP(=O)(O)O[C@H]1C(O)C(O)C(O)[C@@H](O)C1O");
+    expect(l[0]).toBe("C6:open");
+    expect(l[1]).toMatch(/^C13:[RS]$/);
+  });
+
+  it("of pentane-2,3,4-triol: an end's stays, the middle's is open till both ends are given", () => {
+    // (C2: O, then C3 (O,C,H), then CH3, by atomic number alone)
+    expect(cipOf("C[C@H](O)C(O)C(C)O")).toEqual(cipOf("C[C@H](O)[C@H](O)[C@H](C)O").slice(0, 1));
+    expect(cipOf("CC(O)[C@H](O)C(C)O")).toEqual(["C3:open"]);
+    expect(cipOf("C[C@H](O)[C@H](O)C(C)O")[1]).toBe("C3:open");
+    expect(cipOf("C[C@H](O)[C@H](O)[C@@H](C)O")[1]).toMatch(/^C3:[rs]$/);
+  });
+
+  it("stays where the open place is in a ligand told apart already: a pseudoasymmetric centre, a centre left open on its oxygen", () => {
+    const own = cipOf("CCO[C@H]([C@H](C)Cl)[C@@H](C)Cl");
+    expect(own[0]).toMatch(/^C3:[rs]$/);
+    expect(cipOf("CC(F)O[C@H]([C@H](C)Cl)[C@@H](C)Cl")[0].slice(3)).toBe(own[0].slice(3));
+  });
+
+  it("is not given to a double bond whose two groups at an end differ only by their hands, one left open", () => {
+    expect(cipOf("C/C=C(/[C@H](C)Cl)C(C)Cl").filter((l) => l.includes("="))).toEqual(["C1=C2:open"]);
+    expect(cipOf("C/C=C(/[C@H](C)Cl)[C@@H](C)Cl").filter((l) => l.includes("="))[0]).toMatch(/^C1=C2:[EZ] turns$/);
+  });
+
+  it("is the one reading for all but who is still setting hands (`anyWay`)", () => {
+    const input = cipInput("O[C@H]1CC(O)C[C@@H](O)C1");
+    expect(cipLabels(input, { centres: [1] }).centres.get(1)).toEqual({ why: "open" });
+    expect(cipLabels(input, { centres: [1], anyWay: true }).centres.get(1)).toHaveProperty("label");
   });
 });

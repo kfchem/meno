@@ -39,7 +39,7 @@ R・S、E・Zの表示を選んでも記号が決まらない原子や二重結�
 
 - 「No R or S: no configuration is drawn here.」（二重結合では「No E or Z: none is drawn here.」）
 - 「No R or S: two of its groups are the same.」（二重結合では「No E or Z: the two groups at one of its ends are the same.」）
-- 「No E or Z until the double bond it depends on is drawn E or Z.」：置換基を区別するのに、構造式で未指定の二重結合が必要な場合です。RやSでも同様です。
+- 「No R or S until every configuration it depends on is drawn.」：表示が、構造式で未指定の別の立体中心や二重結合に左右される場合です。EやZでも同様です。
 - 「No R or S: a group it depends on cannot be told from the drawing.」
 - 「No R or S: this N does not keep a configuration.」
 - 「No R or S: drawn the way round its rings cannot take (in,out, or joined trans).」

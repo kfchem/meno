@@ -39,7 +39,7 @@ An atom or a double bond whose R, S, E or Z you asked for, and which has none, s
 
 - "No R or S: no configuration is drawn here." - for a double bond, "No E or Z: none is drawn here."
 - "No R or S: two of its groups are the same." - for a double bond, "No E or Z: the two groups at one of its ends are the same."
-- "No E or Z until the double bond it depends on is drawn E or Z." - its groups can be told apart only by a double bond the drawing leaves open; the same for R or S.
+- "No R or S until every configuration it depends on is drawn." - its letter depends on another centre or double bond that the drawing leaves open; the same for E or Z.
 - "No R or S: a group it depends on cannot be told from the drawing."
 - "No R or S: this N does not keep a configuration."
 - "No R or S: drawn the way round its rings cannot take (in,out, or joined trans)."
