@@ -114,6 +114,7 @@ export const sugarBranched = "Meno writes the names of sugars in one unbranched 
 export const sugarAcetal = "The configuration of an acetal's own carbon has no place in the sugar's name yet.";
 export const sugarGroup = "A group on this sugar has no place in a sugar's name here.";
 export const whichKetone = (of: string) => `${quoted(of)} does not say where its ketone is, and general use has no one place for it.`;
+export const whichHydroxy = (of: string) => `${quoted(of)} does not say which of several hydroxy groups it is on, and general use has no one place for it.`;
 export const noLactone = (of: string) => `${quoted(of)} does not have one acid and one hydroxy group on the third carbon from it, as a gamma-lactone is made of.`;
 export const noLactoneThere = (of: string) => `The two places do not both have a hydrogen on ${quoted(of)} and one atom between them, as the lactone of a ring of five needs.`;
 export const noEsterThere = (of: string) => `Not every place the acid of ${quoted(of)} is said to be on has one hydroxy group.`;

@@ -37,7 +37,8 @@ import { understood } from "./understood";
 import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { TABLE } from "./table/index";
-import { TERPENYLS } from "./table/understood";
+import { ESTER_OF_SEVERAL, GLYCOSIDE, GLYCOSYL, TERPENYLS } from "./table/understood";
+import { glycosylOnOxygen } from "./glycosylOnOxygen";
 import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
@@ -117,8 +118,23 @@ function readWhole(typed: string): NameRead {
   const of = (r: NameRead) => ("stopped" in r ? [] : r.readings);
   const meant = [...(first === null ? [] : [first]), ...names].flatMap((name) => of(readWhole(name)));
   if (meant.length && !others) return { readings: eachOnce(meant.map((r) => r.input)) };
-  const all = wholeOnEach(typed, readGiven(typed));
+  const all = glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed)));
   return meant.length ? { readings: eachOnce([...meant, ...of(all)].map((r) => r.input)) } : all;
+}
+
+/** "glucosylphenol" and "phenol glucoside", the sugar's place left out, on the oxygen they are meant on; refused where several could bear it. */
+function glycosidesMeant(typed: string, all: NameRead): NameRead {
+  const unsaid: NameRead = { stopped: { said: say.whichHydroxy(typed), at: 0, to: typed.length } };
+  if (ESTER_OF_SEVERAL.test(typed)) return unsaid;
+  const after = "stopped" in all ? GLYCOSIDE.exec(typed) : null;
+  const read = after ? readGiven(`${after[2]}yl-${after[1]}`) : GLYCOSYL.test(typed) ? all : null;
+  if (!read || "stopped" in read) return all;
+  const moved = read.readings.flatMap((r) => {
+    const on = glycosylOnOxygen(r.input);
+    return on ? [eachOnce(on)] : [];
+  });
+  if (!moved.length) return all;
+  return moved.some((on) => on.length > 1) ? unsaid : { readings: eachOnce(moved.map(([r]) => r.input)) };
 }
 
 /** "4,5-dihydroxymethylpyridine": before the methyl whose place is left out, the whole group on each of the places; after it, where the methyl is at 1 of benzene. */

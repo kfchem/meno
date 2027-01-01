@@ -50,3 +50,54 @@ describe("a ring's ketone without its place, beside groups that have theirs", ()
   });
   it.each(["androstanone", "3,17-dihydroxyandrostanone", "2-oxooxepanone", "4-oxopiperidinone"])("%s is refused: nothing says where", (name) => expect(readings(name)[0]).toMatch(/does not say where its ketone is/));
 });
+
+describe("an acyl group before a nucleoside's monophosphate is on the phosphate (P-65.7.2)", () => {
+  const AMP = (acyl: string) => `${acyl}OP(=O)(O)OC[C@H]1O[C@@H](n2cnc3c(N)ncnc32)[C@H](O)[C@@H]1O`;
+  it.each([
+    ["acetyladenosine monophosphate", AMP("CC(=O)")],
+    ["octanoyl adenosine 5'-phosphate", AMP("CCCCCCCC(=O)")],
+    ["acetyl-AMP", AMP("CC(=O)")],
+    ["glycyl-AMP", AMP("NCC(=O)")],
+    ["L-alanyl adenylate", AMP("C[C@H](N)C(=O)")],
+    ["acetylcytidine monophosphate", "CC(=O)OP(=O)(O)OC[C@H]1O[C@@H](N2C=CC(N)=NC2=O)[C@H](O)[C@@H]1O"],
+    ["N6-acetyladenosine monophosphate", "CC(=O)Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)O)[C@@H](O)[C@H]1O"],
+  ])("%s", (name, smiles) => expect(readings(name)).toEqual([is(smiles)]));
+  it("one on the nucleoside alone stays there", () => expect(readings("acetyladenosine")[0]).toBe(readings("N6-acetyladenosine")[0]));
+});
+
+describe("a sugar's group without a place is on a phenol's oxygen", () => {
+  const glucoside = (rest: string) => `OC[C@H]1O[C@@H](O${rest})[C@H](O)[C@@H](O)[C@@H]1O`;
+  it.each([
+    ["beta-D-glucopyranosyl-4-methylumbelliferone", glucoside("c2ccc3C(C)=CC(=O)Oc3c2")],
+    ["methylumbelliferone beta-D-glucopyranoside", glucoside("c2ccc3C(C)=CC(=O)Oc3c2")],
+    ["beta-D-glucopyranosyl-4-nitrophenol", glucoside("c2ccc(cc2)N(=O)=O")],
+    ["beta-D-glucopyranosylphenol", glucoside("c2ccccc2")],
+  ])("%s", (name, smiles) => expect(readings(name)[0]).toBe(is(smiles)));
+  it.each(["glucosylquercetin", "quercetin glucoside", "beta-D-glucosylkaempferol"])("%s is refused: several could bear it", (name) => expect(readings(name)[0]).toMatch(/which of several hydroxy groups/));
+  it("with a place, or where no hydroxy group is, it stays on carbon or nitrogen", () => {
+    expect(readings("8-(beta-D-glucopyranosyl)apigenin")).toEqual([is("OC[C@H]1O[C@H]([C@H](O)[C@@H](O)[C@@H]1O)c1c(O)cc(O)c2C(=O)C=C(Oc12)c1ccc(O)cc1")]);
+    expect(readings("beta-D-glucopyranosylbenzene")).toEqual([is("OC[C@H]1O[C@H]([C@H](O)[C@@H](O)[C@@H]1O)c1ccccc1")]);
+  });
+});
+
+describe("esters of riboflavin are one compound", () => {
+  const riboflavin = (x: string, last = x) => `Cc1cc2N=C3C(=O)NC(=O)N=C3N(C[C@H](O${x})[C@H](O${x})[C@H](O${x})CO${last})c2cc1C`;
+  it.each([
+    ["riboflavin", riboflavin("")],
+    ["riboflavin tetrabutyrate", riboflavin("C(=O)CCC")],
+    ["riboflavin butyrate", riboflavin("C(=O)CCC")],
+    ["riboflavin tetraacetate", riboflavin("C(C)=O")],
+    ["riboflavin phosphate", riboflavin("", "P(=O)(O)O")],
+  ])("%s", (name, smiles) => expect(readings(name)).toEqual([is(smiles)]));
+  it("one without its place is refused", () => expect(readings("riboflavin acetate")[0]).toMatch(/which of several hydroxy groups/));
+});
+
+describe("oxo- and thioxopurines are the purinones in use, not the forms with the fewest hydrogens", () => {
+  it.each([
+    ["6-oxopurine", "O=C1NC=NC2=C1N=CN2"],
+    ["8-oxopurine", "O=C1NC2=CN=CN=C2N1"],
+    ["6,8-dioxopurine", "O=C1NC=NC2=C1NC(=O)N2"],
+    ["2,8-dioxopurine", "O=C1NC=C2NC(=O)NC2=N1"],
+    ["6-thioxopurine", "S=C1NC=NC2=C1N=CN2"],
+  ])("%s", (name, smiles) => expect(readings(name)).toEqual([is(smiles)]));
+});
