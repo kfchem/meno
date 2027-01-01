@@ -245,7 +245,12 @@ class Writer {
     const more = this.near[x].filter((n) => !at.includes(n.to) && n.to !== hub);
     if (more.length && (whole || !f.locant)) return false;
     if (f.locant === "*" && (more.length !== 1 || more[0].order !== 1)) return false;
-    return (this.m.atoms[x].hs ?? 0) + more.reduce((n, b) => n + b.order, 0) === f.h;
+    return (this.m.atoms[x].hs ?? 0) + more.reduce((n, b) => n + b.order, 0) - (this.four(x) ? 1 : 0) === f.h;
+  }
+
+  /** An N with four bonds, which is drawn here without the charge it has in an ion: one more than a parent has room for. */
+  private four(x: number): boolean {
+    return this.m.atoms[x].el === "N" && !this.m.atoms[x].charge && (this.m.atoms[x].hs ?? 0) + this.near[x].reduce((n, b) => n + b.order, 0) === 4;
   }
 
   /** The substituent held by `x`, on `from`. */
@@ -389,7 +394,7 @@ class Writer {
     if (this.fused(w)) return { ...this.fusedOf(w, held), unsaturated: false };
     if (this.caged(w)) return this.cageOf(w);
     const one = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && this.near[a].some((n) => n.to === w.atoms[(i + 1) % els.length]) && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2);
-    const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
+    const usual = w.atoms.every((a) => this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
     if (!one || !usual) throw new NoName(say.noRing);
     const single = w.atoms.flatMap((a, i) => (bondsOf(els[i]) > 2 && !this.near[a].some((n) => n.order === 2 && w.atoms.includes(n.to)) ? [i] : []));
     const on = single.filter((i) => held.has(w.atoms[i]));
@@ -921,7 +926,7 @@ function unsaid(m: IdentityInput, fourOnN = false): string | null {
 }
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. */
-export function drafted(input: IdentityInput, fourOnN = false): { name: string; sure: boolean } | { none: string } {
+export function drafted(input: IdentityInput, fourOnN = false, seen?: IdentityInput): { name: string; sure: boolean } | { none: string } {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
@@ -933,7 +938,7 @@ export function drafted(input: IdentityInput, fourOnN = false): { name: string; 
   if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
   try {
     const own = groups.length ? null : atomParent(m);
-    const writer = new Writer(m, false, own?.seen);
+    const writer = new Writer(m, false, own?.seen ?? seen);
     let { name, sure } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true).name());

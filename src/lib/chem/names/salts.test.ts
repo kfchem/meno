@@ -90,8 +90,9 @@ describe("salts written", () => {
     ["CC[NH+](CC)CC.[Cl-]", "N,N-diethylethanaminium chloride", true],
     ["[O-]C(=O)CCC(=O)[O-].[Na+].[K+]", "potassium sodium butanedioate", true],
     ["NCCN.Cl.Cl", "ethane-1,2-diamine dihydrochloride", false],
-    ["CCCC[N+](CCCC)(CCCC)CCCC.[F-]", "N,N,N-tributylbutan-1-aminium fluoride", false],
+    ["CCCC[N+](CCCC)(CCCC)CCCC.[F-]", "N,N,N-tributylbutan-1-aminium fluoride", true],
     ["CC(C)[O-].[Na+]", "sodium propan-2-olate", false],
+    ["OC(=O)CCC(=O)[O-].[K+]", "potassium 3-carboxypropanoate", true], // P-77.3.2
   ])("%s", (smiles, name, preferred) => expect(writeName(input(smiles))).toEqual({ name, preferred }));
 
   it("does not call a multiplied organic ion's name the preferred one", () => expect(writeName(input("CCC(=O)[O-].CCC(=O)[O-].[Ca+2]"))).toMatchObject({ preferred: false }));
@@ -100,5 +101,5 @@ describe("salts written", () => {
 
   it.each(["CCO.Cl", "CCN.CCN.Cl", "[Na+].[Na+].[Cl-].CC(=O)[O-]"])("has no name for %s either", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 
-  it.each(["OC(=O)CCC(=O)[O-].[K+]", "[Na+].[Cl-]", "CCO.O", "CC(=O)[O-].[Ca+2]", "NCCC(=O)[O-].[Ag+]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  it.each(["[Na+].[Cl-]", "CCO.O", "CC(=O)[O-].[Ca+2]", "NCCC(=O)[O-].[Ag+]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 });

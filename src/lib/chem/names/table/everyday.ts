@@ -184,7 +184,7 @@ const CLASSES: Row[] = [
 ];
 
 const IONS: Row[] = [
-  ...["hydrogencarbonat(e)", "hydrogen carbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
+  ...["hydrogencarbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
   old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("dodecyl sulfat(e)", "salt", "[O-]S(=O)(=O)OCCCCCCCCCCCC", "P-77.1.1", undefined, { ion: "anion" }),
   old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion" }),
