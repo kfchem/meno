@@ -100,12 +100,12 @@ Like parents joined (P-15.3): two to four of one parent about a centre of `table
 
 The fifteen steroid parents of table 10.1 (P-101.2.7) are read as parents: gonane, estrane, androstane, pregnane, cholane, cholestane, campestane, ergostane, stigmastane, poriferastane, gorgostane, furostan, spirostan, cardanolide and bufanolide. Their atoms, numbers and hands are those of `perception/classSkeletons.ts`; 20R of poriferastane, which its figure leaves out, is from table 1 of 3S-2.4 of the steroid recommendations of 1989. A hand the name leaves out is the parent's; 5 is left open where the name does not say it.
 
-What stands between two places of a steroid is read for epoxy, methylenedioxy, ethylenedioxy and isopropylidenedioxy, where the name says the side of one end or both ("16alpha,17-epoxy"); without a side it is refused. Epidioxy, cyclo, methano, seco, des and abeo, and the kept names of single steroids (testosterone), are not read yet.
+What stands between two places of a steroid is read for epoxy, epidioxy, methylenedioxy, ethylenedioxy and isopropylidenedioxy, where the name says the side of one end or both ("16alpha,17-epoxy"); without a side it is refused. Cyclo, methano, seco, des and abeo, and the kept names of single steroids (testosterone), are not read yet.
 
 - Sides (P-101.2.6): "17beta", "17-beta", "17β" and "17b" are one place, and so are xi and alpha; before the parent ("5alpha-"), before a group or an ending, and in brackets before the name ("(3beta,5alpha)-"). They are read on rings A to D; elsewhere R and S say the hand. Two sides at one place that do not go together are refused.
 - Double bonds: "-5-en-", "-1,3,5(10)-triene", "-8(14)-ene"; 28 and 29 on a chain are read as 24^1 and 24^2.
 - "19-nor", "A-nor" (P-101.3.1), "D-homo", "17a-homo" (P-101.3.2).
-- Not read: seco, cyclo, abeo, des, ent, and epoxy bridges.
+- Not read: seco, cyclo, abeo, des and ent.
 
 ## What a name leaves open
 

@@ -24,6 +24,7 @@ export const SIDES: Readonly<Record<string, string>> = { alpha: "\u03b1", beta: 
 /** What joins two atoms of a steroid, or stands twice on one (3S-10, 3S-4), by its words: the atoms between. */
 export const BRIDGES: Readonly<Record<string, string>> = {
   epoxy: "*O*",
+  epidioxy: "*OO*",
   "(methylenedioxy)": "*OCO*",
   ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)"].map((w) => [w, "*OC(C)(C)O*"])),
   ...Object.fromEntries(["(ethylenedioxy)", "ethylenedioxy", "(ethane-1,2-diyldioxy)"].map((w) => [w, "*OCCO*"])),

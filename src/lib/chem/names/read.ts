@@ -179,15 +179,23 @@ function configured(p: Piece, name: string): IdentityInput {
   const double = (i: number) => draft.bonds[i].order === 2 && near[draft.bonds[i].a].length > 1 && near[draft.bonds[i].b].length > 1;
   /** Whether a place has a descriptor at all, by itself. */
   const says = (k: { atom: number } | { bond: number }): boolean => {
-    const held = "atom" in k ? draft.atoms[k.atom].volume : undefined;
-    if ("atom" in k) draft.atoms[k.atom].volume = 1;
-    else draft.bonds[k.bond].cis = true;
-    const l = cipLabels(input(), "atom" in k ? { centres: [k.atom], bonds: [] } : { centres: [], bonds: [k.bond] });
-    const r = "atom" in k ? l.centres.get(k.atom) : l.bonds.get(k.bond);
-    if ("atom" in k && held) draft.atoms[k.atom].volume = held;
-    else if ("atom" in k) delete draft.atoms[k.atom].volume;
-    else delete draft.bonds[k.bond].cis;
-    return !!r && "label" in r;
+    if ("bond" in k) {
+      draft.bonds[k.bond].cis = true;
+      const r = cipLabels(input(), { centres: [], bonds: [k.bond] }).bonds.get(k.bond);
+      delete draft.bonds[k.bond].cis;
+      return !!r && "label" in r;
+    }
+    const a = draft.atoms[k.atom];
+    const held = a.volume;
+    // (either hand: of the two ends of a small cage's bridge the one leaves the other only one)
+    const any = ([1, -1] as const).some((v) => {
+      a.volume = v;
+      const r = cipLabels(input(), { centres: [k.atom], bonds: [] }).centres.get(k.atom);
+      return !!r && "label" in r;
+    });
+    if (held) a.volume = held;
+    else delete a.volume;
+    return any;
   };
   // (the hand of an amino acid is how its groups stand in space, whatever R or S that is: P-103.1.3.1)
   const ofL = (c: { atom: number; neighbours: number[]; volume: 1 | -1 }): 1 | -1 => {

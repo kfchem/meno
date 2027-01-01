@@ -1249,7 +1249,7 @@ export function fusedNumberings(input: LocantsInput, laid = false): { atoms: num
 
 /**
  * The numbering of a fused system that is named from its parts (P-25.3.1.3), its atoms in the order of their locants: by the rule, or the
- * table's where its entry has the very `name`. "own": it has a name whose numbers go against the rule (carbazole, purine), so that
+ * table's where its entry has the very `name`, its final e there or dropped before a vowel ("...phenanthren-3-ol"). "own": it has a name whose numbers go against the rule (carbazole, purine), so that
  * a locant beside the name from its parts could be either's. Null where it is not numbered.
  */
 export function fusionNumbering(input: LocantsInput, name: string): { atoms: number[]; locants: string[] } | "own" | null {
@@ -1257,7 +1257,7 @@ export function fusionNumbering(input: LocantsInput, name: string): { atoms: num
   if (c.systems.length !== 1 || c.systems[0].rings.length < 2 || c.systems[0].atoms.length !== input.atoms.length) return null;
   const table = tableCandidates(c, c.systems[0].atoms)[0];
   const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
-  if (table && LOCANT_PARENTS.some((e) => e.name === name && e.atoms.length === input.atoms.length)) return by(table);
+  if (table && LOCANT_PARENTS.some((e) => (e.name === name || e.name === `${name}e`) && e.atoms.length === input.atoms.length)) return by(table);
   const own = laidOut(c, c.systems[0])?.cands;
   if (!own) return null;
   if (!table) return by(own[0]);
