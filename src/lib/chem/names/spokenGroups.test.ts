@@ -62,3 +62,14 @@ describe("chloroformyl is one group (P-65.2.1.5)", () => {
     ["3-chloro-4-formylpyridine", "O=Cc1ccncc1Cl"],
   ]);
 });
+
+describe("a group right before methylsulfonyl is on its carbon", () => {
+  first([
+    ["trifluoromethylsulfonylbenzene", "O=S(=O)(c1ccccc1)C(F)(F)F"],
+    ["chloromethylsulfonylacetonitrile", "N#CCS(=O)(=O)CCl"],
+    ["chloromethylsulfonylacetone", "CC(=O)CS(=O)(=O)CCl"],
+    ["trifluoromethylsulfinylbenzene", "O=S(c1ccccc1)C(F)(F)F"],
+    ["2-chloro-methylsulfonylacetonitrile", "N#CC(Cl)S(C)(=O)=O"],
+  ]);
+  alone([["3-chloro-4-methylsulfonylbenzoic acid", "OC(=O)c1ccc(S(C)(=O)=O)c(Cl)c1"]]);
+});
