@@ -274,6 +274,8 @@ pointer does; put back by an undo, they glide back.
    *Input* set; a wire follows the pointer.
    - Let go on empty space: Quick Add opens there, at the kinds of step
      that take what the set gives. A step chosen is put down there, wired.
+     What lies under the drop is found there and then, not taken from what
+     was under the pointer before the press.
    - Let go on one of a step's inputs: wired to it.
    - Let go where nothing takes it, or Escape: the wire goes, and the set
      stays.
