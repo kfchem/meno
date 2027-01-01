@@ -1,0 +1,35 @@
+/** Racemates of names that are one hand's by themselves, or by their sign: both hands together (P-93.1.3), in one group however many centres there are. */
+import { describe, expect, it } from "vitest";
+import { identity, type IdentityInput } from "../identity";
+import { smilesInput } from "../../layout/smilesInput";
+import { readName } from "./read";
+import * as say from "./refusals";
+
+const read = (name: string) => {
+  const r = readName(name);
+  return "stopped" in r ? r.stopped.said : r.readings[0].identity;
+};
+const racemate = (smiles: string, ...atoms: number[]) => identity({ ...(smilesInput(smiles) as unknown as IdentityInput), groups: [{ kind: "and", atoms }] }).text;
+
+describe("a racemate of a name with a hand of its own", () => {
+  it.each(["(+/-)-", "(\u00b1)-", "rac-", "DL-", "dl-"])("%s before hormones and bases", (word) => {
+    expect(read(`${word}epinephrine`)).toBe(racemate("CNC[C@H](O)c1ccc(O)c(O)c1", 3));
+    expect(read(`${word}norepinephrine`)).toBe(racemate("NC[C@H](O)c1ccc(O)c(O)c1", 2));
+    expect(read(`${word}phenylephrine`)).toBe(racemate("CNC[C@H](O)c1cccc(O)c1", 3));
+    expect(read(`${word}nicotine`)).toBe(racemate("CN1CCC[C@H]1c1cccnc1", 5));
+  });
+  it("turns all centres of a compound together", () => {
+    expect(read("(+/-)-morphine")).toBe(racemate("CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5", 4, 13, 14, 18, 19));
+    expect(read("(+/-)-camphor")).toBe(racemate("CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2", 3, 6));
+  });
+  it("is said of the base of a salt", () => {
+    expect(read("(+/-)-epinephrine hydrochloride")).toBe(racemate("CNC[C@H](O)c1ccc(O)c(O)c1.Cl", 3));
+  });
+  it("says nothing certain in a peptide, where it may be of one residue alone", () => {
+    expect(read("DL-alanylleucine")).toBe(say.racemicResidue);
+  });
+  it("leaves the hand where no such word stands, and an open centre open", () => {
+    expect(read("epinephrine")).toBe(identity(smilesInput("CNC[C@H](O)c1ccc(O)c(O)c1") as unknown as IdentityInput).text);
+    expect(read("(+/-)-hexan-2-ol")).toBe(identity(smilesInput("CCCCC(C)O") as unknown as IdentityInput).text);
+  });
+});

@@ -213,7 +213,7 @@ export const FUSED: Row[] = [
     [spelled, letter].map((l) => fused(`${l}-carbolin(e)`, { structure, hydrogen, status: "read", rule: "P-25.2.2.4" })),
   ),
   fused("indazol(e)", { structure: "N1NCC2C1CCCC2", hydrogen: "1" }),
-  fused("indol(e)", { structure: "N1CCC2C1CCCC2", hydrogen: "1" }),
+  fused("indol(e)", { structure: "N1CCC2C1CCCC2", hydrogen: "1", heldBy: "3" }),
   fused("isoindol(e)", { structure: "C1NCC2C1CCCC2", hydrogen: "2" }),
   fused("indolizin(e)", { structure: "C1CCN2C1CCCC2" }),
   fused("pyrrolizin(e)", { structure: "C1CCN2C1CCC2", hydrogen: "1" }),

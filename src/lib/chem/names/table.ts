@@ -136,6 +136,8 @@ export type Row = {
   also?: Readonly<Record<string, string>>;
   /** Another numbering the same word is used with: a name is read by both. */
   otherLocants?: readonly string[];
+  /** The place by which a group of this ring is held in general use where its name gives none: 1 of imidazolyl, 4 of morpholinyl, 3 of indolyl. The others come after it. */
+  heldBy?: string;
   /** The form the word means with no group at the place `unless`, where hydrogen can be on one of two atoms. */
   alone?: { unless: string; structure: string; locants: readonly string[] };
   /** ... and what `also` is there. */
