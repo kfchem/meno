@@ -64,7 +64,7 @@ describe("read", () => {
 
 describe("not read", () => {
   // ("l5" is not the sign, nitrogen has no five bonds here, and six is no bonding number of phosphorus)
-  for (const name of ["l5-phosphane", "trimethyl-\u03bb5-azanone", "\u03bb6-phosphane", "1-methyl-3-oxo-3\u03bb6-phosphabutane", "4-hydroxy-4-oxido-3,5-dioxa-4\u03bb5-phosphaheptane", "3-(oxido-\u03bb4-sulfanyl)propanoic acid", "3-(dioxido-\u03bb6-sulfanyl)propanoic acid", "trisulf-1-ene-5-ol"])
+  for (const name of ["l5-phosphane", "trimethyl-\u03bb5-azanone", "\u03bb6-phosphane", "1-methyl-3-oxo-3\u03bb6-phosphabutane", "4-hydroxy-4-oxido-3-oxa-4\u03bb5-phosphaheptane", "3-(oxido-\u03bb4-sulfanyl)propanoic acid", "3-(dioxido-\u03bb6-sulfanyl)propanoic acid", "trisulf-1-ene-5-ol"])
     test(name, () => expect("stopped" in readName(name)).toBe(true));
   test("the anions of phosphinic and sulfinic acids, which have hydrogen on the atom and =O, are", () => {
     expect(first("phenylphosphinate")).toBe(key("O=P([O-])c1ccccc1"));

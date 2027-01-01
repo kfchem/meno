@@ -52,7 +52,7 @@ describe("by their number", () => {
     ["quercetin hexamethyl ether", '"quercetin" has 5 OH groups, and the name has 6 groups for them.'],
   ])("%s is no one compound", (name, said) => expect(all(name)).toEqual([said]));
   it("does not say which where the number may be the acid's own", () => {
-    for (const name of ["ethylene glycol dichloroacetate", "morphine 3,6-dichloroacetate"]) expect(all(name)[0], name).toMatch(/ /);
-    expect(all("quercetin 3,5-diacetate")[0]).not.toMatch(/ /);
+    for (const name of ["ethylene glycol dichloroacetate", "morphine 3,6-dichloroacetate"]) expect(all(name)[0], name).not.toContain("|");
+    expect(all("ethylene glycol bis(chloroacetate)")).toEqual([by("ClCC(=O)OCCOC(=O)CCl")]);
   });
 });

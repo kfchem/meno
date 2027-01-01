@@ -183,4 +183,11 @@ export const WHERE_UNREAD: readonly Understood[] = [
   { at: /(furan|pyran|phenol|glycol)e(?=$|\s)/i, as: ["$1"] },
   { at: /([a-z-](?<!fur|pyr|phen|glyc)(?:an|en|yn|in|ol))(?=-\d+[a-z]?(?:[,:]\d+[a-z]?)+-(?:di|tri|tetra|penta|hexa)(?!hydro))/i, as: ["$1e"] },
   { at: /(furan|pyran)e(?=-?\d|yl)/i, as: ["$1"] },
+  // (the place of the sulfur or selenium, which the word has already)
+  { at: /2-(?=(?:thio|seleno)urea(?:$|\s))/i, as: [""] },
+  { at: /^(?:O-)?(.+)-\(R\)-(?=carnitine$)/i, as: ["O-$1-L-"] },
+  { at: /^(?:O-)?(.+)-\(S\)-(?=carnitine$)/i, as: ["O-$1-D-"] },
+  // (esters of choline and thiocholine, by their acyl group)
+  { at: /^(?:O-)?(.*(?:oyl|acetyl|butyryl|valeryl|propionyl))choline?$/i, as: ["2-($1oxy)-N,N,N-trimethylethan-1-aminium"] },
+  { at: /^(?:S-)?(.*(?:oyl|acetyl|butyryl|valeryl|propionyl))thiocholine?$/i, as: ["2-($1sulfanyl)-N,N,N-trimethylethan-1-aminium"] },
 ];

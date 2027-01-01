@@ -19,7 +19,7 @@ type Group = { of: IdentityInput; lost: number };
 export type OnHydroxy = { at: readonly string[]; group: Group; of: string };
 
 const SAID = new RegExp(`^(.+?)[ -](${PLACE}(?:,${PLACE})*)-(?:O-)?(\\S+ate|\\S.* ${ETHER})$`, "i");
-const WITH_A_NUMBER = new RegExp(`^(?:\\S+ate|\\S+(?: \\S+)? ${ETHER})$`, "i");
+const WITH_A_NUMBER = new RegExp(`^(?:\\S+ate\\)?|\\S+(?: \\S+)? ${ETHER})$`, "i");
 export const saysPlaces = (name: string) => SAID.test(name);
 
 const near = (m: IdentityInput, i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));

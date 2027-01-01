@@ -177,3 +177,5 @@ export const RING_ENDS: Readonly<Record<string, readonly string[]>> = { naphthyl
 export const ONE_PLACE_FOR_RING: readonly string[] = ["acetate", "acetic acid", "acetonitrile", "acetamide", "acetaldehyde"];
 /** Groups and compounds with one place for a group, as the words are run together: "1-naphthalenylamino", "1-propylamine", "1,3-benzodioxol-5-ylmethanol". */
 export const ONE_PLACE: readonly string[] = ["oxy", "amino", "thio", "sulfanyl", "sulfinyl", "sulfonyl", "carbonyl", "methyl", "methoxy", "amine", "methanol"];
+/** Before a name: fluorine in place of every hydrogen on carbon that is not part of the group the name ends in. General use; the rules name each fluorine. */
+export const PERFLUORO = "perfluoro";

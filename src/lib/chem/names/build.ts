@@ -160,6 +160,40 @@ function hydroxyAt(p: Piece, locant: string): number | undefined {
   return p.atoms[on].el === "C" && beside.length === 1 && beside[0].order === 1 && p.atoms[beside[0].i].h === 1 ? beside[0].i : undefined;
 }
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
+/**
+ * "4-hydroxy-4-oxido-3,5-dioxa-4\u03bb5-phosphaheptane": with two O of the chain, O(-) and OH phosphorus of five bonds has room for no other oxygen, so that the O(-) is
+ * that of P(+)-O(-), the other form of P=O (P-74.2.1.4), and the whole a phosphoric diester. Null where a phosphorus has anything else on it.
+ */
+function phosphates(p: Piece): Piece | null {
+  const out = copy(p);
+  const near = (i: number) => p.bonds.flatMap((b, k) => (b.a === i ? [{ to: b.b, k, order: b.order }] : b.b === i ? [{ to: b.a, k, order: b.order }] : []));
+  for (const [i, x] of p.atoms.entries()) {
+    if (!["P", "S"].includes(x.el) || !x.h || x.charge) continue;
+    const at = near(i);
+    const held = at.filter(({ to }) => p.atoms[to].el === "O" && near(to).length === 2);
+    const acid = at.filter(({ to }) => p.atoms[to].el === "O" && near(to).length === 1 && p.atoms[to].h === 1);
+    const minus = at.filter(({ to }) => p.atoms[to].el === "O" && p.atoms[to].charge === -1);
+    if (x.el !== "P" || x.h !== 1 || at.length !== 4 || at.some((b) => b.order !== 1) || held.length !== 2 || acid.length !== 1 || minus.length !== 1) return null;
+    out.atoms[i].h = 0;
+    out.atoms[minus[0].to].charge = 0;
+    out.bonds[minus[0].k] = { ...out.bonds[minus[0].k], order: 2 };
+  }
+  return out;
+}
+/** Fluorine for the hydrogens on carbon, but for an aldehyde's, which is part of its group, and those its free valences take. */
+function perfluorinated(p: Piece): Piece {
+  const out = copy(p);
+  p.atoms.forEach((a, i) => {
+    const aldehyde = p.bonds.some((b) => b.order === 2 && (b.a === i || b.b === i) && p.atoms[b.a === i ? b.b : b.a].el === "O");
+    const n = a.h - (p.arms ?? []).filter((x) => x === i).length;
+    if (a.el !== "C" || aldehyde || n < 1) return;
+    out.atoms[i].h -= n;
+    for (let k = 0; k < n; k++) out.bonds.push({ a: i, b: out.atoms.push({ el: "F", charge: 0, h: 0 }) - 1, order: 1 });
+  });
+  return out;
+}
+/** A group held by a double bond, as one that joins two: each of its free valences for itself. */
+const apart = (p: Piece, atom: number): Piece => ({ ...copy(p), atoms: p.atoms.map((a, i) => (i === atom ? { ...a, h: a.h + 2 } : { ...a })), join: null, arms: [atom, atom] });
 
 /** A word that means one of its two forms by itself, in that form unless a group is where the other one has it: "3-methylxanthine" is 7H, "9-methylxanthine" is not. */
 function inItsForm(g: Group): Group {
@@ -388,7 +422,7 @@ export class Builder {
 
   private centre({ from, to, of, arms }: Centre): Piece[] {
     const made = (joint: Joint): Piece[] => {
-      if (!("row" in joint)) return this.group(joint);
+      if (!("row" in joint)) return this.group(joint).map((p) => (p.join?.order === 2 ? apart(p, p.join.atom) : p));
       const p = this.ofRow(joint.row, joint.isomer ? joint.row.isomers![joint.isomer] : joint.row.structure);
       return [{ ...p, arms: p.esters.map((e) => e.atom), esters: [] }];
     };
@@ -452,6 +486,8 @@ export class Builder {
         const oxygens = at.filter((b) => p.atoms[b.to].el === "O");
         return bonds.includes(at.reduce((n, b) => n + b.order, x.h)) && oxygens.every((b) => b.order === 1) && oxygens.some((b) => p.atoms[b.to].charge < 0);
       });
+      const meant = odd && phosphates(p);
+      if (meant) return [meant];
       return odd ? this.stop(say.acidUnclear(this.said(whole.name.core.from, whole.name.core.to)), whole.name.core) : [p];
     });
   }
@@ -488,6 +524,7 @@ export class Builder {
   }
 
   group(said: Group): Piece[] {
+    if (said.perfluoro) return this.group({ ...said, perfluoro: undefined }).map(perfluorinated);
     const g = inItsForm(placedByHands(said));
     const filled = "row" in g.core.base ? g.core.base.row.filled : undefined;
     const count = g.items.reduce((n, i) => n + i.n, 0);

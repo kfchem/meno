@@ -231,12 +231,12 @@ export class Words {
     return m ? { locants: m[0].replace(/[H -]/g, "").split(","), end: place + m[0].length } : null;
   }
 
-  /** What says which isomer a word is: "1,2-", "o-". */
+  /** What says which isomer a word is: "1,2-", "o-", "ortho-". */
   isomer(place: number): { key: string; end: number } | null {
-    const list = /(\d+'?(?:,\d+'?)*|[omp])-/y;
+    const list = /(\d+'?(?:,\d+'?)*|ortho|meta|para|[omp])-/y;
     list.lastIndex = place;
     const m = list.exec(this.text.low);
-    return m ? { key: m[1], end: place + m[0].length } : null;
+    return m ? { key: /^[omp]/.test(m[1]) ? m[1][0] : m[1], end: place + m[0].length } : null;
   }
 
   /** A known compound or its group with a word before it that says its configuration: "(-)-menthol", "l-menthyl", "9-cis-retinal". */

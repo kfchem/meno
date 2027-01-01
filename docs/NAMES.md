@@ -273,6 +273,14 @@ Single alkaloids are read by their own names (names/alkaloids.ts, the words in n
 
 Esters with several acids, on these parents and on a steroid's (names/writeEsters.ts): the senior acid is the last word, the others are acyloxy groups (P-65.6.3.3.3.2, method (2)), as in taxol, "4,10β-bis(acetyloxy)-...-9-oxotax-11-en-2α-yl benzoate". An acid on a ring is senior to one on a chain (P-44.1.2.2), the longer chain to the shorter (P-44.3.2); two that these leave alike, or an acid that is not carboxylic, get a sentence and no name.
 
+Like parents about one carbon or nitrogen that carries groups are read with the name of a double bond there too: "4,4'-(phenylmethylidene)dianiline", "(1-hydroxyethylidene)bis(phosphonic acid)", "2,2'-(ethylimino)diethanol" (P-15.3.1.2.1.2): each parent holds one of the two bonds. An oxide is a word after the name of an ion as after a compound's ("pyridin-3-aminium 1-oxide").
+
+"Perfluoro" before a parent is fluorine for every hydrogen on its carbon, and not for an aldehyde's or for one on oxygen or nitrogen. Before a group without a place it is refused: "perfluorohexyloctane" and "perfluoromethylcyclohexane" are written alike and do not mean the same. Esters of choline and thiocholine are read by their acyl group, succinylcholine, which has two cholines, is not.
+
+A lambda-5 phosphorus of a chain with hydroxy and oxido and no oxo ("4-hydroxy-4-oxido-3,5-dioxa-4lambda5-phosphaheptane") has hydrogen on phosphorus by its letters. Names of lipids are in use so for the phosphoric diester: the O(-) is the one of P(+)-O(-), which is another form of P=O (P-74.2.1.4). They are read as that where the phosphorus stands between two oxygens of the chain, so that nothing else has room, and are refused elsewhere.
+
+In "beta-alaninamide" N is the amide's nitrogen (P-66.1.1.3.1.1) and N3 the amine's. "N-acetyl-beta-alaninamide" is refused, since it is written for both.
+
 ### As labels have them
 
 The number of metal ions is read, "mono" too: "monosodium", "disodium"; an acid group it leaves over is whole, at each place it can be, in an amino acid not the one beside the amino group. "Sodium L-glutamate" and "sodium aspartate" say no number and give both: the salt with one acid group whole first, as it is sold, and the one with none. Any other anion without a number has lost the hydrogens its ending says ("sodium citrate" has three sodium ions). Older words are read too: ferrous, ferric, cuprous, cupric, bisulfite, metabisulfite, persulfate, chromate, hypochlorite, edetate and the like; "perborate", whose ion is not the one its word says, is not. An alcohol's name with "acetate", "formate", "propionate", "butyrate" or "benzoate" after it is the ester where the alcohol has as many hydroxy groups as acids are named ("cyclohexanol acetate"); a base's name with that of an acid of one charge is the salt of one of each ("guanidine acetate"), and a compound that could be either ("2-aminoethanol acetate") is refused.

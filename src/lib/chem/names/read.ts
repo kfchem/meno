@@ -197,7 +197,12 @@ function readGiven(typed: string, signed = true): NameRead {
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const derived = (text: string): ReturnType<typeof derivedRead> => {
-    const r = estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+    const r = estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => {
+      const named = part(of, "compound", undefined, oxygens);
+      // (an oxide is a word after the name of an ion too: "pyridin-3-aminium 1-oxide")
+      if (!("stopped" in named) || !oxygens || !("at" in oxygens)) return named;
+      return (["cation", "anion"] as const).map((ion) => part(of, ion, undefined, oxygens)).find((x) => !("stopped" in x)) ?? named;
+    });
     const on = (r && "ways" in r) || !saysPlaces(text) ? null : groupsOnHydroxy(text);
     return on && ("ways" in on || !r) ? on : r;
   };
