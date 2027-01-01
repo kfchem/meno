@@ -120,9 +120,9 @@ function atomWords(ring: readonly string[], many: (n: number) => string): { at: 
   });
 }
 
-/** In a large ring, and wherever atoms stand for carbon, each kind has its own places before it (P-22.2.3): `alone`, one atom without its place. */
-export const replacing = (ring: readonly string[], many: (n: number) => string, alone: boolean): string =>
-  atomWords(ring, many).map(({ at, words }, _, all) => (alone && all.length === 1 && at.length === 1 ? "" : `${at.map((i) => i + 1).join(",")}-`) + words.map(whole).join("")).join("-");
+/** In a large ring, and wherever atoms stand for carbon, each kind has its own places before it (P-22.2.3): `alone`, one atom without its place; `places` where they are not 1, 2, 3. */
+export const replacing = (ring: readonly string[], many: (n: number) => string, alone: boolean, places?: readonly string[]): string =>
+  atomWords(ring, many).map(({ at, words }, _, all) => (alone && all.length === 1 && at.length === 1 ? "" : `${at.map((i) => places?.[i] ?? i + 1).join(",")}-`) + words.map(whole).join("")).join("-");
 
 /**
  * The word of a ring of up to ten atoms, numbered from 1 in the order of `ring`: a kept one, or one of table 2.5. `single`: the
