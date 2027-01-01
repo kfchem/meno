@@ -48,6 +48,8 @@ export type Piece = {
   esters: { atom: number; locant: string }[];
   /** A ketone's carbon whose place was not given. */
   ketones: number[];
+  /** The one of them that has a hydrogen, an aldehyde's until what links it to another of its kind is put there: "1,1'-(1,4-phenylene)bis(ethan-1-one)". */
+  formyl?: number;
   /** Benzene's place for the one of two groups that an "o-", "m-" or "p-" is counted from. */
   first?: number;
   /** The amino acids in it by their own names: the centres of the L form, and the hand that was said. */
@@ -64,7 +66,7 @@ export type Piece = {
  * A word with the configuration it says of its OWN structure (`f`, its atoms here from `from` on): `marks` are letters of that structure, not of what
  * the name makes of it. `on`: the atom a group's word is attached to. `related`: how its centres stand to each other only, each way a reading.
  */
-export type WordHands = { f: Fragment; marks: Mark[]; key: string; related: boolean; from: number; on: number | null };
+export type WordHands = { f: Fragment; marks: Mark[]; key: string; related: boolean; /** What the name itself says at a place goes before the word. */ yields: boolean; from: number; on: number | null };
 
 export const MOST_PIECES = 256;
 /** Atoms put down for one name, over all its trees: what the building and the telling apart of its structures take time by. */
@@ -194,7 +196,7 @@ export class Builder {
       const ways = at.every((a) => a === at[0]) ? [at] : n === 2 ? [at, [at[1], at[0]]] : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
       return this.centre(centre).flatMap((c) => {
         if (c.arms!.length !== n) this.stop(say.groupsForPlaces(n, c.arms!.length, this.said(centre.from, centre.to)), where);
-        return ways.map((way) => way.reduce((out, a, k) => this.joined(out, this.held(p, a, where), [c.arms![k]], where, []), c));
+        return ways.map((way) => way.reduce((out, a, k) => this.joined(out, this.held(a === p.formyl ? { ...p, faults: new Set([...p.faults].filter((f) => f !== "terminal" && f !== "aldehyde")) } : p, a, where), [c.arms![k]], where, []), c));
       });
     });
   }
@@ -341,7 +343,8 @@ export class Builder {
       const ends = (a: number) => p.bonds.filter((b) => (b.a === a || b.b === a) && !(b.order === 2 && p.atoms[b.a === a ? b.b : b.a].el === "O")).length < 2;
       const aldehyde = p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].h > 0);
       const terminal = aldehyde || (p.atoms.length > 2 && p.ketones.some(ends));
-      return { ...p, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(terminal ? (["terminal"] as const) : []), ...(aldehyde ? (["aldehyde"] as const) : [])) };
+      const formyl = aldehyde && p.ketones.length === 1 ? { formyl: p.ketones[0] } : {};
+      return { ...p, ...formyl, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(terminal ? (["terminal"] as const) : []), ...(aldehyde ? (["aldehyde"] as const) : [])) };
     });
   }
 
@@ -765,7 +768,7 @@ export class Builder {
     const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
     const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
     const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(oneOn(m.slice(0, -1))) }));
-    const words: WordHands[] = marks.length ? [{ f, marks, key: `${structure ?? row.structure ?? row.skeleton}|${marks.map((m) => `${m.label}${m.atom}`).join()}`, related: !!row.related, from: 0, on: null }] : [];
+    const words: WordHands[] = marks.length ? [{ f, marks, key: `${structure ?? row.structure ?? row.skeleton}|${marks.map((m) => `${m.label}${m.atom}`).join()}`, related: !!row.related, yields: !!row.marksYield, from: 0, on: null }] : [];
     if (row.ester) made.esters = acidOxygens(f);
     if (row.kind !== "class" && row.kind !== "centre") return { ...made, marks: [], ...(words.length ? { words } : {}) };
     // (a class name's groups stand where its structure leaves them room)
@@ -907,7 +910,8 @@ export class Builder {
           if (!out.places.has(key)) out.places.set(key, from + i);
           if (!out.places.has(x.el + locant)) out.places.set(x.el + locant, from + i);
         });
-        if (!ring && e.row.at === "within") out.ketones.push(a);
+        // (ethane's two places are alike as a ring's are, and both are a chain's ends: "ethanone" alone is acetaldehyde, "1-phenylethanone" a ketone)
+        if (e.row.at === "within" && (!ring || (p.atoms.length === 2 && e.n === 1))) out.ketones.push(a);
       });
       return { ...out, faults: withFault(out.faults, ...fault) };
     });

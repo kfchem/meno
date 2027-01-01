@@ -124,6 +124,8 @@ export type Row = {
   otherAlso?: Readonly<Record<string, string>>;
   /** The configuration the word itself says: "2E". */
   marks?: string;
+  /** `marks` hold only where the name does not say another at their place: "lycopene" is all-trans, and "(13Z)-lycopene" is not; "(Z)-fumaric acid" is nothing. */
+  marksYield?: true;
   /** The configuration by a word right before its own, where it is settled which that is: by the sign of "(-)-" and "l-" (./table/naturalNames SIGNS), or by the word itself, "9-cis-". */
   hands?: Readonly<Record<string, string>>;
   /** Of a group: what stands after it in the compounds whose own sign is known to go with these hands. Before any other whole name a sign is that compound's, not the alcohol's, and says nothing. */

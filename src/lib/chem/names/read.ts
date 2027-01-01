@@ -330,7 +330,7 @@ function configured(p: Piece, name: string): Lettered {
     }
   }
   // (what a word implies is how its own atoms stand, whatever letters the groups on it make of that)
-  const ofWords: { atom?: number; bond?: number; way: number; related: boolean; meso: boolean; word: number }[] = [];
+  const ofWords: { atom?: number; bond?: number; way: number; related: boolean; yields: boolean; meso: boolean; word: number }[] = [];
   (p.words ?? []).forEach((w, word) => {
     const own = ownHandsOf(w, name);
     const here = (n: number) => (n === ATTACHED ? w.on ?? n : n < 0 ? n : n + w.from);
@@ -339,7 +339,7 @@ function configured(p: Piece, name: string): Lettered {
       if (!centre(atom)) continue;
       const way = ofL({ atom, neighbours: c.neighbours.map(here), volume: c.volume });
       draft.atoms[atom].volume = way;
-      ofWords.push({ atom, way, related: w.related, meso: own.meso, word });
+      ofWords.push({ atom, way, related: w.related, yields: w.yields, meso: own.meso, word });
     }
     for (const d of own.doubles) {
       const [a, b] = [here(d.a), here(d.b)];
@@ -349,7 +349,7 @@ function configured(p: Piece, name: string): Lettered {
       const first = (x: number, other: number) => near[x].find((n) => n !== other);
       const cis = (first(a, b) === here(d.refs[0])) === (first(b, a) === here(d.refs[1])) ? d.cis : !d.cis;
       draft.bonds[bond].cis = cis;
-      ofWords.push({ bond, way: cis ? 1 : -1, related: w.related, meso: false, word });
+      ofWords.push({ bond, way: cis ? 1 : -1, related: w.related, yields: w.yields, meso: false, word });
     }
   });
   const set: { m: Mark; atom?: number; bond?: number }[] = [];
@@ -400,7 +400,8 @@ function configured(p: Piece, name: string): Lettered {
     // (a word that is its own mirror image, "trans-decalin", says neither of the two ways its centres can stand once a group tells them apart)
     const all = w.meso ? ofWords.filter((x) => x.word === w.word && x.atom != null) : [];
     if (all.length && set.some((x) => x.atom != null) && !all.every(saidOf)) stop(say.onlyRelative(set.find((x) => x.atom != null)!.m.locant));
-    if (s && !asWord(w) && (!all.length || all.some(asWord))) stop(say.twoHands(s.m.locant, OTHER[s.m.label], s.m.label));
+    // (said of a polyene whose word is all-trans only where nothing is said: "(13Z)-lycopene")
+    if (s && !w.yields && !asWord(w) && (!all.length || all.some(asWord))) stop(say.twoHands(s.m.locant, OTHER[s.m.label], s.m.label));
   }
   // (a place of the parent that its groups have made two alike is no centre any more: 20 of a pregnane with a methyl on 20)
   for (const i of implied) if (draft.atoms[i].volume && !says({ atom: i })) delete draft.atoms[i].volume;

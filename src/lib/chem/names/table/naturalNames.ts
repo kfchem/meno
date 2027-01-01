@@ -53,22 +53,22 @@ const CHAINS: Row[] = [
   group("phytyl", "*CC=C(C)CCCC(C)CCCC(C)CCCC(C)C", C20, { marks: "2E,7R,11R" }),
   whole("squalen(e)", "CC(C)=CCCC(C)=CCCC(C)=CCCC=C(C)CCC=C(C)CCC=C(C)C", ["1", "2", "", "3", "4", "5", "6", "", ...upTo(7, 10), "", ...upTo(11, 15), "", ...upTo(16, 19), "", ...upTo(20, 23), "", "24"], { marks: "6E,10E,14E,18E" }),
   // (the places are a carotenoid's: 1 is the carbon that has the two methyls, 16 and 17)
-  whole("lycopen(e)", "CC(C)=CCCC(C)=CC=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC=C(C)CCC=C(C)C", LYCOPENE, { marks: [5, 7, 9, 11, 13].flatMap((i) => [`${i}E`, `${i}'E`]).join() + ",15E" }),
+  whole("lycopen(e)", "CC(C)=CCCC(C)=CC=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC=C(C)CCC=C(C)C", LYCOPENE, { marks: [5, 7, 9, 11, 13].flatMap((i) => [`${i}E`, `${i}'E`]).join() + ",15E", marksYield: true }),
   whole("myrcen(e)", "CC(C)=CCCC(=C)C=C"),
 ];
 
 const RING_END = "C=C(C)C=CC=C(C)C=CC1=C(C)CCCC1(C)C";
 const AFTER = ["14", "13", "20", "12", "11", "10", "9", "19", "8", "7", "6", "5", "18", "4", "3", "2", "1", "16", "17"];
-const RETINOID: Partial<Row> = { marks: "7E,9E,11E,13E", hands: { "all-trans-": "7E,9E,11E,13E", "9-cis-": "7E,9Z,11E,13E", "11-cis-": "7E,9E,11Z,13E", "13-cis-": "7E,9E,11E,13Z" } };
+const RETINOID: Partial<Row> = { marks: "7E,9E,11E,13E", marksYield: true, hands: { "all-trans-": "7E,9E,11E,13E", "9-cis-": "7E,9Z,11E,13E", "11-cis-": "7E,9E,11Z,13E", "13-cis-": "7E,9E,11E,13Z" } };
 const BARE = Array<string>(9).fill("");
-/** Vitamin A's, all-trans where the name does not say, and beta-carotene (numbered here along the chain between its rings, for its double bonds only). */
+/** Vitamin A's, all-trans where the name does not say, and beta-carotene, its chain between the rings numbered from 7 to 7' (P-101.1). */
 const POLYENES: Row[] = [
   whole("retinol", `OC${RING_END}`, ["", "15", ...AFTER], RETINOID),
   whole("retinal", `O=C${RING_END}`, ["", "15", ...AFTER], RETINOID),
   whole("retinoic acid", `OC(=O)${RING_END}`, ["", "15", "", ...AFTER], RETINOID),
   whole("retinoat(e)", `OC(=O)${RING_END}`, ["", "15", "", ...AFTER], { ...RETINOID, ester: true }),
   group("retinyl", `*C${RING_END}`, ["15", ...AFTER], RETINOID),
-  ...lettered("\u03b2", "beta", whole("caroten(e)", "CC1=C(C(C)(C)CCC1)C=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC1=C(C)CCCC1(C)C", [...BARE, "1", "2", "3", "", "4", "5", "6", "7", "", ...upTo(8, 12), "", ...upTo(13, 16), "", "17", "18", ...BARE], { marks: upTo(0, 8).map((i) => `${2 * Number(i) + 1}E`).join(), substitution: "none" })),
+  ...lettered("\u03b2", "beta", whole("caroten(e)", "CC1=C(C(C)(C)CCC1)C=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC1=C(C)CCCC1(C)C", [...BARE, "7", "8", "9", "19", "10", "11", "12", "13", "20", "14", "15", "15'", "14'", "13'", "20'", "12'", "11'", "10'", "9'", "19'", "8'", "7'", ...BARE], { marks: [7, 9, 11, 13].flatMap((i) => [`${i}E`, `${i}'E`]).join() + ",15E", marksYield: true, substitution: "none" })),
 ];
 
 /** Of a ring with a methyl and an isopropyl group. Menthol, menthone and carvone have the places of their systematic names, and 8 is the isopropyl group's. */
