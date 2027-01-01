@@ -47,7 +47,7 @@ Meno reads a name made by the rules of IUPAC itself, such as `2-methylpentan-3-o
 
 A name pasted on the page is drawn as well. Several names pasted, one a line, are listed in a card, where you choose which to draw.
 
-Bridged and spiro rings, and fused rings whose name is put together from several, are not read yet. These, and names such as quinine, are looked up in online databases, through plugins that do it: add them in Settings, *Plugins*, or from *Look it up as a name…*, as told below. Once one is added, the *SMILES* icon is called *SMILES or name*. Each plugin says which names it takes - one English names, another Japanese names, say - and a name is looked up at every plugin that takes it, together.
+Bridged, spiro and fused rings are read by their systematic names, such as `bicyclo[2.2.1]heptan-2-one` or `thieno[2,3-d]pyrimidin-4-amine`. Names that say nothing of the structure, such as quinine, are looked up in online databases, through plugins that do it: add them in Settings, *Plugins*, or from *Look it up as a name…*, as told below. Once one is added, the *SMILES* icon is called *SMILES or name*. Each plugin says which names it takes - one English names, another Japanese names, say - and a name is looked up at every plugin that takes it, together.
 
 A plugin can also hold a dictionary of names on your computer. A name is looked for there first. If the dictionary has it, nothing is sent anywhere, and it works offline too. Only a name that the dictionary does not have goes on to the online databases.
 
