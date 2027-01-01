@@ -103,3 +103,22 @@ export const workersOfThesePages = (apart: readonly string[] = []): Plugin => ({
     }
   },
 });
+
+/** `Worker` in a file that starts one: from another site than the page's, a browser starts none, so there it is a line made in the page that imports it (src/lib/work/workerWays.ts). */
+const FROM_ANYWHERE =
+  "const Worker=globalThis.Worker&&class extends globalThis.Worker{constructor(u,o){const{href,origin}=new URL(u);super(origin===self.origin?u:URL.createObjectURL(new Blob([`import ${JSON.stringify(href)}`],{type:`text/javascript`})),o)}};\n";
+
+/** The workers of these pages started wherever their files stand, another site than the page's too (docs/ARCHITECTURE.md, *A structure shown in any page*). Only the element's build has this. */
+export const workersFromAnywhere: Plugin = {
+  name: "meno:workers-from-anywhere",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!file.fileName.endsWith(".js")) continue;
+      const code = file.type === "chunk" ? file.code : typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source);
+      if (!code.includes("new Worker(new URL(")) continue;
+      if (file.type === "chunk") file.code = FROM_ANYWHERE + code;
+      else file.source = FROM_ANYWHERE + code;
+    }
+  },
+};

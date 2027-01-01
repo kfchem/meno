@@ -371,7 +371,8 @@ browser refuses, the copy then kept for a paste on this page alone.
 `npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
 the app's build: ES modules, with the typefaces beside them, each found from where
 the module is, and the licences of all it holds (docs/RELEASING.md, *Third-party
-notices*). It comes in parts, each fetched when something given needs it:
+notices*), and what makes the folder a package (*The package for web pages*
+there). It comes in parts, each fetched when something given needs it:
 
 - the element (`element.ts`, `faces.ts`): attributes, what is shown, faults in a
   sentence. No chemistry and no drawing.
@@ -393,7 +394,12 @@ page's own thread. The drawing is the same in all three. A policy that asks for 
 types (`require-trusted-types-for 'script'`) lets neither a picture be read into the page
 nor a worker be made: no structure is shown under one, and the mark says what the browser
 said. The app does not look:
-it starts its workers as it always did.
+it starts its workers as it always did. The workers of what edits are not asked:
+where the files stand on another site than the page, which a browser can tell
+beforehand, the build has each started from a line made in the page
+(`workersFromAnywhere`, vite.workers.ts). A bundler that takes the built files apart
+copies a worker without what it imports, so a site that is built serves the folder
+as it is.
 
 The app's build bundles each worker whole, by itself. Here the worker is one more
 entry of the same modules (`vite.web.config.ts`): a module worker imports as a page

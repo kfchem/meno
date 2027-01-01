@@ -3,8 +3,9 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin, type Rolldown } from "vite";
+import { packageFiles } from "./scripts/web/packaged.ts";
 import { sharedFirst } from "./vite.shared.ts";
-import { wholeFile, workersOfThesePages } from "./vite.workers.ts";
+import { wholeFile, workersFromAnywhere, workersOfThesePages } from "./vite.workers.ts";
 
 /** The parts built apart from those that show: how `element.ts` asks for each, its file, and the folder it is built into. */
 const APART = [
@@ -107,6 +108,14 @@ const licencesBeside: Plugin = {
   },
 };
 
+/** What makes the built folder a package (scripts/web/packaged.ts; docs/RELEASING.md, *The package for web pages*): its package.json, README and declarations. */
+const packageBeside: Plugin = {
+  name: "meno:package-beside",
+  generateBundle() {
+    for (const [fileName, source] of packageFiles()) this.emitFile({ type: "asset", fileName, source });
+  },
+};
+
 /**
  * The elements a page that is not Meno's shows structures by, built apart from the app (docs/ARCHITECTURE.md, *A structure shown in any
  * page*): ES modules with one entry, a chunk for each part fetched when it is needed, the typefaces beside them under their own names,
@@ -115,7 +124,7 @@ const licencesBeside: Plugin = {
 export default defineConfig({
   base: "./",
   publicDir: false,
-  plugins: [picturesShared, react(), tailwindcss(), workersOfThesePages(APART.map(({ folder }) => folder)), builtApart, licencesBeside],
+  plugins: [picturesShared, react(), tailwindcss(), workersOfThesePages(APART.map(({ folder }) => folder)), builtApart, workersFromAnywhere, licencesBeside, packageBeside],
   worker: { rolldownOptions: { output: { entryFileNames: wholeFile("editing"), chunkFileNames: "editing/[name]-[hash].js", assetFileNames: "editing/[name]-[hash][extname]" } } },
   build: {
     outDir: "dist-web",

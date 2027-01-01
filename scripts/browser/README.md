@@ -121,6 +121,11 @@ any page*): over white it is as on white, elsewhere no edge is lighter than its 
 and its picture, its page and its selection come and go with no pixel off. With a
 folder named after `--` it writes three pictures there.
 
+`npm run browser-package` packs the element's build as the package it is published as
+and works in its README's examples, a molecule in 3D added: with its folder beside the
+page, on another site, and in a site built by Vite (docs/RELEASING.md, *The package for
+web pages*). With a folder named after `--`, new or empty, it leaves all of it there.
+
 `npm run browser-looked` mounts the app's page whole, given to be looked at
 (docs/ARCHITECTURE.md, *The parts of the page*), on a document that holds one of
 every kind of thing (`page/looked.tsx`), and walks over it: each kind is clicked,
