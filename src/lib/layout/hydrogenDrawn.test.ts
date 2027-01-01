@@ -50,7 +50,10 @@ describe("an H kept drawn at a centre", () => {
     expect(s.clear).toBeCloseTo(1, 3);
     expect(s.wedged).toBe(false);
     expect([out.x, out.y]).toEqual([before.x, before.y]);
-    expect(out.wedges).toEqual(before.wedges);
+    // (the mark stays on the OH. Its side is the other one: the H stands across from the OH, and with all four bonds drawn the other
+    //  three are met round the centre in the order that asks for it - worked out by hand, and read back below)
+    expect(before.wedges).toEqual([{ from: 2, to: 3, stereo: "up" }]);
+    expect(out.wedges).toEqual([{ from: 2, to: 3, stereo: "down" }]);
     expect(misreadCentres(flagged(input, 2), out)).toEqual([]);
   });
 
