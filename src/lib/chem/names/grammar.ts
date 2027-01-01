@@ -271,7 +271,7 @@ export class Grammar {
         const group = core.end && core.end.row.kind === "valence" && !core.end.row.structure && core.end.n === 1 && !core.end.locants;
         if (!ring || core.unsaturated.length || core.hydrogens || (core.end && !group) || (closes && this.low[end] !== ")")) return [];
         // (without places only where there is one way: the six of benzene are alike)
-        if (!list && !("row" in base && base.row.word === "phenyl")) return [];
+        if (!list && !("row" in base && base.row.structure === "*C1=CC=CC=C1")) return [];
         const made = end + closes;
         const now: Core = { from: at, to: made, base: { rings: many.row.value!, junctions: list ? list.pairs : null, of: base as One }, unsaturated: [], end: null, ...(indicated ? { hydrogens: indicated.locants } : {}) };
         if (open === at) return this.ended(now, made, !core.cut);
