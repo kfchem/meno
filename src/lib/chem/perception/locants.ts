@@ -1587,16 +1587,16 @@ export type Naming = {
 
 /**
  * Level 3: what a name is written from - the units and numberings of level 2 with every tie left open that the name has to settle (the order
- * of citation, P-14.4 (g), P-45.2.3; the order of names, P-45.5), or why there are none.
+ * of citation, P-14.4 (g), P-45.2.3; the order of names, P-45.5), or why there are none. Where only the parent has no numbers its
+ * substituents have theirs all the same: a parent of a class is numbered elsewhere.
  */
-export function namingOf(input: LocantsInput): Naming | { stopped: Group | "charge" | OwnWhy } {
+export function namingOf(input: LocantsInput): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
   const c: Ctx = { ...contextOf(input), laid: true };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
   if (stop) return { stopped: stop };
   const top = c.principal ?? [];
   const pick = top.length ? parentOf2(c, heavyAtoms) : parentOf(c, heavyAtoms);
-  if (pick.own && pick.own !== "needs the name") return { stopped: pick.own };
   const waysOf = (units: readonly Unit[], parent: boolean, attach?: number): Way[] | OwnWhy => {
     const out: Way[] = [];
     for (const u of units) {
@@ -1610,9 +1610,6 @@ export function namingOf(input: LocantsInput): Naming | { stopped: Group | "char
     }
     return out;
   };
-  const tied = (c.tied ?? []).some((u) => u.atoms === pick.unit.atoms) ? c.tied! : [pick.unit];
-  const parents = waysOf(tied, true);
-  if (typeof parents === "string") return { stopped: parents };
   const never = new Set((c.groups ?? []).filter((g) => g.carbon != null && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile)).map((g) => g.carbon!));
   const substituent = (x: number, from: number): Way[] => {
     c.principal = undefined;
@@ -1634,5 +1631,9 @@ export function namingOf(input: LocantsInput): Naming | { stopped: Group | "char
     const ways = waysOf(mostSubstituted(c, chains.map((atoms): Unit => ({ kind: "chain", atoms })), x).map((s) => s.u), false, x);
     return typeof ways === "string" ? [] : ways;
   };
+  if (pick.own && pick.own !== "needs the name") return { stopped: pick.own, substituent };
+  const tied = (c.tied ?? []).some((u) => u.atoms === pick.unit.atoms) ? c.tied! : [pick.unit];
+  const parents = waysOf(tied, true);
+  if (typeof parents === "string") return { stopped: parents, substituent };
   return { parents, multiplied: !!pick.multiplied || !!c.someAlike, acids: top.filter((g) => g.rank === CLASS.carboxylicEster).length, substituent };
 }

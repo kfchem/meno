@@ -12,6 +12,7 @@ import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
 import { atomParent, type AtomParent } from "./writeAcids";
 import { KEPT_HYDROGEN } from "./table/others";
+import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { peptideWritten, type Groups } from "./writePeptides";
 import { saltWritten } from "./writeSalts";
@@ -48,7 +49,7 @@ const CYCLO = word("ring");
 const PHENYL = TABLE.find((r) => r.kind === "prefix" && r.structure === "*C1=CC=CC=C1")!.word;
 const places = (row: Row | Kept) => (row.locants ?? []).some((l) => /^\d/.test(l));
 const bare = (w: string) => w.replace(/\(\w\)/, "");
-const full = (w: string) => w.replace(/\((\w)\)/g, "$1");
+const full = (w: string) => w.replace(/\(([a-z])\)/g, "$1");
 
 /** A number's term, its smaller parts first (P-14.2.1.2); its last vowel in brackets where it can go. */
 function numeral(n: number): string {
@@ -204,12 +205,14 @@ class Writer {
     if (why && !parented) throw new NoName(why);
     // (a centre of sulfur or nitrogen has its place inside a group's own word: not built)
     if ([...this.centres.keys()].some((i) => m.atoms[i].el !== "C")) throw new NoName(say.noConfiguration);
-    this.naming = "stopped" in naming ? { parents: [], multiplied: false, acids: 0, substituent: () => { throw new NoName(why!); } } : naming;
+    this.naming = "stopped" in naming ? { parents: [], multiplied: false, acids: 0, substituent: naming.substituent ?? (() => { throw new NoName(why!); }) } : naming;
   }
 
   /** The atoms a row's are, where it is there: from its first atom `x` on the atom it hangs on (`hub`), or by the locants of a unit. Groups more stand only where the row has a locant. */
   private laid(row: Row | Kept, hub: number | null, way: Way | null, x?: number, structure = row.structure, seed?: number, first?: number): number[] | null {
     const f = fragmentOf(row as Row, structure);
+    // (most rows begin with another element: told before any atom is laid)
+    if (x != null && this.m.atoms[x].el !== f.atoms[f.joins[0].atom].el) return null;
     const at = f.atoms.map((a) => (way && /^\d/.test(a.locant) ? (way.atoms[way.locants.indexOf(a.locant)] ?? -2) : -1));
     if (x != null && at[f.joins[0].atom] === -1) at[f.joins[0].atom] = x;
     if (seed != null) at[seed] = way!.atoms[0];
@@ -899,14 +902,18 @@ class Writer {
     const held = all.filter((g) => on.has(g.carbon ?? g.at) || on.has(g.at));
     const senior = (gs: readonly Group[]) => Math.min(Infinity, ...gs.map((g) => g.rank));
     // (an acid's ester of the steroid's own hydroxy group: the steroid is the word before the acid's, 3S-4.3; in a lactone it is a group)
-    const esters = s.tail === "olide" ? [] : all.filter((g) => g.away != null && on.has(g.away) && !held.includes(g) && g.rank < senior(held));
+    const every = s.tail === "olide" ? [] : all.filter((g) => g.away != null && on.has(g.away) && !held.includes(g) && g.rank < senior(held));
+    const link = (g: Group) => g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!;
+    const acids = every.map((g) => this.acidOf(link(g), g.away!));
+    const esters = ofSeniorAcid(this.m, inRings, every, acids);
+    if (!esters) throw new NoName(say.severalAcids);
     const rank = senior(held);
     const principal = esters.length || s.tail === "olide" ? [] : held.filter((g) => g.rank === rank);
     const rest = all.filter((g) => !held.includes(g) && !esters.includes(g));
     if (esters.length ? senior(rest) < senior(esters) : s.tail === "olide" ? senior(all) < CLASS.carboxylicEster : senior(rest) < rank) throw new NoName(say.offSteroid);
 
     const inside = new Set(s.atoms);
-    const linked = esters.map((g) => g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!);
+    const linked = esters.map(link);
     const first = (g: Group) => this.near[g.at].find((n) => g.atoms.includes(n.to) && !on.has(n.to))?.to;
     const places = s.atoms.map((a, i) => {
       const g = principal.find((p) => (p.carbon ?? p.at) === a || p.at === a);
@@ -950,9 +957,7 @@ class Writer {
     const core = s.before + joined(s.word, endings, true);
     const name = (marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "") + text + (text && /^\d/.test(core) ? "-" : "") + core;
     if (esters.length) {
-      const acids = new Set(esters.map((g, i) => this.acidOf(linked[i], g.away!)));
-      if (acids.size > 1) throw new NoName(say.severalAcids);
-      const acid = [...acids][0];
+      const acid = acids[every.indexOf(esters[0])];
       const grouped = !/^[a-z]+$/.test(acid);
       return `${name} ${times(esters.length, grouped)}${esters.length > 1 && grouped ? bracketed(acid) : acid}`;
     }
