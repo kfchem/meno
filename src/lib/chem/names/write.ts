@@ -211,6 +211,8 @@ class Writer {
   /** The atoms a row's are, where it is there: from its first atom `x` on the atom it hangs on (`hub`), or by the locants of a unit. Groups more stand only where the row has a locant. */
   private laid(row: Row | Kept, hub: number | null, way: Way | null, x?: number, structure = row.structure, seed?: number, first?: number): number[] | null {
     const f = fragmentOf(row as Row, structure);
+    // (most rows begin with another element: told before any atom is laid)
+    if (x != null && this.m.atoms[x].el !== f.atoms[f.joins[0].atom].el) return null;
     const at = f.atoms.map((a) => (way && /^\d/.test(a.locant) ? (way.atoms[way.locants.indexOf(a.locant)] ?? -2) : -1));
     if (x != null && at[f.joins[0].atom] === -1) at[f.joins[0].atom] = x;
     if (seed != null) at[seed] = way!.atoms[0];
