@@ -6,7 +6,8 @@ const centre = (word: string, structure: string, rule: string, status: Row["stat
 export const JOINING: Row[] = [
   centre("methylene", "*C*", "P-15.3.1.2.1"),
   centre("ethylene", "*CC*", "P-15.3.1.2.1", "read"),
-  centre("phenylene", "", "P-15.3.1.2.1", "general", { structure: undefined, isomers: { "1,2": "*C1=C(*)C=CC=C1", "1,3": "*C1=CC(*)=CC=C1", "1,4": "*C1=CC=C(*)C=C1", o: "*C1=C(*)C=CC=C1", m: "*C1=CC(*)=CC=C1", p: "*C1=CC=C(*)C=C1" } }),
+  ...["tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca", "undeca", "dodeca"].map((n, i) => centre(`${n}methylene`, `*${"C".repeat(i + 3)}*`, "P-15.3.1.2.1", "read")),
+  centre("phenylene", "", "P-15.3.1.2.1", "general", { structure: undefined, isomers: { "1,2": "*C1=C(*)C=CC=C1", "1,3": "*C1=CC(*)=CC=C1", "1,4": "*C1=CC=C(*)C=C1", "2,1": "*C1=C(*)C=CC=C1", "3,1": "*C1=CC(*)=CC=C1", "4,1": "*C1=CC=C(*)C=C1", o: "*C1=C(*)C=CC=C1", m: "*C1=CC(*)=CC=C1", p: "*C1=CC=C(*)C=C1" } }),
   centre("oxy", "*O*", "P-15.3.1.2.1"),
   centre("peroxy", "*OO*", "P-15.3.1.2.1"),
   centre("sulfanediyl", "*S*", "P-15.3.1.2.1"),

@@ -65,7 +65,9 @@ export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { stereo: Stereo[]; items: Item[]; core: Core; /** Said before its groups, of them and of the parent. */ isotopes?: Isotope[]; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
 /** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
 /** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
-export type Centre = { from: number; to: number; of: Group | { row: Row; isomer?: string }; arms?: { row: Row; n: number } };
+export type Centre = { from: number; to: number; of: Joint; /** What is on each of its ends, from the centre outwards: "oxy" and "ethane-2,1-diyl" of "bis(oxyethane-2,1-diyl)". */ arms?: { of: Joint[]; n: number }[] };
+/** A word or a group that joins two parts or more. */
+export type Joint = Group | { row: Row; isomer?: string };
 /** A word for an acid's esters that loses every hydrogen in a salt (P-67.1.3.2): "phosphate" and "sulfate". "Phosphite" is read with one hydrogen kept, on P and on O. */
 const partial = (row: Row) => row.rule === "P-67.1.3.2" && !row.fewer?.some((s) => s.includes("[PH]"));
 /** `many`: `name` is there as often as the centre asks, joined to it at `locants`, or, of an ester, by its acid's oxygen. */
@@ -146,21 +148,37 @@ export class Grammar {
 
   private centres(at: number): At<{ centre: Centre }>[] {
     // (a bracket that is no sign of configuration)
-    if (this.low[at] === "(" && !this.words.marks(at)) return this.centres(at + 1).flatMap((c) => (this.low[c.end] === ")" ? [{ ...c, end: c.end + 1 }] : []));
+    const first: At<{ centre: Centre }>[] =
+      this.low[at] === "(" && !this.words.marks(at)
+        ? this.centres(at + 1).flatMap((c) => (this.low[c.end] === ")" ? [{ ...c, end: c.end + 1 }] : []))
+        : this.joints(at).map((c) => ({ end: c.end, centre: { from: at, to: c.end, of: c.joint } }));
+    const out: At<{ centre: Centre }>[] = [];
+    // (a centre with its arms can be the centre of more: "{[oxybis(ethane-2,1-diyl)]bis(oxy)}")
+    for (let now = first; now.length; now = now.flatMap(({ centre, end }) => this.words.times(end).flatMap((t) => this.strand(t.end).map((s) => ({ end: s.end, centre: { ...centre, to: s.end, arms: [...(centre.arms ?? []), { of: s.joints, n: t.n }] } })))).filter((c) => c.centre.arms!.length <= MOST_JOINTS)) out.push(...now);
+    return out;
+  }
+
+  /** One word or group that joins parts, with no bracket about it. */
+  private joints(at: number): At<{ joint: Joint }>[] {
     const which = this.words.isomer(at);
-    const out: At<{ centre: Centre }>[] = [
-      ...this.words.at(at, "centre").flatMap((f) => (f.row.isomers ? [] : [{ end: f.end, centre: { from: at, to: f.end, of: { row: f.row } } }])),
-      ...(which ? this.words.at(which.end, "centre").flatMap((f) => (f.row.isomers?.[which.key] ? [{ end: f.end, centre: { from: at, to: f.end, of: { row: f.row, isomer: which.key } } }] : [])) : []),
-      ...this.group(at).flatMap((g) => (severalFree(g.group.core) ? [{ end: g.end, centre: { from: at, to: g.end, of: g.group } }] : [])),
+    const out: At<{ joint: Joint }>[] = [
+      ...this.words.at(at, "centre").flatMap((f) => (f.row.isomers ? [] : [{ end: f.end, joint: { row: f.row } }])),
+      ...(which ? this.words.at(which.end, "centre").flatMap((f) => (f.row.isomers?.[which.key] ? [{ end: f.end, joint: { row: f.row, isomer: which.key } }] : [])) : []),
+      ...this.group(at).flatMap((g) => (severalFree(g.group.core) ? [{ end: g.end, joint: g.group }] : [])),
     ];
-    return out.flatMap((c) => {
-      this.reach(c.end);
-      const arms = this.words.times(c.end).flatMap((t) => {
-        const open = this.low[t.end] === "(" ? 1 : 0;
-        return this.words.at(t.end + open, "centre").flatMap((f) => (f.row.isomers || (open && this.low[f.end] !== ")") ? [] : [{ end: f.end + open, centre: { ...c.centre, to: f.end + open, arms: { row: f.row, n: t.n } } }]));
-      });
-      return [c, ...arms];
-    });
+    for (const c of out) this.reach(c.end);
+    return out;
+  }
+
+  /** What is on each end of a centre (P-15.3.1.2.2): "oxy", "(ethane-2,1-diyl)", "[oxy(2-oxoethane-2,1-diyl)]"; each part in brackets or not. */
+  private strand(at: number, left = MOST_JOINTS): At<{ joints: Joint[] }>[] {
+    if (!left) return [];
+    const first: At<{ joints: Joint[] }>[] =
+      this.low[at] === "(" && !this.words.marks(at)
+        ? this.strand(at + 1, left).flatMap((s) => (this.low[s.end] === ")" ? [{ ...s, end: s.end + 1 }] : []))
+        : this.joints(at).map((c) => ({ end: c.end, joints: [c.joint] }));
+    for (const s of first) this.reach(s.end);
+    return first.flatMap((s) => [s, ...this.strand(s.end, left - s.joints.length).map((next) => ({ end: next.end, joints: [...s.joints, ...next.joints] }))]);
   }
 
   /** An ion of a salt (P-65.6.2, P-73, P-77.1): the whole text is its name. */
@@ -322,6 +340,14 @@ export class Grammar {
         for (const start of t.end > from && this.low[t.end] === "-" ? [t.end + 1] : [t.end])
           for (const b of this.body(start)) out.push({ end: b.end, item: { from: at, to: b.end, locants, n: t.n, group: b.group } });
       }
+      // ("2-hydroxyethyl(trimethyl)azanium", "tert-butyl(dimethyl)silanol": a word with its number, in brackets where the brackets say nothing else)
+      if (this.low[from] === "(" && !this.words.marks(from))
+        for (const t of this.words.times(from + 1))
+          for (const b of this.body(t.end)) {
+            if (this.low[b.end] !== ")" || b.group.items.length || b.group.stereo.length || this.body(from).some((w) => w.end === b.end + 1)) continue;
+            this.reach(b.end + 1);
+            out.push({ end: b.end + 1, item: { from: at, to: b.end + 1, locants, n: t.n, group: b.group } });
+          }
     }
     // (a group written without its brackets, P-16.5.1.1: what stands right before another group is taken as on it too. On an acyl word that is
     // how the name is used, "chloroacetyl", and no fault of it)
@@ -639,6 +665,8 @@ function fitsRing(ending: Row, atoms: Ending[]): boolean {
 }
 
 /** Two or more free valences, each for a single bond: "ethane-1,2-diyl". */
+/** The most words and groups in a row on one end of a centre: "iminobenzene-3,1-diylcarbonylimino(4-methylbenzene-3,1-diyl)carbonylimino" has six. */
+const MOST_JOINTS = 8;
 const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence" && c.end.row.value === 1 && !c.end.row.structure && c.end.n > 1;
 /** Whether a word is an acyl group's, a kept one or one made by its ending; not the group held by the nitrogen of its amide. */
 /** A group by an open chain of carbon and hydrogen, whatever is on it: "methyl", "isopropyl", "allyl". */
