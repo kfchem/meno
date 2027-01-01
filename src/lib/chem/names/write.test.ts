@@ -157,7 +157,7 @@ describe("the name written", () => {
       "C[C@H](N)C(N)=O": "P-103.2",
       "C[C@H](N)C=O": "P-103.2",
       "CC(N)C(=O)NC(C)C(=O)O": "P-103.3",
-      "CC(N)C(=O)NC(C)C(=O)NC": "P-103.3",
+      "C[C@H](N)C(=O)N[C@@H](C)C(N)=O": "P-103.3",
       "O=CC(O)C(O)CO": "P-102.1.2",
       "OCC1OC(O)C(O)C(O)C1O": "P-102.1.2",
       "CC1=CN(C(=O)NC1=O)C2CC(O)C(CO)O2": "P-102.1.2",
