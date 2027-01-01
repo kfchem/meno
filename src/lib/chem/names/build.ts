@@ -292,6 +292,7 @@ const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in bas
 const numberings = (row: Row, items: readonly Item[]): Row[] => {
   const all = row.otherLocants ? [row, { ...row, locants: row.otherLocants, also: row.otherAlso }] : [row];
   const said = new Set(items.flatMap((i) => i.locants ?? []));
+  if (row.moved && said.has(row.moved.at)) return [{ ...row, structure: row.moved.structure, locants: row.moved.locants }];
   if (!row.amino || !said.has("N")) return all;
   const apart = ({ also = {}, locants }: Row) => !also.N || locants!.includes("N") || ![...said].some((l) => l !== "N" && (also[l] ?? l) === also.N);
   return all.filter(apart);
@@ -955,7 +956,7 @@ export class Builder {
       const whole = this.each(rings, (r) => this.shared(r, core, hydro, items) ?? this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], items, "row" in base ? base.row : undefined));
       return core.unsaturated.reduce((all, e) => this.each(all, (p) => [this.beside(p, e, core, ("row" in base && base.row.holds) || [])]), whole);
     }
-    if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row, items).map((row) => this.ofRow(row, s, core.hand)));
+    if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row, items).map((row) => this.ofRow(row, row.structure === base.row.structure ? s : row.structure!, core.hand)));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
     else {
       const { size, ring, cage } = base;

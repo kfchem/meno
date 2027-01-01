@@ -83,6 +83,29 @@ const CAROTENOIDS: Understood[] = [
   { at: /(5,6|5',6'|15,15')-epoxy-(?!.*\1-(?:di|tetra)hydro)(?!.*hydro-)(?=.*caroten)/i, as: ["$1-epoxy-$1-dihydro-"] },
 ];
 
+/**
+ * Older words for amino acids. The ring of histidine was numbered both ways (3AA-2.2.4): biochemists call the nitrogen near to the side chain 1 and the
+ * far one 3, organic chemists the other way round, which is the second reading.
+ */
+const HAND = "((?:(?:DL|[DL])-)?)";
+const OF_AMINO_ACIDS: Understood[] = [
+  ...([["1", "\u03c0", "\u03c4"], ["3", "\u03c4", "\u03c0"]] as const).map(([said, first, second]) => ({
+    at: new RegExp(`(?<![\\d,a-z'])${said}-((?:[a-z]+yl|phosphono|\\([^()]*\\))-?${HAND}histidin)`, "i"), as: [`N${first}-$1`, `N${second}-$1`],
+  })),
+  ...([["trans", "R"], ["cis", "S"]] as const).map(([said, letter]) => ({ at: new RegExp(`^((?:.*-)?)${said}-(4-hydroxy-L-prolin)`, "i"), as: [`(4${letter})-$1$2`] })),
+  { at: new RegExp(`(?<![\\d,]-?)${HAND}diiodo-?tyrosin`, "i"), as: ["3,5-diiodo-$1tyrosin"] },
+  // (with the amine on the carbon the letter says, not the group; no "L-", whose meaning there is not settled)
+  ...([["phenylalan", "phenylpropano"], ["leuc", "-4-methylpentano"]] as const).flatMap(([acid, as]) => ([["ine", "ic acid"], ["inate", "ate"]] as const).map(([end, by]) => ({
+    at: new RegExp(`^((?:\\(3?[RS]\\)-)?)(?:beta|\u03b2)-${acid}${end}$`, "i"), as: [`$1${as.startsWith("-") ? "3-amino" : "3-amino-3-"}${as}${by}`], others: true as const,
+  }))),
+  // (hippuric acid's own carbon, where the letter and the acyl group stand side by side)
+  { at: /^(?:alpha|\u03b1)-hydroxy-?benzoylglycin/i, as: ["N-benzoyl-2-hydroxyglycin"] },
+  { at: /^deoxycarnitine$/i, as: ["4-(trimethylazaniumyl)butanoate"] },
+  // (the amine that the amino acid makes its amide with, by the older word and with a hyphen for the space)
+  { at: /((?:ine|tryptophan))-(?=(?:[12]|alpha|beta)-naphthylamide$)/i, as: ["$1 "] },
+  { at: /^N-(.*yl)-([12])-aminonaphthalene$/i, as: ["N-($1)-$2-naphthylamine"] },
+];
+
 /** Riboflavin with each of its four hydroxy groups an ester; the medicine called "riboflavin butyrate" is this one of butyric acid. */
 const RIBOFLAVIN = ["10-[(2S,3S,4R)-2,3,4,5-tetrakis($1", "oxy)pentyl]-7,8-dimethylbenzo[g]pteridine-2,4(3H,10H)-dione"];
 const ESTERS_OF_RIBOFLAVIN: Understood[] = [
@@ -173,6 +196,7 @@ export const UNDERSTOOD: readonly Understood[] = [
   // (P-22.2.2.1.1: without nitrogen the ring of seven had no "e")
   { at: /((?:ox|thi)epin)(?=$|\s)/i, as: ["$1e"] },
   ...ON_THE_OXO,
+  ...OF_AMINO_ACIDS,
 ];
 
 /** The groups of terpenes: two of them in one word are a longer row only where that has a name in use (./naturalNames). */

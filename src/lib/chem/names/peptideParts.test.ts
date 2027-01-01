@@ -38,7 +38,7 @@ describe("residues as groups of another compound (P-103.2.5)", () => {
     ["4-[(alanylleucyl)amino]benzoic acid", "C[C@H](N)C(=O)N[C@@H](CC(C)C)C(=O)Nc1ccc(cc1)C(=O)O"],
     ["histidinyl-tyrosine", "N[C@@H](Cc1c[nH]cn1)C(=O)N[C@@H](Cc1ccc(O)cc1)C(=O)O"],
   ])("%s", (name, smiles) => expect(read(name)).toEqual([idOf(smiles)]));
-  it("phenylalanyl is not a phenyl group and alanyl", () => expect(read("N-phenylalanyl-2-aminonaphthalene")).toMatch(/^Locant N/));
+  it("phenylalanyl is not a phenyl group and alanyl, and N is the amine's", () => expect(read("N-phenylalanyl-2-aminonaphthalene")).toEqual([idOf("NC(Cc1ccccc1)C(=O)Nc1ccc2ccccc2c1")]));
 });
 
 describe("rings of residues (P-103.3.5.4)", () => {

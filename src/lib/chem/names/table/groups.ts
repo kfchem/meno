@@ -40,7 +40,7 @@ export const PREFIXES: Row[] = [
   // (kept for two oxygens in a row)
   prefix("peroxy", "*OO", "P-63.3.1", "read", { needs: "a group", locants: ["", "*"] }),
   // (without places: what is on their nitrogens has to say on which, and the double bond moves between them)
-  prefix("carbamimidoyl", "*C(=N)N", "P-66.4.1.3.1"),
+  prefix("carbamimidoyl", "*C(=N)N", "P-66.4.1.3.1", "preferred", { locants: ["", "N'", "N"] }),
   prefix("carbamimidamido", "*NC(=N)N", "P-66.4.1.2.1.3"),
   prefix("diazenyl", "*N=N", "P-68.3.1.3.2.2", "preferred", { locants: ["1", "2"] }),
   prefix("oxy", "*O", "P-63.2.2.1.1", "preferred", { needs: "a group", locants: ["*"] }),

@@ -49,8 +49,8 @@ describe("a known name after its sign", () => {
     expect(read("(+)-morphine L-tartrate")).toContain(id(`${mirror(MORPHINE)}.${L_TARTARIC}`));
     expect(read("(-)-morphine (2R,3R)-tartrate")).toContain(id(`${MORPHINE}.${L_TARTARIC}`));
     expect(read("(+)-pseudoephedrine hydrochloride")).toEqual([id("C[C@H](NC)[C@@H](O)c1ccccc1.Cl")]);
-    // (the tartaric acid's own hands are not said)
-    const TARTARIC = "OC(=O)C(O)C(O)C(=O)O";
+    // (a bitartrate is of the natural acid, (2R,3R))
+    const TARTARIC = "O[C@H]([C@@H](O)C(O)=O)C(O)=O";
     expect(read("(-)-norepinephrine bitartrate")).toEqual([id(`NC[C@H](O)c1ccc(O)c(O)c1.${TARTARIC}`)]);
     expect(read("(+)-noradrenaline bitartrate")).toEqual([id(`NC[C@@H](O)c1ccc(O)c(O)c1.${TARTARIC}`)]);
   });
