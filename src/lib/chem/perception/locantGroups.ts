@@ -105,6 +105,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         else add({ rank: CLASS.nitrile, name: "nitrile", built: true, at: on ?? c, carbon: c, atoms: [c, nitrileN] });
         continue;
       }
+      // (a carbon with two double bonds to other elements, not both N, is an isocyanate's or a carbon dioxide's: no aldehyde, thio acid or imine)
+      if (around[c].filter((x) => x.order === 2 && el(x.to) !== "C").length > 1 && (oxo ?? thio) != null) continue;
       if (oxo != null) {
         const acyclicHetero = hetero.filter((x) => !inRing[x] || !inRing[c]);
         // (two single-bonded heteroatoms on a C=O outside a ring: the carbonic family - carbonates, carbamates, ureas, chloroformates)
@@ -157,6 +159,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             add({ rank: CLASS.carboxylicHalide, name: "acid halide", built: true, at: on ?? c, carbon: c, atoms: [c, oxo, x] });
             continue;
           }
+          // (an acyl isocyanate or azide is an acid's pseudohalide, P-65.5.2.1, no amide)
+          if (el(x) === "N" && !inRing[x] && around[x].some((y) => y.order === 2 && ((el(y.to) === "N" && (atoms[y.to].charge ?? 0) > 0) || (el(y.to) === "C" && around[y.to].filter((z) => z.order === 2).length > 1)))) {
+            add({ rank: CLASS.carboxylicHalide, name: "acid pseudohalide", built: false, at: c, atoms: [c, oxo, x] });
+            continue;
+          }
           if (el(x) === "N" && !inRing[x]) {
             const hydrazide = singles(x).some((y) => el(y) === "N");
             if (hydrazide) add({ rank: CLASS.hydrazide, name: "hydrazide", built: false, at: c, atoms: [c, oxo, x] });
@@ -187,8 +194,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
           add({ rank: CLASS.ketone, name: "ketone", built: true, at: c, atoms: [c, oxo] });
           continue;
         }
-        if (carbons.length <= 1 && hetero.length === 0) {
-          // (an acyl carbon with H: an aldehyde - formaldehyde too)
+        if (carbons.length <= 1 && hetero.length === 0 && hs(c) > 0) {
+          // (an acyl carbon with H: an aldehyde - formaldehyde too; without one it is a ketene's, P-64.2.2.4, told below)
           add({ rank: CLASS.aldehyde, name: "aldehyde", built: true, at: carbons[0] ?? c, carbon: c, atoms: [c, oxo] });
           continue;
         }

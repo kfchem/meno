@@ -10,6 +10,7 @@ export const PREFIXES: Row[] = [
   prefix("bromo", "*Br", "P-35.2.1"),
   prefix("iodo", "*I", "P-35.2.1"),
   prefix("nitro", "*[N+](=O)[O-]", "P-61.5.1"),
+  prefix("nitroso", "*N=O", "P-61.5.1"),
   prefix("azido", "*N=[N+]=[N-]", "P-35.2.1"),
   prefix("hydroxy", "*O", "P-35.2.1"),
   prefix("oxo", "*=O", "P-35.2.1"),

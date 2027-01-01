@@ -1162,14 +1162,15 @@ is the principal one:
 - the principal groups' locants, as a set, are lowest after indicated
   hydrogen and before saturation (P-14.4 (c)).
 Said as Meno's own (`not built`): a molecule whose first group is of a
-class not built - the carbonic family (carbonates, carbamates, ureas),
-thio acids and their esters and amides, anhydrides, hydrazides, amidines,
+class not built - the carbonic family (carbonates, carbamates, ureas; but
+on the N of a ring they are that ring's ester, amide, nitrile or aldehyde),
+acyl isocyanates and azides, thio acids and their esters and amides, anhydrides, hydrazides, amidines,
 the oxoacids of P, B and S and their esters and amides, N-halo amines and
 hydroxylamines - or that holds one below the principal class whose carbon
 ends a chain of carbons; a charged group that is not of the principal class
 (an aminium beside an ester); and esters of one alcohol whose acids
 are not one parent. A not-built group whose carbon cannot be in a chain - a
-Boc carbamate, a urea - beside a built class above it is a substituent like
+Boc carbamate of an open N, a urea - beside a built class above it is a substituent like
 any other.
 
 ## For a workflow's *Atom map* step
