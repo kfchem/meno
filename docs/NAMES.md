@@ -25,7 +25,8 @@ Meno reads the name of an organic compound, and writes one, by the 2013 recommen
 - `phospholipids.ts`: glycerol with its groups, a phosphate and what that is joined to; `glycerides.ts` has the names with letters before them.
 - `salts.ts`, `writeSalts.ts`, `table/ions.ts`: salts read and written, and their ions.
 - `table/everyday.ts`: older and everyday words, read and never written. `derive.ts`: names whose last word says what is made from a compound.
-- `writeAcids.ts`: parents of one atom with its oxygens (acids of phosphorus, boron and sulfur, phosphane oxides), and disiloxane.
+- `writeAcids.ts`: parents of one atom with its oxygens (acids of phosphorus, boron and sulfur, with N, S or a halogen in place of O too, phosphane oxides), an ester of a di-, tri- or tetraphosphate with its one group on an end, and disiloxane. An ester that keeps an OH is an acid, and comes before the esters of carboxylic acids (P-41).
+- `meantOnEnds.ts`: a group on a triphosphate without a place is on an end (P-106.2).
 - `writeHydrides.ts`: what a name built on one atom of silicon, germanium, tin, phosphorus or boron cannot be sure of.
 - `table/others.ts`: parents and acids built on another atom than carbon. `table/centres.ts`: what joins like parents.
 - `writeFusion.ts`: a fused system named from its parts.
