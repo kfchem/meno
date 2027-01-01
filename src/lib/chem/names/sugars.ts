@@ -134,14 +134,13 @@ function group(text: string, bonds: 1 | 2, of: Of): string[] | null {
 
 type Made = { exo?: string; group?: string };
 
-/** The lines of a sugar in each form its name can be of: as it says; else the chain first, then the rings of six and of five (P-102.3.4). */
+/** The lines of a sugar in each form its name can be of: as it says; else the rings of six and of five (P-102.3.4), then the chain, which has a name of its own. */
 function forms(s: Sugar, front: string, of: Of, made: Made): string[] | null {
   const closed = made.exo !== undefined || made.group !== undefined || !!s.anomer;
   const open = new RegExp(`^(?:${CHAIN_ONLY.join("|")})-`).exec(front);
   const rest = open ? front.slice(open[0].length) : front;
   if (open && (closed || s.ring)) fault(say.sugarOpen(s.text));
-  const acylated = s.amine && /(?:^|-)N-/.test(rest);
-  const rings = s.ring ? [s.ring] : open ? ["none"] : closed ? COMMON_RINGS : acylated ? [...COMMON_RINGS, "none"] : ["none", ...COMMON_RINGS];
+  const rings = s.ring ? [s.ring] : open ? ["none"] : closed ? COMMON_RINGS : [...COMMON_RINGS, "none"];
   const lines: string[] = [];
   let why: NoSugar | null = null;
   for (const ring of rings) {
