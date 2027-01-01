@@ -529,6 +529,8 @@ function ownHandsOf({ f, marks, key }: WordHands, name: string): OwnHands {
 
 /** What says of a whole compound that it is a racemate, or one hand or the other, at the front of its name. */
 const OF_WHOLE = /^[[({]*(?:rac-|rel-|\(\u00b1\))/i;
+/** The marks that say both hands. */
+const BOTH_HANDS = /^(rac|\(\u00b1\))$/;
 
 /** A structure with the configuration its name says: each descriptor set, then worked out again from the structure and compared. */
 function configured(p: Piece, name: string): Lettered {
@@ -776,8 +778,8 @@ function configured(p: Piece, name: string): Lettered {
       for (const [a, b, ta, tb] of [[t.a, t.b, t.ta, t.tb], [t.b, t.a, t.tb, t.ta]] as const)
         if (told(a) && centre(b) && !draft.atoms[b].volume && !set.some((s) => s.atom === b) && !sidesSaid.has(b) && !groups.some((g) => g.atoms.includes(b)))
           draft.atoms[b].volume = ofL({ atom: b, neighbours: [...tb], volume: ofL({ atom: a, neighbours: [...ta], volume: 1 }) === draft.atoms[a].volume ? -1 : 1 });
-  // ("rac-" before a whole whose one centre has no letter: both hands of it, P-93.1.3)
-  if (p.marks.length === 1 && p.marks[0].label === "rac" && OF_WHOLE.test(name) && draft.atoms.every((a) => !a.volume)) {
+  // ("rac-" or "(+-)-" before a whole whose one centre has no letter: both hands of it, P-93.1.3)
+  if (p.marks.filter((m) => BOTH_HANDS.test(m.label)).length === 1 && OF_WHOLE.test(name) && draft.atoms.every((a) => !a.volume)) {
     const [only, ...more] = draft.atoms.flatMap((_, i) => (centre(i) && says({ atom: i }) ? [i] : []));
     if (only != null && !more.length) draft.atoms[only].volume = 1;
   }
@@ -797,7 +799,7 @@ function configured(p: Piece, name: string): Lettered {
     if (!set.some((s) => atoms.includes(s.atom!))) groups.push({ kind: "or", atoms });
   }
   // (relative: one hand or the other, not known which; racemic: both. At the front of a name it is said of the whole, further in of what it stands before, the innermost first)
-  const kinds = p.marks.flatMap((m): { m: Mark; kind: "and" | "or" }[] => (/^(rac|\(\u00b1\))$/.test(m.label) ? [{ m, kind: "and" }] : m.label === "rel" ? [{ m, kind: "or" }] : [])).sort((x, y) => x.m.to - x.m.from - (y.m.to - y.m.from));
+  const kinds = p.marks.flatMap((m): { m: Mark; kind: "and" | "or" }[] => (BOTH_HANDS.test(m.label) ? [{ m, kind: "and" }] : m.label === "rel" ? [{ m, kind: "or" }] : [])).sort((x, y) => x.m.to - x.m.from - (y.m.to - y.m.from));
   const ofWhole = kinds.length === 1 && OF_WHOLE.test(name);
   const taken = new Set<number>();
   const said = [...kinds.map(({ m, kind }) => ({ kind, atoms: draft.atoms.flatMap((_, i) => (ofWhole || inside(m, i) ? [i] : [])) })), ...groups].flatMap((g) => {
