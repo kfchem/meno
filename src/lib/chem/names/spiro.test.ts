@@ -48,7 +48,6 @@ describe("spiro names (P-24)", () => {
   it.each([
     ["spiro[5.4]decane", /after "spiro"/],
     ["spiro[4.5]undecane", /undec/],
-    ["spiro[cyclohexane-1,1'-indene]", /after "spiro"/],
     ["spiro[4.5]dec-5-ene", /Carbon 5 would have too many bonds/],
     ["5-azaspiro[4.5]decane", /Nitrogen 5 would have too many bonds/],
     ["1-oxabicyclo[2.2.1]heptane", /Oxygen 1 would have too many bonds/],

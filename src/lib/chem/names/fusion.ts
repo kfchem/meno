@@ -94,7 +94,7 @@ export class Fusions {
         }
         if (n > 1) {
           const sides = how.said.split(how.said.includes(":") ? ":" : ",");
-          for (const base of this.base(how.end)) out.push(...this.fused(place, base, sides.map((side) => ({ part: first.part, side })), n));
+          for (const base of [...this.base(how.end), ...this.whole(how.end)]) out.push(...this.fused(place, base, sides.map((side) => ({ part: first.part, side })), n));
           continue;
         }
         if (how.said.includes(":")) {
@@ -108,6 +108,8 @@ export class Fusions {
           for (const base of this.base(on.end)) out.push(...this.fused(place, base, [{ part: first.part, side: how.said }, { part: second.part, side: on.said }], 2));
           for (const third of this.attached(on.end)) if (this.descriptor(third.end)) this.stop(say.fusedMany(this.text(place, third.end)), place, third.end);
         }
+        // (both on the last ring, P-25.3.4.1.1, goes before the one on the two together)
+        if (!out.length) for (const base of this.whole(how.end)) out.push(...this.fused(place, base, [{ part: first.part, side: how.said }], 1));
       }
     return out;
   }
@@ -212,6 +214,13 @@ export class Fusions {
     }
     const kept = this.words().at(from, "parent").filter((f) => f.row.mancude && !f.row.attached).flatMap((f) => this.ofRow(f.row, key, from, f.end).map((part) => ({ part, end: f.end, whole: !f.elided })));
     return kept.length ? kept : this.byAtoms(from, key, "", at);
+  }
+
+  /** A fused system by its name from parts, where others are fused to the whole of it, its sides by its own numbers: "dinaphtho[2,3-b:2',3'-f]thieno[3,2-b]thiophene". */
+  private whole(at: number): (Named & { whole: boolean })[] {
+    // (of two names only: of more, which are on which is not said)
+    const two = (end: number) => (this.low.slice(at, end).match(/[a-z]\)?\([\d',:;-]*[a-z]+[\d',a-z:;-]*\)/g) ?? []).length === 1;
+    return this.at(at).filter((f) => two(f.end)).map(({ row, end, whole }) => ({ part: partOf(row), end, whole }));
   }
 
   private fused(place: number, base: Named & { whole: boolean }, on: On[], n: number): { row: Row; end: number; whole: boolean }[] {

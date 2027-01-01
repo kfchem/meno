@@ -42,8 +42,9 @@ const KNOWN: [string, string][] = [
   ["4-tert-butylcalix[4]arene", "C1c2cc(C(C)(C)C)cc(c2O)Cc2cc(C(C)(C)C)cc(c2O)Cc2cc(C(C)(C)C)cc(c2O)Cc2cc(C(C)(C)C)cc1c2O"],
   ["5,11,17,23-tetra-tert-butylcalix[4]arene-25,26,27,28-tetrol", "C1c2cc(C(C)(C)C)cc(c2O)Cc2cc(C(C)(C)C)cc(c2O)Cc2cc(C(C)(C)C)cc(c2O)Cc2cc(C(C)(C)C)cc1c2O"],
   ["[2.2]paracyclophane", "C1Cc2ccc(CCc3ccc1cc3)cc2"],
-  // (4 is beside 3, 16 beside 11: each bromine by another of the two bridges; which face of the ring it is on is not in the structure)
-  ["4,16-dibromo[2.2]paracyclophane", "C1Cc2c(Br)cc(CCc3c(Br)cc1cc3)cc2"],
+  // (on one ring, or on both where a ring turned about its axis is the same)
+  ["4,7-dibromo[2.2]paracyclophane", "C1Cc2c(Br)cc(CCc3ccc1cc3)c(Br)c2"],
+  ["4,5,7,8-tetrafluoro-12-bromo[2.2]paracyclophane", "C1Cc2c(F)c(F)c(CCc3c(Br)cc1cc3)c(F)c2F"],
   ["4-bromo[2.2]paracyclophane", "C1Cc2c(Br)cc(CCc3ccc1cc3)cc2"],
   ["porphyrin", "c1cc2cc3ccc([nH]3)cc3ccc(n3)cc3ccc([nH]3)cc1n2"],
   ["21H,23H-porphyrin", "c1cc2cc3ccc([nH]3)cc3ccc(n3)cc3ccc([nH]3)cc1n2"],
@@ -87,5 +88,13 @@ describe("large rings by the names they are known by", () => {
 
   it("hexahelicene is written with the numbers of the figure (P-25.3.3.1.1)", () => {
     for (const [name, smiles] of KNOWN.filter(([n]) => /^(2-bromo)?hexahelicene$/.test(n))) expect(writeName(input(smiles))).toMatchObject({ name });
+  });
+});
+
+describe("groups on both of the two rings that face each other", () => {
+  // (4 is beside 3; 12 and 16 are both beside 11, one above 4's side and one on the other: two compounds, one structure without their heights)
+  it.each(["4,12-dibromo[2.2]paracyclophane", "4,16-dibromo[2.2]paracyclophane", "16-bromo[2.2]paracyclophan-4-ol", "4,12-bis(diphenylphosphino)[2.2]paracyclophane"])("does not read %s, and says why", (name) => {
+    const r = readName(name);
+    expect("stopped" in r && r.stopped.said).toMatch(/both of the rings that face each other/);
   });
 });

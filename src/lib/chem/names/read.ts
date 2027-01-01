@@ -102,7 +102,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
     throw e;
   }
   if (!trees.length) {
-    const fused = grammar.fusions.why;
+    const fused = grammar.spiros.why ?? grammar.fusions.why;
     if (fused) return stopped(fused.said, fused.at, fused.to);
     const at = grammar.far;
     if (at >= name.length) return stopped(say.endsEarly(name), at, at);

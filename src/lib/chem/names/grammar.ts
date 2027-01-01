@@ -9,6 +9,7 @@ import { FREE_VALENCES } from "./table/parents";
 import type { Cage } from "./cages";
 import { beforeParent, stereoparentOf, withSides } from "./stereoparents";
 import { Fusions } from "./fusion";
+import { Spiros } from "./spiroFused";
 import type { Hand, Words } from "./words";
 
 /** An ending and where it is: `locants` null where none are given. */
@@ -70,6 +71,7 @@ export class Grammar {
   private steps = 0;
   /** Rings fused by name, and why one that is begun is not read. */
   readonly fusions = new Fusions(() => this.words, (at) => this.atoms(at), fitsRing);
+  readonly spiros = new Spiros(() => this.words, (at) => this.cores(at, false));
   private readonly groupsAt = new Map<number, At<{ group: Group }>[]>();
   private readonly itemsAt = new Map<number, At<{ item: Item }>[]>();
   constructor(private readonly words: Words) {}
@@ -346,7 +348,7 @@ export class Grammar {
       if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
       out.push(...this.ended(core, f.end, !f.elided));
     }
-    for (const { row, end, whole } of this.fusions.at(at)) {
+    for (const { row, end, whole } of [...this.fusions.at(at), ...this.spiros.at(at)]) {
       this.reach(end);
       const core: Core = { from: at, to: end, base: { row }, unsaturated: [], end: null };
       if (!whole && this.low[end] === ")") out.push({ end, core: { ...core, cut: true } });
