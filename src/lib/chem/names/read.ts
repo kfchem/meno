@@ -53,6 +53,9 @@ export type NameRead = { readings: Reading[] } | { stopped: Stopped };
 const KEPT = [...Object.keys(ALKALOIDS), ...Object.keys(STEROID_NAMES)].sort((a, b) => b.length - a.length);
 
 export function readName(typed: string): NameRead {
+  // (each table, as any object of the language, answers to these)
+  const own = /constructor|__proto__/i.exec(typed);
+  if (own) return { stopped: { said: say.notAWord(typed.slice(0, own.index).trim(), own[0]), at: own.index, to: own.index + own[0].length } };
   const typedSo = lettered(typed);
   const read = ("stopped" in typedSo ? invertedRead(typed.trim(), lettered) : null) ?? typedSo;
   return "stopped" in read ? read : { readings: read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r)) };

@@ -139,7 +139,7 @@ describe("a sign before a word that has hands of its own", () => {
   // (testosterone by hand: 8R,9S,10R,13S,14S,17S, as its class's figure has it)
   const TESTOSTERONE = "C[C@]12CC[C@H]3[C@@H](CCC4=CC(=O)CC[C@]34C)[C@@H]1CC[C@@H]2O";
   it("gives the word's own first and its mirror image, where the sign is not known to be that compound's", () => {
-    for (const name of ["(+)-testosterone", "(-)-testosterone"]) expect(order(name), name).toEqual([TESTOSTERONE, mirror(TESTOSTERONE)].map((s) => identity(smilesInput(s)).text));
+    for (const name of ["(+)-testosterone butanoate", "(-)-testosterone butanoate"]) expect(order(name), name).toEqual([TESTOSTERONE, mirror(TESTOSTERONE)].map((s) => identity(smilesInput(`${s}C(=O)CCC`)).text));
     for (const name of ["(+)-3-ethoxymorphinan", "(-)-10-methoxyaporphine"]) {
       const plain = order(name.slice(4));
       expect([plain.length, order(name).length, order(name)[0] === plain[0]], name).toEqual([1, 2, true]);
