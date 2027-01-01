@@ -58,6 +58,8 @@ export const STEROID_ANSWERS: readonly (readonly [string, string])[] = [
   ["3beta,14-dihydroxy-5beta,14beta-card-20(22)-enolide", "(3S,5R,8R,9S,10S,13R,14S,17R)-3,14-dihydroxy-10,13-dimethyl-17-(5-oxo-2,5-dihydrofuran-3-yl)-2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17-hexadecahydro-1H-cyclopenta[a]phenanthrene"],
   ["3beta,12beta,14-trihydroxy-5beta,14beta-card-20(22)-enolide", "(3S,5R,8R,9S,10S,12R,13S,14S,17R)-3,12,14-trihydroxy-10,13-dimethyl-17-(5-oxo-2,5-dihydrofuran-3-yl)-2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17-hexadecahydro-1H-cyclopenta[a]phenanthrene"],
   ["3beta,14-dihydroxy-5beta,14beta-bufa-20,22-dienolide", "(3S,5R,8R,9S,10S,13R,14S,17R)-3,14-dihydroxy-10,13-dimethyl-17-(2-oxo-2H-pyran-5-yl)-2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17-hexadecahydro-1H-cyclopenta[a]phenanthrene"],
+  ["3beta,14-dihydroxy-5beta-bufa-20,22-dienolide", "(3S,5R,8R,9S,10S,13R,14S,17R)-3,14-dihydroxy-10,13-dimethyl-17-(2-oxo-2H-pyran-5-yl)-2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17-hexadecahydro-1H-cyclopenta[a]phenanthrene"],
+  ["3beta,14-dihydroxybufa-4,20,22-trienolide", "SMILES C[C@]12CC[C@H]3[C@@H](CCC4=C[C@@H](O)CC[C@@]43C)[C@@]1(O)CC[C@@H]2c1ccc(=O)oc1"],
   ["(25R)-spirost-5-en-3beta-ol", "SMILES C[C@@H]1CC[C@@]2([C@H]([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C)OC1"],
   ["(25R)-furosta-5,20(22)-diene-3beta,26-diol", "SMILES OC[C@H](C)CCC2=C([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C"],
   ["17abeta-hydroxy-D-homoandrost-4-en-3-one", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CCC[C@@H]2O)CCC4=CC(=O)CC[C@]34C"],

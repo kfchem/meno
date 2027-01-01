@@ -14,7 +14,7 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   levonorgestrel: "13-ethyl-17-hydroxy-18,19-dinor-17alpha-pregn-4-en-20-yn-3-one",
   digitoxigenin: "3beta,14-dihydroxy-5beta-card-20(22)-enolide",
   digoxigenin: "3beta,12beta,14-trihydroxy-5beta-card-20(22)-enolide",
-  bufalin: "3beta,14beta-dihydroxy-5beta-bufa-20,22-dienolide",
+  bufalin: "3beta,14-dihydroxy-5beta-bufa-20,22-dienolide",
   diosgenin: "(25R)-spirost-5-en-3beta-ol",
   lupeol: `${LUPENE}-3beta-ol`,
   betulin: `${LUPENE}e-3beta,28-diol`,

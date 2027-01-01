@@ -24,6 +24,11 @@ type Row = { atoms: string[]; bonds: string[]; hands: string[] };
 const NOT_TAKEN = new Set(["menthane", "fenchane"]);
 /** Numbers the source prints the other way round from its other parents of the class: the atoms are kept, and given none. */
 const NOT_SAID: Record<string, readonly string[]> = { labdane: ["17", "20"] };
+/**
+ * Hands the appendix's figure has the other way than the class's own text and figure: bufanolide's 14-H is beta, and the name implies it
+ * (The Nomenclature of Steroids, Recommendations 1989, 3S-3.2), as cardanolide's is in both.
+ */
+const OTHER_HAND: Record<string, readonly string[]> = { bufanolide: ["14"] };
 
 const byLocant = (p: string, q: string) => p.localeCompare(q, "en", { numeric: true });
 
@@ -79,7 +84,8 @@ for (const f of readdirSync(first).filter((x) => x.endsWith(".json")).sort()) {
   // (which atom without a locant is "?1" is the reader's own: compared without that; a Kekule form either way is the same)
   const plain = (r: Row) => JSON.stringify([[...r.atoms].map((x) => x.replace(/\?\d+/, "?")).sort(), r.bonds.map((x) => x.replace(/\?\d+/g, "?").split(/[-=]/).sort().join("-")).sort(), r.hands.map((x) => (x.includes("?") ? x.split(":")[0].replace(/\?\d+/, "?") : x)).sort()]);
   if (plain(a) !== plain(b)) { console.log(name, "read two ways"); continue; }
-  rows.push({ name, class: p.class, row: a });
+  const turned = (hand: string) => (OTHER_HAND[name]?.includes(hand.split(":")[0]) ? hand.slice(0, -1) + (hand.endsWith("+") ? "-" : "+") : hand);
+  rows.push({ name, class: p.class, row: { ...a, hands: a.hands.map(turned) } });
 }
 writeFileSync(
   "src/lib/chem/perception/classSkeletons.ts",
@@ -90,7 +96,7 @@ writeFileSync(
  *
  * A row: the name, the class, the atoms (":N" an element other than carbon; "24^1" the number 24 with a superscript 1; "?1" an atom that is
  * given no number), the bonds ("=" a double bond), and the hands: a centre, three of its neighbours, and the sign of the volume they span,
- * seen from the centre, as the source draws it.
+ * seen from the centre, as the source draws it (bufanolide's at 14 as The Nomenclature of Steroids, Recommendations 1989, 3S-3.2 has it).
  */
 export const CLASS_SKELETONS: readonly (readonly [name: string, kind: string, atoms: string, bonds: string, hands: string])[] = [
 ${rows.map(({ name, class: kind, row }) => `  [${[name, kind, row.atoms.join(" "), row.bonds.join(" "), row.hands.join(" ")].map((x) => JSON.stringify(x)).join(", ")}],`).join("\n")}
