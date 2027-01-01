@@ -335,6 +335,8 @@ class Writer {
       for (const way of numbered ? ways : [null]) {
         const at = this.laid(row, from, way, x);
         if (!at) continue;
+        // (a group on the carbon of "formamido" makes the amide of another acid: cyclohexanecarboxamido, P-66.1.1.4.3)
+        if (amide && at.some((a, i) => row.locants?.[i] === "C" && this.near[a].length > 2)) continue;
         // (an acyl group is no "carbonyl" with a group on it)
         if (row.needs && !row.locants?.includes("*")) continue;
         if (row.needs && this.m.atoms[x].el === "C" && this.near[x].some((n) => n.to !== from && !at.includes(n.to) && !/^[ONS]$/.test(this.m.atoms[n.to].el))) continue;
