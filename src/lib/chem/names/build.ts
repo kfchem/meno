@@ -88,6 +88,8 @@ export class NotBuilt extends Error {
 
 const withFault = (f: ReadonlySet<Fault>, ...more: Fault[]): ReadonlySet<Fault> => (more.length ? new Set([...f, ...more]) : f);
 /** A ring or chain before its double bonds are set: `h` is what each atom would hold without any. */
+/** The bonding numbers, above the usual one, that the atoms of a chain, a saturated ring or a hydride are named with (P-14.1.2, P-14.1.3). */
+const HIGHER: Readonly<Record<string, readonly number[]>> = { P: [5], As: [5], Sb: [5], Bi: [5], S: [4, 6], Se: [4, 6], Te: [4, 6], Cl: [3, 5, 7], Br: [3, 5, 7], I: [3, 5, 7] };
 type Bare = { atoms: Atom[]; bonds: Bond[]; locants: string[]; /** The bonds that can be double, where the last of them join rings. */ able?: number };
 const bare = (els: string[], bonds: { a: number; b: number }[], locants = els.map((_, i) => String(i + 1))): Bare => {
   const atoms = els.map((el) => ({ el, charge: 0, h: bondsOf(el) }));
@@ -257,7 +259,21 @@ export class Builder {
     });
   }
 
-  whole({ groups, name, free, many }: Whole): Piece[] {
+  whole(whole: Whole): Piece[] {
+    return this.each(this.parts(whole), (p) => {
+      // ("4-hydroxy-4-oxido-3,5-dioxa-4\u03bb5-phosphaheptane" says HO-P-O(-) with H on phosphorus: an acid's P=O is meant, or its anion, and the name does not say which)
+      const odd = p.atoms.some((x, i) => {
+        const bonds = { P: [5], S: [4, 6] }[x.el];
+        if (!bonds || x.charge || x.h < 1) return false;
+        const at = p.bonds.flatMap(({ a, b, order }) => (a === i ? [{ to: b, order }] : b === i ? [{ to: a, order }] : []));
+        const oxygens = at.filter((b) => p.atoms[b.to].el === "O");
+        return bonds.includes(at.reduce((n, b) => n + b.order, x.h)) && oxygens.every((b) => b.order === 1) && oxygens.some((b) => p.atoms[b.to].charge < 0);
+      });
+      return odd ? this.stop(say.acidUnclear(this.said(whole.name.core.from, whole.name.core.to)), whole.name.core) : [p];
+    });
+  }
+
+  private parts({ groups, name, free, many }: Whole): Piece[] {
     if (many) return this.few(this.multiplied(name, many, free));
     let out = this.group(name);
     if (!groups.length && !free) return out;
@@ -652,17 +668,16 @@ export class Builder {
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row).map((row) => this.ofRow(row, s, core.hand)));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
-    else if (core.high) this.stop(say.nowhere(this.said(core.from, core.to), this.said(core.from, core.to)), core);
     else {
       const { size, ring, cage } = base;
       if (ring && size < 3) this.stop(say.ringTooSmall(size), core);
       // (the two of ethane are alike too: its one suffix is at 1)
-      const chain = { chain: ring ? 0 : size, even: (ring || size === 2) && !cage && !base.atoms.length };
-      out = cage?.parent ? [this.steroid(cage, core)] : (base.atoms.length ? this.mixed(base, core) : [bare(Array.from({ length: size }, () => "C"), cage ? cage.bonds : round(size, ring))]).map((r) => pieceOf(r, chain));
+      const chain = { chain: ring || base.hydride ? 0 : size, even: (ring || size === 2) && !cage && (!base.atoms.length || base.hydride === "like") };
+      out = cage?.parent ? [this.steroid(cage, core)] : (base.atoms.length ? this.mixed(base, core) : [bare(Array.from({ length: size }, () => "C"), cage ? cage.bonds : round(size, ring))]).map((r) => this.raised(pieceOf(r, chain), core));
       const suffix = core.end?.row.kind === "suffix" || core.end?.row.kind === "ester";
       for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, cage)));
     }
-    if (core.high) out = out.map((p) => ({ ...p, atoms: this.bonded(p.atoms, core, (l) => p.places.get(l) ?? -1) }));
+    if ("row" in base || base.ending) out = out.map((p) => this.raised(p, core));
     out = this.each(out, (p) => this.finished(p, core));
     // (an atom with more bonds than it has, "5-azaspiro[4.5]decane": only as an ion, "5-azaspiro[4.5]decan-5-ium", is it one)
     return this.each(out, (p) => {
@@ -699,7 +714,7 @@ export class Builder {
   }
 
   /** A chain or ring with its atoms that are not carbon, where the name puts them; each way where it does not say. */
-  private mixed(base: { size: number; ring: boolean; atoms: Ending[]; ending?: Row; cage?: Cage }, core: Group["core"]): Bare[] {
+  private mixed(base: { size: number; ring: boolean; atoms: Ending[]; ending?: Row; cage?: Cage; hydride?: "like" | "turn" }, core: Group["core"]): Bare[] {
     const { size, ring, atoms } = base;
     const all = atoms.flatMap((a) => Array.from({ length: a.n }, (_, k) => ({ el: fragmentOf(a.row).atoms[0].el, locant: a.locants?.[k] })));
     const on = this.said(core.from, core.to);
@@ -771,6 +786,19 @@ export class Builder {
   private ofRing(row: Row, structure: string): Bare {
     const f = fragmentOf(row, structure);
     return bare(f.atoms.map((a) => a.el), f.bonds, f.atoms.map((a) => a.locant));
+  }
+
+  /** The atoms with the bonding numbers the name says, where no double bond of a ring is set by them (P-14.1.3). */
+  private raised(p: Piece, core: Group["core"]): Piece {
+    if (!core.high) return p;
+    const atoms = p.atoms.map((a) => ({ ...a }));
+    for (const [l, n] of core.high) {
+      const atom = atoms[l ? (p.places.get(l) ?? -1) : p.open[0]];
+      // (of N and O as an ion only, and anything else is no bonding number)
+      if (!atom || !(HIGHER[atom.el] ?? []).includes(n)) return { ...p, atoms: this.bonded(p.atoms, core, (x) => (x ? (p.places.get(x) ?? -1) : p.open[0])) };
+      atom.h += n - bondsOf(atom.el);
+    }
+    return { ...p, atoms };
   }
 
   /** Atoms with the hydrogen of their bonding numbers (P-14.1.3): read for sulfur with two bonds in its ring only. */

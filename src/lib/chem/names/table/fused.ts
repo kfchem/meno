@@ -159,6 +159,10 @@ export const FUSED: Row[] = [
   fused("isoquinolin(e)", { structure: "C1NCCC2C1CCCC2" }),
   fused("quinolizin(e)", { structure: "C1CCCC2N1CCCC2", hydrogen: "4" }),
   entered("purin(e)", "7H-purine"),
+  // (carbazole with one more nitrogen, by its letter; the numbers are those of the pyridoindole: B-2.11 of 1979, only read)
+  ...([["alpha", "\u03b1", "N1CCCC2C1NC1CCCCC12", "9"], ["beta", "\u03b2", "C1NCCC2C1NC1CCCCC12", "9"], ["gamma", "\u03b3", "C1NCCC2C1C1CCCCC1N2", "5"], ["delta", "\u03b4", "N1CCCC2C1C1CCCCC1N2", "5"]] as const).flatMap(([spelled, letter, structure, hydrogen]) =>
+    [spelled, letter].map((l) => fused(`${l}-carbolin(e)`, { structure, hydrogen, status: "read", rule: "P-25.2.2.4" })),
+  ),
   fused("indazol(e)", { structure: "N1NCC2C1CCCC2", hydrogen: "1" }),
   fused("indol(e)", { structure: "N1CCC2C1CCCC2", hydrogen: "1" }),
   fused("isoindol(e)", { structure: "C1NCC2C1CCCC2", hydrogen: "2" }),

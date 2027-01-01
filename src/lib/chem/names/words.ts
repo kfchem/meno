@@ -8,6 +8,7 @@ import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
 import { GREEK } from "./table/conjunctive";
+import { IN_TURN } from "./table/others";
 import { LAMBDAS } from "./table/rings";
 import { SIGNS } from "./table/naturalNames";
 
@@ -43,7 +44,10 @@ const bothOf = (hand: string) => [hand, hand.replace(/[RS]/g, (c) => (c === "R" 
 /** A word of two mirror images as each of them; any other as it is. */
 const bothHands = (f: Found): Found[] => (f.row.related ? bothOf(f.row.related).map((marks) => ({ ...f, row: { ...f.row, marks } })) : [f]);
 /** A place with a bonding number behind it: "1\u03bb6", "1lambda^6", "1lambda(6)". */
-const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(?:(\\d)|\\((\\d)\\)))?([,-])`, "y");
+const HIGH = `(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(?:(\\d)|\\((\\d)\\))`;
+const BONDED = new RegExp(`(\\d+)(?:${HIGH})?([,-])`, "y");
+/** ... and one before the hydride of a single atom, which has no places: "\u03bb5-phosphane" (P-21.1.2.1). */
+const BONDED_ALONE = new RegExp(`${HIGH}-`, "y");
 
 /** A list of locants and the hyphen after it; the letters of a side chain may be spelled. */
 const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
@@ -145,6 +149,29 @@ export class Words {
       end += m[0].length;
       if (m[4] === "-") return high.length ? { locants, high, end } : null;
     }
+  }
+
+  /** The bonding number before the hydride of a single atom (P-21.1.2.1). */
+  bondingAlone(place: number): { value: number; end: number } | null {
+    BONDED_ALONE.lastIndex = place;
+    const m = BONDED_ALONE.exec(this.text.low);
+    return m ? { value: Number(m[1] ?? m[2]), end: place + m[0].length } : null;
+  }
+
+  /** Chains of like atoms that are not carbon, or of two elements in turn, each atom's row in its order (P-21.2.2, P-21.2.3.1); `ring`: closed. */
+  hydrides(place: number, ring: boolean): { rows: Row[]; like: boolean; end: number }[] {
+    return this.numerals(place).flatMap((n) => {
+      if (n.value < 2) return [];
+      const like = this.at(n.end, "atom stem").map((f) => ({ rows: Array.from({ length: n.value }, () => f.row), like: true, end: f.end }));
+      const turn = this.at(n.end, "atom").flatMap((a) =>
+        this.at(a.end, "atom").flatMap((b) => {
+          const [ends, between] = [a.row, b.row].map((r) => r.structure!.replace(/[[\]]/g, ""));
+          if (!b.elided || !(IN_TURN.ends as readonly string[]).includes(ends) || !(IN_TURN.between as readonly string[]).includes(between)) return [];
+          return [{ rows: Array.from({ length: 2 * n.value - (ring ? 0 : 1) }, (_, i) => (i % 2 ? b.row : a.row)), like: false, end: b.end }];
+        }),
+      );
+      return [...like, ...turn];
+    });
   }
 
   /** Where the rings of an assembly are joined, each pair in its order along the row (P-28.2.1, P-28.3.1): "1,1'-", "1^1,2^1:2^4,3^1-", "1,1':4',1''-". */

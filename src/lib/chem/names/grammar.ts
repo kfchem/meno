@@ -17,7 +17,7 @@ import type { Hand, Words } from "./words";
 export type Ending = { row: Row; n: number; locants: string[] | null; /** Hydrogen added with it (P-14.7.2). */ added?: string[] };
 /** A chain or ring by its size, with the atoms in it that are not carbon, or a row with a structure. `ending`: a ring named by table 2.5. */
 export type Base = One | { rings: number; /** Null where every place of the ring is alike: "biphenyl". */ junctions: [string, string][] | null; of: One; hydrogens?: string[] };
-type One = { size: number; ring: boolean; atoms: Ending[]; ending?: Row; /** The bonds of a bridged ring. */ cage?: Cage } | { row: Row; isomer?: string };
+type One = { size: number; ring: boolean; atoms: Ending[]; /** A chain or ring without carbon: of like atoms, or of two elements in turn. */ hydride?: "like" | "turn"; ending?: Row; /** The bonds of a bridged ring. */ cage?: Cage } | { row: Row; isomer?: string };
 export type Core = {
   from: number;
   to: number;
@@ -227,8 +227,9 @@ export class Grammar {
   }
 
   /** Atoms named for a ring or chain in place of carbon: a list of locants, then as many atoms; then, after a hyphen, more (P-22.2.2.1.2, P-22.2.3.1). */
-  private atoms(at: number, list: { locants: string[]; end: number } | null = this.words.locants(at)): At<{ atoms: Ending[] }>[] {
-    const out: At<{ atoms: Ending[] }>[] = [];
+  private atoms(at: number, list: { locants: string[]; high?: [string, number][]; end: number } | null = this.words.locants(at) ?? this.words.bonding(at)): At<{ atoms: Ending[]; high?: [string, number][] }>[] {
+    const out: At<{ atoms: Ending[]; high?: [string, number][] }>[] = [];
+    const high = list?.high;
     const more = (from: number, atoms: Ending[], left: string[] | null) => {
       for (const t of [{ value: 1, end: from }, ...this.words.numerals(from).filter((n) => n.value > 1)])
         for (const f of this.words.at(t.end, "atom")) {
@@ -237,8 +238,8 @@ export class Grammar {
           const now = [...atoms, { row: f.row, n: t.value, locants: left ? left.slice(0, t.value) : null }];
           const rest = left ? left.slice(t.value) : null;
           if (!rest?.length) {
-            out.push({ end: f.end, atoms: now });
-            if (rest && this.low[f.end] === "-") for (const next of this.atoms(f.end + 1)) if (next.atoms[0].locants) out.push({ end: next.end, atoms: [...now, ...next.atoms] });
+            out.push({ end: f.end, atoms: now, ...(high ? { high } : {}) });
+            if (rest && this.low[f.end] === "-") for (const next of this.atoms(f.end + 1)) if (next.atoms[0].locants) out.push({ end: next.end, atoms: [...now, ...next.atoms], ...(high || next.high ? { high: [...(high ?? []), ...(next.high ?? [])] } : {}) });
           }
           if (!left || rest!.length) more(f.end, now, rest);
         }
@@ -385,17 +386,23 @@ export class Grammar {
     // ("1\u03bb6-thiolane": a word that has no need of places has those of such atoms only)
     if (high && high.high.length === high.locants.length)
       for (const c of this.cores(high.end, false)) if (("row" in c.core.base || ("size" in c.core.base && c.core.base.ending)) && !c.core.high && !c.core.hydrogens) out.push({ end: c.end, core: { ...c.core, from: at, high: high.high } });
-    const mixed = high ? this.atoms(at, high) : this.atoms(at);
-    for (const { atoms, end } of mixed)
+    // ("\u03bb5-phosphane", "\u03bb6-sulfanylidene": one atom has no place, P-21.1.2.1)
+    const alone = this.words.bondingAlone(at);
+    if (alone && !kept.length)
+      for (const c of this.cores(alone.end, false))
+        if ("row" in c.core.base && ONE_ATOM.test(c.core.base.row.structure ?? "") && !c.core.high) out.push({ end: c.end, core: { ...c.core, from: at, high: [["", alone.value]] } });
+    const mixed = this.atoms(at);
+    const unplaced = this.words.hydrides(at, false).length > 0;
+    for (const { atoms, high, end } of mixed)
       for (const f of this.words.at(end, "heteroring")) {
         // (a ring that has a name of its own has that name for the isomer meant without locants: "oxazole")
-        if (!fitsRing(f.row, atoms) || (!atoms[0].locants && kept.some((k) => k.end === f.end))) continue;
+        if (!fitsRing(f.row, atoms) || (!atoms[0].locants && (kept.some((k) => k.end === f.end) || (unplaced && f.row.word === "an(e)")))) continue;
         this.reach(f.end);
-        const core: Core = { from: at, to: f.end, base: { size: f.row.value!, ring: true, atoms, ending: f.row }, ...(high ? { high: high.high } : {}), unsaturated: [], end: null };
+        const core: Core = { from: at, to: f.end, base: { size: f.row.value!, ring: true, atoms, ending: f.row }, ...(high ? { high } : {}), unsaturated: [], end: null };
         if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
         out.push(...this.ended(core, f.end, !f.elided));
       }
-    for (const start of [{ atoms: [] as Ending[], end: at }, ...(high ? [] : mixed)]) out.push(...this.carbons(at, start.end, start.atoms));
+    for (const start of [{ atoms: [] as Ending[], end: at, high: undefined }, ...mixed]) out.push(...this.carbons(at, start.end, start.atoms, start.high));
     // ("n-hexane", "n-butanol": the chain without a branch, held or with its one group at its end; only read)
     if (this.words.text.as.startsWith("n-", at))
       for (const { core, end } of this.carbons(at, at + 2, [])) {
@@ -439,7 +446,7 @@ export class Grammar {
   }
 
   /** A chain or ring by its length, from `start`, the atoms in it that are not carbon named before. */
-  private carbons(at: number, start: number, atoms: Ending[]): At<{ core: Core }>[] {
+  private carbons(at: number, start: number, atoms: Ending[], high?: [string, number][]): At<{ core: Core }>[] {
     const out: At<{ core: Core }>[] = [];
     const ring = this.words.at(start, "ring")[0];
     if (ring) this.reach(ring.end);
@@ -451,11 +458,17 @@ export class Grammar {
       return parent ? [{ s: { size: parent.els.length, end: f.end }, cage: { size: parent.els.length, bonds: parent.bonds, parent, faces: lead!.faces } as Cage, tail: f.row.tail }] : [];
     });
     const named = atoms.length ? [] : this.words.skeletons(start).map(({ cage, end }) => ({ s: { size: cage.size, end }, cage, tail: undefined }));
-    for (const { s, cage, tail } of [...steroids, ...named, ...shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage, tail: undefined })))]) {
+    const hydrides = atoms.length ? [] : this.words.hydrides(shapes[0].end, !!ring).map(({ rows, like, end }) => ({
+      s: { size: rows.length, end },
+      cage: undefined,
+      tail: undefined,
+      of: { hydride: like ? ("like" as const) : ("turn" as const), atoms: [...new Set(rows)].map((row) => ({ row, n: rows.filter((r) => r === row).length, locants: rows.flatMap((r, i) => (r === row ? [String(i + 1)] : [])) })) },
+    }));
+    for (const { s, cage, tail, of } of [...hydrides, ...[...steroids, ...named, ...shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage, tail: undefined })))].map((x) => ({ ...x, of: undefined }))]) {
       this.reach(s.end);
       // (the descriptor's numbers and the chain's name say one number of atoms, P-23.2.6.1.4)
       if (cage && cage.size !== s.size) continue;
-      const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring || !!cage, atoms, ...(cage ? { cage } : {}) }, unsaturated: [], end: null, ...(cage ? { onWhole: true as const } : {}) };
+      const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring || !!cage, atoms, ...(cage ? { cage } : {}), ...of }, ...(high ? { high } : {}), unsaturated: [], end: null, ...(cage ? { onWhole: true as const } : {}) };
       // ("cardanolide", "bufa-20,22-dienolide": the lactone's word is after the ending; "spirostan" has no last e)
       const ended = (c: Core, end: number, whole: boolean) => {
         if (!tail) return this.ended(c, end, whole);
@@ -466,7 +479,7 @@ export class Grammar {
       if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) for (const whole of [true, false]) out.push(...this.ended({ ...core, to: s.end + 2, onWhole: true }, s.end + 2, whole));
       if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) out.push({ end: s.end + 2, core: { ...core, to: s.end + 2, onWhole: true } });
       // ("methylium" is contracted as "methyl" is, P-73.2.2.1.1)
-      for (const v of cage?.parent ? [] : [...this.words.at(s.end, "valence"), ...this.words.at(s.end, "ion").filter((f) => f.row.value === 0)]) {
+      for (const v of cage?.parent || of ? [] : [...this.words.at(s.end, "valence"), ...this.words.at(s.end, "ion").filter((f) => f.row.value === 0)]) {
         // (only the four smallest chains are contracted with oxygen, P-63.2.2.2; "octadecoxy" is only read, and can be no other group)
         if (v.row.structure && (ring || cage || atoms.length)) continue;
         this.reach(v.end);
@@ -518,6 +531,8 @@ export class Grammar {
 /** Whether an ending puts a positive charge on an atom of the parent: "ium", "ylium"; and a name with more after one. */
 export const onParent = ({ row }: Ending): boolean => row.kind === "ion" && !row.structure && row.value !== -1;
 const CHARGED_CHAIN = /^NN$/;
+/** One atom that is not carbon, a parent or a group. */
+const ONE_ATOM = /^\*?=?(?:[NPSOBI]|Cl|Br|\[(?!C\b|CH)[A-Z][a-z]?(?:H\d?)?\])$/;
 const CHARGED = /ium(?![\s)]|$)/;
 
 /** Whether a row is a ring to join to others like it: not a word of several compounds without which one ("tolyl", "xylenol"). */
