@@ -163,6 +163,7 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   // (the ethyl and methyl groups of these are on the chain, not on nitrogen)
   // (water added to the double bond, not a hydroxy group put anywhere on it)
   hydroxycitronellal: "7-hydroxy-3,7-dimethyloctanal", hydroxycitronellol: "3,7-dimethyloctane-1,7-diol",
+  isoprenaline: "4-[1-hydroxy-2-(propan-2-ylamino)ethyl]benzene-1,2-diol",
   ethylnorepinephrine: "4-(2-amino-1-hydroxybutyl)benzene-1,2-diol", ethylnoradrenaline: "4-(2-amino-1-hydroxybutyl)benzene-1,2-diol",
   "uric acid": "7,9-dihydro-1H-purine-2,6,8(3H)-trione",
   methylsynephrine: "4-[1-hydroxy-2-(methylamino)propyl]phenol", oxilofrine: "4-[1-hydroxy-2-(methylamino)propyl]phenol",
@@ -279,7 +280,7 @@ export const KNOWN_TOO: Readonly<Record<string, string>> = {
   egcg: "epigallocatechin gallate",
   // (each word alone is the one hand of the hormone by its definition; "isoprenaline" is in use for the racemate and says none)
   ...Object.fromEntries(["epinephrine", "adrenaline", "norepinephrine", "noradrenaline"].map((w) => [w, `(R)-${w}`])),
-  ethynylestradiol: "ethinylestradiol", norethindrone: "norethisterone", taxol: "paclitaxel", "beta-caryophyllene": "caryophyllene", boroxin: "boroxine", taxotere: "docetaxel", aciclovir: "acyclovir", cefalexin: "cephalexin", amoxycillin: "amoxicillin", benzylpenicillin: "penicillin g", phenoxymethylpenicillin: "penicillin v", "6-apa": "6-aminopenicillanic acid",
+  isoproterenol: "isoprenaline", ethynylestradiol: "ethinylestradiol", norethindrone: "norethisterone", taxol: "paclitaxel", "beta-caryophyllene": "caryophyllene", boroxin: "boroxine", taxotere: "docetaxel", aciclovir: "acyclovir", cefalexin: "cephalexin", amoxycillin: "amoxicillin", benzylpenicillin: "penicillin g", phenoxymethylpenicillin: "penicillin v", "6-apa": "6-aminopenicillanic acid",
   ...Object.fromEntries(Object.keys(PROSTANOIDS).map((w) => [w.replace("prostaglandin ", "pg").replace("thromboxane ", "tx"), w])), prostacyclin: "prostaglandin i2", epoprostenol: "prostaglandin i2",
   alprostadil: "prostaglandin e1", dinoprostone: "prostaglandin e2", dinoprost: "prostaglandin f2alpha", "18beta-glycyrrhetinic acid": "glycyrrhetinic acid", enoxolone: "glycyrrhetinic acid",
   "ru-486": "mifepristone", artenimol: "dihydroartemisinin", hyoscine: "scopolamine", harmane: "harman", azidothymidine: "zidovudine", azt: "zidovudine", "3tc": "lamivudine", rutoside: "rutin", ursodiol: "ursodeoxycholic acid",

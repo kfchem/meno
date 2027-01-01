@@ -10,6 +10,7 @@ import { esterified, onlyBase } from "./derive";
 import * as say from "./refusals";
 import { CHOLINE, CHOLINE_ESTERS } from "./table/ions";
 import { BASES_ON_ACID } from "./table/alkaloids";
+import { BITARTRATE } from "./table/everyday";
 import { LEAVES_ONE_ACID } from "./table/amino";
 import { MONO } from "./table/numbers";
 import { textOf, Words } from "./words";
@@ -104,6 +105,12 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   }
   /** An ion by its name, or its number and its name: in brackets where it has groups of its own. */
   const ionAt = (from: number, to: number, role: "cation" | "anion"): Part | { stopped: Stop } => {
+    const grapes = role === "anion" ? BITARTRATE.word.exec(name.slice(from, to)) : null;
+    if (grapes) {
+      const whole = read(BITARTRATE.hands[(grapes[1]?.toUpperCase() ?? BITARTRATE.bySign[grapes[2] as "+"] ?? BITARTRATE.plain) as "L"], "anion");
+      const [half] = "stopped" in whole ? [] : acidsLeft(whole.ways[0], 1);
+      if (half) return { n: 1, counted: false, ways: [half], kind: role };
+    }
     const row = rowAt(from, to, "salt");
     if (row) return row.kind === role ? row : { stopped: { said: say.notAnIon(name.slice(from, to), role), at: from, to } };
     const one = read(name.slice(from, to), role);

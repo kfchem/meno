@@ -62,6 +62,8 @@ const CAROTENOIDS_AND_LIGNANS: readonly (readonly [string, string])[] = [
 ];
 
 export const KNOWN_STRUCTURES: readonly (readonly [string, string])[] = [
+  // (in use for the racemate: no hand)
+  ["isoprenaline", "CC(C)NCC(O)c1ccc(O)c(O)c1"],
   ...CAROTENOIDS_AND_LIGNANS,
   ["humulene", "C/C/1=C\\CC(/C=C/C/C(=C/CC1)/C)(C)C"],
   ["caryophyllene", "C/C/1=C\\CCC(=C)[C@H]2CC([C@@H]2CC1)(C)C"],

@@ -26,6 +26,7 @@ import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { inRow, lettersMeant } from "./lettersInFront";
+import { onHydroxy, onPlaces, saysPlaces, type OnHydroxy } from "./onHydroxy";
 import { primesMeant } from "./primes";
 import { handBesideAcid } from "./handBesideAcid";
 import { OLDER_WORDS } from "./table/olderWords";
@@ -178,7 +179,10 @@ function readGiven(typed: string, signed = true): NameRead {
   const bySign = signRead(name, readWhole, (input) => eachOnce([input])[0], signed ? (as) => readGiven(as, false) : null);
   if (bySign) return "stopped" in bySign ? stopped(bySign.stopped.said, bySign.stopped.at, bySign.stopped.to) : bySign;
   const steroid = steroidSaid(name) ?? alkaloidSaid(name);
-  if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
+  if (steroid === "unclear") {
+    const on = groupsOnHydroxy(name);
+    return on && "ways" in on ? { readings: eachOnce(on.ways) } : stopped(say.unclear(name), 0, name.length);
+  }
   if (steroid && typeof steroid !== "string") return stopped(say.hydroxyThere(steroid.taken, steroid.of), 0, name.length);
   if (steroid) {
     const of = readWhole(steroid);
@@ -186,13 +190,17 @@ function readGiven(typed: string, signed = true): NameRead {
     // (named after the alcohol, "cholesterol sulfate", it is the acid first)
     return { readings: [...of.readings.filter((r) => !chargeOf(r.input)), ...of.readings.filter((r) => chargeOf(r.input))] };
   }
-  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens | Ketals): ReturnType<typeof saltRead> & {} => {
+  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens | Ketals | OnHydroxy): ReturnType<typeof saltRead> & {} => {
     const chain = role === "compound" && !whole && !oxygens ? peptide(text) : null;
     if (chain) return chain;
     const r = handedPart(text, role, whole, oxygens);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
-  const derived = (text: string) => estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+  const derived = (text: string): ReturnType<typeof derivedRead> => {
+    const r = estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+    const on = (r && "ways" in r) || !saysPlaces(text) ? null : groupsOnHydroxy(text);
+    return on && ("ways" in on || !r) ? on : r;
+  };
   const compound = (text: string): NonNullable<ReturnType<typeof sugarNamed>> => {
     const r = readWhole(text);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
@@ -267,7 +275,19 @@ function readGiven(typed: string, signed = true): NameRead {
     return { readings: [...read.readings.filter((r) => !left(r)), ...read.readings.filter(left)] };
   }
   const after = inWhole(groupsAfterName(name, ofGroup, (text) => compound(text) ?? { ways: [] }), name);
-  return after && !("stopped" in after) ? { readings: eachOnce(after.ways) } : stopped(read.stopped.said, read.stopped.at, read.stopped.to);
+  if (after && !("stopped" in after)) return { readings: eachOnce(after.ways) };
+  const on = saysPlaces(name) ? null : groupsOnHydroxy(name);
+  return !on ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : "stopped" in on ? stopped(on.stopped.said, 0, name.length) : { readings: eachOnce(on.ways) };
+}
+
+/** A name that says esters or ethers of a compound after its own name, or null. */
+function groupsOnHydroxy(name: string): { ways: IdentityInput[] } | { stopped: Stopped } | null {
+  const ways = (r: NameRead) => ("stopped" in r ? r : { ways: r.readings.map((x) => x.input) });
+  const kept = (word: string) => {
+    const as = steroidSaid(word) ?? alkaloidSaid(word);
+    return typeof as === "string" && as !== "unclear" ? as : null;
+  };
+  return onHydroxy(name, (text) => ways(readWhole(text)), kept, (of, on) => ways(handedPart(of, "compound", undefined, on)));
 }
 
 /** How many atoms the phosphorus of a structure holds: the two forms of a phosphite have as many. */
@@ -323,7 +343,7 @@ function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
 }
 
 /** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets; `oxygens`: put on it. */
-function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals): NameRead {
+function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals | OnHydroxy): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
@@ -388,6 +408,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
   for (const p of meant)
     made.push(...tried(() => {
       try {
+        if (oxygens && "group" in oxygens) return [{ faults: p.faults, whole: onPlaces(configured(p, name), p.places, oxygens, name) }];
         return [{ faults: p.faults, whole: configured(!oxygens ? p : "n" in oxygens ? ketalized(p, oxygens, name) : oxidized(p, oxygens, name), name) }];
       } catch (e) {
         if (e instanceof NotBuilt && e.open) unsaid.push({ faults: p.faults, why: e });
@@ -506,6 +527,12 @@ function configured(p: Piece, name: string): Lettered {
   };
   const inside = (m: Mark, i: number) => i >= m.from && i < m.to;
   const centre = (i: number) => near[i].length + draft.atoms[i].h === 4 && draft.atoms[i].h < 2 && draft.bonds.every((b) => (b.a !== i && b.b !== i) || b.order === 1);
+  /** A centre on sulfur, selenium or phosphorus: with the "=O" and the lone pair it may have (P-93.2.4, P-93.2.5). */
+  const lonePaired = (i: number) => {
+    const { el, h, charge } = draft.atoms[i];
+    if (!/^(?:[PS]|Se)$/.test(el)) return false;
+    return near[i].length + h === 4 || (!h && near[i].length === 3 && (charge === 1 || el === "P" || draft.bonds.some((x) => x.order === 2 && (x.a === i || x.b === i))));
+  };
   const double = (i: number) => draft.bonds[i].order === 2 && near[draft.bonds[i].a].length > 1 && near[draft.bonds[i].b].length > 1;
   /** Whether a place has a descriptor at all, by itself. */
   const says = (k: { atom: number } | { bond: number }): boolean => {
@@ -606,7 +633,7 @@ function configured(p: Piece, name: string): Lettered {
     marks.some((m) => {
       if (m === whole || (m.label === "E" || m.label === "Z") !== (f.bond != null)) return false;
       const ends = f.bond != null ? [draft.bonds[f.bond].a, draft.bonds[f.bond].b] : [f.atom!];
-      if (m.atom != null) return ends.includes(m.atom) && (m.next == null || ends.includes(m.next));
+      if (m.atom != null) return ends.includes(m.atom) && (f.bond == null || m.next == null || ends.includes(m.next));
       return m.to - m.from < whole.to - whole.from && ends.every((a) => inside(m, a));
     });
   for (const m of marks) {
@@ -615,11 +642,15 @@ function configured(p: Piece, name: string): Lettered {
     if (m.atom != null) {
       const between = onBond ? draft.bonds.findIndex((b, i) => double(i) && m.next != null && ((b.a === m.atom && b.b === m.next) || (b.b === m.atom && b.a === m.next))) : -1;
       const bond = onBond ? (between >= 0 ? between : draft.bonds.findIndex((b, i) => double(i) && (b.a === m.atom || b.b === m.atom))) : -1;
-      if (onBond ? bond >= 0 : centre(m.atom)) found = onBond ? { m, bond } : { m, atom: m.atom };
+      if (onBond ? bond >= 0 : centre(m.atom) || lonePaired(m.atom)) found = onBond ? { m, bond } : { m, atom: m.atom };
     } else {
+      const centres = (is: (i: number) => boolean) => draft.atoms.flatMap((_, i) => (inside(m, i) && is(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
       const all: typeof set = onBond
         ? draft.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && says({ bond: i }) ? [{ m, bond: i }] : []))
-        : draft.atoms.flatMap((_, i) => (inside(m, i) && centre(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
+        : centres(centre);
+      // (without its place a letter is a carbon's where there is one that can have it and has none said)
+      const others = !onBond && all.every((f) => saidWithin(m, f)) ? centres(lonePaired) : [];
+      if (others.length) all.splice(0, all.length, ...others);
       // (a part in brackets that says its own, P-91.2.1.1, leaves the sign before the whole to what is not said yet)
       const open = all.length > 1 ? all.filter((f) => !saidWithin(m, f)) : all;
       const row = marks.filter((x) => x.atom == null && x.from === m.from && x.to === m.to && (x.label === "E" || x.label === "Z") === onBond);
@@ -723,6 +754,11 @@ function configured(p: Piece, name: string): Lettered {
       for (const [a, b, ta, tb] of [[t.a, t.b, t.ta, t.tb], [t.b, t.a, t.tb, t.ta]] as const)
         if (told(a) && centre(b) && !draft.atoms[b].volume && !set.some((s) => s.atom === b) && !sidesSaid.has(b) && !groups.some((g) => g.atoms.includes(b)))
           draft.atoms[b].volume = ofL({ atom: b, neighbours: [...tb], volume: ofL({ atom: a, neighbours: [...ta], volume: 1 }) === draft.atoms[a].volume ? -1 : 1 });
+  // ("rac-" before a whole whose one centre has no letter: both hands of it, P-93.1.3)
+  if (p.marks.length === 1 && p.marks[0].label === "rac" && OF_WHOLE.test(name) && draft.atoms.every((a) => !a.volume)) {
+    const [only, ...more] = draft.atoms.flatMap((_, i) => (centre(i) && says({ atom: i }) ? [i] : []));
+    if (only != null && !more.length) draft.atoms[only].volume = 1;
+  }
   const letters = set.map(({ m, atom, bond }) => ({ label: m.label, ...(atom != null ? { atom } : { bond }) }));
   const made: Lettered = { ...input(), ...(letters.length ? { letters } : {}) };
   if (unplaced.length && identity(made).text !== identity({ ...made, atoms: made.atoms.map((a, i) => (a.tetra && unplaced.includes(i) ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) }).text)

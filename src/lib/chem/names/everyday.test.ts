@@ -199,7 +199,7 @@ describe("everyday names", () => {
   it.each([
     ..."adipic|fumaric|citric|lactic formic acetic|ethanol".split("|").map((w) => `${w} anhydride`),
     ..."acetylacetone|ethyl acetate|acetamide|ethanol".split("|").map((w) => `${w} oxime`),
-    ..."benzene|butadiene|dimethyl sulfide|pyridine|phenylphosphine|acetylene|(E)-but-2-ene|N-methyl-N-vinylmethanamine|N,N,N',N'-tetramethylbut-2-ene-1,4-diamine".split("|").map((w) => `${w} oxide`),
+    ..."benzene|butadiene|dimethyl sulfide|phenylphosphine|acetylene|(E)-but-2-ene|N-methyl-N-vinylmethanamine|N,N,N',N'-tetramethylbut-2-ene-1,4-diamine".split("|").map((w) => `${w} oxide`),
     ..."dimethylformamide|piperidine|acetonitrile|pyrazine".split("|").map((w) => `${w} N-oxide`),
     ..."cyclohexanol|pyridine|biphenyl|naphthalene".split("|").map((w) => `p-chloro${w}`),
     ..."p-trichlorobenzene|N-methylimidazolidine|N-methylpyridine|lithium|methyl phosphite|dimethylamide|n-cyclohexane".split("|"),

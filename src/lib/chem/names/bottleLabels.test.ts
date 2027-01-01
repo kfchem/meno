@@ -46,7 +46,6 @@ describe("names as labels have them", () => {
   it.each([
     ["L-(-)-tartaric acid", 'Hand and sign do not go together: "L-tartaric acid" is the (+) one.'],
     ["D-(-)-glucose", 'Hand and sign do not go together: "D-glucose" is the (+) one.'],
-    ["morphine 6-sulfate", '"morphine" is a name'],
     ["diacetylmorphine", '"morphine" is a name'],
     ["N-methylmorphine", '"morphine" is a name'],
     ["3-methyladenosine", "The nitrogen at 3"],

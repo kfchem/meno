@@ -107,17 +107,29 @@ function onMadeBond(m: IdentityInput, label: string): IdentityInput | null {
   }) ?? null;
 }
 
+/** A centre whose lone pair has become a bond: the letter said was the whole compound's, which the other ligands' order makes another arrangement. */
+function withLetterOf(before: IdentityInput, at: number, m: IdentityInput): IdentityInput {
+  const said = before.atoms[at].tetra;
+  if (!said) return m;
+  const label = (x: IdentityInput) => cipLabels(x, { centres: [at], bonds: [] }).centres.get(at);
+  const hand = (volume: 1 | -1): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => (i === at ? { ...a, tetra: { neighbours: near(m, at).map((n) => n.to), volume } } : a)) });
+  const was = label(before);
+  const same = ([1, -1] as const).map(hand).find((x) => { const now = label(x); return was && now && "label" in was && "label" in now && was.label === now.label; });
+  return same ?? { ...m, atoms: m.atoms.map(({ tetra, ...a }, i) => (i === at || !tetra ? a : { ...a, tetra })) };
+}
+
 /** Oxygen on the one atom that can have it, phosphorus, arsenic or nitrogen with three groups, a nitrile's nitrogen or a ring's sulfur, or across the one double bond of carbon that is no benzene's. */
 function oxide(m: IdentityInput): IdentityInput | null {
   const open = all(m, (i) => /^(N|P|S|As|Se)$/.test(m.atoms[i].el) && !m.atoms[i].charge && near(m, i).length <= 3 && near(m, i).every((n) => n.order === 1));
   const p = only(open);
-  const rings = benzenes(m.atoms.map((a) => a.el), m.bonds as { a: number; b: number; order: number }[]);
+  // (a ring with nitrogen in it is aromatic as benzene is, and no double bond of it takes the oxygen)
+  const rings = benzenes(m.atoms.map((a) => (a.el === "N" && !a.charge ? "C" : a.el)), m.bonds as { a: number; b: number; order: number }[]);
   const double = m.bonds.flatMap((b, i) => (b.order > 1 && m.atoms[b.a].el === "C" && m.atoms[b.b].el === "C" && !rings.some((r) => r.includes(b.a) && r.includes(b.b)) ? [i] : []));
   if (p != null) {
     const { el, hs } = m.atoms[p];
     const unsure = all(m, (i) => i !== p && m.atoms[i].el === "N").length > 0;
     if (hs) return null;
-    if (el === "P" || el === "As") return added(m, [{ el: "O", hs: 0 }], [{ a: p, b: m.atoms.length, order: 2 }]);
+    if (el === "P" || el === "As") return withLetterOf(m, p, added(m, [{ el: "O", hs: 0 }], [{ a: p, b: m.atoms.length, order: 2 }]));
     if (el === "N") return unsure || double.length ? null : onNitrogen(m);
     // (a ring's sulfur, with the double bonds beside it: "thiophene oxide")
     const beside = near(m, p).map((n) => n.to);
@@ -127,6 +139,9 @@ function oxide(m: IdentityInput): IdentityInput | null {
   const nitrile = only(all(m, (i) => m.atoms[i].el === "N"));
   if (!open.length && !double.length && nitrile != null && near(m, nitrile).length === 1 && near(m, nitrile)[0].order === 3)
     return added({ ...m, atoms: m.atoms.map((a, i) => (i === nitrile ? { ...a, charge: 1 } : a)) }, [{ el: "O", hs: 0, charge: -1 }], [{ a: nitrile, b: m.atoms.length, order: 1 }]);
+  // (the one nitrogen of an aromatic ring: "pyridine oxide", "quinoline oxide", P-62.5)
+  const free = only(all(m, (i) => m.atoms[i].el === "N" && !m.atoms[i].charge && !near(m, i).some((n) => near(m, n.to).some((x) => x.order === 2 && m.atoms[x.to].el === "O"))));
+  if (free != null && near(m, free).length === 2 && rings.some((r) => r.includes(free))) return onNitrogen(m);
   const k = only(double);
   if (open.length || k == null || m.bonds[k].order !== 2 || m.bonds[k].stereo) return null;
   const { a, b } = m.bonds[k];
@@ -225,7 +240,8 @@ function within(m: IdentityInput): IdentityInput | null {
 
 const once = (ways: IdentityInput[]) => [...new Map(ways.map((w) => [identity(w).text, w])).values()];
 
-const A_STEROID = new RegExp(STEROIDS_ONLY, "i");
+/** A name on a steroid's parent, or on another whose numbers the kept names on it have too. */
+export const A_STEROID = new RegExp(STEROIDS_ONLY, "i");
 /** What a name of two such words is of, or null where the last word is no such word. `read`: the name of a compound, with its structures; `placed`: with oxygens on places of its parent. */
 export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens | Ketals) => Read): Read | null {
   const lactoneOf = OF_ACID.exec(name)?.[1];
