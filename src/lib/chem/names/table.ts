@@ -49,6 +49,8 @@ export type Kind =
   | "acid hydrogen"
   /** A substituent with a name of its own. */
   | "prefix"
+  /** What joins like parents, its free valences two or more (P-15.3.1.2). */
+  | "centre"
   /** The principal characteristic group. */
   | "suffix"
   /** An acid whose hydrogen a group named before it takes: the functional class name of an ester. */
@@ -113,6 +115,8 @@ export type Row = {
   at?: "end" | "within";
   /** A numerical term that stands only inside a longer one, or never begins one (P-14.2.1.1.1). */
   joined?: "only" | "never";
+  /** How many groups it has to have on it, its free valence not counted: "phosphoryl" two, "tin hydride" three. */
+  filled?: number;
   rule: string;
   status: Status;
   /** `read`: from a list or an example of the rule; `calculated`: from what the rule says. */
@@ -170,8 +174,9 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^(\d-)?[a-z\u03b2]/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^(\d-)?[a-z\u03b2\u03bb]/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
+  if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
   if (!whole) return null;
   const all = structuresOf(row);

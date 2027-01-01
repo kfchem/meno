@@ -9,6 +9,7 @@ import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
 import { namingOf, type Naming, type Way } from "../perception/locants";
 import { CLASS, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
+import { hydrideUnsettled } from "./writeHydrides";
 import { saltWritten } from "./writeSalts";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
@@ -248,7 +249,7 @@ class Writer {
     const twin = this.near[x].some((n) => n.to !== from && this.inRing(x, n.to)) && !this.inRing(x, from) && this.naming.substituent(x, from).some((w) => this.assembled(w, from));
     // (an ester of nitric, nitrous or a hypohalous acid has its acid's name, P-67.1.3: as a prefix not the preferred one)
     const ester = this.m.atoms[x].el === "O" && this.near[x].some((n) => /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el) || (this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")));
-    const part = { ...made, sure: made.sure && !doubt && !row && !twin && !ester };
+    const part = { ...made, sure: made.sure && !doubt && !row && !twin && !ester && !hydrideUnsettled(this.m, x, false, (i) => this.near[i].some((n) => this.inRing(i, n.to))) };
     this.parts.set(key, part);
     return part;
   }
@@ -512,7 +513,7 @@ class Writer {
       });
       return [...(own ? [{ locant, l: own, out: false }] : []), ...sides];
     }).sort((p, q) => byLocant(p.locant || "1", q.locant || "1"));
-    const between = text && /^\d/.test(core) ? "-" : "";
+    const between = text && /^[\d\u03bb]/.test(core) ? "-" : "";
     const hand = marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "";
     const grouped = items.length > 0;
     return {
@@ -584,7 +585,7 @@ class Writer {
       if (ns.length === 2 && (held[1].length - held[0].length || (held[0].map((p, i) => byLetters(p, held[1][i])).find((d) => d) ?? 0)) > 0) [at[ns[0]], at[ns[1]]] = [at[ns[1]], at[ns[0]]];
     }
     const spots = w.atoms.map((atom, i) => ({ atom, locant: w.locants[i] }));
-    own?.at.forEach((atom, i) => /^[A-Z]/.test(own!.row.locants?.[i] ?? "") && spots.push({ atom, locant: own!.row.locants![i] }));
+    own?.at.forEach((atom, i) => /^[A-Z]/.test(own!.row.locants?.[i] ?? "") && !w.atoms.includes(atom) && spots.push({ atom, locant: own!.row.locants![i] }));
     const taken = !!own && groups.length > 0 && [...principal].every((a) => own!.at.includes(a));
     const suffix = groups.length && !taken ? this.suffix(w, groups) : null;
     for (const s of suffix?.spots ?? []) spots.push(s);
@@ -653,7 +654,8 @@ class Writer {
     const dial = atEnd && groups[0].rank === CLASS.aldehyde && suffix.n === 2 && on.length > 0 && size < 5;
     // (one group on cubane, whose places are all alike: no name of the text shows whether it has one)
     const doubt = dial || (cage && !!own && size === 8 && all === 1) || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
-    return { ...made, sure: made.sure && !doubt && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+    const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (groups.length > 0 || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
+    return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
 
   /** A row of rings in its square brackets, then its endings; a vowel given up is given up inside them (P-31.1.4.3.4): "[1,1'-bi(cyclohexan)]-1-ol". */
