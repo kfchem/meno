@@ -2,6 +2,7 @@
  * A name read: every structure it can be the name of, none chosen, or what stopped the reading and where. The one entry for reading.
  * Two readings that are one compound (`identity`) are one reading.
  */
+import { alkaloidSaid } from "./alkaloids";
 import { cipLabels, impossibleCentres } from "../cip";
 import { identity, type IdentityGroup, type IdentityInput } from "../identity";
 import { smilesWritten } from "../smiles";
@@ -33,7 +34,7 @@ export function readName(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
-  const steroid = steroidSaid(name);
+  const steroid = steroidSaid(name) ?? alkaloidSaid(name);
   if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
   if (steroid) {
     const of = readName(steroid);
