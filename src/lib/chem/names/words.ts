@@ -111,7 +111,7 @@ export class Words {
 
   /** What says which isomer a word is: "1,2-", "o-". */
   isomer(place: number): { key: string; end: number } | null {
-    const list = /(\d+(?:,\d+)*|[omp])-/y;
+    const list = /(\d+'?(?:,\d+'?)*|[omp])-/y;
     list.lastIndex = place;
     const m = list.exec(this.text.low);
     return m ? { key: m[1], end: place + m[0].length } : null;

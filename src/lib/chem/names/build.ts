@@ -63,6 +63,19 @@ const round = (size: number, ring: boolean) => Array.from({ length: ring ? size 
 const pieceOf = ({ atoms, bonds, locants }: Bare, more: Partial<Piece> = {}): Piece => ({ atoms: atoms.map((a) => ({ ...a })), bonds: bonds.slice(), places: new Map(locants.flatMap((l, i) => (l ? [[l, i] as [string, number]] : []))), open: locants.flatMap((l, i) => (l ? [i] : [])), join: null, tail: 0, chain: 0, even: false, faults: new Set(), marks: [], esters: [], ketones: [], ...more });
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
 
+/**
+ * "phenylethylamine": by P-16.5.1.1 a group on a group has brackets, so that without them both are on the nitrogen; but the word is in use for
+ * (phenylethyl)amine too, and neither reading goes before the other. A plain alkyl group stays on the nitrogen: "methylethylamine".
+ */
+function onChain(item: Item, { core }: Group): boolean {
+  const on = item.group;
+  if (!("row" in core.base) || core.base.row.kind !== "parent" || core.base.row.structure !== "N" || core.end || on === "acid hydrogen" || !on.loose || item.locants || !isChain(on.core)) return false;
+  const [inner] = on.items;
+  return !inner.locants && inner.group !== "acid hydrogen" && (!inner.group.loose || isAmino(inner.group.core)) && (inner.group.items.length > 0 || !isChain(inner.group.core));
+}
+const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
+const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
+
 /** The row, and the row by the other numbering its word is used with. */
 const numberings = (row: Row): Row[] => (row.otherLocants ? [row, { ...row, locants: row.otherLocants, also: undefined }] : [row]);
 
@@ -159,7 +172,8 @@ export class Builder {
 
   private item(p: Piece, item: Item, g: Group): Piece[] {
     const on = this.said(g.core.from, g.core.to);
-    const pieces = item.group === "acid hydrogen" ? [] : this.group(item.group);
+    const made = item.group === "acid hydrogen" ? [] : this.group(item.group);
+    const pieces = onChain(item, g) ? made.map((q) => ({ ...q, faults: new Set([...q.faults].filter((f) => f !== "place" && f !== "bracket")) })) : made;
     if (p.first != null && (item.locants ? item.locants.length === 1 && /^[omp]$/.test(item.locants[0]) : item.n === 1)) {
       const way = item.locants ? [p.places.get(item.locants[0])!, ...(item.n === 2 ? [p.first] : [])] : [p.first];
       return pieces.map((q) => this.joined(p, q, way, item, []));

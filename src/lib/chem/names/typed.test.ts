@@ -57,3 +57,28 @@ describe("diazoamino: three nitrogens in a row (P-68.3.1.4.2), not a diazo group
   ]);
   refuses([["diazoamine", /carbon/]]);
 });
+
+describe("groups before amine without brackets: on the nitrogen, or on the group before it", () => {
+  // (P-16.5.1.1 puts a group on a group in brackets, which leaves the nitrogen for both here; the words are in use for the other as well)
+  reads([
+    ["phenylethylamine", "c1ccccc1NCC", "NCCc1ccccc1", "NC(C)c1ccccc1"],
+    ["aminoethylamine", "NNCC", "NCCN", "NC(C)N"],
+    ["hydroxyethylamine", "ONCC", "NCCO", "NC(C)O"],
+    ["cyclohexylmethylamine", "C1CCCCC1NC", "NCC1CCCCC1"],
+    // (the group on the nitrogen of the first amino is without its brackets either way)
+    ["dimethylaminoethylamine", "NCCN(C)C", "NC(C)N(C)C"],
+    // (a place says it, and so does a word of alkyl groups only)
+    ["2-phenylethylamine", "NCCc1ccccc1"],
+    ["N-phenylethylamine", "c1ccccc1NCC"],
+    ["methylethylamine", "CNCC"],
+  ]);
+});
+
+describe("words of several compounds, joined", () => {
+  reads([
+    ["4,4'-bitolyl", "Cc1ccc(cc1)-c1ccc(C)cc1"],
+    ["3,3'-bitolyl", "Cc1cccc(c1)-c1cccc(C)c1"],
+  ]);
+  reads([["bitolyl", "Cc1ccc(cc1)-c1ccc(C)cc1", "Cc1cccc(c1)-c1cccc(C)c1", "Cc1ccccc1-c1ccccc1C"]]);
+  refuses([["bixylenol", /not whole/]]);
+});

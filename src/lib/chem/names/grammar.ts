@@ -284,7 +284,7 @@ export class Grammar {
       const closes = this.low[many.end] === "(" ? 1 : 0;
       return this.cores(inner, false).flatMap(({ core, end }) => {
         const { base } = core;
-        const ring = !("rings" in base) && ("row" in base ? (base.row.kind === "parent" || base.row.kind === "prefix") && fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined).bonds.length >= fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined).atoms.length : base.ring);
+        const ring = !("rings" in base) && ("row" in base ? (base.row.kind === "parent" || base.row.kind === "prefix") && ringed(base.row, base.isomer) : base.ring);
         const group = core.end && core.end.row.kind === "valence" && !core.end.row.structure && core.end.n === 1 && !core.end.locants;
         if (!ring || core.unsaturated.length || core.hydrogens || (core.end && !group) || (closes && this.low[end] !== ")")) return [];
         // (without places only where there is one way: the six of benzene are alike)
@@ -347,6 +347,13 @@ export class Grammar {
       }),
     );
   }
+}
+
+/** Whether a row is a ring to join to others like it: not a word of several compounds without which one ("tolyl", "xylenol"). */
+function ringed(row: Row, isomer?: string): boolean {
+  if (!row.structure && !isomer && !row.skeleton) return false;
+  const f = fragmentOf(row, isomer ? row.isomers![isomer] : undefined);
+  return f.bonds.length >= f.atoms.length;
 }
 
 const FREE = FREE_VALENCES.find((r) => r.value === 1 && !r.structure)!;

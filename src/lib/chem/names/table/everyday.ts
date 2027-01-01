@@ -17,6 +17,9 @@ const HYDROCARBONS: Row[] = [
   old("carbon tetrabromide", "functional", "C(Br)(Br)(Br)Br", "P-61.3.1", undefined, none),
 ];
 
+/** Two toluenes joined: the places of the join and of the methyl groups are the same two, whichever ring carbon is 1. */
+const BITOLYL: Row = { word: "bitolyl", kind: "functional", isomers: { "2,2'": "CC1=C(C=CC=C1)C1=C(C)C=CC=C1", "3,3'": "CC1=CC(=CC=C1)C1=CC(C)=CC=C1", "4,4'": "CC1=CC=C(C=C1)C1=CC=C(C)C=C1" }, ...none, rule: "P-28.2.1", status: "read", source: "calculated" };
+
 /** Alcohols, phenols and a thiol. */
 const ALCOHOLS: Row[] = [
   old("isopropanol", "functional", "CC(O)C", "P-63.1.2", undefined, none),
@@ -181,4 +184,4 @@ export const DERIVATIVES: Row[] = [
   ANHYDRIDE,
 ];
 
-export const EVERYDAY: Row[] = [...HYDROCARBONS, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];
+export const EVERYDAY: Row[] = [...HYDROCARBONS, BITOLYL, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];
