@@ -116,6 +116,12 @@ const ALIKE: [string, string][] = [
   ["2H,6H-bis([1,3]dioxolo)[4,5-b:4',5'-e]pyridine", "C1Oc2cc3OCOc3nc2O1"],
   ["2H,6H-bis[1,3]dioxolo[4,5-b:4',5'-e]pyridine", "C1Oc2cc3OCOc3nc2O1"],
   ["tribenzo[a,c,h]phenazine", "c1ccc2c(c1)c1ccccc1c1nc3c4ccccc4ccc3nc21"],
+  // (rings on rings that are on others, and three different ones on the last, P-25.3.4.1.1)
+  ["pyrido[1'',2'':1',2']imidazo[4',5':5,6]pyrazino[2,3-b]phenazine", "c1ccn2c(c1)nc1nc3cc4nc5ccccc5nc4cc3nc12"],
+  ["furo[2',3':4,5]pyrrolo[2,3-b]imidazo[4,5-e]pyrazine", "C1=CC2=NC3=NC4=NC=NC4=NC3=C2O1"],
+  ["dibenzo[4,5:6,7]cycloocta[1,2-c]furan", "C1=C2C=C3C=CC=CC3=C3C=CC=CC3=CC2=CO1"],
+  ["dithieno[2',3':3,4;2'',3'':6,7]cyclohepta[1,2-d]imidazole", "C1=NC2=C3C=CSC3=CC3=C(SC=C3)C2=N1"],
+  ["benzo[b]furo[2,3-d]thieno[2,3-f]oxepine", "c1ccc2c(c1)oc1ccsc1c1ccoc12"],
   ["triimidazo[1,2-a:1',2'-c:1'',2''-e][1,3,5]triazine", "c1cn2c(n1)n1ccnc1n1ccnc21"],
 ];
 
@@ -133,10 +139,6 @@ describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
   it("gives each place of hydrogen that is not said", () => expect(read("pyrrolo[2,3-d]pyrimidine")).toEqual(expect.arrayContaining([of("c1ncc2cc[nH]c2n1")])));
   it.each([
     // (a third in the row, one beside the two, two alike on the ring between)
-    ["pyrido[1'',2'':1',2']imidazo[4',5':5,6]pyrazino[2,3-b]phenazine", "fused to a ring that is itself fused"],
-    ["furo[2',3':4,5]pyrrolo[2,3-b]imidazo[4,5-e]pyrazine", "fused to a ring that is itself fused"],
-    ["dibenzo[4,5:6,7]cycloocta[1,2-c]furan", "fused to a ring that is itself fused"],
-    ["dithieno[2',3':3,4;2'',3'':6,7]cyclohepta[1,2-d]imidazole", "fused to a ring that is itself fused"],
     // (the ring between without its places, the one at the end without its own, no primes, primes on the wrong one)
     ["benzo[5,6]cyclohepta[b]pyridine", "does not say how the rings"],
     ["furo[4,5]pyrrolo[2,3-c]pyridine", "does not say how the rings"],
@@ -174,7 +176,6 @@ describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
     ["tribenzo[b,c,f]azepine", "does not say how the rings"],
     ["triimidazo[1,2-a:1',2'-c:1',2'-e][1,3,5]triazine", "does not say how the rings"],
     ["trithiolo[2,3-b:2',3'-d:2'',3''-f]azepine", "needs the places of its atoms"],
-    ["benzo[b]furo[2,3-d]thieno[2,3-f]azepine", "Three different rings"],
     ["triazolo[4,5-d]pyrimidine", "needs the places of its atoms"],
     ["7H-imidazo[4,5-d]pyrimidine", "numbers of their own"],
     ["5H-benzo[b]indole", "numbers of their own"],

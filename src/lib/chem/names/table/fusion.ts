@@ -28,6 +28,12 @@ export const CONTRACTED: Readonly<Record<string, readonly string[]>> = {
 /** Of these, the ones kept for other than preferred names (P-25.3.2.2.3). */
 export const CONTRACTED_ELSE: ReadonlySet<string> = new Set(["quinoline", "isoquinoline", "acenaphthylene", "perylene"]);
 
+/** Systems in use with other numbers than the shapes of their rings give (P-25.3.2.3.1): which are meant a name does not say, and none of them is read. */
+export const NUMBERED_TWO_WAYS: ReadonlySet<string> = new Set([
+  "cyclopropa[5',6']benzo[1',2':7,8]azuleno[5,6-b]oxirene",
+  "furo[3,2-b]furo[3'',2'':1',2']indeno[4',5':5,6]cyclohepta[1,2-c]furan",
+]);
+
 /** A ring of carbon that others are fused to, its size in brackets before it (P-25.3.2.1.1). */
 export const ANNULENE = "annulene";
 

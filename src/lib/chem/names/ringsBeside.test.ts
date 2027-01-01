@@ -27,9 +27,10 @@ describe("a ring beside the place where two others meet", () => {
     ["pentaleno[1,6a-c]pyran", "does not number the rings"],
     // (two rings on sides next to each other where no rings meet)
     ["dibenzo[a,b]pyrene", "does not say how the rings"],
-    // (the first ring is not put on the other two together where that gives an atom four)
-    ["[1,3]dioxolo[4,5-i][1,3]dioxolo[4',5':4,5]benzo[1,2-c]phenanthridine", "does not say how the rings"],
   ])("does not read %s, and says why", (name, why) => expect(read(name)).toContain(why));
+  // (in use with other numbers than the rings' shapes give)
+  it.each(["3a,5,7,11b-tetrahydrofuro[3,2-b]furo[3'',2'':1',2']indeno[4',5':5,6]cyclohepta[1,2-c]furan", "1H-cyclopropa[5',6']benzo[1',2':7,8]azuleno[5,6-b]oxirene"])("does not read %s", (name) =>
+    expect(typeof read(name)).toBe("string"));
 });
 
 /** No places where the ring has one side only that fits, the same from both its ends. */

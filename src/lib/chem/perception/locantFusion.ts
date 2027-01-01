@@ -113,7 +113,7 @@ function meetIn(one: readonly number[], ones: readonly number[], other: readonly
 }
 
 /** Every way the rings can be put down, no two on each other. */
-function layouts(way: number[][], shapes: Record<number, number[][]>, off: number, first = 0): Laid[] | null {
+function layouts(way: number[][], shapes: Record<number, number[][]>, off: number, first: number, flatFives: boolean): Laid[] | null {
   const shared = way.map((r, i) => r.map((a, k) => way.findIndex((o, j) => j !== i && o.some((b, m) => b === r[(k + 1) % r.length] && o[(m + 1) % o.length] === a))));
   const order = [first];
   for (let i = 0; i < order.length; i++) for (const j of shared[order[i]]) if (j >= 0 && !order.includes(j)) order.push(j);
@@ -135,6 +135,7 @@ function layouts(way: number[][], shapes: Record<number, number[][]>, off: numbe
         for (let b = 0; b < faces.length && fits; b++) {
           const j = shared[i][b];
           if (j < 0 || !spots[j]) continue;
+          if (!flatFives && way[i].length === 5 && way[j].length === 5 && faces[b] % 180 === 90) fits = false;
           const [p, q] = [way[i][b], way[i][(b + 1) % way[i].length]];
           const theirs = spots[j].faces[way[j].findIndex((a, m) => a === q && way[j][(m + 1) % way[j].length] === p)];
           // (the first one holds it; one more that it closes round to may be `off` by so much)
@@ -184,7 +185,7 @@ const less = (a: readonly number[], b: readonly number[]) => {
 /** How many rings stand in a horizontal row as a system is laid out (P-25.3.2.3.3 (a)); 0 where it cannot be. */
 export function longestRow(rings: readonly (readonly number[])[]): number {
   const way = oriented(rings);
-  const all = way && way.every((r) => r.length < 9) ? layouts(way, SHAPES, OFF) : null;
+  const all = way && way.every((r) => r.length < 9) ? layouts(way, SHAPES, OFF, 0, true) : null;
   return Math.max(0, ...(all ?? []).map((laid) => -counts(laid)[0]));
 }
 
@@ -195,39 +196,37 @@ export type Oriented = [Numbered[] | null, Numbered[] | null, Numbered[]];
 
 /**
  * The numberings of a fused system from every orientation the rules leave, its atoms in the order of their locants. `carbon`: whether an atom
- * is one. One answer, or where a ring is out of shape one for each ring put down first, which must all say the same. Null where the system
+ * is one; `flatFives`: whether two rings of five may stand one on the other, the side between them level. One answer, or where a ring is out of shape one for each ring put down first, which must all say the same. Null where the system
  * cannot be laid out, has a ring of more than eight atoms, or an atom inside it that is not carbon.
  */
-export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean): Oriented[] | null {
+export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean, flatFives = true): Oriented[] | null {
   const way = oriented(rings);
   if (!way || way.some((r) => r.length > 8)) return null;
   // (no ring is drawn out of shape where none needs to be, P-25.3.2.3.2: only a ring of four, which the figure has square, is asked both ways,
   // for the numbers such systems have in general use are those of it leaning; whether there is a way at all is the same for the mirror image)
-  const upright = layouts(way, SHAPES, 0);
+  const upright = layouts(way, SHAPES, 0, 0, flatFives);
   if (upright?.length) {
-    // (two rings of five and a third about one atom at the edge: which of the two is drawn with its right angles there is open, so both ways are asked)
-    const crowded = (edgeOf(way) ?? []).some((a) => { const at = way.filter((r) => r.includes(a)); return at.length > 2 && at.filter((r) => r.length === 5).length > 1; });
-    const one = orientedFrom(way, free ? { ...SHAPES, 4: FREE[4], ...(crowded ? { 5: LEANING_FREE } : {}) } : SHAPES, 0, [0], carbon, false);
+    const one = orientedFrom(way, free ? { ...SHAPES, 4: FREE[4] } : SHAPES, 0, [0], carbon, false, flatFives);
     return one && [one];
   }
   // (which ring takes up what is out of shape goes by the one put down first: each is, and all must reach a drawing and say the same)
   const firsts = way.map((_, i) => i);
-  const from = firsts.map((i) => layouts(way, { ...SHAPES, 5: LEANING }, OFF, i));
+  const from = firsts.map((i) => layouts(way, { ...SHAPES, 5: LEANING }, OFF, i, flatFives));
   if (from.some((all) => !all)) return null;
   const turned = from.some((all) => !all!.length);
   // (a ring smaller than six would be the one out of shape, and which way is open)
   if (turned && (way.length !== 4 || way.some((r) => r.length < 6))) return null;
   const shapes = turned ? TURNED : { ...(free ? FREE : SHAPES), 5: free ? LEANING_FREE : LEANING };
-  const out = (turned ? [firsts] : firsts.map((i) => [i])).map((some) => orientedFrom(way, shapes, OFF, some, carbon, turned));
+  const out = (turned ? [firsts] : firsts.map((i) => [i])).map((some) => orientedFrom(way, shapes, OFF, some, carbon, turned, flatFives));
   return out.some((o) => !o) ? null : (out as Oriented[]);
 }
 
 /** What the rules leave of the ways the rings can be put down with one of `firsts` put down first. */
-function orientedFrom(way: number[][], shapes: Record<number, number[][]>, off: number, firsts: readonly number[], carbon: (a: number) => boolean, turned: boolean): Oriented | null {
+function orientedFrom(way: number[][], shapes: Record<number, number[][]>, off: number, firsts: readonly number[], carbon: (a: number) => boolean, turned: boolean, flatFives: boolean): Oriented | null {
   let best: number[] | null = null;
   let kept: { laid: Laid; counted: number[] }[] = [];
   for (const side of [way, way.map((r) => r.slice().reverse())]) {
-    const all = firsts.map((first) => layouts(side, shapes, off, first));
+    const all = firsts.map((first) => layouts(side, shapes, off, first, flatFives));
     if (all.some((a) => !a)) return null;
     for (const laid of all.flatMap((a) => a!)) {
       const counted = counts(laid);
