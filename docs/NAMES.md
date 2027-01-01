@@ -272,7 +272,7 @@ Like parents about one carbon or nitrogen that carries groups are read with the 
 
 A lambda-5 phosphorus of a chain with hydroxy and oxido and no oxo ("4-hydroxy-4-oxido-3,5-dioxa-4lambda5-phosphaheptane") has hydrogen on phosphorus by its letters. Names of lipids are in use so for the phosphoric diester: the O(-) is the one of P(+)-O(-), which is another form of P=O (P-74.2.1.4). They are read as that where the phosphorus stands between two oxygens of the chain, so that nothing else has room, and are refused elsewhere.
 
-The N of an amino acid's amide is the amide's; that of beta-alaninamide's amine is N3. "N-acetyl-beta-alaninamide" is refused, since it is written for both.
+In "beta-alaninamide" N is the amide's nitrogen (P-66.1.1.3.1.1) and N3 the amine's. "N-acetyl-beta-alaninamide" is refused, since it is written for both.
 
 ### As labels have them
 
