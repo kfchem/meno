@@ -11,6 +11,7 @@ import { Grammar, OverBudget, type Whole } from "./grammar";
 import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
+import { sugarNamed } from "./sugars";
 import { UNCLEAR } from "./table/everyday";
 import { handOfSide } from "./stereoparents";
 import { handAtWord } from "./table/amino";
@@ -40,7 +41,7 @@ export function readName(typed: string): NameRead {
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
-  const made = peptide(name) ?? several(name);
+  const made = sugarNamed(name, (of) => part(of, "compound")) ?? peptide(name) ?? several(name);
   const read = !made ? handedPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }

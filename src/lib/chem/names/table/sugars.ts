@@ -1,0 +1,54 @@
+/**
+ * The words of sugars' names (P-102). A configurational prefix says, in a D sugar, on which side each OH stands in the Fischer projection from the
+ * lowest numbered centre on ("R" right, "L" left); in an L sugar every one is on the other side. A kept name is a prefix and a chain, and no more:
+ * the hands stand here once.
+ */
+export const PREFIXES: Readonly<Record<string, string>> = {
+  glycero: "R",
+  erythro: "RR", threo: "LR",
+  ribo: "RRR", arabino: "LRR", xylo: "RLR", lyxo: "LLR",
+  allo: "RRRR", altro: "LRRR", gluco: "RLRR", manno: "LLRR", gulo: "RRLR", ido: "LRLR", galacto: "RLLR", talo: "LLLR",
+};
+
+/** A name that is kept (tables 10.2 and 10.3, P-102.5.3.2): its prefix, the atoms of its chain, its carbonyl group's place, and the places without OH. */
+export type KeptSugar = { prefix: string; chain: number; carbonyl: number; deoxy?: readonly number[] };
+const aldoses = (chain: number, names: Record<string, string>) => Object.entries(names).map(([stem, prefix]): [string, KeptSugar] => [stem, { prefix, chain, carbonyl: 1 }]);
+const ketoses = (chain: number, names: Record<string, string>) => Object.entries(names).map(([stem, prefix]): [string, KeptSugar] => [stem, { prefix, chain, carbonyl: 2 }]);
+const changed = (stem: string, prefix: string, chain: number, ...deoxy: number[]): [string, KeptSugar] => [stem, { prefix, chain, carbonyl: 1, deoxy }];
+export const KEPT_SUGARS: Readonly<Record<string, KeptSugar>> = Object.fromEntries([
+  ...aldoses(4, { erythr: "erythro", thre: "threo" }),
+  ...aldoses(5, { rib: "ribo", arabin: "arabino", xyl: "xylo", lyx: "lyxo" }),
+  ...aldoses(6, { all: "allo", altr: "altro", gluc: "gluco", mann: "manno", gul: "gulo", id: "ido", galact: "galacto", tal: "talo" }),
+  ...ketoses(4, { erythrul: "glycero" }),
+  ...ketoses(5, { ribul: "erythro", xylul: "threo" }),
+  ...ketoses(6, { psic: "ribo", fruct: "arabino", sorb: "xylo", tagat: "lyxo" }),
+  changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6), changed("quinov", "gluco", 6, 6), changed("deoxyrib", "ribo", 5, 2),
+]);
+
+/** The chain of a systematic name (P-102.5.1, P-102.5.2.3): "hex" of hexose and hex-2-ulose. */
+export const CHAINS: Readonly<Record<string, number>> = { tri: 3, tetr: 4, pent: 5, hex: 6, hept: 7, oct: 8, non: 9, dec: 10 };
+/** From the anomeric atom to the one whose oxygen is in the ring (P-102.3.4.1). */
+export const SUGAR_RINGS: Readonly<Record<string, number>> = { oxir: 1, oxet: 2, furan: 3, pyran: 4, septan: 5 };
+/** Another element in place of oxygen (P-102.5.5). */
+export const IN_PLACE_OF_O: Readonly<Record<string, string>> = { thio: "S", seleno: "[Se]", telluro: "[Te]" };
+/** Disaccharides by their kept names (P-102.7.1), as the names made by the rule. */
+export const DISACCHARIDES: Readonly<Record<string, string>> = {
+  sucrose: "beta-D-fructofuranosyl alpha-D-glucopyranoside",
+  trehalose: "alpha-D-glucopyranosyl alpha-D-glucopyranoside",
+  lactose: "beta-D-galactopyranosyl-(1->4)-?D-glucopyranose",
+  maltose: "alpha-D-glucopyranosyl-(1->4)-?D-glucopyranose",
+  cellobiose: "beta-D-glucopyranosyl-(1->4)-?D-glucopyranose",
+};
+/** Esters said after the name (P-102.5.6.1.1), by their acyl groups; the halogens of "acetobromo-". */
+export const SUGAR_ESTERS: Readonly<Record<string, string>> = { acetate: "acetyl", benzoate: "benzoyl" };
+export const ACETOHALO: Readonly<Record<string, string>> = { fluoro: "fluoride", chloro: "chloride", bromo: "bromide", iodo: "iodide" };
+export const AT_ANOMER: Readonly<Record<string, string>> = { fluoride: "F", chloride: "Cl", bromide: "Br", iodide: "I", azide: "N(=[N+]=[N-])" };
+export const TIMES: Readonly<Record<string, number>> = { di: 2, tri: 3, tetra: 4, penta: 5, hexa: 6, hepta: 7, octa: 8, bis: 2, tris: 3, tetrakis: 4, pentakis: 5 };
+/** An atom that takes one group or two, and is in no group of a sugar: the group is read on it, and found again by it. */
+export const HOLDER = { word: "germane", el: "Ge" };
+/** The rings a name without one may be of, in the order they are given; the prefixes that say there is none; the sugar of one centre; H in place of OH; all OH acetylated, with a halogen. */
+export const COMMON_RINGS: readonly string[] = ["pyran", "furan"];
+export const CHAIN_ONLY: readonly string[] = ["aldehydo", "keto"];
+export const TRIOSE_WORD = "glyceraldehyde";
+export const WITHOUT_O = "deoxy";
+export const ACETO = "aceto";
