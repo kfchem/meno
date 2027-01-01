@@ -11,7 +11,7 @@ const rings = (word: string, structure: string, rule: string, locants: string, m
   old(word, "parent", structure, rule, locants.split(" ").map((l) => (l === "." ? "" : l)), { mancude: true, fused: true, ...more });
 
 const DIMETHYLANILINE = "CN(C)C1=CC=C(C=C1)";
-/** Carbon 9, its first ring, carbon 10, the second ring, and the bridge, numbered on from the end at carbon 10 (P-25.4.3). */
+/** Carbon 9, its first ring, carbon 10, the second ring, and the bridge, numbered on from the end at carbon 10 (P-25.4.4). */
 const TRIPTYCENE = ["C12C3=CC=CC=C3C(C4=CC=CC=C41)C5=CC=CC=C25", "9 9a 1 2 3 4 4a 10 10a 5 6 7 8 8a 11 16 15 14 13 12"] as const;
 
 export const DYES: Row[] = [
