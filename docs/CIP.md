@@ -403,6 +403,42 @@ places whose two ways make two compounds, on every figure the figure
 reader's tests read, as read and with nothing read, wherever the count
 counts.
 
+## A letter that hangs on an open place
+
+Rules 3 to 5 read the descriptors of other units on the way. A unit has its
+letter only if it is the same whichever way the places with no
+configuration given are set; else it is *open*
+(lib/chem/cip `whicheverWay`). Two centres given of cyclohexane-1,3,5-triol
+have none while the third is open: with it on their side each is
+pseudoasymmetric, on the other side neither is a unit.
+
+- **It is asked from outside the ranker**, as a mesomeric system's usual
+  structures are. The ranker reads a place with no configuration for none
+  and keeps it (`Prepared.unset`); the place is then set each way and the
+  unit worked out again, as often as it goes on to read another. To call
+  every such place met unknown in the ranker itself would be too strict:
+  two ligands can be told apart whichever way a place in both is set.
+- **Only what is read is set.** Rules 1a to 2 read no descriptor, so a
+  letter they give is worked out once, whatever else is open. A place two
+  of whose ligands are alike by every rule there - an isopropyl's CH - is
+  none whichever way, and is not set.
+- **A place is set though its two ways are one compound as things stand.**
+  Of cyclopropane-1,2,3-triol with two hands given trans, the third either
+  way is one compound; but it decides which of the two is the one on a side
+  by itself, and so their letters.
+- **Each way is asked whether the unit is one in it** (lib/chem/identity
+  `unitsOf`): it can be one with a place set one way and not the other.
+- **Centres a ring system ties to each other are set together.** One tied
+  to a centre given is not open, and is read for none, as before.
+- **Sixty-four ways at the most** (`MOST_WAYS`), six centres each way; past
+  it the unit is said open. The first two ways that differ end it.
+- **A double bond left open** that the ranking meets leaves the unit open at
+  once (`bond`): it is not set each way.
+- **A name's letters** are first settled by the letters alone, hands not yet
+  set read for none (`anyWay`), then asked again as here: a letter that
+  hangs on a hand the name does not give is refused. No name is written for
+  a hand given whose letter is open.
+
 ## No label, and why
 
 A unit with no label always says why; none is ever guessed.
@@ -410,7 +446,7 @@ A unit with no label always says why; none is ever guessed.
 | Why | What it means |
 |---|---|
 | alike | Two of its ligands are alike by every rule, rule 6 with them: no centre, or no E/Z. Or its configuration sets nothing by Meno's identity: turned over, the structure is the same structure (lib/chem/identity `unitsOf`, the one test of a unit), so a label goes only on a unit. A cage's atom is the exception: an atom joined to another by three paths with three atoms or fewer between (a bridgehead of norbornane, of camphor; quinuclidine's N - lib/chem/perception/cages `cageAtoms`, the one answer the stereo count asks too) keeps the label the ranking gives, since turned alone it makes no structure, yet its configuration is real - camphor is (1R,4R). Measured on the validation suite, the ranking and identity agree on every labelled unit. |
-| open | Telling two ligands apart needs a double bond the drawing leaves open. |
+| open | Its descriptor hangs on a place the drawing leaves open: a double bond, or a centre, an allene's axis or an odd cumulene (*A letter that hangs on an open place*). |
 | unsure | A ligand it would have to look past cannot be told from the drawing - a charged or radical system whose usual structures give different labels, or more of them than the cap, a metal, a star - or it is no centre the rules can complement, which takes a tetrahedron: three bonds and no lone pair; three bonds and two lone pairs (a three-bonded halogen such as the I of an aryl-lambda3-iodane or the Cl of ClF3 is T-shaped, its three ligands in one plane with it); four bonds and a lone pair (SF4, a sulfurane SR4, TeCl4: a see-saw, whose configuration is a five-coordinate polyhedron's, not R or S's); four bonds and two lone pairs (IF4-, XeF4: square planar). |
 | large | Its digraph grows past 400,000 nodes, or its ranking past a million comparisons. |
 | impossible | A cage's bridgehead, or a small fused bicycle's junction, drawn the way round its ring system cannot take with the centre it is tied to: in,out (its three bridges' volumes about the two the same, not opposite), or joined trans. No label for a compound that cannot be. |

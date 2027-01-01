@@ -19,14 +19,18 @@ import { Digraph, HYDROGEN, NODE_BUDGET, PHANTOM, STEP_BUDGET, TooLarge, type Bu
 import { lonePairs, MOST_STRUCTURES, prepared, type Prepared } from "./prepare";
 import { parity, Ranker, RULE_5, Unknown } from "./rank";
 import { runsThrough } from "../perception/stereo/runs";
-import { smallRingSidesDropped } from "../perception/stereo/candidates";
+import { candidates, smallRingSidesDropped } from "../perception/stereo/candidates";
+import type { Place as OpenPlace } from "../perception/stereo/open";
 import { cageAtoms } from "../perception/cages";
 import { tiesOf, volumeOfThree } from "../perception/stereo/ties";
 
 /**
  * Why a unit has no descriptor:
  * - `alike`: two of its ligands are alike, by every rule (no centre);
- * - `open`: it hangs on a double bond the drawing leaves open (`bond`);
+ * - `open`: it hangs on a place the drawing leaves open: a double bond
+ *   (`bond`), or a centre, an allene's axis or an odd cumulene, which set
+ *   one way gives it another descriptor than set the other, or none
+ *   (`whicheverWay`);
  * - `unsure`: a ligand it would have to look past cannot be told from the
  *   drawing - a charged or radical mesomeric system whose usual structures
  *   give different labels, or more of them than `MOST_VARIANTS`, a metal, a
@@ -339,6 +343,101 @@ function agreed(p: Prepared, unit: (q: Prepared) => Said, variants: (systems: nu
   return said.size === 1 ? plain(results[0]) : no("unsure");
 }
 
+/**
+ * The most times one unit is worked out with its open places set
+ * (`whicheverWay`): six open centres it hangs on, each way with each. Past
+ * it the unit is said open, never guessed.
+ */
+export const MOST_WAYS = 64;
+
+/** A structure as it is worked on: made ready for the rules, and made so again with each usual structure of its mesomeric systems (`agreed`). */
+type Working = { p: Prepared; variants: (systems: number[]) => Prepared[] };
+
+/** The structures `input` is with the open place `at` set each of its ways, a tied centre's (perception/stereo/ties) with the centres it is tied to. */
+function waysOf(p: Prepared, place: OpenPlace): IdentityInput[] {
+  const { input } = p;
+  if (place.kind === "centre") {
+    const ties = tiesOf(input).filter((t) => input.atoms[t.a] && input.atoms[t.b]);
+    const about = (at: number) => [...p.around[at], ...(p.hs[at] ? [-1] : [])];
+    return ([1, -1] as const).flatMap((volume): IdentityInput[] => {
+      const set = new Map<number, 1 | -1>([[place.at, volume]]);
+      const todo = [place.at];
+      while (todo.length) {
+        const from = todo.pop()!;
+        for (const t of ties) {
+          if (t.a !== from && t.b !== from) continue;
+          const [to, tf, tt] = t.a === from ? [t.b, t.ta, t.tb] : [t.a, t.tb, t.ta];
+          const wanted = -volumeOfThree(about(from), set.get(from)!, tf);
+          const given = input.atoms[to].tetra;
+          // (a centre given that it is tied to: the one way that goes with it)
+          if (given && volumeOfThree(given.neighbours, given.volume, tt) !== wanted) return [];
+          if (given || set.has(to)) continue;
+          set.set(to, volumeOfThree(about(to), 1, tt) === wanted ? 1 : -1);
+          todo.push(to);
+        }
+      }
+      return [{ ...input, atoms: input.atoms.map((a, i) => (set.has(i) ? { ...a, tetra: { neighbours: about(i), volume: set.get(i)! } } : a)) }];
+    });
+  }
+  const [i, j] = place.ends;
+  const refs = ([[i, j], [j, i]] as const).map(([e, f]) => p.around[e].find((n) => n !== f && n !== runsThrough(near(p, e), f)));
+  if (refs[0] == null || refs[1] == null) return [];
+  const unit = { atoms: [i, j] as [number, number], refs: [refs[0], refs[1]] as [number, number] };
+  if (place.kind === "axis") return ([1, -1] as const).map((sense) => ({ ...input, axes: [...(input.axes ?? []), { ...unit, sense }] }));
+  if (place.kind === "cumulated") return [true, false].map((cis) => ({ ...input, cumulated: [...(input.cumulated ?? []), { ...unit, cis }] }));
+  return [];
+}
+
+/**
+ * A unit's result whichever way the places the drawing leaves open are set
+ * (docs/CIP.md, *A letter that hangs on an open place*). Rules 3 to 5 read
+ * the descriptors of other units, and read a centre, an axis or an odd
+ * cumulene with no configuration for none; the ranker keeps each it read so
+ * (`Prepared.unset`). Where a configuration can stand there, it is set each
+ * way and the unit worked out again, as often as it goes on to read another
+ * - so a place its ranking never comes to costs nothing. The descriptor is
+ * the unit's where every way gives that one; else it is open.
+ */
+function whicheverWay(w: Working, unit: (q: Prepared) => Said, onUnit: (r: CipResult, input: IdentityInput) => CipResult, openAt: () => ReadonlyMap<number, OpenPlace>, working: (input: IdentityInput) => Working): CipResult {
+  let left = MOST_WAYS;
+  let one: CipResult | undefined;
+  // (a way that gives another result than the one before, or cannot be told: the answer, and no more are asked)
+  const differs = (now: Working, set: ReadonlySet<OpenPlace>): CipResult | null => {
+    const read = new Set<number>();
+    const said = agreed(now.p, (q) => {
+      q.unset.clear();
+      const r = unit(q);
+      for (const a of q.unset) read.add(a);
+      return r;
+    }, now.variants);
+    // (a double bond left open, an unsure ligand, a digraph too large: so whichever way the rest is set)
+    if ("why" in said && said.why !== "alike") return said;
+    let next: OpenPlace | undefined;
+    for (const a of read) {
+      const at = openAt().get(a);
+      if (at && !set.has(at) && !(at.kind === "centre" && now.p.input.atoms[a].tetra)) {
+        next = at;
+        break;
+      }
+    }
+    if (next) {
+      const ways = waysOf(now.p, next);
+      if (!ways.length) return no("open");
+      for (const way of ways) {
+        const other = differs(working(way), new Set([...set, next]));
+        if (other) return other;
+      }
+      return null;
+    }
+    if (--left < 0) return no("open");
+    // (a label only on a unit of the structure as it is set: turned over, a centre can leave the same compound one way and not the other)
+    const here = onUnit(said, now.p.input);
+    one ??= here;
+    return JSON.stringify(one) === JSON.stringify(here) ? null : no("open");
+  };
+  return differs(w, new Set()) ?? one!;
+}
+
 /** The tied centres of a cage or a small fused bicycle that are given the way round no ring system can take: every one `cipLabels` calls `impossible`. */
 export function impossibleCentres(input: IdentityInput): Set<number> {
   const impossible = new Set<number>();
@@ -357,44 +456,59 @@ export function impossibleCentres(input: IdentityInput): Set<number> {
  */
 export function cipLabels(
   input: IdentityInput,
-  ask?: { centres?: Iterable<number>; bonds?: Iterable<number>; axes?: Iterable<number>; cumulated?: Iterable<number>; /** By the ligands alone, whether or not the rings can be built so: for who is still setting hands, not for what is shown. */ anyWay?: boolean },
+  ask?: { centres?: Iterable<number>; bonds?: Iterable<number>; axes?: Iterable<number>; cumulated?: Iterable<number>; /** By the ligands alone, whether or not the rings can be built so, and a place not yet set read for none: for who is still setting hands, not for what is shown. */ anyWay?: boolean },
 ): { centres: Map<number, CipResult>; bonds: Map<number, CipResult>; axes: Map<number, CipResult>; cumulated: Map<number, CipResult> } {
   // (a double bond in a ring of seven atoms or fewer has no E or Z, whoever wrote a side on it: dropped before anything is labelled
   //  or ranked, as identity drops it - perception/stereo/candidates `smallRingSidesDropped`)
   input = smallRingSidesDropped(input);
-  const p = prepared(input);
-  const made = new Map<string, Prepared>();
-  // (the structure with each combination of usual structures of `systems` drawn, each made once)
-  const variants = (systems: number[]): Prepared[] => {
-    let combos: number[][] = [[]];
-    for (const i of systems) combos = combos.flatMap((c) => p.systems[i].structures.map((_, k) => [...c, k]));
-    return combos.map((combo) => {
-      const key = systems.map((i, j) => `${i}:${combo[j]}`).join(" ");
-      let q = made.get(key);
-      if (!q) {
-        const atoms = input.atoms.map((a) => ({ ...a }));
-        const bonds = input.bonds.map((b) => ({ ...b }));
-        const asDrawn = new Set<number>();
-        systems.forEach((i, j) => {
-          const s = p.systems[i].structures[combo[j]];
-          for (const [a, c] of s.charges) atoms[a].charge = c;
-          for (const [k, o] of s.orders) bonds[p.bondAt.get(k)!].order = o;
-          for (const a of p.systems[i].atoms) asDrawn.add(a);
-        });
-        q = prepared({ ...input, atoms, bonds }, asDrawn);
-        made.set(key, q);
-      }
-      return q;
-    });
+  const working = (input: IdentityInput): Working => {
+    const p = prepared(input);
+    const made = new Map<string, Prepared>();
+    // (the structure with each combination of usual structures of `systems` drawn, each made once)
+    const variants = (systems: number[]): Prepared[] => {
+      let combos: number[][] = [[]];
+      for (const i of systems) combos = combos.flatMap((c) => p.systems[i].structures.map((_, k) => [...c, k]));
+      return combos.map((combo) => {
+        const key = systems.map((i, j) => `${i}:${combo[j]}`).join(" ");
+        let q = made.get(key);
+        if (!q) {
+          const atoms = input.atoms.map((a) => ({ ...a }));
+          const bonds = input.bonds.map((b) => ({ ...b }));
+          const asDrawn = new Set<number>();
+          systems.forEach((i, j) => {
+            const s = p.systems[i].structures[combo[j]];
+            for (const [a, c] of s.charges) atoms[a].charge = c;
+            for (const [k, o] of s.orders) bonds[p.bondAt.get(k)!].order = o;
+            for (const a of p.systems[i].atoms) asDrawn.add(a);
+          });
+          q = prepared({ ...input, atoms, bonds }, asDrawn);
+          made.set(key, q);
+        }
+        return q;
+      });
+    };
+    return { p, variants };
+  };
+  const whole = working(input);
+  // (the places a configuration can stand at, by the atoms a ranking reads them at: asked for only where one has read a place for none.
+  //  One tied to a centre given - a cage's other bridgehead, its N - is not open, and is read as it was: none)
+  let open: Map<number, OpenPlace> | undefined;
+  const openAt = () => {
+    if (open) return open;
+    const given = new Set(tiesOf(input).flatMap((t) => (input.atoms[t.a]?.tetra ? [t.b] : input.atoms[t.b]?.tetra ? [t.a] : [])));
+    return (open = new Map(candidates(input).flatMap((x): [number, OpenPlace][] => (x.kind === "centre" ? (given.has(x.at) ? [] : [[x.at, { kind: "centre", at: x.at }]]) : x.kind === "axis" || x.kind === "cumulated" ? x.ends.map((e): [number, OpenPlace] => [e, { kind: x.kind, ends: [x.ends[0], x.ends[1]] }]) : []))));
   };
   // (a label only on a unit: a configuration that sets nothing - turned over, the same identity - is alike, whatever the ranking
   //  says. Asked only of a place the ranking labels. A cage's atom is left to the ranking alone: turned alone it makes no
   //  structure, so identity writes it the same, yet its configuration is real and cited - camphor's 1R,4R - the chemistry
   //  check's ruling: `cageAtoms`)
-  const unit = unitsOf(input);
+  const units = new Map<IdentityInput, ReturnType<typeof unitsOf>>();
+  const unitIn = (i: IdentityInput, place: GivenPlace) => (units.get(i) ?? units.set(i, unitsOf(i)).get(i)!)(place);
   let caged: Set<number> | undefined;
   const inCage = (place: GivenPlace) => place.kind === "centre" && (caged ??= cageAtoms(input)).has(place.at);
-  const onUnit = (r: CipResult, place: GivenPlace): CipResult => ("label" in r && !inCage(place) && !unit(place) ? no("alike") : r);
+  const onUnit = (r: CipResult, place: GivenPlace, as: IdentityInput): CipResult => ("label" in r && !inCage(place) && !unitIn(as, place) ? no("alike") : r);
+  const worked = (of: (q: Prepared) => Said, place: GivenPlace): CipResult =>
+    ask?.anyWay ? onUnit(agreed(whole.p, of, whole.variants), place, input) : whicheverWay(whole, of, (r, as) => onUnit(r, place, as), openAt, working);
   const centres = new Map<number, CipResult>();
   const bonds = new Map<number, CipResult>();
   const atomsAsked = ask?.centres ? [...ask.centres] : input.atoms.map((_, i) => i);
@@ -403,18 +517,18 @@ export function cipLabels(
   const impossible = ask?.anyWay ? new Set<number>() : impossibleCentres(input);
   for (const c of atomsAsked) {
     if (!input.atoms[c]?.tetra) continue;
-    centres.set(c, impossible.has(c) ? no("impossible") : onUnit(agreed(p, (q) => centre(q, c), variants), { kind: "centre", at: c }));
+    centres.set(c, impossible.has(c) ? no("impossible") : worked((q) => centre(q, c), { kind: "centre", at: c }));
   }
   for (const i of bondsAsked) {
-    if (input.bonds[i]?.stereo) bonds.set(i, onUnit(agreed(p, (q) => doubleBond(q, i), variants), { kind: "bond", at: i }));
+    if (input.bonds[i]?.stereo) bonds.set(i, worked((q) => doubleBond(q, i), { kind: "bond", at: i }));
   }
   const axes = new Map<number, CipResult>();
   for (const k of ask?.axes ? [...ask.axes] : (input.axes ?? []).map((_, k) => k)) {
-    if (input.axes?.[k]) axes.set(k, onUnit(agreed(p, (q) => axis(q, k), variants), { kind: "axis", at: k }));
+    if (input.axes?.[k]) axes.set(k, worked((q) => axis(q, k), { kind: "axis", at: k }));
   }
   const cumulated = new Map<number, CipResult>();
   for (const k of ask?.cumulated ? [...ask.cumulated] : (input.cumulated ?? []).map((_, k) => k)) {
-    if (input.cumulated?.[k]) cumulated.set(k, onUnit(agreed(p, (q) => cumulene(q, k), variants), { kind: "cumulated", at: k }));
+    if (input.cumulated?.[k]) cumulated.set(k, worked((q) => cumulene(q, k), { kind: "cumulated", at: k }));
   }
   return { centres, bonds, axes, cumulated };
 }
