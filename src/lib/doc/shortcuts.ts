@@ -196,6 +196,16 @@ export function clipboardIntent(event: KeyLike & { altKey?: boolean }): "copy" |
   return key === "c" ? "copy" : key === "x" ? "cut" : key === "v" ? "paste" : null;
 }
 
+/** Ctrl/Cmd+B sets the words of what is selected bold, or regular again - not while a text field has the keys, which sets its own letters. */
+export function isBoldKey(event: KeyLike): boolean {
+  return isBoldChord(event) && !isTextTarget(event.target);
+}
+
+/** The same key wherever it is pressed: for the field of a label being typed, whose label is set as a whole. */
+export function isBoldChord(event: KeyLike): boolean {
+  return (event.ctrlKey || event.metaKey) === true && !event.shiftKey && !event.altKey && !event.isComposing && (event.key || "").toLowerCase() === "b";
+}
+
 /** The key that copies, for a copy asked for by no key (src/web/workspace/editor). */
 export const COPY_KEY = { key: "c", ctrlKey: true } as const;
 
