@@ -94,7 +94,8 @@ export function onHydroxy(name: string, read: (text: string) => Read, named: (wo
       const base = group && read(of);
       if (!base || "stopped" in base) continue;
       const has = Math.min(...base.ways.map((m) => alcoholic(m).length));
-      if (!has || ((n < 2 || n > has) && !/ether$/i.test(said) && base.ways.some(basic))) continue;
+      // (of a base one acid may be its salt's, and "diphosphate" the one ester of diphosphoric acid)
+      if (!has || ((n < 2 || n > has || /phosphate$/i.test(text)) && !/ether$/i.test(said) && base.ways.some(basic))) continue;
       // (an acid without a number, on a compound with several, is not said to be one only: "ethane-1,2-diol acetate")
       const ways = has < n || (unsaid && has > 1) || howMany(has, n) > MOST_CHOICES ? [] : base.ways.flatMap((m) => {
         const made = choices(alcoholic(m), n).map((o) => put(m, o, group));

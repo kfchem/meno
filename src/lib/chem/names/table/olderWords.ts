@@ -45,7 +45,7 @@ const NO_NUMBER = "(?:(?:tert|sec)-?|iso|neo|n-)?(?:meth|eth|prop|but|pent|hex|h
 
 export const OLDER_WORDS: readonly Older[] = [
   // (P-65.6.3.3.5: a half ester names the hydrogen that is left; "mono" before the group, and the place of one group on an acid of two, say the same)
-  [/^mono-?(\d[^\s(]*-.+yl) /i, "mono($1) "],
+  [/(^|acid,? )mono-?(\d[^\s(]*-.+yl)(?= )/i, "$1mono($2)"],
   [/^(phosph|sulf)(?:or|ur)ic acid,? (mono-?.+yl\)?) ester$/i, "$2 $1ate"],
   [/^mono-?(.+yl\)?) (\S*(?:phosphate|arsenate|citrate))$/i, (_, group, acid) => `${group} ${/^tri/i.test(acid) ? "tetra" : /^di/i.test(acid) ? "tri" : "di"}hydrogen ${acid}`],
   [/^mono-?(.+yl\)?) (?!hydrogen )(\S+ate)$/i, "$1 hydrogen $2"],
@@ -53,7 +53,7 @@ export const OLDER_WORDS: readonly Older[] = [
   [/^(.+ic acid),? mono-?(.+yl\)?) ester$/i, "$1 $2 ester"],
   [new RegExp(`^(\\d+-${NO_NUMBER}) (\\S*${TWO_ENDS})$`, "i"), "$1 hydrogen $2"],
   // (P-65.6.3.3.2.2: the groups by the numbers of the carboxyl groups, said with their oxygen or without)
-  [/^O?(\d+)-(?:O-)?(\S+yl\)?) O?(\d+)-(?:O-)?(\S+yl\)?) (?=\S+(?:dioate|dicarboxylate|phthalate|[a-z]{3}ate)$)/i, "$1-$2 $3-$4 "],
+  [/^O?(\d+)-(?:O-)?(\S+yl\)?) O?(\d+)-(?:O-)?(\S+yl\)?) (?=\S+(?:dioate|dicarboxylate|phthalate|[a-z]{3}ate)$)/i, (_, one, a, two, b) => [[one, a], [two, b]].map(([at, group]) => `${at}-${/^\(/.test(group) ? group : `(${group})`} `).join("")],
   ...BY_BOTH_ENDS.map(([end, rule]): Older => [new RegExp(`^(\\d+-.+yl\\)? (?:hydrogen |\\d+-.+yl\\)? )\\S*?)${end}ate$`, "i"), `$1${rule}ate`]),
   ...([["male", "(2Z)"], ["fumar", "(2E)"]] as const).map(([end, hand]): Older => [new RegExp(`^(\\d+-.+yl\\)? \\d+-.+yl\\)? )${end}ate$`, "i"), `$1${hand}-but-2-enedioate`]),
   // (P-31.1.2.1: with groups on them the two are ethene and prop-1-ene, each place the same; "oxyethylene" and "polyethylene" are no such molecules)
