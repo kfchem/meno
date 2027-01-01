@@ -674,7 +674,14 @@ export class Builder {
     return ways.map((way) => {
       const out = copy(p);
       const fault: Fault[] = ways.length > 1 ? ["place"] : [];
-      if (several) return { ...out, arms: way, faults: withFault(out.faults, ...fault) };
+      if (several) {
+        // ("estra-1,3,5(10)-triene-3,17beta-diyl diacetate": the side of each is said of what will be there)
+        way.forEach((a, k) => {
+          const side = e.locants && p.steroids?.[0]?.own?.get(e.locants[k]);
+          if (side) out.steroids = sided(out.steroids!, { atom: a, next: null, side, locant: e.locants![k] });
+        });
+        return { ...out, arms: way, faults: withFault(out.faults, ...fault) };
+      }
       way.forEach((a, k) => {
         const locant = [...p.places].find(([l, i]) => i === a && /^\d/.test(l))?.[0] ?? String(p.open.indexOf(a) + 1);
         this.take(out, a, need, core, locant);
