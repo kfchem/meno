@@ -90,3 +90,20 @@ describe("a name of many parts without brackets", () => {
   ]);
   it("leaves room for the names of real mixtures", () => expect(read("pentachlorobiphenyl")).toHaveLength(46));
 });
+
+describe("hydrogen that is not said, in rings fused together (P-14.7.1)", () => {
+  reads([
+    ["benzotriazole", "c1ccc2[nH]nnc2c1", "C1=CC2=NNN=C2C=C1"],
+    ["2-aminobenzimidazole", "Nc1nc2ccccc2[nH]1"],
+    ["4H-benzotriazole", "C1C=CC=C2N=NN=C12"],
+  ]);
+});
+
+describe("words that say no one compound", () => {
+  refuses([
+    ["amine", /does not say one compound/],
+    ["sulfourea", /does not say one compound/],
+    ["thionine", /does not say one compound/],
+  ]);
+  reads([["1H-azonine", "N1C=CC=CC=CC=C1"]]);
+});

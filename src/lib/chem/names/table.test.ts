@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UNCLEAR } from "./table/everyday";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { identity, type IdentityInput } from "../identity";
@@ -12,7 +13,7 @@ const whole = (row: Row) => formsOf(row)[0].text;
 /** A name with the row's word in it, and the SMILES it is by the row: on a ring of five, whose every place is alike. */
 function shown(row: Row): [string, string] | null {
   // (a skeleton is no compound: ./fused.test.ts has these, each by a structure of its own)
-  if (row.fused) return null;
+  if (row.fused || UNCLEAR.has(row.word)) return null;
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;
   if (row.kind === "prefix" && row.isomers) return null;
   if (row.kind === "prefix" && row.needs) {

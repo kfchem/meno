@@ -79,6 +79,13 @@ function onChain(item: Item, { core }: Group): boolean {
 const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
 const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
 
+/** Whether a ring system keeps its double bonds all round: each atom at one or with two electrons of its own, 4n + 2 in all. */
+function isAromatic(r: Bare, doubled: readonly number[]): boolean {
+  const at = new Set(doubled.flatMap((i) => [r.bonds[i].a, r.bonds[i].b]));
+  const own = r.atoms.filter((_, i) => !at.has(i));
+  return own.every((a) => /^(N|P|As|O|S|Se|Te)$/.test(a.el)) && (2 * (doubled.length + own.length)) % 4 === 2;
+}
+
 /** The row, and the row by the other numbering its word is used with. */
 const numberings = (row: Row): Row[] => (row.otherLocants ? [row, { ...row, locants: row.otherLocants, also: undefined }] : [row]);
 
@@ -344,6 +351,9 @@ export class Builder {
         for (let more = 1; !ways.length && more <= (r.able == null ? 1 : 6); more++) ways = sets(loose + more);
         const own = usual.length ? ways.filter((w) => usual.every((l) => w.without.has(at(l)) || !can.includes(at(l)))) : [];
         if (own.length) ways = own;
+        // (rings fused together: benzotriazole is 1H or 2H, not a form that gives up the aromatic ring, which a name has to state, "4H-")
+        const aromatic = r.bonds.length > r.atoms.length ? ways.filter((w) => isAromatic(r, w.doubled)) : [];
+        if (aromatic.length) ways = aromatic;
       }
       return this.few(ways).map(({ doubled }) => {
         const p = pieceOf(r);

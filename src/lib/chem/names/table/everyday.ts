@@ -171,6 +171,9 @@ const IONS: Row[] = [
   old("sulfonium", "functional", "[SH3+]", "P-73.1.1.1", ["S"], { ion: "cation" }),
 ];
 
+/** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea). */
+export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine"]);
+
 export const OXIDE = old("oxide", "derivative", "*=O", "P-63.5");
 export const N_OXIDE = old("n-oxide", "derivative", "*[O-]", "P-62.5");
 export const ANHYDRIDE = old("anhydride", "derivative", "*O*", "P-65.7.1");

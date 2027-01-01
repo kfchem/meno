@@ -10,6 +10,7 @@ import { derivedRead } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
+import { UNCLEAR } from "./table/everyday";
 import { textOf, Words } from "./words";
 
 export type Reading = { smiles: string; input: IdentityInput; identity: string };
@@ -47,6 +48,7 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
 function readPart(name: string, role: Role, plain = false): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
+  if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
   const grammar = new Grammar(words);
   let trees: Whole[];
   try {
