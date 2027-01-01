@@ -3,7 +3,7 @@
  * sn-glycero-3-phosphoethanolamine", "1,2-dipalmitoyl-3-sn-phosphatidyl-L-serine", "1,3-bis(...phospho)glycerol", "tristearoylglycerol". Every group is on an oxygen.
  * A name that leaves an acyl group open ("phosphatidylcholine") is of no one compound.
  */
-import { inputOf, lineFrom } from "./letters";
+import { BOTH_WAYS, inputOf, lineFrom } from "./letters";
 import { asOften, choices, prefixes } from "./onPlaces";
 import * as say from "./refusals";
 import { closedRings, ownRings } from "./ringNumbers";
@@ -12,16 +12,19 @@ import { ACID_UNDERSTOOD, ACYL_MEANT, ETHER_CHAINS, FATTY, GLYCEROL_BY_USE, BOTH
 import { TIMES } from "./table/sugars";
 import { textOf } from "./words";
 
-/** A glycerol: the lines each of its oxygens may carry, whether its carbons are numbered in space, and the places that have to be filled. */
-type Glycerol = { on: Map<string, string[]>; inSpace: boolean };
+/** How carbon 2 stands: as the numbers in space say ("sn-"), both ways in equal parts ("rac-", Lip-1.13), or not said. */
+type InSpace = boolean | "both";
+/** A glycerol: the lines each of its oxygens may carry, and whether its carbons are numbered in space. */
+type Glycerol = { on: Map<string, string[]>; inSpace: InSpace };
+const spaceOf = (said: string | undefined, racemic: boolean): InSpace => (racemic || said === "rac" ? "both" : said === "sn");
 /** What the phosphorus carries: its lines, still with "@" for the glycerol, and the lines on its nitrogen. */
 type Head = { lines: readonly string[]; onN: string[][] };
 
-const PARENT = /(?:(?:(sn)|rac|xi|\u039e|X)-)?glycer(?:(ol|ine?)(?![a-z])|o-([123])-(?=(?:di|pyro)?phosph))/g;
+const PARENT = /(?:(?:(sn|rac)|xi|\u039e|X)-)?glycer(?:(ol|ine?)(?![a-z])|o-([123])-(?=(?:di|pyro)?phosph))/g;
 const PHOSPHATIDYL = /(?:(?:([123])(?!-lyso)|(?:([13])-sn|sn-([13])))-)?(?:(?:([12])-)?(lyso)-?)?(?:phosphatid|(plasm[ae]n))(?:yl-?|ic acid$)/g;
 const PHOSPHATE_AFTER = /^[- ]([123])-(?:\((?:dihydrogen )?((?:di|pyro)?phosphate)\)|((?:di|pyro)?phosphate))$/;
 /** "glycerol tristearate", "glyceryl trioctanoate", "glycerol 1,2-dibutanoate" (Lip-1.12): an ester by its acid, the places said or all three. */
-const BY_ACID = /^(sn-|rac-)?glycer(?:ol|yl|ine?)[- ]([123](?:,[123])*-)?(mono|di|tri)?([a-z]+)ate$/;
+const BY_ACID = /^(?:(sn|rac)-)?glycer(?:ol|yl|ine?)[- ]([123](?:,[123])*-)?(mono|di|tri)?([a-z]+)ate$/;
 const CARDIOLIPIN = /^(?:(?:1,1',2,2'-)?tetra(?:kis)?-?(?:O-)?(.+?)[- ]?)?cardiolipin$/;
 const ESTER_OF_N = /^(?:N-(.+)-)?O-(\(.+phospho\))-?((?:[DL]-)?serine|ethanolamine)$/;
 const BUILT_ON = /glycer|phosphatid|cardiolipin|plasm[ae]n/;
@@ -110,7 +113,7 @@ function phosphoOf(text: string, of: Of, name: string, joined: Head | null, race
     if (wordsBefore(text.slice(0, class_.index))) return null;
     const front = chainsMeant(text.slice(0, class_.index).replace(/[- ]$/, ""));
     if (!front) return fault(say.openLipid(name));
-    const sets = open.flatMap((places) => filled(front, places, head, place === "2" || racemic ? false : plain === undefined || place === "3", of, name, !!lyso && !lysoAt) ?? []);
+    const sets = open.flatMap((places) => filled(front, places, head, racemic ? "both" : place === "2" ? false : plain === undefined || place === "3", of, name, !!lyso && !lysoAt) ?? []);
     return sets.length ? [...new Set(sets.flatMap(({ glycerol, head: h }) => esters(glycerol, place, h)))] : fault(say.openLipid(name));
   }
   const m = atTop(text, PARENT);
@@ -125,11 +128,11 @@ function phosphoOf(text: string, of: Of, name: string, joined: Head | null, race
   const front = text.slice(0, m.index).replace(/[- ]$/, "");
   const free = ["1", "2", "3"].filter((p) => p !== place);
   const onIt: Head = { lines: head.lines, onN: [...head.onN] };
-  return esters({ on: groupsOn(front, free, onIt, true, of, name), inSpace: !!m[1] && !racemic }, place, onIt);
+  return esters({ on: groupsOn(front, free, onIt, true, of, name), inSpace: spaceOf(m[1], racemic) }, place, onIt);
 }
 
 /** A phosphatidyl name's glycerol where its acyl groups are all there. `either`: the places are one way of two, and a place that is said settles it. */
-function filled(front: string, places: string[], head: Head, inSpace: boolean, of: Of, name: string, either: boolean): { glycerol: Glycerol; head: Head }[] | null {
+function filled(front: string, places: string[], head: Head, inSpace: InSpace, of: Of, name: string, either: boolean): { glycerol: Glycerol; head: Head }[] | null {
   const placed = front.match(/^\(?([12])[-,]/);
   if (either && placed && placed[1] !== places[0]) return null;
   const h: Head = { lines: head.lines, onN: [...head.onN] };
@@ -146,15 +149,15 @@ function glycerolOf(text: string, racemic: boolean, of: Of, name: string): strin
   const bare = front.replace(/[- ]$/, "");
   if (wordsBefore(front)) return null;
   // ("(...phospho)glycerol": a place not said is an end's, Lip-2.4)
-  const on = /^\(.*phospho\)$/.test(bare) ? new Map([["1", groupLines(bare, of, name)]]) : groupsOn(bare, ["1", "2", "3"], null, !!m[1], of, name);
-  return choices([...on.values()]).map((w) => wrote({ on: new Map([...on.keys()].map((k, i) => [k, [w[i]]])), inSpace: !!m[1] && !racemic }, ""));
+  const on = /^\(.*phospho\)$/.test(bare) ? new Map([["1", groupLines(bare, of, name)]]) : groupsOn(bare, ["1", "2", "3"], null, m[1] === "sn", of, name);
+  return choices([...on.values()]).map((w) => wrote({ on: new Map([...on.keys()].map((k, i) => [k, [w[i]]])), inSpace: spaceOf(m[1], racemic) }, ""));
 }
 
 function byAcid([, hand, places, much, stem]: RegExpExecArray, racemic: boolean, of: Of): string[] | null {
   const at = places ? places.slice(0, -1).split(",") : TIMES[much] === 3 ? ["1", "2", "3"] : null;
   if (!at || (TIMES[much] ?? 1) !== at.length) return null;
   const lines = stem === NITRIC.stem ? linesOf(NITRIC.group, of) : acylOf(`${stem}ic acid`, of);
-  return lines && lines.map((l) => wrote({ on: new Map(at.map((p) => [p, [l]])), inSpace: hand === "sn-" && !racemic }, ""));
+  return lines && lines.map((l) => wrote({ on: new Map(at.map((p) => [p, [l]])), inSpace: spaceOf(hand, racemic) }, ""));
 }
 
 /** An acid's acyl group, from its own name: "capric acid" and "caproyl" are of two lengths. Null where it has not one acid group. */
@@ -240,7 +243,7 @@ function headOf(text: string, of: Of, name: string): Head | null {
     if (more === place || on.has(more)) return fault(say.taken(more, name));
     on.set(more, [PHOSPHATE_GROUP]);
   }
-  return { lines: choices([...on.values()]).map((w) => `${PHOSPHO}O${wrote({ on: new Map([...on.keys()].map((k, i) => [k, [w[i]]])), inSpace: hand === "sn" }, place)}`), onN: [] };
+  return { lines: choices([...on.values()]).map((w) => `${PHOSPHO}O${wrote({ on: new Map([...on.keys()].map((k, i) => [k, [w[i]]])), inSpace: spaceOf(hand, false) }, place)}`), onN: [] };
 }
 
 /** Every line of a glycerol's phosphate: the heads in their order, each with every choice of the groups. */
@@ -259,7 +262,9 @@ function esters(g: Glycerol, place: string, head: Head): string[] {
 /** A glycerol as a line from carbon 1, or from the carbon at `from`, whose oxygen is before it. With carbon 1 on top the oxygen at 2 is to the left (P-107.3.2). */
 function wrote({ on, inSpace }: Glycerol, from: string): string {
   const o = (place: string) => `O${on.has(place) ? branch(on.get(place)![0]) : ""}`;
-  const centre = (mark: string) => (inSpace ? `[C${mark}H]` : "C");
+  // (two ends alike: carbon 2 is no centre, and there is nothing that stands both ways)
+  const alike = (!from || from === "2") && o("1") === o("3");
+  const centre = (mark: string) => (!inSpace || (inSpace === "both" && alike) ? "C" : inSpace === "both" ? `[C${mark}H:${BOTH_WAYS}]` : `[C${mark}H]`);
   if (from === "2") return `${centre("@")}(C${o("1")})C${o("3")}`;
   if (from === "3") return `C${centre("@")}(${o("2")})C${o("1")}`;
   return `C${from ? "" : `(${o("1")})`}${centre("@@")}(${o("2")})C${o("3")}`;

@@ -38,9 +38,6 @@ const READ: [string, string, string][] = [
   ["P-107.3.5", "N-butanoyl-1-acetyl-sn-glycero-3-phosphoethanolamine", "CC(=O)OC[C@@H](O)COP(=O)(O)OCCNC(=O)CCC"],
   ["P-107.3.2", "1,2-diacetyl-sn-glycerol 3-diphosphate", "CC(=O)OC[C@H](COP(=O)(O)OP(=O)(O)O)OC(C)=O"],
   ["P-101.8.1", "ent-1,2-diacetyl-sn-glycero-3-phosphate", "CC(=O)OC[C@@H](COP(=O)(O)O)OC(C)=O"],
-  ["Lip-1.13", "rac-1-hexadecylglycerol", "CCCCCCCCCCCCCCCCOCC(O)CO"],
-  ["Lip-1.13", "1-butanoyl-rac-glycerol", "CCCC(=O)OCC(O)CO"],
-  ["Lip-1.13", "rac-1,2-diacetylglycero-3-phosphocholine", `CC(=O)OCC(C${CHOLINE})OC(C)=O`],
   ["Lip-1.12", "tributanoylglycerol", "CCCC(=O)OCC(COC(=O)CCC)OC(=O)CCC"],
   ["Lip-1.12", "glycerol tributanoate", "CCCC(=O)OCC(COC(=O)CCC)OC(=O)CCC"],
   ["Lip-1.12", "glyceryl tricaprate", "CCCCCCCCCC(=O)OCC(COC(=O)CCCCCCCCC)OC(=O)CCCCCCCCC"],
@@ -60,6 +57,26 @@ describe("glycerophospholipids and their kin by name", () => {
   it("reads an ethanolamine ester as the rule draws it, and then as its inner salt", () => {
     expect(every("1,2-diacetyl-sn-glycero-3-phosphoethanolamine")).toEqual(["CC(=O)OC[C@H](COP(=O)(O)OCCN)OC(C)=O", "CC(=O)OC[C@H](COP(=O)([O-])OCC[NH3+])OC(C)=O"].map(known));
   });
+
+  // (Lip-1.13: "rac-" is equal parts of both mirror images, so the centre stands in space and is marked as both; "X-" says nothing of it. `at`: the centre's atom in the line)
+  it.each([
+    ["rac-1-hexadecylglycerol", "CCCCCCCCCCCCCCCCOC[C@@H](O)CO", 18],
+    ["1-butanoyl-rac-glycerol", "CCCC(=O)OC[C@@H](O)CO", 7],
+    ["rac-glycerol 1-butanoate", "CCCC(=O)OC[C@@H](O)CO", 7],
+    ["rac-1,2-diacetylglycero-3-phosphocholine", `CC(=O)OC[C@H](C${CHOLINE})OC(C)=O`, 5],
+    ["1,2-diacetyl-rac-glycero-3-phosphate", "CC(=O)OC[C@H](COP(=O)(O)O)OC(C)=O", 5],
+    ["1,2-diacetyl-sn-glycero-3-phospho-rac-glycerol", "CC(=O)OC[C@H](COP(=O)(O)OC[C@@H](O)CO)OC(C)=O", 13],
+    ["1,2-diacetyl-rac-glycero-3-phospho-L-serine", "CC(=O)OC[C@H](COP(=O)(O)OC[C@H](N)C(=O)O)OC(C)=O", 5],
+  ])("keeps of %s that it is both mirror images", (name, smiles, at) =>
+    expect(every(name)[0]).toBe(identity({ ...(fromSmiles(smiles) as object), groups: [{ kind: "and", atoms: [at] }] } as never).text));
+
+  it.each([
+    ["1,3-diacetyl-rac-glycerol", "CC(=O)OCC(O)COC(C)=O"],
+    ["rac-glycerol", "OCC(O)CO"],
+    ["1-phosphono-rac-glycero-3-phosphate", "OP(=O)(O)OCC(O)COP(=O)(O)O"],
+    ["1-butanoyl-X-glycerol", "CCCC(=O)OCC(O)CO"],
+    ["1,2-dibutanoyl-X-glycero-3-phosphate", "CCCC(=O)OCC(COP(=O)(O)O)OC(=O)CCC"],
+  ])("marks nothing in %s", (name, smiles) => expect(every(name)[0]).toBe(known(smiles)));
 
   it("reads the rule's name of an ethanolamine ester and its systematic one alike", () => {
     expect(every("1,2-di(butanoyl)-sn-glycero-3-phosphoethanolamine")[0]).toBe(every("(2R)-3-{[(2-aminoethoxy)hydroxyphosphoryl]oxy}propane-1,2-diyl di(butanoate)")[0]);
