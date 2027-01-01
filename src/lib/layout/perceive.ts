@@ -673,7 +673,7 @@ export function dienesBondedAtomByAtom(input: LayoutInput, taken: ReadonlySet<nu
     at[b].push({ to: a, bond });
   });
   const toMetal = (a: number) => at[a].filter(({ to }) => isMetal(atoms[to].el));
-  const full = (a: number) => atoms[a].el === "C" && atoms[a].hs + at[a].reduce((s, { to, bond }) => s + (isMetal(atoms[to].el) ? 0 : (bonds[bond]?.order ?? 1)), 0) === 4;
+  const full = (a: number) => atoms[a].el === "C" && (atoms[a].hs ?? 0) + at[a].reduce((s, { to, bond }) => s + (isMetal(atoms[to].el) ? 0 : bonds[bond].order), 0) === 4;
   const held = bonds.flatMap(({ a, b, order }) => {
     if (order !== 2 || !full(a) || !full(b)) return [];
     const [p, q] = [toMetal(a), toMetal(b)];
