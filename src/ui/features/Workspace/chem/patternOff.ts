@@ -35,8 +35,8 @@ export function patternFound(smarts: string, { model, molecules3d }: { model: Mo
 /** The longest names may take to be read or written, in ms, from their own turn: one takes some milliseconds. */
 const MOST_NAMES_MS = 5_000;
 
-/** What compounds each of `names` is the name of - the first `shown` of them with the name Meno writes for each -, or where its reading stopped. */
-export const namesRead = (names: readonly string[], signal?: AbortSignal, shown = 0): Promise<NameShown[]> => answered({ names, shown }, signal).then((a) => (a as { read: NameShown[] }).read);
+/** What compounds each of `names` is the name of - the first `shown` of them with the name Meno writes for each (`several`: where there are several) -, or where its reading stopped. */
+export const namesRead = (names: readonly string[], signal?: AbortSignal, shown = 0, several = false): Promise<NameShown[]> => answered({ names, shown, several }, signal).then((a) => (a as { read: NameShown[] }).read);
 
 /** The name of each of `structures`, or why it has none. */
 export const namesWritten = (structures: readonly IdentityInput[], signal?: AbortSignal): Promise<NameWritten[]> => answered({ structures }, signal).then((a) => (a as { written: NameWritten[] }).written);

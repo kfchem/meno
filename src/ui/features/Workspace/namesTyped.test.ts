@@ -52,7 +52,7 @@ describe("a name pasted", () => {
     expect(await compoundNamed(" 2-methylpentan-3-ol ")).toHaveProperty("smiles");
     expect(await compoundNamed("overnight")).toBeNull();
     const several = await compoundNamed("dichlorobenzene").catch((e: unknown) => e);
-    expect(several instanceof NameOfSeveral && several.list.rows.map((r) => r.name)).toEqual(Array(3).fill("dichlorobenzene"));
+    expect(several instanceof NameOfSeveral && several.list.rows.map((r) => r.name)).toEqual(["1,2-dichlorobenzene", "1,3-dichlorobenzene", "1,4-dichlorobenzene"]);
     expect((await namesListed("pentan-2-ol\nhexan-3-one"))?.rows.map((r) => r.name)).toEqual(["pentan-2-ol", "hexan-3-one"]);
   });
   it("is words where a line of it is no name", async () => {

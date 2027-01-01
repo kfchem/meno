@@ -20,6 +20,8 @@ export function mayBeName(text: string): boolean {
 
 /** How long a paste waits for its names to be read, in ms: what is not felt. The reader's first start takes some 50, and a name a few (measured); past it the text is words. */
 export const MOST_WAIT_MS = 300;
+/** How many compounds of one name pasted are given the names that tell them apart, some 5 ms each (measured); the rest stand under the name pasted. */
+const MOST_NAMED = 24;
 
 /** A text pasted that is the one name of several compounds: refused as a structure, with the list of them, none chosen. */
 export class NameOfSeveral extends Error {
@@ -30,6 +32,9 @@ export class NameOfSeveral extends Error {
 /** What is said of such a name where no list can be shown. */
 const SEVERAL_NAMED = "The name pasted is that of several compounds.";
 
+/** A compound a name was read as, with the name Meno writes for it where the one read is the name of others too. */
+type Compound = { smiles: string; name?: string };
+
 /** The one compound a text pasted is the name of, as a SMILES; "unread" where it may be a name and was not read in time; none where it is no name. Throws `NameOfSeveral`. */
 export async function compoundNamed(text: string, signal?: AbortSignal): Promise<{ smiles: string } | "unread" | null> {
   if (!mayBeName(text)) return null;
@@ -37,7 +42,7 @@ export async function compoundNamed(text: string, signal?: AbortSignal): Promise
   const read = await readInTime([name], signal);
   if (!read) return "unread";
   if (read[0].length > 1) throw new NameOfSeveral(listOf([name], read));
-  return read[0].length ? { smiles: read[0][0] } : null;
+  return read[0].length ? { smiles: read[0][0].smiles } : null;
 }
 
 /** The compounds the lines of a text pasted name, as the list a list of SMILES is asked about in: of several lines, where every one is a name. None where it is not, or was not read in time. */
@@ -48,9 +53,9 @@ export async function namesListed(text: string, signal?: AbortSignal): Promise<S
   return read?.every((compounds) => compounds.length) ? listOf(lines, read) : null;
 }
 
-/** A row for each compound of each name. */
-function listOf(names: readonly string[], read: readonly string[][]): SmilesList {
-  const rows = names.flatMap((name, i) => read[i].map((smiles) => `${smiles}\t${name}`));
+/** A row for each compound of each name: under the name pasted, or where that is the name of several, under each one's own. */
+function listOf(names: readonly string[], read: readonly Compound[][]): SmilesList {
+  const rows = names.flatMap((typed, i) => read[i].map(({ smiles, name }) => `${smiles}\t${name ?? typed}`));
   return { ...smilesListIn(`SMILES\tName\n${rows.join("\n")}`)!, of: "names" };
 }
 
@@ -58,12 +63,12 @@ function listOf(names: readonly string[], read: readonly string[][]): SmilesList
  * Each name's compounds, as SMILES, none for one not read; null where they were not read in `MOST_WAIT_MS`, or could not be. The reader is
  * not let go of then: it reads on, and is there for the next paste. Let go of by who asked, refused as what was let go of is.
  */
-async function readInTime(names: readonly string[], signal?: AbortSignal): Promise<string[][] | null> {
+async function readInTime(names: readonly string[], signal?: AbortSignal): Promise<Compound[][] | null> {
   let waits: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((done) => (waits = setTimeout(() => done(null), MOST_WAIT_MS)));
   try {
-    const read = await Promise.race([namesRead(names, signal), late]);
-    return read && read.map((r) => ("readings" in r ? r.readings.map((x) => x.smiles) : []));
+    const read = await Promise.race([namesRead(names, signal, MOST_NAMED, true), late]);
+    return read && read.map((r) => ("readings" in r ? r.readings.map(({ smiles, name }) => ({ smiles, name })) : []));
   } catch (e) {
     if (signal?.aborted) throw e;
     return null;

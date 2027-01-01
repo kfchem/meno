@@ -400,7 +400,7 @@ const byShareItem = (o: { on: boolean; set: (on: boolean) => void } | { why: str
 function NoteComing({ said }: { said: string | null | undefined }) {
   return (
     <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno motion-reduce:transition-none" style={{ gridTemplateRows: said ? "1fr" : "0fr", opacity: said ? 1 : 0 }}>
-      <div className="min-h-0 overflow-hidden" style={{ width: 0, minWidth: "100%" }}>
+      <div className="min-h-0 overflow-clip" style={{ width: 0, minWidth: "100%", height: "auto" }}>
         {said && <div className="px-3 pb-1.5 -mt-1 text-[11px] leading-4 text-gh-gray whitespace-normal">{said}</div>}
       </div>
     </div>
@@ -2221,6 +2221,7 @@ export default function PartMenu({
           <span>{item.name}</span>
           <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>
         </button>,
+        item.after && <div key={`sel-${item.name}-after`}>{item.after}</div>,
       ])}
       </ScrollRail>
     </motion.div>
