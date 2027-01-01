@@ -164,7 +164,9 @@ export class Grammar {
     const out: At<{ item: Item }>[] = [];
     this.itemsAt.set(at, out);
     const list = this.words.locants(at);
-    for (const { locants, from } of list ? [{ locants: list.locants, from: list.end }] : [{ locants: null, from: at }]) {
+    // ("n-butyl" is a group too, not only a place on nitrogen; and some words begin with a place of their own: "2-naphthoyl")
+    const unbranched = this.words.text.as.startsWith("n-", at) || (!!list && this.words.at(at, "prefix").length > 0);
+    for (const { locants, from } of [...(list ? [{ locants: list.locants, from: list.end }] : []), ...(!list || unbranched ? [{ locants: null, from: at }] : [])]) {
       this.reach(from);
       for (const t of [{ n: 1, end: from }, ...this.words.times(from)]) {
         if (t.end > from) this.reach(t.end);
@@ -179,7 +181,7 @@ export class Grammar {
       for (const c of this.cores(end, false)) {
         if (roleOf(c.core) !== "substituent") continue;
         const on = (inner: Item, locants: string[] | null) =>
-          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) ? {} : { loose: "bracket" as const }) } } });
+          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: "bracket" as const }) } } });
         if (!item.locants || !needsGroup(c.core)) on(item, null);
         if (item.locants) on({ ...item, locants: null }, item.locants);
         if (out.length > MOST_TREES) throw new OverBudget();
@@ -256,6 +258,12 @@ export class Grammar {
         out.push(...this.ended(core, f.end, !f.elided));
       }
     for (const start of [{ atoms: [] as Ending[], end: at }, ...mixed]) out.push(...this.carbons(at, start.end, start.atoms));
+    // ("n-hexane", "n-butanol": the chain without a branch, held or with its one group at its end; only read)
+    if (this.words.text.as.startsWith("n-", at))
+      for (const { core, end } of this.carbons(at, at + 2, [])) {
+        if (!("size" in core.base) || core.base.ring || core.base.size < 3 || core.unsaturated.length || (core.end && (core.end.locants || core.end.n > 1))) continue;
+        out.push({ end, core: core.end ? { ...core, end: { ...core.end, locants: ["1"] } } : core });
+      }
     return out;
   }
 

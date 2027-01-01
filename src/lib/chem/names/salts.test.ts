@@ -77,7 +77,7 @@ describe("salts read by their names", () => {
   // (a number before groups is "bis", and "disulfate" is another ion: P-16.3.6; a place has one hydron, and nitrogen takes it)
   it.each(["tetraammonium disulfate", "calcium ditrichloroacetate", "sodium methyl ketone", "pyrazine-1,1-diium chloride", "oxolan-1-ium chloride"])("refuses %s too", (name) => expect(typeof read(name)).toBe("string"));
 
-  it.each(["sodium diacetate", "triethylammonium sodium chloride", "calcium dichloride chloride", "butyllithium", "silver acetate", "sodium methyl acetate", "sodium chloride sodium", "sodium ethanol", "methyl ethanolate", "sodium dimethyl sulfide", "ammonium disulfate", "sodium triethylammonium", "triethylammonium"])("refuses %s", (name) =>
+  it.each(["sodium diacetate", "triethylammonium sodium chloride", "calcium dichloride chloride", "silver acetate", "sodium methyl acetate", "sodium chloride sodium", "sodium ethanol", "methyl ethanolate", "sodium dimethyl sulfide", "ammonium disulfate", "sodium triethylammonium", "triethylammonium"])("refuses %s", (name) =>
     expect(typeof read(name)).toBe("string"));
 });
 

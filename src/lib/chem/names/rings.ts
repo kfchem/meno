@@ -162,3 +162,22 @@ function sameAtoms(row: Row, ring: readonly string[]): boolean {
   const { atoms } = fragmentOf(row);
   return atoms.length === ring.length && atoms.every((a, i) => a.el === ring[i]);
 }
+
+/** The rings of six carbon atoms with a double bond at every other side, each in order round. */
+export function benzenes(els: readonly string[], bonds: readonly { a: number; b: number; order: number }[]): number[][] {
+  const near = els.map((_, i) => bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
+  const out: number[][] = [];
+  const walk = (way: number[]) => {
+    const order = way.length % 2 ? 2 : 1;
+    for (const n of near[way[way.length - 1]]) {
+      if (n.order !== order || els[n.to] !== "C") continue;
+      // (each once: from its first atom, whose double bond gives the way round)
+      if (way.length === 6 ? n.to === way[0] : n.to > way[0] && !way.includes(n.to)) {
+        if (way.length === 6) out.push(way);
+        else walk([...way, n.to]);
+      }
+    }
+  };
+  els.forEach((el, i) => el === "C" && walk([i]));
+  return out;
+}

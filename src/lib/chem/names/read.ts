@@ -6,6 +6,7 @@ import { cipLabels } from "../cip";
 import { identity, type IdentityInput } from "../identity";
 import { smilesWritten } from "../smiles";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
+import { derivedRead } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
@@ -23,10 +24,11 @@ export function readName(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
-  const salt = saltRead(name, (text, role, whole) => {
+  const part = (text: string, role: Role, whole?: true) => {
     const r = readPart(text, role, whole);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
-  });
+  };
+  const salt = derivedRead(name, (text) => part(text, "compound")) ?? saltRead(name, part);
   const read = !salt ? readPart(name, "compound") : "stopped" in salt ? salt : { readings: eachOnce(salt.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }

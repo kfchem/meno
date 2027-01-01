@@ -56,6 +56,8 @@ export type Kind =
   | "hydrohalide"
   /** The ending of an ion: with a `structure` its group, without one a hydron put on the parent. */
   | "ion"
+  /** What is made from the compound named before it, a word of its own: an oxime, an anhydride. */
+  | "derivative"
   /** A word about the configuration. */
   | "stereo";
 
@@ -162,7 +164,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^[a-z\u03b2]/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^(\d-)?[a-z\u03b2]/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "heteroring"].includes(row.kind) && !row.value) return "no value";
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
   if (!whole) return null;

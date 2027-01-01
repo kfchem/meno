@@ -1,4 +1,5 @@
 import { AMINO_ACIDS } from "./amino";
+import { EVERYDAY } from "./everyday";
 import { FUSED } from "./fused";
 import { PREFIXES, SUFFIXES } from "./groups";
 import { HYDROHALIDES, IONS, SIMPLE_IONS } from "./ions";
@@ -9,4 +10,4 @@ import { ATOMS, RINGS, STEMS } from "./rings";
 import { STEREO } from "./stereo";
 
 /** Every word of nomenclature Meno knows. */
-export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...STEREO, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS];
+export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...STEREO, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY];

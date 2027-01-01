@@ -21,7 +21,7 @@ export function structureOf(row: Row): IdentityInput {
 }
 
 /** Structures side by side as one. */
-function beside(all: readonly IdentityInput[]): IdentityInput {
+export function beside(all: readonly IdentityInput[]): IdentityInput {
   const out = { atoms: [] as IdentityInput["atoms"][number][], bonds: [] as IdentityInput["bonds"][number][], groups: [] as NonNullable<IdentityInput["groups"]>[number][] };
   for (const m of all) {
     const k = out.atoms.length;

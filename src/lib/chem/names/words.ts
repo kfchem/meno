@@ -83,7 +83,7 @@ export class Words {
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
   locants(place: number): { locants: string[]; added: string[]; end: number } | null {
-    const list = /(?:(?:[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?'*|[\u03b1\u03b2]|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/y;
+    const list = /(?:(?:[omp](?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?'*|[\u03b1\u03b2]|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/y;
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     if (!m || /,-$/.test(m[0])) return null;
