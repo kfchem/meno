@@ -37,7 +37,7 @@ function partOf(row: Row, structure?: string): Part {
 /** What a ring is called before the one it is fused to (P-25.3.2.2.2, P-25.3.2.2.3): "pyrazolo", "furo". */
 const prefixes: { word: string; row?: Row; size?: number }[] = [
   ...HYDROCARBONS.flatMap(({ word, size }) => [{ word, size }, { word: word.slice(0, -1), size }]),
-  ...TABLE.filter((r) => r.kind === "parent" && r.mancude && !r.attached && !r.holds).flatMap((row) => {
+  ...TABLE.filter((r) => r.kind === "parent" && r.mancude && !r.attached).flatMap((row) => {
     const whole = row.word.replace(/[()]/g, "");
     const own = CONTRACTED[whole];
     // (the ring beside benzene is shortened too: "[1]benzofuro", P-25.3.5.4)
@@ -210,7 +210,7 @@ export class Fusions {
       const end = from + ANNULENE.length;
       return [{ part: plain(Number(key)), end, whole: true }];
     }
-    const kept = this.words().at(from, "parent").filter((f) => f.row.mancude && !f.row.attached && !f.row.holds).flatMap((f) => this.ofRow(f.row, key, from, f.end).map((part) => ({ part, end: f.end, whole: !f.elided })));
+    const kept = this.words().at(from, "parent").filter((f) => f.row.mancude && !f.row.attached).flatMap((f) => this.ofRow(f.row, key, from, f.end).map((part) => ({ part, end: f.end, whole: !f.elided })));
     return kept.length ? kept : this.byAtoms(from, key, "", at);
   }
 

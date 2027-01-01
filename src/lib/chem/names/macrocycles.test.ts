@@ -52,6 +52,8 @@ const KNOWN: [string, string][] = [
   ["5,10,15,20-tetrakis(pentafluorophenyl)porphyrin", meso(F5)],
   ["2,3,7,8,12,13,17,18-octaethylporphyrin", "CCc1c(CC)c2cc3[nH]c(cc4nc(cc5[nH]c(cc1n2)c(CC)c5CC)c(CC)c4CC)c(CC)c3CC"],
   ["chlorin", "C1CC2=CC3=NC(=CC4=CC=C(N4)C=C4C=CC(=N4)C=C1N2)C=C3"],
+  // (hydrogen stated of nitrogen goes before what the word says; the two carbons keep theirs)
+  ["22H,24H-chlorin", "C1Cc2cc3ccc([nH]3)cc3nc(cc4ccc([nH]4)cc1n2)C=C3"],
   ["bacteriochlorin", "C1CC2=NC1=CC1=CC=C(N1)C=C1CCC(=N1)C=C1C=CC(=C2)N1"],
   ["corrole", "c1cc2cc3ccc([nH]3)cc3ccc([nH]3)cc3ccc(n3)c1[nH]2"],
   ["phthalocyanine", "c1ccc2c(c1)-c1nc-2nc2[nH]c(nc3nc(nc4[nH]c(n1)c1ccccc41)-c1ccccc1-3)c1ccccc21"],
@@ -72,6 +74,10 @@ describe("large rings by the names they are known by", () => {
       const locants = fragmentOf(row, row.structure).atoms.map((a) => a.locant).filter(Boolean);
       expect(new Set(locants).size, row.word).toBe(locants.length);
     }
+  });
+
+  it("a ring fused to one of them is not read: its numbers are not known here", () => {
+    for (const name of ["benzo[b]porphyrin", "tetrabenzo[b,g,l,q]porphyrin"]) expect(typeof read(name), name).toBe("string");
   });
 
   it("hexahelicene is written with the numbers of the figure (P-25.3.3.1.1)", () => {
