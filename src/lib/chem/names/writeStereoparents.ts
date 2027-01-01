@@ -9,7 +9,7 @@
  */
 import type { IdentityInput } from "../identity";
 import { classNumbers, threeFirst } from "../perception/classLocants";
-import { handOfSide, stereoparentOf, type Stereoparent } from "./stereoparents";
+import { handOfSide, letterIsOf, stereoparentOf, type Stereoparent } from "./stereoparents";
 import { LATER_AT_24, SIDES, STEREOPARENTS, TAKEN_OUT } from "./table/stereoparents";
 import * as say from "./refusals";
 
@@ -129,7 +129,9 @@ export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { no
     return as == null ? "" : as ? SIDES.alpha : SIDES.beta;
   };
   const faces = atoms.filter((a) => ringed(a) && m.atoms[a].tetra && (implied.has(a) ? !stands(m, implied.get(a)!) : own(a).length > 2)).map((a) => {
-    const off = own(a).find((x) => !ringed(x)) ?? near(a).find((x) => !atoms.includes(x)) ?? -1;
+    const drawn = implied.get(a)?.side;
+    if (drawn) return locant(a) + (drawn === SIDES.beta ? SIDES.alpha : SIDES.beta);
+    const off = letterIsOf(own(a).filter((x) => !ringed(x)), locant) ?? near(a).find((x) => !atoms.includes(x)) ?? -1;
     return locant(a) + sideAt(a, off);
   }).sort((p, q) => parseInt(p) - parseInt(q));
   return {

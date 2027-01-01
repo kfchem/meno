@@ -5,6 +5,7 @@
 import { alkaloidSaid } from "./alkaloids";
 import { cipLabels, impossibleCentres } from "../cip";
 import { identity, type IdentityGroup, type IdentityInput } from "../identity";
+import { tiesOf } from "../perception/stereo/ties";
 import { smilesWritten } from "../smiles";
 import { blockWritten } from "../smilesBlock";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
@@ -311,14 +312,18 @@ function configured(p: Piece, name: string): Lettered {
   for (const s of p.steroids ?? []) {
     for (const h of s.hands) if (centre(h.atom)) { draft.atoms[h.atom].volume = ofL(h); implied.push(h.atom); }
     const said = new Map<number, 1 | -1 | 0>();
-    for (const { atom, next, side, locant } of s.sides) {
+    // (the ends of one short bridge are not turned apart: the one no letter is said of goes with the other)
+    const ends = s.ends?.filter((e) => s.sides.some((x) => x.atom === e && x.next == null)) ?? [];
+    const along = ends.length === 1 ? s.sides.filter((x) => x.atom === ends[0] && x.next == null).map((x) => ({ ...x, atom: s.ends!.find((e) => e !== ends[0])! })) : [];
+    for (const { atom, next, side, locant } of [...s.sides, ...along]) {
       const label = `${/^\d*/.exec(locant)![0]}${side}`;
       if (!centre(atom)) stop(say.notACentre(side, label));
       const all = near[atom].filter((n) => !s.bonds.some((b) => (b.a === atom && b.b === n) || (b.b === atom && b.a === n)));
       // (of two groups, the one no other letter is said of: "17beta-hydroxy...-17alpha-yl")
       const others = all.length > 1 ? all.filter((n) => !s.sides.some((x) => x.atom === atom && x.next === n)) : all;
       if (next == null && others.length > 1) stop(say.notACentre(side, label));
-      const drawn = s.hands.find((h) => h.atom === atom && h.side);
+      // (not of a group put on a centre that is on a ring: 13 of kaurane)
+      const drawn = next != null && s.rings.some((r) => r.includes(atom)) ? undefined : s.hands.find((h) => h.atom === atom && h.side);
       const hand = drawn ? { ...drawn, volume: (drawn.side === side ? drawn.volume : -drawn.volume) as 1 | -1 } : handOfSide(s.rings, atom, next ?? others[0] ?? -1, side, near[atom]);
       if (!hand) return stop(s.open?.includes(atom) ? say.openedSide(label) : !s.rings.some((r) => r.includes(atom)) ? say.noSide(label) : say.notACentre(side, label));
       const volume = side === "\u03be" ? 0 : ofL(hand);
@@ -444,6 +449,13 @@ function configured(p: Piece, name: string): Lettered {
       if (!held.length) groups.push({ kind: "or", atoms: pair.map((s) => s.atom) });
     }
   }
+  // (a bridgehead no letter is said of stands as a letter at the other makes it, where the bridges are too short for another way: 4 of "(1S)-fenchone")
+  const told = (a: number) => set.some((s) => s.atom === a) && !!draft.atoms[a].volume && !groups.some((g) => g.atoms.includes(a));
+  if (set.length && p.bonds.length > p.atoms.length)
+    for (const t of tiesOf(p).filter((x) => x.metal == null))
+      for (const [a, b, ta, tb] of [[t.a, t.b, t.ta, t.tb], [t.b, t.a, t.tb, t.ta]] as const)
+        if (told(a) && centre(b) && !draft.atoms[b].volume && !set.some((s) => s.atom === b) && !sidesSaid.has(b) && !groups.some((g) => g.atoms.includes(b)))
+          draft.atoms[b].volume = ofL({ atom: b, neighbours: [...tb], volume: ofL({ atom: a, neighbours: [...ta], volume: 1 }) === draft.atoms[a].volume ? -1 : 1 });
   const letters = set.map(({ m, atom, bond }) => ({ label: m.label, ...(atom != null ? { atom } : { bond }) }));
   const made: Lettered = { ...input(), ...(letters.length ? { letters } : {}) };
   // (asked only where there are two rings or more)
