@@ -17,6 +17,7 @@ import { hydrideUnsettled } from "./writeHydrides";
 import { peptideWritten, type Groups } from "./writePeptides";
 import { saltWritten } from "./writeSalts";
 import { sugarDrafted } from "./writeSugars";
+import { nucleosideDrafted } from "./writeNucleosides";
 import { mirrorOf, naturalOf } from "./writeNaturalParents";
 import { MIRROR } from "./table/naturalParents";
 import { BRIDGES } from "./table/stereoparents";
@@ -1110,12 +1111,15 @@ const readsBack = (name: string, input: IdentityInput): boolean => {
 };
 
 /** The names of a carbohydrate before they are read back, or null where there is no sugar. */
-const carbohydrateDrafted = (m: IdentityInput) => sugarDrafted(m, () => {
-  const w = new Writer(m, false, undefined, true);
-  return { part: (x, from) => w.part(x, from), times, bracketed, letters: (p) => letters({ ...p, sure: false }) };
-});
+const carbohydrateDrafted = (m: IdentityInput) => {
+  const groups = (of: IdentityInput) => {
+    const w = new Writer(of, false, undefined, true);
+    return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }) };
+  };
+  return nucleosideDrafted(m, groups) ?? sugarDrafted(m, () => groups(m));
+};
 
-/** A steroid's name before it is read back, or a sugar's. */
+/** A steroid's name before it is read back, or a sugar's or a nucleoside's. */
 function steroidDrafted(input: IdentityInput): { name: string; sure: boolean } | { none: string } {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;

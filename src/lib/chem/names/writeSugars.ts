@@ -52,6 +52,24 @@ export function sugarDrafted(m: IdentityInput, groups: () => Groups): { names: s
   }
 }
 
+/** What stands on a nucleoside's sugar, by the places of its ring without their primes, and whether it is the D-ribose of the kept names, joined beta. `m` has OH for the base. */
+export function furanoseAt(m: IdentityInput, anomer: number, groups: () => Groups): { at: number[]; items: Item[]; ribo: boolean } | { none: string } | null {
+  const near: { to: number; order: number }[][] = m.atoms.map(() => []);
+  for (const b of m.bonds) {
+    near[b.a].push({ to: b.b, order: b.order });
+    near[b.b].push({ to: b.a, order: b.order });
+  }
+  const units = chains(m, near).flatMap((c) => [c, [...c].reverse()].flatMap((at) => unitOf(m, near, [-1, ...at]) ?? []));
+  const u = units.find((w) => w.at[1] === anomer && w.closes === 4 && w.at.length === 6 && !w.uronic && w.carbonyl === 1 && m.atoms[w.ringAtom].el === "O");
+  if (!u) return null;
+  try {
+    return { at: u.at, ...new Sugars(m, near, [[u]], groups()).ribose(u) };
+  } catch (e) {
+    if (e instanceof NoSugar) return { none: e.message };
+    throw e;
+  }
+}
+
 /** The rows of three to eight carbon atoms that no other carbon is joined to. */
 function chains(m: IdentityInput, near: readonly { to: number }[][]): number[][] {
   const carbons = (a: number) => near[a].map((n) => n.to).filter((x) => m.atoms[x].el === "C");
@@ -188,6 +206,10 @@ class Sugars {
     if (v === null) return "";
     const sides = this.sides(u).slice(0, 4);
     return v < 0 === sides.endsWith("R") ? ANOMERS.alpha : ANOMERS.beta;
+  }
+
+  ribose(u: Unit): { items: Item[]; ribo: boolean } {
+    return { items: this.items(u), ribo: /^R+$/.test(this.sides(u)) && this.anomer(u) === ANOMERS.beta };
   }
 
   /** The sugars whose anomeric oxygen is on this one, at places that are not anomeric. */

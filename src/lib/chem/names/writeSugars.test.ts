@@ -76,7 +76,7 @@ const KNOWN: readonly (readonly [name: string, smiles: string])[] = [
 ];
 const NONE: readonly (readonly [says: string, smiles: string])[] = [
   ["states the configuration at 3", "O1C(O)[C@H](O)C(O)[C@H](O)[C@H]1CO"],
-  ["N-glycosides", "O1[C@@H](N2C=CC(=O)NC2=O)[C@H](O)[C@H](O)[C@H]1CO"],
+  ["N-glycosides", "O1[C@@H](N2C=CC(=O)NC2=O)[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO"],
   ["senior group", "O1[C@@H](OC2=CC=C(C(C)=O)C=C2)[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO"],
   ["acetal", "O1[C@H](OC)[C@H](O)[C@@H](O)[C@H](O[C@H](C3=CC=CC=C3)O2)[C@H]1C2"],
   ["finds neither a steroid", "C1CCCCC1CC(C)CO"],
