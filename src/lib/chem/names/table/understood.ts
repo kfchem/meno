@@ -46,6 +46,10 @@ export const UNDERSTOOD: readonly Understood[] = [
   // (P-65.6.3.3.7.2.1 asks an ester for the letter: with none both are meant, and where the space is left out too the group is on nitrogen first)
   { at: /^([a-z]+yl)((?:di)?)thiocarbamate$/i, as: ["N-$1$2thiocarbamate", "O-$1 $2thiocarbamate", "S-$1 $2thiocarbamate"] },
   { at: /^(?![NOS]-)(.*yl) ((?:\S*yl)?(?:thiocarbamate|carbamothioate))$/i, as: ["O-$1 $2", "S-$1 $2"] },
+  // (P-16.5.1.1 asks for brackets: of two places on nitrogen each has the whole group, and two hydroxy groups there are hardly met)
+  { at: /^N,N-dihydroxy(ethyl|propyl)(?=[a-z-])/i, as: ["N,N-bis(2-hydroxy$1)"], others: true },
+  // (theophylline is alkylated on 7, where its hydrogen is; its medicines made so have the word without the number)
+  { at: /^((?:di)?hydroxy(?:ethyl|propyl)|carboxymethyl)(?=theophylline)/i, as: ["7-($1)"], others: true },
   // (P-15.3.2.1: no place is said, and the chain's other end is meant)
   ...ENDS_HELD,
 ];
