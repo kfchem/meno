@@ -10,6 +10,7 @@ import { derivedRead } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
+import { UNCLEAR } from "./table/everyday";
 import { textOf, Words } from "./words";
 
 export type Reading = { smiles: string; input: IdentityInput; identity: string };
@@ -47,6 +48,7 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
 function readPart(name: string, role: Role, plain = false): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
+  if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
   const grammar = new Grammar(words);
   let trees: Whole[];
   try {
@@ -73,7 +75,14 @@ function readPart(name: string, role: Role, plain = false): NameRead {
       return [];
     }
   };
-  const pieces = trees.flatMap((t) => settled(tried(() => builder.whole(t)), trees.length > 1));
+  let pieces: Piece[];
+  try {
+    const made = trees.map((t) => tried(() => builder.whole(t)));
+    pieces = made.flatMap((all) => settled(all, trees.length > 1));
+  } catch (e) {
+    if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
+    throw e;
+  }
   const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(p, name)])));
   if (readings.length) return { readings };
   const e = why! as NotBuilt;
@@ -141,11 +150,13 @@ function configured(p: Piece, name: string): IdentityInput {
   const double = (i: number) => draft.bonds[i].order === 2 && near[draft.bonds[i].a].length > 1 && near[draft.bonds[i].b].length > 1;
   /** Whether a place has a descriptor at all, by itself. */
   const says = (k: { atom: number } | { bond: number }): boolean => {
+    const held = "atom" in k ? draft.atoms[k.atom].volume : undefined;
     if ("atom" in k) draft.atoms[k.atom].volume = 1;
     else draft.bonds[k.bond].cis = true;
     const l = cipLabels(input(), "atom" in k ? { centres: [k.atom], bonds: [] } : { centres: [], bonds: [k.bond] });
     const r = "atom" in k ? l.centres.get(k.atom) : l.bonds.get(k.bond);
-    if ("atom" in k) delete draft.atoms[k.atom].volume;
+    if ("atom" in k && held) draft.atoms[k.atom].volume = held;
+    else if ("atom" in k) delete draft.atoms[k.atom].volume;
     else delete draft.bonds[k.bond].cis;
     return !!r && "label" in r;
   };
@@ -154,11 +165,11 @@ function configured(p: Piece, name: string): IdentityInput {
     const now = [...near[c.atom], ...(draft.atoms[c.atom].h ? [-1] : [])].map((n) => c.neighbours.indexOf(c.neighbours.includes(n) ? n : -1));
     return now.reduce((v, a, i) => now.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), c.volume as number) as 1 | -1;
   };
-  const fixed = new Set<number>();
+  const fixed = new Map<number, string>();
   for (const { hand, centres } of p.acids ?? [])
     for (const c of hand ? centres : []) {
       if (!centre(c.atom) || !says({ atom: c.atom }) || (hand === "DL" && p.marks.length)) stop(say.handUnfit(hand!));
-      fixed.add(c.atom);
+      fixed.set(c.atom, hand!);
     }
   for (const { hand, centres } of p.acids ?? []) if (hand) for (const c of centres) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
   const set: { m: Mark; atom?: number; bond?: number }[] = [];
@@ -207,7 +218,8 @@ function configured(p: Piece, name: string): IdentityInput {
         turn(set[Math.log2(k & -k)]);
         found = !wrongNow().length;
       }
-      if (!found) stop(say.notACentre(wrong[0].m.label, wrong[0].m.locant));
+      const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
+      if (!found) stop(hand ? say.handUnfit(hand) : say.notACentre(wrong[0].m.label, wrong[0].m.locant));
       break;
     }
     for (const s of wrong) turn(s);

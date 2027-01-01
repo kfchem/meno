@@ -12,6 +12,8 @@ export const nowhere = (what: string, on: string) => `There is no place for ${qu
 export const ringTooSmall = (n: number) => `A ring has three atoms or more, not ${n}.`;
 export const groupsForPlaces = (groups: number, places: number, on: string) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${places} ${places === 1 ? "place" : "places"} on ${quoted(on)}.`;
 export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
+export const onlyOnCarbon = (group: string) => `${quoted(group)} is two nitrogens on a carbon atom, and here there is none for it.`;
+export const unclear = (word: string) => `${quoted(word)} by itself does not say one compound.`;
 export const manyCentres = (label: string) => `${label} is given without a place, and it could stand at several.`;
 export const handUnfit = (hand: string) => `${quoted(hand)} is given to an amino acid that has no such centre here, or another one than its descriptors say.`;
 export const threeUnfit = "The descriptors given are not those of this amino acid, in either hand: its two centres stand to each other as its name says.";
