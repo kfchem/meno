@@ -147,6 +147,8 @@ function ionNamed(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: (n: n
   return /^(O|S)$/.test(m.atoms[charged[0]].el) ? onChalcogen(m, charged[0], ring, draft, (word) => readsAs(m, word)) : ionBy(m, draft, readsAs, times, turned, ring);
 }
 
+/** A ring by its atoms and how they are joined, without its double bonds: the table has the fused ones so. */
+const bare = (m: IdentityInput) => identity({ atoms: m.atoms.map((a) => ({ el: a.el, hs: 0 })), bonds: m.bonds.map((b) => ({ a: b.a, b: b.b, order: 1 })) }).text;
 let analogues: readonly { from: string; to: Row }[] | null = null;
 /**
  * A cation with its charge on the oxygen or sulfur of a ring (P-73.3.2): the ring with nitrogen in that place has the same numbers and no
@@ -154,9 +156,13 @@ let analogues: readonly { from: string; to: Row }[] | null = null;
  */
 function onChalcogen(m: IdentityInput, at: number, ring: readonly number[], draft: Draft, reads: (word: string) => boolean): Named | null {
   const withN = (s: IdentityInput): IdentityInput => ({ ...s, atoms: s.atoms.map((a) => (a.charge === 1 && /^(O|S)$/.test(a.el) ? { ...a, el: "N", charge: 0 } : a)) });
+  // (the words by the table alone: this is asked for the names of classes too, whose writers know no ring by itself)
   analogues ??= TABLE.filter((r) => r.ion === "cation" && r.kind === "parent" && r.status !== "read" && /\[[OS]\+\]/.test(r.structure ?? "")).flatMap((to) => {
-    const made = draft(withN(structureOf(to)));
-    return "none" in made || !/^[a-z]+$/.test(made.name) ? [] : [{ from: made.name, to }];
+    const ring = withN(structureOf(to));
+    const key = identity(ring).text;
+    const isIt = (word: string) => { const r = readName(word); return "readings" in r && r.readings[0].identity === key; };
+    const from = TABLE.find((r) => r.kind === "parent" && !r.ion && r.status === "preferred" && (r.structure ? bare(structureOf(r)) === bare(ring) : !!r.skeleton) && isIt(full(r.word)));
+    return from ? [{ from: full(from.word), to }] : [];
   }).sort((p, q) => q.from.length - p.from.length);
   const plain = withN(m);
   const { seen = plain, all } = chargedFirst(plain, [at], ringedOf(m));

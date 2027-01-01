@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
+import { smilesInput } from "../../layout/smilesInput";
 import type { IdentityInput } from "../identity";
-import { writeName } from "./write";
+import { writeName, writeNames } from "./write";
 
 /** Worked by hand from the rule named, before the program was asked. The last column: whether it is said to be the preferred name. */
 const WRITTEN: [name: string, smiles: string, preferred: boolean][] = [
@@ -14,10 +15,17 @@ const WRITTEN: [name: string, smiles: string, preferred: boolean][] = [
   ["2,6-dimethylpyrylium", "Cc1cccc(C)[o+]1", true],
   ["4-phenylthiopyrylium", "c1ccccc1-c1cc[s+]cc1", true],
   ["3,5,7-trihydroxy-2-(4-hydroxyphenyl)chromenylium", "Oc1ccc(cc1)-c1[o+]c2cc(O)cc(O)c2cc1O", false],
+  ["2,6-dimethylpyrylium", "CC1=CC=CC(C)=[O+]1", true],
+  ["6-chloroisochromenylium", "Clc1ccc2c[o+]ccc2c1", false],
+  ["2-methylthiochromenylium", "Cc1ccc2ccccc2[s+]1", false],
   ["3-hydroxy-9-methylxanthylium", "Cc1c2ccccc2[o+]c2cc(O)ccc12", false],
 ];
 
 describe("cations whose charge is on an atom of a ring", () => {
+  // (the page asks for all the names of a structure, those of its class first: asked before any other, so that what the class writers leave behind shows)
+  it.each(WRITTEN)("%s, among all names of the structure as the app reads it", (name, smiles, preferred) => {
+    expect(writeNames(smilesInput(smiles) as unknown as IdentityInput)).toEqual({ names: [{ name, preferred, kind: "systematic" }] });
+  });
   it.each(WRITTEN)("%s", (name, smiles, preferred) => {
     expect(writeName(fromSmiles(smiles) as unknown as IdentityInput)).toMatchObject({ name, preferred });
   });
