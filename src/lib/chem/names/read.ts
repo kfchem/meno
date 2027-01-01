@@ -20,6 +20,7 @@ import { peptideNamed, residuesApart } from "./peptides";
 import * as say from "./refusals";
 import { chargeOf, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
+import { simpleNamed } from "./simple";
 import { steroidSaid } from "./steroidNames";
 import { isotopesAt, onWhole, saidOfWhole } from "./isotopes";
 import { ketalized, type Ketals } from "./ketals";
@@ -247,7 +248,8 @@ function readGiven(typed: string, signed = true): NameRead {
     return ion && !("stopped" in ion) ? ion : read;
   };
   /** What a name of several words is of, or null where it is no such name. */
-  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? part(of, role, plain));
+  const salt = (text: string) => saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? part(of, role, plain));
+  const several = (text: string): ReturnType<typeof derivedRead> => simpleNamed(text, salt) ?? derived(text) ?? salt(text);
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);

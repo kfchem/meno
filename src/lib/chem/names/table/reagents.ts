@@ -92,7 +92,7 @@ const SULFONATES: Row[] = ([["triflat(e)", "S(=O)(=O)C(F)(F)F"], ["mesylat(e)", 
 ]);
 
 /** Metals and the charges their ions of one atom have in salts; of mercury(1+) there is a pair, and those of four charges and more are in no simple salt. */
-const CHARGES: readonly (readonly [string, readonly number[]])[] = [
+export const CHARGES: readonly (readonly [string, readonly number[]])[] = [
   ["lithium:Li sodium:Na potassium:K rubidium:Rb caesium:Cs cesium:Cs silver:Ag", [1]],
   ["beryllium:Be magnesium:Mg calcium:Ca strontium:Sr barium:Ba zinc:Zn cadmium:Cd nickel:Ni tin:Sn lead:Pb", [2]],
   ["aluminium:Al aluminum:Al gallium:Ga indium:In scandium:Sc yttrium:Y lanthanum:La cerium:Ce praseodymium:Pr neodymium:Nd samarium:Sm gadolinium:Gd terbium:Tb dysprosium:Dy holmium:Ho erbium:Er thulium:Tm lutetium:Lu bismuth:Bi", [3]],
@@ -120,7 +120,7 @@ const IONS: Row[] = [
   old("thiosulfat(e)", "salt", "[O-]S(=O)(=S)[O-]", "P-77.1.1", undefined, { ion: "anion", apart: true }),
   // ("bisulfite" and the like are in the nomenclature of inorganic compounds "hydrogen sulfite", IR-8.5; "pyro" and "meta" are older words for the acid less water)
   ...([["sulfit(e)", "[O-]S(=O)[O-]"], ["hydrogen sulfit(e)", "OS(=O)[O-]"], ["bisulfit(e)", "OS(=O)[O-]"], ["disulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"], ["metabisulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"], ["pyrosulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"],
-    ["persulfat(e)", "[O-]S(=O)(=O)OOS(=O)(=O)[O-]"], ["peroxydisulfat(e)", "[O-]S(=O)(=O)OOS(=O)(=O)[O-]"], ["chromat(e)", "[O-][Cr](=O)(=O)[O-]"], ["permanganat(e)", "[O-][Mn](=O)(=O)=O"],
+    ["dithionit(e)", "[O-]S(=O)S(=O)[O-]"], ["hydrosulfit(e)", "[O-]S(=O)S(=O)[O-]"], ["persulfat(e)", "[O-]S(=O)(=O)OOS(=O)(=O)[O-]"], ["peroxydisulfat(e)", "[O-]S(=O)(=O)OOS(=O)(=O)[O-]"], ["chromat(e)", "[O-][Cr](=O)(=O)[O-]"], ["permanganat(e)", "[O-][Mn](=O)(=O)=O"],
     ["hypochlorit(e)", "[O-]Cl"], ["chlorit(e)", "[O-]Cl=O"], ["chlorat(e)", "[O-]Cl(=O)=O"], ["bromat(e)", "[O-]Br(=O)=O"], ["iodat(e)", "[O-]I(=O)=O"], ["periodat(e)", "[O-]I(=O)(=O)=O"], ["cyanat(e)", "[O-]C#N"],
     ["orthophosphat(e)", "[O-]P(=O)([O-])[O-]"], ["pyrophosphat(e)", "[O-]P(=O)([O-])OP(=O)([O-])[O-]"], ["edetat(e)", "[O-]C(=O)CN(CCN(CC(=O)[O-])CC(=O)[O-])CC(=O)[O-]"]] as const).map(([w, s]) =>
     old(w, "salt", s, "P-77.1.1", undefined, { ion: "anion", apart: true }),
