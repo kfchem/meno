@@ -128,3 +128,5 @@ export const mesoTooMany = (name: string) => `${quoted(name)} has too many centr
 export const signAgainstHand = (name: string, sign: string) => `Hand and sign do not go together: ${quoted(name)} is the (${sign}) one.`;
 export const twoWaysBack = (one: string, other: string) => `Put back in front of its parent, the name is ${quoted(one)} or ${quoted(other)}, which are two compounds.`;
 export const notPutBack = (name: string) => `${quoted(name)} is a name turned round, and its parts do not go back to one name here.`;
+export const notOnAll = (of: string, has: number, n: number) => `${quoted(of)} has ${has} OH groups and the name has ${n === 1 ? "one group" : `${n} groups`} for them: where ${n === 1 ? "it stands" : "they stand"} is not said.`;
+export const ofTwo = (name: string) => `${quoted(name)} is in use for two compounds, with the group on one ring or on the other. The name of the group and its ring in full says which.`;

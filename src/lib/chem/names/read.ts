@@ -10,6 +10,7 @@ import { smilesWritten } from "../smiles";
 import { blockWritten } from "../smilesBlock";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
+import { estersOfWhole } from "./wholeSugars";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import { onOxygens, onlyEsters } from "./glycerides";
 import { numbered, oneGroupOnly, orIon } from "./ions";
@@ -43,7 +44,7 @@ import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
-import { handAtWord } from "./table/amino";
+import { GLYCOSYL_ON, handAtWord } from "./table/amino";
 import { spaceLeftOut } from "./spaces";
 import { textOf, Words } from "./words";
 
@@ -159,6 +160,9 @@ function readGiven(typed: string, signed = true): NameRead {
     const ion = readWhole(name.slice(0, -ANION_OF_ACID.end.length) + ANION_OF_ACID.today);
     return "stopped" in ion ? stopped(ion.stopped.said, 0, name.length) : ion;
   }
+  const glycosyl = GLYCOSYL_ON.find(([said]) => said.test(name));
+  const onSideChain = glycosyl && readWhole(name.replace(glycosyl[0], glycosyl[1]));
+  if (onSideChain && !("stopped" in onSideChain)) return onSideChain;
   const bySign = signRead(name, readWhole, (input) => eachOnce([input])[0], signed ? (as) => readGiven(as, false) : null);
   if (bySign) return "stopped" in bySign ? stopped(bySign.stopped.said, bySign.stopped.at, bySign.stopped.to) : bySign;
   const steroid = steroidSaid(name) ?? alkaloidSaid(name);
@@ -176,7 +180,7 @@ function readGiven(typed: string, signed = true): NameRead {
     const r = handedPart(text, role, whole, oxygens);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
-  const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+  const derived = (text: string) => estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
   const compound = (text: string): ReturnType<typeof sugarNamed> => {
     const r = readWhole(text);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };

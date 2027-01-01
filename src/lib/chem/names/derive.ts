@@ -161,7 +161,7 @@ export function oxidized(p: Piece, { locants, at, to }: Oxygens, name: string): 
 }
 
 /** The hydroxy groups of the carboxylic and sulfonic acids in it. */
-const acidic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => /^[CS]$/.test(m.atoms[n.to].el) && near(m, n.to).some((x) => x.order === 2 && m.atoms[x.to].el === "O")));
+export const acidic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => /^[CS]$/.test(m.atoms[n.to].el) && near(m, n.to).some((x) => x.order === 2 && m.atoms[x.to].el === "O")));
 
 /** Whether a compound is a base only: a nitrogen that is not an amide's, a nitro group's or a nitrile's, and no hydroxy group an acid could be on or that is an acid's. */
 export const onlyBase = (m: IdentityInput): boolean =>
@@ -169,7 +169,7 @@ export const onlyBase = (m: IdentityInput): boolean =>
   m.atoms.some((a, i) => a.el === "N" && !near(m, i).some((n) => /^[NOS]$/.test(m.atoms[n.to].el) || near(m, n.to).some((x) => x.order === 2 && /^[OS]$/.test(m.atoms[x.to].el))));
 
 /** Two hydroxy groups less one water: the oxygen of the first stays. */
-function condensed(m: IdentityInput, [kept, lost]: number[]): IdentityInput {
+export function condensed(m: IdentityInput, [kept, lost]: number[]): IdentityInput {
   const at = (i: number): number => (i < 0 ? i : i === lost ? at(kept) : i > lost ? i - 1 : i);
   return {
     ...m,
@@ -327,7 +327,7 @@ function numbered(words: Words, last: number, before: string, read: (text: strin
   return null;
 }
 
-const alcoholic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => m.atoms[n.to].el === "C") && !acidic(m).includes(i));
+export const alcoholic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => m.atoms[n.to].el === "C") && !acidic(m).includes(i));
 
 /** The acid on every hydroxy group of an alcohol, which has as many as are named. */
 export function esterified(m: IdentityInput, acid: IdentityInput, n: number): IdentityInput | null {
