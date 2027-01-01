@@ -1738,7 +1738,7 @@ As this part of step 5 was built (#155, from main beside step 3):
     pair, U+FFFE and U+FFFF) is drawn as the replacement character, so
     the file is well-formed whatever was pasted.
     The SVG carries the letters it uses of the typefaces Meno ships:
-    IBM Plex Sans (regular, italic, bold, bold italic; SIL Open Font
+    IBM Plex Sans (regular, medium, semibold, bold, each with its italic; SIL Open Font
     License) and, for a character it has not, IBM Plex Sans JP. For each
     face used, one `@font-face` rule in the file's `<defs>` holds a
     subset of it - only the glyphs of the characters the text uses, and

@@ -22,7 +22,7 @@ The drawing style and the 3D styles in Settings are the ones new workspaces star
 
 ## Drawing {#drawing}
 
-*Drawing style*: the style new workspaces are drawn in - *Meno*, *ACS 1996*, *RSC*, *Wiley*, *Nature* or *Slides* (ACS 1996 drawn heavier, with round ends and labels in IBM Plex Sans, for talks), or one of your own made from them with *Save as style…*. Every part of it, from *Bond length* and *Line thickness* to labels and arrows, can be changed; *Find a setting* finds one, and each change can be reset. *Preview* shows the style as it is.
+*Drawing style*: the style new workspaces are drawn in - *Meno*, *ACS 1996*, *RSC*, *Wiley*, *Nature* or *Slides* (ACS 1996 drawn heavier, with round ends and labels in IBM Plex Sans Medium, for talks), or one of your own made from them with *Save as style…*. Every part of it, from *Bond length* and *Line thickness* to labels and arrows, can be changed; *Label weight* lists the weights the typeface has, and *Bold (thickened)* where it has only one. *Find a setting* finds one, and each change can be reset. *Preview* shows the style as it is.
 
 ## 3D {#3d}
 
