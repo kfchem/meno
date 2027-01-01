@@ -110,7 +110,7 @@ export const entAfterHands = "\"ent-\" stands before the whole name; after a sid
 export const openSugar = (locant: number) => `A sugar's name states the configuration at ${locant}, and the structure does not.`;
 export const onAglycone = "The sugar is a group on a larger compound or on one with a senior group: Meno writes no name of a sugar for it yet.";
 export const nitrogenOnSugar = "Nucleosides and other N-glycosides have no name of a sugar here yet.";
-export const sugarBranched = "Meno writes the names of sugars in one unbranched row only.";
+export const sugarsInRing = "Sugars that are joined into a ring have no name of a sugar here yet.";
 export const sugarAcetal = "The configuration of an acetal's own carbon has no place in the sugar's name yet.";
 export const sugarGroup = "A group on this sugar has no place in a sugar's name here.";
 export const whichKetone = (of: string) => `${quoted(of)} does not say where its ketone is, and general use has no one place for it.`;

@@ -4,6 +4,9 @@ export const SUGAR_ENDS = {
   onicAcid: "onic acid", onate: "onate", onamide: "onamide", lactone: (to: number) => `ono-1,${to}-lactone`,
   uronicAcid: "%uronic acid", uronate: "%uronate", uronamide: "%uronamide",
   osiduronicAcid: "%osiduronic acid", osid: "%osid", uronateAfter: "uronate", osiduronamide: "%osiduronamide",
+  // (the groups of the acids, 2-Carb-22.2, and the acids of ketoses, 2-Carb-21)
+  osyluronicAcid: "%osyluronic acid", osyluronate: "%osyluronate", osylonicAcid: "%osylonic acid", osylonate: "%osylonate",
+  osonicAcid: "%osonic acid", osonate: "%osonate", osonamide: "%osonamide", osidonicAcid: "%osidonic acid", osidonamide: "%osidonamide",
   open: ["aldehydo-", "keto-"],
 } as const;
 /** An acetal's carbon by the groups on it, as the rules for sugars name it (2-Carb-28). */
@@ -12,3 +15,5 @@ export const ACETAL_WORDS: Readonly<Record<string, string>> = { "": "methylene",
 export const KEPT_ALDITOLS = ["fuc", "rhamn"];
 export const ANOMERS = { alpha: "\u03b1-", beta: "\u03b2-" };
 export const ARROW = "\u2192";
+/** N-Acetylneuraminic acid: the name made by the rule up to its end, and the kept one (2-Carb-14.2). */
+export const NEU5AC = { rule: (anomer: string) => `5-acetamido-3,5-dideoxy-D-glycero-${anomer}D-galacto-non-2-ul`, before: "N-acetyl-", group: "neuraminyl", acid: "neuraminic acid" };
