@@ -112,7 +112,6 @@ export const KNOWN_STRUCTURES: readonly (readonly [string, string])[] = [
   ["alpha-tocopherol succinate", "Cc1c(C)c2O[C@](C)(CCC[C@H](C)CCC[C@H](C)CCCC(C)C)CCc2c(C)c1OC(=O)CCC(=O)O"],
   ["homatropine", "CN1[C@@H]2CC[C@H]1C[C@H](C2)OC(=O)C(C3=CC=CC=C3)O"],
   ["tropinone", "CN1[C@H]2CC[C@@H]1CC(=O)C2"],
-  ["tropic acid", "OCC(C(=O)O)c1ccccc1"],
   ["cotinine", "CN1[C@@H](CCC1=O)C2=CN=CC=C2"],
   ["nornicotine", "C1C[C@H](NC1)C2=CN=CC=C2"],
   ["anabasine", "C1CCN[C@@H](C1)C2=CN=CC=C2"],

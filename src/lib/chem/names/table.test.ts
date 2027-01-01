@@ -44,7 +44,7 @@ function shown(row: Row): [string, string] | null {
   return null;
 }
 /** The structure of a word that says a configuration itself: both groups of its double bond on one side (Z) or not, and of each where it has several. */
-const withMark = (row: Row) => row.structure!.replace(row.marks!.includes(",") ? /C=C(.)/g : /C=C(.)/, (_, next) => (row.marks!.endsWith("E") ? `/C=C/${next}` : `/C=C\\${next}`));
+const withMark = (row: Row) => row.structure!.replace(row.marks!.includes(",") ? /C(\([A-Z]\))?=C(?=.)/g : /C(\([A-Z]\))?=C(?=.)/, (_, branch = "") => `/C${branch}=C${row.marks!.endsWith("E") ? "/" : "\\"}`).replace("//", "/");
 
 const read = (name: string) => {
   const r = readName(name);
@@ -61,8 +61,8 @@ describe("the one table of nomenclature", () => {
     expect(seen.filter((w, i) => seen.indexOf(w) !== i)).toEqual([]);
   });
 
-  // (an ion is read in a salt only: salts.test.ts; the letters of a group before an amino acid only: bottles.test.ts; a word of two compounds, and indigo with its E: dyes.test.ts; one that asks for groups of its own, with them: others.test.ts)
-  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && !r.onAmino && !r.other && r.word !== "indigo" && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
+  // (an ion is read in a salt only: salts.test.ts; the letters of a group before an amino acid only: bottles.test.ts; a word of two compounds, and indigo with its E: dyes.test.ts; phenylethylamine, which is three compounds without a place: acidWords.test.ts; one that asks for groups of its own, with them: others.test.ts)
+  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && !r.onAmino && !r.other && r.word !== "indigo" && r.word !== "phenylethylamin(e)" && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
     const r = readName(name);
     // (a pyran without its hydrogen said is 2H or 4H)
     const other = /pyran$/.test(name) ? [key(smiles.replace("CC=CC=C1", "C=CCC=C1"))] : [];

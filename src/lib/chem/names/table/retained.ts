@@ -1,4 +1,5 @@
 import type { Row, Status } from "../table";
+import { byLetter, namedAfter } from "./acidWords";
 
 const RING = "C1=CC=CC=C1";
 const SIX = ["1", "2", "3", "4", "5", "6"];
@@ -107,13 +108,19 @@ const ACIDS: Acid[] = [
   unsaturated("elaid", 18, [9], "E"),
 ];
 
+/** What is not named after an acid: nothing (an empty list), or the words of these endings, which are another compound's, two compounds', or have a row of their own. */
+const NO_MORE: Readonly<Record<string, readonly string[]>> = { mal: [], tartar: [], citr: [], glycer: [], eicosapentaeno: [], docosahexaeno: [], propion: ["onitril", "aldehyd"], butyr: ["aldehyd"], acryl: ["amid", "onitril"], malon: ["onitril"], succin: ["onitril"] };
 /** Acids that keep their names, their esters (P-65.6.3.2.1) and acyl groups (P-65.1.7.2, P-65.1.7.3.1). */
-export const KEPT_ACIDS: Row[] = ACIDS.flatMap(([stem, rest, locants, rule, status, acyl, more]) => [
-  row(`${stem}ic acid`, "functional", `O${rest}`, rule, status, ["", ...locants], more),
-  // (tartrate is the one that is not its acid's stem)
-  row(`${stem === "tartar" ? "tartr" : stem}at(e)`, "functional", `O${rest}`, "P-65.6.3.2.1", status, ["", ...locants], { ...more, ester: true }),
-  ...(acyl ? [row(acyl, "prefix", `*${rest}`, status === "preferred" ? "P-65.1.7.2" : "P-65.1.7.3.1", status, locants, { ...more, acyl: true })] : []),
-]);
+export const KEPT_ACIDS: Row[] = ACIDS.flatMap(([stem, rest, locants, rule, status, acyl, own]) => {
+  const more = status === "preferred" ? own : { ...byLetter(locants), ...own };
+  return [
+    row(`${stem}ic acid`, "functional", `O${rest}`, rule, status, ["", ...locants], more),
+    // (tartrate is the one that is not its acid's stem)
+    row(`${stem === "tartar" ? "tartr" : stem}at(e)`, "functional", `O${rest}`, "P-65.6.3.2.1", status, ["", ...locants], { ...more, ester: true }),
+    ...(acyl ? [row(acyl, "prefix", `*${rest}`, status === "preferred" ? "P-65.1.7.2" : "P-65.1.7.3.1", status, locants, { ...more, acyl: true })] : []),
+  ...(status === "preferred" || NO_MORE[stem]?.length === 0 ? [] : namedAfter(stem, rest, locants, own, NO_MORE[stem])),
+  ];
+});
 
 /** The esters of nitric and nitrous acid (P-67.1.3.2). */
 export const NITRIC_ESTERS: Row[] = [

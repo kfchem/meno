@@ -7,7 +7,7 @@ import { skeletonNamed, skeletonsOf, type Cage } from "./cages";
 import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
-import { GREEK } from "./table/conjunctive";
+import { SPELLED_PLACES } from "./table/conjunctive";
 import { LAMBDAS } from "./table/rings";
 import { SIGNS } from "./table/naturalNames";
 
@@ -46,7 +46,7 @@ const bothHands = (f: Found): Found[] => (f.row.related ? bothOf(f.row.related).
 const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(?:(\\d)|\\((\\d)\\)))?([,-])`, "y");
 
 /** A list of locants and the hyphen after it; the letters of a side chain may be spelled. */
-const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
+const SPELLED = `(?:${Object.keys(SPELLED_PLACES).join("|")})(?=[,-])`;
 /** The letter of a nitrogen of an amino acid, by itself or spelled: "N-epsilon-", "N(alpha)-". */
 const LETTER = `(?:${Object.keys(NITROGEN_LETTERS).join("|")}|[\u03b1-\u03c9])`;
 const ON_NITROGEN = new RegExp(`^N[\\^(-]*(${LETTER})\\)?$`);
@@ -130,7 +130,7 @@ export class Words {
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
     const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^([NOSP])\((\d+)\)$/, "$1$2")).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
+    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^([NOSP])\((\d+)\)$/, "$1$2")).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => SPELLED_PLACES[l] ?? l), end: place + m[0].length };
   }
 
   /** Places of a ring's atoms of which one at least has a bonding number that is not the usual one (P-14.1.3): "1\u03bb6,2-". */
