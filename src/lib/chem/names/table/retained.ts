@@ -103,7 +103,7 @@ const ACIDS: Acid[] = [
   ["citr", "C(=O)CC(O)(C(=O)O)CC(=O)O", ["", "", "", "", "", "", "", "", "", "", "", ""], "P-65.1.1.2.3", "general", null, none],
   // (kept by use alone: read, never written)
   ...([["linole", 18, [9, 12]], ["alpha-linolen", 18, [9, 12, 15]], ["gamma-linolen", 18, [6, 9, 12]], ["arachidon", 20, [5, 8, 11, 14]], ["eicosapentaeno", 20, [5, 8, 11, 14, 17]], ["docosahexaeno", 22, [4, 7, 10, 13, 16, 19]],
-    ["myristole", 14, [9]], ["palmitole", 16, [9]], ["eruc", 22, [13]]] as const).map(([stem, n, at]) => unsaturated(stem, n, at, "Z")),
+    ["myristole", 14, [9]], ["palmitole", 16, [9]], ["eruc", 22, [13]], ["nervon", 24, [15]], ["stearidon", 18, [6, 9, 12, 15]], ["adren", 22, [7, 10, 13, 16]]] as const).map(([stem, n, at]) => unsaturated(stem, n, at, "Z")),
   ...([["laur", 12], ["myrist", 14], ["arachid", 20], ["behen", 22], ["lignocer", 24]] as const).map(([stem, n]): Acid => [stem, `C(=O)${"C".repeat(n - 1)}`, ["", "", ...Array.from({ length: n - 1 }, (_, i) => String(i + 2))], GENERAL, "read", `${stem}oyl`, none]),
   unsaturated("elaid", 18, [9], "E"),
 ];

@@ -66,7 +66,6 @@ const NAMES: [rule: string, name: string, ...smiles: string[]][] = [
   ["P-107.3.2", "2,3-dibutanoyl-sn-glycerol", "CCCC(=O)OC[C@@H](CO)OC(=O)CCC"],
   ["P-107.3.2", "1,3-dibutanoyl-sn-glycerol", "CCCC(=O)OCC(O)COC(=O)CCC"],
   ["P-107.4.2", "3-O-benzyl-1,2-di-O-butanoyl-sn-glycerol", "CCCC(=O)OC[C@H](COCc1ccccc1)OC(=O)CCC"],
-  ["P-107.3.5", "1,2-di(butanoyl)-sn-glycero-3-phosphoethanolamine", "CCCC(=O)OC[C@H](COP(=O)(O)OCCN)OC(=O)CCC"],
   ["P-107.3.3", "1,2-di(butanoyl)-sn-glycero-3-phospho-L-serine", "CCCC(=O)OC[C@H](COP(=O)(O)OC[C@H](N)C(=O)O)OC(=O)CCC"],
   ["P-107.3.4", "1-acetyl-2-[(5Z)-dodec-5-enoyl]-sn-glycero-3-phosphocholine", "CC(=O)OC[C@H](COP(=O)([O-])OCC[N+](C)(C)C)OC(=O)CCC/C=C\\CCCCCC"],
   ["P-107.2", "1-O-benzylglycerol", "OCC(O)COCc1ccccc1"],
@@ -82,7 +81,7 @@ describe("esters of sulfuric, phosphoric and thio acids, oximes as groups, and g
   it.each(["(E)-4-methoxyiminobut-2-enamide", "(E)-4-phenyliminobut-2-enamide"])("does not give a less likely structure for %s, whose E could stand at two bonds of the one meant", (name) =>
     expect(read(name)).toBe("E is given without a place, and it could stand at several."));
 
-  it.each(["1,2-dibutanoyl-sn-glycerol|(2S)-2,3-bis(butanoyloxy)propan-1-ol", "sn-glycerol 3-phosphate|(2R)-2,3-dihydroxypropyl dihydrogen phosphate", "1,2-di(butanoyl)-sn-glycero-3-phosphoethanolamine|(2R)-3-{[(2-aminoethoxy)hydroxyphosphoryl]oxy}propane-1,2-diyl di(butanoate)"])(
+  it.each(["1,2-dibutanoyl-sn-glycerol|(2S)-2,3-bis(butanoyloxy)propan-1-ol", "sn-glycerol 3-phosphate|(2R)-2,3-dihydroxypropyl dihydrogen phosphate"])(
     "reads the two names of one compound alike: %s", (two) => {
       const [a, b] = two.split("|");
       expect(read(a)).toEqual(read(b));

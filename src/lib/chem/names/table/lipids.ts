@@ -34,3 +34,44 @@ export const PHOSPHATE_AFTER = /sn-glycerol[ -]([13])-(?:phosphate|\(dihydrogen 
 export const PHOSPHATE_WITHIN = "sn-glycero-$1-phosphate";
 /** A group put on by its place, and whether its O is said: "1,2-di-O-", "3-". */
 export const PLACED = /(^|[a-z]yl-|ono-|[)\]}]-)([123](?:,[123])*)-((?:di|tri|bis|tris)-)?(O-)?(?=[a-z([{])/gi;
+
+/**
+ * What a glycerol's phosphorus carries, by the word after the place: from the phosphorus on, "@" the glycerol by its oxygen, "~" an OH that is O- in the
+ * anion, "#" the groups said to be on nitrogen. The first is as the rule draws it; a second one is the inner salt, for a nitrogen with nothing on it.
+ */
+export const ON_GLYCEROL: Readonly<Record<string, readonly string[]>> = {
+  phosphate: ["P(=O)(~)(@)~"], // P-107.3.2
+  diphosphate: ["P(=O)(~)(@)OP(=O)(~)~"],
+  pyrophosphate: ["P(=O)(~)(@)OP(=O)(~)~"],
+  phosphocholine: ["P(=O)([O-])(@)OCC[N+](C)(C)C"], // P-107.3.4
+  phosphoethanolamine: ["P(=O)(~)(@)OCCN#", "P(=O)([O-])(@)OCC[NH3+]"], // P-107.3.5
+  "phospho-L-serine": ["P(=O)(~)(@)OC[C@H](N#)C(=O)~"], // P-107.3.3
+  "phospho-D-serine": ["P(=O)(~)(@)OC[C@@H](N#)C(=O)~"],
+  // (usually the L one, P-107.3.3: it is the first, and the hand left open after it)
+  phosphoserine: ["P(=O)(~)(@)OC[C@H](N#)C(=O)~", "P(=O)(~)(@)OCC(N#)C(=O)~"],
+  phosphomethanol: ["P(=O)(~)(@)OC"],
+  phosphoethanol: ["P(=O)(~)(@)OCC"],
+};
+/** ... and as a group, "...-sn-glycero-3-phospho": joined by its phosphorus. */
+export const PHOSPHO = "P(=O)(~)(@)";
+/** 1D-myo-Inositol by its O-1, as I-4 numbers it; "2" to "6" are what its other oxygens carry. */
+export const INOSITOL_ON_PHOSPHORUS = "O[C@@H]1[C@H](O{2})[C@H](O{3})[C@@H](O{4})[C@H](O{5})[C@H]1O{6}";
+/** The phosphate on one of them. */
+export const PHOSPHATE_GROUP = "P(=O)(~)~";
+
+/** Words for the chains of ethers, kept by use: what each is by the rules. */
+export const ETHER_CHAINS: Readonly<Record<string, string>> = {
+  lauryl: "dodecyl", myristyl: "tetradecyl", palmityl: "hexadecyl", stearyl: "octadecyl", arachidyl: "icosyl", behenyl: "docosyl", lignoceryl: "tetracosyl",
+  palmitoleyl: "(9Z)-hexadec-9-en-1-yl", oleyl: "(9Z)-octadec-9-en-1-yl", linoleyl: "(9Z,12Z)-octadeca-9,12-dien-1-yl",
+};
+/** An acid whose kind is understood where none is said (the lipid document's list of acids). */
+export const ACID_UNDERSTOOD: Readonly<Record<string, string>> = { linolenoyl: "alpha-linolenoyl" };
+/** An alkyl group on "glycerol" is on an oxygen though no "O" says so (Lip-1.12) where it is as long as a fatty acid's chain (Lip-1.1); a shorter one is as often meant on carbon. */
+export const FATTY = 10;
+/** Names of whole compounds kept by use, and what they are by the rules. */
+export const GLYCEROL_BY_USE: Readonly<Record<string, string>> = { nitroglycerin: "1,2,3-trinitroglycerol", nitroglycerine: "1,2,3-trinitroglycerol" };
+/** Said of a glycerol whose hand is both (Lip-1.13). */
+export const BOTH_HANDS = "rac-";
+/** An ester by its acid whose group has another stem: a trinitrate has three nitro groups on oxygen. */
+export const NITRIC = { stem: "nitr", group: "nitro" } as const;
+export const PHOSPHATE = "phosphate";

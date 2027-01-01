@@ -25,6 +25,7 @@ import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { inositolNamed } from "./inositols";
+import { phospholipidNamed } from "./phospholipids";
 import { sphingoidNamed } from "./sphingoids";
 import { sugarNamed } from "./sugars";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
@@ -130,7 +131,7 @@ function readGiven(typed: string): NameRead {
       groups.set(word, r);
       return r;
     };
-    return coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
+    return coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? phospholipid(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
   };
   const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
     const r = natural(text, anion);
@@ -188,6 +189,13 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
 
 /** Every hand of it the other way. */
 const mirrored = (m: Lettered): Lettered => ({ ...lettersTurned(m), atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
+
+/** A glycerol's name, or after "ent-" its mirror image's (P-101.8.1). */
+function phospholipid(text: string, of: Parameters<typeof phospholipidNamed>[1], anion?: true): ReturnType<typeof phospholipidNamed> {
+  const other = text.toLowerCase().startsWith(MIRROR);
+  const r = phospholipidNamed(other ? text.slice(MIRROR.length) : text, of, anion);
+  return other && r && "ways" in r ? { ways: r.ways.map(mirrored) } : r;
+}
 
 /** "L-tartaric acid", "D-lactate", "DL-malate": the hand and the acid's stem. */
 const HANDED_ACID = new RegExp(`^(.* )?(DL|[DL])-(?=(${Object.keys(HANDS_OF_ACIDS).join("|")})(?:ic acid|ate)$)`);
