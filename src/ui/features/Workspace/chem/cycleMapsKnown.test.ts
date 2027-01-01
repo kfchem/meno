@@ -195,16 +195,22 @@ describe("a cycle's arrow knows its map again", () => {
     expect(metalAloneSaid({ ...map, complete: false, chosen: 1 }, two)).toBe(ln);
   });
 
-  it("with a plain hydrogen drawn since on a stereocentre, the same structure still; with a carbon there, changed", async () => {
+  it("with a plain hydrogen drawn since on a stereocentre, the same structure still; with one that says the other hand, or a carbon there, changed", async () => {
     const e = editing(round(["C[C@H](O)CC=C", "C[C@H](O)C=CC", "CC(=O)CCC"]));
     const [first] = arrowsOf(3);
     await e.map(first);
-    const put = (el: string) => (d: WorkspaceDocument) => {
+    // (C2's OH is hashed and straight down, its methyl up to the right, its chain up to the left. A plain bond between the OH and the methyl
+    //  leaves the hand as it is; one straight up, across from the OH, makes it the other - worked out by hand: see docs/LAYOUT-2D.md)
+    const beside = { x: L * Math.cos(-Math.PI / 6), y: L * Math.sin(-Math.PI / 6) };
+    const put = (el: string, by = beside) => (d: WorkspaceDocument) => {
       const c = d.model.atoms.find((a) => a.id === 2)!;
-      return { ...d, model: { atoms: [...d.model.atoms, { id: 90, el, r: 0.9, x: c.x + 0.1 * L, y: c.y + L }], bonds: [...d.model.bonds, { id: 91, a: 2, b: 90, order: 1 as const }] } };
+      return { ...d, model: { atoms: [...d.model.atoms, { id: 90, el, r: 0.9, x: c.x + by.x, y: c.y + by.y }], bonds: [...d.model.bonds, { id: 91, a: 2, b: 90, order: 1 as const }] } };
     };
     e.doc.edit("an H drawn", put("H"));
     expect([e.at(first).standing, e.at(first).map?.id, e.at(first).replacing]).toEqual(["ready", 1, [1]]);
+    e.doc.undo();
+    e.doc.edit("an H drawn across from the OH", put("H", { x: 0, y: L }));
+    expect([e.at(first).standing, e.at(first).replacing]).toEqual(["changed", [1]]);
     e.doc.undo();
     e.doc.edit("a C drawn", put("C"));
     expect([e.at(first).standing, e.at(first).replacing]).toEqual(["changed", [1]]);

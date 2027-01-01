@@ -360,14 +360,16 @@ describe("a peptide's stereocentres, marked off its main chain", () => {
 });
 
 describe("an amino acid alone", () => {
-  it("is drawn as ruled: side chain left, COOH right with its C=O up, NH2 down, the mark on the side chain", () => {
+  it("is drawn as ruled: side chain left, COOH right with its C=O up, NH2 down, the mark on the NH2", () => {
     // (L-alanine, C[C@@H](C(=O)O)N: methyl 0, C-alpha 1, carboxyl C 2 and its =O 3, N 5)
     const { out } = laid(smilesOf("L-Alanine"));
     expect(out.x[0]).toBeLessThan(out.x[1]);
     expect(out.x[2]).toBeGreaterThan(out.x[1]);
     expect(out.y[3]).toBeGreaterThan(out.y[2]);
     expect(out.y[5]).toBeLessThan(out.y[1]);
-    expect(marked(out)).toEqual([[1, 0]]);
+    // (as phenylalanine's, whose side chain is no single atom: the methyl ends the carbon chain and stays plain)
+    expect(marked(out)).toEqual([[1, 5]]);
+    expect(marked(laid("C1=CC=C(C=C1)C[C@@H](C(=O)O)N").out)).toEqual([[7, 11]]);
   });
 
   it("marks L-proline on its drawn H, the bond off its ring to its carboxyl plain", () => {

@@ -944,7 +944,8 @@ describe("a group bonded out by several of its atoms", () => {
 
   // (the neighbour, by its place in the SMILES, turned round the label; or the label round it, its group with it as it lies)
   const FAR: { smiles: string; inside: number[]; points: number[]; also?: { inside: number[]; points: number[] }; moves: "the neighbour" | "the label"; at: number; degrees: number; known: string }[] = [
-    { smiles: "C[C@H](F)OCCl", inside: [3, 4], points: [3, 4], moves: "the neighbour", at: 1, degrees: 100, known: "R" },
+    // (the centre swung so that its wedged F comes to lie between its two plain bonds, all three on one side of it: the other hand)
+    { smiles: "C[C@H](F)OCCl", inside: [3, 4], points: [3, 4], moves: "the neighbour", at: 1, degrees: -100, known: "R" },
     { smiles: "C/C=N/OC", inside: [2, 3], points: [3, 2], moves: "the neighbour", at: 1, degrees: -40, known: "E" },
     { smiles: "C[C@H](F)OCCl", inside: [3, 4], points: [4, 3], moves: "the label", at: 1, degrees: -100, known: "R" },
     { smiles: "CC(=O)N[C@@H](C)C(=O)N[C@@H](CO)C(=O)OC", inside: [6, 7, 8, 9], points: [9, 9, 6], moves: "the label", at: 4, degrees: 150, known: "R S" },
