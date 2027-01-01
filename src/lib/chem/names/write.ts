@@ -1388,7 +1388,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
 }
 
 /** A peptide's name, or by `aminoAcidWritten` that of an amino acid alone, before it is read back; null where the structure is none, or a group on it has no name. */
-function peptideDrafted(input: IdentityInput, written = peptideWritten): string | null {
+function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: Whole): string | null {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
@@ -1396,7 +1396,7 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten): string 
   let writer: Writer;
   const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : writer.part(x, from) })), () => true).text;
   try {
-    writer = new Writer(m);
+    writer = new Writer(m, false, undefined, false, whole);
     return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), times: (n) => times(n, false) });
   } catch (e) {
     if (e instanceof NoName) return null;
@@ -1414,12 +1414,30 @@ const groups = (of: IdentityInput) => {
   return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }) };
 };
 
+/** The names of a sugar cut out of a compound, or null where a group that the cut leaves on it has none. */
+const sugarAlone = (m: IdentityInput) => {
+  try {
+    return sugarDrafted(m, () => groups(m));
+  } catch (e) {
+    if (e instanceof NoName) return null;
+    throw e;
+  }
+};
+
+/** What sugars are groups on: an amino acid or a peptide by its own name (2-Carb-33, P-103.2), and any compound by the systematic one. */
+const onRest = (rest: IdentityInput, whole: Whole): { names: string[] } | { none: string } => {
+  const acid = peptideDrafted(rest, peptideWritten, whole) ?? peptideDrafted(rest, aminoAcidWritten, whole);
+  const made = drafted(rest, false, undefined, whole);
+  const names = [...(acid ? [acid] : []), ...("none" in made ? [] : [made.name])];
+  return names.length || !("none" in made) ? { names } : made;
+};
+
 /** The names of a carbohydrate before they are read back, or null where there is no sugar. */
 const carbohydrateDrafted = (m: IdentityInput) => {
   const made = nucleosideDrafted(m, groups) ?? sugarDrafted(m, () => groups(m));
   if (made && !("none" in made)) return made;
   try {
-    return (made ? null : inositolDrafted(m, groups)) ?? glycosylDrafted(m, groups, (rest, whole) => drafted(rest, false, undefined, whole)) ?? made;
+    return (made ? null : inositolDrafted(m, groups)) ?? glycosylDrafted(m, sugarAlone, onRest) ?? made;
   } catch (e) {
     if (e instanceof NoName) return made;
     throw e;

@@ -6,16 +6,15 @@
 import type { IdentityInput } from "../identity";
 import { SUGAR_IN_ESTER } from "./table/nucleosides";
 import { nearOf, partWith } from "./writeNucleosides";
-import { sugarDrafted, type Groups } from "./writeSugars";
 
 /** What stands for a sugar in the rest: an element that is never the parent of a name. */
 const LEAF = "I";
 /** The structure that a part is of, its atoms and bonds first in it, and the words of those that stand for more. */
 export type Whole = { seen: IdentityInput; words: ReadonlyMap<number, string> };
-type Named = { name: string } | { none: string };
+type Named = { names: string[] } | { none: string };
 
-/** The name before it is read back, or null where no sugar here is such a group; `rest` names a part of the whole. */
-export function glycosylDrafted(m: IdentityInput, groupsIn: (m: IdentityInput) => Groups, rest: (part: IdentityInput, whole: Whole) => Named): { names: string[] } | null {
+/** The names before they are read back, or null where no sugar here is such a group; `sugarIn` names a sugar alone, null where it can not, and `rest` a part of the whole. */
+export function glycosylDrafted(m: IdentityInput, sugarIn: (m: IdentityInput) => Named | null, rest: (part: IdentityInput, whole: Whole) => Named): { names: string[] } | null {
   const near = nearOf(m);
   const found: { c: number; x: number; held: Set<number>; word: string }[] = [];
   for (const b of m.bonds) for (const [c, x] of [[b.a, b.b], [b.b, b.a]]) {
@@ -24,8 +23,7 @@ export function glycosylDrafted(m: IdentityInput, groupsIn: (m: IdentityInput) =
     const held = new Set(bonds.flatMap((y) => [y.a, y.b]));
     if (near[x].some((n) => n.to !== c && held.has(n.to))) continue;
     held.delete(x);
-    const alone = { atoms, bonds };
-    const made = sugarDrafted(alone, () => groupsIn(alone));
+    const made = sugarIn({ atoms, bonds });
     if (made && !("none" in made) && SUGAR_IN_ESTER.free.test(made.names[0])) found.push({ c, x, held, word: made.names[0].replace(SUGAR_IN_ESTER.free, SUGAR_IN_ESTER.group) });
   }
   // (a sugar that holds another has it in its own word)
@@ -53,5 +51,5 @@ export function glycosylDrafted(m: IdentityInput, groupsIn: (m: IdentityInput) =
   seen.bonds = [...seen.bonds.filter(ofPart), ...seen.bonds.filter((b) => !ofPart(b))];
   const part: IdentityInput = { atoms: seen.atoms.slice(0, size).map((a, i) => (i < leaves ? a : { el: LEAF, hs: 0 })), bonds: seen.bonds.filter(ofPart) };
   const made = rest(part, { seen, words: new Map(sugars.map((s, k) => [leaves + k, s.word])) });
-  return "none" in made ? null : { names: [made.name] };
+  return "none" in made ? null : made;
 }

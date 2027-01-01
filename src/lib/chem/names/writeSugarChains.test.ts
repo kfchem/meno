@@ -86,10 +86,10 @@ it("with anything else on it, and as a glycoside, the name made by the rule (2-C
   expect(written(`O${neu("[C@]x(C(=O)OC)", 1)}`)).toBe(`methyl ${rule("onate")}`);
 });
 
-it("two such acids one after the other are groups on the sugar that has them, where the row does not read back", () => {
+it("two such acids one after the other are in the row, each in its brackets", () => {
   const kdo = (x: number, o4 = "") => `[C@]${x}(C(=O)O)C[C@@H](O${o4})[C@@H](O)[C@@H]([C@H](O)CO)O${x}`;
   expect(written(free("", 1, { o6: kdo(2) }))).toMatch(/^\(3-deoxy-(alpha|beta)-D-manno-oct-2-ulopyranosylonic acid\)-\(2->6\)-D-glucopyranose$/);
-  expect(written(free("", 1, { o6: kdo(2, kdo(3)) }))).toMatch(/^6-O-.*-D-glucopyranose$/);
+  expect(written(free("", 1, { o6: kdo(2, kdo(3)) }))).toBe("(3-deoxy-alpha-D-manno-oct-2-ulopyranosylonic acid)-(2->4)-(3-deoxy-alpha-D-manno-oct-2-ulopyranosylonic acid)-(2->6)-D-glucopyranose");
 });
 
 it("no name of sugars for a ring of them", () => {
