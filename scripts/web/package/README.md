@@ -81,7 +81,7 @@ has the rest.
 What a page loads, compressed, without the typefaces:
 
 - a structure from a SMILES, as a picture: 0.6 MB;
-- once a visitor can look closer or edit: 2.5 MB in all;
+- once a visitor can look closer or edit: 2.6 MB in all;
 - more as it is needed: copying, cleaning up, 3D work and the like are files of
   their own.
 
