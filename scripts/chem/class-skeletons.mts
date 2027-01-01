@@ -17,8 +17,11 @@ import { threeFirst } from "../../src/lib/chem/perception/classLocants";
 type Read = { name: string; class: string; atoms: { n: string; el?: string; x: number; y: number }[]; bonds: [string, string, number?, string?][] };
 type Row = { atoms: string[]; bonds: string[]; hands: string[] };
 
-/** One ring and its chains: its numbers are the systematic ones, and any such ring would be it. */
-const NOT_TAKEN = new Set(["menthane"]);
+/**
+ * Left to the systematic numbers: menthane, one ring and its chains, which any such ring would be; fenchane, whose two methyls on one
+ * carbon the source has on 5, so that fenchone's C=O, 2 in its name, would be 6.
+ */
+const NOT_TAKEN = new Set(["menthane", "fenchane"]);
 /** Numbers the source prints the other way round from its other parents of the class: the atoms are kept, and given none. */
 const NOT_SAID: Record<string, readonly string[]> = { labdane: ["17", "20"] };
 

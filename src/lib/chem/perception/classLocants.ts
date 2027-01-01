@@ -28,8 +28,6 @@ type Skeleton = {
   /** How many rings it has, and the atoms of its largest ring system. */
   rings: number;
   largest: number;
-  /** Its atoms on a double bond, as the source draws it. */
-  double: number[];
   hands: { at: number; three: number[]; volume: number }[];
   /** The order it is laid on in: each atom with its neighbours laid before it. */
   walk: { atom: number; earlier: number[] }[];
@@ -101,7 +99,6 @@ function skeletonOf([name, , atomText, bondText, handText]: (typeof CLASS_SKELET
     ring,
     rings: bonds.length - els.length + 1,
     largest: Math.max(...facts.ringSystems.map((s) => s.atoms.length)),
-    double: [...new Set(bonds.flatMap((b) => (b.order === 2 ? [b.a, b.b] : [])))],
     hands: !handText ? [] : handText.split(" ").map((w) => {
       const [c, rest] = w.split(":");
       return { at: at.get(c)!, three: rest.slice(0, -1).split(",").map((n) => at.get(n)!), volume: rest.endsWith("+") ? 1 : -1 };
@@ -247,9 +244,7 @@ export function classNumbers(input: LocantsInput, hands: Hands = new Map()): Rea
     const used = new Set(x);
     return ringAtoms.filter((i) => has(x[i], used));
   };
-  const double = (x: readonly number[]) => s.double.filter((i) => unsaturated(x[i])).length;
   let best = bestOf(found.all, (p, q) => alike(s, q) - alike(s, p));
-  best = bestOf(best, (p, q) => double(q) - double(p));
   best = bestOf(best, (p, q) => lower(places(p, (a, used) => around[a].some((b) => !used.has(b) && input.atoms[b].el !== "C")), places(q, (a, used) => around[a].some((b) => !used.has(b) && input.atoms[b].el !== "C"))));
   best = bestOf(best, (p, q) => lower(places(p, unsaturated), places(q, unsaturated)));
   best = bestOf(best, (p, q) => lower(places(p, (a, used) => around[a].some((b) => !used.has(b))), places(q, (a, used) => around[a].some((b) => !used.has(b)))));

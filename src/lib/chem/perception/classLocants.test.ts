@@ -59,7 +59,7 @@ describe("a natural product's numbers", () => {
   });
 
   it("are as many skeletons as are read, each numbering itself", () => {
-    expect(CLASS_SKELETONS.length).toBe(61);
+    expect(CLASS_SKELETONS.length).toBe(60);
     for (const [name, , atoms, bonds] of CLASS_SKELETONS) {
       const words = atoms.split(" ").map((w) => w.split(":"));
       const at = new Map(words.map(([n], i) => [n, i]));
@@ -80,6 +80,13 @@ describe("a natural product's numbers", () => {
     expect(both(right.replace(/@/g, "")).found.slice(30, 34)).toEqual([0, 0, 0, 0]);
   });
 
+  it("lead the order Renumber atoms numbers by: quinine's 1 to 11, then 1' to 10', then the two O and the CH3", () => {
+    const d = drawn(KNOWN[0][1]);
+    const r = moleculeLocants(d.input, d.hands);
+    expect(r.order.map((a) => said(r.locant[a]))).toEqual([...Array.from({ length: 11 }, (_, i) => i + 1), ...Array.from({ length: 10 }, (_, i) => i + 101), 0, 0, 0]);
+    expect(r.own).toEqual([]);
+  });
+
   it("say the same as its atoms stand in 3D: the volume at each centre, whichever way the axes are", () => {
     const places = [[0, 0, 0], [1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([x, y, z]) => ({ x, y, z }));
     const t = handsInSpace(places, [1, 2, 3, 4].map((b) => ({ a: 0, b }))).get(0)!;
@@ -89,18 +96,35 @@ describe("a natural product's numbers", () => {
     expect(threeFirst(t, [1, 2, 9])).toBeNull();
   });
 
-  it("stop where the rest of the ring system is no bridge of one atom and no ring fused on, and where the skeleton is there twice", () => {
-    // (gonane with a bridge of two carbons across ring A; testosterone's ester with itself through succinic acid)
-    const bridged = drawn("C1CC2CCC3C(C2C4C1CCC4)CCC56CCC(CC5)C36");
-    expect(classNumbers(bridged.input)).toBeNull();
-    const twice = drawn("CC12CCC3C(CCC4=CC(=O)CCC34C)C1CCC2OC(=O)CCC(=O)OC1CCC2C3CCC4=CC(=O)CCC4(C)C3CCC12C");
-    expect(classNumbers(twice.input)).toBeNull();
+  it.each([
+    ["a bridge of two carbons across it (gonane, ring A)", "C1CC2CCC3C(C2C4C1CCC4)CCC56CCC(CC5)C36"],
+    ["it lying in less than two thirds of a larger system (carane in phorbol)", "CC1=CC2C(C1=O)(CC(=CC3C2(C(C(C4(C3C4(C)C)O)O)C)O)CO)O"],
+    ["a bond of two of its atoms that closes a ring of four (bornane's 8 and 10)", "CC12C3CCC1(CC3)CC2"],
+    ["it there twice: two steroids in one ester, one with an OH more", "CC12CCC3C(CCC4=CC(=O)CCC34C)C1CCC2OC(=O)CCC(=O)OC1CCC2C3CCC4=CC(=O)CCC4(C)C3C(O)CC12C"],
+    ["it on two sets of atoms of one system, from either end", "C1CCC2C1CCC1C2CCC2C1CCC1CCCC21"],
+  ])("are not given with %s", (_why, s) => {
+    expect(classNumbers(drawn(s).input)).toBeNull();
+  });
+
+  it("are given with a ring of three closed between two atoms of it: cycloartenol's 9,19-cyclo", () => {
+    const d = drawn("CC(CCC=C(C)C)C1CCC2(C1(CCC34C2CCC5C3(C4)CCC(C5(C)C)O)C)C");
+    expect([...classNumbers(d.input)!].filter(([, l]) => ["3", "9", "19"].includes(l?.base ?? "")).length).toBe(3);
+  });
+
+  it("are given one way round where the molecule is the same either way: tropine's, all but the O", () => {
+    expect(both("CN1C2CCC1CC(O)C2").found.filter((n) => n).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it("are the lowest for a heteroatom, then for a double bond, where a ring may go either way round: 6-methylborneol, 5-methylborn-2-ene", () => {
+    expect(both("CC1(C)C2CC(O)C1(C)C(C)C2").found).toEqual([0, 7, 0, 4, 3, 2, 0, 1, 10, 6, 0, 5]);
+    expect(both("CC1(C)C2CC(C)C1(C)C(O)C2").found).toEqual([0, 7, 0, 4, 5, 6, 0, 1, 10, 2, 0, 3]);
+    expect(both("CC1(C)C2C=CC1(C)CC2C").found).toEqual([0, 7, 0, 4, 3, 2, 1, 10, 6, 5, 0]);
   });
 
   it("are not asked of a drug with no such skeleton: its numbers are its systematic parent's", () => {
     for (const s of [
       "CC(=O)Oc1ccccc1C(=O)O", "CC(C)Cc1ccc(cc1)C(C)C(=O)O", "Cn1cnc2c1c(=O)n(C)c(=O)n2C", "CN1C(=O)CN=C(c2ccccc2)c2cc(Cl)ccc12", "CC1(C)SC2C(NC(=O)Cc3ccccc3)C(=O)N2C1C(=O)O",
-      "CCN(CC)CCCC(C)Nc1ccnc2cc(Cl)ccc12", "CC(=O)CC(c1ccccc1)C1=C(O)c2ccccc2OC1=O", "COc1ccc2[nH]c(nc2c1)S(=O)Cc1ncc(C)c(OC)c1C", "CN1CCC(CC1)=C1c2ccccc2CCc2cccnc12", "NC12CC3CC(CC(C3)C1)C2",
+      "CCN(CC)CCCC(C)Nc1ccnc2cc(Cl)ccc12", "CC(=O)CC(c1ccccc1)C1=C(O)c2ccccc2OC1=O", "COc1ccc2[nH]c(nc2c1)S(=O)Cc1ncc(C)c(OC)c1C", "CN1CCC(CC1)=C1c2ccccc2CCc2cccnc12", "NC12CC3CC(CC(C3)C1)C2", "CC1(C)C2CCC(C)(C2)C1=O",
     ]) {
       const d = drawn(s);
       expect(classNumbers(d.input, d.hands), s).toBeNull();
