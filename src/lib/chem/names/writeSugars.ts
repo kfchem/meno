@@ -44,12 +44,20 @@ export function sugarDrafted(m: IdentityInput, groups: () => Groups): { names: s
     return ways.length ? [ways] : [];
   });
   if (!units.length) return null;
-  try {
-    return { names: new Sugars(m, near, units, groups()).names() };
-  } catch (e) {
-    if (e instanceof NoSugar) return { none: e.message };
-    throw e;
-  }
+  const drafted = (of: Unit[][]): { names: string[] } | { none: string } => {
+    try {
+      return { names: new Sugars(m, near, of, groups()).names() };
+    } catch (e) {
+      if (e instanceof NoSugar) return { none: e.message };
+      throw e;
+    }
+  };
+  const made = drafted(units);
+  // (two acids in brackets one after the other are not read back: the acids of ketoses are then groups on the other sugars)
+  const others = units.filter(([u]) => !u.ulosonic);
+  const second = others.length && others.length < units.length ? drafted(others) : made;
+  if (second === made || "none" in second) return made;
+  return "none" in made ? second : { names: [...made.names, ...second.names] };
 }
 
 /** What stands on a nucleoside's sugar, by the places of its ring without their primes, and whether it is the D-ribose of the kept names, joined beta. `m` has OH for the base. */
