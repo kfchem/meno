@@ -7,7 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
 import { closedRings, ownRing, ownRings } from "./ringNumbers";
-import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
+import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
 
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
@@ -192,14 +192,14 @@ function whole(text: string, of: Of, anion = false): string[] | null {
   }
   const at = Object.keys(AT_ANOMER).includes(last) ? AT_ANOMER[last] : null;
   const s = parent(at ? before : text);
-  if (!s || s.acids.length) return null;
+  if (!s) return at ? null : onAglycone(text, of);
+  if (s.acids.length) return null;
   if (at) return /yl$/.test(s.end) ? forms(s, s.front, of, { exo: at }) : null;
   if (/ide$/.test(s.end)) {
     const word = s.front.lastIndexOf(" ");
     const groups = word > 0 ? group(s.front.slice(0, word), 1, of) : null;
     if (groups) return some(groups.flatMap((g) => forms(s, s.front.slice(word + 1), of, { group: g }) ?? []));
-    const onPhenol = /^(.+?)[ -](\d+'*)-O-(.*)$/.exec(s.front);
-    return onPhenol && some(phenol(onPhenol[1], onPhenol[2], of).flatMap((g) => forms(s, onPhenol[3], of, { group: g }) ?? []));
+    return onAglycone(text, of);
   }
   if (s.front.includes(" ") || /yl$/.test(s.end)) return null;
   return forms(s, s.front, of, /amine$/.test(s.end) && /yl/.test(s.end) ? { exo: "N" } : {});
@@ -249,13 +249,33 @@ export function group(text: string, bonds: 1 | 2, of: Of): string[] | null {
   return lines.length ? lines : null;
 }
 
-/** The group a phenol of a name of its own is without its OH at a place, "quercetin 3-O-beta-D-glucoside": read with the stand-in on that oxygen. */
-function phenol(name: string, place: string, of: Of): string[] {
-  // (a hand by letter stands before the whole, and a sign right before the phenol's own word)
+const TWO_WORDS = new RegExp(`(?:beta-)?(?:D-)?(${oneOf(TWO_IN_GLYCOSIDES)})(?=ide$)`);
+const ON_AGLYCONE = /^(.+?)[ -](\d+'*(?:,\d+'*)*)-(?:(di|tri|bis|tris)-?)?(?:([OC])-)?([^ ]+os)ide(\)?)$/;
+
+/**
+ * A glycoside of a compound that has a name of its own, by the place of the OH (or, after "C-", of the carbon) each sugar is on: "quercetin
+ * 3-O-beta-D-glucoside", "quercetin 3-glucoside", "3,7-di-O-", "8-C-". The name is read with stand-ins for the sugars, which are then put there.
+ */
+function onAglycone(text: string, of: Of, holders: readonly Holder[] = HOLDERS): string[] | null {
+  const m = ON_AGLYCONE.exec(text);
+  const [holder, ...others] = holders;
+  if (!m || !holder) return null;
+  const [, name, said, , link, own, closed] = m;
+  const places = said.split(",");
+  if (places.length !== (TIMES[m[3]] ?? 1)) return null;
+  // (the whole sugar may be in brackets; one sugar more may be said after the first: "3-O-...oside 7-O-...oside")
+  const sugar = unwrapped(`${own}ide${closed}`).replace(TWO_WORDS, (_, w: string) => TWO_IN_GLYCOSIDES[w]);
+  const lines = glycosyl(sugar.replace(/ide$/, "yl"), of);
+  if (!lines) return null;
+  // (a hand by letter stands before the whole, and a sign right before the compound's own word)
   const [, hand, rest] = /^((?:\([^()]*[RSEZ]\)-)?)(.*)$/.exec(name)!;
-  const read = of(`${hand}O${place}-${HOLDER.group}${rest.startsWith("(") ? "-" : ""}${rest}`);
-  const held = `[${HOLDER.el}H3]O`;
-  return !read || "stopped" in read ? [] : read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => a.el === HOLDER.el))).filter((l) => l.startsWith(held)).map((l) => ownRings(l.slice(held.length)));
+  const standing = `${hand}${places.map((p) => `${link === "C" ? "" : "O"}${p}`).join(",")}-${places.length > 1 ? ["di", "tri"][places.length - 2] : ""}${holder.group}${/^(?:[(\d]|O\d)/.test(rest) ? "-" : ""}${rest}`;
+  const more = others.length ? onAglycone(standing, of, others) : null;
+  const read = more ? { ways: more.map(readOf) } : of(standing);
+  if (!read || "stopped" in read) return null;
+  const leaf = `[${holder.el}H3]`;
+  const found = read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => HOLDERS.every((h) => a.el !== h.el)))).filter((l) => l.split(leaf).length === places.length + 1);
+  return found.length ? found.flatMap((w) => lines.map((l) => w.split(leaf).join(l))) : null;
 }
 
 /**

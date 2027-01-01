@@ -254,7 +254,7 @@ type Node = { next: Map<string, Node>; rows: { row: Row; elided: boolean }[] };
 export type Found = { row: Row; end: number; elided: boolean };
 
 /** Whether a vowel comes next in the name, its locants and the brackets of joined rings passed over: "butan-2-ol" (P-16.7.1 (a)), "[1,1'-bi(cyclohexan)]-1-ol". */
-function beforeVowel(text: string, at: number): boolean {
+export function beforeVowel(text: string, at: number): boolean {
   const next = /\)*(?:-\d(?:[\d,'^ ()a-h\u03b1\u03b2\u03be]|-?(?:alpha|beta|xi))*-)?[aeiouy]/y;
   next.lastIndex = at;
   return next.test(text);

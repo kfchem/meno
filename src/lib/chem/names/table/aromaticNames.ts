@@ -72,6 +72,8 @@ const CLASSES: Row[] = [
   ring("isoflavanon(e)", ISOFLAVANONE),
   // (the hydrogen of its double bond in the word itself)
   ...["2,3-dihydroflavon(e)", "dihydroflavon(e)"].map((w) => ring(w, FLAVANONE)),
+  // (the alcohol of its ketone, and of no other place)
+  whole("isoflavanol", bearing(ISOFLAVAN, "4")),
   whole("flavonol", bearing(FLAVONE, "3")),
   ...["dihydroflavonol", "flavanonol"].map((w) => whole(w, bearing(FLAVANONE, "3"))),
   ring("pterocarpan", PTEROCARPAN),

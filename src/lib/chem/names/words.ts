@@ -3,6 +3,7 @@
  * terms put together (P-14.2.1.2), locants (P-14.3) and the letters of a configuration (P-91.2.1.1). Nothing is chosen here.
  */
 import { withSides } from "./stereoparents";
+import { lignanAt } from "./lignans";
 import { skeletonNamed, skeletonsOf, type Cage } from "./cages";
 import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
@@ -70,7 +71,7 @@ export class Words {
   /** ... as the table has them: a word of two mirror images is one row. */
   private found(place: number, kinds: readonly Kind[]): Found[] {
     let all = this.known.get(place);
-    if (!all) this.known.set(place, (all = finder(this.text.low, place)));
+    if (!all) this.known.set(place, (all = [...finder(this.text.low, place), ...lignanAt(this.text.low, place)]));
     return all.filter((f) => kinds.includes(f.row.kind));
   }
 

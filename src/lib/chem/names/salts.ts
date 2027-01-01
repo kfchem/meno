@@ -118,9 +118,12 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   const cations: Part[] = [];
   let at = 0;
   for (let end = text.indexOf(" "); end >= 0; end = text.indexOf(" ", at)) {
-    let c = ionAt(at, end, "cation");
-    // (an ester with a cation in its acid is of several words: "methyl 1-methylpyridin-1-ium-3-carboxylate iodide")
     const whole = text.lastIndexOf(" ");
+    // (a cation with a sugar on it is of several words too: "cyanidin 3-O-beta-D-glucopyranoside chloride")
+    const sweet = !cations.length && whole > end && /oside\)?$/.test(text.slice(end, whole)) ? ionAt(at, whole, "cation") : null;
+    let c = sweet && !("stopped" in sweet) ? sweet : ionAt(at, end, "cation");
+    if (c === sweet) end = whole;
+    // (an ester with a cation in its acid is of several words: "methyl 1-methylpyridin-1-ium-3-carboxylate iodide")
     if ("stopped" in c && !cations.length && whole > end && ESTER_CATION.test(text.slice(end, whole))) c = ionAt(at, (end = whole), "cation");
     if ("stopped" in c) break;
     cations.push(c);

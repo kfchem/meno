@@ -564,7 +564,7 @@ export class Builder {
   private bridged(p: Piece, item: Item, word: string, on: string, front: ReadonlyMap<string, string>): Piece {
     const own = p.steroids?.[0]?.own;
     const ends = item.locants!.map((l) => p.places.get(l));
-    if (!own || ends.some((a) => a == null)) return this.stop(say.nowhere(word, on), item);
+    if (ends.some((a) => a == null)) return this.stop(say.nowhere(word, on), item);
     if (!DEHYDRO[word] && ends.length > 2) return [0, 2].reduce((q, k) => this.bridged(q, { ...item, locants: item.locants!.slice(k, k + 2) }, word, on, front), p);
     const [a, b] = ends as number[];
     const out = copy(p);
@@ -584,7 +584,8 @@ export class Builder {
     if (a === b && f.joins[0].atom === f.joins[1].atom) return this.stop(say.nowhere(word, on), item);
       out.atoms.push(...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })));
     out.bonds.push(...f.bonds.map((x) => ({ a: x.a + from, b: x.b + from, order: x.order })), ...f.joins.map((j, k) => ({ a: k ? b : a, b: j.atom + from, order: 1 })));
-    if (a === b) return out;
+    // (on a parent with no sides of its own, a flavonoid or a lignan, the two places are all that is said)
+    if (a === b || !own) return out;
     const inRing = (x: number) => p.steroids![0].rings.some((r) => r.includes(x));
     // (in front of the whole name too: "(11beta,16alpha)-...-16,17-[(1-methylethylidene)bis(oxy)]pregna...")
     const said = item.locants!.map((l) => own.get(l) ?? [front.get(l)].find((s) => s && /[\u03b1\u03b2]/.test(s)));
