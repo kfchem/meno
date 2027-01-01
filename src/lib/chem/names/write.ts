@@ -48,10 +48,12 @@ class NoName extends Error {}
 
 /** A piece of a name: `plain` where it is one word without groups or locants, `grouped` where groups are on it. */
 type Part = { text: string; plain: boolean; grouped: boolean; sure: boolean; apart?: true; /** Isotopes are said in it. */ heavy?: boolean };
-type Item = { locant: string; part: Part };
+type Item = { locant: string; part: Part; /** The locant is the letter of the element an ester's group is on. */ lettered?: boolean };
 type Ending = { word: string; n: number; locants: string[] | null; added?: string[] | null; /** The symbols of its own isotopes, before its word (P-82.2.1). */ heavy?: string };
 
 const ROWS = TABLE.filter((r) => r.status === "preferred");
+/** The same, an ester's word once for each of its structures: which O is S its letters say. */
+const PARENTS = ROWS.flatMap((r): Row[] => (r.kind === "functional" && r.ester && r.swapped ? [{ ...r, swapped: undefined }, ...r.swapped.map((s) => ({ ...r, ...s, swapped: undefined }))] : [r]));
 const word = (kind: Kind, value?: number) => ROWS.find((r) => r.kind === kind && r.value === value && !r.structure)!.word;
 /** A parent's word, where its atoms are, and the isomer it is ("1,2-xylene"). */
 type Own = { row: Row; at: number[]; word: string };
@@ -179,7 +181,7 @@ function apart(items: readonly Item[], placed: boolean | "always"): string {
   const told = placed === "always" || (alike.size > 1 && placed);
   return [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
     const many = times(g.length, g[0].part.grouped);
-    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && !g[0].part.plain) || (placed === "always" && g[0].part.grouped) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && !g[0].part.plain) || (placed === "always" && (g[0].part.grouped || (g[0].lettered && !g[0].part.plain))) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
   }).join(" ");
 }
 
@@ -254,6 +256,8 @@ class Writer {
     if (first != null) at[0] = first;
     if (at.includes(-2) || (x != null && at[f.joins[0].atom] !== x)) return null;
     const same = (i: number, x: number) => this.m.atoms[x].el === f.atoms[i].el && (this.m.atoms[x].charge ?? 0) === f.atoms[i].charge;
+    // (carbonic acid has two groups as an ester, on either of its O or S: P-65.6.3.3.7.2.1)
+    const oneCarbon = f.atoms.filter((a) => a.el === "C").length === 1;
     const go = (): boolean => {
       for (const b of [...f.joins.map((j) => ({ a: -1, b: j.atom, order: j.order })), ...f.bonds, ...f.bonds.map((b) => ({ a: b.b, b: b.a, order: b.order }))]) {
         const from = b.a < 0 ? hub : at[b.a] >= 0 ? at[b.a] : null;
@@ -266,7 +270,7 @@ class Writer {
         }
         return false;
       }
-      return at.every((x, i) => x >= 0 && same(i, x) && ("ester" in row && row.ester && i === 0 ? !this.m.atoms[x].hs : this.holds(f.atoms[i], x, at, hub, "substitution" in row && !!row.substitution)));
+      return at.every((x, i) => x >= 0 && same(i, x) && ("ester" in row && row.ester && (i === 0 || (oneCarbon && /^[OS]$/.test(f.atoms[i].el) && f.atoms[i].h > 0)) ? !this.m.atoms[x].hs : this.holds(f.atoms[i], x, at, hub, "substitution" in row && !!row.substitution)));
     };
     if (!go()) return null;
     // (and no bond among them that the row has not: a cage is not its ring)
@@ -772,7 +776,7 @@ class Writer {
     const mixed = fused || !!w.rings || cage || (w.kind === "ring" && hetero);
     // (a parent with a word of its own, its principal groups in it or not)
     let own: Own | null = null;
-    for (const row of mixed && !(cage && !hetero) ? [] : ROWS) {
+    for (const row of mixed && !(cage && !hetero) ? [] : PARENTS) {
       if (row.late || !(row.kind === "parent" || (row.kind === "functional" && !end)) || (row.kind === "functional" && !!row.ester !== (groups[0]?.away != null))) continue;
       for (const structure of structuresOf(row)) {
         const f = fragmentOf(row, structure);
@@ -805,7 +809,7 @@ class Writer {
       if (alike && (held[1].length - held[0].length || (held[0].map((p, i) => byLetters(p, held[1][i])).find((d) => d) ?? 0)) > 0) [at[ns[0]], at[ns[1]]] = [at[ns[1]], at[ns[0]]];
     }
     const spots = w.atoms.map((atom, i) => ({ atom, locant: w.locants[i] }));
-    own?.at.forEach((atom, i) => /^[A-Z]/.test(own!.row.locants?.[i] ?? "") && !w.atoms.includes(atom) && spots.push({ atom, locant: own!.row.locants![i] }));
+    own?.at.forEach((atom, i) => /^[A-Z]/.test(own!.row.locants?.[i] ?? "") && !(own!.row.ester && /^[OS]$/.test(own!.row.locants![i])) && !w.atoms.includes(atom) && spots.push({ atom, locant: own!.row.locants![i] }));
     const taken = !!own && groups.length > 0 && [...principal].every((a) => own!.at.includes(a));
     const suffix = groups.length && !taken ? this.suffix(w, groups) : null;
     for (const s of suffix?.spots ?? []) spots.push(s);
@@ -871,7 +875,7 @@ class Writer {
     // (every hydrogen there is to replace has the same group: dimethylformamide, P-66.1.1.3.1.1)
     const filled = !end && own?.row.kind === "functional" && !!own.row.locants?.some(Boolean) && own.row.locants.every((l) => !l || l.startsWith("N")) && on.length > 1 && spots.every((s) => !s.locant.startsWith("N") || !left(s.atom)) && new Set(on.map((o) => this.part(o.to, o.atom).text)).size === 1;
     // (carbamic acid has no other place than its N, and none is given: "(2-aminoethyl)carbamate", P-65.2.1.1)
-    const onlyN = !end && !!own?.row.ester && own.row.locants?.filter(Boolean).join() === "N";
+    const onlyN = !end && !!own?.row.ester && own.row.locants?.filter((l) => l && !/^[OS]$/.test(l)).join() === "N";
     // (one numbered place beside an N is said too: P-14.4)
     // (the one carbon of guanidine has no number that the name says)
     const unnumbered = core === GUANIDINE;
@@ -1136,15 +1140,17 @@ class Writer {
     const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!esters.length) return { name: best.text, sure, way: w };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
-    const items = esters.map((g): Item => {
+    const items = esters.flatMap((g): Item[] => {
       const held = g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.find((a) => a === g.at)!;
-      const link = g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!;
-      const part = this.part(g.away!, link);
-      // (S in place of one O: a letter says which of the two the group is on, P-65.6.3.3.7.1)
-      const elements = new Set(g.atoms.filter((x) => x !== g.carbon).map((x) => this.m.atoms[x].el));
-      return { locant: w.locants[w.atoms.indexOf(held)], part: g.rank === CLASS.thioEster && elements.size > 1 ? { ...part, text: `${this.m.atoms[link].el}-${part.plain ? part.text : bracketed(part.text)}` } : part };
+      // (carbonic acid has two of them)
+      const two = g.rank === CLASS.carbonicEster;
+      const links = g.atoms.filter((x) => x !== g.carbon && this.m.atoms[x].el !== "N" && this.near[x].some((n) => (two ? !g.atoms.includes(n.to) : n.to === g.away)));
+      // (S in place of one O: a letter says which of the two the group is on, P-65.6.3.3.7.1, P-65.6.3.3.7.2.1)
+      const lettered = (g.rank === CLASS.thioEster || g.rank === CLASS.carbonicEster) && new Set(g.atoms.flatMap((x) => (x === g.carbon || this.m.atoms[x].el === "N" ? [] : [this.m.atoms[x].el]))).size > 1;
+      return links.map((link) => ({ locant: lettered ? this.m.atoms[link].el : w.locants[w.atoms.indexOf(held)], part: this.part(this.near[link].find((n) => !g.atoms.includes(n.to))!.to, link), lettered }));
     });
-    const words = apart(items, best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
+    const lettered = items.some((i) => i.lettered);
+    const words = apart(items, lettered ? "always" : best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
     return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure), way: w };
   }
 
