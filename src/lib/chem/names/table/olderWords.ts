@@ -58,6 +58,10 @@ export const OLDER_WORDS: readonly Older[] = [
   // ("n-": the chain has no branch, which its word says by itself, P-29.3.2.1)
   [new RegExp(`([a-z)\\]])-n-(?=(?:${STEMS})[a-z-])`), "$1"],
   [new RegExp(`(^|[\\s([]|\\d-)n-(?=(?:${STEMS})[a-z-])`), "$1"],
+  // (P-63.6, P-93.2.5: the letter before a sulfoxide's first group is the sulfur's)
+  [/^(\((?:RS|[RS])\)-)(\S+yl\)?) (\S+yl\)?) sulfoxide$/i, (_, hand, a, b) => `${hand}(${a})(${b})-lambda4-sulfanone`],
+  // (in general use, of 2-methylpropane-2-sulfinic acid)
+  [/tert-?but(?:ane|yl ?)sulfinamide$/i, "2-methylpropane-2-sulfinamide"],
   // (P-64.2.2.1)
   [/([a-z)]yl)-?((?:di)?ketone)$/i, "$1 $2"],
   // (P-64.3: the quinones by their rings' places)

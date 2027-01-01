@@ -106,6 +106,17 @@ function onMadeBond(m: IdentityInput, label: string): IdentityInput | null {
   }) ?? null;
 }
 
+/** A centre whose lone pair has become a bond: the letter said was the whole compound's, which the other ligands' order makes another arrangement. */
+function withLetterOf(before: IdentityInput, at: number, m: IdentityInput): IdentityInput {
+  const said = before.atoms[at].tetra;
+  if (!said) return m;
+  const label = (x: IdentityInput) => cipLabels(x, { centres: [at], bonds: [] }).centres.get(at);
+  const hand = (volume: 1 | -1): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => (i === at ? { ...a, tetra: { neighbours: near(m, at).map((n) => n.to), volume } } : a)) });
+  const was = label(before);
+  const same = ([1, -1] as const).map(hand).find((x) => { const now = label(x); return was && now && "label" in was && "label" in now && was.label === now.label; });
+  return same ?? { ...m, atoms: m.atoms.map(({ tetra, ...a }, i) => (i === at || !tetra ? a : { ...a, tetra })) };
+}
+
 /** Oxygen on the one atom that can have it, phosphorus, arsenic or nitrogen with three groups, a nitrile's nitrogen or a ring's sulfur, or across the one double bond of carbon that is no benzene's. */
 function oxide(m: IdentityInput): IdentityInput | null {
   const open = all(m, (i) => /^(N|P|S|As|Se)$/.test(m.atoms[i].el) && !m.atoms[i].charge && near(m, i).length <= 3 && near(m, i).every((n) => n.order === 1));
@@ -116,7 +127,7 @@ function oxide(m: IdentityInput): IdentityInput | null {
     const { el, hs } = m.atoms[p];
     const unsure = all(m, (i) => i !== p && m.atoms[i].el === "N").length > 0;
     if (hs) return null;
-    if (el === "P" || el === "As") return added(m, [{ el: "O", hs: 0 }], [{ a: p, b: m.atoms.length, order: 2 }]);
+    if (el === "P" || el === "As") return withLetterOf(m, p, added(m, [{ el: "O", hs: 0 }], [{ a: p, b: m.atoms.length, order: 2 }]));
     if (el === "N") return unsure || double.length ? null : onNitrogen(m);
     // (a ring's sulfur, with the double bonds beside it: "thiophene oxide")
     const beside = near(m, p).map((n) => n.to);

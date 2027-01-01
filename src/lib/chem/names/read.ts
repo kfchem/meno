@@ -517,6 +517,12 @@ function configured(p: Piece, name: string): Lettered {
   };
   const inside = (m: Mark, i: number) => i >= m.from && i < m.to;
   const centre = (i: number) => near[i].length + draft.atoms[i].h === 4 && draft.atoms[i].h < 2 && draft.bonds.every((b) => (b.a !== i && b.b !== i) || b.order === 1);
+  /** A centre on sulfur, selenium or phosphorus: with the "=O" and the lone pair it may have (P-93.2.4, P-93.2.5). */
+  const lonePaired = (i: number) => {
+    const { el, h, charge } = draft.atoms[i];
+    if (!/^(?:[PS]|Se)$/.test(el)) return false;
+    return near[i].length + h === 4 || (!h && near[i].length === 3 && (charge === 1 || el === "P" || draft.bonds.some((x) => x.order === 2 && (x.a === i || x.b === i))));
+  };
   const double = (i: number) => draft.bonds[i].order === 2 && near[draft.bonds[i].a].length > 1 && near[draft.bonds[i].b].length > 1;
   /** Whether a place has a descriptor at all, by itself. */
   const says = (k: { atom: number } | { bond: number }): boolean => {
@@ -617,7 +623,7 @@ function configured(p: Piece, name: string): Lettered {
     marks.some((m) => {
       if (m === whole || (m.label === "E" || m.label === "Z") !== (f.bond != null)) return false;
       const ends = f.bond != null ? [draft.bonds[f.bond].a, draft.bonds[f.bond].b] : [f.atom!];
-      if (m.atom != null) return ends.includes(m.atom) && (m.next == null || ends.includes(m.next));
+      if (m.atom != null) return ends.includes(m.atom) && (f.bond == null || m.next == null || ends.includes(m.next));
       return m.to - m.from < whole.to - whole.from && ends.every((a) => inside(m, a));
     });
   for (const m of marks) {
@@ -626,11 +632,15 @@ function configured(p: Piece, name: string): Lettered {
     if (m.atom != null) {
       const between = onBond ? draft.bonds.findIndex((b, i) => double(i) && m.next != null && ((b.a === m.atom && b.b === m.next) || (b.b === m.atom && b.a === m.next))) : -1;
       const bond = onBond ? (between >= 0 ? between : draft.bonds.findIndex((b, i) => double(i) && (b.a === m.atom || b.b === m.atom))) : -1;
-      if (onBond ? bond >= 0 : centre(m.atom)) found = onBond ? { m, bond } : { m, atom: m.atom };
+      if (onBond ? bond >= 0 : centre(m.atom) || lonePaired(m.atom)) found = onBond ? { m, bond } : { m, atom: m.atom };
     } else {
+      const centres = (is: (i: number) => boolean) => draft.atoms.flatMap((_, i) => (inside(m, i) && is(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
       const all: typeof set = onBond
         ? draft.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && says({ bond: i }) ? [{ m, bond: i }] : []))
-        : draft.atoms.flatMap((_, i) => (inside(m, i) && centre(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
+        : centres(centre);
+      // (without its place a letter is a carbon's where there is one that can have it and has none said)
+      const others = !onBond && all.every((f) => saidWithin(m, f)) ? centres(lonePaired) : [];
+      if (others.length) all.splice(0, all.length, ...others);
       // (a part in brackets that says its own, P-91.2.1.1, leaves the sign before the whole to what is not said yet)
       const open = all.length > 1 ? all.filter((f) => !saidWithin(m, f)) : all;
       const row = marks.filter((x) => x.atom == null && x.from === m.from && x.to === m.to && (x.label === "E" || x.label === "Z") === onBond);

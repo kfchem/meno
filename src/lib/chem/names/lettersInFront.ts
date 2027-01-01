@@ -30,6 +30,8 @@ const BARE = /^([EZR](?:,[EZR])*)-(?=[^ ]{3})/;
 const BOTH = /\((?:R, ?S|R\/S|RS)\)-/gi;
 /** Before the first word of an ester that has more words. */
 const BEFORE_ESTER = /^(\((?:RS|[RSEZ](?:,[RSEZ])*)\)-)([^ ]+yl) ([^( ][^ ]*[ai]te)$/;
+/** ... of both its acid groups: "(S)-dimethyl malate". */
+const SEVERAL_GROUPS = /^(?:di|bis|tri)/;
 const LETTERS = ["R", "S", "E", "Z", "RS"];
 
 /** A name that is not read as it stands, with its letters as they are meant; null where it has none such, or is not read so either. */
@@ -45,7 +47,8 @@ export function lettersMeant(typed: string, stopped: string, read: (text: string
     [said, as] = [r.stopped.said, way];
   }
   // (the group has no place for it, so it is the acid's: "(E)-ethyl 3-chloroacrylate")
-  const ester = LETTERS.some((l) => said === say.notACentre(l, "")) ? BEFORE_ESTER.exec(as) : null;
+  const before = BEFORE_ESTER.exec(as);
+  const ester = before && (SEVERAL_GROUPS.test(before[2]) || LETTERS.some((l) => said === say.notACentre(l, ""))) ? before : null;
   const r = ester && read(`${ester[2]} ${ester[1]}${ester[3]}`);
   return r && !("stopped" in r) ? r : null;
 }
