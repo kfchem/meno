@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { holdsWith, longPressMs } from "../longPress";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
-import { captionPlace, captionPlaces, captionWords, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
+import { breaksOf, captionPlace, captionPlaces, captionWords, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
 import { labelSetOf, type LabelSet, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { useTypefaces } from "../../../fonts/typefaces";
 import type { Arrow } from "../store/types";
@@ -389,7 +389,7 @@ function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: Lay
   const [fs, letters] = [wordsFontPx(c, opts), wordsLabelSet(c, set)];
   // (about where they are kept: the page's things about them dragged with them are none of their way)
   const stand = (w: Set, room = own, past: Lines = []) =>
-    standing(c.text, captionPlaces(c.text, w.aside, w.out, fs, letters, w.c.width, c.align, c.marks, wordsLineEms(c), w.c.breaks, w.c.apart), null, { ...room, x: w.aside - aside, y: w.out - out }, past);
+    standing(c.text, captionPlaces(c.text, w.aside, w.out, fs, letters, w.c.width, c.align, c.marks, wordsLineEms(c), breaksOf(w.c), w.c.apart), null, { ...room, x: w.aside - aside, y: w.out - out }, past);
   // (by an arm of their arrow, as before: they go with it as it goes, by the frame)
   const led = c.by != null && now.c.by === c.by;
   const wide = now.c.width !== c.width;
@@ -411,7 +411,7 @@ function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: Lay
   }
   const items = useMemo(() => {
     if (!on) return laid.items;
-    const words = captionWords(c.text, 0, 0, fs, wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart).items;
+    const words = captionWords(c.text, 0, 0, fs, wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), breaksOf(c), c.apart).items;
     return itemsOnWay(on.way, stand({ c, out, aside }), c.font ? words.map((t) => ({ ...t, family: c.font })) : words);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- where the letters are, by the same words, options and lines as here
   }, [on, laid.items, c, out, aside, opts, set]);

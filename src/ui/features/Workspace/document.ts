@@ -71,7 +71,7 @@ import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layou
 import { withTheirHydrogens } from "./utils/selection";
 import { withDoubleHydrogens } from "./configuration/doubleHydrogens";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
-import { namesJoined } from "./utils/nameFollows";
+import { nameInLines, namesJoined } from "./utils/nameFollows";
 import { mentionsSettled } from "./utils/mentions";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
 import { bracketsSettled, unitRound } from "./utils/bracketsRound";
@@ -2755,7 +2755,7 @@ export function updateCaption(
   const stands = !was.stands || arrow != null || branch || (width != null && width > 0) || rest.grid ? undefined : standsWritten(was.stands, was.text, rest.text ?? was.text);
   const middle = was.stands && !stands && link == null && wide != null && rest.x == null ? was.stands.parts : [];
   const off = (k: "x" | "y") => middle.reduce((sum, p) => sum + p[k] / middle.length, 0);
-  const next: Caption = {
+  const given: Caption = {
     ...kept,
     ...(middle.length ? { x: was.x + off("x"), y: was.y + off("y") } : {}),
     ...rest,
@@ -2764,7 +2764,7 @@ export function updateCaption(
     // (a compound's number while it belongs to a drawing's structure, unless said: free, words only)
     ...((number ?? was.number) && link == null && owner && "atom" in owner ? { number: true as const } : {}),
     // (its name while it says what it said: typed over, words - utils/nameFollows)
-    ...(was.name && link == null && owner && "atom" in owner && (rest.text ?? was.text) === was.text ? { name: was.name } : {}),
+    ...(was.name && link == null && owner && "atom" in owner && (rest.text ?? was.text) === was.text ? { name: width === undefined ? was.name : { of: was.name.of, ...(wide != null ? { wide: true as const } : {}) } } : {}),
     ...(wide != null ? { width: wide } : {}),
     ...(lie ? { align: lie } : {}),
     ...(sized != null ? { size: sized } : {}),
@@ -2772,6 +2772,8 @@ export function updateCaption(
     ...(spaced != null ? { lines: spaced } : {}),
     ...(marked ? { marks: marked } : {}),
   };
+  // (a name given no width any more, or another size: as wide as a name is by itself)
+  const next = given.name && (width === null || size !== undefined || font !== undefined) ? nameInLines(doc, given) : given;
   const sameMarks = JSON.stringify(next.marks ?? []) === JSON.stringify(was.marks ?? []);
   if (next.text === was.text && next.x === was.x && next.y === was.y && next.arrow === was.arrow && next.of === was.of && next.number === was.number && next.branch === was.branch && next.width === was.width && next.align === was.align && next.size === was.size && next.font === was.font && next.lines === was.lines && JSON.stringify(next.grid) === JSON.stringify(was.grid) && next.stands === was.stands && sameMarks) return doc;
   const out = captions.slice();

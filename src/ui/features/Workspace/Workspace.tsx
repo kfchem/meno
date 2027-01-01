@@ -395,6 +395,7 @@ import { roomSelected } from "./utils/roomSelected";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
 import { frontBackOf } from "./utils/frontBack";
 import { lineUp, liningUp } from "./utils/lineUpMove";
+import { belowItsName } from "./utils/nameFollows";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
 import { compoundsAsked, cycleCompounds, numberedFrom, schemeArrows, notNumberedSaid as notNumberedInScheme, type Numbered } from "./utils/compoundNumbers";
 import { stepPlace } from "./utils/stepGoing";
@@ -3381,7 +3382,7 @@ function WorkspaceContent({
           })()}
           onFitWords={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
-            return c?.width ? () => store.getState().updateCaption(c.id, { width: null }) : undefined;
+            return c?.width && (!c.name || c.name.wide) ? () => store.getState().updateCaption(c.id, { width: null }) : undefined;
           })()}
           onEditText={() => {
             const c = store.getState().captions.find((x) => x.id === menu.id);
@@ -3411,7 +3412,7 @@ function WorkspaceContent({
               if (!b) return;
               // (its middle across, a line's height under it - a molecule in 3D's under its frames chip, which is part of it as drawn)
               const m3 = "molecule" in of ? now.molecules3d.find((x) => x.id === of.molecule) : undefined;
-              now.setCaptionEdit({ id: null, at: { x: (b.x0 + b.x1) / 2, y: b.y0 - (m3 ? framesChipRoom(m3) : 0) - layoutOpts.fontPx }, of });
+              now.setCaptionEdit({ id: null, at: { x: (b.x0 + b.x1) / 2, y: ("atom" in of ? belowItsName({ ...now, style: now.docStyle }, of.atom, b.y0) : b.y0 - (m3 ? framesChipRoom(m3) : 0)) - layoutOpts.fontPx }, of });
             };
           })()}
           onFreeText={(() => {

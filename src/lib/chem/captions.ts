@@ -15,6 +15,7 @@ import { ACS_LABEL_SET, automaticBaseline, inTypeface, labelBox, runsPlaces, run
 import { drawnOutFor, headsOf, wordsHead, wordsLines, type LaidArrow } from "./arrowBranches";
 import { wordsLine, type SchemeArrow } from "./reactionScheme";
 import { smilesWord } from "./smilesWords";
+import { nameLineStarts } from "./names/italics";
 import { letterStarts } from "../text/editing";
 import { labelFont } from "./labelFonts";
 import { tablePlaces, tableSet, type CellSpan, type Rule, type WordsGrid } from "./tableWords";
@@ -703,9 +704,15 @@ function lettersWide(w: { text: string; src: readonly number[] }, styles: readon
   return (from, to) => at[to] - at[from];
 }
 
+/** Where a name's word may be broken, and nowhere else: one with no such place in the width runs over it (./names/italics `nameLineStarts`). */
+function nameRanks(text: string): number[] {
+  const starts = new Set(nameLineStarts(text));
+  return Array.from({ length: text.length }, (_, k) => (starts.has(k) ? 0 : NEVER));
+}
+
 /** A caption's lines as they are laid: as typed - or, given a `width`, each typed line broken into lines no wider than it, or given `breaks`, where lines begin besides the typed ones - and each letter's style, by its place in the text. */
-function linesOf(text: string, fontSize: number, set: LabelSet, width: number | undefined, styles: readonly (WordsStyle | undefined)[], breaks?: readonly number[], align?: CaptionAlign): Laid[] {
-  if (breaks?.length && !(width != null && width > 0)) return linesBroken(text, fontSize, set, breaks, align);
+function linesOf(text: string, fontSize: number, set: LabelSet, width: number | undefined, styles: readonly (WordsStyle | undefined)[], breaks?: Breaks, align?: CaptionAlign): Laid[] {
+  if (breaks !== "name" && breaks?.length && !(width != null && width > 0)) return linesBroken(text, fontSize, set, breaks, align);
   const out: Laid[] = [];
   const runsOf = (t: string, src: readonly number[]) => captionRuns(t, src.map((i) => styles[i]));
   let at = 0;
@@ -770,7 +777,7 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
         if (!lettersIn) {
           lettersIn = lettersWide(w, styles, fontSize, set);
           ends = [...letterStarts(w.text).slice(1), w.text.length];
-          ranks = breakRanks(w.text);
+          ranks = breaks === "name" ? nameRanks(w.text) : breakRanks(w.text);
         }
         const cut = breakIn(w.text, from, ends, room(), wideOf, keep, ranks);
         // (a letter alone too wide, or what is never parted: a line of its own, as it is)
@@ -849,7 +856,7 @@ const spacesSet = (said: string, first: number) => ({ text: said.replace(/[^\S ]
  * comma or a closing bracket, or before an opening one, where one fits; a
  * formula between its groups (breakIn). `align`: how they lie, where that is known.
  */
-export function captionLines(text: string, fontSize: number, set: LabelSet = ACS_LABEL_SET, width?: number, breaks?: readonly number[], align?: CaptionAlign): string[] {
+export function captionLines(text: string, fontSize: number, set: LabelSet = ACS_LABEL_SET, width?: number, breaks?: Breaks, align?: CaptionAlign): string[] {
   return linesOf(text, fontSize, set, width, [], breaks, align).map((l) => l.text);
 }
 
@@ -878,7 +885,7 @@ export function captionSet(
   align: CaptionAlign = "center",
   marks?: readonly WordsMark[],
   lineEms = CAPTION_LINE,
-  breaks?: readonly number[],
+  breaks?: Breaks,
   apart?: Apart,
 ): CaptionSet {
   const { items, halfW, halfH } = setWords(text, x, y, fontSize, set, width, align, false, marks, lineEms, breaks, apart);
@@ -901,7 +908,7 @@ export function captionWords(
   align: CaptionAlign = "center",
   marks?: readonly WordsMark[],
   lineEms = CAPTION_LINE,
-  breaks?: readonly number[],
+  breaks?: Breaks,
   apart?: Apart,
 ): CaptionWords {
   return setWords(text, x, y, fontSize, set, width, align, true, marks, lineEms, breaks, apart);
@@ -985,7 +992,7 @@ function setWords(
   byWord: boolean,
   marks?: readonly WordsMark[],
   lineEms = CAPTION_LINE,
-  breaks?: readonly number[],
+  breaks?: Breaks,
   apart?: Apart,
 ): CaptionWords {
   const styles = stylesOf(text.length, marks);
@@ -1032,7 +1039,11 @@ function setWords(
  * room they have (ui/features/Workspace/utils/arrowWords), and `apart`, those that go on under it - worked out as they are drawn, in no
  * caption kept. `grid`: they are a table (./tableWords).
  */
-export type Words = { text: string; x: number; y: number; width?: number; align?: CaptionAlign | "center"; size?: number; font?: string; lines?: number; marks?: readonly WordsMark[]; breaks?: readonly number[]; apart?: Apart; grid?: WordsGrid };
+/** Where lines begin besides the typed ones; or that the words are a structure's name, whose lines end, in a width, only where a name's may. */
+export type Breaks = readonly number[] | "name";
+/** How the lines of `c` are broken: as it says, or as a name's. */
+export const breaksOf = (c: Pick<Words, "breaks" | "name">): Breaks | undefined => c.breaks ?? (c.name ? "name" : undefined);
+export type Words = { text: string; x: number; y: number; width?: number; align?: CaptionAlign | "center"; size?: number; font?: string; lines?: number; marks?: readonly WordsMark[]; breaks?: readonly number[]; apart?: Apart; grid?: WordsGrid; /** A structure's name, by the key of that (ui/features/Workspace/utils/nameFollows). */ name?: { of: string } };
 
 /** The way words are set: the drawing's labels' (`set`), in their own typeface where they have one. */
 export function wordsLabelSet(c: { font?: string }, set: LabelSet): LabelSet {
@@ -1049,7 +1060,7 @@ export function wordsLabelSet(c: { font?: string }, set: LabelSet): LabelSet {
  */
 export function wordsSet(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet = ACS_LABEL_SET, at?: { x: number; y: number }): CaptionSet {
   const { grid } = c;
-  const s = grid ? tableSet({ ...c, grid }, sizes, set, at) : captionSet(c.text, at?.x ?? c.x, at?.y ?? c.y, wordsFontPx(c, sizes), wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart);
+  const s = grid ? tableSet({ ...c, grid }, sizes, set, at) : captionSet(c.text, at?.x ?? c.x, at?.y ?? c.y, wordsFontPx(c, sizes), wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), breaksOf(c), c.apart);
   return c.font ? { ...s, items: s.items.map((t) => ({ ...t, family: c.font })) } : s;
 }
 
@@ -1062,7 +1073,7 @@ export function wordsStart(c: Words, sizes: { fontPx: number; pointPx?: number }
   const own = wordsLabelSet(c, set);
   const line = () => {
     if (!c.grid) {
-      const { at, lines } = captionPlaces(c.text, c.x, c.y, size, own, c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart);
+      const { at, lines } = captionPlaces(c.text, c.x, c.y, size, own, c.width, c.align, c.marks, wordsLineEms(c), breaksOf(c), c.apart);
       return { x0: at[0].x, y: lines[0].y };
     }
     const { halfW, halfH } = wordsSet(c, sizes, set);
@@ -1118,7 +1129,7 @@ export function captionPlaces(
   align: CaptionAlign = "center",
   marks?: readonly WordsMark[],
   lineEms = CAPTION_LINE,
-  breaks?: readonly number[],
+  breaks?: Breaks,
   apart?: Apart,
 ): CaptionPlaces {
   const styles = stylesOf(text.length, marks);

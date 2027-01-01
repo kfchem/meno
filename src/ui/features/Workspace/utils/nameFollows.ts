@@ -3,19 +3,22 @@
  * Which there are, the key of the structure each is the name of, and which are behind; pure. What asks the names: components/useNamesFollowed.
  */
 import { structureInputOf } from "../chem/identityOf";
-import { wordsSet } from "../../../../lib/chem/captions";
+import { marksOf, stylesOf, wordsFontPx, wordsSet, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
+import { nameItalics } from "../../../../lib/chem/names/italics";
 import { identity } from "../../../../lib/chem/identity";
-import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Bond, Caption, Model } from "../store/types";
 import { anchorOf, numberPlace } from "./compoundNumbers";
-import { neighbours, structureOf, tiedOpened, writtenPlace } from "./tiedCaptions";
+import { drawnStructureBox, neighbours, structureOf, tiedOpened, writtenPlace } from "./tiedCaptions";
 
 /** A name for the structure of the atom `atom`, which has the key `key`. */
 export type NamedHere = { atom: number; name: string; key: string };
 type Page = Parameters<typeof numberPlace>[0];
-type Follows = Caption & { name: { of: string }; of: { atom: number } };
+type Follows = Caption & { name: NonNullable<Caption["name"]>; of: { atom: number } };
+/** How many of its letters' sizes a name may be wide in one line, where its structure is drawn narrower. */
+const NAME_EMS = 12;
 
 const isFollowing = (c: Caption): c is Follows => !!c.name && !!c.of && "atom" in c.of;
 /** The names on the page that follow their structures. */
@@ -44,6 +47,47 @@ export function nameOn(page: { captions?: readonly Caption[]; model: { bonds: re
   return all.find((c) => ids.has(c.of.atom));
 }
 
+const optsOf = (page: Page): LayoutOptions => editorLayoutOptions(styleOf(page.style ?? DEFAULT_STYLE_CHOICE));
+const marked = (marks: WordsMark[]) => (marks.length ? { marks } : {});
+
+/** Half the room of words by their lines, not by what their letters reach: a name that has a p now stands on the line it stood on without. */
+function linesHalf(c: Caption, opts: LayoutOptions): { w: number; h: number } {
+  const { items, halfW } = wordsSet(c, opts, labelSetOf(opts));
+  const ys = items.map((t) => t.y);
+  return { w: halfW, h: opts.fontPx / 2 + (ys.length ? (Math.max(...ys) - Math.min(...ys)) / 2 : 0) };
+}
+
+/** The name `c` in one line, or - wider than its structure as drawn, and than `NAME_EMS` - in lines as wide as the wider of those: as it is where a hand made it as wide as it is. */
+export function nameInLines<C extends Caption>(page: Page, c: C): C {
+  if (!isFollowing(c) || c.name.wide) return c;
+  const { width: _width, ...one } = c;
+  const opts = optsOf(page);
+  const box = drawnStructureBox(page.model, structureOf(page.model.bonds, c.of.atom), page.style);
+  const room = Math.max(box ? box.x1 - box.x0 : 0, NAME_EMS * wordsFontPx(c, opts));
+  return (2 * wordsSet(one, opts, labelSetOf(opts)).halfW > room ? { ...one, width: room } : one) as C;
+}
+
+/** The italics of the name `text`, and with them the look all the letters of `was` had alike. */
+function nameMarks(was: Caption, text: string): WordsMark[] {
+  const had = stylesOf(was.text.length, was.marks);
+  const all = Object.fromEntries(Object.entries(had[0] ?? {}).filter(([k, v]) => had.every((s) => s?.[k as keyof WordsStyle] === v))) as WordsStyle;
+  const italics = stylesOf(text.length, nameItalics(text));
+  return marksOf(italics.map((i) => (i || Object.keys(all).length ? { ...all, ...i } : undefined)));
+}
+
+/** Where words put under the structure of the atom `atom` go on from: `y0`, the lower edge of its box, or that of its name, standing under it. */
+export function belowItsName(page: Page & { captions?: Caption[] }, atom: number, y0: number): number {
+  const c = nameOn(page, atom);
+  return c && c.y < y0 ? Math.min(y0, c.y - linesHalf(c, optsOf(page)).h) : y0;
+}
+
+/** `page` as it goes out - into a picture, another program, onto paper: without a name that is empty, or not that of its structure as it is now. `page` itself where there is none. */
+export function namesSaid<D extends { captions?: Caption[]; model: Model }>(page: D): D {
+  const now = followed(page);
+  const not = new Set(following(page.captions).flatMap((c) => (c.text && c.name.of === now.get(c.id)!.key ? [] : [c.id])));
+  return not.size ? { ...page, captions: page.captions!.filter((c) => !not.has(c.id)) } : page;
+}
+
 /** `doc` with each of `names` under its structure, as *Add text* puts words - under its own words where those stand below it -, where it has none yet. */
 export function namesAdded<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, names: readonly NamedHere[]): D {
   const by = neighbours(doc.model.bonds);
@@ -54,7 +98,11 @@ export function namesAdded<D extends Page & { captions?: Caption[]; nextCaptionI
     const at = numberPlace(d, ids, tied, name, []);
     if (!at) return d;
     const id = d.nextCaptionId ?? 1;
-    return { ...d, captions: [...(d.captions ?? []), { id, ...at, text: name, of: { atom: anchorOf(d.model, [...ids]) }, name: { of: key } }], nextCaptionId: id + 1 };
+    const one: Follows = { id, ...at, text: name, of: { atom: anchorOf(d.model, [...ids]) }, name: { of: key }, ...marked(nameItalics(name)) };
+    const opts = optsOf(d);
+    const c = nameInLines(d, one);
+    // (its first line where one line would stand)
+    return { ...d, captions: [...(d.captions ?? []), { ...c, y: one.y + linesHalf(one, opts).h - linesHalf(c, opts).h }], nextCaptionId: id + 1 };
   }, doc);
 }
 
@@ -106,28 +154,36 @@ export function followed(page: { captions?: readonly Caption[]; model: Model }, 
 
 /**
  * `doc` with each of the names `names`, by their words' ids, written for the structure of the key `of`: its first line kept where it is towards the structure
- * (./tiedCaptions `writtenPlace`), a look given to all of it kept, one of some of its letters gone with them. `doc` itself where none changes.
+ * (./tiedCaptions `writtenPlace`), in lines and italics as a name is (`nameInLines`), a look given to all of it kept, one of some of its letters gone with them, and what stands under it
+ * as far below it as it was. `doc` itself where none changes.
  */
 export function namesFollowed<D extends Page & { captions?: Caption[] }>(doc: D, names: ReadonlyMap<number, { of: string; text: string }>): D {
   let changed = false;
+  const opts = optsOf(doc);
+  // (the lower edges that went up or down, and how far: what stands under them goes along)
+  const edges: { atom: number; from: number; by: number; id: number }[] = [];
   const captions = doc.captions?.map((c) => {
     const to = names.get(c.id);
     if (!to || !isFollowing(c) || (c.name.of === to.of && c.text === to.text)) return c;
     changed = true;
-    const name = { of: to.of };
+    const name = { ...c.name, of: to.of };
     if (c.text === to.text) return { ...c, name };
-    const { marks: had, ...rest } = c;
-    const marks = to.text ? (had ?? []).flatMap((m) => (m.from === 0 && m.to >= c.text.length ? [{ ...m, to: to.text.length }] : [])) : [];
-    const next: Caption = { ...rest, name, text: to.text, ...(marks.length ? { marks } : {}) };
-    const opts = editorLayoutOptions(styleOf(doc.style ?? DEFAULT_STYLE_CHOICE));
+    const { marks: _marks, ...rest } = c;
+    const next = nameInLines(doc, { ...rest, name, text: to.text, ...marked(to.text ? nameMarks(c, to.text) : []) });
     const opened = tiedOpened(doc, c, opts);
-    // (by its lines, not by what its letters reach: a name that has a p now stands on the line it stood on without)
-    const half = (words: Caption) => {
-      const { items, halfW } = wordsSet(words, opts, labelSetOf(opts));
-      const ys = items.map((t) => t.y);
-      return { w: halfW, h: opts.fontPx / 2 + (ys.length ? (Math.max(...ys) - Math.min(...ys)) / 2 : 0) };
-    };
-    return opened ? { ...next, ...writtenPlace({ ...opened, half: half(c) }, half(next)) } : next;
+    if (!opened) return next;
+    const [was, now] = [linesHalf(c, opts), linesHalf(next, opts)];
+    const at = writtenPlace({ ...opened, half: was }, now);
+    const by = at.y - now.h - (c.y - was.h);
+    if (Math.abs(by) > 1e-9) edges.push({ atom: c.of.atom, from: c.y - was.h, by, id: c.id });
+    return { ...next, ...at };
   });
-  return changed ? { ...doc, captions } : doc;
+  if (!changed) return doc;
+  if (!edges.length) return { ...doc, captions };
+  const neighboursNow = neighbours(doc.model.bonds);
+  const under = edges.map((e) => ({ ...e, ids: structureOf(doc.model.bonds, e.atom, neighboursNow) }));
+  return { ...doc, captions: captions!.map((c) => {
+    const e = c.of && "atom" in c.of && under.find((e) => e.id !== c.id && e.ids.has((c.of as { atom: number }).atom) && c.y < e.from);
+    return e ? { ...c, y: c.y + e.by } : c;
+  }) };
 }

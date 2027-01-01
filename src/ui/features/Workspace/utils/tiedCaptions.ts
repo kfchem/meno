@@ -296,11 +296,11 @@ function dist(a: Pt, b: Pt): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-/** The caption that belongs to the structure the atom `id` is in - or the molecule in 3D - if there is one. */
+/** The caption that belongs to the structure the atom `id` is in - or the molecule in 3D - if there is one: its name, which Meno writes (./nameFollows), is none. */
 export function tiedCaptionOf(page: Page, of: CaptionOf): Caption | undefined {
   if ("molecule" in of) return page.captions?.find((c) => c.of && "molecule" in c.of && c.of.molecule === of.molecule);
   const atoms = structureOf(page.model.bonds, of.atom);
-  return page.captions?.find((c) => c.of && "atom" in c.of && atoms.has(c.of.atom));
+  return page.captions?.find((c) => c.of && "atom" in c.of && !c.name && atoms.has(c.of.atom));
 }
 
 /** All the words that belong to the drawing's structure the atom `atom` is in. */

@@ -407,9 +407,10 @@ export type Caption = Levelled & {
   number?: true;
   /**
    * Belonging to a drawing's structure, they are its name, and follow it (docs/EDITOR-2D.md, *Text*): `of`, the key of the structure
-   * `text` is the name of (utils/nameFollows `keyOf`) - empty where that has none. Typed over or free, they are words only.
+   * `text` is the name of (utils/nameFollows `keyOf`) - empty where that has none; `wide`, its width is one a hand gave it. Typed over or
+   * free, they are words only.
    */
-  name?: { of: string };
+  name?: { of: string; wide?: true };
   /** What the PDF its structure was put down from numbers the compound by, however it is numbered here (docs/EDITOR-2D.md, *Numbers in words read as compounds'*): by it, words from that PDF name it. */
   paper?: PaperNumber;
   /**

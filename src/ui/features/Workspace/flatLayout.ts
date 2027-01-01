@@ -3,6 +3,7 @@
  * its molecules in 3D out) and a structure's in a page (src/web/workspace). Nothing drawn in 3D is reached from here, nor from what
  * it calls (src/web/workspace/reach.test.ts; docs/ARCHITECTURE.md, *Meno in a browser page*).
  */
+import { namesSaid } from "./utils/nameFollows";
 import { seenDrawing } from "./utils/stacks";
 import { linkOutlines, linkStrokes, pushMeasures, pushOutlines, pushStroke } from "../../../lib/chem/pushArrow";
 import { pushShapes } from "./utils/pushes";
@@ -63,17 +64,25 @@ export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"
 /** The parts of a picture by the level they lie on, as they are put in (lib/chem/levelledPicture). */
 type Parts = ReturnType<typeof pictureByLevel>;
 
+/** `part` without the names `namesSaid` leaves out. */
+const namesOut = (part: Drawn): Drawn => {
+  const { captions } = namesSaid({ captions: part.captions, model: { atoms: part.atoms, bonds: part.bonds } });
+  return captions === part.captions ? part : { ...part, captions };
+};
+
 /** What lays a drawing's molecules in 3D out in its picture: puts them in `parts`, has `take` make room for them, and gives how far each reaches, in their order. */
 export type SolidsLaid<R> = (model: Drawn, aromatic: PictureState, to: { layout: Layout; opts: LayoutOptions; parts: Parts; take: (xs: number[], ys: number[]) => void }) => R[];
 
 /** A drawing laid out as ./drawingLayout `drawingLayout` says, its molecules in 3D by `solids`. */
 export function layoutWith<R>(
-  model: Drawn,
+  given: Drawn,
   aromatic: PictureState,
   style: DrawingStyle,
   pictures: readonly PictureLaid[],
   solids: SolidsLaid<R>,
 ): { layout: PictureLayout; opts: LayoutOptions; reach: R[] } {
+  // (no name of a structure that is empty, or not its own as it is now: utils/nameFollows)
+  const model = namesOut(given);
   // (what the brackets on it say, and whose charges stand there: utils/bracketsRound)
   const bracketed = bracketsSaid(model.shapes, model);
   // (each atom as the canvas hands it to the layout: its label's side, its number, its colour, how large its structure is shown)
