@@ -44,7 +44,7 @@ const ALLOWED: { word: string; why: string; files?: string[]; meno?: true }[] = 
   { word: "python", why: "the kind of environment Meno runs a plugin's worker in, and a language its text colouring knows" },
   { word: "copper", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
   { word: "gold", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
-  { word: "silver", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
+  { word: "silver", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts", "src/lib/chem/names/table/reagents.ts"] },
   { word: "neon", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
   { word: "title", why: "a molfile's title line, an option of Meno's own writer", files: ["src/lib/chem/molWriter.ts"] },
   { word: "paper", why: "a print frame's sheet of paper: Meno's own, in the saved file's slides (the frame's `paper` field), and the article a number in words was read from (a caption's `paper`), and the white page a picture is laid on; a studio of a preset plugin shares the word by chance", files: ["src/ui/features/Workspace/document.ts", "src/ui/features/Workspace/presenting/printFrames.ts", "src/ui/features/Workspace/presenting/printPage.ts", "src/ui/features/Workspace/store/slices/slidesSlice.ts", "src/ui/features/Workspace/store/types.ts", "src/ui/features/Workspace/utils/copyPaste.ts", "src/web/workspace/renderStructure.ts", "src/web/workspace/element.ts"], meno: true },

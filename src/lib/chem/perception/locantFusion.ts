@@ -7,6 +7,7 @@
  * a ring may be drawn out of shape is a matter of the eye (P-25.3.2.3.2): the two sets here (`free`) are both to be tried, and a system
  * that they number differently is not numbered.
  */
+import * as ownMath from "../../ownMath";
 
 /** The steps one system may take: past them it is not numbered. */
 const MOST_LAID = 20_000;
@@ -116,13 +117,13 @@ function layouts(way: number[][], shapes: Record<number, number[][]>): Laid[] | 
           const theirs = spots[j].faces[way[j].findIndex((a, m) => a === q && way[j][(m + 1) % way[j].length] === p)];
           // (the first one holds it; one more that it closes round to may be a little off)
           if (apart(faces[b], (theirs + 180) % 360) > (at ? 30 : 0)) fits = false;
-          else if (!at) at = { x: spots[j].x + Math.cos((theirs * Math.PI) / 180), y: spots[j].y + Math.sin((theirs * Math.PI) / 180) };
+          else if (!at) at = { x: spots[j].x + ownMath.cos((theirs * Math.PI) / 180), y: spots[j].y + ownMath.sin((theirs * Math.PI) / 180) };
         }
         if (!fits || !at) continue;
         const here = at;
-        if (spots.some((s) => s && Math.hypot(s.x - here.x, s.y - here.y) < 0.7)) continue;
+        if (spots.some((s) => s && ownMath.hypot(s.x - here.x, s.y - here.y) < 0.7)) continue;
         // (rings side by side that share no bond would lie on each other's edge)
-        if (spots.some((s, j) => s && !shared[i].includes(j) && Math.hypot(s.x - here.x, s.y - here.y) < 1.05)) continue;
+        if (spots.some((s, j) => s && !shared[i].includes(j) && ownMath.hypot(s.x - here.x, s.y - here.y) < 1.05)) continue;
         spots[i] = { ...here, faces };
         const on = put(k + 1);
         delete spots[i];
