@@ -34,7 +34,7 @@ import { cellsOf, type Cells } from "./cells";
 import { add, angleOf, cross, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, inkBoxes, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreAtLeast, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox, type LabelSide } from "./names";
-import { LABEL_CLEARANCE, landingOf, LANDS_WITHIN } from "./labelsRead";
+import { inkAcross, LABEL_CLEARANCE, landingOf, LANDS_WITHIN } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { carbonylWaysOf, drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
@@ -48,7 +48,7 @@ import { metalOfTetrapyrrole, nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, te
 import { inOneForm } from "./oneForm";
 import { tetrapyrroleGroups } from "./tetrapyrroleGroups";
 import { metal as metalElement } from "../chem/perception/elements";
-import { setInRow } from "../chem/saltRow";
+import { BETWEEN_IONS, setInRow } from "../chem/saltRow";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
@@ -2272,6 +2272,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   );
   const pieces = row.map(({ piece }) => mol.pieces[piece]);
   const gaps = new Map(row.map(({ piece, gap }) => [mol.pieces[piece], gap]));
+  // (and where the glyphs of the one set down last end, as they are drawn: the gaps in a salt are measured from there, so that they come out alike whatever letters stand at them)
+  const salted = row.some(({ gap }) => gap === BETWEEN_IONS);
+  let drawnTo = 0;
   for (const piece of pieces) {
     // (a macrolide's sugars turned to their face, and room made for the
     // H's of labels and the letters of names, last: by turning a sugar
@@ -2767,10 +2770,18 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // a label reaches out past its atom, an OH at an end the further
     // (ibuprofen's acid, and HO of an ethanol set beside it)
     const reach = piece.map((a) => inkReach(mol, a, best.pos));
+    const own = new Map(piece.map((a, i) => [a, i]));
+    const ink = salted && inkAcross(
+      piece.map((a, i) => ({ x: xs[i], y: ys[i], el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], side: mol.input.atoms[a]?.labelSide, behind: mol.input.atoms[a]?.behind })),
+      mol.input.bonds.flatMap((b) => (own.has(b.a) && own.has(b.b) ? [{ a: own.get(b.a)!, b: own.get(b.b)!, order: b.order }] : [])),
+    );
     const shift =
       right == null
         ? -least(xs)
-        : right + gaps.get(piece)! - least(xs.map((v, i) => v - reach[i].left));
+        : ink && gaps.get(piece) === BETWEEN_IONS
+          ? drawnTo + BETWEEN_IONS - ink.left
+          : right + gaps.get(piece)! - least(xs.map((v, i) => v - reach[i].left));
+    if (ink) drawnTo = ink.right + shift;
     const midY = (least(ys) + greatest(ys)) / 2;
     for (const a of piece) {
       x[a] = best.pos.get(a)!.x + shift;

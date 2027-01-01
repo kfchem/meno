@@ -4488,9 +4488,13 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
    label's symbol, its H beside it and its charge count as ink (an OH
    facing an HO stands off further than two carbons). The ions of one salt
    go as one, where the largest of them would: the cations first, then the
-   anions, as a formula gives them (IUPAC 2005, IR-4.4.3.4: NaN3, CaCl2),
-   those of one sign in the order of the text, and three quarters of a bond
-   apart (`lib/chem/saltRow`; a choice of Meno's, not a measured distance).
+   anions - a cation is written before its anion: NaN3, CaCl2 -, those of
+   one sign in the order of the text, and three quarters of a bond apart
+   (`lib/chem/saltRow`; a choice of Meno's, not a measured distance). That
+   gap is measured between the glyphs as they are drawn, a charge's circle
+   with them (`labelsRead` `inkAcross`), so that the gaps of Ca2+ Cl- Cl-
+   are alike; between two structures a label's width is counted roughly
+   (`inkReach`).
    One salt is ions whose charges cancel, those nearest each other in the
    text first (`lib/chem/salts` `saltsByNearest`). Ions that do not cancel
    stand as two compounds do, and so do a complex and its counter-ions; a

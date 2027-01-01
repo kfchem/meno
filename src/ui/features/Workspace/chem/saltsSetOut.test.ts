@@ -1,36 +1,33 @@
 /** A salt put down from a SMILES: its cations first and then its anions, its ions nearer one another than two compounds are (lib/chem/saltRow; docs/LAYOUT-2D.md, section 5). Through the one door, each piece laid out again where it stands. */
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { labelHulls, labelSetOf, layoutMolecule } from "../../../../lib/chem/layout2d";
 import { BETWEEN_IONS, BETWEEN_STRUCTURES } from "../../../../lib/chem/saltRow";
-import { ACS_1996 } from "../../../../lib/chem/style";
-import { labelsDrawn } from "./engineLayout";
+import { ACS_1996, MENO, type DrawingStyle } from "../../../../lib/chem/style";
+import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { piecesOf } from "./pieces";
 import { smilesLaidOut } from "./smilesLaidOut";
 
-const style = ACS_1996;
-/** How far a charge's circle reaches past its label's letters, in bonds: as the layout counts it (lib/layout/engine `inkReach`), `labelsDrawn` giving the letters alone. */
-const CHARGE = 0.4;
-
-/** The pieces a SMILES is put down as, left to right: each one's elements and charge, and how far its ink is from that of the one before it, in bonds. */
-async function putDown(smiles: string) {
+/** The pieces a SMILES is put down as, left to right: each one's elements and charge, and how far its ink - its bonds' ends, its letters and its charge, as `layoutMolecule` draws them - is from that of the one before it, in bonds. */
+async function putDown(smiles: string, style: DrawingStyle = MENO) {
   const m = await smilesLaidOut(smiles, style);
+  const opts = editorLayoutOptions(style);
   const set = piecesOf(m).map((p) => {
-    const ids = new Set<number>(p);
-    const atoms = m.atoms.filter((a) => ids.has(a.id));
-    const of = { atoms, bonds: m.bonds.filter((b) => ids.has(b.a)) };
-    const boxes = [...labelsDrawn(of, atoms.map((a) => a.id), style)(atoms.map((a) => a.x / L), atoms.map((a) => a.y / L))].map(([i, b]) => ({ x0: b.x0, x1: b.x1 + (atoms[i].charge ? CHARGE : 0) }));
-    const xs = atoms.map((a) => a.x / L);
-    return { is: atoms.map((a) => a.el).sort().join("") + atoms.reduce((t, a) => t + (a.charge ?? 0), 0), from: Math.min(...xs, ...boxes.map((b) => b.x0)), to: Math.max(...xs, ...boxes.map((b) => b.x1)) };
+    const index = new Map([...p].map((id, i) => [id, i]));
+    const atoms = [...p].map((id) => m.atoms.find((a) => a.id === id)!);
+    const { texts } = layoutMolecule(atoms, layoutBonds(m.bonds.filter((b) => index.has(b.a) && index.has(b.b)), index), opts, 1);
+    const xs = [...atoms.map((a) => a.x), ...texts.flatMap((t) => labelHulls(t, opts.fontPx, labelSetOf(opts)).flatMap((h) => h.map((q) => t.x + q.x)))];
+    return { is: atoms.map((a) => a.el).sort().join("") + atoms.reduce((t, a) => t + (a.charge ?? 0), 0), from: Math.min(...xs) / L, to: Math.max(...xs) / L };
   });
   set.sort((p, q) => p.from - q.from);
   return { row: set.map((s) => s.is), gaps: set.slice(1).map((s, i) => s.from - set[i].to) };
 }
 
-/** How far the gap drawn may be from the one named: the layout counts a symbol's second letter 0.4 of a bond wide, and the l of Cl is a third of that. Less than half of what tells the two gaps apart. */
-const NEAR = 0.35;
+/** How far the gap drawn may be from the one named: between ions, whose glyphs the layout measures, and between structures, where it counts a label's width roughly (lib/layout/engine `inkReach`). */
+const near = (wanted: number) => (wanted === BETWEEN_IONS ? 0.05 : 0.35);
 const close = (gaps: readonly number[], wanted: readonly number[]) => {
   expect(gaps.length).toBe(wanted.length);
-  gaps.forEach((g, i) => expect(Math.abs(g - wanted[i]), `${g.toFixed(2)} for ${wanted[i]}`).toBeLessThan(NEAR));
+  gaps.forEach((g, i) => expect(Math.abs(g - wanted[i]), `${g.toFixed(2)} for ${wanted[i]}`).toBeLessThan(near(wanted[i])));
 };
 const [I, S] = [BETWEEN_IONS, BETWEEN_STRUCTURES];
 
@@ -49,6 +46,16 @@ describe("a salt put down from a SMILES", () => {
     const put = await putDown(smiles);
     expect(put.row).toEqual(row);
     close(put.gaps, gaps);
+  });
+
+  it.each([
+    ["Meno's style", MENO],
+    ["the ACS style", ACS_1996],
+  ])("draws the gaps between ions alike, whatever letters stand at them: %s", async (_name, style) => {
+    const gaps: number[] = [];
+    for (const smiles of ["[Ca+2].[Cl-].[Cl-]", "[Na+].[Cl-]", "[NH4+].[Cl-]", "[Na+].[N-]=[N+]=[N-]"]) gaps.push(...(await putDown(smiles, style)).gaps);
+    expect(gaps.length).toBe(5);
+    expect(Math.max(...gaps) - Math.min(...gaps), gaps.map((g) => g.toFixed(2)).join(" ")).toBeLessThan(0.1);
   });
 
   it("leaves a zwitterion, one piece, alone", async () => {
