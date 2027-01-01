@@ -234,3 +234,9 @@ Fused rings with a part on a part where there is a third in the row, two on the 
 `writeNames` gives both names of a structure, the one to be given first at the head. The name of its class is first for sugars, nucleosides, amino acids and peptides; on a parent of Table 10.1 or Appendix 3 it is first with one change of the parent's skeleton at most (P-101.3, P-101.4), and with more the systematic name is. Of those changes only "nor" is written today, each atom taken out counting as one; bridges, double bonds, groups, suffixes and esters are no change of the skeleton. `nameByClass` says the class and the number of changes, `classFirst` holds the rule.
 
 One amino acid alone is written by the residues of the peptides (names/writePeptides.ts, P-103.1, P-103.2): with its hand, "DL" for both in equal parts, and no hand where its centre is left open; esters, of an acid with two carboxyl groups with their numbers ("4-benzyl L-aspartate"); amides; groups on carbon, nitrogen, oxygen and sulfur. It is not written where a group on it has an acid of its own, or an ester beside the amino acid's ester or amide, nor for an amide of glycine with groups on the amide's nitrogen: these have the systematic name only.
+
+## Known names of natural products and drugs
+
+"Betulinic acid", "paclitaxel", "dexamethasone", "amoxicillin", "prostaglandin E2" and others are read as the semisystematic or systematic name each stands for (`names/table/knownNames.ts`; steroids with their groups and esters in `names/table/steroidNames.ts`): the structure comes from the parent, and a test compares it with one written by hand. They are read, never written.
+
+On cinnamic, hydrocinnamic, mandelic and phenylacetic acid, the phenones and benzylamine, 2 to 6 are the ring's places and Greek letters the chain's (`names/table/phenylChains.ts`). A number both could mean is read both ways: "2-bromocinnamic acid" has the ring's bromine first, "2-bromoacetophenone" the chain's.

@@ -121,7 +121,6 @@ const BASES: Row[] = [
 ];
 
 const SCENTS: Row[] = [
-  whole("cinnamaldehyd(e)", `O=CC=C${PHENYL}`, ["", "1", "2", "3", "", "", "", "", "", ""], { marks: "2E", rule: "P-66.6.1.2.1" }),
   whole("eugenol", "OC1=C(OC)C=C(CC=C)C=C1"),
   whole("isoeugenol", "OC1=C(OC)C=C(C=CC)C=C1"),
   whole("anethol(e)", "COC1=CC=C(C=CC)C=C1"),
