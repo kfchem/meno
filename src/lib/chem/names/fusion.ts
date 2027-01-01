@@ -69,6 +69,7 @@ export class Fusions {
     if (known) return known;
     const out: { row: Row; end: number; whole: boolean }[] = [];
     this.known.set(place, out);
+    out.push(...this.alone(place));
     // (a name from parts has its brackets, and none begins without one of these words)
     if (!/[a-z]\)?\([\d',a-z:;-]+\)/.test(this.low.slice(place))) return out;
     for (const { from, n, closed, one } of [{ from: place, n: 1, closed: false, one: false }, ...this.several(place)])
@@ -208,6 +209,17 @@ export class Fusions {
   /** A ring system by its own name or by its parts, to be bridged (./bridgedFused). */
   system(at: number): { part: Part; end: number; whole: boolean }[] {
     return [...this.base(at).filter(({ part }) => part.bonds.length > part.els.length), ...this.at(at).map(({ row, end, whole }) => ({ part: partOf(row), end, whole }))];
+  }
+
+  /** One ring of alternate double bonds by itself (P-22.1.2): "[18]annulene", and "1H-[7]annulene" of an odd number. How its double bonds stand the name does not say. */
+  private alone(at: number): { row: Row; end: number; whole: boolean }[] {
+    const { key, from } = this.places(at);
+    const size = Number(key);
+    const annulene = Number.isInteger(size) && size > 5 && size < 100 ? this.annulene(from) : null;
+    if (!annulene) return [];
+    const odd = size % 2 === 1;
+    const structure = `C1${odd ? "" : "=C"}${"C=C".repeat(Math.floor((size - 1) / 2))}1`;
+    return [{ row: { word: this.text(at, annulene.end), kind: "parent", structure, mancude: true, locants: Array.from({ length: size }, (_, i) => String(i + 1)), ...(odd ? { hydrogen: "1" } : {}), rule: "P-22.1.2", status: "general", source: "calculated" }, ...annulene }];
   }
 
   /** The word "annulene" at `at`, or what is left of it before a vowel (P-16.7). */

@@ -14,7 +14,7 @@ import { ALL_ALIKE, DISACCHARIDES, INORGANIC, OF_TWO, ON_ALL, ONE_ON_CH2OH, POLY
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
 
 const WORD = new RegExp(`^((?:[dl]-)?(?:${[...Object.keys(DISACCHARIDES), ...POLYOLS].join("|")})) (.+)$`, "i");
-const COUNTED = new RegExp(`^(mono|${ON_ALL}|${Object.keys(TIMES).join("|")})-?([a-z]+)ate$`, "i");
+const ESTERS_COUNTED = new RegExp(`^(mono|${ON_ALL}|${Object.keys(TIMES).join("|")})-?([a-z]+)ate$`, "i");
 const PLACED = /^(\d'?(?:,\d'?)*)-(di|tri|tetra)?([a-z]+)$/i;
 const MANY = Object.fromEntries(Object.entries(TIMES).map(([word, n]) => [n, word] as const).reverse());
 
@@ -50,7 +50,7 @@ export function estersOfWhole(name: string, read: (text: string) => Read): Read 
     const r = read(placed(of, places, group));
     return "stopped" in r ? stopped(r.stopped.said) : r;
   }
-  const [, many, acid] = COUNTED.exec(rest) ?? [];
+  const [, many, acid] = ESTERS_COUNTED.exec(rest) ?? [];
   if (!many) return null;
   const nitric = acid.toLowerCase() === NITRIC.stem;
   const [base, made] = [read(word), nitric ? { ways: [structureOf({ structure: NITRIC.acid } as Row)] } : read(`${acid}ic acid`)];

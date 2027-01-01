@@ -1,3 +1,4 @@
+import { OLDER_WAYS } from "./olderSpellings";
 import { RING_ENDS } from "./others";
 
 /**
@@ -107,6 +108,7 @@ export const UNDERSTOOD: readonly Understood[] = [
   { at: new RegExp(`(${AFTER_GROUP})triazol(?=e|yl|-\\d)`, "i"), as: ["1,2,4", "1,2,3"].map((places) => `$1-${places}-triazol`) },
   // (P-15.6.1: indole's acids met in nature have the chain on 3)
   { at: /^((?!.*(?:^|[-,(])3(?:,\d+)*-).*)indole(?=(?:acetic|propionic|butyric|pyruvic|lactic|acetonitrile|acetamide|acetate|propionate|butyrate|pyruvate|lactate))/i, as: ["$1indole-3-"], others: true },
+  ...OLDER_WAYS,
   ...ON_OXYGEN,
   ...ACTIVATED,
   ...ESTERS_OF_RIBOFLAVIN,

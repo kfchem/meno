@@ -37,7 +37,7 @@ import { groupsAfterName, NoSugar, sugarNamed } from "./sugars";
 import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
-import { understood } from "./understood";
+import { otherwise, understood } from "./understood";
 import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { TABLE } from "./table/index";
@@ -130,6 +130,8 @@ function readWhole(typed: string): NameRead {
   const meant = [...(first === null ? [] : [first]), ...names].flatMap((name) => of(readWhole(name)));
   if (meant.length && !others) return { readings: eachOnce(meant.map((r) => r.input)) };
   const all = glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed)));
+  const older = "stopped" in all && !meant.length ? otherwise(typed.trim(), readWhole) : null;
+  if (older) return older;
   return meant.length ? { readings: eachOnce([...meant, ...of(all)].map((r) => r.input)) } : all;
 }
 
