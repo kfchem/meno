@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { DROP } from "../../theme/motion";
+import { useLeaving } from "../../theme/leaving";
 import { useEffect, useRef, useState } from "react";
 import { EXPORT_ROLE, optionsFor, writeRole, type Writer } from "../../../lib/io/writers";
 import type { Holds } from "./fileActions";
@@ -129,10 +130,12 @@ export default function ExportCard({
   useEffect(() => {
     exportRef.current?.focus();
   }, []);
+  // (going, it is answered no more as it fades - theme/leaving)
+  const { leaving, held } = useLeaving();
   // (Escape cancels while its tab is in front: in another tab it is that tab's, the card waiting)
   const inFront = useInFront();
   useEffect(() => {
-    if (!inFront) return;
+    if (!inFront || leaving) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -140,7 +143,7 @@ export default function ExportCard({
     };
     host.addEventListener("keydown", onKey);
     return () => host.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront, host]);
+  }, [onCancel, inFront, leaving, host]);
 
   const go = () => {
     if (!ready) return;
@@ -155,6 +158,7 @@ export default function ExportCard({
       aria-labelledby="export-title"
       layout
       {...DROP}
+      {...held}
       className={`absolute z-50 overflow-y-auto rounded-lg border border-gh-line shadow-lg p-3 text-sm text-gh-black ${overWords ? "bg-white" : "bg-white/95"}`}
       style={exportCardStyle(beside, cover)}
       onMouseDown={(e) => e.stopPropagation()}

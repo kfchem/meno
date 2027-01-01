@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { DROP, FADE } from "../../../theme/motion";
+import { useLeaving } from "../../../theme/leaving";
 import { useEffect, useRef, useState } from "react";
 import { shownOptions, valuesOf, type OptionValues } from "../../../../lib/options";
 import { roleOptionsRole } from "../../../../lib/plugins/roles";
@@ -120,10 +121,12 @@ export default function RenderCard({
   useEffect(() => {
     renderRef.current?.focus();
   }, []);
+  // (going, it is answered no more as it fades - theme/leaving)
+  const { leaving, held } = useLeaving();
   // (Escape cancels while its tab is in front: in another tab it is that tab's, the card waiting)
   const inFront = useInFront();
   useEffect(() => {
-    if (!inFront) return;
+    if (!inFront || leaving) return;
     // (not an Escape one of its lists has had, closing it)
     const onKey = (e: KeyboardEvent) => {
       if (!escapeLeft(e)) return;
@@ -132,7 +135,7 @@ export default function RenderCard({
     };
     host.addEventListener("keydown", onKey);
     return () => host.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront, host]);
+  }, [onCancel, inFront, leaving, host]);
 
   const go = () => {
     rememberOptions("render", { kind });
@@ -151,6 +154,7 @@ export default function RenderCard({
       layout
       layoutScroll
       {...DROP}
+      {...held}
       className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[380px] max-w-[90%] max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
