@@ -23,7 +23,7 @@ const EDGE = 6;
 const ROUND = 40;
 const SITE = "rgb(200, 220, 255)";
 /** How much of an element's height, from a little below its top, is the molecule's: what is under it is its frames' chip. */
-const ABOVE_CHIP = 0.55;
+const ABOVE_CHIP = 0.57;
 /** From how much of a molecule's ink seen otherwise it has been turned. */
 const TURNED = 0.1;
 /** Up to how much of it seen otherwise it is the same picture: a light round it that is still going, however pale, is more. */
@@ -44,7 +44,7 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   };
   const ofMolecule = async (id: string) => inkIn(page, await partOf(id));
   const picture = (id: string) => async () => pictureIn(page, await partOf(id));
-  const middle = async (id: string, dy = -14) => {
+  const middle = async (id: string, dy = 0) => {
     const b = await boxOf(id);
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 + dy };
   };
@@ -175,10 +175,11 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   };
   await page.evaluate("document.activeElement.blur()");
   await reach("looked");
-  // (the chip first, and the view taken back by it: it hangs as low as the molecule reaches, so once that is turned no one knows where)
-  const byChip = await pressed("looked", byMouse, 46);
-  held(`pressed on its frames' chip as the pointer comes onto it and dragged at once, the view moves, as by one on nothing, and nothing turns (moved ${byChip.moved.toFixed(1)} px, ${byChip.apart.toFixed(3)} of its ink otherwise)`, byChip.apart <= SAME && Math.abs(byChip.moved - 60) < 4);
-  await pressed("looked", (from) => byMouse({ x: from.x + 60, y: from.y }, -60), 46);
+  // (under the chip first, and the view taken back from there: it hangs as low as the molecule reaches, so once that is turned no one knows where;
+  //  not on it, which opens at a press, over the molecule)
+  const byChip = await pressed("looked", byMouse, 60);
+  held(`pressed just under its frames' chip as the pointer comes onto it and dragged at once, the view moves, as by one on nothing, and nothing turns (moved ${byChip.moved.toFixed(1)} px, ${byChip.apart.toFixed(3)} of its ink otherwise)`, byChip.apart <= SAME && Math.abs(byChip.moved - 60) < 4);
+  await pressed("looked", (from) => byMouse({ x: from.x + 60, y: from.y }, -60), 60);
   const turned = await pressed("looked", byMouse);
   held(`the same on the molecule turns it, and the view stays (moved ${turned.moved.toFixed(1)} px, ${turned.apart.toFixed(3)} of its ink otherwise)`, turned.turned && turned.moved < 4);
   const after = await ofMolecule("looked");

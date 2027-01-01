@@ -1,5 +1,6 @@
 import { styleOf } from "../../../../lib/chem/style";
 import type { EditorStore } from "../store";
+import { nothingOnPage } from "../document";
 import type { Drawn, EditorState } from "../store/types";
 import { centredAt, drawnInStyle } from "./copyPaste";
 import type { Box } from "./extent";
@@ -39,6 +40,15 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
   return made;
 }
 
+/** A file's drawing put down by `put`, seen: on a page with nothing on it in the middle of the view, as a structure's file dropped there is (store `fitAsOpened`); on any other as all that is put down is (`putAndShown`). */
+export function putFileShown<R>(store: Pick<EditorStore, "getState">, put: () => R): R {
+  if (!nothingOnPage(store.getState().writing())) return putAndShown(store, put);
+  const made = put();
+  store.getState().fitAsOpened();
+  store.getState().viewWithStep();
+  return made;
+}
+
 /**
  * What has come since `was`, pasted where the pointer is, is seen whole where it is larger than the view: the view eases out to take it
  * in. One no larger leaves the view as it is; one shown already, as it went elsewhere (`putAndShown`), is left to that.
@@ -57,5 +67,5 @@ export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">
   const to = unpointed ? roomByItself(st, foot, at, style, [], drawn) : pointedPlace(st, foot, at, style, foot, by);
   const put = () => st.pasteModel(centredAt(drawn, to), step);
   if (to === at && !given && !unpointed) put();
-  else putAndShown(store, put);
+  else (given ? putFileShown : putAndShown)(store, put);
 }

@@ -7,8 +7,9 @@
  *   bond azulene's two rings share is single, and so are the two that join a fluoranthene's benzene to its naphthalene. A ring or chain
  *   bound to a metal face-on is as identity takes it, one form however it is drawn (./perception/faceOnForm): the rings of ferrocene are
  *   aromatic.
- * - **The rings** counted (`R<n>`) are those of a smallest set and every other as small that could stand in one's place
- *   (`Facts.everyRing`): cubane's six faces, where a smallest set holds five of them, picked by the order the atoms come in. The
+ * - **The rings** counted (`R<n>`) are those of a smallest set and every other as small that could stand in one's place: cubane's six
+ *   faces, where a smallest set holds five of them, picked by the order the atoms come in. Macrocycles alike but for the way they take
+ *   round smaller rings are one (`Facts.ringFamilies`): that of a paracyclophane, whichever side of each para ring it goes by. The
  *   smallest ring an atom is in (`r<n>`), and its ring bonds (`x<n>`), are the same by either.
  * - **Hydrogens**: a plain one (./perception/fold `plainHydrogenAtoms`) is its atom's, drawn or not. It is counted by `H`, `h`, `X` and
  *   `v`, never by `D`, and it is an atom found only by one that asks for hydrogen, `[H]` or `[#1]`: `*` finds none. Any other - one
@@ -189,7 +190,7 @@ export function smartsTarget(input: IdentityInput): SmartsTarget {
     if (!atoms[i].ringSize) return 0;
     if (!counted) {
       counted = new Map();
-      for (let s = 0; s < facts.ringSystems.length; s++) for (const ring of facts.everyRing(s)) for (const x of ring) counted.set(x, (counted.get(x) ?? 0) + 1);
+      for (let s = 0; s < facts.ringSystems.length; s++) for (const family of facts.ringFamilies(s)) for (const x of family) counted.set(x, (counted.get(x) ?? 0) + 1);
     }
     return counted.get(atoms[i].at) ?? 0;
   };

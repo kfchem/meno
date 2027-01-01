@@ -2,7 +2,7 @@
  * What a chemist writes for the properties whose names in the files are a
  * program's keys (docs/WORKFLOWS.md, *Descriptors*): a table's heads, and
  * the names a Filter says there are. The key is what is kept in a file and
- * what a step reads; one of either is read as the other (`lib/nodes/filter`).
+ * what a step reads; one of either is read as the other (`lib/nodes/names`).
  */
 const HEADS: Readonly<Record<string, string>> = {
   mw: "MW",

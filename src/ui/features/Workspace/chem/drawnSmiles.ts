@@ -3,6 +3,7 @@
  * structures set as a table*): the one text the structures table, and what
  * a conversation is told of a structure, take of a drawing.
  */
+import { chargeInAll } from "../../../../lib/chem/chargeWritten";
 import { allylEndsSet } from "../../../../lib/chem/perception/allylEnds";
 import { blockWritten } from "../../../../lib/chem/smilesBlock";
 import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../lib/chem/smiles";
@@ -18,6 +19,7 @@ import { readIn, undrawnHydrogens } from "./drawing";
 import { boundByAtoms, facesShown, onlyInRing, ringsBound } from "./facesDrawn";
 import { linesToMiddles, MIDDLE_WHY, middleLeft } from "./etaLines";
 import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { rAtomTyped } from "../../../../lib/chem/rNumbers";
 import { unitsWritten } from "./repeatUnits";
 import { faceOnInputOf, identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
@@ -32,7 +34,7 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * group's atoms (`labelsDrawnOut`, as the drawing's identity reads it) -
  * and one that names a ligand bound to a metal face-on, Cp, Cp*, allyl or
  * cod on an iron, bound by each of the atoms it is bound by -, one
- * that names none - an R group, any other text, an Ar on a bond (lib/chem/symbolOnBonds) - as "*"; a lent bond, an
+ * that names none - an R group, any other text, an Ar on a bond (lib/chem/symbolOnBonds) - as "*", with its charge where it says one ([*-] for Nu-); a lent bond, an
  * arrow or a coordination line, in its one form (`lentFormDrawn`): between
  * two main-group atoms a single bond with its charges, Me3N->O as
  * C[N+](C)(C)[O-], and to a metal `->` from its donor, its two atoms in
@@ -125,7 +127,8 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
           ...(tetra ? { tetra: { neighbours: [...tetra.neighbours], volume: tetra.volume } } : {}),
           ...(units === "counted" && stands.has(i) ? { stands: stands.get(i)! } : {}),
         }
-      : { el: "*", hs: 0 };
+      : // (its charge with it, set at it or written in its letters: the star stands for all of the label)
+        { el: "*", hs: 0, ...(starCharge(a) ? { charge: starCharge(a) } : {}) };
   });
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
   const stated = new Map([...input.bonds, ...alkenesOnMetals(before, index)].flatMap((b) => (b.stereo ? [[pair(b.a, b.b), b.stereo] as const] : [])));
@@ -188,13 +191,16 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   // (the block's atoms, by their places in the text: each centre written in its group, each R its number)
   const place = new Map(written.order.map((i, k) => [i, k]));
   const said = new Set([...inBlock].filter((i) => !written.unwritten.centres.includes(i) && atoms[i].tetra));
-  const rs = new Map(block ? drawn.atoms.flatMap((a, i) => (NUMBERED_R.test(a.el) ? [[place.get(i)!, Number(a.el.slice(1))] as const] : [])) : []);
+  const rs = new Map(block ? drawn.atoms.flatMap((a, i) => (numberOfR(a) ? [[place.get(i)!, numberOfR(a)!] as const] : [])) : []);
   const beside = blockWritten(written.order.length, { groups: groups.map((g) => ({ kind: g.kind, atoms: g.atoms.flatMap((i) => (said.has(i) ? [place.get(i)!] : [])) })), rs });
   return { smiles: beside ? `${written.text} ${beside}` : written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
 }
 
-/** An R group's own number, as a chemist writes it: R1, R12. */
-const NUMBERED_R = /^R[1-9]\d{0,2}$/;
+/** The number of an R atom that has one, R1 or R12; none for a plain R, and none for one that is either of two, which the block has no word for. */
+const numberOfR = (a: Pick<Model["atoms"][number], "el" | "rgroups">): number | null => {
+  const numbers = a.rgroups ?? rAtomTyped(a.el) ?? [];
+  return numbers.length === 1 && numbers[0] > 0 ? numbers[0] : null;
+};
 
 /**
  * The double bonds of the alkenes and chains `m` has on a metal, by their atoms' places in the text (`index`), with the cis or trans the
@@ -322,6 +328,9 @@ export type DrawnWritten = {
   /** Why nothing is written: a repeat unit whose count is not stated, or that cannot be written out; a bond to the middle of several atoms; a label that does not say what holds its metals together - in a sentence's end. */
   why?: string;
 };
+
+/** The charge of a label written as a star: the one set at it, else the one its letters say; none where they do not tell what it comes to (`chargeInAll`). */
+const starCharge = (a: Model["atoms"][number]): number => a.charge || (a.list ? 0 : (chargeInAll(a.el) ?? 0));
 
 /** The drawing as its SMILES writes it (`stood`), with its hydrogens - and, of a structure with a ring bound to a metal face-on whose groups make its two faces unlike, drawn with its front edge, that structure bound atom by atom, each of the ring's marked (chem/facesDrawn). */
 function ringsByAtoms(given: Model, from?: Map<number, number>) {

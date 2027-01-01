@@ -38,6 +38,9 @@ export type Edge = readonly [number, number];
 /** A double bond in a ring of this many atoms or fewer states no cis or trans (the reader's and the CIP's number; stereo/units, and the aromatic form's side kept). */
 export const SMALL_RING = 7;
 
+/** Rings this size and over are macrocycles: to the layout, and where rings are counted by families (./ringFamilies). Meno's own line, not a published one. */
+export const MACROCYCLE = 9;
+
 /** A ring kept, with the atom and bond (global indices) it was first found from. */
 type Found = { ring: number[]; v: number; e: number };
 
@@ -238,6 +241,37 @@ function foundIn(n: number, edges: readonly Edge[]): Found[] {
   return kept;
 }
 
+/** Cycles, each by its bonds over GF(2), no two with the same pivot: each reduced by those before it. */
+export type CycleBasis = { pivot: number; v: Uint32Array }[];
+
+/**
+ * The cycles through `atoms` as sets of bonds, which add over GF(2): a ring's, and what is left of one when those of `basis` are taken out
+ * (`reduce` changes the one given), with its first bond, -1 for nothing left. What is left has no basis cycle's pivot, so two cycles that
+ * differ by a sum of the basis leave the same.
+ */
+export function cycleSpace(atoms: ReadonlySet<number>, neighbours: readonly (readonly number[])[]) {
+  const bondIndex = new Map<string, number>();
+  const key = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
+  for (const a of atoms) for (const b of neighbours[a]) if (atoms.has(b) && !bondIndex.has(key(a, b))) bondIndex.set(key(a, b), bondIndex.size);
+  const words = Math.ceil(bondIndex.size / 32);
+  const vectorOf = (ring: readonly number[]): Uint32Array => {
+    const v = new Uint32Array(words);
+    ring.forEach((a, i) => {
+      const e = bondIndex.get(key(a, ring[(i + 1) % ring.length]))!;
+      v[e >>> 5] ^= 1 << (e & 31);
+    });
+    return v;
+  };
+  const reduce = (v: Uint32Array, basis: Readonly<CycleBasis>): number => {
+    for (const { pivot, v: b } of basis) {
+      if (v[pivot >>> 5] & (1 << (pivot & 31))) for (let w = 0; w < words; w++) v[w] ^= b[w];
+    }
+    for (let w = 0; w < words; w++) if (v[w]) return w * 32 + (31 - Math.clz32(v[w] & -v[w]));
+    return -1;
+  };
+  return { vectorOf, reduce };
+}
+
 /**
  * Every ring among `rings` (a smallest set, or part of one: a ring system's)
  * and every other cycle through their atoms that no sum of shorter rings
@@ -252,27 +286,7 @@ export function ringsAlike(rings: readonly (readonly number[])[], neighbours: re
   if (!rings.length) return [];
   const atoms = new Set(rings.flat());
   const longest = Math.max(...rings.map((r) => r.length));
-  // each cycle by its bonds, over GF(2)
-  const bondIndex = new Map<string, number>();
-  const key = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
-  for (const a of atoms) for (const b of neighbours[a]) if (atoms.has(b) && !bondIndex.has(key(a, b))) bondIndex.set(key(a, b), bondIndex.size);
-  const words = Math.ceil(bondIndex.size / 32);
-  const vectorOf = (ring: readonly number[]) => {
-    const v = new Uint32Array(words);
-    ring.forEach((a, i) => {
-      const e = bondIndex.get(key(a, ring[(i + 1) % ring.length]))!;
-      v[e >>> 5] ^= 1 << (e & 31);
-    });
-    return v;
-  };
-  // (reduced against the rings shorter than it: nothing left, a sum of them)
-  const reduce = (v: Uint32Array, basis: readonly { pivot: number; v: Uint32Array }[]) => {
-    for (const { pivot, v: b } of basis) {
-      if (v[pivot >>> 5] & (1 << (pivot & 31))) for (let w = 0; w < words; w++) v[w] ^= b[w];
-    }
-    for (let w = 0; w < words; w++) if (v[w]) return w * 32 + (31 - Math.clz32(v[w] & -v[w]));
-    return -1;
-  };
+  const { vectorOf, reduce } = cycleSpace(atoms, neighbours);
   // every simple cycle of up to `longest` atoms, each once
   const cycles: number[][] = [];
   const path: number[] = [];
@@ -303,7 +317,7 @@ export function ringsAlike(rings: readonly (readonly number[])[], neighbours: re
   const byLength = [...rings].sort((p, q) => p.length - q.length);
   const out: number[][] = [];
   for (const cycle of cycles.sort((p, q) => p.length - q.length)) {
-    const basis: { pivot: number; v: Uint32Array }[] = [];
+    const basis: CycleBasis = [];
     for (const r of byLength) {
       if (r.length >= cycle.length) break;
       const v = vectorOf(r);

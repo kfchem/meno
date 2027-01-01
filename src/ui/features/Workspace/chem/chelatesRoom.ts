@@ -70,12 +70,16 @@ export function crownsRoom(input: LayoutInput, laid: Layout2D, drawn: (m: number
   let out = laid;
   near.forEach((round, m) => {
     if (round.length !== 6 || [m, ...round].some((v) => laid.depth[v] != null || input.atoms[v].el === "*")) return;
-    const crown = crownOnMetal(input, out, m, drawn(m, round));
+    const kept = drawn(m, round);
+    const crown = crownOnMetal(input, out, m, kept);
     if (!crown) return;
     const whole = [...reached(near, m, new Set())].filter((a) => a !== m);
-    const on = lyingOn(input, near, crown, whole);
-    // (each cap has its one crossing; what else would lie on it, only where more did before)
-    if (on <= 1 || on < lyingOn(input, near, out, whole)) out = crown;
+    // (a chelate below it is judged as it will be drawn, given its room)
+    const on = lyingOn(input, near, chelatesRoom(input, crown), whole);
+    // (each cap has its one crossing; what else would lie on it, only where more did before - or as much, where the donors across from each other
+    //  are drawn, which the crown keeps and the ring run round the metal need not)
+    const before = lyingOn(input, near, out, whole);
+    if (on <= 1 || on < before || (kept && on === before)) out = crown;
   });
   return out;
 }

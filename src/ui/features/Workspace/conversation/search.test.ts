@@ -5,10 +5,10 @@ import { MENO } from "../../../../lib/chem/style";
 import { smilesDrawing } from "../chem/fromSmiles";
 import { forgetIdentities, identityKnown, IN_PLACE_MOST } from "../chem/identityOff";
 import type { Bond, Model } from "../store/types";
-import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { drawnFromSmiles, smilesUnplaced } from "../utils/smilesDrawn";
 import { structureInputOf } from "../workflow/entries";
 import { SEEN_KINDS, seenId, type InScope } from "./scope";
-import { PATTERN_STEPS_MOST, search, searchAsked, searchMatching } from "./search";
+import { search, searchAsked, searchMatching } from "./search";
 
 const ENOL = "OC(=CC(=O)c1ccccc1)c1ccccc1-c1ccccc1";
 /** The same compound written from the other end: its drawing's atoms in another order, so another input. */
@@ -147,12 +147,12 @@ describe("a conversation's search tells a quadruple bond from a triple one", () 
 });
 
 /** A page of the structures `smiles`, each its own, in a scope that sees them all, numbered from 1. */
-const pageOfMany = (smiles: readonly string[]): { d: WorkspaceDocument; s: InScope } => {
+const pageOfMany = (smiles: readonly string[], drawn: (x: string) => Model = drawnFromSmiles): { d: WorkspaceDocument; s: InScope } => {
   const { s } = pageOf({ atoms: [], bonds: [] });
   const model: Model = { atoms: [], bonds: [] };
   s.structureAtoms = new Map();
   s.structure = smiles.map((x, k) => {
-    const m = drawnFromSmiles(x);
+    const m = drawn(x);
     const [a0, b0] = [1000 * k, 1_000_000 + 1000 * k];
     model.atoms.push(...m.atoms.map((a) => ({ ...a, id: a.id + a0 })));
     model.bonds.push(...m.bonds.map((b, i) => ({ ...b, id: b0 + i, a: b.a + a0, b: b.b + a0 })));
@@ -161,6 +161,9 @@ const pageOfMany = (smiles: readonly string[]): { d: WorkspaceDocument; s: InSco
   });
   return { d: { model } as unknown as WorkspaceDocument, s };
 };
+
+/** A structure as large as its drawing would take long to lay out: every atom at one place. */
+const unplaced = (x: string): Model => smilesUnplaced(x).model;
 
 describe("a search for a pattern", () => {
   const { d, s } = pageOfMany(["CC(=O)NC", "CC(=O)N(C)C", "CC(=O)OC", "CNC", "O=C1CCCN1", "c1ccccc1O"]);
@@ -191,6 +194,23 @@ describe("a search for a pattern", () => {
     clearInterval(waiting);
     expect(all.found).toEqual([]);
     expect(went).toBeGreaterThan(0);
-    expect(PATTERN_STEPS_MOST).toBeLessThanOrEqual(10_000);
+  });
+
+  it("an ordinary pattern in a long peptide is found, and one that is not there is told", async () => {
+    const unit = ["NC(C)C(=O)", "NC(Cc1ccccc1)C(=O)", "N1CCCC1C(=O)", "NC(CO)C(=O)", "NC(CCSC)C(=O)"];
+    const peptide = pageOfMany([`${Array.from({ length: 150 }, (_, k) => unit[k % 5]).join("")}O`], unplaced);
+    const end = "[NX3][CX4]([CH3])[CX3](=[OX1])[NX3][CX4]([CH2]c1[cH][cH][cH][cH][cH]1)[CX3](=[OX1])[NX3]2[CH2][CH2][CH2][CX4]2";
+    expect(await searchMatching(peptide.d, peptide.s, end)).toEqual({ found: ["structure:1"] });
+    expect(await searchMatching(peptide.d, peptide.s, `${end}[CX3](=[OX1])[Br]`)).toEqual({ found: [] });
+  });
+
+  it("gives the thread back within one structure", async () => {
+    // (dodecahedrane, and a way through twenty-one carbons of its twenty: beside a long peptide, whose atoms give the steps)
+    const one = pageOfMany([`C12C3C4C5C1C6C7C2C8C3C9C4C1C5C6C2C7C8C9C12.${"NC(C)C(=O)".repeat(200)}O`], unplaced);
+    let went = 0;
+    const waiting = setInterval(() => went++, 0);
+    expect(await searchMatching(one.d, one.s, `[CH1]${"~[CH1]".repeat(20)}`)).toEqual({ found: [], couldNotTell: ["structure:1"] });
+    clearInterval(waiting);
+    expect(went).toBeGreaterThan(0);
   });
 });

@@ -120,6 +120,7 @@ import { structureFileText } from "../exportMade";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { withoutStereoOpen } from "../chem/openSaid";
 import { styleOf } from "../../../../lib/chem/style";
+import { hasConfiguration } from "../chem/pageMirror";
 import { answerOf, frameOf, handsIn } from "../chem/testdata/madeIn3d";
 import { josiphos, mirrored, pair } from "../chem/testdata/planarChiral";
 import { useReaders } from "../../../../lib/calc/workers";
@@ -694,4 +695,35 @@ describe("a structure drawn with its metal on one face of a ring, in the step", 
     expect(none.hands).toEqual([]);
     expect(none.ran.said).toMatch(/structure 1 of 1 could not be made in 3D$/);
   }, measured(1_900));
+});
+
+describe("a structure drawn with a stereocentre, in the step", () => {
+  beforeEach(() => {
+    asked.length = 0;
+    Object.assign(worker, { taken: 0, noneOfMethanol: false, noneWithS: false, holds: false, stopped: [], open: "", openAs: {}, gives: null });
+  });
+
+  it("the conformers a search gives of its mirror image are set aside, and how many is said with how the rest were made", async () => {
+    // (2-butanol, its O on a wedge)
+    const m = withoutStereoOpen(await structureFromSmiles("CC[C@H](C)O", styleOf(createWorkspaceDocument().getState().style))) as Model;
+    const none = { centres: [], doubles: [] };
+    const lifted = (z: number) => m.atoms.flatMap((a) => [a.x, a.y, a.el === "O" ? z : 0]);
+    const [right, wrong] = hasConfiguration({ frames: [lifted(1)] }, m, none) ? [1, -1] : [-1, 1];
+    worker.gives = () => answerOf(m, [right, wrong, right * 1.2, wrong * 1.2].map(lifted));
+    const doc = createWorkspaceDocument();
+    doc.edit("draw", (d) => ({ ...d, model: m, nextId: 1000 }));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const xs = m.atoms.map((a) => a.x);
+    const ys = m.atoms.map((a) => a.y);
+    const set = st().addSet({ x0: Math.min(...xs) - 3, y0: Math.min(...ys) - 3, x1: Math.max(...xs) + 3, y1: Math.max(...ys) + 3 });
+    const step = st().addStep("conformers", "sketchkit", 0, -80);
+    st().connect({ set }, step);
+    await st().runStep(step);
+    const frames = st().molecules3d.flatMap((x) => (x.frames?.length ? x.frames : [x.atoms.flatMap((a) => [a.x, a.y, a.z])]));
+    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.every((f) => hasConfiguration({ frames: [f] }, m, none))).toBe(true);
+    expect(st().molecules3d.flatMap((x) => (x.made?.how ?? []).filter((h) => h.label === "Stereo").map((h) => h.text))).toContain("2 of 4 came out as another stereoisomer: set aside");
+  });
 });

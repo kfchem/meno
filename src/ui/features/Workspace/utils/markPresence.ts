@@ -1,7 +1,7 @@
 /**
  * The marks on the page - arrows, "+" signs, shapes, electron-pushing arrows, orbitals, words, writing by hand, cycles - coming, going and
  * changing by themselves (docs/LOOK.md, *Motion*): one put down comes from nothing to its strength over `DURATION.base`, one taken off
- * goes back the way it came, still drawn as it last was, and one that is changed where it lies - its kind, its line, its colour - goes
+ * goes evenly in as long, still drawn as it last was, and one that is changed where it lies - its kind, its line, its colour - goes
  * over in its place, what it was going as what it is comes. One rule for all of them; those that come or go with a structure are as strong
  * as that is instead (utils/appear). The document is changed at once: only what is drawn is on its way, from as strong as it was drawn
  * then, so that a change in the middle of another goes on from there. One given another place or size, no other look, goes over there
@@ -62,7 +62,7 @@ const BASE_MS = DURATION.base * 1000;
 const QUICK_MS = DURATION.quick * 1000;
 const MOVE_MS = DURATION.move * 1000;
 
-/** How strong a mark is `u` of the way in, 0 to 1: eased out, and going, the same way back. What it was and what it is, crossing, are together never fainter than 63/64 of either. */
+/** How strong a mark is `u` of the way in, 0 to 1: eased out - and what a changed one was, going as what it is comes, the same way back: crossing, the two are together never fainter than 63/64 of either. One taken off goes evenly (`MarkPresence`). */
 export const markStrength = easeOut;
 
 /** How far in one is that is as strong as that: `markStrength` the other way round. */
@@ -70,7 +70,7 @@ export function markWay(strength: number): number {
   return 1 - Math.cbrt(1 - Math.min(1, Math.max(0, strength)));
 }
 
-type Kept<T, P> = { item: T; look: MarkLook; /** How far in it was, 0 to 1, at `at`. */ u: number; at: number; ms: number; /** Where it was drawn as it was given another place, and when. */ way?: { from: P; at: number } };
+type Kept<T, P> = { item: T; look: MarkLook; /** How far in it was, 0 to 1, at `at`. */ u: number; at: number; ms: number; /** Where it was drawn as it was given another place, and when. */ way?: { from: P; at: number }; /** Taken off, nothing coming in its place: how strong it was drawn then. */ alone?: number };
 
 export class MarkPresence<T extends { id: number }, P = unknown> {
   private here = new Map<number, Kept<T, P>>();
@@ -91,6 +91,13 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
   private outAt(k: Kept<T, P>, now: number): number {
     return Math.max(0, k.u - Math.max(0, now - k.at) / k.ms);
   }
+  /**
+   * How strong one gone is drawn at `now`: one taken off, the same share less in every frame - the way it came backwards, it lost
+   * a quarter of its ink in its last frame, and near half where a frame was lost -, what a changed one was, as `markStrength` has it.
+   */
+  private outStrength(g: Kept<T, P>, now: number): number {
+    return g.alone == null ? markStrength(this.outAt(g, now)) : Math.max(0, g.alone - Math.max(0, now - g.at) / g.ms);
+  }
 
   /** The page's marks `items` at `now`: brought up to date with them as they change. Whether any is on its way. */
   step(items: readonly T[], now: number, how: MarkStep<T>): boolean {
@@ -100,7 +107,7 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
       if (this.items !== items || [...this.here.values()].some((k) => k.u < 1 || k.way)) this.here = new Map(items.map((item) => [item.id, this.whole(item, now)]));
     } else if (this.items !== items) this.took(items, now, how);
     this.items = items;
-    this.gone = this.gone.filter((g) => this.outAt(g, now) > 0);
+    this.gone = this.gone.filter((g) => this.outStrength(g, now) > 0);
     // (none on its way before, and none changed: nothing to look through)
     if (!changed && !this.onWay.size) return false;
     const on = new Set<number | string>(this.gone.map((g) => g.key));
@@ -134,10 +141,10 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
       if (k) this.leave(k, now, ms, how);
       // (as it was a moment ago - an undo of what took or changed it: on from as strong as that is still drawn)
       const back = this.gone.findIndex((g) => g.item.id === item.id && g.look.form === look.form && g.look.colour === look.colour);
-      const u = back >= 0 ? this.outAt(this.gone.splice(back, 1)[0], now) : k ? 0 : markWay(how.from?.(item) ?? 0);
+      const u = back >= 0 ? markWay(this.outStrength(this.gone.splice(back, 1)[0], now)) : k ? 0 : markWay(how.from?.(item) ?? 0);
       this.here.set(item.id, { item, look, u, at: now, ms });
     }
-    for (const k of was.values()) if (!how.elsewhere?.(k.item)) this.leave(k, now, BASE_MS, how);
+    for (const k of was.values()) if (!how.elsewhere?.(k.item)) this.leave(k, now, BASE_MS, how, true);
   }
 
   /** The way of one drawn as `k` till now to where it lies as `item`: on from where it is seen. */
@@ -163,10 +170,10 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
     return this.drawnAs(this.here.get(item.id), item, now);
   }
 
-  private leave(k: Kept<T, P>, now: number, ms: number, how: MarkStep<T>): void {
+  private leave(k: Kept<T, P>, now: number, ms: number, how: MarkStep<T>, alone = false): void {
     const u = this.inAt(k, now);
     if (u <= 0) return;
-    this.gone.push({ key: `${k.item.id}-was-${++this.count}`, item: this.drawnAs(k, how.last?.(k.item) ?? k.item, now), look: k.look, u, at: now, ms });
+    this.gone.push({ key: `${k.item.id}-was-${++this.count}`, item: this.drawnAs(k, how.last?.(k.item) ?? k.item, now), look: k.look, u, at: now, ms, ...(alone ? { alone: markStrength(u) } : {}) });
   }
 
   /** How strong the mark `id` is drawn at `now`, 0 to 1. */
@@ -179,12 +186,12 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
   /** How strong the one gone by the key `key` is drawn at `now`. */
   strengthGone(key: string, now: number): number {
     const g = this.gone.find((x) => x.key === key);
-    return g ? markStrength(this.outAt(g, now)) : 0;
+    return g ? this.outStrength(g, now) : 0;
   }
 
   /** What is drawn on at `now` of the marks no more there and of how others were. */
   going(now: number): MarkGone<T>[] {
-    return this.gone.map((g) => ({ key: g.key, item: g.item, strength: markStrength(this.outAt(g, now)) }));
+    return this.gone.map((g) => ({ key: g.key, item: g.item, strength: this.outStrength(g, now) }));
   }
 }
 

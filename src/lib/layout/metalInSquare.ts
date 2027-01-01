@@ -17,7 +17,9 @@ import type { Layout2D } from "./engine";
 import { dir, dist, rotate, segmentsCross, sub, type Point } from "./geometry";
 import { pointToSegment } from "./metrics";
 import { partInput } from "./partInput";
+import { byStructure } from "./ranks";
 import { METAL_BOND, perceive, type LayoutInput } from "./perceive";
+import { metal as anyMetal } from "../chem/perception/elements";
 import { tailToMetal } from "./tailToMetal";
 import { metalOfTetrapyrrole, nsMiddle } from "./tetrapyrrole";
 import * as ownMath from "../ownMath";
@@ -104,6 +106,49 @@ function together(n: number, parts: readonly { out: Layout2D; atoms: readonly nu
   return all;
 }
 
+/** How long the bond to a methyl on an N of the square is drawn: the N of one side are two bonds apart, and it stands between them. */
+const INSIDE = 1;
+
+/**
+ * `input` laid out with a metal in the square of a tetrapyrrole that has a methyl on one N or more (an N-methylporphyrin's zinc chloride), or
+ * null: the square and all else as without the methyls, and each of them inside it, from its N along the side of the square where it is
+ * furthest from the rest, bound to the metal or not.
+ */
+function methylsInside(input: LayoutInput, layOut: (part: LayoutInput) => Layout2D, touchingOf: (input: LayoutInput, out: Layout2D) => Iterable<string>): Layout2D | null {
+  if (!input.atoms.some((a) => anyMetal.has(a.el))) return null;
+  const near = input.atoms.map(() => [] as number[]);
+  for (const { a, b } of input.bonds) {
+    near[a].push(b);
+    near[b].push(a);
+  }
+  const caps = near.flatMap((round, a) => (round.length === 1 && input.atoms[a].el === "C" && input.atoms[round[0]].el === "N" && near[round[0]].filter((v) => !anyMetal.has(input.atoms[v].el)).length === 3 ? [a] : []));
+  if (!caps.length) return null;
+  // (in an order the whole structure gives, methyls and all: the square alone may stand several ways alike, and which corner the methyl's N has
+  //  is then the same whichever atom the text began with, and wherever it has the ring's double bonds)
+  const order = byStructure(perceive({ ...input, bonds: input.bonds.map(({ a, b }) => ({ a, b, order: 1 })) }));
+  const rest = input.atoms.flatMap((_, a) => (caps.includes(a) ? [] : [a])).sort((p, q) => order(p, q) || p - q);
+  const part = partInput(input, rest);
+  const found = metalOfTetrapyrrole(part);
+  const ns = found?.ns.map((i) => rest[i]);
+  if (!ns || caps.some((a) => !ns.includes(near[a][0]))) return null;
+  // (the ring's bonds single, as `metalInSquare` asks of its labels: a form with its double bonds the other way round is the same compound)
+  const single = { ...part, bonds: part.bonds.map((b) => (found!.own.has(b.a) && found!.own.has(b.b) && b.order === 2 ? { a: b.a, b: b.b, order: 1 } : b)) };
+  const without = metalInSquare(single, layOut, touchingOf);
+  if (!without) return null;
+  const out = together(input.atoms.length, [{ out: without, atoms: rest, to: (p) => p }]);
+  const at = (a: number): Point => ({ x: out.x[a], y: out.y[a] });
+  const placed = [...rest];
+  for (const cap of caps) {
+    const n = near[cap][0];
+    const spots = ns.flatMap((o) => (o === n ? [] : [{ to: at(o), far: dist(at(o), at(n)) }])).sort((p, q) => p.far - q.far).slice(0, 2).map(({ to, far }) => ({ x: out.x[n] + ((to.x - out.x[n]) * INSIDE) / far, y: out.y[n] + ((to.y - out.y[n]) * INSIDE) / far }));
+    const clear = (p: Point) => Math.min(...placed.filter((a) => a !== n).map((a) => dist(at(a), p)));
+    const spot = spots.reduce((p, q) => (clear(q) > clear(p) + 1e-6 ? q : p));
+    [out.x[cap], out.y[cap]] = [spot.x, spot.y];
+    placed.push(cap);
+  }
+  return out;
+}
+
 /**
  * `input` laid out with a tetrapyrrole's metal at the middle of its square, or null where it has none so bound. `layOut` lays out a
  * structure (engine `layout2D`); `touchingOf` says which labels of a drawing of a structure the page would draw on a line or on another
@@ -112,7 +157,7 @@ function together(n: number, parts: readonly { out: Layout2D; atoms: readonly nu
  */
 export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) => Layout2D, touchingOf: (input: LayoutInput, out: Layout2D) => Iterable<string>): Layout2D | null {
   const found = metalOfTetrapyrrole(input);
-  if (!found) return null;
+  if (!found) return methylsInside(input, layOut, touchingOf);
   const { metal, ns, joined, links, own: ofRings } = found;
   const n = input.atoms.length;
   const near = input.atoms.map(() => [] as number[]);

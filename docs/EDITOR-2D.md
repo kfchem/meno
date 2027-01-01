@@ -712,6 +712,16 @@ and 3 set its kind, and a key pressed again goes on round:
     copied label text still.
   - **A look, never chemistry**: no molfile, SMILES or name has it, and no
     reading of a structure looks at it.
+
+  **Ctrl/Cmd+B** sets the words of what is selected bold: the labels of its
+  atoms, and the texts selected with them - an arrow's words, a text, a table
+  whole. Where any is not bold all become so; where all are, all become
+  regular again. One undo step, the selection kept. What shows no word (a
+  bond alone, a corner, a molecule in 3D) is left as it is, and the key is
+  then not used, so that a page Meno is an element of keeps its own. While a
+  label is typed the key sets that label; in a text being written, the letters
+  selected, as before. On a page only looked at and in a slide show it sets
+  nothing (`utils/boldKey.ts`). The menu's *Bold* names the key.
 - **1** makes a double or triple bond single; on a single bond it goes round
   - wedge, hashed wedge, plain with the other end narrow (`singleRoundPatch`;
   a click again on a bond selected alone goes this round too).
@@ -3895,18 +3905,38 @@ All hover-based, as above.
   words they are set as superoxide and disulfide (*Text*, below).
   An ion alone on the page is read (`ionsTyped`): the one the same letters
   in square brackets would be, or one of a short list (`OF_FEW`: Hg22+,
-  I3-, Br3-, CN-, N3-, OH-, SH-); several with a space between, each counted, are
+  I3-, Br3-, CN-, N3-, OH-, SH-), or a group on an O or an S with its minus,
+  written from that atom or to it: OMe- and MeO-, OPh- and PhO-, OAc- and
+  AcO- (`oneIon`); several with a space between, each counted, are
   read together (Na+ Cl-, Ca2+ 2Cl-) - but an O-, an S- or an N- by itself is
   no ion, an electron short nobody wrote. On a bond the first or the last is
   the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and
   one salt is one label however it is typed: Cl- Me3N+ and Cl- NMe3+ are read,
   kept and drawn as NMe3+ Cl- (lib/chem/labelOnBonds `ionsFromBond`); at a
-  left end the group comes last, at its bond. Alone on the page such a label
+  left end the group comes last, at its bond. So is a salt typed with no
+  space: CO2-Na+, NH3+Cl- and N2+BF4- are kept as CO2- Na+, NH3+ Cl- and
+  N2+ BF4-, where the ions are of both signs and what is behind a hyphen is
+  a metal's ion or ammonium; any other hyphen is a bond, CH2-NMe3+
+  (lib/chem/chargeWritten `ionsBeside`). Alone on the page such a label
   has an H where the group's bond would be, as a group's label has:
   trimethylammonium chloride. What is no ion Meno knows stays words, set
   the same, with the mark words have. A label of a page of an earlier
   version that was words and is an ion now is marked once as read otherwise
-  (chem/labelsSince).
+  (chem/labelsSince). Where a label is not read, or is a symbol - Nu-, E+,
+  M2+ -, *Copy as SMILES* writes its charge on the star that stands for it,
+  [*-], [*+], [*+2] (`chargeInAll`), and none where another sign stands
+  within the label, CH(NH3+)X-: what they come to is then not told.
+- **A label's counts** are read up to a formula's (lib/chem/countsWritten
+  `countPastMost`): a text is read by writing out what it counts, so one
+  that counts more than 500 atoms and groups in all - CH2999999, or a
+  hydrate of a hundred thousand waters, each count as often as the bracket
+  round it says - is found so by its figures alone, before anything is
+  written out, and is words: not read, with the mark words have. Quick Add
+  names the count it does not read. The largest formulas there are, a
+  polyoxotungstate's 240 atoms, are far within it, and no name in the
+  dictionary counts so much. Nor is a complex read with more than twelve
+  ligands and groups to each metal its formula has, the most one holds
+  (lib/chem/ligands `boundPastMost`): Rh13(CO)24 is, Ni(CO)99 is not.
 - **A carbon whose bonds run straight through it is written** (`cumulatedShown`):
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide
@@ -4161,7 +4191,11 @@ All hover-based, as above.
      after uranium (rule 2: CN, NO and NH as they are). PO is P and O; Po,
      so typed, is polonium. So CS is C and S, as CO is C and O, and in CD
      and ND, typed so, the D is deuterium (rule 2): none is caesium,
-     cadmium or neodymium. Letters each in a word as they are typed, small
+     cadmium or neodymium. SR and RN are an S and an N with an R (the
+     maintainer, 2027-01-01), as OR and NR are, one plus after them or
+     none; strontium and radon are typed Sr and Rn. The other symbols that
+     hold an R are the elements: BR Br, CR Cr, RB Rb, RH Rh, RU Ru, IR Ir.
+     Letters each in a word as they are typed, small
      and capital, stay as they are though they read as nothing: SiMe2,
      CHiPr.
   2. No element after uranium is read from letters typed small: nh is NH,

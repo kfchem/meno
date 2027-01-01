@@ -42,6 +42,7 @@ import { mapsAsked, matchesAsked, oneMatchAsked, waitSaid, type Asking, type Lef
 import { ATOM_MAP_PAIR, MAP_CHOSEN, MATCH_CHOSEN, matchChosen, matchesOf } from "./pairs";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
+import { nameAmong, namesHeld, onNamesHeld, readAs, withNote } from "./namesRead";
 import { SET_ASIDE } from "./setAside";
 
 export { MAP_CHOSEN, MATCH_CHOSEN };
@@ -146,8 +147,11 @@ export function measuredSet(entries: readonly SetEntry[], holds: Holds3D, text: 
     const column = name ? fromTable.table.columns.findIndex((c) => c.name === name) : -1;
     if (name && column < 0) return { ok: false, said: `The table has no column ${name}` };
     const cells = fromTable.table.rows.map((r) => (column >= 0 ? r[column] : null));
+    // (the entries' own property of that name, whatever way the table heads it)
+    const on = nameAmong(name, entries);
+    if ("why" in on) return { ok: false, said: on.why };
     each = (e) => {
-      const value = e.properties?.[name]?.value;
+      const value = e.properties?.[on.name]?.value;
       return read.rows.filter((_, k) => !name || (value != null && String(cells[k]) === String(value)));
     };
   } else {
@@ -504,6 +508,18 @@ function strengthOf(e: Entry, name: string): { strength: number } | { why: strin
 export function torsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[] | null, holds: Holds3D, v: OptionValues, bound?: Bound, asking?: Asking): Outcome3D {
   const r = torsionsRead(v, bound);
   if ("why" in r) return { ok: false, said: r.why };
+  // (whose its rows are, what its reference is matched on, and what its strength is taken from: each as the entries hold it)
+  const own = namesHeld(v, [["on", entries], ...("from" in r && r.property ? [["property", entries, references ?? []] as const] : [])]);
+  if ("why" in own) return { ok: false, said: own.why };
+  const given: Bound = bound ?? {};
+  const from = namesHeld(given, "strengthFrom" in r.hold ? [["strength", entries]] : []);
+  if ("why" in from) return { ok: false, said: from.why };
+  return withNote(torsionsOn(entries, references, holds, own.values, bound && from.values, asking), readAs([...own.read, ...from.read]));
+}
+/** `torsionsSet` on options whose names are the entries' own. */
+function torsionsOn(entries: readonly SetEntry[], references: readonly SetEntry[] | null, holds: Holds3D, v: OptionValues, bound?: Bound, asking?: Asking): Outcome3D {
+  const r = torsionsRead(v, bound);
+  if ("why" in r) return { ok: false, said: r.why };
   if ("from" in r && !references) return { ok: false, said: "Nothing comes into Reference: wire the reference, or type the torsions" };
   if ("typed" in r && references) return { ok: false, said: "A reference is wired, and the torsions are typed: choose From the reference, or take its wire away" };
   const es = entries.map((e, i) => entryOfSet(e, String(i)));
@@ -639,7 +655,9 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
   let refSides: number[][];
   let sides: Side[];
   if (by === "property") {
-    const name = String(v.property).trim();
+    const on = nameAmong(String(v.property), entries, references);
+    if ("why" in on) return { refused: on.why };
+    const { name } = on;
     const valuesE = valuesOn(entries.map((e, i) => entryOfSet(e, String(i))), name);
     const valuesR = valuesOn(references.map((e, i) => entryOfSet(e, String(i))), name);
     // (the entries that have a value, each value's together - or each its own, the value still the one it is matched on)
@@ -755,6 +773,10 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
  * and is not counted among those mapped or not.
  */
 export function atomMapSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues, mapped?: readonly EntriesMapped[], asking?: Asking): Outcome3D {
+  return onNamesHeld(v, v.reference === "property" ? [["property", entries, references]] : [], (o) => atomMapOn(entries, references, holds, o, mapped, asking));
+}
+/** `atomMapSet` on options whose names are the entries' own. */
+function atomMapOn(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues, mapped?: readonly EntriesMapped[], asking?: Asking): Outcome3D {
   const plan = atomMapPlan(entries, references, v, asking);
   if ("refused" in plan) return { ok: false, said: plan.refused };
   const every = v.maps === "every" || v.maps === "ask";
@@ -986,8 +1008,10 @@ export function modeOnAtomsSet(
     const column = name ? o.table.columns.findIndex((c) => c.name === name) : -1;
     if (name && column < 0) return { ok: false, said: `The table has no column ${name}` };
     const rows = o.table.rows;
+    const on = nameAmong(name, entries);
+    if ("why" in on) return { ok: false, said: on.why };
     each = (e) => {
-      const value = e.properties?.[name]?.value;
+      const value = e.properties?.[on.name]?.value;
       return read.rows.flatMap((atoms, k) =>
         (o.which === "every" || made.has(String(rows[k][change]))) && (!name || (value != null && String(rows[k][column]) === String(value))) ? atoms : [],
       );

@@ -14,7 +14,8 @@ import { drawnAsEntry, freeEnergyOf, madeFrom, notWeighed, weighedOnce, STATE_FI
 import { structureInputOf } from "../chem/identityOf";
 import { identity, type Identity } from "../../../../lib/chem/identity";
 import { LetGo } from "../../../../lib/work/keptWorker";
-import { conditionsIn, filter, namesIn, settled, type Condition } from "../../../../lib/nodes/filter";
+import { conditionsIn, filter, settled, type Condition } from "../../../../lib/nodes/filter";
+import { nameRead, namesIn } from "../../../../lib/nodes/names";
 import { alikeIn, entries as countEntries, PROPERTY, symmetryHeld, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
 import { enumerated, type Enumerated } from "./enumerate";
 import type { EnumerateAsked } from "./enumerateOff";
@@ -34,6 +35,7 @@ import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
 import { kindInfo, optionsOf, type Holds3D, type StepKind } from "./kinds";
 import { displaceRead, WINDOW_NEEDED } from "./kindSaid";
+import { namesHeld, onNamesHeld, readAs, withNote, type NameOf } from "./namesRead";
 import { rmsd } from "../../../../lib/chem/rigidFit";
 import { entryWeights, weighedSaid, withSymmetry } from "./forms";
 import { AlikeWhereTheyStand, cappedSaid, openSaid, SAME_CONFORMER, Sameness } from "./sameConformer";
@@ -66,7 +68,18 @@ export type CalcLevel = Pick<CalcInfo, "program" | "method" | "basis" | "solvati
 /** A Meno step of `kind` on `entries`, of a set that holds `holds`, with its options (over its kind's defaults) - and what their energies are, where it ranks by them (`energiesBy`), and each molecule's, by id, where it compares them across molecules (`energyLevels`). */
 export function runMeno(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, levels?: ReadonlyMap<number, CalcLevel>): Outcome3D {
   if (!entries.length) return { ok: false, said: "Nothing came in" };
-  const options = optionsOf(kindInfo(kind).options ?? [], own);
+  const given = optionsOf(kindInfo(kind).options ?? [], own);
+  return onNamesHeld(given, namesAt(kind, given, entries), (options) => runMenoOn(kind, entries, holds, options, energiesBy, levels));
+}
+/** The options of a step on one input that name a property its entries are read by, as its options stand. */
+const namesAt = (kind: StepKind, o: OptionValues, entries: readonly SetEntry[]): NameOf<string>[] =>
+  [
+    ...(kind === "rank" || kind === "ensemble" ? ["property"] : []),
+    ...(kind === "restraints" ? ["on"] : []),
+    ...(["rank", "ensemble", "energy-window", "duplicates"].includes(kind) && o.within === "each value" ? ["groupBy"] : []),
+  ].map((option) => [option, entries]);
+/** `runMeno` on options whose names are the entries' own. */
+function runMenoOn(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, options: OptionValues, energiesBy?: string, levels?: ReadonlyMap<number, CalcLevel>): Outcome3D {
   switch (kind) {
     case "as-conformers":
       return asConformers(entries);
@@ -113,6 +126,17 @@ export const PAIRED: readonly StepKind[] = ["merge", "fewer-side", "rebond", "co
 /** A Meno step of two inputs, `kind`, on what came into each - its first input's, `a`, and its second's, `b` - with its options (over its kind's defaults). */
 export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; holds: Holds3D }, b: { entries: readonly SetEntry[]; holds: Holds3D }, own?: OptionValues, asking?: Asking): Outcome3D {
   const o = optionsOf(kindInfo(kind).options ?? [], own);
+  // (one name for both inputs, as either's entries hold it - and the reference's value Compare bonding writes, as the references do.
+  //  Atom map and Join settle their own: structureSteps `atomMapPlan`, joinStep)
+  const both = [
+    ...(kind === "barrier" && o.energy !== "E" ? ["free"] : []),
+    ...((kind === "merge" && o.keep === "one") || (["rebond", "barrier"].includes(kind) && o.pairs === "property") || (["compare-bonding", "compare-torsions"].includes(kind) && o.reference === "property") ? ["property"] : []),
+  ];
+  const at: NameOf<string>[] = [...both.map((option): NameOf<string> => [option, a.entries, b.entries]), ...(kind === "compare-bonding" && o.reference === "each" ? [["from", b.entries] as const] : [])];
+  return onNamesHeld(o, at, (x) => runMenoPairOn(kind, a, b, x, asking));
+}
+/** `runMenoPair` on options whose names are the entries' own. */
+function runMenoPairOn(kind: StepKind, a: { entries: readonly SetEntry[]; holds: Holds3D }, b: { entries: readonly SetEntry[]; holds: Holds3D }, o: OptionValues, asking?: Asking): Outcome3D {
   // (Merge of two sets, one of them empty: nothing of it to add - the other's entries, its line saying so; both empty, nothing to merge)
   if (kind === "merge" && !a.entries.length !== !b.entries.length) {
     const out = mergedSet(a.entries, b.entries, a.entries.length ? a.holds : b.holds, o.keep === "one" ? "one" : "all", String(o.property ?? ""));
@@ -222,8 +246,12 @@ export function enumerateOutcome(r: Enumerated, entries: readonly DrawnEntry[], 
 export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, how: Turns = {}, levels?: ReadonlyMap<number, CalcLevel>, past?: ReadonlySet<SetEntry>): Promise<Outcome3D | null> {
   if (kind === "as-conformers" && entries.length) return inTurns((due) => asConformersInTurns(entries, due, past), how);
   if (kind !== "duplicates" || !entries.length) return runMeno(kind, entries, holds, own, energiesBy, levels);
-  const options = optionsOf(kindInfo(kind).options ?? [], own);
-  return inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
+  const given = optionsOf(kindInfo(kind).options ?? [], own);
+  const held = namesHeld(given, namesAt(kind, given, entries));
+  if ("why" in held) return { ok: false, said: held.why };
+  const options = held.values;
+  const out = await inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
+  return out && withNote(out, readAs(held.read));
 }
 /**
  * Duplicates on structures drawn done in turns, as on molecules in 3D
@@ -339,8 +367,12 @@ export const DRAWN_AND_3D = "Structures drawn and molecules in 3D together: comp
  * a drawn configuration, so enantiomers are two; the option is not shown.
  */
 function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, groupBy?: string, asked?: readonly Read[]): Generator<number, DrawnOutcome> {
-  const by = groupBy?.trim();
-  if (groupBy != null && !by) return { ok: false, said: "Name the property whose values are the groups" };
+  const typed = groupBy?.trim();
+  if (groupBy != null && !typed) return { ok: false, said: "Name the property whose values are the groups" };
+  // (the property as the records hold it, whatever way it was typed: lib/nodes/names)
+  const found = typed ? nameRead(typed, entries.map((e) => e.record?.properties ?? {})) : undefined;
+  if (found && "why" in found) return { ok: false, said: found.why };
+  const by = found?.name;
   const numbered = entries.every((e) => recordNumber(e.record) != null);
   const name = (e: DrawnEntry) => String(numbered ? recordNumber(e.record)! : e.place + 1);
   const valueOf = (e: DrawnEntry): string | null => {

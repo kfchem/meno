@@ -268,12 +268,15 @@ decided once (`lib/chem/smartsTarget.ts`):
    rings share is single, and so are the two that join a fluoranthene's
    benzene to its naphthalene.
 2. **`R<n>`** counts the rings of a smallest set and every other as small
-   that could stand in the place of one (`Facts.everyRing`). The manual
+   that could stand in the place of one (`Facts.ringFamilies`). The manual
    counts those of a smallest set, which for a cage is not one set: five of
    cubane's six faces make one, and which five would go by the order the
    atoms were drawn in. Each atom of cubane is in three rings to Meno, and a
    bridgehead of bicyclo[2.2.2]octane too. Of ring systems with one smallest
-   set, which nearly all have, the count is the manual's. `r<n>`, the
+   set, which nearly all have, the count is the manual's. Macrocycles (nine
+   atoms or more) as long as each other that share a bond and differ by
+   smaller rings only count as one: a ring through para-phenylenes is one
+   ring, whichever side of each it goes by. `r<n>`, the
    smallest ring an atom is in, and `x<n>`, its ring bonds, are the same by
    any set.
 3. **A plain hydrogen** - no mass number, no charge, one single bond to an
@@ -315,7 +318,13 @@ pattern of a reaction, with its `>`.
 A search gives each set of atoms once, every way the pattern lies on them,
 or the first. It counts its steps, those of patterns inside patterns too,
 and one that has taken a million stops and says it did not finish: what it
-found is found, and what it did not is not known.
+found is found, and what it did not is not known. Each part of a pattern is
+begun from the atom of it that fits fewest of the structure's, and the way
+through a pattern is found once for the structure, however many atoms a
+`$(...)` is asked of. A search of the page (`smartsSearch`) stops for a breath
+every thousand steps, so that the page's thread is given back, and takes
+10,000 steps and 200 more for each atom of the structure at the most; one atom
+asked of a `$(...)`, a stretch with no breath in it, 10,000 and 20 for each.
 
 Everything else follows the specification - the quadruple bond `$` among
 it, read and written between any two atoms (docs/EDITOR-2D.md, *A quadruple
@@ -1530,7 +1539,9 @@ How these behave:
     for as the window was asked to close - may leave nothing to ask about:
     the question goes then, and Meno closes once that is written, as asked.
     Where another tab still has changes, the question stays, about that. A
-    tab asked about does the same.
+    tab asked about does the same. So does a change that goes to the Office
+    document its tab was opened from while the question stands, as each does
+    by itself.
   - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once, or as the window
     could not be closed: `goes_now`, `quitask.rs`), its back end sees to what is still being written, for a page that has stopped
     or a computer shutting down asks nothing: each write is given a moment to
