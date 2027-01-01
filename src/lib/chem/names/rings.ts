@@ -4,6 +4,7 @@
  */
 import { leastLeft, mostPairs } from "../perception/matching";
 import { fragmentOf, type Row } from "./table";
+import { LARGE_STEMS } from "./table/fusion";
 import { ATOMS, LAMBDA, RINGS, STEMS } from "./table/rings";
 import { smallestRings } from "../perception/rings";
 
@@ -157,15 +158,17 @@ function nameOf(ring: readonly string[], saturated: boolean, many: (n: number) =
   const word = builtWord(ring, saturated, many);
   if (!word) return null;
   const places = atomWords(ring, many).flatMap((k) => k.at);
-  // (no places where the atoms can stand in one way only: P-22.2.2.1.4)
-  const only = arrangements(size, places.map((i) => ring[i])).length === 1;
+  // (no places where the atoms can stand in one way only: P-22.2.2.1.4; a ring of more than ten atoms says them always, "[1]azacycloundecine")
+  const only = size <= 10 && arrangements(size, places.map((i) => ring[i])).length === 1;
   return (only ? "" : `${places.map((i) => i + 1).join(",")}-`) + word;
 }
 
-/** The word of table 2.5 for a ring by its size and its atoms, wherever they stand, without places. */
+/** The word of table 2.5 for a ring by its size and its atoms, wherever they stand, without places; of more than ten atoms the one it has as a part of fused rings, where each "a" stays (P-25.2.2.1.2). */
 function builtWord(ring: readonly string[], saturated: boolean, many: (n: number) => string): string | null {
   const size = ring.length;
   const kinds = atomWords(ring, many);
+  const large = saturated || !kinds.length ? undefined : LARGE_STEMS.find((s) => s.size === size);
+  if (large) return `${kinds.flatMap((k) => k.words).map(whole).join("")}${large.word}(e)`;
   const els = kinds.map((k) => ring[k.at[0]]);
   const nitrogen = (n: Row["nitrogen"]) => !n || (n === "some" ? els.includes("N") : n === "none" ? !els.includes("N") : (els.length === 1 && els[0] === "N") === (n === "alone"));
   const ending = STEMS.find((r) => r.value === size && !!r.full === saturated && nitrogen(r.nitrogen) && (!r.last || r.last.includes(els[els.length - 1])));

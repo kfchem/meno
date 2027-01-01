@@ -310,7 +310,9 @@ function numberedBeside(p: Piece, locant: string): number | undefined {
 function choices(room: number[], n: number, from = 0): number[][] {
   if (n === 0) return [[]];
   const out: number[][] = [];
-  for (let i = from; i < room.length && out.length <= MOST_PIECES; i++)
+  // (none from where too few places are left: 22 hydrogens on a ring of 25 atoms)
+  let left = room.slice(from).reduce((a, b) => a + b, 0);
+  for (let i = from; left >= n && i < room.length && out.length <= MOST_PIECES; left -= room[i++])
     if (room[i] > 0) for (const rest of choices(room.map((r, k) => (k === i ? r - 1 : r)), n - 1, i)) out.push([i, ...rest]);
   return out;
 }
