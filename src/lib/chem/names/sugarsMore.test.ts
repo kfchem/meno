@@ -44,7 +44,7 @@ const AS_TYPED: [string, string][] = [
   ["ribose", "O1C(O)[C@H](O)[C@H](O)[C@H](O)C1"],
   ["2-deoxyribose", "O1C(O)C[C@H](O)[C@H](O)C1"],
   ["arabinose", "O1C(O)[C@@H](O)[C@H](O)[C@H](O)C1"],
-  ["fucose", "O1C(O)[C@H](O)[C@@H](O)[C@@H](O)[C@H]1C"],
+  ["fucose", "O1C(O)[C@@H](O)[C@H](O)[C@H](O)[C@@H]1C"],
   ["isopropyl 1-thio-beta-D-galactopyranoside", "O1[C@@H](SC(C)C)[C@H](O)[C@@H](O)[C@@H](O)[C@H]1CO"],
   ["isopropyl beta-D-1-thiogalactopyranoside", "O1[C@@H](SC(C)C)[C@H](O)[C@@H](O)[C@@H](O)[C@H]1CO"],
   ["isopropyl beta-D-thiogalactopyranoside", "O1[C@@H](SC(C)C)[C@H](O)[C@@H](O)[C@@H](O)[C@H]1CO"],
@@ -59,7 +59,19 @@ describe("sugars as they are typed", () => {
   it("gives both hands where the name says none, D first", () => {
     expect(every("glucose")).toEqual([...every("D-glucose"), ...every("L-glucose")]);
     expect(every("N-acetylglucosamine")).toEqual([...every("N-acetyl-D-glucosamine"), ...every("N-acetyl-L-glucosamine")]);
-    expect(every("fucose")).toContain(every("L-fucose")[0]);
+  });
+  it("gives the L compound first of the two that are met as L", () => {
+    for (const [without, l, d] of [
+      ["fucose", "L-fucose", "D-fucose"],
+      ["rhamnose", "L-rhamnose", "D-rhamnose"],
+      ["alpha-rhamnopyranose", "alpha-L-rhamnopyranose", "alpha-D-rhamnopyranose"],
+      ["methyl alpha-fucopyranoside", "methyl alpha-L-fucopyranoside", "methyl alpha-D-fucopyranoside"],
+      ["methyl rhamnoside", "methyl L-rhamnoside", "methyl D-rhamnoside"],
+      ["phenyl beta-rhamnopyranoside", "phenyl beta-L-rhamnopyranoside", "phenyl beta-D-rhamnopyranoside"],
+    ])
+      expect(every(without), without).toEqual([...every(l), ...every(d)]);
+    expect(every("rhamnose")[0]).toBe(known("O1C(O)[C@H](O)[C@H](O)[C@@H](O)[C@@H]1C"));
+    expect(every("quinovose")).toEqual([...every("D-quinovose"), ...every("L-quinovose")]);
   });
   it("gives both rings of a glycoside that says none", () => {
     expect(every("octyl beta-D-glucoside")).toEqual([every("octyl beta-D-glucopyranoside")[0], every("octyl beta-D-glucofuranoside")[0]]);

@@ -113,7 +113,7 @@ const inOrder = (text: string) =>
 
 /**
  * A kept name without D or L, as both: the rules ask for the letter (P-102.3.2), and only the short symbols of a sequence may leave it out
- * (2-Carb-38.4). D is first.
+ * (2-Carb-38.4). D is first, but for the few that are met as L (KeptSugar `found`).
  */
 function eitherHand(text: string, of: Of, anion = false): string[] | null {
   const m = STEM.exec(text);
@@ -121,10 +121,10 @@ function eitherHand(text: string, of: Of, anion = false): string[] | null {
   // ("2-deoxyribose" has its place said: the group is before the name, not in it)
   const inside = m[1].startsWith(WITHOUT_O) && /\d-$/.test(text.slice(0, m.index)) ? WITHOUT_O.length : 0;
   const before = text.slice(0, m.index + inside);
-  const both = ["D", "L"].map((hand) => `${before}${/[^- ]$/.test(before) ? "-" : ""}${hand}-${text.slice(m.index + inside)}`);
+  const both = (KEPT_SUGARS[m[1]].found === "L" ? ["L", "D"] : ["D", "L"]).map((hand) => `${before}${/[^- ]$/.test(before) ? "-" : ""}${hand}-${text.slice(m.index + inside)}`);
   try {
-    const [d, l] = both.map((name) => whole(name, of, anion));
-    return d && l && [...d, ...l];
+    const [first, second] = both.map((name) => whole(name, of, anion));
+    return first && second && [...first, ...second];
   } catch (e) {
     if (e instanceof NoSugar) return null;
     throw e;
