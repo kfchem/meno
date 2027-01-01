@@ -106,13 +106,27 @@ function onMadeBond(m: IdentityInput, label: string): IdentityInput | null {
   }) ?? null;
 }
 
-/** Oxygen on the one phosphorus with three groups, or across the one double bond of carbon that is no benzene's. */
+/** Oxygen on the one atom that can have it, phosphorus, arsenic or nitrogen with three groups, a nitrile's nitrogen or a ring's sulfur, or across the one double bond of carbon that is no benzene's. */
 function oxide(m: IdentityInput): IdentityInput | null {
   const open = all(m, (i) => /^(N|P|S|As|Se)$/.test(m.atoms[i].el) && !m.atoms[i].charge && near(m, i).length <= 3 && near(m, i).every((n) => n.order === 1));
   const p = only(open);
-  if (p != null) return m.atoms[p].el === "P" && !m.atoms[p].hs ? added(m, [{ el: "O", hs: 0 }], [{ a: p, b: m.atoms.length, order: 2 }]) : null;
   const rings = benzenes(m.atoms.map((a) => a.el), m.bonds as { a: number; b: number; order: number }[]);
-  const k = only(m.bonds.flatMap((b, i) => (b.order > 1 && m.atoms[b.a].el === "C" && m.atoms[b.b].el === "C" && !rings.some((r) => r.includes(b.a) && r.includes(b.b)) ? [i] : [])));
+  const double = m.bonds.flatMap((b, i) => (b.order > 1 && m.atoms[b.a].el === "C" && m.atoms[b.b].el === "C" && !rings.some((r) => r.includes(b.a) && r.includes(b.b)) ? [i] : []));
+  if (p != null) {
+    const { el, hs } = m.atoms[p];
+    const unsure = all(m, (i) => i !== p && m.atoms[i].el === "N").length > 0;
+    if (hs) return null;
+    if (el === "P" || el === "As") return added(m, [{ el: "O", hs: 0 }], [{ a: p, b: m.atoms.length, order: 2 }]);
+    if (el === "N") return unsure || double.length ? null : onNitrogen(m);
+    // (a ring's sulfur, with the double bonds beside it: "thiophene oxide")
+    const beside = near(m, p).map((n) => n.to);
+    const own = el === "S" && !unsure && beside.length === 2 && beside.every((i) => m.atoms[i].el === "C") && m.bonds.length >= m.atoms.length && double.every((i) => beside.includes(m.bonds[i].a) || beside.includes(m.bonds[i].b));
+    return own ? added(m, [{ el: "O", hs: 0 }], [{ a: p, b: m.atoms.length, order: 2 }]) : null;
+  }
+  const nitrile = only(all(m, (i) => m.atoms[i].el === "N"));
+  if (!open.length && !double.length && nitrile != null && near(m, nitrile).length === 1 && near(m, nitrile)[0].order === 3)
+    return added({ ...m, atoms: m.atoms.map((a, i) => (i === nitrile ? { ...a, charge: 1 } : a)) }, [{ el: "O", hs: 0, charge: -1 }], [{ a: nitrile, b: m.atoms.length, order: 1 }]);
+  const k = only(double);
   if (open.length || k == null || m.bonds[k].order !== 2 || m.bonds[k].stereo) return null;
   const { a, b } = m.bonds[k];
   const o = m.atoms.length;

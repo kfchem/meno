@@ -1,0 +1,69 @@
+import { ETHER_CHAINS } from "./lipids";
+
+/**
+ * Older words and ways of writing that are tried only where a name is not read as it stands, one after another: the name is read with the word of today in
+ * its place. None says more than the older one did.
+ */
+export type Older = readonly [at: RegExp, as: string | ((...m: string[]) => string)];
+
+const CHAINS = ["", "", "", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec", "undec", "dodec", "tridec", "tetradec", "pentadec", "hexadec"];
+const STEMS = CHAINS.slice(3).join("|");
+/** A ring with one oxygen by the number of its atoms (P-22.2.2.1). */
+const WITH_OXYGEN: Readonly<Record<number, string>> = { 4: "oxet", 5: "oxol", 6: "ox", 7: "oxep", 8: "oxoc", 9: "oxon", 10: "oxec" };
+const LETTERS: Readonly<Record<string, number>> = { beta: 3, gamma: 4, delta: 5, epsilon: 6 };
+
+/** The lactone of a chain's acid with the oxygen on a place, as the ring it is (P-65.6.3.5.1); the name itself where there is no such place. */
+function lactone(name: string, stem: string, place: number): string {
+  const size = CHAINS.indexOf(stem.toLowerCase()), ring = WITH_OXYGEN[place + 1] ?? `1-oxacyclo${CHAINS[place + 1]}`;
+  if (place < 3 || place > size || (!WITH_OXYGEN[place + 1] && !CHAINS[place + 1])) return name;
+  const rest = ["", "meth", "eth", ...CHAINS.slice(3)][size - place];
+  return `${rest ? `${place + 1}-${rest}yl` : ""}${ring}an-2-one`;
+}
+
+/** What a word can follow: nothing, a space, a bracket or a hyphen. */
+const START = "(^|[-\\s([])";
+const HAND = "((?:[dl]|dl)-)";
+
+export const OLDER_WORDS: readonly Older[] = [
+  // (P-31.1.2.1: with groups on them the two are ethene and prop-1-ene, each place the same; "oxyethylene" and "polyethylene" are no such molecules)
+  [/^(?!poly)(.*(?<!(?:^|poly|di|[-\s(])oxy-?|m)[a-z\d)\]]-?)ethylene$/i, "$1ethene"],
+  [/^(?!poly)(.*(?<!(?:^|poly|di|[-\s(])oxy-?)[a-z\d)\]]-?)propylene$/i, "$1prop-1-ene"],
+  // (the letters of the three triazines and of their kin: symmetrical, asymmetrical and vicinal, P-22.2.1)
+  [new RegExp(`${START}(?:s|sym)-triazin`, "i"), "$11,3,5-triazin"],
+  [/([\])])-as-triazin/i, "$1[1,2,4]triazin"],
+  [new RegExp(`${START}as-triazin`, "i"), "$11,2,4-triazin"],
+  [new RegExp(`${START}v-triazin`, "i"), "$11,2,3-triazin"],
+  [new RegExp(`${START}s-tetrazin`, "i"), "$11,2,4,5-tetrazin"],
+  // ("n-": the chain has no branch, which its word says by itself, P-29.3.2.1)
+  [new RegExp(`([a-z)\\]])-n-(?=(?:${STEMS})[a-z-])`), "$1"],
+  [new RegExp(`(^|[\\s([]|\\d-)n-(?=(?:${STEMS})[a-z-])`), "$1"],
+  // (P-64.2.2.1)
+  [/([a-z)]yl)-?((?:di)?ketone)$/i, "$1 $2"],
+  // (P-64.3: the quinones by their rings' places)
+  [/-?(benzo|naphtho|anthra)-(\d+,\d+)-quinone/i, (_, ring, places) => `-${places}-${ring}quinone`],
+  [/-?9,10-anthraquinone/i, "anthraquinone"],
+  [/-?1,2-benzoquinone$/i, "cyclohexa-3,5-diene-1,2-dione"],
+  // (P-68.3.1.1.1.2)
+  [/di(?:\(hydroxylamino\)|hydroxylamino)/i, "bis(hydroxyamino)"],
+  [/\((?:N-)?hydroxylamino\)|hydroxylamino/i, "(hydroxyamino)"],
+  // (P-103.2, P-65.3.2.3: a phosphate is on the oxygen of the side chain; with the acid at its end it is the mixed anhydride)
+  [new RegExp(`(^|-)(?:o|3|3-o|o\\(?3\\)?)-phospho(?:no)?-${HAND}(?=(?:serin|threonin))`, "i"), "$1O-phosphono-$2"],
+  [new RegExp(`(^|-)(?:o|4|4-o|o\\(?4\\)?)-phospho(?:no)?-${HAND}(?=(?:tyrosin|homoserin))`, "i"), "$1O-phosphono-$2"],
+  [/^4-phospho-L-aspartic acid$/i, "(2S)-2-amino-4-oxo-4-(phosphonooxy)butanoic acid"],
+  [/^5-phospho-L-glutamic acid$/i, "(2S)-2-amino-5-oxo-5-(phosphonooxy)pentanoic acid"],
+  // (P-65.6.3.5.1)
+  [new RegExp(`^(${STEMS})an-(\\d+)-olide$`, "i"), (m, stem, place) => lactone(m, stem, +place)],
+  [new RegExp(`^(\\d+)-(${STEMS})ano(?:lide|lactone)$`, "i"), (m, place, stem) => lactone(m, stem, +place)],
+  [new RegExp(`^(${STEMS})ano-(?:1,)?(\\d+)-lactone$`, "i"), (m, stem, place) => lactone(m, stem, +place)],
+  [new RegExp(`^(beta|gamma|delta|epsilon)-(${STEMS})anolactone$`, "i"), (m, letter, stem) => lactone(m, stem, LETTERS[letter.toLowerCase()])],
+  // (an ester's alcohol by the word of its acid, "palmityl palmitate": on oxygen it is the chain)
+  ...Object.entries(ETHER_CHAINS).flatMap(([word, chain]): Older[] => [
+    [new RegExp(`^(.+(?:ic acid,?|ate)) ${word} ?ester$`, "i"), `$1 ${chain} ester`],
+    [new RegExp(`^${word} (?=\\S+ate$)`, "i"), `${chain} `],
+  ]),
+  // (P-65.6.3.3: an ester by its acid, the group after it)
+  [/^(.+)ic acid,? (.+yl\)?) ?ester$/i, "$2 $1ate"],
+  [/^(.+ate),? (.+yl\)?) ester$/i, "$2 $1"],
+  // (P-15.3.2: the parent without its brackets)
+  [/^(.*(?:thio|seleno|sulfanediyl)(?:bis|di))-?((?:[LD]-)?(?:alanine|valine|pyridine|ethylamine|methane))$/, (_, before, parent) => `${before.replace(/di$/, "bis")}(${parent})`],
+];
