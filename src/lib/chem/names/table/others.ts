@@ -45,6 +45,8 @@ const ACIDS: Row[] = ([
   // (one or more OH replaced, P-67.1.2.4)
   ["phosphorochloridic acid", "phosphorochloridat(e)", "O=P(O)(O)Cl", undefined],
   ["phosphorodichloridic acid", "phosphorodichloridat(e)", "O=P(O)(Cl)Cl", undefined],
+  ["phosphorocyanidic acid", "phosphorocyanidat(e)", "O=P(O)(O)C#N", undefined],
+  ["phosphonocyanidic acid", "phosphonocyanidat(e)", "O=[PH](O)C#N", ["", "P", "", "", ""]],
   ["phosphorofluoridic acid", "phosphorofluoridat(e)", "O=P(O)(O)F", undefined],
   ["phosphorazidic acid", "phosphorazidat(e)", "O=P(O)(O)N=[N+]=[N-]", undefined],
   ["phosphoramidic acid", "phosphoramidat(e)", "O=P(O)(O)N", ["", "", "", "", "N"]],
@@ -96,6 +98,11 @@ export const ATOM_ACIDS: Record<string, readonly [string, string]> = {
   "P 1 2 0 1": ["phosphorochloridic acid", "phosphorochloridate"],
   "P 1 1 0 2": ["phosphorodichloridic acid", "phosphorodichloridate"],
   "P 1 1 0 1": ["phosphonochloridic acid", "phosphonochloridate"],
+};
+/** The same with -CN where those have Cl (P-67.1.2.3.2). */
+export const CYANIDIC: Record<string, readonly [string, string]> = {
+  "P 1 2 0 1": ["phosphorocyanidic acid", "phosphorocyanidate"],
+  "P 1 1 0 1": ["phosphonocyanidic acid", "phosphonocyanidate"],
 };
 /** The same where no -O- is left: a chloride, and without Cl an amide (P-67.1.2.5.1, P-67.1.2.6.1). */
 export const ATOM_DERIVED: Readonly<Record<string, string>> = {

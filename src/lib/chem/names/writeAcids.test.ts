@@ -140,3 +140,13 @@ test.each([
   const r = readName(name);
   expect("stopped" in r ? r.stopped.said : r.readings.map((x) => x.identity).sort()).toEqual(all.map((s) => identity(fromSmiles(s) as never).text).sort());
 });
+
+test.each([
+  ["N#CP(=O)(O)O", "phosphorocyanidic acid"],
+  ["CCOP(=O)(C#N)OCC", "diethyl phosphorocyanidate"],
+  ["CCOP(C)(=O)C#N", "ethyl methylphosphonocyanidate"],
+  ["CP(=O)(O)C#N", "methylphosphonocyanidic acid"],
+  ["CCOP(=O)(O)C#N", "ethyl hydrogen phosphorocyanidate"],
+])("-CN in place of -OH on phosphorus is in the acid's word, P-67.1.2.3.2: %s", (s, name) => expect(named(s)).toEqual({ name, preferred: true }));
+
+test.each(["N#CB(O)O", "CCOP(C#N)OCC", "CCOP(=O)(Cl)C#N", "CCOP(=O)(OCC)N=[N+]=[N-]", "CCOP(=O)(OCC)SC#N"])("one that is not built is refused: %s", (s) => expect(named(s)).toHaveProperty("none"));

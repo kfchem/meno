@@ -6,7 +6,7 @@
  */
 import type { IdentityInput } from "../identity";
 import { CLASS } from "../perception/locantGroups";
-import { ATOM_ACIDS, ATOM_DERIVED, KEPT_HYDROGEN, PHOSPHANE_OXIDE, SILOXANE, THIO_ESTER } from "./table/others";
+import { ATOM_ACIDS, ATOM_DERIVED, CYANIDIC, KEPT_HYDROGEN, PHOSPHANE_OXIDE, SILOXANE, THIO_ESTER } from "./table/others";
 
 export interface AtomParent {
   /** What the name ends with, and with groups before it in words of their own. */
@@ -53,8 +53,11 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   const replaced = (by: string) => (el(x) === "P" ? near[x].filter((n) => el(n.to) === by && n.order === 1 && plain(n.to)) : []);
   const amides = replaced("N");
   const chlorides = replaced("Cl");
+  // (-CN in place of -OH is said in the acid's own word, P-67.1.2.3.2: no group of carbon on it)
+  const cyanides = near[x].filter((n) => el(n.to) === "C" && n.order === 1 && near[n.to].some((c) => c.order === 3 && el(c.to) === "N"));
+  if (cyanides.length && (el(x) !== "P" || cyanides.length > 1 || amides.length || chlorides.length)) return null;
   const thio = el(x) === "P" && oxygens(x).length === 3 ? near[x].filter((n) => el(n.to) === "S" && n.order === 2 && plain(n.to)) : [];
-  const groups = near[x].filter((n) => el(n.to) !== "O" && ![...amides, ...chlorides, ...thio].includes(n));
+  const groups = near[x].filter((n) => el(n.to) !== "O" && ![...amides, ...chlorides, ...cyanides, ...thio].includes(n));
   // (a group held by a C=O, C=N or C=S of its own is an acyl group's: its anhydride or its amide. In a ring it depends on how the double bonds are drawn)
   const acyl = (c: number) => near[c].some((n) => n.order > 1 && el(n.to) !== "C" && !joined(near, n.to, c));
   if (amides.some(({ to: n }) => near[n].some((c) => c.to !== x && (el(c.to) !== "C" || c.order !== 1 || acyl(c.to) || joined(near, c.to, n))))) return null;
@@ -66,11 +69,13 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   if (esters.some(({ r }) => el(r) !== "C" || acyl(r)) || (thio.length && (thio.length > 1 || twice.length || esters.length !== 3))) return null;
   twice.push(...thio);
   const bonds = (m.atoms[x].hs ?? 0) + near[x].length + twice.length;
-  const key = `${el(x)} ${twice.length} ${once.length} ${amides.length} ${chlorides.length}`;
-  const word = thio.length ? THIO_ESTER : once.length ? ATOM_ACIDS[key]?.[esters.length ? 1 : 0] : ATOM_DERIVED[key];
+  const key = `${el(x)} ${twice.length} ${once.length} ${amides.length} ${chlorides.length + cyanides.length}`;
+  const acid = cyanides.length ? CYANIDIC[key] : ATOM_ACIDS[key];
+  if (cyanides.length && !(acid && once.length)) return null;
+  const word = thio.length ? THIO_ESTER : once.length ? acid?.[esters.length ? 1 : 0] : ATOM_DERIVED[key];
   const oxide = el(x) === "P" && twice.length === 1 && !once.length && !amides.length && !chlorides.length;
   if (!(word || oxide) || bonds !== (el(x) === "B" ? 3 : el(x) === "S" ? 6 : twice.length ? 5 : 3)) return null;
-  const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...[...twice, ...chlorides].map((n) => [n.to, { el: "F", hs: 0 }] as const), ...amides.map((n) => [n.to, { el: "C", hs: (m.atoms[n.to].hs ?? 0) + 1 }] as const), ...once.map((n) => [n.to, esters.some((e) => e.o === n.to) ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
+  const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...[...twice, ...chlorides, ...cyanides, ...cyanides.flatMap((n) => near[n.to].filter((c) => c.to !== x))].map((n) => [n.to, { el: "F", hs: 0 }] as const), ...amides.map((n) => [n.to, { el: "C", hs: (m.atoms[n.to].hs ?? 0) + 1 }] as const), ...once.map((n) => [n.to, esters.some((e) => e.o === n.to) ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
   const kept = esters.length ? once.length - esters.length : 0;
   // (an ester that keeps an OH is an acid. A ketone and an oxide are of one class, and which comes first is not settled here)
   const before = oxide ? CLASS.ketone : esters.length && !kept ? CLASS.carboxylicHalide : CLASS.oxoacid;
@@ -79,7 +84,7 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   // (phosphorus with N, Cl or S on it has no word as a group here: beside a senior class it stays what it is without one. Of boron only
   // the acid's own group is built, P-67.1.4.2)
   const own = el(x) !== "B" || (groups.length === 1 && !esters.length);
-  const group = amides.length || chlorides.length || thio.length ? { seen: m, before: after + 1 } : own ? { seen: like(new Map([[x, { el: "Ge", hs: 0 }], ...hidden])), before } : undefined;
+  const group = amides.length || chlorides.length || cyanides.length || thio.length ? { seen: m, before: after + 1 } : own ? { seen: like(new Map([[x, { el: "Ge", hs: 0 }], ...hidden])), before } : undefined;
   return { word: oxide ? PHOSPHANE_OXIDE : word, esters, kept, on: [{ atom: x, groups: groups.map((n) => n.to) }, ...amides.map(({ to: atom }) => ({ atom, groups: near[atom].filter((n) => n.to !== x).map((n) => n.to) }))], room: amides.length > 2 ? 6 : 0, seen, after, group, ...(amides.length ? { letters: true as const } : {}), ...(thio.length ? { onOxygen: true as const } : {}) };
 }
 
@@ -89,7 +94,7 @@ export function atomParent(m: IdentityInput): AtomParent | null {
  */
 export function anionOf(name: string, lost: number, times: (n: number) => string): string | null {
   const said = (left: number) => (left > 0 ? `${times(left)}${KEPT_HYDROGEN} ` : "");
-  for (const [key, [acid, ester]] of Object.entries(ATOM_ACIDS)) {
+  for (const [key, [acid, ester]] of [...Object.entries(ATOM_ACIDS), ...Object.entries(CYANIDIC)]) {
     if (name.endsWith(ester)) {
       for (const n of [1, 2]) {
         const [before, after] = name.split(` ${said(n)}`);
