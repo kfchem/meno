@@ -1,0 +1,72 @@
+/** A steroid's kept name, with its groups, esters and salts, said as the semisystematic name it stands for (3S-4.3, 3S-4.9): the text the reader then reads. */
+import { CHANGES_PARENT, ESTER_WORDS, INVERTED, STEROID_ACIDS, STEROID_NAMES, STERYLS, type SteroidName } from "./table/steroidNames";
+import { TAKEN_OUT } from "./table/stereoparents";
+
+const MANY = ["", "", "di", "tri", "tetra", "penta"];
+const longest = (words: Readonly<Record<string, unknown>>) => Object.keys(words).sort((a, b) => b.length - a.length).join("|");
+const SIDE = "(?:alpha|beta)";
+const NAMES = new RegExp(`^(\\S*?)(${longest(STEROID_NAMES)})(?: (.+))?$`);
+const ACIDS = new RegExp(`^((?:\\S+ )*?)(\\S*?)(${longest(STEROID_ACIDS)})(ic acid(?: .+)?|ate)$`);
+const GROUPS = new RegExp(`(^|[ (\\[-])(${longest(STERYLS)})(?![a-z])`, "g");
+const INVERT = new RegExp(`^(\\d+)-${INVERTED}-?`);
+const LESS = new RegExp(`^(\\d+(?:,\\d+)*-(?:di|tri)?${TAKEN_OUT})-?`);
+/** "3-O-acetyl", "17-O-methyl": the group on the oxygen at a place. */
+const ON_OXYGEN = /^(\d+)-o-(\((?:[^()]+)\)|[a-z]+yl)-?/;
+
+const group = (places: readonly string[], word: string) => (places.length ? `${places.join(",")}-${MANY[places.length]}${word}-` : "");
+const number = (place: string) => String(parseInt(place, 10));
+
+/** The semisystematic name of a name with a kept one in it; null where it has none, or none that is read; "unclear" where it leaves open where an ester is. */
+export function steroidSaid(typed: string): string | "unclear" | null {
+  const low = typed.trim().toLowerCase().replace(/\u03b1/g, "alpha").replace(/\u03b2/g, "beta").replace(/\s+/g, " ").replace(/\b(estradiol) (?=17-?(?:alpha|beta)$)/, "$1-");
+  const name = NAMES.exec(low);
+  if (name) return said(STEROID_NAMES[name[2]], name[1], name[3] ?? null);
+  const acid = ACIDS.exec(low);
+  if (acid) {
+    const of = said(STEROID_ACIDS[acid[3]], acid[2], null, acid[4]);
+    return of && acid[1] + of;
+  }
+  const sterol = (word: string) => said(STEROID_NAMES[STERYLS[word]], "", "")!;
+  const as = low.replace(GROUPS, (_, before: string, word: string, at: number) => before + (at || before ? `(${sterol(word)})` : sterol(word)));
+  return as === low ? null : as;
+}
+
+/** `ester`: the words after the name, "" for the group at its one OH; `end`: an acid's ending. */
+function said(of: SteroidName, typedBefore: string, ester: string | null, end?: string): string | "unclear" | null {
+  let [before, hydroxy, less, onOxygen] = [typedBefore.replace(/^o(?=estr)/, ""), [...of.hydroxy], "", ""];
+  for (;;) {
+    const invert = INVERT.exec(before);
+    const nor = LESS.exec(before);
+    const on = ON_OXYGEN.exec(before);
+    const m = invert ?? nor ?? on;
+    if (!m) break;
+    const at = invert || on ? hydroxy.findIndex((h) => number(h) === m[1]) : -1;
+    if (invert) {
+      if (at < 0 || !new RegExp(SIDE).test(hydroxy[at])) return null;
+      hydroxy[at] = hydroxy[at].replace(new RegExp(SIDE), (s) => (s === "alpha" ? "beta" : "alpha"));
+    } else if (nor) less += `${nor[1]}`;
+    else {
+      if (at < 0) return null;
+      onOxygen += `${hydroxy[at]}-(${m[2].replace(/^\((.*)\)$/, "$1")}oxy)-`;
+      hydroxy = hydroxy.filter((_, i) => i !== at);
+    }
+    before = before.slice(m[0].length);
+  }
+  if (before && (!/^[\d(]/.test(before) || CHANGES_PARENT.test(before))) return null;
+  if (of.lead && (before || less)) return null;
+  const groups = before ? `${before.replace(/-$/, "")}-` : "";
+  const made = (left: readonly string[], tail: string) => `${of.lead ?? ""}${groups}${onOxygen}${group(left, "hydroxy")}${group(of.oxo ?? [], "oxo")}${of.before ?? ""}${less}${of.parent}${tail}`;
+  if (end) return made(hydroxy, end);
+  if (ester == null) return made(hydroxy, /an$|en$/.test(of.parent) && !/^spiro/.test(of.parent) ? "e" : "");
+  const words = /^(?:(\d+)(?:alpha|beta)?-)?(di|tri)?(?=.)([a-z0-9,()' -]*(?:ate|ite))$/.exec(ester);
+  if (ester && (!words || / \d/.test(ester))) return null;
+  let at = hydroxy;
+  if (words?.[1]) at = hydroxy.filter((h) => number(h) === words[1]);
+  else if (words?.[2] && MANY[hydroxy.length] !== words[2]) return "unclear";
+  else if (!words?.[2] && hydroxy.length > 1) at = ester === "acetate" && of.acetate ? [of.acetate] : [];
+  if (!at.length) return "unclear";
+  const many = words?.[1] && words[2] ? null : at.length;
+  if (!many) return null;
+  const tail = many > 1 ? `e-${at.join(",")}-${MANY[many]}yl` : `-${at[0]}-yl`;
+  return made(hydroxy.filter((h) => !at.includes(h)), tail) + (ester ? ` ${words?.[2] ?? ""}${ESTER_WORDS[words![3]] ?? words![3]}` : "");
+}

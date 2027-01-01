@@ -6,7 +6,7 @@ import type { Row } from "../table";
 
 const parent = (word: string, skeleton: string, more: Partial<Row> = {}): Row => ({ word, kind: "stereoparent", stereoparent: skeleton, rule: "P-101.2.7", status: "general", source: "read", ...more });
 export const STEREOPARENTS: readonly Row[] = [
-  ...["gon", "estr", "androst", "pregn", "chol", "cholest", "campest", "ergost", "stigmast", "poriferast", "gorgost"].map((w) => parent(w, `${w}ane`)),
+  ...["gon", "estr", "androst", "pregn", "chol", "cholest", "campest", "ergost", "stigmast", "poriferast", "gorgost", "lanost"].map((w) => parent(w, `${w}ane`)),
   parent("oestr", "estrane", { status: "read" }),
   ...["furost", "spirost"].map((w) => parent(w, `${w}an`, { tail: "" })),
   ...["card", "buf"].map((w) => parent(w, w === "buf" ? "bufanolide" : "cardanolide", { tail: "olide" })),
