@@ -36,5 +36,5 @@ test("beside a senior class the two phosphorus are a group, by acyl groups and n
   expect(named("OC(=O)CCOP(=O)(O)OP(=O)(O)O")).toEqual({ name: "3-{[hydroxy(phosphonooxy)phosphoryl]oxy}propanoic acid", preferred: false });
 });
 
-// (which end a group is on would have to be said; where the hydrogen is, on O or on S, is not known)
-test.each(["CCOP(=O)(O)OP(=O)(O)OC", "CCOP(=O)(OC)OP(=O)(O)O", "CC(=O)OP(=O)(O)OP(=O)(O)O", "CCOP(O)(=S)OCC"])("%s has no name here", (s) => expect(drafted(fromSmiles(s) as never)).toHaveProperty("none"));
+// (where the hydrogen is, on O or on S, is not known)
+test.each(["CCOP(O)(=S)OCC"])("%s has no name here", (s) => expect(drafted(fromSmiles(s) as never)).toHaveProperty("none"));

@@ -104,8 +104,8 @@ test.each([
   ["P-67.1.4.4.2", "OC(=O)c1ccc(cc1)OS(O)(=O)=O", "4-(sulfooxy)benzoic acid"],
 ])("%s: %s is written", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
 
-// (an ester of boron or sulfur beside a senior acid, boron held by oxygen, a group of phosphorus with a carbon and an oxygen, a halogen, a nitrogen or a hydrogen on it, an anhydride, two such atoms, a ketone beside an oxide, a charge, a nitrogen of a ring, with a cyano group or a chlorine on phosphorus, an amide of phosphinous acid, bromine, sulfur beside an OH)
-test.each(["OC(=O)c1ccc(cc1)B(OC)OC", "OC(=O)COB(O)O", "OC(=O)CCOS(=O)(=O)OC", "OC(=O)CP(C)(O)=O", "OC(=O)c1ccc(cc1)P(O)(=O)c1ccc(cc1)C(O)=O", "OC(=O)CP(=O)(Cl)Cl", "OC(=O)CP(=O)(N)N", "OC(=O)CP(=O)OC", "CC(=O)OP(=O)(O)O", "OP(O)(=O)CP(O)(O)=O", "CC(=O)CP(C)(C)=O", "O=P(Cl)(Cl)N1CCOCC1", "N#CNP(=O)(OC)OC", "COP(=O)(OC)N(Cl)C", "CN(C)P(C)C", "CCOP(=O)(Br)OCC", "CCOP(=S)(O)OCC", "CC(=O)OP(=O)(OC)OC", "CP(C)(=O)CP(C)C"])("%s is refused in words", (s) => expect(named(s)).toHaveProperty("none"));
+// (an ester of boron or sulfur beside a senior acid, boron held by oxygen, a group of phosphorus with a carbon and an oxygen, a halogen, a nitrogen or a hydrogen on it, a ketone beside an oxide, a charge, a nitrogen of a ring or a chlorine on phosphorus, an amide of phosphinous acid, bromine, sulfur beside an OH)
+test.each(["OC(=O)c1ccc(cc1)B(OC)OC", "OC(=O)COB(O)O", "OC(=O)CCOS(=O)(=O)OC", "OC(=O)CP(C)(O)=O", "OC(=O)c1ccc(cc1)P(O)(=O)c1ccc(cc1)C(O)=O", "OC(=O)CP(=O)(Cl)Cl", "OC(=O)CP(=O)(N)N", "OC(=O)CP(=O)OC", "CC(=O)CP(C)(C)=O", "O=P(Cl)(Cl)N1CCOCC1", "COP(=O)(OC)N(Cl)C", "CN(C)P(C)C", "CCOP(=O)(Br)OCC", "CCOP(=S)(O)OCC"])("%s is refused in words", (s) => expect(named(s)).toHaveProperty("none"));
 
 test("a phosphoryl group has both of its places filled: with a hydrogen on phosphorus no name is put together (P-67.1.4.1.1.2)", () => {
   expect(drafted(fromSmiles("OC(=O)CP(=O)OC") as never)).toHaveProperty("none");

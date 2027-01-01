@@ -1283,7 +1283,7 @@ export class Builder {
     // (a letter locant beside numbers is never left out: "chloroaniline" has its chlorine on carbon)
     const numbered = !row.amino && f.atoms.some((a) => /^\d/.test(a.locant));
     // (the O or S of an acid takes an ester's group, a word of its own: what stands right before "carbamothioate" is on N)
-    const acidic = (l: string) => !!row.ester && !row.amino && /^[OS]$/.test(l) && f.atoms.some((x) => /^[NP]$/.test(x.locant));
+    const acidic = (l: string) => /^O\d$/.test(l) || (!!row.ester && !row.amino && /^[OS]$/.test(l) && f.atoms.some((x) => /^([NP]|As)$/.test(x.locant)));
     const open = f.atoms.flatMap((a, i) => (a.locant && !acidic(a.locant) && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
     const atoms = f.atoms.map(({ locant: _, ...a }) => a);
     const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand: row.spatial ? ("L" as const) : hand, ...(row.spatial ? { spatial: true as const } : {}), centres: f.centres }] } : {}) };
@@ -1556,7 +1556,7 @@ function eitherWay(p: Piece, atom: number, own: number): boolean {
 function acidOxygens(f: Fragment): Piece["esters"] {
   const near = (i: number) => f.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
   return f.atoms.flatMap((a, i) => {
-    const letter = a.locant === "O" || a.locant === "S" ? a.locant : null;
+    const letter = /^(?:[OS]|O\d)$/.test(a.locant) ? a.locant : null;
     if ((a.el !== "O" && !letter) || !a.h) return [];
     const on = near(i)[0].to;
     const carbon = f.atoms[on].el === "C";

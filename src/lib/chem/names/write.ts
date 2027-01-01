@@ -11,8 +11,8 @@ import { joinedAlike, namingOf, type Naming, type PartWord, type Way } from "../
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
-import { atomParent, type AtomParent } from "./writeAcids";
-import { KEPT_HYDROGEN } from "./table/others";
+import { alikeAcids, atomParents, type AtomParent } from "./writeAcids";
+import { HELD_TWICE, KEPT_HYDROGEN, SULFONIC_ENDING } from "./table/others";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
@@ -1242,8 +1242,13 @@ class Writer {
     const rank = (locant: string) => (p.letters ? locant.length : Number(locant));
     const set = (w: (typeof ways)[number]) => w.items.map((i) => rank(i.locant)).sort((a, b) => a - b);
     const { items, text } = ways.sort((a, b) => compare(set(a), set(b)) || compare(a.order.map(rank), b.order.map(rank)))[0];
-    const esters = p.esters.map(({ o, r }): Item => ({ locant: p.onOxygen ? this.m.atoms[o].el : "", part: this.part(r, o) }));
-    return { name: (esters.length ? `${apart(esters, p.onOxygen ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: links < 4 && [...items, ...esters].every((i) => i.part.sure) };
+    const row = p.row ?? 0;
+    // (a row is numbered from the end that gives the lower places, and then the group named first the lowest)
+    const [esters] = (row ? [0, 1] : [0]).map((end) => p.esters.map(({ o, r, at = 0 }): Item => ({ locant: p.onOxygen ? this.m.atoms[o].el : row ? `O${2 * (end ? row - 1 - at : at) + 1}` : "", part: this.part(r, o) })))
+      .map((its) => ({ its, set: its.map((i) => Number(i.locant.slice(1))).sort((a, b) => a - b), order: [...its].sort((a, b) => byLetters(a.part, b.part) || byLocant(a.locant, b.locant)).map((i) => Number(i.locant.slice(1))) }))
+      .sort((a, b) => (row ? compare(a.set, b.set) || compare(a.order, b.order) : 0)).map((w) => w.its);
+    const placed = p.onOxygen || (row > 0 && !(p.kept === 0 && esters.every((e) => e.part.text === esters[0].part.text)));
+    return { name: (esters.length ? `${apart(esters, placed ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: !p.unsure && links < 4 && [...items, ...esters].every((i) => i.part.sure) };
   }
 }
 
@@ -1349,11 +1354,22 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   // (beside an acid of phosphorus the cations of a zwitterion stay out of sight too: "2-azaniumylethyl ... phosphate" with esters of carboxylic acids in it)
   const cations = fourOnN === "cations" ? seen : undefined;
   const beside = (own: IdentityInput): IdentityInput => (cations ? { ...own, atoms: own.atoms.map((a, i) => (a.el === m.atoms[i].el && a.hs === m.atoms[i].hs ? cations.atoms[i] : a)), bonds: cations.bonds } : own);
+  const onParent = (p: AtomParent) => {
+    const writer = new Writer(m, false, beside(p.seen), false, whole, undefined, apart);
+    if (p.group && (writer.principal?.rank ?? Infinity) < p.group.before) return null;
+    return writer.onAtoms(p);
+  };
   try {
-    let own = groups.length || light ? null : atomParent(m);
+    const parents = groups.length || light ? [] : atomParents(m);
+    const alike = parents[0]?.unsure && !cations && !seen ? severalAlike(m) : null;
+    if (alike) return alike;
+    // (of several acids none of which comes first each gives a name, and the shortest is written, then the first by the alphabet)
+    const made = parents.length > 1 ? parents.flatMap((p) => { const w = onParent(p); return w ? [w] : []; }) : [];
+    if (made.length) return made.sort((p, q) => p.name.length - q.name.length || (p.name < q.name ? -1 : 1))[0];
+    let own = parents[0] ?? null;
     let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy, apart);
     if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
-      writer = new Writer(m, false, beside(own.group.seen), false, undefined, undefined, apart);
+      writer = new Writer(m, false, beside(own.group.seen), false, own.group.whole && whole, undefined, apart);
       own = null;
     }
     let { name, sure, way }: { name: string; sure: boolean; way?: Way } = own ? writer.onAtoms(own) : writer.name();
@@ -1365,6 +1381,19 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     if (e instanceof NoName) return { none: e.message };
     throw e;
   }
+}
+
+/** The name of a structure with several acids all alike on one group: that group's word is the start of the name its likeness with sulfonic acids has. Null where that is no name of one parent with all of them. */
+function severalAlike(m: IdentityInput): { name: string; sure: boolean } | null {
+  const alike = alikeAcids(m);
+  const made = alike && drafted(alike.seen);
+  if (!alike || !made || "none" in made) return null;
+  const many = times(alike.count, false);
+  if (!made.name.endsWith(many + SULFONIC_ENDING)) return null;
+  const held = HELD_TWICE.reduce((text, [at, as]) => text.replace(at, as), `${made.name.slice(0, -SULFONIC_ENDING.length)}yl`);
+  const name = `${alike.ester ? `${held} ` : held === HELD_TWICE[0][1] ? held : bracketed(held)}${times(alike.count, true)}(${alike.word})`;
+  // (a centre's letter may be another one beside sulfur)
+  return m.atoms.some((a) => a.tetra) && !readsBack(name, m) ? null : { name, sure: made.sure && alike.ester };
 }
 
 /** A peptide's name, or by `aminoAcidWritten` that of an amino acid alone, before it is read back; null where the structure is none, or a group on it has no name. */
@@ -1384,8 +1413,11 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten): string 
   }
 }
 
+/** The name read last: one that is put together only where it reads back is read again at the end. */
+let lastRead: { name: string; read: ReturnType<typeof readName> } | null = null;
 const readsBack = (name: string, input: IdentityInput): boolean => {
-  const read = readName(name);
+  if (lastRead?.name !== name) lastRead = { name, read: readName(name) };
+  const { read } = lastRead;
   return !("stopped" in read) && read.readings.length === 1 && read.readings[0].identity === identity(input).text;
 };
 
