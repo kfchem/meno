@@ -37,3 +37,18 @@ describe("the letters of a bridge's two ends", () => {
     expect(first("(1R,4R)-1,4-dimethyl-2,3-dioxabicyclo[2.2.2]oct-5-ene")).toMatch(/no ring system can be built so/);
   });
 });
+
+describe("rings with their own double bonds and hydrogen in a spiro name", () => {
+  it.each([
+    // (the cage's pairs of places, "9(13)", and its hydrogen as the whole needs it)
+    ["spiro[oxolane-2,7'-bicyclo[2.2.1]hepta-2,5-diene]", "C1COC2(C1)C1C=CC2C=C1", "P-24.5.2"],
+    ["spiro[2,4-dioxatricyclo[7.3.1.05,13]trideca-1(12),5,7,9(13),10-pentaene-3,2'-1,3-dithiolane]", "C1CSC2(S1)Oc1cccc3cccc(O2)c13", "P-24.5.2"],
+    ["spiro[1H-indole-3,2'-bicyclo[2.2.1]hept-5-ene]-2-one", "O=C1Nc2ccccc2C13CC4CC3C=C4", "P-24.5.2"],
+    ["spiro[2,3-dihydronaphthalene-4,2'-1,3-dioxolane]-1-one", "O=C1CCC2(OCCO2)c2ccccc12", "P-31.1.4.2.4"],
+  ])("%s", (name, smiles) => {
+    expect(first(name)).toBe(id(smiles));
+  });
+  it("a double bond between two atoms that are not joined is not read", () => {
+    expect("stopped" in readName("spiro[oxolane-2,7'-bicyclo[2.2.1]hepta-2(4),5-diene]")).toBe(true);
+  });
+});

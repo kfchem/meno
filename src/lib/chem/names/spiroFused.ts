@@ -6,7 +6,7 @@
  */
 import type { Core } from "./grammar";
 import * as say from "./refusals";
-import { arrangements, bondsOf } from "./rings";
+import { arrangements, bondsOf, HYDRO } from "./rings";
 import { fragmentOf, rowOfFusion, structuresOf, type Row } from "./table";
 import { SPIROBI } from "./table/fusion";
 import { TABLE } from "./table/index";
@@ -76,6 +76,13 @@ export class Spiros {
     const places = match(OWN_PLACES, low, at);
     const inside = places ? this.cores(at + places[0].length).flatMap((c) => withPlaces(c, places[1])) : [];
     const plain = [...this.cores(at), ...inside].flatMap((c) => partsOf(c.core).map((part) => ({ part, end: c.end, whole: !c.core.cut })));
+    // (hydrogen by pairs in the ring's own name, "2,3-dihydronaphthalene": those places hold no double bond, P-31.1.4.2.4)
+    const by = this.words().locants(at);
+    const pairs = by && !by.added.length ? this.words().numerals(by.end).filter((n) => n.value === by.locants.length && n.value % 2 === 0 && low.startsWith(HYDRO, n.end)) : [];
+    for (const { end } of pairs) {
+      const after = end + HYDRO.length;
+      plain.push(...this.rings(low[after] === "-" ? after + 1 : after).flatMap((r) => (by!.locants.some((l) => r.part.holds.includes(l) || !r.part.locants.includes(l)) ? [] : [{ ...r, part: { ...r.part, holds: [...r.part.holds, ...by!.locants] } }])));
+    }
     return own ? [...plain, ...this.rings(at + own[0].length).map((r) => ({ ...r, part: { ...r.part, holds: [...r.part.holds, own[1]] } }))] : plain;
   }
 
@@ -127,6 +134,10 @@ function withPlaces<C extends { core: Core }>(c: C, key: string): C[] {
   return [{ ...c, core: { ...c.core, base: { ...base, atoms } } }];
 }
 
+/** The two ends of a double bond by its place: "9(13)", or the lower alone where the other is the next (P-31.1.4.1). */
+const doubledAt = (l: string, size: number) => /^(\d+)\((\d+)\)$/.exec(l)?.slice(1) ?? [l, String((Number(l) % size) + 1)];
+const joins = (bonds: Part["bonds"], a: string, b: string) => bonds.some((x) => (x.a === Number(a) - 1 && x.b === Number(b) - 1) || (x.b === Number(a) - 1 && x.a === Number(b) - 1));
+
 /** A ring by its name alone, nothing on it; a name that several rings have gives each. */
 function partsOf(core: Core): Part[] {
   const { base } = core;
@@ -157,8 +168,8 @@ function partsOf(core: Core): Part[] {
   const locants = els.map((_, i) => String(i + 1));
   // (the double bonds of a ring that says each: "cyclohexa-2,5-diene"; the free atoms of a row pair one way only)
   if (core.unsaturated.some((e) => e.row.value !== 2 || (!e.locants && e.n > 1))) return [];
-  const doubled = core.unsaturated.flatMap((e) => e.locants ?? ["1"]).flatMap((l) => [l, String((Number(l) % size) + 1)]);
-  if (new Set(doubled).size !== doubled.length || (cage && doubled.length)) return [];
+  const doubled = core.unsaturated.flatMap((e) => e.locants ?? ["1"]).flatMap((l) => doubledAt(l, size));
+  if (new Set(doubled).size !== doubled.length || (cage && doubled.some((l, i) => i % 2 && !joins(cage.bonds, doubled[i - 1], l)))) return [];
   const full = !ending || ending.full;
   return [{ els, locants, bonds: cage ? cage.bonds : els.map((_, i) => ({ a: i, b: (i + 1) % size })), holds: [...stated, ...(full ? locants.filter((l) => !doubled.includes(l)) : [])] }];
 }
