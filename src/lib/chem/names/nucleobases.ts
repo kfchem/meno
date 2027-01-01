@@ -7,7 +7,7 @@ import { inputOf } from "./letters";
 import { closedRings } from "./ringNumbers";
 import type { Row } from "./table";
 import { BASES, FORMS, RING_WORDS } from "./table/nucleosides";
-import { HOLDER, TIMES } from "./table/sugars";
+import { HOLDERS, TIMES } from "./table/sugars";
 
 type Atom = { before: string; el: string; rings: string; on: string[] };
 const CHANGES: readonly string[] = Object.values(RING_WORDS);
@@ -77,7 +77,7 @@ export function baseWith(word: string, at: string, parts: readonly string[], gro
     }
   }
   const sugar = atoms[index(at)];
-  sugar.on.push(`[${HOLDER.el}H3]`);
+  sugar.on.push(`[${HOLDERS[0].el}H3]`);
   const line = atoms.map((a) => a.before + a.el + a.rings + a.on.map((g) => `(${g})`).join("")).join("") + end;
   // (an atom with more bonds than it takes is no structure: what was said has no place there)
   try {

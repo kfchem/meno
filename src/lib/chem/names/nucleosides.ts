@@ -200,7 +200,7 @@ function named(typed: string, text: string, of: (text: string) => Read | null, a
   const usual = sugarNamed(name, asked);
   // (the base's ring is changed by what stands on it: the base is made here, with the sugar's stand-in)
   const changed = base.length && (!usual || "stopped" in usual) ? baseWith(row.base, row.at, base, (g) => groupLines(g, 1, of)?.[0] ?? null) : null;
-  const read = changed ? sugarNamed(`${row.at}-${ribosyl}${row.base}`, (word) => (word === `${row.at}-(${HOLDER.group})${row.base}` ? { ways: [changed] } : asked(word))) : usual;
+  const read = changed ? sugarNamed(`${row.at}-${ribosyl}${row.base}`, (word) => (word === `${row.at}-(${HOLDERS[0].group})${row.base}` ? { ways: [changed] } : asked(word))) : usual;
   if (!read) return stop(notRead(typed));
   // (in the words typed: the sugar is asked for under a name made here, its places without their primes)
   const inWords = (said: string) => (said.includes(ribosyl.slice(1, -1)) ? said.replace(ribosyl.slice(1, -1), typed).replace(/^(At \d|Locant O?\d|"[^"]*" at \d)/, "$1'") : said);
