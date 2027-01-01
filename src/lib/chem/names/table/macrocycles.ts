@@ -86,6 +86,7 @@ export const MACROCYCLES: Row[] = [
   ...calixarenes(),
   read("cyclam", "parent", "N1CCNCCCNCCNCCC1", "P-22.2.3", upTo(1, 14)),
   read("cyclen", "parent", "N1CCNCCNCCNCC1", "P-22.2.3", upTo(1, 12)),
-  read("(2.2)paracyclophan(e)", "parent", "C1CC2=CC=C(CCC3=CC=C1C=C3)C=C2", "P-52.2.5.1", ["1", "2", "3", "4", "5", "6", ...upTo(9, 16), "7", "8"]),
+  // (4 and 8 are beside 3, 5 and 7 beside 6; 12 and 16 beside 11, 13 and 15 beside 14)
+  { ...read("(2.2)paracyclophan(e)", "parent", "C1CC2=CC=C(CCC3=CC=C1C=C3)C=C2", "P-52.2.5.1", ["1", "2", "3", "4", "5", "6", ...upTo(9, 16), "7", "8"]), facing: [["4", "5", "7", "8"], ["12", "13", "15", "16"]] },
   ...TETRAPYRROLES,
 ];

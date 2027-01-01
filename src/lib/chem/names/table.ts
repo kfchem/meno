@@ -104,6 +104,8 @@ export type Row = {
   fewer?: readonly string[];
   /** Another compound the same word is used for, without places: read after the first. */
   other?: string;
+  /** Two rings that face each other, each by the places a turn about its own axis puts on one another in reverse: groups on both make two compounds. */
+  facing?: readonly (readonly string[])[];
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
   /** A group held by its carbon, right before the word, is on the oxygens of its phosphorus acid first: "diethylphosphonoacetate". */

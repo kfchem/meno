@@ -77,6 +77,11 @@ const bare = (els: string[], bonds: { a: number; b: number }[], locants = els.ma
   return { atoms, bonds: bonds.map(({ a, b }) => ({ a, b, order: 1 })), locants };
 };
 const round = (size: number, ring: boolean) => Array.from({ length: ring ? size : size - 1 }, (_, i) => ({ a: i, b: (i + 1) % size }));
+/** Whether the groups on a ring differ once it is turned about its axis: on neither side of it, or alike on both, they do not. */
+const lopsided = (ring: readonly string[], items: Group["items"], core: Group["core"]): boolean => {
+  const on = ring.map((l) => [...items.flatMap((x, i) => (x.locants?.includes(l) ? [i] : [])), ...(core.end?.locants?.includes(l) ? ["end"] : [])].join());
+  return on.join(";") !== on.slice().reverse().join(";");
+};
 const pieceOf = ({ atoms, bonds, locants }: Bare, more: Partial<Piece> = {}): Piece => ({ atoms: atoms.map((a) => ({ ...a })), bonds: bonds.slice(), places: new Map(locants.flatMap((l, i) => (l ? [[l, i] as [string, number]] : []))), open: locants.flatMap((l, i) => (l ? [i] : [])), join: null, tail: 0, chain: 0, even: false, faults: new Set(), marks: [], esters: [], ketones: [], ...more });
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
 
@@ -468,6 +473,7 @@ export class Builder {
     const { base } = core;
     let out: Piece[];
     if ("rings" in base) return this.assembly(base, core, hydro, every);
+    if ("row" in base && base.row.facing?.every((ring) => lopsided(ring, items, core))) this.stop(say.facing(this.said(core.from, core.to)), core);
     const set = "row" in base ? !!base.row.mancude : !!base.ending && !base.ending.full;
     if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
     if (set) {
