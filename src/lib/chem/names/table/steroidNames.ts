@@ -45,6 +45,15 @@ export const STEROID_NAMES: Readonly<Record<string, SteroidName>> = {
   campesterol: s("campest-5-en", "3beta"),
   "7-dehydrocholesterol": s("cholesta-5,7-dien", "3beta"),
   cholestanol: s("cholestan", "3beta", "", A),
+  // (the sterols hydrogenated, 5alpha, and the one of 5beta; without its places the ending alone would say any carbon)
+  campestanol: s("campestan", "3beta", "", A),
+  ...Object.fromEntries(["stigmastanol", "sitostanol", "beta-sitostanol"].map((w) => [w, s("stigmastan", "3beta", "", A)])),
+  ergostanol: s("ergostan", "3beta", "", A),
+  coprostanol: s("cholestan", "3beta", "", B),
+  // (the 16-enes by the names they are known by)
+  androstenone: s("androst-16-en", "", "3", A),
+  androstenol: s("androst-16-en", "3alpha", "", A),
+  androstadienone: s("androsta-4,16-dien", "", "3"),
   // (the lactol, as the table has it: not the aldehyde it opens to)
   aldosterone: s("pregn-4-en", "18 21", "3 20", { before: "11beta,18-epoxy-" }),
   androsterone: s("androstan", "3alpha", "17", A),

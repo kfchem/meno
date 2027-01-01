@@ -53,9 +53,12 @@ function taken(of: SteroidName, before: string, word: string): Taken | null {
   return null;
 }
 
+const SIDE_AT_5 = /\b5-?(?:alpha|beta)-$/;
 /** `ester`: the words after the name, "" for the group at its one OH; `end`: an acid's ending. */
 function said(of: SteroidName, typedBefore: string, ester: string | null, end?: string): string | "unclear" | null {
-  let [before, hydroxy, less, onOxygen] = [typedBefore, [...of.hydroxy], "", ""];
+  // (the side at 5 said again before the word, or the other one said, stands for the word's own: "5alpha-campestanol")
+  const side = of.before && SIDE_AT_5.test(of.before) ? SIDE_AT_5.exec(typedBefore) : null;
+  let [before, hydroxy, less, onOxygen] = [side ? typedBefore.slice(0, side.index) : typedBefore, [...of.hydroxy], "", ""];
   for (;;) {
     const invert = INVERT.exec(before);
     const nor = LESS.exec(before);
@@ -80,7 +83,7 @@ function said(of: SteroidName, typedBefore: string, ester: string | null, end?: 
   if (before && (!/^[\d(]/.test(before) || CHANGES_PARENT.test(before))) return null;
   if (of.lead && (less || (before && !of.takes?.test(before)))) return null;
   const groups = before ? `${before.replace(/-$/, "")}-` : "";
-  const made = (left: readonly string[], tail: string) => `${of.lead ?? ""}${groups}${onOxygen}${group(left, GROUPS.oh)}${group(of.oxo ?? [], GROUPS.o)}${of.before ?? ""}${less}${of.parent}${tail}`;
+  const made = (left: readonly string[], tail: string) => `${of.lead ?? ""}${groups}${onOxygen}${group(left, GROUPS.oh)}${group(of.oxo ?? [], GROUPS.o)}${side?.[0] ?? of.before ?? ""}${less}${of.parent}${tail}`;
   if (end) return made(hydroxy, end);
   if (ester == null) return made(hydroxy, /an$|en$/.test(of.parent) && !/^spiro/.test(of.parent) ? "e" : "");
   const words = /^(?:(\d+)(?:alpha|beta)?-)?(di|tri)?(?=.)([a-z0-9,()' -]*(?:ate|ite))$/.exec(ester);

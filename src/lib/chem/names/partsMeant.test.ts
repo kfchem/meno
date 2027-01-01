@@ -7,6 +7,25 @@ const first = (name: string) => { const r = readName(name); return "stopped" in 
 const is = (smiles: string) => identity(smilesInput(smiles)).text;
 
 describe("places and parts a name says", () => {
+  // (hydrogenated sterols by their known names: 5alpha with the alcohol 3beta, coprostanol 5beta; the boar's steroids, 5alpha with a double bond at 16)
+  it.each([
+    ["campestanol", "5alpha-campestan-3beta-ol"],
+    ["6-oxocampestanol", "3beta-hydroxy-5alpha-campestan-6-one"],
+    ["stigmastanol", "5alpha-stigmastan-3beta-ol"],
+    ["sitostanol", "5alpha-stigmastan-3beta-ol"],
+    ["ergostanol", "5alpha-ergostan-3beta-ol"],
+    ["coprostanol", "5beta-cholestan-3beta-ol"],
+    ["androstenone", "5alpha-androst-16-en-3-one"],
+    ["androstenol", "5alpha-androst-16-en-3alpha-ol"],
+    ["androstadienone", "androsta-4,16-dien-3-one"],
+  ])("reads %s as %s", (name, as) => expect(first(name)).toBe(first(as)));
+  it("keeps a side and a place the name says itself", () => {
+    expect(first("5beta-campestan-3beta-ol")).not.toBe(first("campestanol"));
+    expect(first("5alpha-campestanol")).toBe(first("campestanol"));
+    expect(first("5beta-cholestanol")).toBe(first("coprostanol"));
+    expect(first("6-oxo-5alpha-campestanol")).toBe(first("6-oxocampestanol"));
+    expect(first("androst-16-en-3-one")).not.toBe(first("androstenone"));
+  });
   // the two sides of the ring told apart by the oxygen on 1 or by the hydrogen on 1 and 3 (P-25.1.3, P-31.1.4.2.4)
   it.each([
     ["4-aminoisoindolin-1-one", "O=C1NCc2c(N)cccc12"],

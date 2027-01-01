@@ -80,8 +80,8 @@ const CLASSES: Row[] = [
   whole("coumestan", COUMESTAN),
   whole("dihydrochalcone", DIHYDROCHALCONE),
   whole("chalcone", CHALCONE, { rule: "P-64.2.1.1", source: "read", ...trans("\u03b1") }),
-  // (two compounds, Z and E: the name alone says neither)
-  whole("aurone", AURONE),
+  // (the 2Z compound, of which aurones are derived: Flv-2.1.5)
+  whole("aurone", AURONE, { marks: "2Z", hands: { "(E)-": "2E", "(Z)-": "2Z" } }),
   whole("isocoumarin", parent("O=C1OC=CC2=CC=CC=C12", "- 1 2 3 4 4a 5 6 7 8 8a")),
   whole("chromone", parent("O=C1C=COC2=CC=CC=C12", "- 4 3 2 1 8a 8 7 6 5 4a")),
   whole("xanthone", parent("O=C1C2=CC=CC=C2OC2=CC=CC=C12", "- 9 9a 1 2 3 4 4a 10 10a 5 6 7 8 8a")),
