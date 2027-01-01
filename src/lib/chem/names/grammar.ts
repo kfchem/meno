@@ -4,13 +4,14 @@
  */
 import { fragmentOf, type Row } from "./table";
 import { FREE_VALENCES } from "./table/parents";
+import type { Cage } from "./cages";
 import type { Hand, Words } from "./words";
 
 /** An ending and where it is: `locants` null where none are given. */
 export type Ending = { row: Row; n: number; locants: string[] | null; /** Hydrogen added with it (P-14.7.2). */ added?: string[] };
 /** A chain or ring by its size, with the atoms in it that are not carbon, or a row with a structure. `ending`: a ring named by table 2.5. */
 export type Base = One | { rings: number; /** Null where every place of the ring is alike: "biphenyl". */ junctions: [string, string][] | null; of: One; hydrogens?: string[] };
-type One = { size: number; ring: boolean; atoms: Ending[]; ending?: Row } | { row: Row; isomer?: string };
+type One = { size: number; ring: boolean; atoms: Ending[]; ending?: Row; /** The bonds of a bridged ring. */ cage?: Cage } | { row: Row; isomer?: string };
 export type Core = {
   from: number;
   to: number;
@@ -284,7 +285,7 @@ export class Grammar {
       const closes = this.low[many.end] === "(" ? 1 : 0;
       return this.cores(inner, false).flatMap(({ core, end }) => {
         const { base } = core;
-        const ring = !("rings" in base) && ("row" in base ? (base.row.kind === "parent" || base.row.kind === "prefix") && fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined).bonds.length >= fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined).atoms.length : base.ring);
+        const ring = !("rings" in base) && ("row" in base ? (base.row.kind === "parent" || base.row.kind === "prefix") && fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined).bonds.length >= fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined).atoms.length : base.ring && !base.cage);
         const group = core.end && core.end.row.kind === "valence" && !core.end.row.structure && core.end.n === 1 && !core.end.locants;
         if (!ring || core.unsaturated.length || core.hydrogens || (core.end && !group) || (closes && this.low[end] !== ")")) return [];
         // (without places only where there is one way: the six of benzene are alike)
@@ -302,12 +303,15 @@ export class Grammar {
     const out: At<{ core: Core }>[] = [];
     const ring = this.words.at(start, "ring")[0];
     if (ring) this.reach(ring.end);
-    for (const s of this.words.stems(ring ? ring.end : start)) {
+    const shapes: { end: number; cage?: Cage }[] = [{ end: ring ? ring.end : start }, ...this.words.cages(start)];
+    for (const { s, cage } of shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage })))) {
       this.reach(s.end);
-      const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring, atoms }, unsaturated: [], end: null };
+      // (the descriptor's numbers and the chain's name say one number of atoms, P-23.2.6.1.4)
+      if (cage && cage.size !== s.size) continue;
+      const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring || !!cage, atoms, ...(cage ? { cage } : {}) }, unsaturated: [], end: null, ...(cage ? { onWhole: true as const } : {}) };
       for (const v of this.words.at(s.end, "valence")) {
         // (only the four smallest chains are contracted with oxygen, P-63.2.2.2)
-        if (v.row.structure && (ring || atoms.length || s.size > 4)) continue;
+        if (v.row.structure && (ring || cage || atoms.length || s.size > 4)) continue;
         this.reach(v.end);
         out.push({ end: v.end, core: { ...core, to: v.end, end: { row: v.row, n: 1, locants: null } } });
       }

@@ -3,6 +3,7 @@
  * then double and triple bonds, suffix or free valence (P-31.1.4), then the groups on it.
  */
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
+import type { Cage } from "./cages";
 import type { Hand } from "./words";
 import type { Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired } from "./rings";
@@ -216,19 +217,19 @@ export class Builder {
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).map((s) => this.ofRow(base.row, s, core.hand));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
     else {
-      const { size, ring } = base;
+      const { size, ring, cage } = base;
       if (ring && size < 3) this.stop(say.ringTooSmall(size), core);
       // (the two of ethane are alike too: its one suffix is at 1)
-      const chain = { chain: ring ? 0 : size, even: (ring || size === 2) && !base.atoms.length };
-      out = (base.atoms.length ? this.mixed(base, core) : [bare(Array.from({ length: size }, () => "C"), round(size, ring))]).map((r) => pieceOf(r, chain));
+      const chain = { chain: ring ? 0 : size, even: (ring || size === 2) && !cage && !base.atoms.length };
+      out = (base.atoms.length ? this.mixed(base, core) : [bare(Array.from({ length: size }, () => "C"), cage ? cage.bonds : round(size, ring))]).map((r) => pieceOf(r, chain));
       const suffix = core.end?.row.kind === "suffix" || core.end?.row.kind === "ester";
-      for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !base.atoms.length && !suffix && core.unsaturated.length === 1)));
+      for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, !!cage)));
     }
     return core.end ? this.each(out, (p) => this.ended(p, core.end!, core)) : out;
   }
 
   /** A chain or ring with its atoms that are not carbon, where the name puts them; each way where it does not say. */
-  private mixed(base: { size: number; ring: boolean; atoms: Ending[] }, core: Group["core"]): Bare[] {
+  private mixed(base: { size: number; ring: boolean; atoms: Ending[]; cage?: Cage }, core: Group["core"]): Bare[] {
     const { size, ring, atoms } = base;
     const all = atoms.flatMap((a) => Array.from({ length: a.n }, (_, k) => ({ el: fragmentOf(a.row).atoms[0].el, locant: a.locants?.[k] })));
     const on = this.said(core.from, core.to);
@@ -241,9 +242,9 @@ export class Builder {
         els[i] = a.el;
       }
       ways = [els];
-    } else ways = ring && all.every((a) => !a.locant) ? this.few(arrangements(size, all.map((a) => a.el))) : [];
+    } else ways = ring && !base.cage && all.every((a) => !a.locant) ? this.few(arrangements(size, all.map((a) => a.el))) : [];
     if (!ways.length || size < 3 && ring) this.stop(say.nowhere(on.slice(0, 24), on), core);
-    return ways.map((els) => bare(els, round(size, ring)));
+    return ways.map((els) => bare(els, base.cage ? base.cage.bonds : round(size, ring)));
   }
 
   /** Like rings joined in a row (P-28): each with its own locants, the second's primed, or the ring's number before them; its double bonds are set with the junctions there (P-28.2.3). */
@@ -354,7 +355,7 @@ export class Builder {
   }
 
   /** Double or triple bonds; `first`: the one of a ring without a suffix is at 1 (P-31.1.3.1). */
-  private unsaturated(p: Piece, e: Ending, core: { from: number; to: number }, first: boolean): Piece[] {
+  private unsaturated(p: Piece, e: Ending, core: { from: number; to: number }, first: boolean, cage = false): Piece[] {
     const more = e.row.value! - 1;
     const raised = (bonds: number[], faults: Fault[]) => {
       const out = copy(p);
@@ -371,7 +372,7 @@ export class Builder {
         raised(
           e.locants.map((l) => {
             const m = /^(\d+)(?:\((\d+)\))?$/.exec(l);
-            const [a, b] = m ? [Number(m[1]) - 1, m[2] ? Number(m[2]) - 1 : Number(m[1]) % p.open.length] : [-1, -1];
+            const [a, b] = m ? [Number(m[1]) - 1, m[2] ? Number(m[2]) - 1 : cage ? Number(m[1]) : Number(m[1]) % p.open.length] : [-1, -1];
             const i = p.bonds.findIndex((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
             return i < 0 ? this.stop(say.noPlace(l, this.said(core.from, core.to)), core) : i;
           }),

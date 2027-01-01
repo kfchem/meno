@@ -25,7 +25,7 @@ function shown(row: Row): [string, string] | null {
   if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];
   if (row.kind === "functional" && row.ester) return null;
-  if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d)(=?)C/, "$1$2$3C(C3CCCC3)")];
+  if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d+)(=?)C/, "$1$2$3C(C9CCCC9)")];
   if (row.kind === "functional" && row.needs) return [`methyl${row.word}`, row.structure!.replace(/^\[(\w+)H\]/, "C[$1]")];
   if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [`${row.amino && row.structure.includes("@") ? "L-" : ""}${whole(row)}`, row.marks ? withMark(row) : row.structure];
   return null;

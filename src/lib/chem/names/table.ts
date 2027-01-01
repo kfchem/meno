@@ -19,6 +19,8 @@ export type Kind =
   | "stem"
   /** What closes a chain's stem into a ring. */
   | "ring"
+  /** What says a bridged skeleton, its descriptor after it: `value` rings (P-23.2). */
+  | "cage"
   /** The vowel put between a stem and a multiplied ending (P-16.8.2). */
   | "joiner"
   /** The ending of a saturated parent. */
@@ -165,7 +167,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
   if (row.word !== row.word.toLowerCase() || !/^(\d-)?[a-z\u03b2]/.test(row.word)) return "a word not in lower case";
-  if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "heteroring"].includes(row.kind) && !row.value) return "no value";
+  if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
   if (!whole) return null;
   const all = structuresOf(row);

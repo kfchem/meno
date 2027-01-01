@@ -2,6 +2,7 @@
  * A name's text and the words found in it: every word of the table at every place, its left out vowels restored (P-16.7), numerical
  * terms put together (P-14.2.1.2), locants (P-14.3) and the letters of a configuration (P-91.2.1.1). Nothing is chosen here.
  */
+import { cagesOf, type Cage } from "./cages";
 import { finderOf, type Found, type Kind } from "./table";
 import { TABLE } from "./table/index";
 
@@ -99,6 +100,14 @@ export class Words {
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     return m ? { pairs: m[0].slice(0, -1).split(":").map((p) => p.split(",") as [string, string]), end: place + m[0].length } : null;
+  }
+
+  /** A bridged skeleton by its descriptor (P-23.2): "bicyclo[2.2.1]", each way it can be read. */
+  cages(place: number): { cage: Cage; end: number }[] {
+    return this.at(place, "cage").flatMap((f) => {
+      const m = /^\(((?:[\d.,^]|\(\d+,\d+\))+)\)/.exec(this.text.low.slice(f.end));
+      return m ? cagesOf(m[1], f.row.value!).map((cage) => ({ cage, end: f.end + m[0].length })) : [];
+    });
   }
 
   /** Indicated hydrogen before a ring's name (P-14.7.1): "2H-", "1H,3H-", "1H,1'H-". */
