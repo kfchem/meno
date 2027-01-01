@@ -8,3 +8,33 @@ export const CHAIN_OR_GROUP: readonly (readonly [string, string])[] = [
   ["(17alpha)-17-hydroxypregn-4-en-20-yn-3-one", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CC[C@]2(C#C)O)CCC4=CC(=O)CC[C@]34C"],
   ["(17beta)-17-hydroxyandrost-4-en-3-one", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CC[C@@H]2O)CCC4=CC(=O)CC[C@]34C"],
 ];
+export const LABEL_NAMES: readonly (readonly [string, string])[] = [
+  ["9-fluoro-11beta,17-dihydroxy-16alpha-methyl-3,20-dioxopregna-1,4-dien-21-yl dihydrogen phosphate", "SMILES C[C@]12C[C@@H]([C@@]3(F)[C@H]([C@@H]1C[C@@H](C)[C@@]2(C(=O)COP(=O)(O)O)O)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["9-fluoro-11\u03b2,17-dihydroxy-16\u03b1-methyl-21-(phosphonooxy)pregna-1,4-diene-3,20-dione", "SMILES C[C@]12C[C@@H]([C@@]3(F)[C@H]([C@@H]1C[C@@H](C)[C@@]2(C(=O)COP(=O)(O)O)O)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["disodium 9-fluoro-11beta,17-dihydroxy-16alpha-methyl-3,20-dioxopregna-1,4-dien-21-yl phosphate", "SMILES C[C@]12C[C@@H]([C@@]3(F)[C@H]([C@@H]1C[C@@H](C)[C@@]2(C(=O)COP(=O)([O-])[O-])O)CCC4=CC(=O)C=C[C@]34C)O.[Na+].[Na+]"],
+  ["9-fluoro-11beta,17,21-trihydroxy-16beta-methylpregna-1,4-diene-3,20-dione 17,21-dipropionate", "SMILES C[C@]12C[C@@H]([C@@]3(F)[C@H]([C@@H]1C[C@H](C)[C@@]2(C(=O)COC(=O)CC)OC(=O)CC)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["9-fluoro-11beta-hydroxy-16beta-methyl-3,20-dioxopregna-1,4-diene-17,21-diyl dipropanoate", "SMILES C[C@]12C[C@@H]([C@@]3(F)[C@H]([C@@H]1C[C@H](C)[C@@]2(C(=O)COC(=O)CC)OC(=O)CC)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["9,21-dichloro-11beta,17-dihydroxy-16alpha-methylpregna-1,4-diene-3,20-dione 17-(2-furoate)", "SMILES C[C@]12C[C@@H]([C@@]3(Cl)[C@H]([C@@H]1C[C@@H](C)[C@@]2(C(=O)CCl)OC(=O)c6ccco6)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["9,21-dichloro-11beta-hydroxy-16alpha-methyl-3,20-dioxopregna-1,4-dien-17-yl furan-2-carboxylate", "SMILES C[C@]12C[C@@H]([C@@]3(Cl)[C@H]([C@@H]1C[C@@H](C)[C@@]2(C(=O)CCl)OC(=O)c6ccco6)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["11beta,16alpha,17,21-tetrahydroxypregna-1,4-diene-3,20-dione cyclic 16,17-acetal with butyraldehyde", "SMILES C[C@]12C[C@@H]([C@H]3[C@H]([C@@H]1C[C@H]5OC(CCC)O[C@@]25C(=O)CO)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["16alpha,17-[butylidenebis(oxy)]-11beta,21-dihydroxypregna-1,4-diene-3,20-dione", "SMILES C[C@]12C[C@@H]([C@H]3[C@H]([C@@H]1C[C@H]5OC(CCC)O[C@@]25C(=O)CO)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["9-fluoro-11beta,16alpha,17,21-tetrahydroxypregna-1,4-diene-3,20-dione cyclic 16,17-acetal with acetone", "SMILES C[C@]12C[C@@H]([C@@]3(F)[C@H]([C@@H]1C[C@H]5OC(C)(C)O[C@@]25C(=O)CO)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["9-fluoro-11beta,21-dihydroxy-16alpha,17-[(1-methylethylidene)bis(oxy)]pregna-1,4-diene-3,20-dione", "SMILES C[C@]12C[C@@H]([C@@]3(F)[C@H]([C@@H]1C[C@H]5OC(C)(C)O[C@@]25C(=O)CO)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["(11beta,16alpha)-9-fluoro-11,21-dihydroxy-16,17-[(1-methylethylidene)bis(oxy)]pregna-1,4-diene-3,20-dione", "SMILES C[C@]12C[C@@H]([C@@]3(F)[C@H]([C@@H]1C[C@H]5OC(C)(C)O[C@@]25C(=O)CO)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["11beta,16alpha,17,21-tetrahydroxypregna-1,4-diene-3,20-dione cyclic 16,17-acetal with acetone", "SMILES C[C@]12C[C@@H]([C@H]3[C@H]([C@@H]1C[C@H]5OC(C)(C)O[C@@]25C(=O)CO)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["(11beta,16alpha)-11,21-dihydroxy-16,17-[(1-methylethylidene)bis(oxy)]pregna-1,4-diene-3,20-dione", "SMILES C[C@]12C[C@@H]([C@H]3[C@H]([C@@H]1C[C@H]5OC(C)(C)O[C@@]25C(=O)CO)CCC4=CC(=O)C=C[C@]34C)O"],
+  ["1-[17beta-(acetyloxy)-3alpha-hydroxy-2beta-(4-morpholinyl)-5alpha-androstan-16beta-yl]-1-(2-propenyl)pyrrolidinium bromide", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1C[C@H]([N+]6(CC=C)CCCC6)[C@@H]2OC(C)=O)CC[C@@H]4[C@@]3(C[C@H](N5CCOCC5)[C@@H](O)C4)C.[Br-]"],
+  ["1-[17beta-(acetyloxy)-3alpha-hydroxy-2beta-(morpholin-4-yl)-5alpha-androstan-16beta-yl]-1-(prop-2-enyl)pyrrolidinium bromide", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1C[C@H]([N+]6(CC=C)CCCC6)[C@@H]2OC(C)=O)CC[C@@H]4[C@@]3(C[C@H](N5CCOCC5)[C@@H](O)C4)C.[Br-]"],
+  ["(3alpha,5beta,6alpha,7alpha)-6-ethyl-3,7-dihydroxycholan-24-oic acid", "SMILES C[C@H](CCC(=O)O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2[C@@H]([C@H](CC)[C@H]4[C@@]3(CC[C@H](C4)O)C)O)C"],
+  ["6alpha-ethyl-3alpha,7alpha-dihydroxy-5beta-cholan-24-oic acid", "SMILES C[C@H](CCC(=O)O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2[C@@H]([C@H](CC)[C@H]4[C@@]3(CC[C@H](C4)O)C)O)C"],
+];
+export const BRIDGES_AND_KETALS: readonly (readonly [string, string])[] = [
+  ["3,3:17,17-bis(ethylenedioxy)androst-4-ene", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CCC25OCCO5)CCC4=CC6(CC[C@]34C)OCCO6"],
+  ["androst-4-ene-3,17-dione 3,17-bis(ethylene ketal)", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CCC25OCCO5)CCC4=CC6(CC[C@]34C)OCCO6"],
+  ["androst-4-ene-3,17-dione cyclic 3,17-acetal with acetone", "-"],
+  ["(20R)-20-hydroxypregn-4-en-3-one 3-(ethylene ketal)", "-"],
+  ["16alpha,17-methanopregn-4-ene-3,20-dione", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1C[C@H]5C[C@@]25C(C)=O)CCC4=CC(=O)CC[C@]34C"],
+  ["17-hydroxypregn-4-ene-3,20-dione 17-acetate", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CC[C@@]2(C(C)=O)OC(C)=O)CCC4=CC(=O)CC[C@]34C"],
+  ["17-hydroxypregn-4-ene-3,20-dione 16-acetate", "-"],
+  ["17,21-dihydroxypregn-4-ene-3,20-dione 17,21-acetate", "-"],
+];

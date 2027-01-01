@@ -340,7 +340,7 @@ export class Builder {
   }
 
   private item(p: Piece, item: Item, g: Group): Piece[] {
-    if (item.bridge) return [this.bridged(p, item, item.bridge, this.said(g.core.from, g.core.to))];
+    if (item.bridge) return [this.bridged(p, item, item.bridge, this.said(g.core.from, g.core.to), new Map(g.stereo.flatMap((s) => ("label" in s ? [[s.locant, s.label] as const] : []))))];
     const on = this.said(g.core.from, g.core.to);
     const made = item.group === "acid hydrogen" ? [] : this.group(item.group);
     const short = item.group !== "acid hydrogen" && "row" in item.group.core.base && item.group.core.base.row.onAmino;
@@ -388,11 +388,11 @@ export class Builder {
   }
 
   /** Two places of a steroid joined, by what is between: a side said of one end is the side of both. */
-  private bridged(p: Piece, item: Item, word: string, on: string): Piece {
+  private bridged(p: Piece, item: Item, word: string, on: string, front: ReadonlyMap<string, string>): Piece {
     const own = p.steroids?.[0]?.own;
     const ends = item.locants!.map((l) => p.places.get(l));
     if (!own || ends.some((a) => a == null)) return this.stop(say.nowhere(word, on), item);
-    if (!DEHYDRO[word] && ends.length > 2) return [0, 2].reduce((q, k) => this.bridged(q, { ...item, locants: item.locants!.slice(k, k + 2) }, word, on), p);
+    if (!DEHYDRO[word] && ends.length > 2) return [0, 2].reduce((q, k) => this.bridged(q, { ...item, locants: item.locants!.slice(k, k + 2) }, word, on, front), p);
     const [a, b] = ends as number[];
     const out = copy(p);
     if (DEHYDRO[word]) {
@@ -413,7 +413,8 @@ export class Builder {
     out.bonds.push(...f.bonds.map((x) => ({ a: x.a + from, b: x.b + from, order: x.order })), ...f.joins.map((j, k) => ({ a: k ? b : a, b: j.atom + from, order: 1 })));
     if (a === b) return out;
     const inRing = (x: number) => p.steroids![0].rings.some((r) => r.includes(x));
-    const said = item.locants!.map((l) => own.get(l));
+    // (in front of the whole name too: "(11beta,16alpha)-...-16,17-[(1-methylethylidene)bis(oxy)]pregna...")
+    const said = item.locants!.map((l) => own.get(l) ?? [front.get(l)].find((s) => s && /[\u03b1\u03b2]/.test(s)));
     const side = said.find((s) => s);
     if (!side) {
       // (two atoms of double bonds lie in one plane; where one end is a methyl of the parent and the other has its hand from the parent, there is one place left)

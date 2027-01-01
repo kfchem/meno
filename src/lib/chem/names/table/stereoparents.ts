@@ -31,7 +31,9 @@ export const BRIDGES: Readonly<Record<string, string>> = {
   // (one carbon between two places, 3S-10.1, and its older word)
   methano: "*C*",
   methylene: "*C*",
-  ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)"].map((w) => [w, "*OC(C)(C)O*"])),
+  "(methylenebis(oxy))": "*OCO*",
+  "(butylidenebis(oxy))": "*OC(CCC)O*",
+  ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)", "((1-methylethylidene)bis(oxy))"].map((w) => [w, "*OC(C)(C)O*"])),
   ...Object.fromEntries(["(ethylenedioxy)", "ethylenedioxy", "(ethane-1,2-diyldioxy)"].map((w) => [w, "*OCCO*"])),
 };
 /** An atom in place of a carbon of the parent, which keeps its number (P-101.4.2). */

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { identity } from "../identity";
 import { smilesInput } from "../../layout/smilesInput";
-import { CHAIN_OR_GROUP } from "./steroidLabels.fixtures";
+import { BRIDGES_AND_KETALS, CHAIN_OR_GROUP, LABEL_NAMES } from "./steroidLabels.fixtures";
 import { readName } from "./read";
 
 const read = (name: string) => {
@@ -17,4 +17,10 @@ const check = (name: string, said: string) => {
 };
 describe("a side in front of the name, of a place with a chain and a group", () => {
   it.each(CHAIN_OR_GROUP)("%s", check);
+});
+describe("steroid drugs by the names of their labels", () => {
+  it.each(LABEL_NAMES)("%s", check);
+});
+describe("two bridges, ketals and acids on places of a steroid", () => {
+  it.each(BRIDGES_AND_KETALS)("%s", check);
 });
