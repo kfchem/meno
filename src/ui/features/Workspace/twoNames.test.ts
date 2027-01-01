@@ -45,6 +45,16 @@ describe("a structure with two names", () => {
     expect(of).not.toHaveProperty("each");
   });
 
+  it("has it said of its systematic name alone that it may not be the preferred one", async () => {
+    const of = await namesOfDrawn(drawnFromSmiles(TESTOSTERONE));
+    const said = Object.fromEntries("each" in of ? of.each!.map((n) => [n.kind, n.said]) : []);
+    expect(said).toEqual({ class: undefined, systematic: "A right name, though it may not be the preferred one." });
+    expect(of).not.toHaveProperty("said");
+    // (of two structures: testosterone's first name, and ethanol's, the preferred one)
+    const [first] = await names(drawnFromSmiles(TESTOSTERONE));
+    expect("said" in (await namesOfDrawn(drawnFromSmiles(`CCO.${TESTOSTERONE}`)))).toBe(first.kind === "systematic");
+  });
+
   it("is given the name picked, or the first", async () => {
     const model = drawnFromSmiles(TESTOSTERONE);
     const both = await names(model);

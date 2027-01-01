@@ -16,7 +16,8 @@ const NOT_SURE = "A right name, though it may not be the preferred one.";
 const ONE_NOT_SURE = "Right names, though one may not be the preferred one.";
 
 type Written = Extract<NamesWritten, { names: unknown }>["names"][number];
-const unsure = (w: Written): boolean => !w.preferred;
+/** Whether it is said of `w` that it may not be the preferred name: of one by the systematic rules; of a class's name none is said, the rules naming no preferred one there (P-100). */
+const unsure = (w: Written): boolean => w.kind === "systematic" && !w.preferred;
 
 /** What is offered of structures with the names `of` each: where one has more than one, those themselves, each with what is said of it. */
 function offered(of: readonly (readonly Written[])[]): Exclude<NamesOfDrawn, { why: string }> {
