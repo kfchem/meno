@@ -4,7 +4,7 @@
  * slide (presenting/wordsBetween), all in one time, `DURATION.base`, by the same share in every frame: letters both have stand where they
  * stand or go to their new place, size and colour, the rest go as what is new comes; none through the line of the arrow they stand by.
  * Changed again on the way, they are there at once, and so for as long as such changes come one on another - an undo held down -, so that each
- * can be read. Of more words than are worked out in a moment (`tooMany`), at once too. The words are the new ones at once in the document, and at rest are drawn by
+ * can be read. Of more words than are worked out in a moment (`manyWords`), at once too. The words are the new ones at once in the document, and at rest are drawn by
  * themselves again (Captions2D). Words written by hand are there as they are typed, and are drawn anew once kept: they come by none of this.
  */
 import { useCallback, useRef, useState } from "react";
@@ -63,7 +63,7 @@ const [WORDS_MOST, LETTERS_MOST] = [150, 200];
  * Whether the words `text` are more than are gone over to. Each word is looked for among all of the others, so that what it takes to work
  * out grows by their square: an undo of some hundreds of words held the page for a tenth of a second. Counted before any of it is done.
  */
-export function tooMany(text: string): boolean {
+export function manyWords(text: string): boolean {
   let n = 0;
   for (const [w] of text.matchAll(/\S+/g)) if ((n += 1) > WORDS_MOST || w.length > LETTERS_MOST) return true;
   return false;
@@ -107,7 +107,7 @@ export function useWordsAnew(c: Laid, stood: { readonly current: WordsStood | nu
       const t = performance.now();
       const again = on != null || t - hurried.current < DURATION.base * 1000;
       if (again) hurried.current = t;
-      const letters = from && !again && !atOnce && seen() && !pressHeld() && !tooMany(c.text) && !tooMany(from.c.text) ? lettersTo(from.c, c.arrow ?? was.arrow) : [];
+      const letters = from && !again && !atOnce && seen() && !pressHeld() && !manyWords(c.text) && !manyWords(from.c.text) ? lettersTo(from.c, c.arrow ?? was.arrow) : [];
       on = from && !letters.every(rests) ? { n: (count.current += 1), c, letters, since: null, over: false, fonts, room: { ...from.room, x: from.room.x + from.mid.x - c.x, y: from.room.y + from.mid.y - c.y } } : null;
     }
   }

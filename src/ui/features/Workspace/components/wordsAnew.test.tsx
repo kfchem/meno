@@ -11,7 +11,7 @@ import Captions2D from "./Captions2D";
 import ThingWays2D from "./ThingWays2D";
 import { mountedOn } from "./pageMounted.fixture";
 import { heard } from "./pressHeld";
-import { tooMany } from "./wordsAnew";
+import { manyWords } from "./wordsAnew";
 import type { Letters } from "../presenting/wordsBetween";
 
 vi.mock("../../../fonts/typefaces", async (real) => ({ ...(await real<object>()), useLabelFontUrl: () => "a.woff", useCutUrls: () => ({ "": "a.woff" }), useTypefaces: () => 0 }));
@@ -183,7 +183,7 @@ describe("words changed by no hand go over", () => {
 
   it("more of them than are worked out in a moment are there at once, counted before any is", async () => {
     const long = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
-    expect([tooMany("add reflux"), tooMany(long), tooMany("a\tb\n".repeat(80)), tooMany("x".repeat(300))]).toEqual([false, true, true, true]);
+    expect([manyWords("add reflux"), manyWords(long), manyWords("a\tb\n".repeat(80)), manyWords("x".repeat(300))]).toEqual([false, true, true, true]);
     const p = await page();
     const id = await p.put(long);
     const frames = await p.after(() => p.st().updateCaption(id, { text: long.replace(/word/g, "other") }), 3);
