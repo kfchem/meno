@@ -6,6 +6,7 @@
  */
 import type { IdentityInput } from "../identity";
 import { CLASS } from "../perception/locantGroups";
+import { ATOM_ACIDS, PHOSPHANE_OXIDE, SILOXANE } from "./table/others";
 
 export interface AtomParent {
   /** What the name ends with, and with groups before it in words of their own. */
@@ -19,19 +20,6 @@ export interface AtomParent {
   /** The principal group of the rest may only be of a class after this one. */
   after: number;
 }
-
-/** By the atom, its =O and its -O-: the acid, and its esters' word. */
-const ACIDS: Record<string, readonly [string, string]> = {
-  "P 1 3": ["phosphoric acid", "phosphate"],
-  "P 1 2": ["phosphonic acid", "phosphonate"],
-  "P 1 1": ["phosphinic acid", "phosphinate"],
-  "P 0 3": ["phosphorous acid", "phosphite"],
-  "B 0 3": ["boric acid", "borate"],
-  "B 0 2": ["boronic acid", "boronate"],
-  "S 2 2": ["sulfuric acid", "sulfate"],
-};
-const OXIDE = "\u03bb5-phosphanone";
-const ROW = "disiloxane";
 
 export function atomParent(m: IdentityInput): AtomParent | null {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
@@ -48,7 +36,7 @@ export function atomParent(m: IdentityInput): AtomParent | null {
     if (silicon.length !== 2 || m.atoms.some((a) => !/^(C|Si|O|S|F|Cl|Br|I)$/.test(a.el) || a.charge)) return null;
     const on = silicon.map((atom) => ({ atom, groups: near[atom].filter((n) => n.to !== between).map((n) => n.to) }));
     if (silicon.some((s) => near[s].some((n) => n.order > 1 || (n.to !== between && /^[OS]$/.test(el(n.to))))) || joined(near, silicon[0], between, silicon[1])) return null;
-    return { word: ROW, esters: [], on, room: 6, seen: like(new Map([[between, { el: "C", hs: 2 }]])), after: CLASS.amine };
+    return { word: SILOXANE, esters: [], on, room: 6, seen: like(new Map([[between, { el: "C", hs: 2 }]])), after: CLASS.amine };
   }
   const oxygens = (i: number) => near[i].filter((n) => el(n.to) === "O");
   const centres = m.atoms.flatMap((a, i) => (/^[PB]$/.test(a.el) || (a.el === "S" && oxygens(i).length === 4) ? [i] : []));
@@ -63,11 +51,11 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   // (an ester with an OH left is another name, and a group held by its C=O an anhydride's)
   if ((esters.length && esters.length !== once.length) || esters.some(({ r }) => el(r) !== "C" || near[r].some((n) => n.order > 1 && el(n.to) !== "C"))) return null;
   const bonds = (m.atoms[x].hs ?? 0) + groups.length + once.length + 2 * twice.length;
-  const acid = ACIDS[`${el(x)} ${twice.length} ${once.length}`];
+  const acid = ATOM_ACIDS[`${el(x)} ${twice.length} ${once.length}`];
   const oxide = el(x) === "P" && twice.length === 1 && !once.length;
   if (!(acid || oxide) || bonds !== (el(x) === "B" ? 3 : el(x) === "S" ? 6 : twice.length ? 5 : 3)) return null;
   const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...twice.map((n) => [n.to, { el: "F", hs: 0 }] as const), ...once.map((n) => [n.to, esters.length ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
-  return { word: oxide ? OXIDE : acid[esters.length ? 1 : 0], esters, on: [{ atom: x, groups: groups.map((n) => n.to) }], room: 0, seen, after: oxide ? CLASS.ketone : esters.length ? CLASS.carbonicEster : CLASS.oxoacid };
+  return { word: oxide ? PHOSPHANE_OXIDE : acid[esters.length ? 1 : 0], esters, on: [{ atom: x, groups: groups.map((n) => n.to) }], room: 0, seen, after: oxide ? CLASS.ketone : esters.length ? CLASS.carbonicEster : CLASS.oxoacid };
 }
 
 /** Whether `a` comes back to `x` (or to `end`) by another way: the parent would be in a ring. */

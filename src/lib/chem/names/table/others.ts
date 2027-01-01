@@ -71,3 +71,17 @@ const DERIVED: Row[] = [
 
 /** Parents, groups and acids built on an atom that is not carbon. */
 export const OTHERS: Row[] = [...HYDRIDES, ...ROWS, ...OLDER_METAL_NAMES, ...ACIDS, ...DERIVED];
+
+/** The words a name of one such atom is written with, by the atom, its =O and its -O-: the acid, and its esters' (P-67.1.1, P-67.1.3.2, P-68.1.4.1). */
+export const ATOM_ACIDS: Record<string, readonly [string, string]> = {
+  "P 1 3": ["phosphoric acid", "phosphate"],
+  "P 1 2": ["phosphonic acid", "phosphonate"],
+  "P 1 1": ["phosphinic acid", "phosphinate"],
+  "P 0 3": ["phosphorous acid", "phosphite"],
+  "B 0 3": ["boric acid", "borate"],
+  "B 0 2": ["boronic acid", "boronate"],
+  "S 2 2": ["sulfuric acid", "sulfate"],
+};
+/** An oxide of phosphane, with the ending of a ketone (P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1), as they are written. */
+export const PHOSPHANE_OXIDE = "\u03bb5-phosphanone";
+export const SILOXANE = "disiloxane";
