@@ -29,8 +29,11 @@ export function readName(typed: string): NameRead {
     const r = readPart(text, role, whole);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
-  const salt = derivedRead(name, (text) => part(text, "compound")) ?? saltRead(name, part);
-  const read = !salt ? readPart(name, "compound") : "stopped" in salt ? salt : { readings: eachOnce(salt.ways) };
+  /** What a name of several words is of, or null where it is no such name. */
+  const several = (text: string): ReturnType<typeof derivedRead> => derivedRead(text, whole) ?? saltRead(text, (of, role, plain) => (role === "compound" && derivedRead(of, whole)) || part(of, role, plain));
+  const whole = (text: string) => several(text) ?? part(text, "compound");
+  const made = several(name);
+  const read = !made ? readPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
 
@@ -250,7 +253,7 @@ function configured(p: Piece, name: string): IdentityInput {
   }
   const made = input();
   // (relative: one hand or the other, not known which; racemic: both. A structure that is its own mirror image is neither)
-  const kind = p.marks.some((m) => m.label === "rac") ? "and" : p.marks.some((m) => m.label === "rel") || (sides.length && !fixed.size) ? "or" : null;
+  const kind = p.marks.some((m) => /^(rac|\(\u00b1\))$/.test(m.label)) ? "and" : p.marks.some((m) => m.label === "rel") || (sides.length && !fixed.size) ? "or" : null;
   const atoms = draft.atoms.flatMap((a, i) => (a.volume ? [i] : []));
   if (!kind && groups.length) return { ...made, groups };
   return kind && atoms.length && identity(made).text !== identity(input(true)).text ? { ...made, groups: [{ kind, atoms }] } : made;

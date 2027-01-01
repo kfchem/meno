@@ -440,7 +440,7 @@ export class Builder {
     const open = f.atoms.flatMap((a, i) => (a.locant && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
     const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
     const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
-    const marks = row.marks ? [{ label: row.marks.slice(-1), locant: row.marks.slice(0, -1), from: 0, to: atoms.length, atom: places.get(row.marks.slice(0, -1)), next: places.get(String(Number(row.marks.slice(0, -1)) + 1)) }] : [];
+    const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(String(Number(m.slice(0, -1)) + 1)) }));
     if (row.ester) made.esters = acidOxygens(f);
     if (row.kind !== "class" && row.kind !== "centre") return { ...made, marks };
     // (a class name's groups stand where its structure leaves them room)

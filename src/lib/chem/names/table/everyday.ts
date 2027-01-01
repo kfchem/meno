@@ -4,8 +4,8 @@ const RING = "C1=CC=CC=C1";
 const SIX = ["1", "2", "3", "4", "5", "6"];
 type More = Partial<Row>;
 /** Words of the older rules and of everyday use: read, and never written. */
-const old = (word: string, kind: Row["kind"], structure: string, rule: string, locants?: readonly string[], more: More = {}): Row => ({ word, kind, structure, rule, status: "read", source: "calculated", ...(locants ? { locants } : {}), ...more });
-const none = { substitution: "none" } as const;
+export const old = (word: string, kind: Row["kind"], structure: string, rule: string, locants?: readonly string[], more: More = {}): Row => ({ word, kind, structure, rule, status: "read", source: "calculated", ...(locants ? { locants } : {}), ...more });
+export const none = { substitution: "none" } as const;
 
 const HYDROCARBONS: Row[] = [
   old("ethylen(e)", "functional", "C=C", "P-31.1.2.1", undefined, none),
@@ -176,8 +176,9 @@ const CLASSES: Row[] = [
   old("hydrazid(e)", "class", "*NN", "P-66.3.1.1"),
   old("hydroperoxid(e)", "class", "*OO", "P-63.4.1"),
   old("sulfat(e)", "class", "*OS(=O)(=O)O*", "P-67.1.3.2"),
-  old("phosphat(e)", "class", "*OP(=O)(O*)O*", "P-67.1.3.2"),
-  old("phosphit(e)", "class", "*OP(O*)O*", "P-67.1.3.2"),
+  old("phosphat(e)", "class", "*OP(=O)(O*)O*", "P-67.1.3.2", undefined, { fewer: ["*OP(=O)(O)O*"] }),
+  // (two groups on it: the compound with its hydrogen on phosphorus, and the one with an OH: the name does not say which)
+  old("phosphit(e)", "class", "*OP(O*)O*", "P-67.1.3.2", undefined, { fewer: ["*O[PH](=O)O*", "*OP(O)O*"] }),
   old("orthoformat(e)", "class", "*OC(O*)O*", "P-15.2"),
   old("orthoacetat(e)", "class", "*OC(C)(O*)O*", "P-15.2"),
 ];
@@ -201,6 +202,15 @@ const IONS: Row[] = [
 /** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea). */
 export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine"]);
 
+/** What an acid and an alcohol, or an aldehyde or a ketone and two of an alcohol, give, the alcohol's group before the word. */
+export const ESTER = old("ester", "derivative", "*O*", "P-65.6.3.3.1");
+const ACETALS = ["acetal", "ketal"].map((w) => old(w, "derivative", "*O*", "P-66.6.5.1.1"));
+export const isAcetal = (r: Row) => ACETALS.includes(r);
+/** The word after an alcohol's group that makes it a compound of its own. */
+export const ALCOHOL = "alcohol";
+/** Water beside a compound, as often as the number before the word says. */
+export const HYDRATE = old("hydrate", "derivative", "O", "P-14.8.2");
+export const MONOHYDRATE = old("monohydrate", "derivative", "O", "P-14.8.2");
 export const OXIDE = old("oxide", "derivative", "*=O", "P-63.5");
 export const N_OXIDE = old("n-oxide", "derivative", "*[O-]", "P-62.5");
 export const ANHYDRIDE = old("anhydride", "derivative", "*O*", "P-65.7.1");
@@ -212,6 +222,10 @@ export const DERIVATIVES: Row[] = [
   OXIDE,
   N_OXIDE,
   ANHYDRIDE,
+  ESTER,
+  ...ACETALS,
+  HYDRATE,
+  MONOHYDRATE,
 ];
 
 export const EVERYDAY: Row[] = [...HYDROCARBONS, BITOLYL, ...PART, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];

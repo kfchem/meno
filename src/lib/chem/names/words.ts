@@ -128,8 +128,8 @@ export class Words {
 
   /** The hand of an amino acid (P-103.1.3.1), a capital: a small l or d is the sense light is turned in. */
   hand(place: number): { hand: Hand; end: number } | null {
-    const m = /^(DL|L|D)-/.exec(this.text.as.slice(place, place + 3));
-    return m ? { hand: m[1] as Hand, end: place + m[0].length } : null;
+    const m = /^(DL|D,L|L|D)-/.exec(this.text.as.slice(place, place + 4));
+    return m ? { hand: m[1].replace(",", "") as Hand, end: place + m[0].length } : null;
   }
 
   /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */

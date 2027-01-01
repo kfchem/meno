@@ -89,6 +89,8 @@ export type Row = {
   /** A word for rings that share single atoms only (P-24.2). */
   spiro?: true;
   ester?: true;
+  /** What the class name of an ester means with fewer groups than its acid has places for, where it is used so. */
+  fewer?: readonly string[];
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
   /** It is, or makes of its parent, an ion: read in a salt only. */
@@ -174,7 +176,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^(\d-)?[a-z\u03b2\u03bb]/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^((\d,\d'|\d)-)?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
   if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
@@ -207,7 +209,7 @@ function beforeVowel(text: string, at: number): boolean {
 /** The finder: every row whose word stands in `text` at `at`. */
 export function finderOf(rows: readonly Row[]): (text: string, at: number) => Found[] {
   const root: Node = { next: new Map(), rows: [] };
-  for (const row of rows)
+  for (const row of rows.flatMap((r) => [r, ...(r.fewer ?? []).map((structure): Row => ({ ...r, structure, fewer: undefined }))]))
     for (const { text, elided } of formsOf(row)) {
       let n = root;
       for (const c of text) {

@@ -28,6 +28,8 @@ function shown(row: Row): [string, string] | null {
   if (row.kind === "functional" && row.ester) return null;
   if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d+)(=?)C/, "$1$2$3C(C9CCCC9)")];
   if (row.kind === "functional" && row.needs) return [`methyl${row.word}`, row.structure!.replace(/^\[(\w+)H\]/, "C[$1]")];
+  // (two compounds have this name, or its word says how two hydrogens stand: reagents.test.ts)
+  if (/^diphenylphosphoryl /.test(row.word) || row.marks?.includes(",")) return null;
   if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [`${row.amino && row.structure.includes("@") ? "L-" : ""}${whole(row)}`, row.marks ? withMark(row) : row.structure];
   return null;
 }
@@ -81,7 +83,8 @@ describe("the one table of nomenclature", () => {
   });
 
   it("is the only place a word of nomenclature is written", () => {
-    const words = new Set(TABLE.filter((r) => whole(r).length > 2).map(whole));
+    // (a word that is also the name of a kind of row, "ester", is written as that)
+    const words = new Set(TABLE.filter((r) => whole(r).length > 2 && !TABLE.some((k) => k.kind === r.word)).map(whole));
     for (const f of readdirSync(__dirname).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
       const code = readFileSync(join(__dirname, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
       const literals = [...code.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]);
