@@ -31,3 +31,5 @@ export const BRIDGES: Readonly<Record<string, string>> = {
 };
 export const TAKEN_OUT = "nor";
 export const PUT_IN = "homo";
+/** Of two parents that differ in the hand at 24 alone, the one a name is made on where that carbon has none comes first: "ergosta-5,24(28)-diene" (3S-2.4). */
+export const LATER_AT_24 = ["ergostane", "stigmastane", "campestane", "poriferastane"];

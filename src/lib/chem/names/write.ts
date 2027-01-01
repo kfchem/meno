@@ -7,7 +7,7 @@ import { hydrogensFolded, identity, symmetryOrbits, type IdentityInput } from ".
 import { valencesAt } from "../perception/hydrogens";
 import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
 import { namingOf, type Naming, type Way } from "../perception/locants";
-import { CLASS, type Group } from "../perception/locantGroups";
+import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
 import { atomParent, type AtomParent } from "./writeAcids";
@@ -15,6 +15,7 @@ import { KEPT_HYDROGEN } from "./table/others";
 import { hydrideUnsettled } from "./writeHydrides";
 import { peptideWritten, type Groups } from "./writePeptides";
 import { saltWritten } from "./writeSalts";
+import { placedDoubleBonds, steroidOf, type Steroid } from "./writeStereoparents";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
 import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord } from "./rings";
@@ -178,7 +179,7 @@ class Writer {
   private readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
   readonly naming: Naming;
-  constructor(private readonly m: IdentityInput, turned = false, seen = m) {
+  constructor(private readonly m: IdentityInput, turned = false, seen = m, parented = false) {
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
       this.near[b.a].push({ to: b.b, order: b.order, bond: i });
@@ -194,10 +195,12 @@ class Writer {
         if (l) to.set(i, other[l] ?? l);
       }
     const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, orbits: symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } });
-    if ("stopped" in naming) throw new NoName(typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge);
+    const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
+    // (on a parent of a class the rings need no name of their own, but a group's do)
+    if (why && !parented) throw new NoName(why);
     // (a centre of sulfur or nitrogen has its place inside a group's own word: not built)
     if ([...this.centres.keys()].some((i) => m.atoms[i].el !== "C")) throw new NoName(say.noConfiguration);
-    this.naming = naming;
+    this.naming = "stopped" in naming ? { parents: [], multiplied: false, acids: 0, substituent: () => { throw new NoName(why!); } } : naming;
   }
 
   /** The atoms a row's are, where it is there: from its first atom `x` on the atom it hangs on (`hub`), or by the locants of a unit. Groups more stand only where the row has a locant. */
@@ -884,6 +887,85 @@ class Writer {
     return this.naming.parents[0].principal[0];
   }
 
+  /** The semisystematic name on a steroid's parent (./writeStereoparents): its groups, endings and hands, and an ester's words before or after it. */
+  onSteroid(s: Steroid): string {
+    const on = new Set(s.atoms);
+    const inRings = this.m.atoms.map((_, a) => this.near[a].some((n) => this.inRing(a, n.to)));
+    const all = groupsOf(this.m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), this.m.bonds, inRings).filter((g) => !g.atoms.every((a) => on.has(a)));
+    const held = all.filter((g) => on.has(g.carbon ?? g.at) || on.has(g.at));
+    const senior = (gs: readonly Group[]) => Math.min(Infinity, ...gs.map((g) => g.rank));
+    // (an acid's ester of the steroid's own hydroxy group: the steroid is the word before the acid's, 3S-4.3; in a lactone it is a group)
+    const esters = s.tail === "olide" ? [] : all.filter((g) => g.away != null && on.has(g.away) && !held.includes(g) && g.rank < senior(held));
+    const rank = senior(held);
+    const principal = esters.length || s.tail === "olide" ? [] : held.filter((g) => g.rank === rank);
+    const rest = all.filter((g) => !held.includes(g) && !esters.includes(g));
+    if (esters.length ? senior(rest) < senior(esters) : s.tail === "olide" ? senior(all) < CLASS.carboxylicEster : senior(rest) < rank) throw new NoName(say.offSteroid);
+
+    const inside = new Set(s.atoms);
+    const linked = esters.map((g) => g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!);
+    const first = (g: Group) => this.near[g.at].find((n) => g.atoms.includes(n.to) && !on.has(n.to))?.to;
+    const places = s.atoms.map((a, i) => {
+      const g = principal.find((p) => (p.carbon ?? p.at) === a || p.at === a);
+      const to = g && first(g);
+      return to != null ? s.place(a, to) : s.locants[i];
+    });
+    const way: Way = { kind: "chain", atoms: s.atoms, locants: places, principal };
+    const suffix = principal.length ? this.suffix(way, principal) : null;
+    for (const a of [...(suffix?.atoms ?? []), ...linked]) inside.add(a);
+    const spots = [...s.atoms.map((atom) => ({ atom, locant: null as string | null })), ...(suffix?.spots ?? [])];
+    const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to)).map((n): Item => ({ locant: locant ?? s.place(atom, n.to), part: this.part(n.to, atom) })));
+
+    const number = (a: number) => s.locants[s.atoms.indexOf(a)];
+    const endings: Ending[] = [];
+    for (const order of [2, 3]) {
+      const at = this.m.bonds.filter((b) => b.order === order && on.has(b.a) && on.has(b.b) && number(b.a) && number(b.b)).map((b) => {
+        const [low, high] = [number(b.a), number(b.b)].sort(byLocant);
+        return Number(high) === Number(low) + 1 ? low : `${low}(${high})`;
+      }).sort(byLocant);
+      if (at.length) endings.push({ word: word("unsaturated", order), n: at.length, locants: at });
+    }
+    if (!endings.length) endings.push({ word: s.tail === "" ? bare(word("saturated")) : word("saturated"), n: 1, locants: null });
+    if (s.tail) endings.push({ word: s.tail, n: 1, locants: null });
+    if (suffix) endings.push({ word: suffix.row.word, n: suffix.n, locants: suffix.locants });
+    if (esters.length) endings.push({ word: word("valence", 1), n: esters.length, locants: esters.map((g, i) => s.place(g.away!, linked[i])).sort(byLocant) });
+
+    const marks = [
+      ...s.spoken.flatMap((a) => (this.centres.get(a) ? [{ locant: number(a), l: this.centres.get(a)! }] : [])),
+      ...this.m.bonds.flatMap((b, i) => {
+        const l = this.sides.get(i);
+        const locant = [b.a, b.b].filter((a) => on.has(a)).map(number).sort(byLocant)[0];
+        return l && locant ? [{ locant, l }] : [];
+      }),
+    ].sort((p, q) => byLocant(p.locant, q.locant));
+    const { text } = cited(items, () => true);
+    const core = s.before + joined(s.word, endings, true);
+    const name = (marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "") + text + (text && /^\d/.test(core) ? "-" : "") + core;
+    if (esters.length) {
+      const acids = new Set(esters.map((g, i) => this.acidOf(linked[i], g.away!)));
+      if (acids.size > 1) throw new NoName(say.severalAcids);
+      const acid = [...acids][0];
+      const grouped = !/^[a-z]+$/.test(acid);
+      return `${name} ${times(esters.length, grouped)}${esters.length > 1 && grouped ? bracketed(acid) : acid}`;
+    }
+    const away = principal.filter((g) => g.away != null).map((g): Item => ({ locant: number(g.carbon ?? g.at) || number(g.at), part: this.part(g.away!, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) }));
+    return away.length ? `${apart(away, true)} ${name}` : name;
+  }
+
+  /** The word of the acid whose oxygen `o` is on `away`: its methyl ester's name, without the methyl. */
+  private acidOf(o: number, away: number): string {
+    const kept = [o];
+    for (const x of kept) for (const n of this.near[x]) if (!(x === o && n.to === away) && !kept.includes(n.to)) kept.push(n.to);
+    if (kept.includes(away)) throw new NoName(say.offSteroid);
+    const to = (x: number) => (x < 0 ? x : x === away ? kept.length : kept.indexOf(x));
+    const made = drafted({
+      atoms: [...kept.map((x) => { const a = this.m.atoms[x]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; }), { el: "C", hs: 3 }],
+      bonds: [...this.m.bonds.filter((b) => kept.includes(b.a) && kept.includes(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...("sides" in b ? { sides: undefined } : {}) })), { a: 0, b: kept.length, order: 1 }],
+    });
+    const methyl = `${stemOf(1)}${word("valence", 1)} `;
+    if ("none" in made || !made.name.startsWith(methyl)) throw new NoName(say.offSteroid);
+    return made.name.slice(methyl.length);
+  }
+
   /** The name on a parent of ./writeAcids: its groups, and an ester's words before them. */
   onAtoms(p: AtomParent): { name: string; sure: boolean } {
     const first = this.principal;
@@ -1010,6 +1092,41 @@ const readsBack = (name: string, input: IdentityInput): boolean => {
   const read = readName(name);
   return !("stopped" in read) && read.readings.length === 1 && read.readings[0].identity === identity(input).text;
 };
+
+/** A steroid's name before it is read back. */
+function steroidDrafted(input: IdentityInput): { name: string; sure: boolean } | { none: string } {
+  const folded = hydrogensFolded(input);
+  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
+  const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+  const none = unsaid(m);
+  if (none === say.noSeveral) {
+    let found = false;
+    const salt = saltWritten(m, (part, ...rest) => {
+      const own = steroidDrafted(part);
+      if ("none" in own) return own.none === say.noSteroid ? drafted(part, ...rest) : own;
+      found = true;
+      return own;
+    }, times);
+    return found || "none" in salt ? salt : { none: say.noSteroid };
+  }
+  if (none) return { none };
+  if (m.groups?.length) return { none: say.noConfiguration };
+  const s = steroidOf(m);
+  if ("none" in s) return s;
+  try {
+    return { name: new Writer(placedDoubleBonds(m, s), false, undefined, true).onSteroid(s), sure: false };
+  } catch (e) {
+    if (e instanceof NoName) return { none: e.message };
+    throw e;
+  }
+}
+
+/** The semisystematic name of a steroid, beside the systematic one of `writeName`, or why there is none; no such name is said to be the preferred one (P-100). */
+export function writeClassName(input: IdentityInput): { name: string } | { none: string } {
+  const made = steroidDrafted(input);
+  if ("none" in made) return made;
+  return readsBack(made.name, input) ? { name: made.name } : { none: say.noName };
+}
 
 /** The name of a structure, or why there is none. */
 export function writeName(input: IdentityInput): NameWritten {
