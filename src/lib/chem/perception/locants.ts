@@ -102,13 +102,22 @@ function compareSets(p: readonly Key[], q: readonly Key[]): number {
 const plain = (n: number): { key: Key; locant: Locant } => ({ key: [n], locant: { base: String(n) } });
 
 /** One way of numbering a unit: its atoms in order, each with its locant and the key it is compared by. */
-type Candidate = { atoms: number[]; keys: Key[]; locants: Locant[] };
+type Candidate = { atoms: number[]; keys: Key[]; locants: Locant[]; spiro?: readonly SpiroPart[] };
 
 /** A unit of the molecule (A2): a ring system, a carbon chain, or one acyclic atom that is not carbon. */
 type Unit = { kind: "ring" | "chain" | "atom" | "assembly"; atoms: number[]; ringSystem?: number; systems?: number[]; parts?: number[][] };
 
+/** A ring or ring system of a spiro name, by `namingOf`'s caller: its word, and whether it is named with all the double bonds it can have. */
+export type PartWord = { word: string; mancude: boolean; sure: boolean };
+/** One of the two parts of a spiro system, its atoms in the order of their places; `on` is the spiro atom's place in it, without primes. */
+export type SpiroPart = PartWord & { atoms: readonly number[]; on: string };
+/** What names a part by its atoms in the order of their places, or null where it has no name here. */
+type WordOf = (atoms: readonly number[], locants: readonly string[]) => PartWord | null;
+
 type Ctx = {
   input: LocantsInput;
+  /** Names alone: the word of a part of a spiro system, whose order is that of the words (P-24.5.1). */
+  word?: WordOf;
   /** Fused systems without a row are laid out to be numbered: for names, not for the numbers on the page. */
   laid?: boolean;
   heavy: boolean[];
@@ -408,6 +417,68 @@ function spiroCandidates(c: Ctx, sys: { atoms: number[]; rings: number[] }): Can
   });
 }
 
+/** The letters of a part's word and then its numbers: the order of the parts (P-24.5.1). */
+function inWords(p: string, q: string): number {
+  const [l, m] = [p, q].map((w) => w.replace(/[^a-z]/g, ""));
+  return l < m ? -1 : l > m ? 1 : compareKeys((p.match(/\d+/g) ?? []).map(Number), (q.match(/\d+/g) ?? []).map(Number));
+}
+
+/**
+ * Two rings or ring systems that share one atom, at least one of them fused or bridged (P-24.3, P-24.5.1): each numbered as it is alone, the
+ * spiro atom as low as that allows; the second in the order of their words has primes, and of two alike the one with the higher number at
+ * the spiro atom (P-24.3.3). Null where the system is none; empty where a part has no numbers or no word.
+ */
+function spiroParts(c: Ctx, sys: { atoms: number[]; rings: number[] }, word: WordOf): { cands: Candidate[]; hold: number[]; open: boolean } | null {
+  const inside = new Set(sys.atoms);
+  const near = (a: number) => c.around[a].filter((b) => inside.has(b));
+  const sides = (s: number): number[][] => {
+    const left = new Set(sys.atoms.filter((a) => a !== s));
+    const out: number[][] = [];
+    for (const a of left) {
+      const side = [a];
+      left.delete(a);
+      for (const x of side) for (const b of near(x)) if (left.delete(b)) side.push(b);
+      out.push(side);
+    }
+    return out;
+  };
+  const found = sys.atoms.filter((a) => near(a).length === 4).map((s) => ({ s, parts: sides(s) })).filter((f) => f.parts.length > 1);
+  if (!found.length || spiroCandidates(c, sys)) return null;
+  const none = { cands: [], hold: [], open: false };
+  if (found.length > 1 || found[0].parts.length > 2) return none;
+  const { s } = found[0];
+  let open = false;
+  const numbered = found[0].parts.map((side) => {
+    const atoms = [s, ...side];
+    const bonds = c.input.bonds.flatMap((b, i) => (atoms.includes(b.a) && atoms.includes(b.b) ? [{ a: atoms.indexOf(b.a), b: atoms.indexOf(b.b), order: c.orders[i] }] : []));
+    const own: Ctx = { ...contextOf({ atoms: atoms.map((a) => c.input.atoms[a]), bonds }), laid: true };
+    if (own.systems.length !== 1 || own.systems[0].atoms.length !== atoms.length) return [];
+    const n = systemNumbering(own, 0);
+    if (n.ownAll) return [];
+    open = open || !!n.open;
+    return keepLeast(n.cands, (cd) => [keyIn(cd).get(0)!], compareSets).flatMap((cd) => {
+      const at = cd.atoms.map((a) => atoms[a]);
+      const said = word(at, cd.locants.map(written));
+      return said ? [{ ...cd, atoms: at, said }] : [];
+    });
+  });
+  if (numbered.some((n) => !n.length)) return none;
+  const first = (n: (typeof numbered)[number]) => keyIn(n[0]).get(s)!;
+  const [p, q] = numbered;
+  const by = inWords(p[0].said.word, q[0].said.word) || compareKeys(first(p), first(q));
+  const cands = (by < 0 ? [[p, q]] : by > 0 ? [[q, p]] : [[p, q], [q, p]]).flatMap(([one, two]) =>
+    one.flatMap((x) =>
+      two.map((y): Candidate => {
+        const z = primed([y], 1)[0];
+        const all = [...x.atoms.map((a, i) => ({ a, key: x.keys[i], locant: x.locants[i] })), ...z.atoms.flatMap((a, i) => (a === s ? [] : [{ a, key: z.keys[i], locant: z.locants[i] }]))].sort((i, j) => compareKeys(i.key, j.key));
+        const part = (cd: typeof x): SpiroPart => ({ ...cd.said, atoms: cd.atoms, on: written(cd.locants[cd.atoms.indexOf(s)]) });
+        return { atoms: all.map((i) => i.a), keys: all.map((i) => i.key), locants: all.map((i) => i.locant), spiro: [part(x), part(y)] };
+      }),
+    ),
+  );
+  return { cands, hold: [p[0], q[0]].flatMap((x) => (x.said.mancude ? x.atoms : [])), open };
+}
+
 /** P-25.3.3.1.2 (a) to (d), on a fused system's candidates: heteroatoms as a set; by seniority; fusion carbons low; a fusion heteroatom low. */
 function fusedRules(c: Ctx, cands: Candidate[], atoms: readonly number[]): Candidate[] {
   const hetero = atoms.filter((a) => c.input.atoms[a].el !== "C");
@@ -488,7 +559,8 @@ function couldHoldDouble(c: Ctx, a: number, sys: ReadonlySet<number>): boolean {
   if (NEVER_DOUBLE.has(el)) return false;
   const v = valencesAt(el, c.input.atoms[a].charge ?? 0)[0];
   if (v == null) return false;
-  const ringBonds = c.around[a].filter((b) => sys.has(b)).length;
+  // (a spiro atom has the bonds of both its rings, whichever is asked)
+  const ringBonds = c.around[a].filter((b) => sys.has(b) || (c.inRing[a] && c.systemOf[b] === c.systemOf[a])).length;
   return v - ringBonds >= 1;
 }
 
@@ -721,7 +793,7 @@ function heldIn(c: Ctx, g: Group, unit: ReadonlySet<number>): number | null {
 function a5(
   c: Ctx,
   cands: Candidate[],
-  unit: { atoms: readonly number[]; mancude: boolean; indicated: number; parts?: readonly number[][] },
+  unit: { atoms: readonly number[]; mancude: boolean; indicated: number; parts?: readonly number[][]; /** A spiro system: its atoms in no part are in rings whose double bonds are "-ene", low together with hydro (P-31.2.3.3.3). */ spiro?: boolean },
   parent: ReadonlySet<number>,
   from = 1,
 ): { left: Candidate[]; own: { atoms: number[]; why: OwnWhy } | null } {
@@ -750,8 +822,10 @@ function a5(
     if (held.length) left = keepLeast(left, (cd) => { const k = keyIn(cd); return held.map((a) => k.get(a)!); }, compareSets);
   }
   if (from <= 3) {
+    const apart = new Set(unit.spiro ? unit.atoms.filter((a) => !parts[0].includes(a)) : []);
+    const enes = c.input.bonds.flatMap((b, i) => (c.orders[i] > 1 && set.has(b.a) && set.has(b.b) && (apart.has(b.a) || apart.has(b.b)) ? [[b.a, b.b]] : []));
     left = unit.mancude
-      ? keepLeast(left, (cd) => { const k = keyIn(cd); return parts.flatMap((p) => saturatedPositions(c, p)).map((a) => k.get(a)!); }, compareSets)
+      ? keepLeast(left, (cd) => { const k = keyIn(cd); return [...parts.flatMap((p) => saturatedPositions(c, p)).map((a) => k.get(a)!), ...enes.map((e) => e.map((a) => k.get(a)!).sort(compareKeys)[0])]; }, compareSets)
       : keepLeast(left, (cd) => bestOverForms(c, cd, set), compareMultiple);
   }
   // (what hangs from this unit's atoms: a multiplied parent's twin and what hangs from it are not its own)
@@ -1193,7 +1267,7 @@ function sameOrbitSets(orbits: readonly number[], sets: readonly (readonly numbe
 
 // ---------------------------------------------------------------- numbering a unit
 
-type SystemNumbering = { cands: Candidate[]; mancude: boolean; indicated: number; ownAll: OwnWhy | null; /** A rule that has more than one reading decided (`OPEN`). */ open?: true };
+type SystemNumbering = { cands: Candidate[]; mancude: boolean; indicated: number; ownAll: OwnWhy | null; /** A rule that has more than one reading decided (`OPEN`). */ open?: true; /** The atoms of a spiro system's parts that are named with all their double bonds. */ hold?: number[] };
 
 /** A ring system's candidates by its kind's own rules (A4.1 to A4.6), whether it is mancude-named, and its count of indicated hydrogen. */
 function systemNumbering(c: Ctx, k: number): SystemNumbering {
@@ -1210,6 +1284,11 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
     const ring = c.rings[sys.rings[0]];
     const mancude = mancudeNamed(c, ring, 1);
     return { cands: heteroRingRules(c, ringCandidates(ring)), mancude, indicated: mancude ? indicatedCount(c, ring) : 0, ownAll: null };
+  }
+  const parts = c.word ? spiroParts(c, sys, c.word) : null;
+  if (parts) {
+    if (!parts.cands.length) return { cands: inOrder(), mancude: false, indicated: 0, ownAll: "not built" };
+    return { cands: parts.cands, mancude: true, indicated: indicatedCount(c, parts.hold), ownAll: null, hold: parts.hold, ...(parts.open ? { open: true } : {}) };
   }
   const table = tableCandidates(c, sys.atoms);
   if (table.length) return { cands: table, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null };
@@ -1383,6 +1462,7 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   if (unit.kind === "ring") {
     const n = systemNumbering(c, unit.ringSystem!);
     ({ cands, mancude, indicated, ownAll, open } = n);
+    if (n.hold) parts = [n.hold];
   } else if (unit.kind === "assembly") {
     parts = unit.parts!;
     const a = assemblyCandidates(c, parts, unit.systems!);
@@ -1398,7 +1478,7 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   cands = primed(cands, primes);
   // (a ring's indicated hydrogen goes before its free valence, P-14.4: 1H-pyrazol-5-yl, not 2H-pyrazol-3-yl)
   if (attach != null && mancude && indicated && unit.kind === "ring") {
-    cands = keepLeast(cands, (cd) => indicatedSet(c, unit.atoms, cd, indicated), (p, q) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0));
+    cands = keepLeast(cands, (cd) => indicatedSet(c, parts?.[0] ?? unit.atoms, cd, indicated), (p, q) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0));
   }
   if (attach != null && cands.length > 1) cands = keepLeast(cands, (cd) => [keyIn(cd).get(attach)!], compareSets);
   // (the link low, unless the unit holds a principal group: that comes first - 4,4'-azanediyldibenzonitrile, P-14.4 (c) - and the link
@@ -1406,7 +1486,7 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   const holdsPrincipal = !!c.principal?.some((g) => heldIn(c, g, new Set(unit.atoms)) != null);
   if (link != null && cands.length > 1 && !holdsPrincipal) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
   if (ownAll) return { cand: cands[0], own: { atoms: [...cands[0].atoms], why: ownAll }, left: cands };
-  const r = a5(c, cands, { atoms: unit.atoms, mancude, indicated, parts }, parent, attach != null ? 3 : 1);
+  const r = a5(c, cands, { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts }, parent, attach != null ? 3 : 1);
   return { cand: r.left[0], own: r.own, left: r.left, ...(open ? { open } : {}) };
 }
 
@@ -1573,7 +1653,7 @@ export function locants(input: LocantsInput, level: 1 | 2 = 1): Locants {
 }
 
 /** A unit of a name numbered: its atoms in the order of their locants. */
-export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[]; /** Its numbers were decided by a rule that the text leaves open to more than one reading (`laidOut`). */ open?: true };
+export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[]; /** Its numbers were decided by a rule that the text leaves open to more than one reading (`laidOut`). */ open?: true; /** The two parts of a spiro name, in order. */ spiro?: readonly SpiroPart[] };
 /** `parents`, `substituent`: every unit and numbering the rules that need no name leave (P-44, P-14.4 (a) to (f), P-45.2.2, P-46.1 (a) to (l)). */
 export type Naming = {
   parents: Way[];
@@ -1590,8 +1670,8 @@ export type Naming = {
  * of citation, P-14.4 (g), P-45.2.3; the order of names, P-45.5), or why there are none. Where only the parent has no numbers its
  * substituents have theirs all the same: a parent of a class is numbered elsewhere.
  */
-export function namingOf(input: LocantsInput): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
-  const c: Ctx = { ...contextOf(input), laid: true };
+export function namingOf(input: LocantsInput, word?: WordOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
+  const c: Ctx = { ...contextOf(input), laid: true, word };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
   if (stop) return { stopped: stop };
@@ -1606,7 +1686,7 @@ export function namingOf(input: LocantsInput): Naming | { stopped: Group | "char
       c.principal = parent ? top.filter((g) => heldIn(c, g, set) != null && (u.kind === "ring" || !inside || g.carbon == null || set.has(g.carbon))) : undefined;
       const n = numberUnit(c, u, set, attach);
       if (n.own && n.own.why !== "needs the name") return n.own.why;
-      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(n.open ? { open: n.open } : {}), ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
+      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(n.open ? { open: n.open } : {}), ...(cd.spiro ? { spiro: cd.spiro } : {}), ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
     }
     return out;
   };

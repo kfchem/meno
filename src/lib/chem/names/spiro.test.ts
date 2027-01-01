@@ -54,9 +54,9 @@ describe("spiro names (P-24)", () => {
   ])("does not read %s", (name, why) => {
     expect(read(name)).toMatch(why);
   });
-  it("does not name branched rows or a ring system of more rings as a spiro one", () => {
+  it("does not name branched rows or a ring system with two spiro atoms", () => {
     expect(writeName(of("C1CC12CCC1(CC1)CCC1(CC1)CC2"))).toEqual({ none: expect.any(String) });
-    expect(writeName(of("C1CCC2(CC1)OC1CCCCC1O2"))).toEqual({ none: expect.any(String) });
+    expect(writeName(of("C1COC2(O1)c1ccccc1C1(OCCO1)c1ccccc12"))).toEqual({ none: expect.any(String) });
   });
 });
 
