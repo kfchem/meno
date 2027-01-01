@@ -6,7 +6,7 @@ import { cipLabels } from "../cip";
 import { hydrogensFolded, identity, symmetryOrbits, type IdentityInput } from "../identity";
 import { valencesAt } from "../perception/hydrogens";
 import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
-import { namingOf, type Naming, type PartWord, type Way } from "../perception/locants";
+import { joinedAlike, namingOf, type Naming, type PartWord, type Way } from "../perception/locants";
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
@@ -211,7 +211,7 @@ class Writer {
   readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
   readonly naming: Naming;
-  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy) {
+  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false) {
     if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
@@ -230,7 +230,7 @@ class Writer {
         // (a hand drawn whose letter hangs on one not drawn: a name without it would leave it out)
         if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -482,8 +482,9 @@ class Writer {
   }
 
   /**
-   * A row of like rings (P-28.2.1, P-28.3.1): each has as many double bonds as it can, or none; its word without brackets before an ending.
-   * One that is hydrogenated in part is not built.
+   * A row of like rings (P-28.2.1, P-28.3.1), its word without brackets before an ending: all of them without double bonds, or the row with
+   * every double bond it can have and its hydrogen said before it, whichever ring that is in (P-31.2.3.3.5). A row of six-membered rings of
+   * carbon keeps a benzene ring; without one, and of other rings of carbon, the double bonds are endings (P-31.1.7): not built.
    */
   private assembly(w: Way, held: ReadonlySet<number>): { word: string; before: string; added: string[] | null; sure: boolean } {
     const rings = w.rings!;
@@ -501,11 +502,15 @@ class Writer {
     // (of a ring whose name begins with places the rules show no assembly: "2,2'-bi-1,3-thiazole", P-28.2.1)
     const shown = !/^\d/.test(ring);
     if (saturated) return { word: said, before: "", added: null, sure: shown };
-    const able = w.atoms.flatMap((a, i) => (bondsOf(this.m.atoms[a].el) > own(a).length + (joints.has(a) ? this.near[a].filter((n) => w.atoms.includes(n.to) && ringAt(n.to) !== ringAt(a)).length : 0) ? [i] : []));
-    const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
-    const bonds = this.inside(w).filter((b) => ringAt(w.atoms[b.a]) === ringAt(w.atoms[b.b]));
-    const made = hydrogenOf({ word: said, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true });
-    if (!made || made.before.includes(HYDRO)) throw new NoName(say.noRing);
+    if (ring === PHENYL && !rings.some((r) => r.every((a) => own(a).some((n) => n.order === 2)))) throw new NoName(say.noRing);
+    // (the places in the order they are cited, 1,2',3',4: P-31.2.3.3.5.2)
+    const order = w.atoms.map((_, i) => i).sort((p, q) => byLocant(w.locants[p], w.locants[q]));
+    const at = order.map((i) => w.atoms[i]);
+    const able = at.flatMap((a, i) => (bondsOf(this.m.atoms[a].el) > own(a).length + (joints.has(a) ? this.near[a].filter((n) => w.atoms.includes(n.to) && ringAt(n.to) !== ringAt(a)).length : 0) ? [i] : []));
+    const single = able.filter((i) => !own(at[i]).some((n) => n.order === 2));
+    const bonds = this.inside(w).flatMap((b) => (ringAt(w.atoms[b.a]) === ringAt(w.atoms[b.b]) ? [{ a: order.indexOf(b.a), b: order.indexOf(b.b) }] : []));
+    const made = hydrogenOf({ word: said, able, single, held: single.filter((i) => held.has(at[i])), many: numeral, locants: order.map((i) => w.locants[i]), bonds, fused: true });
+    if (!made) throw new NoName(say.noRing);
     return { ...made, sure: made.sure && !made.added && shown };
   }
 
@@ -1286,8 +1291,21 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
   return m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length ? say.noConfiguration : null;
 }
 
-/** The name as it is put together, before it is read back: `written` is what there is to give. */
+/** The name as it is put together, before it is read back: `written` is what there is to give. Where a row of like rings has none, each ring has its own. */
 export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole): { name: string; sure: boolean } | { none: string } {
+  const made = draftedOnce(input, false, fourOnN, seen, whole);
+  const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole) : null;
+  return apart && "name" in apart ? apart : made;
+}
+
+/** The same with like rings named one on the other, "2-(piperidin-2-yl)pyridine": correct, but not the preferred name (P-54.3). Null where no such rings are joined. */
+function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole): { name: string; sure: boolean } | { none: string } | null {
+  if (!joinedAlike(hydrogensFolded(input))) return null;
+  const made = draftedOnce(input, true, fourOnN, seen, whole);
+  return "name" in made ? { ...made, sure: false } : made;
+}
+
+function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole): { name: string; sure: boolean } | { none: string } {
   const light = withoutIsotopes(hydrogensFolded(input));
   const folded = light?.plain ?? hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
@@ -1304,14 +1322,14 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
   const beside = (own: IdentityInput): IdentityInput => (cations ? { ...own, atoms: own.atoms.map((a, i) => (a.el === m.atoms[i].el && a.hs === m.atoms[i].hs ? cations.atoms[i] : a)), bonds: cations.bonds } : own);
   try {
     let own = groups.length || light ? null : atomParent(m);
-    let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy);
+    let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy, apart);
     if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
-      writer = new Writer(m, false, beside(own.group.seen));
+      writer = new Writer(m, false, beside(own.group.seen), false, undefined, undefined, apart);
       own = null;
     }
     let { name, sure } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
-    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true, undefined, false, undefined, light?.heavy).name());
+    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
     return { name: (kind ?? "") + name, sure: sure && !writer.unranked() };
   } catch (e) {
@@ -1469,10 +1487,13 @@ export function writeName(input: IdentityInput): NameWritten {
 
 /** The name by the systematic rules, of a peptide too. */
 function bySystem(input: IdentityInput): NameWritten {
-  const made = drafted(input);
-  if ("none" in made) return made;
+  const first = drafted(input);
+  if ("none" in first) return first;
   const light = withoutIsotopes(hydrogensFolded(input));
-  if (!readsBack(made.name, input)) return { none: light ? say.noIsotopes : say.noName };
+  const reads = readsBack(first.name, input);
+  const apart = reads ? null : draftedApart(input);
+  const made = apart && "name" in apart ? apart : first;
+  if (!reads && (made === first || !readsBack(made.name, input))) return { none: light ? say.noIsotopes : say.noName };
   return { name: made.name, preferred: made.sure && !natural(light?.plain ?? input) && !FLAVONOID.test(made.name) && !("name" in lipidDrafted(input)) };
 }
 

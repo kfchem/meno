@@ -36,6 +36,8 @@ export type OwnWhy = "needs the name" | "not built" | "over the budget";
 export type LocantAtom = ChemAtom & { isotope?: number };
 
 export type LocantsInput = {
+  /** Like rings joined in a row are not one parent: each has a name of its own, as in 2-(piperidin-2-yl)pyridine. */
+  apart?: boolean;
   atoms: readonly LocantAtom[];
   bonds: readonly ChemBond[];
   /**
@@ -942,6 +944,7 @@ function skeletonText(c: Ctx, atoms: readonly number[]): string {
  * as its systems in row order; a system in none is left out.
  */
 function assembliesOf(c: Ctx, systems: readonly number[]): number[][] {
+  if (c.input.apart) return [];
   const text = new Map(systems.map((k) => [k, skeletonText(c, c.systems[k].atoms)]));
   const saturated = (k: number) => c.systems[k].atoms.every((a) => c.around[a].every((b) => c.systemOf[b] !== k || orderOf(c, a, b) === 1));
   const benzene = (k: number) => c.systems[k].rings.length === 1 && isBenzene(c, c.systems[k].atoms);
@@ -971,6 +974,12 @@ function assembliesOf(c: Ctx, systems: readonly number[]): number[][] {
     out.push(row);
   }
   return out;
+}
+
+/** Whether `input` has rings of one skeleton joined in a row, which its name takes as one (P-28.2.1). */
+export function joinedAlike(input: LocantsInput): boolean {
+  const c = contextOf(input);
+  return assembliesOf(c, c.systems.map((_, k) => k)).length > 0;
 }
 
 /** A ring system's facts for P-44.2.1 (a) to (g). */
