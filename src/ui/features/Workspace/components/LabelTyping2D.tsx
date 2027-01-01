@@ -32,6 +32,8 @@ import { useEditor, useEditorStore } from "../store";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { labelBegunOnSelection, labelKey, labelReading, mayWrite } from "../utils/labelTyping";
+import { isBoldChord } from "../../../../lib/doc/shortcuts";
+import { boldTyped } from "../utils/boldKey";
 import { LabelWords } from "../utils/labelWords";
 import { pageAt } from "../utils/page";
 import { begunOver } from "../utils/wordsTyped";
@@ -302,14 +304,14 @@ function Typing({ session }: { session: Session }) {
   // the field: made as it is written, given the keys, laid at the caret - gone once it is kept or let go
   useLayoutEffect(() => {
     if (!typing) return;
-    const { field: f, dispose } = pageField(gl.domElement, ed, { label: "Label", lines: false, keep: (byEnter) => finishing.current(true, byEnter), letGo: () => finishing.current(false) });
+    const { field: f, dispose } = pageField(gl.domElement, ed, { label: "Label", lines: false, keep: (byEnter) => finishing.current(true, byEnter), letGo: () => finishing.current(false), key: (e) => isBoldChord(e) && boldTyped(store) });
     field.current = f;
     f.sync();
     return () => {
       dispose();
       field.current = null;
     };
-  }, [ed, gl, typing]);
+  }, [ed, gl, store, typing]);
   const caretRef = useWriting(ed, field, () => setTick((t) => t + 1));
   usePressAmong({ ed, field, among, world, off: !typing });
 

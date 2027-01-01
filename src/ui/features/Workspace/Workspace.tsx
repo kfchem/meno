@@ -180,6 +180,7 @@ import { ArrivingPill, LayingSaid } from "./components/LayingPill";
 import {
   chargeStep,
   clipboardIntent,
+  isBoldKey,
   isCleanUpKey,
   isDeleteKey,
   isFitKey,
@@ -214,6 +215,7 @@ import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
 import { labelSidesOf } from "./utils/labelSide";
+import { boldSelected } from "./utils/boldKey";
 import { labelWeightOf } from "./utils/labelWeight";
 import type { LabelSide } from "../../../lib/layout/names";
 import { labelSetOf } from "../../../lib/chem/layout2d";
@@ -1549,6 +1551,9 @@ function WorkspaceContent({
           askedNext();
           void whileOnItsWay(tabId, () => clip.paste(pasteTarget(), !pointed()));
         }
+      } else if (isBoldKey(e) && !busy && !st.presenting) {
+        // the words of what is selected bold, or regular again (utils/boldKey) - the key left to the browser where there are none; held down, once
+        if (e.repeat ? selected : boldSelected(store, editorLayoutOptions(styleOf(st.docStyle)))) e.preventDefault();
       } else if (isFillKey(e) && st.textsOpen && (st.pdfShown != null || st.textShown != null)) {
         // the PDF or text in the column filling the workspace, or back beside the canvas
         e.preventDefault();

@@ -5,7 +5,7 @@
  * nothing of which places are open or how many ways they go: that is Meno's.
  */
 import { askedAs, isAsAsked, namedBack } from "../../../../lib/chem/askedAs";
-import { automorphismGroup, identityKey, type IdentityInput } from "../../../../lib/chem/identity";
+import { automorphismGroup, identityKey, tellingTogether, type IdentityInput } from "../../../../lib/chem/identity";
 import { decidesAny, decidingWaited, firstWayOf, isomersOf, openDeciding, type Deciding, type Stereoisomer } from "../../../../lib/chem/isomers";
 import { tiesOf } from "../../../../lib/chem/perception/stereo/ties";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
@@ -214,8 +214,11 @@ export function asGiven(read: BlocksRead, molblocks: readonly string[], isomer: 
     const t = g.atoms[k].tetra!;
     return identityKey({ ...g, atoms: g.atoms.map((x, i) => (i === k ? { ...x, tetra: { ...t, volume: t.volume > 0 ? -1 : 1 } } : x)) }) !== here;
   };
+  // (and those that turned alone make the same stereoisomer, but not turned together: lib/chem/identity `tellingTogether`)
+  const alone = new Set(g.atoms.flatMap((a, k) => (a.tetra && stereogenic(k) ? [k] : [])));
+  const together = tellingTogether(g, g.atoms.flatMap((a, k) => (a.tetra && !alone.has(k) ? [k] : [])));
   const centres = g.atoms.flatMap((a, k) => {
-    if (!a.tetra || !stereogenic(k)) return [];
+    if (!a.tetra || (!alone.has(k) && !together.has(k))) return [];
     const c = inputAt[k];
     const neighbours = a.tetra.neighbours.flatMap((n) => (n >= 0 ? [inputAt[n]] : drawnH(c) != null ? [drawnH(c)] : []));
     return [{ atom: c, neighbours, sense: a.tetra.volume }];
