@@ -357,7 +357,7 @@ export function impossibleCentres(input: IdentityInput): Set<number> {
  */
 export function cipLabels(
   input: IdentityInput,
-  ask?: { centres?: Iterable<number>; bonds?: Iterable<number>; axes?: Iterable<number>; cumulated?: Iterable<number> },
+  ask?: { centres?: Iterable<number>; bonds?: Iterable<number>; axes?: Iterable<number>; cumulated?: Iterable<number>; /** By the ligands alone, whether or not the rings can be built so: for who is still setting hands, not for what is shown. */ anyWay?: boolean },
 ): { centres: Map<number, CipResult>; bonds: Map<number, CipResult>; axes: Map<number, CipResult>; cumulated: Map<number, CipResult> } {
   // (a double bond in a ring of seven atoms or fewer has no E or Z, whoever wrote a side on it: dropped before anything is labelled
   //  or ranked, as identity drops it - perception/stereo/candidates `smallRingSidesDropped`)
@@ -400,7 +400,7 @@ export function cipLabels(
   const atomsAsked = ask?.centres ? [...ask.centres] : input.atoms.map((_, i) => i);
   const bondsAsked = ask?.bonds ? [...ask.bonds] : input.bonds.map((_, i) => i);
   // (a tied pair - a cage's bridgeheads, a small fused bicycle's junctions - both given, the impossible way round: neither labelled, said)
-  const impossible = impossibleCentres(input);
+  const impossible = ask?.anyWay ? new Set<number>() : impossibleCentres(input);
   for (const c of atomsAsked) {
     if (!input.atoms[c]?.tetra) continue;
     centres.set(c, impossible.has(c) ? no("impossible") : onUnit(agreed(p, (q) => centre(q, c), variants), { kind: "centre", at: c }));
