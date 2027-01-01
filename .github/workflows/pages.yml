@@ -12,6 +12,7 @@ on:
       - "site/**"
       - "scripts/site/release.mjs"
       - "scripts/site/manual.mjs"
+      - "scripts/site/sitemap.mjs"
       - ".github/workflows/pages.yml"
   release:
     types: [published]
@@ -32,11 +33,24 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      # node's own modules only: nothing to install
+      # node's own modules only: nothing to install for these two
       - run: node scripts/site/release.mjs site _site
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: node scripts/site/manual.mjs site/manual _site/manual
+      # The element for web pages, which the page embed/ shows at work: as the last release has it, as the downloads
+      # beside it are. (`bundled/` is for sites that are built, and no page of this one asks for it.)
+      - name: The element, as released
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          git worktree add --detach "$RUNNER_TEMP/released" "$tag"
+          cd "$RUNNER_TEMP/released"
+          npm ci
+          npm run build-web
+          rsync -a --exclude bundled dist-web/ "$GITHUB_WORKSPACE/_site/meno/"
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
