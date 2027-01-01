@@ -248,11 +248,13 @@ type Way = { without: ReadonlySet<number>; doubled: readonly number[] };
 
 /**
  * The place a ring's group without one is held by in general use; null where there is no such use. Of a ring by its own word the table says it; a
- * triazole is held by the nitrogen that has its hydrogen, and so is an azepine with hydro prefixes, which is an amine like piperidine.
+ * triazole, benzotriazole too, is held by the nitrogen that has its hydrogen, and so is an azepine with hydro prefixes, which is an amine like piperidine.
  */
 function heldBy(r: Bare, row: Row | undefined, hydrogens: readonly string[], hydro: boolean): string | null {
   const isN = (l: string) => r.atoms[r.locants.indexOf(l)]?.el === "N";
   const own = hydrogens.find(isN);
+  // (benzotriazole, like 1H-1,2,3-triazole)
+  if (r.bonds.length === r.atoms.length + 1 && r.atoms.length === 9 && r.atoms.filter((a) => a.el === "N").length === 3 && ["1", "2", "3"].every(isN)) return own ?? "1";
   if (row) return row.heldBy ? (own && isN(row.heldBy) ? own : row.heldBy) : null;
   if (r.bonds.length !== r.atoms.length || r.atoms.some((a) => a.el !== "C" && a.el !== "N")) return null;
   const size = r.atoms.length;
@@ -995,9 +997,9 @@ export class Builder {
     const all = !end || (!need && !end.locants) ? [null] : end.locants ? [end.locants] : choices(r.atoms.map((a, i) => (r.locants[i] ? Math.floor(a.h / need) : 0)), end.n).map((w) => w.map((i) => r.locants[i]));
     // (a place that needs no more hydrogen goes before one that does: a pyridinecarbonitrile is not on nitrogen)
     const least = Math.min(...all.map((ls) => (ls ? forced(ls).length : 0)));
-    // (but the nitrogen with the ring's own hydrogen is one too where general use holds the ring by it: "imidazolyl")
+    // (but the nitrogen with the ring's own hydrogen is one too where general use holds the ring by it, "imidazolyl", and after the carbon in use: "pyrrolyl")
     const meant = end?.row.kind === "valence" && need === 1 && end.n === 1 && !end.locants ? heldBy(r, row, said, hydro.length > 0) : null;
-    const places = all.filter((ls) => !ls || forced(ls).length === least || ls[0] === meant);
+    const places = all.filter((ls) => !ls || forced(ls).length === least || ls[0] === meant || (meant && ls[0] === row?.hydrogen));
     const out = places.flatMap((locants) => {
       const given = new Set([...said, ...hydro.flatMap((h) => h.locants ?? [])].map(at));
       for (const l of forced(locants ?? [])) given.add(at(l));

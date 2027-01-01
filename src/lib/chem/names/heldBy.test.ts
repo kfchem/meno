@@ -24,7 +24,29 @@ describe("a ring group without its place", () => {
     expect(all(name)[0]).toBe(of(smiles));
     expect(all(name)).toHaveLength(ways);
   });
-  it("indolyl is held by its carbon 3 first", () => expect(all("2-indolylethanol").slice(0, 2)).toEqual([of("OCCc1c[nH]c2ccccc12"), of("OCCc1cc2ccccc2[nH]1")]));
+  // P-29.3.4, P-66.2.1
+  it.each([
+    ["4-carbazolylphenol", "Oc1ccc(cc1)n1c2ccccc2c2ccccc12"],
+    ["benzotriazolylmethanol", "OCn1nnc2ccccc12"],
+    ["4-(2H-benzotriazolyl)phenol", "Oc1ccc(cc1)n1nc2ccccc2n1"],
+    ["phthalimidoacetic acid", "OC(=O)CN1C(=O)c2ccccc2C1=O"],
+    ["4-maleimidylbenzoic acid", "OC(=O)c1ccc(cc1)N1C(=O)C=CC1=O"],
+    ["succinimidyl acetate", "CC(=O)ON1C(=O)CCC1=O"],
+    ["6-maleimidohexanoic acid", "OC(=O)CCCCCN1C(=O)C=CC1=O"],
+  ])("%s too", (name, smiles) => expect(all(name)[0]).toBe(of(smiles)));
+  it("benzimidazolyl and tetrazolyl are held by the carbon between two nitrogens first", () => {
+    expect(all("4-benzimidazolylphenol")[0]).toBe(of("Oc1ccc(cc1)c1nc2ccccc2[nH]1"));
+    expect(all("4-tetrazolylphenol")[0]).toBe(of("Oc1ccc(cc1)c1nnn[nH]1"));
+  });
+  it("pyrrolyl is held by carbon 2 first, and by its nitrogen after that", () => {
+    expect(all("di(pyrrolyl)methane")[0]).toBe(of("C(c1ccc[nH]1)c1ccc[nH]1"));
+    expect(all("4-pyrrolylphenol")).toEqual([of("Oc1ccc(cc1)c1ccc[nH]1"), of("Oc1ccc(cc1)n1cccc1"), of("Oc1ccc(cc1)c1cc[nH]c1")]);
+  });
+  it("indolyl is held by its carbon 3 first", () => {
+    const [first, ...later] = all("2-indolylethanol");
+    expect(first).toBe(of("OCCc1c[nH]c2ccccc12"));
+    for (const s of ["OCCc1cc2ccccc2[nH]1", "OCCn1ccc2ccccc12"]) expect(later).toContain(of(s));
+  });
   it("a place that is said is the one", () => {
     expect(all("4-(1H-imidazol-2-yl)phenol")).toEqual([of("Oc1ccc(cc1)c1ncc[nH]1")]);
     expect(all("2-(morpholin-2-yl)ethanol")).toEqual([of("OCCC1CNCCO1")]);

@@ -112,6 +112,12 @@ const CARBONYL: Row[] = [
   old("acetanilid(e)", "functional", `N(${RING})C(=O)C`, "P-66.1.1.3.4", ["N", ...SIX.map((l) => `${l}'`), "", "", "2"]),
   old("succinimid(e)", "functional", "O=C1NC(=O)CC1", "P-66.2.1", ["", "2", "1", "5", "", "4", "3"], { also: { N: "1" } }),
   old("maleimid(e)", "functional", "O=C1NC(=O)C=C1", "P-66.2.1", ["", "2", "1", "5", "", "4", "3"], { also: { N: "1" } }),
+  // (as groups they are held by nitrogen, where no number says a carbon)
+  ...["o", "yl"].flatMap((end) => [
+    old(`succinimid${end}`, "prefix", "*N1C(=O)CCC1=O", "P-66.2.1", ["1", "2", "", "3", "4", "5", ""]),
+    old(`maleimid${end}`, "prefix", "*N1C(=O)C=CC1=O", "P-66.2.1", ["1", "2", "", "3", "4", "5", ""]),
+    old(`phthalimid${end}`, "prefix", "*N1C(=O)C2=CC=CC=C2C1=O", "P-66.2.1", ["2", "1", "", "", "7", "6", "5", "4", "", "3", ""]),
+  ]),
   old("phthalimid(e)", "functional", "O=C1NC(=O)C2=CC=CC=C21", "P-66.2.1", ["", "1", "2", "3", "", "", "4", "5", "6", "7", ""], {
     also: { N: "2" },
     // (the places of phthalic acid, as its anhydride has them, P-65.7.7.1: the rules show this word with a group on nitrogen only, so both are read)
