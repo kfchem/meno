@@ -4,7 +4,7 @@
  */
 import type { Piece } from "./build";
 import type { Ending } from "./grammar";
-import { HYDROGEN, METAL_AMIDE } from "./table/ions";
+import { HYDROGEN, IONS, METAL_AMIDE } from "./table/ions";
 import * as say from "./refusals";
 
 type Read<T> = T | { stopped: { said: string; at: number; to: number } };
@@ -13,6 +13,11 @@ type Charges = { /** Whether the whole has a charge. */ net: boolean; /** Whethe
 
 /** Whether an anion's name says how many hydrogens are left: an ester of two words does not ("methyl phosphate"), but where it names one or its groups have the cation. An amide of no acid is the word of a metal's salt. */
 const saidWhole = (name: string, { plus }: Charges): boolean => plus || (!name.toLowerCase().endsWith(METAL_AMIDE) && (!name.includes(" ") || name.toLowerCase().includes(HYDROGEN)));
+
+const lastOf = (word: string): string => word.slice(-3).toLowerCase();
+const LAST = { cation: new Set(IONS.filter((r) => r.ion === "cation").map((r) => lastOf(r.word))), anion: new Set(IONS.filter((r) => r.ion === "anion").map((r) => lastOf(r.word))) };
+/** Whether a name can be an ion's by its last letters: asked first, as reading a name again takes as long as reading it did. */
+const endsAs = (name: string, role: "cation" | "anion"): boolean => LAST[role].has(lastOf(name.replace(/[)\]}]+$/, "")));
 
 /** What is no compound's name may be an ion's: a cation, an anion, or a zwitterion, whose name ends as that of an anion (P-74.2.2). */
 export function orIon<T extends object>(name: string, compound: Read<T>, charges: (read: T) => Charges, as: (role: "cation" | "anion") => Read<T>): Read<T> {
@@ -23,6 +28,7 @@ export function orIon<T extends object>(name: string, compound: Read<T>, charges
     return "stopped" in anion ? compound : anion;
   }
   for (const role of ["cation", "anion"] as const) {
+    if (!endsAs(name, role)) continue;
     const ion = as(role);
     if (!("stopped" in ion) && (role === "cation" || saidWhole(name, charges(ion)))) return ion;
   }
