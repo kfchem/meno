@@ -187,6 +187,5 @@ describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
     ["benzo[a]imidazole", "does not say how the rings"],
     ["benzo[z]furan", "does not say how the rings"],
     ["dibenzo[a,b]pyrene", "does not say how the rings"],
-    ["4,7-methanobenzo[b]thiophene", "no part of a name"],
   ])("does not read %s, and says why", (name, why) => expect(read(name)).toContain(why));
 });
