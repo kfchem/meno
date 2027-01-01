@@ -9,7 +9,9 @@ import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
 import { namingOf, type Naming, type Way } from "../perception/locants";
 import { CLASS, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
+import { PHOSPHORUS_GROUPS } from "./table/others";
 import { atomParent, type AtomParent } from "./writeAcids";
+import { KEPT_HYDROGEN } from "./table/others";
 import { hydrideUnsettled } from "./writeHydrides";
 import { saltWritten } from "./writeSalts";
 import * as say from "./refusals";
@@ -136,14 +138,14 @@ function cited(items: readonly Item[], told: (locant: string) => boolean): { tex
   return { text, order };
 }
 
-/** An ester's groups, words of their own before the acid's, in alphanumerical order (P-65.6.3.3); `placed`: with their locants where they differ. */
-function apart(items: readonly Item[], placed: boolean): string {
+/** An ester's groups, words of their own before the acid's, in alphanumerical order (P-65.6.3.3); `placed`: with their locants where they differ, or always. */
+function apart(items: readonly Item[], placed: boolean | "always"): string {
   const alike = new Map<string, Item[]>();
   for (const i of items) alike.set(i.part.text, [...(alike.get(i.part.text) ?? []), i]);
-  const told = alike.size > 1 && placed;
+  const told = placed === "always" || (alike.size > 1 && placed);
   return [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
     const many = times(g.length, g[0].part.grouped);
-    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + (many && !g[0].part.plain ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && !g[0].part.plain) || (placed === "always" && g[0].part.grouped) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
   }).join(" ");
 }
 
@@ -279,6 +281,9 @@ class Writer {
     const el0 = this.m.atoms[x].el;
     for (const row of ROWS) {
       if (row.kind !== "prefix" || /amido$/.test(row.word) !== amide) continue;
+      const held = PHOSPHORUS_GROUPS[row.word];
+      const on = this.near[x].filter((n) => n.to !== from && n.order === 1);
+      if (held && ((row.filled ?? on.length) !== on.length || on.some((n) => this.m.atoms[n.to].el !== held))) continue;
       // (an atom of a ring is no "amino" or "oxy")
       if (ways.some((w) => w.atoms.includes(x)) && !/^\d/.test(row.locants?.[fragmentOf(row).joins[0].atom] ?? "")) continue;
       const numbered = places(row) && ways.length > 0;
@@ -289,9 +294,9 @@ class Writer {
         if (row.needs && !row.locants?.includes("*")) continue;
         if (row.needs && this.m.atoms[x].el === "C" && this.near[x].some((n) => n.to !== from && !at.includes(n.to) && !/^[ONS]$/.test(this.m.atoms[n.to].el))) continue;
         if (best && best.size > at.length) continue;
-        // (a word without a ring is not laid on a ring's carbon)
+        // (a word without a ring is not laid on a ring's carbon, nor "sulfamoyl" on a ring's N)
         const f = fragmentOf(row);
-        if (f.bonds.length < f.atoms.length && at.some((a) => this.m.atoms[a].el === "C" && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
+        if (f.bonds.length < f.atoms.length && at.some((a) => (this.m.atoms[a].el === "C" || (this.m.atoms[a].el === "N" && el0 === "S")) && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
         // (a chain that goes on has its name by its length)
         if (places(row) && !ways.length && el0 === "C" && !this.naming.substituent(x, from).some((w) => w.atoms.every((a) => at.includes(a)))) continue;
         const inside = new Set([...at, from]);
@@ -340,9 +345,11 @@ class Writer {
       const on = this.near[x].filter((n) => n.to !== from);
       const rest = on.filter((n) => n.order === 1);
       const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
-      if (rest.length !== 1 || oxygens !== on.length - 1 || oxygens !== f.atoms.filter((a) => a.el === "O").length || this.m.atoms[rest[0].to].el !== "C") continue;
+      if (rest.length !== 1 || oxygens !== on.length - 1 || oxygens !== f.atoms.filter((a) => a.el === "O").length || !/^[CN]$/.test(this.m.atoms[rest[0].to].el)) continue;
       const r = rest[0].to;
       const inRing = this.near[r].some((n) => this.inRing(r, n.to));
+      // (the acid of a ring's N: "piperidine-1-sulfonyl")
+      if (this.m.atoms[r].el === "N" && !(inRing && this.m.atoms[x].el === "S" && amide == null)) continue;
       const end = row.at === "end";
       if (end ? inRing || this.m.atoms[x].el !== "C" : f.atoms[f.joins[0].atom].el !== this.m.atoms[x].el || (this.m.atoms[x].el === "C" && !inRing)) continue;
       const units = end ? this.naming.substituent(x, from) : this.naming.substituent(r, x);
@@ -388,6 +395,12 @@ class Writer {
     return /^(S|Se|Te)$/.test(el) && onN && !(el === "S" && twice.length === 2);
   }
 
+  /** How many O a sulfur atom has that has two bonds besides and nothing else (P-64.4.2); 0 for any other atom. */
+  private oxides(a: number): number {
+    const oxo = this.near[a].filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
+    return this.m.atoms[a].el === "S" && !this.m.atoms[a].charge && !this.m.atoms[a].hs && this.near[a].length === oxo + 2 && this.near[a].every((n) => n.order === 1 || this.m.atoms[n.to].el === "O") ? oxo : 0;
+  }
+
   /** The word of a ring with atoms that are not carbon, its hydrogen with it, by ./rings. `held`: the ring's atoms with a suffix or free valence that a double bond has no room beside. */
   private ringOf(w: Way, held: ReadonlySet<number>, alone: boolean): { word: string; before: string; added: string[] | null; unsaturated: boolean; sure: boolean } {
     const els = w.atoms.map((a) => this.m.atoms[a].el);
@@ -395,13 +408,16 @@ class Writer {
     if (this.fused(w)) return { ...this.fusedOf(w, held), unsaturated: false };
     if (this.caged(w)) return this.cageOf(w);
     const one = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && this.near[a].some((n) => n.to === w.atoms[(i + 1) % els.length]) && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2);
-    const usual = w.atoms.every((a) => this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
+    const high = new Map(w.atoms.flatMap((a, i): [number, number][] => (this.oxides(a) ? [[i, 2 + 2 * this.oxides(a)]] : [])));
+    const usual = w.atoms.every((a, i) => high.has(i) || this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
     if (!one || !usual) throw new NoName(say.noRing);
-    const single = w.atoms.flatMap((a, i) => (bondsOf(els[i]) > 2 && !this.near[a].some((n) => n.order === 2 && w.atoms.includes(n.to)) ? [i] : []));
+    const single = w.atoms.flatMap((a, i) => ((bondsOf(els[i]) > 2 || high.has(i)) && !this.near[a].some((n) => n.order === 2 && w.atoms.includes(n.to)) ? [i] : []));
     const on = single.filter((i) => held.has(w.atoms[i]));
-    const made = els.length > 10 ? { before: replacing(els, numeral, alone), word: word("ring") + bare(numeral(els.length)), added: null, sure: true } : ringWord(els, single, on, numeral);
+    if (high.size && els.length > 10) throw new NoName(say.noRing);
+    const made = els.length > 10 ? { before: replacing(els, numeral, alone), word: word("ring") + bare(numeral(els.length)), added: null, sure: true } : ringWord(els, single, on, numeral, high);
     if (!made || this.unsaturated(w).some((u) => u.order > 2)) throw new NoName(say.noRing);
-    return { ...made, unsaturated: els.length > 10 };
+    // (which of several such atoms is numbered first is not settled here)
+    return { ...made, sure: made.sure && (!high.size || els.filter((el) => el === "S").length === 1), unsaturated: els.length > 10 };
   }
 
   /**
@@ -816,6 +832,12 @@ class Writer {
     return stated.some((c) => orbit.some((o, x) => o === orbit[c] && !this.centres.has(x))) && stated.some((c) => new Set(this.near[c].map((n) => orbit[n.to])).size < this.near[c].length);
   }
 
+  /** A sulfonyl group on an N of a ring. With no group above the ketones beside it, whether it is such a group itself (P-64.4.1) or stays a prefix is not said by the rules: its name is not said to be the preferred one. */
+  private sulfonylOnRing(): boolean {
+    return this.m.atoms.some((a, x) => a.el === "S" && !this.near[x].some((n) => this.inRing(x, n.to)) && this.near[x].filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length === 2
+      && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => this.inRing(n.to, o.to))));
+  }
+
   /** A row of like rings is named as a substituent somewhere. */
   private hung = false;
 
@@ -845,7 +867,7 @@ class Writer {
     const acids = this.naming.acids;
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
-    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !(acids > 1 && w.principal.length < acids);
+    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!esters.length) return { name: best.text, sure };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const items = esters.map((g): Item => {
@@ -856,22 +878,33 @@ class Writer {
     return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure) };
   }
 
+  /** The first principal group of the parent. */
+  get principal(): Way["principal"][number] | undefined {
+    return this.naming.parents[0].principal[0];
+  }
+
   /** The name on a parent of ./writeAcids: its groups, and an ester's words before them. */
   onAtoms(p: AtomParent): { name: string; sure: boolean } {
-    const first = this.naming.parents[0].principal[0];
+    const first = this.principal;
     if (first && first.rank <= p.after) throw new NoName(say.noClass("oxoacid"));
     const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
-    const ways = (p.on.length > 1 ? [p.on, [...p.on].reverse()] : [p.on]).map((on) => {
-      const items = on.flatMap(({ atom, groups }, k): Item[] => groups.map((g) => ({ locant: String(2 * k + 1), part: this.part(g, atom) })));
-      const told = p.room > 0 && items.length > 1 && !(items.length === p.room && items.every((i) => i.part.text === items[0].part.text));
+    // (the nitrogens of an amide take N, N' and N'' in every way, as the two ends of a row take its numbers)
+    const turns = p.letters ? inEveryOrder(p.on.slice(1)).map((rest) => [p.on[0], ...rest]) : p.on.length > 1 ? [p.on, [...p.on].reverse()] : [p.on];
+    const ways = turns.map((on) => {
+      const items = on.flatMap(({ atom, groups }, k): Item[] => groups.map((g) => ({ locant: p.letters ? this.m.atoms[atom].el + "'".repeat(Math.max(0, k - 1)) : String(2 * k + 1), part: this.part(g, atom) })));
+      const told = (p.letters || (p.room > 0 && items.length > 1)) && !(items.length === p.room && items.every((i) => i.part.text === items[0].part.text));
       return { items, ...cited(items, () => told) };
     });
-    const set = (w: (typeof ways)[number]) => w.items.map((i) => Number(i.locant)).sort((a, b) => a - b);
-    const { items, text } = ways.sort((a, b) => compare(set(a), set(b)) || compare(a.order.map(Number), b.order.map(Number)))[0];
-    const esters = p.esters.map(({ o, r }): Item => ({ locant: "", part: this.part(r, o) }));
-    return { name: (esters.length ? `${apart(esters, false)} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: links < 4 && [...items, ...esters].every((i) => i.part.sure) };
+    // (a letter by its primes: how many stand on phosphorus is the same in every way)
+    const rank = (locant: string) => (p.letters ? locant.length : Number(locant));
+    const set = (w: (typeof ways)[number]) => w.items.map((i) => rank(i.locant)).sort((a, b) => a - b);
+    const { items, text } = ways.sort((a, b) => compare(set(a), set(b)) || compare(a.order.map(rank), b.order.map(rank)))[0];
+    const esters = p.esters.map(({ o, r }): Item => ({ locant: p.onOxygen ? this.m.atoms[o].el : "", part: this.part(r, o) }));
+    return { name: (esters.length ? `${apart(esters, p.onOxygen ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: links < 4 && [...items, ...esters].every((i) => i.part.sure) };
   }
 }
+
+const inEveryOrder = <T>(all: readonly T[]): T[][] => (all.length < 2 ? [[...all]] : all.flatMap((x, i) => inEveryOrder(all.filter((_, k) => k !== i)).map((rest) => [x, ...rest])));
 
 /** How many rings there are. */
 const rings = (m: IdentityInput) => m.bonds.length - m.atoms.length + 1;
@@ -938,8 +971,12 @@ export function drafted(input: IdentityInput, fourOnN = false, seen?: IdentityIn
   const groups = m.groups ?? [];
   if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
   try {
-    const own = groups.length ? null : atomParent(m);
-    const writer = new Writer(m, false, own?.seen ?? seen);
+    let own = groups.length ? null : atomParent(m);
+    let writer = new Writer(m, false, own?.seen ?? seen);
+    if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
+      writer = new Writer(m, false, own.group.seen);
+      own = null;
+    }
     let { name, sure } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true).name());

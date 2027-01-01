@@ -554,11 +554,11 @@ const KEPT = 256;
 /**
  * `ask` as one question: every search made in it, by whatever it calls, is counted together (`QUESTION`). One asked within another is a
  * part of that one. Where the count runs out every search left is cut at its first way, and all that says whether it is `complete` says
- * that it is not (`ranOut`).
+ * that it is not (`ranOut`). `most`: another limit, a test's.
  */
-export function oneQuestion<T>(ask: () => T): T {
+export function oneQuestion<T>(ask: () => T, most = QUESTION): T {
   if (question) return ask();
-  question = { left: QUESTION, out: false, kept: new Map() };
+  question = { left: most, out: false, kept: new Map() };
   try {
     return ask();
   } finally {

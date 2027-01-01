@@ -150,7 +150,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
               add({ rank: CLASS.anhydride, name: "anhydride", built: false, at: c, atoms: [c, oxo, x] });
               continue;
             }
-            if (z != null && el(z) === "C") add({ rank: CLASS.carboxylicEster, name: "ester", built: true, at: on ?? c, carbon: c, atoms: [c, oxo, x], away: z });
+            // (an N of a ring there is the ester's group as a carbon is: P-65.6.3.4.1)
+            if (z != null && (el(z) === "C" || (el(z) === "N" && inRing[z]))) add({ rank: CLASS.carboxylicEster, name: "ester", built: true, at: on ?? c, carbon: c, atoms: [c, oxo, x], away: z });
             else if (z != null && el(z) === "O") add({ rank: CLASS.carboxylicAcid, name: "peroxy acid", built: false, at: c, atoms: [c, oxo, x] });
             else add({ rank: CLASS.carboxylicEster, name: "pseudoester", built: false, at: c, atoms: [c, oxo, x] });
             continue;
@@ -222,6 +223,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     if (e === "S" || e === "Se" || e === "Te") {
       const oxos = around[c].filter((x) => x.order === 2 && el(x.to) === "O").map((x) => x.to);
       const s1 = singles(c);
+      // (in a ring, each O on S is a heterone, of the class of the ketones: P-64.4.2)
+      if (e === "S" && inRing[c] && oxos.length >= 1 && around[c].length === oxos.length + 2 && s1.length === 2 && s1.every((x) => inRing[x])) {
+        for (const o of oxos) add({ rank: CLASS.ketone, name: "ketone", built: true, at: c, atoms: [c, o] });
+        continue;
+      }
       if (e === "S" && oxos.length >= 1) {
         const carbon = s1.find((x) => el(x) === "C");
         const rest = s1.filter((x) => x !== carbon);
@@ -252,6 +258,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             continue;
           }
         }
+        // (a sulfonyl group on an N of a ring: a group on that ring, P-65.3.2.2.2; no amide is named on such an N, P-66.1.3)
+        if (e === "S" && !inRing[c] && oxos.length === 2 && s1.length === 2 && s1.some((x) => el(x) === "C") && s1.some((x) => el(x) === "N" && inRing[x])) continue;
         // (an S(=O) with OH or O-C but not on carbon - a sulfate, a sulfamic acid: an oxoacid, not built)
         if (s1.some((x) => isOH(x, c) || el(x) === "N" || (el(x) === "O" && singles(x).length === 2))) {
           add({ rank: CLASS.oxoacid, name: "sulfur oxoacid", built: false, at: c, atoms: [c, ...oxos] });

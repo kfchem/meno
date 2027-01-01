@@ -1,19 +1,22 @@
 /**
  * The name of a fused system from its parts, where it has none of its own (P-25.3.1.3): which ring or rings are the last part (P-25.3.2.4), what
- * is put on them, and the letters and places as low as they can be (P-25.3.4.2.4). One order is written: a part fused to a part that is itself put
- * on the last is not, nor two last parts about one ring (P-25.3.7). `sure`: each choice was made by a rule of the text that is built.
+ * is put on them, and the letters and places as low as they can be (P-25.3.4.2.4). Written too: last parts alike about one in the middle
+ * (P-25.3.7.1), and one part on a part that is itself on the last (P-25.3.4.1.1); neither with more rings beside them. `sure`: each choice was made by a rule of the text that is built.
  */
 import { factsOf } from "../perception/facts";
 import { longestRow, outlineOf } from "../perception/locantFusion";
 import { fusedNumberings } from "../perception/locants";
 import { monocycleWord } from "./rings";
 import { CONTRACTED, CONTRACTED_ELSE, HYDROCARBONS } from "./table/fusion";
+import { TABLE } from "./table/index";
 
 type Bond = { a: number; b: number };
 /** One numbering of a part: its atoms, the locant of each. */
 type Way = { atoms: number[]; locants: string[] };
 type Part = { rings: number[]; atoms: number[]; word: string; places: string; ways: Way[]; /** Carbon alone, one ring: no places said. */ plain: boolean; /** Benzene and a ring of other atoms (P-25.2.2.4). */ benzo: boolean };
-type Put = { part: Part; letters: number[]; at: string[] };
+/** `outer`: a part on this one in turn, the places it is joined by, and those of this one it is joined to. */
+type Put = { part: Part; letters: number[]; at: string[]; outer?: { part: Part; at: string[]; on: string[] } };
+type Made = { text: string; puts: Put[]; order: number[][] };
 
 /** The order of P-25.3.2.4 (a), and that of (f). */
 const FIRST = ["N", "O", "S", "Se"];
@@ -28,6 +31,9 @@ function order(p: readonly number[], q: readonly number[]): number {
 const sorted = (p: readonly number[]) => p.slice().sort((a, b) => a - b);
 const key = (l: string) => Number(/^\d+/.exec(l)![0]) * 100 + (/[a-z]/.test(l) ? l.charCodeAt(l.length - 1) - 96 : 0);
 const whole = (word: string) => word.replace(/[()]/g, "");
+const inOrder = (p: readonly number[][], q: readonly number[][]) => p.reduce((n, x, i) => n || order(x, q[i]), 0);
+/** "Bis" and "tris", before a name that begins with its places (P-25.3.4.1.3). */
+const timesOf = (n: number) => TABLE.find((r) => r.kind === "times" && r.value === n)?.word;
 
 /** `words`: the word of a fused system with a preferred name of its own, by its atoms in the order of their locants. */
 export function fusionWord(els: readonly string[], bonds: readonly Bond[], words: (els: readonly string[], bonds: readonly Bond[]) => string | undefined, many: (n: number) => string): { word: string; sure: boolean } | null {
@@ -134,19 +140,6 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
   let sure = level.every((p) => called(p) === called(top));
   const same = level.filter((p) => called(p) === called(top));
 
-  // (two of them about one part: another kind of name, P-25.3.7)
-  const core = (p: Part) => (p.benzo ? p.rings.filter((r) => !benzene(r)) : p.rings);
-  const twins = all.filter((p) => p.rings.length === core(top).length && partOf(core(top)) && called(p) === called(partOf(core(top))!));
-  for (const p of twins)
-    for (const q of twins) {
-      if (p === q || p.rings.some((r) => q.rings.includes(r))) continue;
-      for (const g of kin(rings.map((_, i) => i).filter((i) => !p.rings.includes(i) && !q.rings.includes(i)))) {
-        if (![p, q].every((x) => g.some((r) => meet[r].some((m) => x.rings.includes(m))))) continue;
-        if (!g.some((r) => called(partOf([r]) ?? p) === called(p))) return null;
-        sure = false;
-      }
-    }
-
   const prefix = (p: Part) => {
     if (p.plain) return p.word;
     const word = whole(p.word);
@@ -154,11 +147,51 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
     if (p.benzo && fused && CONTRACTED[fused[1]]) return `benzo${CONTRACTED[fused[1]][0]}`;
     return (!CONTRACTED_ELSE.has(word) && CONTRACTED[word]?.[0]) || `${word.replace(/e$/, "")}o`;
   };
-  type Made = { text: string; puts: Put[]; order: number[][] };
+  const doubt = (last: Part) => doubted(els, rings, meet, sets.concat([rings.map((_, i) => i)]), (s) => !!partOf(s), last);
+
+  // (last parts alike about one in the middle come first, and a benzene ring is then no part of them: P-25.3.5.3, P-25.3.7)
+  const core = partOf(top.benzo ? top.rings.filter((r) => !benzene(r)) : top.rings);
+  const twins = core ? all.filter((p) => p.rings.length === core.rings.length && called(p) === called(core)) : [];
+  const about = twinsAbout(twins, rings.map((_, i) => i), meet, kin);
+  if (about.length) {
+    const most = Math.max(...about.map((a) => a.last.length));
+    // (the most last parts, then the senior one in the middle: P-25.3.7.1, P-25.3.4.2.1 (e))
+    const built = about.flatMap(({ last, middle }) => {
+      const part = last.length === most && middle ? partOf(middle) : null;
+      return part ? [{ last, part }] : [];
+    }).sort((p, q) => senior(p.part, q.part));
+    if (!built.length) {
+      if (about.some((a) => !a.like)) return null;
+      sure = false;
+    } else {
+      if (core!.plain) return null;
+      const made = built.filter((m) => senior(m.part, built[0].part) === 0).flatMap(({ last, part }) => multiparent(last, part, rings, sides) ?? []);
+      made.sort((p, q) => inOrder(p.order, q.order));
+      if (!made.length) return null;
+      const { part } = built[0];
+      const named = core!.places ? `${timesOf(most)}([${core!.places}]${whole(core!.word)})` : `${many(most)}${core!.word}`;
+      const said = (m: Made) => `${part.places ? `[${part.places}]` : ""}${prefix(part)}${m.text}`;
+      const other = made.some((m) => inOrder(m.order, made[0].order) === 0 && m.text !== made[0].text) || built.some((m) => senior(m.part, part) === 0 && called(m.part) !== called(part));
+      const first = all.filter((p) => !p.benzo).sort(senior)[0];
+      // (pairs with more between them than one part, P-25.3.7.3, are not built)
+      const more = about.some((a) => a.last.length === most && !(a.middle && partOf(a.middle))) || about.some((a) => a.last.length < most && !built.some((m) => a.last.every((p) => m.last.includes(p))));
+      return { word: said(made[0]) + named, sure: !other && !more && !part.benzo && called(first) === called(core!) && !doubt(core!) };
+    }
+  }
+
   let best: Made | null = null;
+  // (of a part on a part: the first by P-25.3.4.2.1 and P-25.3.4.2.2 in the other order the text can be read in)
+  const deep: { made: Made; where: string; other: number[][] }[] = [];
+  let further = false;
   for (const base of same) {
-    const on = kin(rings.map((_, i) => i).filter((i) => !base.rings.includes(i))).map((g) => parts.find((p) => p.rings.join() === g.join()));
-    if (on.some((p) => !p)) continue;
+    const groups = kin(rings.map((_, i) => i).filter((i) => !base.rings.includes(i)));
+    const on = groups.map((g) => parts.find((p) => p.rings.join() === g.join()));
+    if (on.some((p) => !p)) {
+      const made = groups.length === 1 ? onPart(base, groups[0]) : [];
+      if (!made.length) further = true;
+      deep.push(...made);
+      continue;
+    }
     const alike = Math.max(...on.map((p) => on.filter((q) => called(q!) === called(p!)).length));
     for (const way of base.ways) {
       const edge = edgeOf(base, way, rings);
@@ -169,16 +202,88 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
       const places = cited.map((p) => p.at.map(key));
       // (P-25.3.4.2.1 (c), (d), (f), then P-25.3.4.2.4 (a) to (d))
       const ranks = cited.map((p) => p.part).sort(senior).flatMap((p) => rank(p).reduce<number[]>((n, x) => [...n, ...x], []));
-      const made = { text: textOf(cited, prefix, many), puts: cited, order: [[-cited.length], [-alike], ranks, sorted(cited.flatMap((p) => p.letters)), cited.flatMap((p) => p.letters), sorted(places.flat()), places.flat()] };
-      const first = best ? made.order.reduce((n, x, i) => n || order(x, best!.order[i]), 0) : -1;
+      const made: Made = { text: textOf(cited, prefix, many), puts: cited, order: [[0], [-cited.length], [-alike], ranks, sorted(cited.flatMap((p) => p.letters)), cited.flatMap((p) => p.letters), sorted(places.flat()), places.flat()] };
+      const first = best ? inOrder(made.order, best.order) : -1;
       if (first === 0 && made.text !== best!.text) sure = false;
       if (first < 0) best = made;
     }
   }
+  // (no part on a part where there is a way without, P-25.3.4.2.1 (b))
+  if (!best && deep.length) {
+    const least = (by: (d: (typeof deep)[number]) => number[][]) => deep.slice().sort((p, q) => inOrder(by(p), by(q)))[0];
+    best = least((d) => d.made.order).made;
+    const at = (w: string) => deep.filter((d) => d.where === w).sort((p, q) => inOrder(p.made.order, q.made.order))[0];
+    const kinds = [...new Set(deep.map((d) => d.where))].map(at).sort((p, q) => inOrder(p.other, q.other));
+    const ties = deep.some((d) => inOrder(d.made.order, best!.order) === 0 && d.made.text !== best!.text);
+    if (further || ties || kinds[0].made.text !== best.text) sure = false;
+  }
   if (!best || !best.text) return null;
   const last = top.plain ? `[${rings[top.rings[0]].length}]annulen(e)` : `${top.places ? `[${top.places}]` : ""}${top.word}`;
   const text = top.plain && best.puts.length === 1 && best.puts[0].part.plain ? best.puts[0].part.word : best.text;
-  return { word: text + last, sure: sure && !doubted(els, rings, meet, sets.concat([rings.map((_, i) => i)]), (s) => !!partOf(s), top) };
+  return { word: text + last, sure: sure && !doubt(top) };
+
+  /** Every way the senior part of a group is on the last one and the rest of the group, one part, on it (P-25.3.4.2.2); none where that is not built. */
+  function onPart(base: Part, group: readonly number[]) {
+    const beside = parts.filter((p) => p.rings.length < group.length && p.rings.every((r) => group.includes(r)) && p.rings.some((r) => meet[r].some((m) => base.rings.includes(m)))).sort(senior);
+    return beside.filter((p) => senior(p, beside[0]) === 0).flatMap((inner) => {
+      const rest = group.filter((r) => !inner.rings.includes(r));
+      const outer = parts.find((p) => p.rings.join() === rest.join());
+      const both = outer ? inner.atoms.filter((a) => outer.atoms.includes(a)) : [];
+      if (!outer || both.length !== 2 || outer.atoms.some((a) => base.atoms.includes(a))) {
+        further = true;
+        return [];
+      }
+      if (called(inner) !== called(beside[0])) sure = false;
+      return base.ways.flatMap((way) => inner.ways.flatMap((mine) => {
+        const edge = edgeOf(base, way, rings);
+        const put = edge && putOn(inner, edge, sides, [mine], true);
+        if (!put) return [];
+        return [both, both.slice().reverse()].flatMap((pair) => outer.ways.map((theirs) => {
+          const [on, at] = [mine, theirs].map((w) => pair.map((a) => w.locants[w.atoms.indexOf(a)]));
+          const text = `${outer.places ? `[${outer.places}]` : ""}${prefix(outer)}[${outer.plain ? "" : `${at.map((l) => `${l}'`).join()}:`}${on.join()}]${inner.places ? `[${inner.places}]` : ""}${prefix(inner)}[${put.at.join()}-${put.letters.map((l) => String.fromCharCode(97 + l)).join("")}]`;
+          const [first, second] = [inner, outer].map((p) => rank(p).reduce<number[]>((n, x) => [...n, ...x], []));
+          const letters = [sorted(put.letters), put.letters];
+          const [own, here, there] = [put.at, on, outer.plain ? [] : at].map((l) => [sorted(l.map(key)), l.map(key)]);
+          // (P-25.3.4.2.1 (f), then P-25.3.4.2.4 (a) to (h); `other`: P-25.3.4.2.2 (b) and (c) before the part on it and the letters)
+          return { made: { text, puts: [{ ...put, outer: { part: outer, at, on } }], order: [[1], [-1], [-1], first, second, ...letters, ...own, ...here, ...there] }, where: `${base.rings.join()} ${inner.rings.join()}`, other: [first, ...own, second, ...letters, ...here, ...there] };
+        }));
+      }));
+    });
+  }
+}
+
+/**
+ * Last parts alike, two or three, that do not meet and have the same rings between them (P-25.3.7): `middle`, those rings where nothing else is
+ * left; `like`: one between them is the same again.
+ */
+function twinsAbout(twins: readonly Part[], all: readonly number[], meet: readonly number[][], kin: (from: readonly number[]) => number[][]): { last: Part[]; middle?: number[]; like: boolean }[] {
+  const apart = (p: Part, q: Part) => !p.rings.some((r) => q.rings.includes(r) || meet[r].some((m) => q.rings.includes(m)));
+  const pairs = twins.flatMap((p, i) => twins.slice(i + 1).filter((q) => apart(p, q)).map((q) => [p, q]));
+  const threes = pairs.flatMap(([p, q]) => twins.slice(twins.indexOf(q) + 1).filter((t) => apart(p, t) && apart(q, t)).map((t) => [p, q, t]));
+  return [...pairs, ...threes].flatMap((last) => {
+    const rest = kin(all.filter((r) => !last.some((p) => p.rings.includes(r))));
+    return rest.filter((g) => last.every((p) => g.some((r) => meet[r].some((m) => p.rings.includes(m))))).map((g) => ({ last, middle: rest.length === 1 ? g : undefined, like: twins.some((p) => p.rings.every((r) => g.includes(r))) }));
+  });
+}
+
+/** The places and letters of last parts about one in the middle, as low as they can be (P-25.3.4.2.4 (a) to (d)); null where one is not on a side. */
+function multiparent(last: readonly Part[], middle: Part, rings: readonly (readonly number[])[], sides: readonly ReadonlySet<string>[]): Made | null {
+  let best: Made | null = null;
+  for (const way of middle.ways) {
+    const each = last.map((p) => p.ways.flatMap((own) => {
+      const edge = edgeOf(p, own, rings);
+      // (the letters are those of the last part, the places those of the middle one)
+      return (edge && putOn(middle, edge, sides, [way], true)) || [];
+    }));
+    for (const puts of each.reduce<Put[][]>((all, some) => all.flatMap((a) => some.map((p) => [...a, p])), [[]])) {
+      const cited = puts.slice().sort((p, q) => order(p.letters, q.letters) || order(p.at.map(key), q.at.map(key)));
+      const [letters, at] = [cited.flatMap((p) => p.letters), cited.flatMap((p) => p.at.map(key))];
+      const text = `[${cited.map((p, k) => `${p.at.join()}-${p.letters.map((l) => String.fromCharCode(97 + l) + "'".repeat(k)).join("")}`).join(":")}]`;
+      const made: Made = { text, puts: cited, order: [sorted(letters), letters, sorted(at), at] };
+      if (!best || inOrder(made.order, best.order) < 0) best = made;
+    }
+  }
+  return best;
 }
 
 /** The atoms round a part from its locant 1 toward 2 (P-25.3.1.3: side a is 1,2). */
@@ -191,14 +296,14 @@ function edgeOf(part: Part, way: Way, rings: readonly (readonly number[])[]): nu
   return [1, n - 1].map((step) => edge.map((_, k) => edge[(from + k * step) % n])).find((w) => w[1] === second) ?? null;
 }
 
-/** Where a part stands on the edge of the last one, and the places it is joined by, in the direction of the letters; null where it is not one run. */
-function putOn(part: Part, edge: readonly number[], sides: readonly ReadonlySet<string>[]): Put | null {
+/** Where a part stands on the edge of the last one, and the places it is joined by (`said`), in the direction of the letters; null where it is not one run. */
+function putOn(part: Part, edge: readonly number[], sides: readonly ReadonlySet<string>[], by: readonly Way[] = part.ways, said = !part.plain): Put | null {
   const on = edge.flatMap((a, i) => (part.rings.some((r) => sides[r].has([a, edge[(i + 1) % edge.length]].sort((p, q) => p - q).join("-"))) ? [i] : []));
   const shared = part.atoms.filter((a) => edge.includes(a));
   if (!on.length || on.some((l, i) => i > 0 && l !== on[i - 1] + 1) || shared.length !== on.length + 1) return null;
   const run = [...on, on[on.length - 1] + 1].map((l) => edge[l % edge.length]);
-  if (part.plain) return { part, letters: on, at: [] };
-  const ways = part.ways.map((w) => run.map((a) => w.locants[w.atoms.indexOf(a)])).map((at) => (at.length > 2 ? at.filter((l) => /^\d+$/.test(l)) : at));
+  if (!said) return { part, letters: on, at: [] };
+  const ways = by.map((w) => run.map((a) => w.locants[w.atoms.indexOf(a)])).map((at) => (at.length > 2 ? at.filter((l) => /^\d+$/.test(l)) : at));
   const at = ways.sort((p, q) => order(sorted(p.map(key)), sorted(q.map(key))) || order(p.map(key), q.map(key)))[0];
   return { part, letters: on, at };
 }
@@ -209,9 +314,10 @@ function textOf(cited: readonly Put[], prefix: (p: Part) => string, many: (n: nu
   for (let i = 0; i < cited.length; ) {
     const { part } = cited[i];
     const alike = cited.filter((p) => prefix(p.part) === prefix(part) && p.part.places === part.places);
-    if (alike.length > 3 || (alike.length > 1 && part.places)) return "";
+    if (alike.length > 3) return "";
     const said = alike.map((p, k) => `${p.at.map((l) => l + "'".repeat(k)).join()}${p.at.length ? "-" : ""}${p.letters.map((l) => String.fromCharCode(97 + l)).join("")}`);
-    text += `${alike.length > 1 ? many(alike.length) : ""}${part.places ? `[${part.places}]` : ""}${prefix(part)}[${said.join(part.plain ? "," : ":")}]`;
+    const name = `${part.places ? `[${part.places}]` : ""}${prefix(part)}`;
+    text += `${alike.length === 1 ? name : part.places ? `${timesOf(alike.length)}(${name})` : many(alike.length) + name}[${said.join(part.plain ? "," : ":")}]`;
     i += alike.length;
   }
   return text;

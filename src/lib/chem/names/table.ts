@@ -93,6 +93,12 @@ export type Row = {
   fewer?: readonly string[];
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
+  /** A group held by its carbon, right before the word, is on the oxygens of its phosphorus acid first: "diethylphosphonoacetate". */
+  onAcid?: true;
+  /** One group wherever its word stands, never the two its parts would name: "chloroformyl". */
+  united?: true;
+  /** Read with "L-" or "D-" before it only. */
+  handed?: true;
   /** It is, or makes of its parent, an ion: read in a salt only. */
   ion?: "cation" | "anion";
   /** Other locants an atom is given: each with the one it stands for. */
@@ -115,6 +121,14 @@ export type Row = {
   apart?: true;
   /** A suffix that stands at the end of a chain only, or never there where the name leaves its place out (a ketone: P-64.1.1). */
   at?: "end" | "within";
+  /** A suffix that is a chain with its group, put on a ring only (P-15.6). */
+  onRing?: true;
+  /** The letters of a group that protects nitrogen, read on an amino acid only. */
+  onAmino?: true;
+  /** An acyl group of an acid that keeps its name (P-65.1.7.2, P-65.1.7.3.1). */
+  acyl?: true;
+  /** A word in use that begins with an acyl word and is a parent of its own: a group before it is on it, not on the acyl word alone. */
+  begins?: true;
   /** A numerical term that stands only inside a longer one, or never begins one (P-14.2.1.1.1). */
   joined?: "only" | "never";
   /** How many groups it has to have on it, its free valence not counted: "phosphoryl" two, "tin hydride" three. */

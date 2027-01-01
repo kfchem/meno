@@ -62,6 +62,7 @@ export const SUFFIXES: Row[] = [
   suffix("carbonitrile", "*C#N"),
   suffix("nitrile", "*#N", { at: "end" }),
   suffix("carbaldehyde", "*C=O"),
+  suffix("carboxaldehyde", "*C=O", { status: "read" }),
   suffix("al", "*=O", { at: "end" }),
   suffix("one", "*=O", { at: "within" }),
   suffix("ol", "*O"),
