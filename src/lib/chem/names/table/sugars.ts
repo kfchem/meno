@@ -50,6 +50,9 @@ export const AT_ANOMER: Readonly<Record<string, string>> = { fluoride: "F", chlo
 export const TIMES: Readonly<Record<string, number>> = { di: 2, tri: 3, tetra: 4, penta: 5, hexa: 6, hepta: 7, octa: 8, bis: 2, tris: 3, tetrakis: 4, pentakis: 5 };
 /** An atom that takes one group or two, and is in no group of a sugar: the group is read on it, and found again by it. */
 export const HOLDER = { word: "germane", group: "germyl", el: "Ge" };
+/** The leaves that stand for a sugar's group in another compound's name, one for each group in it. */
+export type Holder = { group: string; el: string };
+export const HOLDERS: readonly Holder[] = [HOLDER, { group: "stannyl", el: "Sn" }, { group: "plumbyl", el: "Pb" }];
 /** The rings a name without one may be of, in the order they are given; the prefixes that say there is none; the sugar of one centre; H in place of OH; all OH acetylated, with a halogen. */
 export const COMMON_RINGS: readonly string[] = ["pyran", "furan"];
 export const CHAIN_ONLY: readonly string[] = ["aldehydo", "keto"];

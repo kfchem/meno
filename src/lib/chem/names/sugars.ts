@@ -6,7 +6,7 @@
 import { identity, type IdentityInput } from "../identity";
 import { readSmiles, writeSmiles } from "../smiles";
 import * as say from "./refusals";
-import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, IN_PLACE_OF_O, KEPT_SUGARS, PREFIXES, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
+import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, KEPT_SUGARS, PREFIXES, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
 
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
@@ -116,12 +116,8 @@ const inOrder = (text: string) =>
  * (2-Carb-38.4). D is first, but for the few that are met as L (KeptSugar `found`).
  */
 function eitherHand(text: string, of: Of, anion = false): string[] | null {
-  const m = STEM.exec(text);
-  if (!m || /(?:^|[^A-Za-z])[DL]+-/.test(text)) return null;
-  // ("2-deoxyribose" has its place said: the group is before the name, not in it)
-  const inside = m[1].startsWith(WITHOUT_O) && /\d-$/.test(text.slice(0, m.index)) ? WITHOUT_O.length : 0;
-  const before = text.slice(0, m.index + inside);
-  const both = (KEPT_SUGARS[m[1]].found === "L" ? ["L", "D"] : ["D", "L"]).map((hand) => `${before}${/[^- ]$/.test(before) ? "-" : ""}${hand}-${text.slice(m.index + inside)}`);
+  const both = bothHands(text);
+  if (!both) return null;
   try {
     const [first, second] = both.map((name) => whole(name, of, anion));
     return first && second && [...first, ...second];
@@ -129,6 +125,16 @@ function eitherHand(text: string, of: Of, anion = false): string[] | null {
     if (e instanceof NoSugar) return null;
     throw e;
   }
+}
+
+/** The name with D and with L before its kept stem, the likelier first; null where a letter stands in it. */
+function bothHands(text: string): string[] | null {
+  const m = STEM.exec(text);
+  if (!m || /(?:^|[^A-Za-z])[DL]+-/.test(text)) return null;
+  // ("2-deoxyribose" has its place said: the group is before the name, not in it)
+  const inside = m[1].startsWith(WITHOUT_O) && /\d-$/.test(text.slice(0, m.index)) ? WITHOUT_O.length : 0;
+  const before = text.slice(0, m.index + inside);
+  return (KEPT_SUGARS[m[1]].found === "L" ? ["L", "D"] : ["D", "L"]).map((hand) => `${before}${/[^- ]$/.test(before) ? "-" : ""}${hand}-${text.slice(m.index + inside)}`);
 }
 
 /** An alditol or aldaric acid said to be its own mirror image (P-102.5.6.5.2, P-102.5.6.6.5.1): read only where it is. */
@@ -228,10 +234,12 @@ const lineFrom = (w: IdentityInput, at: number) =>
     );
 
 /**
- * A sugar's group within another compound's name (P-102.6.1), "4-(beta-D-glucopyranosyloxy)benzoic acid": the name is read with a stand-in
- * for the group, a leaf that no such name has, and the group is put where the stand-in is.
+ * Sugars' groups within another compound's name (P-102.6.1), "4-(beta-D-glucopyranosyloxy)benzoic acid": the name is read with a stand-in for
+ * a group, a leaf that no such name has, and the group is put where the stand-in is, as often as the name has it ("1,4-bis(...)"). Another
+ * group in the same name has the next stand-in.
  */
-function within(text: string, of: Of): string[] | null {
+function within(text: string, of: Of, holders: readonly Holder[] = HOLDERS): string[] | null {
+  const [holder, ...others] = holders;
   for (const m of text.matchAll(/osyl(?! |$)/g)) {
     const end = m.index + m[0].length;
     let open = end;
@@ -239,16 +247,26 @@ function within(text: string, of: Of): string[] | null {
     // (the group begins at its bracket, or after the place it stands at)
     const inner = text.slice(open, end);
     for (const from of [0, ...[...inner.matchAll(/(?:^|-)\d+-/g)].map((x) => x.index + x[0].length)]) {
-      const s = parent(inner.slice(from));
-      const lines = s && /yl$/.test(s.end) && !s.front.includes(" ") ? forms(s, s.front, of, { exo: "" }) : null;
-      const read = lines && of(`${text.slice(0, open + from)}${HOLDER.group}${text.slice(end)}`.replace("ic_acid", "ic acid"));
+      const lines = glycosyl(inner.slice(from), of);
+      const rest = `${text.slice(0, open + from)}${holder.group}${text.slice(end)}`;
+      const more = lines && others.length ? within(rest, of, others) : null;
+      const read = lines && (more ? { ways: more.map(inputOf) } : of(rest.replace("ic_acid", "ic acid")));
       if (!lines || !read || "stopped" in read) continue;
-      const leaf = `[${HOLDER.el}H3]`;
-      const ways = read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => a.el !== HOLDER.el))).filter((l) => l.split(leaf).length === 2);
-      if (ways.length) return ways.flatMap((w) => lines.map((l) => w.replace(leaf, () => l)));
+      const leaf = `[${holder.el}H3]`;
+      const ways = read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => HOLDERS.every((h) => a.el !== h.el)))).filter((l) => l.includes(leaf));
+      if (ways.length) return ways.flatMap((w) => lines.map((l) => w.split(leaf).join(l)));
     }
   }
   return null;
+}
+
+/** The lines of a sugar's group from its anomeric atom; without D or L, as both. */
+function glycosyl(text: string, of: Of): string[] | null {
+  const lines = [text, ...(bothHands(text) ?? [])].flatMap((name) => {
+    const s = parent(name);
+    return s && /yl$/.test(s.end) && !s.front.includes(" ") ? (forms(s, s.front, of, { exo: "" }) ?? []) : [];
+  });
+  return lines.length ? lines : null;
 }
 
 /** What is at the anomeric atom, or its oxygen's group; what an acid's C=O holds. */
