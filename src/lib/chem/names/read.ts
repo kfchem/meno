@@ -11,7 +11,8 @@ import { blockWritten } from "../smilesBlock";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
-import { numbered, orIon } from "./ions";
+import { onlyEsters, onOxygens } from "./glycerides";
+import { numbered, oneGroupOnly, orIon } from "./ions";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
@@ -68,7 +69,9 @@ function readGiven(typed: string): NameRead {
   if (steroid && typeof steroid !== "string") return stopped(say.hydroxyThere(steroid.taken, steroid.of), 0, name.length);
   if (steroid) {
     const of = readWhole(steroid);
-    return "stopped" in of ? stopped(of.stopped.said, 0, name.length) : of;
+    if ("stopped" in of) return stopped(of.stopped.said, 0, name.length);
+    // (named after the alcohol, "cholesterol sulfate", it is the acid first)
+    return { readings: [...of.readings.filter((r) => !chargeOf(r.input)), ...of.readings.filter((r) => chargeOf(r.input))] };
   }
   const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens | Ketals): ReturnType<typeof saltRead> & {} => {
     const chain = role === "compound" && !whole && !oxygens ? peptide(text) : null;
@@ -104,7 +107,12 @@ function readGiven(typed: string): NameRead {
   }
   const made = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
   const read = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
-  return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
+  if ("stopped" in read) return stopped(read.stopped.said, read.stopped.at, read.stopped.to);
+  const anion = !made && oneGroupOnly(name, read.readings[0].input) ? handedPart(name, "anion") : null;
+  if (!anion || "stopped" in anion) return read;
+  // (by the rule no hydrogen is left where none is said, P-67.1.3.2; in general use the same name is the acid's)
+  const least = Math.min(...anion.readings.map((r) => chargeOf(r.input)));
+  return { readings: [...anion.readings.filter((r) => chargeOf(r.input) === least), ...read.readings] };
 }
 
 /** The structures as readings, each compound once. */
@@ -125,6 +133,14 @@ const HANDED_ACID = new RegExp(`^(.* )?(DL|[DL])-(?=(${Object.keys(HANDS_OF_ACID
 
 /** ... and where it is not read, with the hand of an amino acid moved past the groups it stands before. */
 function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
+  const lipid = more[0] === "compound" ? onOxygens(name) : null;
+  if (lipid) {
+    const none: NameRead = { stopped: { said: say.nowhere(name.slice(0, lipid.from), name.slice(lipid.from)), at: 0, to: lipid.from } };
+    if (!lipid.placed) return none;
+    const r = readPart(lipid.name, ...more);
+    if ("stopped" in r) return { stopped: { ...r.stopped, at: 0, to: name.length } };
+    return r.readings.every((x) => onlyEsters(x.input, lipid.acyl)) ? r : none;
+  }
   const acid = HANDED_ACID.exec(name);
   if (acid) return readPart(`${acid[1] ?? ""}${HANDS_OF_ACIDS[acid[3]][acid[2] as "D" | "L" | "DL"]}-${name.slice(acid[0].length)}`, ...more);
   const other = name.toLowerCase().indexOf(MIRROR);
@@ -190,9 +206,24 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
   const meant = byTheRules(pieces);
   // (a carbon at a chain's end is no ketone's: its "one" is an aldehyde's "al", P-66.6.1.1.1, and a ketene's only where the places say so)
   if (meant.length && meant.every((p) => p.faults.has("aldehyde") || (p.faults.has("terminal") && p.faults.has("place")))) return stopped(say.ketoneAtEnd(name), 0, name.length);
-  const readings = eachOnce(meant.flatMap((p) => tried(() => [configured(!oxygens ? p : "n" in oxygens ? ketalized(p, oxygens, name) : oxidized(p, oxygens, name), name)])));
+  const made: { faults: ReadonlySet<Fault>; whole: IdentityInput }[] = [];
+  /** What the name is meant for first, where a sign of it could stand at several places: a less likely structure, which has one place for it only, is not what the name says. */
+  const unsaid: { faults: ReadonlySet<Fault>; why: NotBuilt }[] = [];
+  for (const p of meant)
+    made.push(...tried(() => {
+      try {
+        return [{ faults: p.faults, whole: configured(!oxygens ? p : "n" in oxygens ? ketalized(p, oxygens, name) : oxidized(p, oxygens, name), name) }];
+      } catch (e) {
+        if (e instanceof NotBuilt && e.open) unsaid.push({ faults: p.faults, why: e });
+        throw e;
+      }
+    }));
+  const less = (one: ReadonlySet<Fault>, other: ReadonlySet<Fault>) => one.size > other.size && [...other].every((f) => one.has(f));
+  const likely = made.filter((m) => !unsaid.some((u) => less(m.faults, u.faults)));
+  if (made.length && !likely.length) return stopped(unsaid[0].why.message, 0, name.length);
+  const readings = eachOnce(likely.map((m) => m.whole));
   if (readings.length) return { readings };
-  const e = why! as NotBuilt;
+  const e = unsaid[0]?.why ?? (why! as NotBuilt);
   return stopped(e.message, e.at, e.to);
 }
 
@@ -323,12 +354,13 @@ function configured(p: Piece, name: string): Lettered {
     return now.reduce((v, a, i) => now.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), c.volume as number) as 1 | -1;
   };
   const fixed = new Map<number, string>();
-  for (const { hand, centres } of p.acids ?? [])
+  for (const { hand, centres, spatial } of p.acids ?? [])
     for (const c of hand ? centres : []) {
+      if (spatial && !(centre(c.atom) && says({ atom: c.atom }))) continue;
       if (!centre(c.atom) || !says({ atom: c.atom }) || (hand === "DL" && (p.marks.length || p.words?.length))) stop(say.handUnfit(hand!));
       fixed.set(c.atom, hand!);
     }
-  for (const { hand, centres } of p.acids ?? []) if (hand) for (const c of centres) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
+  for (const { hand, centres, spatial } of p.acids ?? []) if (hand) for (const c of centres) if (!spatial || fixed.has(c.atom)) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
   // (a steroid's name implies the hands of its parent; what it says of a side goes before them, P-101.2.6)
   const implied: number[] = [];
   const sidesSaid = new Map<number, { side: string; locant: string; volume: 1 | -1 | 0 }>();
@@ -403,7 +435,7 @@ function configured(p: Piece, name: string): Lettered {
         : draft.atoms.flatMap((_, i) => (inside(m, i) && centre(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
       // (a part in brackets that says its own, P-91.2.1.1, leaves the sign before the whole to what is not said yet)
       const open = all.length > 1 ? all.filter((f) => !saidWithin(m, f)) : all;
-      if (open.length > 1) stop(say.manyCentres(m.label));
+      if (open.length > 1) throw new NotBuilt(say.manyCentres(m.label), 0, name.length, true);
       found = open[0];
     }
     if (!found) return stop(say.notACentre(m.label, m.locant));

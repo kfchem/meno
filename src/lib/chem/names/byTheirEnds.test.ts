@@ -25,7 +25,7 @@ describe("endings and groups of a name, each by its rule", () => {
     ["P-64.6.1", "pentane-3-thione", "CCC(=S)CC"],
     ["P-63.4.2.2", "4-hydroperoxypentanoic acid", "CC(OO)CCC(=O)O"],
     ["P-63.3.1", "1-(ethylperoxy)butane", "CCCCOOCC"],
-    ["P-66.4.1.2.1.3", "4-carbamimidoylbenzoic acid", "OC(=O)c1ccc(cc1)C(=N)N"],
+    ["P-66.4.1.3.1", "4-carbamimidoylbenzoic acid", "OC(=O)c1ccc(cc1)C(=N)N"],
     ["P-66.4.1.2.1.3", "3-carbamimidamidopropanoic acid", "OC(=O)CCNC(=N)N"],
     ["P-68.3.1.3.2.2", "4-[(E)-phenyldiazenyl]phenol", "Oc1ccc(cc1)/N=N/c1ccccc1"],
     ["P-63.2.2.2", "1-dodecoxybutane", "CCCCOCCCCCCCCCCCC"],

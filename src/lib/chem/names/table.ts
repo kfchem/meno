@@ -102,12 +102,16 @@ export type Row = {
   ester?: true;
   /** What the class name of an ester means with fewer groups than its acid has places for, where it is used so. */
   fewer?: readonly string[];
+  /** The same acid with S in another of its places: the letter in the name says which of them is meant, and without one both are. */
+  swapped?: readonly { structure: string; locants?: readonly string[] }[];
   /** Another compound the same word is used for, without places: read after the first. */
   other?: string;
   /** Two rings that face each other, each by the places a turn about its own axis puts on one another in reverse: groups on both make two compounds. */
   facing?: readonly (readonly string[])[];
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
+  /** The hands of `structure` are kept in space whatever is put on it, and go where a centre is none: "sn-glycerol". */
+  spatial?: true;
   /** A group held by its carbon, right before the word, is on the oxygens of its phosphorus acid first: "diethylphosphonoacetate". */
   onAcid?: true;
   /** One group wherever its word stands, never the two its parts would name: "chloroformyl". */
@@ -172,7 +176,7 @@ export type Fragment = {
   atoms: { el: string; charge: number; h: number; locant: string }[];
   bonds: { a: number; b: number; order: number }[];
   joins: { atom: number; order: number }[];
-  /** The centres of an amino acid in its L form. */
+  /** The centres of an amino acid in its L form, or of a word whose hands are kept in space. */
   centres?: ({ atom: number } & Configuration)[];
 };
 
@@ -195,7 +199,7 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
     atoms: [...place.keys()].map((i, k) => ({ el: s.atoms[i].el, charge: s.atoms[i].charge ?? 0, h: s.hydrogens[i], locant: row.locants?.[k] ?? "" })),
     bonds: inside.flatMap((b) => (b.a != null && b.b != null ? [{ a: b.a, b: b.b, order: b.order }] : [])),
     joins: inside.flatMap((b) => (b.a == null || b.b == null ? [{ atom: (b.a ?? b.b)!, order: b.order }] : [])),
-    ...(row.amino ? { centres: s.atoms.flatMap((a, i) => (a.tetra ? [{ atom: i, ...a.tetra }] : [])) } : {}),
+    ...(row.amino || row.spatial ? { centres: s.atoms.flatMap((a, i) => (a.tetra ? [{ atom: i, ...a.tetra }] : [])) } : {}),
   };
   made.get(row)!.set(structure, f);
   return f;
@@ -259,7 +263,7 @@ function beforeVowel(text: string, at: number): boolean {
 /** The finder: every row whose word stands in `text` at `at`. */
 export function finderOf(rows: readonly Row[]): (text: string, at: number) => Found[] {
   const root: Node = { next: new Map(), rows: [] };
-  for (const row of rows.flatMap((r) => [r, ...(r.fewer ?? []).map((structure): Row => ({ ...r, structure, fewer: undefined })), ...(r.other ? [{ ...r, structure: r.other, other: undefined, locants: undefined }] : [])]))
+  for (const row of rows.flatMap((r) => [r, ...(r.fewer ?? []).map((structure): Row => ({ ...r, structure, fewer: undefined })), ...(r.swapped ?? []).map((s): Row => ({ ...r, ...s, swapped: undefined })), ...(r.other ? [{ ...r, structure: r.other, other: undefined, locants: undefined }] : [])]))
     for (const { text, elided } of formsOf(row)) {
       let n = root;
       for (const c of text) {

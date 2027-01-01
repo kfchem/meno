@@ -38,9 +38,9 @@ describe("names of bottles and experimental parts", () => {
     expect(read("diphenylphosphoryl azide")).toEqual([key("O=P(N=[N+]=[N-])(Oc1ccccc1)Oc1ccccc1"), key("O=P(N=[N+]=[N-])(c1ccccc1)c1ccccc1")].sort());
   });
 
-  it("reads an ester with an OH left where two groups are named, and stops at one", () => {
+  it("reads an ester with an OH left where two groups are named, and one with one group as the anion and as the acid", () => {
     expect(read("diphenyl phosphate")).toEqual([key("O=P(O)(Oc1ccccc1)Oc1ccccc1")]);
-    expect(read("ethyl phosphate")[0]).toMatch(/^1 group is named for 3 places/);
+    expect(read("ethyl phosphate")).toEqual(["CCOP(=O)([O-])[O-]", "CCOP(=O)(O)O"].map(key).sort());
   });
 
   it("puts the hydrogens of cis-decalin on one side and those of trans-decalin on two", () => {

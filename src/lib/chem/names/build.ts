@@ -65,7 +65,7 @@ export type Piece = {
    * of, null for whatever is there beside the parent's own atoms) and, of its own parent only, the side each way of writing a place says.
    */
   steroids?: { own?: Map<string, string>; ends?: readonly number[]; open?: number[]; hands: Hand3[]; rings: number[][]; bonds: { a: number; b: number }[]; sides: { atom: number; next: number | null; side: string; locant: string }[] }[];
-  acids?: { hand: Hand | null; centres: NonNullable<Fragment["centres"]> }[];
+  acids?: { hand: Hand | null; /** It is no centre where two of its groups are alike. */ spatial?: true; centres: NonNullable<Fragment["centres"]> }[];
   /** The words in it that say a configuration by themselves. */
   words?: WordHands[];
 };
@@ -80,7 +80,8 @@ export const MOST_PIECES = 256;
 export const MOST_ATOMS = 30_000;
 /** What stopped the building, with the place in the name. */
 export class NotBuilt extends Error {
-  constructor(said: string, readonly at: number, readonly to: number) {
+  /** `open`: the structure is made, and a sign without a place could stand at several of its places. */
+  constructor(said: string, readonly at: number, readonly to: number, readonly open = false) {
     super(said);
   }
 }
@@ -212,13 +213,13 @@ export class Builder {
   }
 
   /** Like parents about one centre (P-15.3.2.1): a copy on each of its free valences, by the locant with as many primes as copies went before. */
-  private multiplied(name: Group, { centre, n, locants, ester }: NonNullable<Whole["many"]>, free?: true): Piece[] {
+  private multiplied(name: Group, { centre, n, locants, ester, hydrogens = 0 }: NonNullable<Whole["many"]>, free?: true): Piece[] {
     const on = this.said(name.core.from, name.core.to);
     const where = { from: centre.from, to: centre.to };
     if (locants && locants.length !== n) this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
     return this.each(this.group(name).map((p) => (free ? freed(p, p.esters.map((e) => e.atom)) : p)), (p) => {
       let at: number[];
-      if (ester) at = p.esters.length === 1 ? Array.from({ length: n }, () => p.esters[0].atom) : this.stop(say.groupsForPlaces(1, p.esters.length, on), where);
+      if (ester) at = p.esters.length === 1 + hydrogens ? Array.from({ length: n }, () => p.esters[0].atom) : this.stop(say.groupsForPlaces(1 + hydrogens, p.esters.length, on), where);
       else if (locants) at = locants.map((l, k) => p.places.get(/^(.*?)('*)$/.exec(l)![2].length === k ? l.replace(/'+$/, "") : "") ?? this.stop(say.noPlace(l, on), where));
       else at = p.open.length === 1 || p.even ? Array.from({ length: n }, () => p.open[0]) : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
       // (copies held by different places go on the centre's two ends either way)
@@ -269,7 +270,7 @@ export class Builder {
         ways = ways.flatMap(({ p: q, left }) => {
           const free = left.slice();
           // (an acid with S in place of one O: whether the groups are on O or S has to be said, P-67.1.3.2)
-          if (!item.locants && q.esters.some((e) => e.locant === "O")) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
+          if (!item.locants && q.esters.some((e) => eitherWay(q, e.atom))) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
           const named = item.locants?.map((l) => {
             const k = free.findIndex((i) => q.esters[i].locant === l);
             return k < 0 ? this.stop(say.noPlace(l, this.said(on.from, on.to)), item) : free.splice(k, 1)[0];
@@ -911,9 +912,11 @@ export class Builder {
     for (const [l, as] of Object.entries(row.also ?? {})) places.set(l, places.get(as)!);
     // (a letter locant beside numbers is never left out: "chloroaniline" has its chlorine on carbon)
     const numbered = !row.amino && f.atoms.some((a) => /^\d/.test(a.locant));
-    const open = f.atoms.flatMap((a, i) => (a.locant && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
+    // (the O or S of an acid takes an ester's group, a word of its own: what stands right before "carbamothioate" is on N)
+    const acidic = (l: string) => !!row.ester && !row.amino && /^[OS]$/.test(l) && f.atoms.some((x) => /^[NP]$/.test(x.locant));
+    const open = f.atoms.flatMap((a, i) => (a.locant && !acidic(a.locant) && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
     const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
-    const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
+    const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand: row.spatial ? ("L" as const) : hand, ...(row.spatial ? { spatial: true as const } : {}), centres: f.centres }] } : {}) };
     const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(oneOn(m.slice(0, -1))) }));
     const words: WordHands[] = marks.length ? [{ f, marks, key: `${structure ?? row.structure ?? row.skeleton}|${marks.map((m) => `${m.label}${m.atom}`).join()}`, related: !!row.related, yields: !!row.marksYield, from: 0, on: null }] : [];
     if (row.ester) made.esters = acidOxygens(f);
@@ -1087,7 +1090,11 @@ export class Builder {
           out.join = { atom, order: 1 };
           return;
         }
-        if (e.row.kind === "ester") out.esters.push({ atom: from + f.atoms.findIndex((x) => x.el === "O" && x.h > 0), locant });
+        if (e.row.kind === "ester") {
+          const acid = f.atoms.findIndex((x) => (x.el === "O" || x.el === "S") && x.h > 0);
+          // (of an acid with S for O the place is the letter, with the chain's place where there are two: "S1", P-65.6.3.3.7.1)
+          out.esters.push({ atom: from + acid, locant: e.row.rule === "P-65.6.3.3.7.1" ? f.atoms[acid].el + (e.n > 1 ? locant : "") : locant });
+        }
         // (the suffix's own atoms have letter locants: N, N' for a second, and with the parent's locant, N1: P-62.2.4.1.2)
         f.atoms.forEach((x, i) => {
           if (x.el === "C" || x.h === 0) return;
@@ -1149,13 +1156,23 @@ function protectsNitrogen(q: Piece): boolean {
   return others.length === 3 && others.every((i) => rings.some((r) => r.includes(i)));
 }
 
+/** Whether an acid's atom that takes an ester's group could as well be the other element: O and S are both on the atom it is on. */
+function eitherWay(p: Piece, atom: number): boolean {
+  const beside = (i: number) => p.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+  const acid = (i: number) => /^[OS]$/.test(p.atoms[i].el);
+  const on = beside(atom).find((i) => p.atoms[i].el !== "H");
+  const els = new Set(on == null ? [] : beside(on).filter((i) => acid(i) && beside(i).every((x) => x === on)).map((i) => p.atoms[i].el));
+  return els.size > 1;
+}
+
 /** The hydroxy groups of an acid, of carbon or of another atom (P-67.1.1), that take an ester's groups, with the locant of the ring atom the acid group is on. */
 function acidOxygens(f: Fragment): Piece["esters"] {
   const near = (i: number) => f.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
   return f.atoms.flatMap((a, i) => {
-    if (a.el !== "O" || !a.h) return [];
+    const letter = a.locant === "O" || a.locant === "S" ? a.locant : null;
+    if ((a.el !== "O" && !letter) || !a.h) return [];
     const on = near(i)[0].to;
-    if (f.atoms[on].el === "C" && !near(on).some((n) => n.order === 2 && f.atoms[n.to].el === "O")) return [];
-    return [{ atom: i, locant: f.atoms[i].locant === "O" ? "O" : near(on).map((n) => f.atoms[n.to].locant).find((l) => /^\d/.test(l)) ?? "" }];
+    if (f.atoms[on].el === "C" && !near(on).some((n) => n.order === 2 && (f.atoms[n.to].el === "O" || (letter && f.atoms[n.to].el === "S")))) return [];
+    return [{ atom: i, locant: letter ?? near(on).map((n) => f.atoms[n.to].locant).find((l) => /^\d/.test(l)) ?? "" }];
   });
 }
