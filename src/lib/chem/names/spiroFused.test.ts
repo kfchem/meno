@@ -16,6 +16,10 @@ const READ: [rule: string, name: string, smiles: string][] = [
   ["P-24.3.1", "9,9'-spirobi[fluorene]", SPIROBIFLUORENE],
   ["P-24.3.1", "9,9'-spirobifluorene", SPIROBIFLUORENE],
   ["P-24.3.1", "9,9'-spirobi[9H-fluorene]", SPIROBIFLUORENE],
+  ["P-24.3.1, its places left out", "spirobifluorene", SPIROBIFLUORENE],
+  ["P-24.3.1, its places left out", "spirobi[fluorene]", SPIROBIFLUORENE],
+  ["P-24.3.1, its places left out", "spirobi[9H-fluorene]", SPIROBIFLUORENE],
+  ["P-24.3.1, its places left out", "2,7-dibromospirobi[fluorene]", "Brc1ccc2c(c1)C1(c3ccccc3-c3ccccc13)c1cc(Br)ccc1-2"],
   ["P-24.3.1", "2,2',7,7'-tetrabromo-9,9'-spirobi[fluorene]", "Brc1ccc2c(c1)C1(c3cc(Br)ccc3-2)c2cc(Br)ccc2-c2ccc(Br)cc12"],
   ["P-24.3.1", "9,9'-spirobi[fluoren]-2-amine", "Nc1ccc2c(c1)C1(c3ccccc3-2)c2ccccc2-c2ccccc12"],
   ["P-24.3.1", "7,7'-spirobi[bicyclo[4.1.0]heptane]", "C1CCC2C(C1)C21C2CCCCC21"],
@@ -68,6 +72,9 @@ describe("spiro names of ring systems (P-24.3 to P-24.7)", () => {
   it.each(READ)("%s: reads %s", (_, name, smiles) => {
     expect(read(name)).toEqual([identity(of(smiles)).text]);
   });
+  // (each could be joined at more places than one)
+  it.each(["spirobi[indene]", "spirobi[1H-indene]", "spirobi[cyclohexane]", "spirobi[anthracene]", "spirobi[acridine]", "spirobi[benzo[b]fluorene]", "spirobi[1H-fluorene]"])("does not read %s, which says no place", (name) => expect(typeof read(name)).toBe("string"));
+
   it.each([
     ["spiro[fluorene-4a,9'-xanthene]", /"4a,9'" does not say an atom/],
     ["spiro[pyridine-1,9'-fluorene]", /does not say an atom/],

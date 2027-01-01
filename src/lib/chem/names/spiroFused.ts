@@ -22,6 +22,7 @@ type Joint = { on: string; of: string; holds: string[] };
 const WORDS = TABLE.filter((r) => r.spiro);
 const PLACE = "(\\d+[a-z]?)('*)(?:\\((\\d+[a-z]?'*)h\\))?";
 const JOINT = new RegExp(`${PLACE},${PLACE}-`, "y");
+const ALIKE_ALONE = new RegExp(SPIROBI, "y");
 const OWN_HYDROGEN = /\((\d+[a-z]?)h\)-?/y;
 const OWN_PLACES = /\((\d+(?:,\d+)*)\)/y;
 const ALIKE = new RegExp(`${PLACE},${PLACE}-${SPIROBI}`, "y");
@@ -44,6 +45,15 @@ export class Spiros {
       const from = place + alike[0].length;
       const closed = low[from] === "(";
       return this.rings(closed ? from + 1 : from).flatMap((r) => (closed && low[r.end] !== ")" ? [] : this.made(place, [r, r], [jointOf(alike)], closed ? r.end + 1 : r.end)));
+    }
+    const alone = match(ALIKE_ALONE, low, place);
+    if (alone) {
+      const from = place + alone[0].length;
+      const closed = low[from] === "(";
+      return this.rings(closed ? from + 1 : from).flatMap((r) => {
+        const own = onlyPlace(r.part);
+        return !own || (closed && low[r.end] !== ")") ? [] : this.made(place, [r, r], [{ on: own, of: `${own}'`, holds: [] }], closed ? r.end + 1 : r.end);
+      });
     }
     return WORDS.filter((w) => low.startsWith(`${w.word}(`, place)).flatMap((w) => this.more(place, w.value!, this.rings(place + w.word.length + 1).map((r) => ({ rings: [r], joints: [] }))));
   }
@@ -93,6 +103,16 @@ export class Spiros {
     const skeleton = { atoms: whole.els.map((el, i) => ({ el, charge: 0, h: 0, locant: whole.locants[i] })), bonds: whole.bonds.map((b) => ({ ...b, order: 1 })), joins: [] };
     return [{ row: rowOfFusion(name, skeleton, { rule: "P-24.5.1", holds }), end, whole: rings[rings.length - 1].whole }];
   }
+}
+
+/**
+ * The place two such rings share where a name gives none, "spirobifluorene": the one carbon between two atoms where rings
+ * meet. Any other could be joined at more places than one.
+ */
+function onlyPlace(p: Part): string | null {
+  const near = p.els.map((_, i) => p.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
+  const free = p.locants.filter((_, i) => p.els[i] === "C" && near[i].length === 2 && near[i].every((n) => near[n].length > 2));
+  return free.length === 1 ? free[0] : null;
 }
 
 /** A ring with the places of its atoms that stood before it. */
