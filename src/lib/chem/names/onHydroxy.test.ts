@@ -51,8 +51,14 @@ describe("by their number", () => {
     ["glycerol diacetate", '"glycerol" has 3 OH groups and the name has 2 groups for them: where they stand is not said.'],
     ["quercetin hexamethyl ether", '"quercetin" has 5 OH groups, and the name has 6 groups for them.'],
   ])("%s is no one compound", (name, said) => expect(all(name)).toEqual([said]));
+  it("makes a salt of a cation and an acid's word, not its ester (P-72.2.2.2.1)", () => {
+    expect(all("2-hydroxyethanaminium 2-phenylacetate")).toEqual([by("OCC[NH3+].[O-]C(=O)Cc1ccccc1")]);
+    expect(all("1,3-dihydroxypropan-2-aminium 2-phenylacetate")).toEqual([by("OCC([NH3+])CO.[O-]C(=O)Cc1ccccc1")]);
+  });
+  it("keeps the acid on a ring where a hyphen stands for no space", () => expect(all("5-hydroxyimidazole-4-acetate")).toEqual([by("Oc1[nH]cnc1CC(=O)[O-]")]));
   it("does not say which where the number may be the acid's own", () => {
     for (const name of ["ethylene glycol dichloroacetate", "morphine 3,6-dichloroacetate"]) expect(all(name)[0], name).not.toContain("|");
+    expect(all("glycerol 2-chlorobenzoate")).toEqual(['"glycerol" has 3 OH groups and the name has one group for them: where it stands is not said.']);
     expect(all("ethylene glycol bis(chloroacetate)")).toEqual([by("ClCC(=O)OCCOC(=O)CCl")]);
   });
 });

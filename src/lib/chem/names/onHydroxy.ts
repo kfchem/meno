@@ -61,6 +61,9 @@ export function onPlaces(m: IdentityInput, places: ReadonlyMap<string, number>, 
   return put(m, oxygens, group);
 }
 
+/** An acid's word after a cation's name is the ion that makes the salt with it, not its ester (P-72.2.2.2.1, P-73.1). */
+const ionOf = (word: string, ways: readonly IdentityInput[]) => !/ ether$/i.test(word) && ways.some((m) => m.atoms.reduce((n, a) => n + (a.charge ?? 0), 0) > 0);
+
 const choices = (all: readonly number[], n: number): number[][] => (n === 0 ? [[]] : all.flatMap((o, i) => choices(all.slice(i + 1), n - 1).map((rest) => [o, ...rest])));
 const howMany = (of: number, n: number): number => (n === 0 ? 1 : (howMany(of - 1, n - 1) * of) / n);
 
@@ -73,7 +76,7 @@ function onSaidPlaces(name: string, read: (text: string) => Read, named: (word: 
   if (!made || new Set(at).size !== at.length) return null;
   // (what stands before the places is a compound by itself: not the group of "ethyl 2-chloroacetate", nor a metal with the compound after it)
   const base = read(word);
-  if ("stopped" in base || !base.ways.every((m) => alcoholic(m).length)) return null;
+  if ("stopped" in base || !base.ways.every((m) => alcoholic(m).length) || ionOf(after, base.ways)) return null;
   const group = groupOf(made.group, read)!;
   const as = named(word);
   const own = OWN_NUMBERS[word.toLowerCase()];
@@ -95,7 +98,7 @@ export function onHydroxy(name: string, read: (text: string) => Read, named: (wo
     for (const { n, group: text, unsaid } of counted(said)) {
       const group = sayable(said, n, read) ? groupOf(text, read) : null;
       const base = group && read(of);
-      if (!base || "stopped" in base) continue;
+      if (!base || "stopped" in base || ionOf(said, base.ways)) continue;
       const has = Math.min(...base.ways.map((m) => alcoholic(m).length));
       // (of a base one acid may be its salt's, and "diphosphate" the one ester of diphosphoric acid)
       if (!has || ((n < 2 || n > has || /phosphate$/i.test(text)) && !/ether$/i.test(said) && base.ways.some(basic))) continue;

@@ -205,7 +205,17 @@ function readGiven(typed: string, signed = true): NameRead {
       return (["cation", "anion"] as const).map((ion) => part(of, ion, undefined, oxygens)).find((x) => !("stopped" in x)) ?? named;
     });
     const on = (r && "ways" in r) || !saysPlaces(text) ? null : groupsOnHydroxy(text);
-    return on && ("ways" in on || !r) ? on : r;
+    // (with a hyphen for the space it may be the acid on a ring, "5-hydroxyimidazole-4-acetate")
+    return on && ("ways" in on || (!r && text.includes(" "))) ? on : r;
+  };
+  /** A number that the acid needs for itself is the acid's, "glycerol 2-chlorobenzoate": where the ester is then is not said. */
+  const acidsNumber = (text: string, esters: NonNullable<ReturnType<typeof derivedRead>>): typeof esters => {
+    const [, word, acid] = ("ways" in esters && esters.ways.length > 1 && /^(\S+) (\d+-\S+)ate$/.exec(text)) || [];
+    if (!acid || !onlyOne(readWhole(`${acid}ic acid`))) return esters;
+    const of = compound(word);
+    if ("stopped" in of) return of;
+    const has = of.ways[0].atoms.filter((a) => a.el === "O" && a.hs === 1).length;
+    return has > 1 ? { stopped: { said: say.notOnAll(word, has, 1), at: 0, to: text.length } } : esters;
   };
   const compound = (text: string): NonNullable<ReturnType<typeof sugarNamed>> => {
     const r = readWhole(text);
@@ -271,7 +281,8 @@ function readGiven(typed: string, signed = true): NameRead {
     const ways = "stopped" in ion ? [] : ion.ways.flatMap((w) => withCharge(w, ofCharge.charge));
     if (ways.length) return { readings: eachOnce(ways) };
   }
-  const made = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
+  const some = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
+  const made = some && acidsNumber(name, some);
   const read = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   const anion = !made && !("stopped" in read) && oneGroupOnly(name, read.readings[0].input) ? handedPart(name, "anion") : null;
   if (anion && !("stopped" in anion) && !("stopped" in read)) {
@@ -294,11 +305,15 @@ function readGiven(typed: string, signed = true): NameRead {
     const left = ({ input: m }: Reading) => (heldByP(m) < most && m.atoms.some((a) => a.el === "P" && !!a.hs)) || (ENDS_IN_AMIDE.test(name) && acylsTwice(m));
     return { readings: [...read.readings.filter((r) => !left(r)), ...read.readings.filter(left)] };
   }
-  const after = inWhole(groupsAfterName(name, ofGroup, (text) => compound(text) ?? { ways: [] }), name);
+  const grouped = inWhole(groupsAfterName(name, ofGroup, (text) => compound(text) ?? { ways: [] }), name);
+  const after = grouped && acidsNumber(name, grouped);
   if (after && !("stopped" in after)) return { readings: eachOnce(after.ways) };
+  if (after && grouped && !("stopped" in grouped)) return stopped(after.stopped.said, 0, name.length);
   const on = saysPlaces(name) ? null : groupsOnHydroxy(name);
   return !on ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : "stopped" in on ? stopped(on.stopped.said, 0, name.length) : { readings: eachOnce(on.ways) };
 }
+
+const onlyOne = (r: NameRead) => "readings" in r && r.readings.length === 1;
 
 /** Whether a nitrogen has two C=O. */
 const acylsTwice = (m: IdentityInput): boolean => {
