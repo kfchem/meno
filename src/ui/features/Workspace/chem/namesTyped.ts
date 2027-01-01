@@ -18,31 +18,56 @@ export function mayBeName(text: string): boolean {
   return t.length > 2 && t.length <= LONGEST && !/[\n\r\t]/.test(t) && t.split(/\s+/).length <= MOST_WORDS && readsAsName(t);
 }
 
-/** The one compound a text pasted is the name of, as a SMILES: none where it is no name, or the name of several (`namesListed`). */
-export async function compoundNamed(text: string, signal?: AbortSignal): Promise<string | null> {
+/** How long a paste waits for its names to be read, in ms: what is not felt. The reader's first start takes some 50, and a name a few (measured); past it the text is words. */
+export const MOST_WAIT_MS = 300;
+
+/** A text pasted that is the one name of several compounds: refused as a structure, with the list of them, none chosen. */
+export class NameOfSeveral extends Error {
+  constructor(readonly list: SmilesList) {
+    super(SEVERAL_NAMED);
+  }
+}
+/** What is said of such a name where no list can be shown. */
+const SEVERAL_NAMED = "The name pasted is that of several compounds.";
+
+/** The one compound a text pasted is the name of, as a SMILES; "unread" where it may be a name and was not read in time; none where it is no name. Throws `NameOfSeveral`. */
+export async function compoundNamed(text: string, signal?: AbortSignal): Promise<{ smiles: string } | "unread" | null> {
   if (!mayBeName(text)) return null;
-  const [read] = await readOrNone([text.trim()], signal);
-  return read?.length === 1 ? read[0] : null;
+  const name = text.trim();
+  const read = await readInTime([name], signal);
+  if (!read) return "unread";
+  if (read[0].length > 1) throw new NameOfSeveral(listOf([name], read));
+  return read[0].length ? { smiles: read[0][0] } : null;
+}
+
+/** The compounds the lines of a text pasted name, as the list a list of SMILES is asked about in: of several lines, where every one is a name. None where it is not, or was not read in time. */
+export async function namesListed(text: string, signal?: AbortSignal): Promise<SmilesList | null> {
+  const lines = text.split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2 || lines.length > MOST_LINES || !lines.every(mayBeName)) return null;
+  const read = await readInTime(lines, signal);
+  return read?.every((compounds) => compounds.length) ? listOf(lines, read) : null;
+}
+
+/** A row for each compound of each name. */
+function listOf(names: readonly string[], read: readonly string[][]): SmilesList {
+  const rows = names.flatMap((name, i) => read[i].map((smiles) => `${smiles}\t${name}`));
+  return { ...smilesListIn(`SMILES\tName\n${rows.join("\n")}`)!, of: "names" };
 }
 
 /**
- * The compounds a text pasted names, as the list a list of SMILES is asked about in: the lines of several, where every line is a name; or
- * the compounds one name can be of, none chosen. None where it is neither.
+ * Each name's compounds, as SMILES, none for one not read; null where they were not read in `MOST_WAIT_MS`, or could not be. The reader is
+ * not let go of then: it reads on, and is there for the next paste. Let go of by who asked, refused as what was let go of is.
  */
-export async function namesListed(text: string, signal?: AbortSignal): Promise<SmilesList | null> {
-  const lines = text.split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
-  if (!lines.length || lines.length > MOST_LINES || !lines.every(mayBeName)) return null;
-  const read = await readOrNone(lines, signal);
-  const rows = lines.flatMap((name, i) => (read[i] ?? []).map((smiles) => `${smiles}\t${name}`));
-  return rows.length > 1 && lines.every((_, i) => read[i]?.length) ? smilesListIn(`SMILES\tName\n${rows.join("\n")}`) : null;
-}
-
-/** Each name's compounds, as SMILES: none for one not read - nor for any, where they were not read in their time. Let go of, refused as what was let go of is. */
-async function readOrNone(names: readonly string[], signal?: AbortSignal): Promise<string[][]> {
+async function readInTime(names: readonly string[], signal?: AbortSignal): Promise<string[][] | null> {
+  let waits: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (waits = setTimeout(() => done(null), MOST_WAIT_MS)));
   try {
-    return (await namesRead(names, signal)).map((r) => ("readings" in r ? r.readings.map((x) => x.smiles) : []));
+    const read = await Promise.race([namesRead(names, signal), late]);
+    return read && read.map((r) => ("readings" in r ? r.readings.map((x) => x.smiles) : []));
   } catch (e) {
     if (signal?.aborted) throw e;
-    return [];
+    return null;
+  } finally {
+    clearTimeout(waits);
   }
 }
