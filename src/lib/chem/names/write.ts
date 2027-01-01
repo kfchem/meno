@@ -1120,7 +1120,7 @@ const rings = (m: IdentityInput) => m.bonds.length - m.atoms.length + 1;
 /** A phenyl group on the oxygen's ring of 1-benzopyran: a flavonoid, a natural product's skeleton with a name of its own (P-101.2). */
 const FLAVONOID = /(?:^|[-(,])[234]-[([{]?(?:[\d,]+-)?[a-z\d,()-]*phenyl\b.*1-benzopyran/;
 
-/** Whether it is a sugar of four carbons or more, a peptide, or has the skeleton of a steroid or terpene: the chapter on natural products gives them names of their own and says none preferred (P-100, P-102.1.2, P-103.3). */
+/** Whether it is a sugar of four carbons or more, a peptide, in a chain or a ring, or has the skeleton of a steroid or terpene: the chapter on natural products gives them names of their own and says none preferred (P-100, P-102.1.2, P-103.3). */
 function natural(m: IdentityInput): boolean {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
   const el = (i: number) => m.atoms[i].el;
@@ -1146,7 +1146,18 @@ function natural(m: IdentityInput): boolean {
     for (const x of seen) for (const n of near[x]) if (n.to !== i) seen.add(n.to);
     return on.every((x) => seen.has(x));
   };
-  return m.atoms.some((_, i) => (rings(m) > 2 && angular(i)) || sugar(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
+  // (a ring of amino and hydroxy acids joined end to end, an amino acid among them: its name is under study yet, P-103.3.6)
+  const cyclic = (start: number) => {
+    const onward = (x: number) => near[x].flatMap((a) => (el(a.to) === "C" && !acyl(a.to) ? near[a.to] : [])).filter((c) => acyl(c.to)).flatMap((c) => near[c.to].filter((n) => n.order === 1 && /^[ON]$/.test(el(n.to)))).map((n) => n.to);
+    const seen = new Set<number>();
+    for (let next = onward(start); next.length; next = next.flatMap(onward)) {
+      if (next.includes(start)) return true;
+      next = next.filter((x) => !seen.has(x));
+      for (const x of next) seen.add(x);
+    }
+    return false;
+  };
+  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
 }
 
 /** What a name cannot say here, told before any is sought. */

@@ -30,6 +30,15 @@ describe("what is said of a name with many atoms other than carbon", () => {
     ["four rings, two of them joined, with seven members", "c1ccccc1CCc1ccc(cc1)-c1ccc(CCc2ccncc2)cc1"],
   ])("not said to be preferred: %s", (_, smiles) => expect(writeName(smilesInput(smiles))).toMatchObject({ preferred: false }));
 
+  // (rings of amino acids, with hydroxy acids between them or not, P-103.3.6; a beta-amino acid's ring and a lactide are plain rings)
+  it.each([
+    [false, "morpholine-2,5-dione", "O=C1COC(=O)CN1"],
+    [false, "1,7-dioxa-4,10-diazacyclododecane-2,5,8,11-tetrone", "O=C1CNC(=O)COC(=O)CNC(=O)CO1"],
+    [true, "1,4-dioxane-2,5-dione", "O=C1COC(=O)CO1"],
+    [true, "1,5-diazocane-2,6-dione", "O=C1CCNC(=O)CCN1"],
+    [true, "imidazolidine-2,4-dione", "O=C1CNC(=O)N1"],
+  ])("a ring of residues: preferred %s, %s", (preferred, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred }));
+
   it("three rings in a row, and an assembly alone, are no phane", () => {
     expect(writeName(smilesInput("c1ccccc1Oc1ccc(Oc2ccncc2)cc1"))).toEqual({ name: "4-(4-phenoxyphenoxy)pyridine", preferred: true });
     expect(writeName(smilesInput("c1ccc(nc1)-c1cccc(n1)-c1cccc(n1)-c1cccc(n1)-c1ccccn1"))).toMatchObject({ preferred: true });
