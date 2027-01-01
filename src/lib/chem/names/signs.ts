@@ -191,6 +191,46 @@ function ofUnknownSign(name: string, read: (name: string) => NameRead, whole: (n
   return made.size > r.readings.length ? { readings: [...made.values()] } : null;
 }
 
+/**
+ * "(+-)-", "rac-" or "DL-" before a name that is one hand's by itself, or by its sign: the two compounds that name means after (+) and after (-), held as a racemate.
+ * What is turned between them turns together, so the acid of a salt keeps its own hand. Null where the name after the word has no hand of its own
+ * (an open centre stays open), and where it says the racemate already.
+ */
+function asRacemate(name: string, read: (name: string) => NameRead, asWritten: (name: string) => NameRead, reading: (m: IdentityInput) => Reading): NameRead | null {
+  const m = BOTH.exec(name);
+  if (!m || m.index || m[1]) return null;
+  const written = asWritten(name);
+  if (!("stopped" in written) && written.readings.some((x) => x.input.groups?.length)) return null;
+  const hands = ["+", "-"].map((sign) => read(`(${sign})-${m[3]}`));
+  const both = new Map(hands.flatMap((r) => ("stopped" in r ? [] : r.readings)).map((x) => [x.identity, x]));
+  const own = read(m[3]);
+  const first = [...("stopped" in own ? [] : own.readings.filter((x) => both.has(x.identity))), ...both.values()];
+  const made = new Map<string, Reading>();
+  const done = new Set<string>();
+  for (const x of first) {
+    if (done.has(x.identity)) continue;
+    const pair = [...both.values()].flatMap((y) => {
+      const atoms = y.identity === x.identity ? [] : turnedBetween(x.input, y.input);
+      return atoms.length && identity(mirrored(x.input, new Set(atoms))).text === y.identity ? [{ y, atoms }] : [];
+    })[0];
+    // (a reading without its mirror image is not one hand's)
+    if (!pair) return null;
+    done.add(x.identity).add(pair.y.identity);
+    const r = reading({ ...x.input, groups: [{ kind: "and", atoms: pair.atoms }] });
+    made.set(r.identity, r);
+  }
+  return made.size ? { readings: [...made.values()] } : null;
+}
+
+/** The centres that stand the other way in the second of two readings of one structure; none where they are not atom for atom the same. */
+function turnedBetween(one: IdentityInput, two: IdentityInput): number[] {
+  if (one.atoms.length !== two.atoms.length || one.atoms.some((a, i) => a.el !== two.atoms[i].el)) return [];
+  return one.atoms.flatMap((a, i) => {
+    const b = two.atoms[i].tetra;
+    return a.tetra && b && a.tetra.volume !== b.volume && a.tetra.neighbours.join() === b.neighbours.join() ? [i] : [];
+  });
+}
+
 /** A name such a word stands in, read; null where there is none, or none that says anything here; `asWritten` reads a name with its sign as it stands, and is null while it does. */
 export function signRead(typed: string, read: (name: string) => NameRead, reading: (m: IdentityInput) => Reading, asWritten: ((name: string) => NameRead) | null): NameRead | null {
   const name = textOf(typed).as;
@@ -199,5 +239,5 @@ export function signRead(typed: string, read: (name: string) => NameRead, readin
     const r = read(other);
     return "stopped" in r ? { stopped: { ...r.stopped, at: 0, to: name.length } } : r;
   }
-  return ofKnownName(name, read, reading) ?? small(name, read) ?? bySign(name, read) ?? meso(name, read, reading) ?? (asWritten && ofUnknownSign(name, asWritten, read, reading));
+  return (asWritten && asRacemate(name, read, asWritten, reading)) ?? ofKnownName(name, read, reading) ?? small(name, read) ?? bySign(name, read) ?? meso(name, read, reading) ?? (asWritten && ofUnknownSign(name, asWritten, read, reading));
 }
