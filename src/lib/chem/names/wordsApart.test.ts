@@ -49,7 +49,7 @@ describe("a base and an acid", () => {
 });
 
 describe("groups and what they stand on", () => {
-  // P-63.2.2.2, P-63.3.1, P-64.2.2.1, P-66.1.6.1.3
+  // P-63.2.2, P-63.3.1, P-64.2.2.1, P-66.1.6.1.3
   are([
     ["hexyl disulfide", "CCCCCCSSCCCCCC"],
     ["3-hydroxypropyl disulfide", "OCCCSSCCCO"],
