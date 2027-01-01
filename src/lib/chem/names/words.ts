@@ -83,19 +83,27 @@ export class Words {
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
   locants(place: number): { locants: string[]; added: string[]; end: number } | null {
-    const list = /(?:(?:[NOSPn](?:\^?\d+)?'*|\d+(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+[a-z]?H(?:, ?\d+[a-z]?H)*\))?)(?:, ?|(?=-)))+-/y;
+    const list = /(?:(?:[NOSPn](?:\^?\d+)?'*|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/y;
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     if (!m || /,-$/.test(m[0])) return null;
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
-    const plain = m[0].slice(0, -1).replace(/\((\d+[a-z]?H(?:, ?\d+[a-z]?H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map((l) => l.replace("^", "").replace(/^n/, "N")), end: place + m[0].length };
+    const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
+    return { added, locants: plain.split(/, ?/).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")), end: place + m[0].length };
   }
 
-  /** Indicated hydrogen before a ring's name (P-14.7.1): "2H-", "1H,3H-". */
+  /** Where the rings of an assembly are joined, each pair in its order along the row (P-28.2.1, P-28.3.1): "1,1'-", "1^1,2^1:2^4,3^1-", "1,1':4',1''-". */
+  junctions(place: number): { pairs: [string, string][]; end: number } | null {
+    const list = /\d+(?:\^\d+)?[a-z]?'*,\d+(?:\^\d+)?[a-z]?'*(?::\d+(?:\^\d+)?[a-z]?'*,\d+(?:\^\d+)?[a-z]?'*)*-/y;
+    list.lastIndex = place;
+    const m = list.exec(this.text.as);
+    return m ? { pairs: m[0].slice(0, -1).split(":").map((p) => p.split(",") as [string, string]), end: place + m[0].length } : null;
+  }
+
+  /** Indicated hydrogen before a ring's name (P-14.7.1): "2H-", "1H,3H-", "1H,1'H-". */
   hydrogens(place: number): { locants: string[]; end: number } | null {
-    const list = /\d+[a-z]?H(?:, ?\d+[a-z]?H)*-/y;
+    const list = /\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*-/y;
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     return m ? { locants: m[0].replace(/[H -]/g, "").split(","), end: place + m[0].length } : null;

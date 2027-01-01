@@ -189,7 +189,7 @@ function chainCandidates(chain: readonly number[]): Candidate[] {
 }
 
 /** Those of `cands` whose `score` is least (compared by `cmp`), all of them where every one ties. */
-function keepLeast<T>(cands: Candidate[], score: (c: Candidate) => T, cmp: (p: T, q: T) => number): Candidate[] {
+function keepLeast<T, C = Candidate>(cands: C[], score: (c: C) => T, cmp: (p: T, q: T) => number): C[] {
   if (cands.length < 2) return cands;
   const scored = cands.map((c) => ({ c, s: score(c) }));
   let best = scored[0].s;
@@ -1261,12 +1261,18 @@ function assemblyCandidates(c: Ctx, parts: readonly number[][], systems: readonl
     const junctions = part.filter((a) => c.around[a].some((b) => !set.has(b) && parts.some((q, j) => j !== i && q.includes(b))));
     return keepLeast(numberings[i].cands, (cd) => { const key = keyIn(cd); return junctions.map((a) => key.get(a)!); }, compareSets).slice(0, 8);
   });
-  const out: Candidate[] = [];
+  // (where the rings are joined, in the order the name says it: the lowest places, then the lowest in that order, before anything else)
+  const joints = (row: readonly number[]) => row.slice(1).flatMap((j, k) => parts[row[k]].flatMap((a) => c.around[a].filter((b) => parts[j].includes(b)).flatMap((b) => [a, b])));
+  const lowest = (all: { row: readonly number[]; cand: Candidate }[]) => {
+    const keys = (x: { row: readonly number[]; cand: Candidate }) => { const key = keyIn(x.cand); return joints(x.row).map((a) => key.get(a)!); };
+    return keepLeast(keepLeast(all, keys, compareSets), keys, (p, q) => p.map((k, i) => compareKeys(k, q[i])).find((d) => d) ?? 0).map((x) => x.cand);
+  };
+  const out: { row: readonly number[]; cand: Candidate }[] = [];
   if (parts.length === 2) {
     for (const [first, second] of [[0, 1], [1, 0]]) {
-      for (const a of own[first]) for (const b of primed(own[second], 1)) out.push({ atoms: [...a.atoms, ...b.atoms], keys: [...a.keys, ...b.keys], locants: [...a.locants, ...b.locants] });
+      for (const a of own[first]) for (const b of primed(own[second], 1)) out.push({ row: [first, second], cand: { atoms: [...a.atoms, ...b.atoms], keys: [...a.keys, ...b.keys], locants: [...a.locants, ...b.locants] } });
     }
-    return { cands: out, numberings };
+    return { cands: lowest(out), numberings };
   }
   for (const row of [parts.map((_, i) => i), parts.map((_, i) => parts.length - 1 - i)]) {
     let combos: Candidate[] = [{ atoms: [], keys: [], locants: [] }];
@@ -1283,9 +1289,9 @@ function assemblyCandidates(c: Ctx, parts: readonly number[][], systems: readonl
       }
       combos = next.slice(0, 4096);
     });
-    out.push(...combos);
+    out.push(...combos.map((cand) => ({ row, cand })));
   }
-  return { cands: out, numberings };
+  return { cands: lowest(out), numberings };
 }
 
 /**
@@ -1468,7 +1474,7 @@ export function locants(input: LocantsInput, level: 1 | 2 = 1): Locants {
 }
 
 /** A unit of a name numbered: its atoms in the order of their locants. */
-export type Way = { kind: "ring" | "chain" | "atom"; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[] };
+export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[] };
 /** `parents`, `substituent`: every unit and numbering the rules that need no name leave (P-44, P-14.4 (a) to (f), P-45.2.2, P-46.1 (a) to (l)). */
 export type Naming = {
   parents: Way[];
@@ -1495,14 +1501,13 @@ export function namingOf(input: LocantsInput): Naming | { stopped: Group | "char
   const waysOf = (units: readonly Unit[], parent: boolean, attach?: number): Way[] | OwnWhy => {
     const out: Way[] = [];
     for (const u of units) {
-      if (u.kind === "assembly") return "not built";
       const set = new Set(u.atoms);
       // (three acids hung on a chain that holds none of their carbons, B2.3, or the groups that the unit holds)
       const inside = top.some((g) => g.carbon != null && set.has(g.carbon));
       c.principal = parent ? top.filter((g) => heldIn(c, g, set) != null && (u.kind === "ring" || !inside || g.carbon == null || set.has(g.carbon))) : undefined;
       const n = numberUnit(c, u, set, attach);
       if (n.own && n.own.why !== "needs the name") return n.own.why;
-      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [] });
+      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
     }
     return out;
   };
@@ -1514,7 +1519,13 @@ export function namingOf(input: LocantsInput): Naming | { stopped: Group | "char
     c.principal = undefined;
     const el = (a: number) => input.atoms[a].el;
     if (c.inRing[x]) {
-      const ways = waysOf([{ kind: "ring", atoms: c.systems[c.systemOf[x]].atoms, ringSystem: c.systemOf[x] }], false, x);
+      // (rings of one kind joined in a row are one group, P-28.2.1: the row on this side of its bond)
+      const side = new Set(allFrom(c, x, new Set([from])));
+      const row = assembliesOf(c, c.systems.map((_, k) => k).filter((k) => c.systems[k].atoms.every((a) => side.has(a)))).find((r) => r.includes(c.systemOf[x]));
+      const unit: Unit = row
+        ? { kind: "assembly", atoms: row.flatMap((k) => c.systems[k].atoms), systems: row, parts: row.map((k) => c.systems[k].atoms) }
+        : { kind: "ring", atoms: c.systems[c.systemOf[x]].atoms, ringSystem: c.systemOf[x] };
+      const ways = waysOf([unit], false, x);
       return typeof ways === "string" ? [] : ways;
     }
     if (el(x) !== "C") return [];

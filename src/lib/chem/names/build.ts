@@ -48,7 +48,7 @@ export class NotBuilt extends Error {
 
 const withFault = (f: ReadonlySet<Fault>, ...more: Fault[]): ReadonlySet<Fault> => (more.length ? new Set([...f, ...more]) : f);
 /** A ring or chain before its double bonds are set: `h` is what each atom would hold without any. */
-type Bare = { atoms: Atom[]; bonds: Bond[]; locants: string[] };
+type Bare = { atoms: Atom[]; bonds: Bond[]; locants: string[]; /** The bonds that can be double, where the last of them join rings. */ able?: number };
 const bare = (els: string[], bonds: { a: number; b: number }[], locants = els.map((_, i) => String(i + 1))): Bare => {
   const atoms = els.map((el) => ({ el, charge: 0, h: bondsOf(el) }));
   for (const b of bonds) for (const x of [b.a, b.b]) atoms[x].h--;
@@ -188,11 +188,12 @@ export class Builder {
   private core({ core, hydro = [] }: Group): Piece[] {
     const { base } = core;
     let out: Piece[];
+    if ("rings" in base) return this.assembly(base, core, hydro);
     const set = "row" in base ? !!base.row.mancude : !!base.ending && !base.ending.full;
     if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
     if (set) {
       const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
-      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base ? base.row.hydrogen : undefined));
+      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : []));
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).map((s) => this.ofRow(base.row, s));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
@@ -227,6 +228,37 @@ export class Builder {
     return ways.map((els) => bare(els, round(size, ring)));
   }
 
+  /** Like rings joined in a row (P-28): each with its own locants, the second's primed, or the ring's number before them; its double bonds are set with the junctions there (P-28.2.3). */
+  private assembly(base: { rings: number; junctions: [string, string][] | null; of: { size: number; ring: boolean; atoms: Ending[]; ending?: Row } | { row: Row; isomer?: string } }, core: Group["core"], hydro: Hydro[]): Piece[] {
+    const { rings, of } = base;
+    const junctions = base.junctions ?? [["1", "1'"] as [string, string]];
+    const composite = junctions.some((p) => p.join().includes("^"));
+    const shapes = "row" in of ? (of.isomer ? [of.row.isomers![of.isomer]] : of.row.structure ? [of.row.structure] : structuresOf(of.row)).map((s) => this.ofRing(of.row, s)) : of.ending || of.atoms.length ? this.mixed(of, core) : [bare(Array.from({ length: of.size }, () => "C"), round(of.size, true))];
+    const mancude = "row" in of ? !!of.row.mancude || fragmentOf(of.row, of.isomer ? of.row.isomers![of.isomer] : undefined).bonds.some((b) => b.order > 1) : !!of.ending && !of.ending.full;
+    const named = (l: string, k: number) => (!l ? "" : composite ? `${k + 1}^${l}` : l + "'".repeat(k));
+    return this.each(shapes, (one) => {
+      const n = one.atoms.length;
+      const many = Array.from({ length: rings }, (_, k) => k);
+      const locants = many.flatMap((k) => one.locants.map((l) => named(l, k)));
+      const at = (l: string) => (locants.includes(l) ? locants.indexOf(l) : this.stop(say.noPlace(l, this.said(core.from, core.to)), core));
+      const within = many.flatMap((k) => one.bonds.map((b) => ({ a: b.a + k * n, b: b.b + k * n })));
+      // (each joins a ring to the next one: what it says else is no row)
+      const between = junctions.map(([p, q], k) => {
+        const [a, b] = [at(p), at(q)];
+        return Math.floor(a / n) === k && Math.floor(b / n) === k + 1 ? { a, b } : this.stop(say.noPlace(q, this.said(core.from, core.to)), core);
+      });
+      const r: Bare = { ...bare(many.flatMap(() => one.atoms.map((a) => a.el)), [...within, ...between], locants), able: within.length };
+      for (const a of r.atoms) if (a.h < 0) this.stop(say.nowhere(this.said(core.from, core.to), this.said(core.from, core.to)), core);
+      if (!mancude) {
+        if (hydro.length || core.hydrogens) this.stop(say.hydrogenUnfit(this.said(core.from, core.to)), core);
+        const p = pieceOf(r);
+        return core.end ? this.ended(p, core.end, core) : [p];
+      }
+      const usual = "row" in of && of.row.hydrogen ? many.map((k) => named(of.row.hydrogen!, k)) : [];
+      return this.withHydrogen(r, core, hydro, usual);
+    });
+  }
+
   private ofRing(row: Row, structure: string): Bare {
     const f = fragmentOf(row, structure);
     return bare(f.atoms.map((a) => a.el), f.bonds, f.atoms.map((a) => a.locant));
@@ -236,7 +268,7 @@ export class Builder {
    * A ring with as many double bonds as it can have, by the hydrogen its name gives: the atoms indicated, those the hydro prefixes and a suffix
    * take out of the double bonds; where one more has to be and the name does not say which, every way (P-14.7, P-31.2.2).
    */
-  private withHydrogen(r: Bare, core: Group["core"], hydro: Hydro[], usual: string | undefined): Piece[] {
+  private withHydrogen(r: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[]): Piece[] {
     const on = this.said(core.from, core.to);
     const at = (l: string) => {
       const i = r.locants.indexOf(l);
@@ -260,14 +292,15 @@ export class Builder {
       const sets = (n: number) =>
         choices(free.map(() => 1), n).flatMap((w) => {
           const without = new Set([...given, ...w.map((k) => free[k])]);
-          const doubled = paired(new Set(can.filter((i) => !without.has(i))), r.bonds);
+          const doubled = paired(new Set(can.filter((i) => !without.has(i))), r.bonds.slice(0, r.able));
           return doubled ? [{ without, doubled }] : [];
         });
       let ways = sets(Math.min(loose, free.length));
       if (!ways.length && !said.length && hydro.every((h) => h.n % 2 === 0)) {
-        ways = sets(loose + 1);
-        const own = usual && ways.filter((w) => w.without.has(at(usual)));
-        if (own && own.length) ways = own;
+        // (joined rings may each have one)
+        for (let more = 1; !ways.length && more <= (r.able == null ? 1 : 6); more++) ways = sets(loose + more);
+        const own = usual.length ? ways.filter((w) => usual.every((l) => w.without.has(at(l)) || !can.includes(at(l)))) : [];
+        if (own.length) ways = own;
       }
       return this.few(ways).map(({ doubled }) => {
         const p = pieceOf(r);

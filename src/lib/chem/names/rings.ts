@@ -63,7 +63,7 @@ export function paired(on: ReadonlySet<number>, bonds: readonly { a: number; b: 
 /** A ring's name by the rules: its hydrogen (`before`), its word, the hydrogen added for a suffix, and whether the choice of hydrogen is settled. */
 export type RingWord = { before: string; word: string; added: string[] | null; sure: boolean };
 
-const HYDRO = RINGS.find((r) => r.kind === "hydrogenation")!.word;
+export const HYDRO = RINGS.find((r) => r.kind === "hydrogenation")!.word;
 const subsets = (from: readonly number[], n: number): number[][] => (n === 0 ? [[]] : from.flatMap((x, i) => subsets(from.slice(i + 1), n - 1).map((r) => [x, ...r])));
 /** The smallest set of `from`, and of these the lowest, that `fits`. */
 function least(from: readonly number[], fits: (s: number[]) => boolean): number[] | null {

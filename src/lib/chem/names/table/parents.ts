@@ -6,6 +6,7 @@ const SIX = ["1", "2", "3", "4", "5", "6"];
 export const PARENTS: Row[] = [
   ...["meth", "eth", "prop", "but"].map((word, i): Row => ({ word, kind: "stem", value: i + 1, rule: "P-21.2.1", status: "preferred", source: "read" })),
   { word: "cyclo", kind: "ring", rule: "P-22.1.1", status: "preferred", source: "read" },
+  ...["bi", "ter", "quater", "quinque", "sexi"].map((word, i): Row => ({ word, kind: "assembly", value: i + 2, rule: i ? "P-28.3.1" : "P-28.2.1", status: "preferred", source: "read" })),
   { word: "a", kind: "joiner", rule: "P-16.8.2", status: "preferred", source: "read" },
   { word: "an(e)", kind: "saturated", rule: "P-21.2.1", status: "preferred", source: "read" },
   { word: "en(e)", kind: "unsaturated", value: 2, rule: "P-31.1.1.1", status: "preferred", source: "read" },

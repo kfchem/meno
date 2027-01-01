@@ -9,7 +9,8 @@ import type { Words } from "./words";
 /** An ending and where it is: `locants` null where none are given. */
 export type Ending = { row: Row; n: number; locants: string[] | null; /** Hydrogen added with it (P-14.7.2). */ added?: string[] };
 /** A chain or ring by its size, with the atoms in it that are not carbon, or a row with a structure. `ending`: a ring named by table 2.5. */
-export type Base = { size: number; ring: boolean; atoms: Ending[]; ending?: Row } | { row: Row; isomer?: string };
+export type Base = One | { rings: number; /** Null where every place of the ring is alike: "biphenyl". */ junctions: [string, string][] | null; of: One; hydrogens?: string[] };
+type One = { size: number; ring: boolean; atoms: Ending[]; ending?: Row } | { row: Row; isomer?: string };
 export type Core = {
   from: number;
   to: number;
@@ -19,6 +20,8 @@ export type Core = {
   unsaturated: Ending[];
   /** Its suffix, its free valence, or neither: a parent as it is. */
   end: Ending | null;
+  /** Its last vowel is left out before a bracket: "[1,1'-bi(cyclohexan)]-1-ol". */
+  cut?: true;
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
   onWhole?: true;
 };
@@ -195,6 +198,7 @@ export class Grammar {
       this.reach(indicated.end);
       for (const c of this.cores(indicated.end, lead)) if (canHaveHydro(c.core.base) && !c.core.hydrogens) out.push({ end: c.end, core: { ...c.core, from: at, hydrogens: indicated.locants } });
     }
+    out.push(...this.assemblies(at));
     const which = this.words.isomer(at);
     if (which)
       for (const f of this.words.at(which.end, "parent", "functional", "prefix")) {
@@ -220,7 +224,9 @@ export class Grammar {
         out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: { row: FREE, n: 1, locants: null } } });
         continue;
       }
-      out.push(...this.ended({ from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null }, f.end, !f.elided));
+      const core: Core = { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null };
+      if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
+      out.push(...this.ended(core, f.end, !f.elided));
     }
     const mixed = this.atoms(at);
     for (const { atoms, end } of mixed)
@@ -228,10 +234,42 @@ export class Grammar {
         // (a ring that has a name of its own has that name for the isomer meant without locants: "oxazole")
         if (!fitsRing(f.row, atoms) || (!atoms[0].locants && kept.some((k) => k.end === f.end))) continue;
         this.reach(f.end);
-        out.push(...this.ended({ from: at, to: f.end, base: { size: f.row.value!, ring: true, atoms, ending: f.row }, unsaturated: [], end: null }, f.end, !f.elided));
+        const core: Core = { from: at, to: f.end, base: { size: f.row.value!, ring: true, atoms, ending: f.row }, unsaturated: [], end: null };
+        if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
+        out.push(...this.ended(core, f.end, !f.elided));
       }
     for (const start of [{ atoms: [] as Ending[], end: at }, ...mixed]) out.push(...this.carbons(at, start.end, start.atoms));
     return out;
+  }
+
+  /**
+   * Two to six like rings in a row (P-28): where they are joined, how many, and the ring by its name or, in older names, its group's
+   * ("bipyridyl", P-28.2.1 (2)); in brackets before an ending, or beside none.
+   */
+  private assemblies(at: number): At<{ core: Core }>[] {
+    const open = this.low[at] === "(" ? at + 1 : at;
+    const indicated = open > at ? this.words.hydrogens(open) : null;
+    const from = indicated ? indicated.end : open;
+    const list = this.words.junctions(from);
+    return this.words.at(list ? list.end : from, "assembly").flatMap((many) => {
+      if (list ? list.pairs.length !== many.row.value! - 1 : many.row.value !== 2) return [];
+      this.reach(many.end);
+      // (a name that begins with a number has a hyphen before it: "2,2'-bi-1,3-thiazole")
+      const inner = this.low[many.end] === "(" || this.low[many.end] === "-" ? many.end + 1 : many.end;
+      const closes = this.low[many.end] === "(" ? 1 : 0;
+      return this.cores(inner, false).flatMap(({ core, end }) => {
+        const { base } = core;
+        const ring = !("rings" in base) && ("row" in base ? (base.row.kind === "parent" || base.row.kind === "prefix") && fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined).bonds.length >= fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined).atoms.length : base.ring);
+        const group = core.end && core.end.row.kind === "valence" && !core.end.row.structure && core.end.n === 1 && !core.end.locants;
+        if (!ring || core.unsaturated.length || core.hydrogens || (core.end && !group) || (closes && this.low[end] !== ")")) return [];
+        // (without places only where there is one way: the six of benzene are alike)
+        if (!list && !("row" in base && base.row.word === "phenyl")) return [];
+        const made = end + closes;
+        const now: Core = { from: at, to: made, base: { rings: many.row.value!, junctions: list ? list.pairs : null, of: base as One }, unsaturated: [], end: null, ...(indicated ? { hydrogens: indicated.locants } : {}) };
+        if (open === at) return this.ended(now, made, !core.cut);
+        return this.low[made] === ")" ? this.ended({ ...now, to: made + 1 }, made + 1, !core.cut) : [];
+      });
+    });
   }
 
   /** A chain or ring by its length, from `start`, the atoms in it that are not carbon named before. */
@@ -250,6 +288,8 @@ export class Grammar {
       }
       for (const a of this.words.at(s.end, "saturated")) {
         this.reach(a.end);
+        // ("[1,1'-bi(cyclohexan)]-1-ol": the vowel left out is the ending's beyond the bracket)
+        if (a.elided && this.low[a.end] === ")") out.push({ end: a.end, core: { ...core, to: a.end, cut: true } });
         out.push(...this.ended({ ...core, to: a.end, onWhole: true }, a.end, !a.elided));
       }
       const from = [s.end, ...this.words.at(s.end, "joiner").map((j) => j.end)];
@@ -284,7 +324,7 @@ export class Grammar {
 }
 
 const FREE = FREE_VALENCES.find((r) => r.value === 1 && !r.structure)!;
-const canHaveHydro = (b: Base): boolean => ("row" in b ? !!b.row.mancude : !!b.ending && !b.ending.full);
+const canHaveHydro = (b: Base): boolean => ("rings" in b ? true : "row" in b ? !!b.row.mancude : !!b.ending && !b.ending.full);
 
 /** Whether a ring's ending is the one for the atoms named before it (table 2.5); a ring of six with one nitrogen or oxygen is never named so (P-22.2.2.1.1). */
 function fitsRing(ending: Row, atoms: Ending[]): boolean {

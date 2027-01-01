@@ -184,7 +184,6 @@ describe("the name written", () => {
     const doubtful = {
       "O=C=O": "P-65.2.1",
       "CCOCl": "P-67.1.3",
-      "OCc1ccccc1-c1ccccc1": "P-28.2.1",
       "O=C1NN=CN1": "P-58.2",
       "O=CC(O)C=O": "P-14.3.4.6",
       "OC(=O)[C@@H]1CCCN1": "P-103.1.1.1",
