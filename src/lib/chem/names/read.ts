@@ -95,6 +95,9 @@ function smilesOf(input: IdentityInput): string {
   ).text;
 }
 
+/** Descriptors of one name whose arrangements are all tried where turning the wrong ones does not settle them. */
+const MOST_TURNED = 8;
+
 type Draft = { atoms: { el: string; charge: number; h: number; volume?: 1 | -1 }[]; bonds: { a: number; b: number; order: number; cis?: boolean }[] };
 
 /** A structure with the configuration its name says: each descriptor set, then worked out again from the structure and compared. */
@@ -150,18 +153,31 @@ function configured(p: Piece, name: string): IdentityInput {
     else draft.bonds[s.bond!].cis = true;
   }
   // (a descriptor can hang on another's, r and s above all: each turned that is not as said, until all are)
-  for (let round = 0; set.length; round++) {
+  const wrongNow = () => {
     const l = cipLabels(input(), { centres: set.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: set.flatMap((s) => (s.bond != null ? [s.bond] : [])) });
-    const wrong = set.filter((s) => {
+    return set.filter((s) => {
       const r = s.atom != null ? l.centres.get(s.atom) : l.bonds.get(s.bond!);
       return !r || !("label" in r) || r.label !== s.m.label;
     });
+  };
+  const turn = (s: (typeof set)[number]) => {
+    if (s.atom != null) draft.atoms[s.atom].volume = -draft.atoms[s.atom].volume! as 1 | -1;
+    else draft.bonds[s.bond!].cis = !draft.bonds[s.bond!].cis;
+  };
+  for (let round = 0; set.length; round++) {
+    const wrong = wrongNow();
     if (!wrong.length) break;
-    if (round > set.length + 1) stop(say.notACentre(wrong[0].m.label, wrong[0].m.locant));
-    for (const s of wrong) {
-      if (s.atom != null) draft.atoms[s.atom].volume = -draft.atoms[s.atom].volume! as 1 | -1;
-      else draft.bonds[s.bond!].cis = !draft.bonds[s.bond!].cis;
+    if (round > set.length + 1) {
+      // (centres that hang on one another round a ring: every arrangement in turn, one centre turned at a step)
+      let found = false;
+      if (set.length <= MOST_TURNED) for (let k = 1; k < 2 ** set.length && !found; k++) {
+        turn(set[Math.log2(k & -k)]);
+        found = !wrongNow().length;
+      }
+      if (!found) stop(say.notACentre(wrong[0].m.label, wrong[0].m.locant));
+      break;
     }
+    for (const s of wrong) turn(s);
   }
   const sides = p.marks.filter((m) => m.label === "cis" || m.label === "trans");
   for (const m of sides) {

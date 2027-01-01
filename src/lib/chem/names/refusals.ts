@@ -16,3 +16,26 @@ export const manyCentres = (label: string) => `${label} is given without a place
 export const cisUnclear = (word: string) => `${quoted(word)} does not say which two groups it is about here.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";
 export const nothing = "There is no name to read.";
+
+/** Why a structure has no name: each sentence once. */
+const CLASSES: Record<string, string> = {
+  "peroxy acid": "peroxy acids", anhydride: "anhydrides", "acid halide": "acid halides", hydrazide: "hydrazides", carbonic: "carbonates, carbamates and ureas", cyanate: "cyanates and cyanamides",
+  thio: "thio acids and their kin", thioester: "thio acids and their kin", thioketone: "thioketones", amidine: "amidines", "sulfur acid": "acids of sulfur and their kin", "sulfur oxoacid": "acids of sulfur and their kin",
+  oxoacid: "acids of phosphorus, boron and arsenic", pseudoester: "esters of other acids than carboxylic ones and alcohols of carbon", hydroperoxide: "peroxides", hydroxylamine: "hydroxylamines", "N-halo amine": "amines with a halogen on nitrogen",
+  "hydroxy on a heteroatom": "OH groups on other atoms than carbon", ester: "esters whose acids are not one parent",
+};
+const no = (what: string) => `Meno does not name ${what} yet.`;
+export const noClass = (name: string) => no(CLASSES[name] ?? `this kind of ${name}`);
+export const noIons = no("ions");
+export const noRadicals = no("radicals and atoms of an unusual valence");
+export const noOpen = no("structures with open places or groups only named");
+export const noIsotopes = no("structures with isotopes");
+export const noSeveral = no("salts and structures of several parts");
+export const noRepeats = no("repeating units without a count");
+export const noRing = no("this ring system");
+export const noGroupOn = (el: string) => no(`groups joined through ${(ELEMENT[el] ?? el).toLowerCase() === el.toLowerCase() ? el : ELEMENT[el].toLowerCase()} in this way`);
+export const noParent = (el: string) => no(`compounds built on ${el === "C" ? "this carbon skeleton" : (ELEMENT[el]?.toLowerCase() ?? el)}`);
+export const noConfiguration = "The configuration is one that Meno cannot say in a name yet.";
+export const tooLarge = "The structure is too large to be numbered for a name.";
+export const noStructure = "There is no structure to name.";
+export const noName = "Meno has no name for this structure.";

@@ -15,7 +15,7 @@ export const PARENTS: Row[] = [
 ];
 
 /** Free valences (P-29.2), and the contracted names of a chain on oxygen (P-63.2.2.2). */
-export const VALENCES: Row[] = [
+export const FREE_VALENCES: Row[] = [
   { word: "yl", kind: "valence", value: 1, rule: "P-29.2", status: "preferred", source: "read" },
   { word: "ylidene", kind: "valence", value: 2, rule: "P-29.2", status: "preferred", source: "read" },
   { word: "ylidyne", kind: "valence", value: 3, rule: "P-29.2", status: "preferred", source: "read" },

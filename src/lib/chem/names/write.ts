@@ -1,0 +1,490 @@
+/**
+ * A structure's name written by the 2013 rules, its words from ./table and its units and numberings from ../perception/locants (level 3).
+ * The one entry for writing. Only a name that ./read reads back to the one structure given, its configuration included, is ever given.
+ */
+import { cipLabels } from "../cip";
+import { hydrogensFolded, identity, symmetryOrbits, type IdentityInput } from "../identity";
+import { valencesAt } from "../perception/hydrogens";
+import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
+import { namingOf, type Naming, type Way } from "../perception/locants";
+import { CLASS, type Group } from "../perception/locantGroups";
+import { readName } from "./read";
+import * as say from "./refusals";
+import { fragmentOf, type Kind, type Row } from "./table";
+import { KEPT_PARENTS, KEPT_PREFIXES, type Kept } from "./table/kept";
+import { TABLE } from "./table/index";
+
+/** `preferred`: every choice in the name is one built from the rules, and every word of it a preferred one. */
+export type NameWritten = { name: string; preferred: boolean } | { none: string };
+
+/** A name that could not be put together: why, in words. */
+class NoName extends Error {}
+
+/** A piece of a name: `plain` where it is one word without groups or locants, `grouped` where groups are on it. */
+type Part = { text: string; plain: boolean; grouped: boolean; sure: boolean; apart?: true };
+type Item = { locant: string; part: Part };
+type Ending = { word: string; n: number; locants: string[] | null };
+
+const ROWS = TABLE.filter((r) => r.status === "preferred");
+const word = (kind: Kind, value?: number) => ROWS.find((r) => r.kind === kind && r.value === value && !r.structure)!.word;
+const bare = (w: string) => w.replace(/\(\w\)/, "");
+const full = (w: string) => w.replace(/[()]/g, "");
+
+/** A number's term, its smaller parts first (P-14.2.1.2); its last vowel in brackets where it can go. */
+function numeral(n: number): string {
+  const alone = ROWS.find((r) => r.kind === "numeral" && r.value === n && r.joined !== "only");
+  if (alone) return alone.word;
+  const digits = String(n).split("").reverse().flatMap((d, i) => (d === "0" ? [] : [Number(d) * 10 ** i]));
+  // (eleven is a word of its own inside a larger number too)
+  const parts = n % 100 === 11 ? [11, ...digits.slice(2)] : digits;
+  return parts.reduce((text, value, i) => {
+    const rows = ROWS.filter((r) => r.kind === "numeral" && r.value === value && r.joined !== (i < parts.length - 1 ? "never" : "only"));
+    const all = ROWS.filter((r) => r.kind === "numeral" && r.value === value);
+    const vowel = /[aeiou]$/.test(full(text));
+    const row = i && value === 20 ? all.find((r) => /^[aeiou]/.test(r.word) !== vowel)! : (rows[0] ?? all[0]);
+    return full(text) + row.word;
+  }, "");
+}
+
+/** How many there are of a group (P-14.2, P-16.3): of one with groups on it, the other terms. */
+function times(n: number, grouped: boolean): string {
+  if (n === 1) return "";
+  if (!grouped) return full(numeral(n));
+  const own = ROWS.find((r) => r.kind === "times" && r.value === n);
+  return own ? own.word : full(numeral(n)) + word("times");
+}
+
+/** In the brackets that come next outside those it has (P-16.5.4). */
+function bracketed(text: string): string {
+  let deep = 0;
+  let most = 0;
+  for (const c of text) {
+    if (/[([{]/.test(c)) most = Math.max(most, ++deep);
+    if (/[)\]}]/.test(c)) deep--;
+  }
+  const marks = ["()", "[]", "{}"][most % 3];
+  return marks[0] + text + marks[1];
+}
+
+/** What a group is put in order by: its letters, then its numbers (P-14.5); a configuration and "tert" do not count. */
+const letters = (p: Part) => p.text.replace(/\((?:\d*[RSrsEZ],?)+\)-/g, "").replace(/tert-/g, "").replace(/[^a-z]/g, "");
+const numbers = (p: Part) => (p.text.replace(/\((?:\d*[RSrsEZ],?)+\)-/g, "").match(/\d+/g) ?? []).map(Number);
+
+/** A letter before any number, N before N' and N1 before N2 (P-14.3.5). */
+const rank = (l: string): number[] => (/^[A-Z]/.test(l) ? [0, l.charCodeAt(0), Number(/\d+/.exec(l)?.[0] ?? 0), l.length] : [1, Number(/\d+/.exec(l)?.[0] ?? 0), 0]);
+function compare(p: readonly number[], q: readonly number[]): number {
+  for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i];
+  return p.length - q.length;
+}
+const byLocant = (p: string, q: string) => compare(rank(p), rank(q));
+const byLetters = (p: Part, q: Part) => (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : compare(numbers(p), numbers(q)) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
+
+/** The groups before a parent, alike ones together, in alphanumerical order (P-14.5); `told`: with their locants. */
+function cited(items: readonly Item[], told: (locant: string) => boolean): { text: string; order: string[] } {
+  const alike = new Map<string, Item[]>();
+  for (const i of items) alike.set(i.part.text, [...(alike.get(i.part.text) ?? []), i]);
+  const groups = [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part));
+  let text = "";
+  const order: string[] = [];
+  for (const g of groups) {
+    const { part } = g[0];
+    const at = g.map((i) => i.locant).sort(byLocant);
+    order.push(...at);
+    const locants = told(at[0]) ? `${at.join(",")}-` : "";
+    // (a simple group right after another is told apart by its brackets, P-16.5.1)
+    const body = part.plain && (locants || !text) && !(part.apart && g.length > 1) ? part.text : bracketed(part.text);
+    const many = times(g.length, part.grouped || !!part.apart);
+    text += (text && locants ? "-" : "") + locants + many + (many && /^tert-/.test(body) ? "-" : "") + body;
+  }
+  return { text, order };
+}
+
+/** A parent's word with its endings, the vowels left out or put in (P-16.7, P-16.8.2). */
+function joined(start: string, endings: readonly Ending[]): string {
+  let text = start;
+  let last = /\((\w)\)$/.exec(start)?.[1] ?? null;
+  const stem = !last;
+  endings.forEach((e, i) => {
+    const many = e.n > 1 ? numeral(e.n) : "";
+    // (a number's "a" goes before a and o, P-16.7.1)
+    const said = (many ? (/^[ao]/.test(e.word) ? bare(many) : full(many)) : "") + bare(e.word);
+    const vowel = /^[aeiouy]/.test(said);
+    if (last) text = vowel ? bare(text) : full(text);
+    else if (stem && i === 0 && (many || !vowel)) text += word("joiner");
+    text += (e.locants ? `-${e.locants.join(",")}-` : "") + said + (/\((\w)\)$/.exec(e.word)?.[0] ?? "");
+    last = /\((\w)\)$/.exec(e.word)?.[1] ?? null;
+  });
+  return full(text);
+}
+
+type Named = Part & { count: number; set: number[][]; order: number[][]; hands: number[] };
+
+class Writer {
+  private readonly near: { to: number; order: number; bond: number }[][];
+  private readonly centres = new Map<number, string>();
+  private readonly sides = new Map<number, string>();
+  readonly naming: Naming;
+  constructor(private readonly m: IdentityInput, turned = false) {
+    this.near = m.atoms.map(() => []);
+    m.bonds.forEach((b, i) => {
+      this.near[b.a].push({ to: b.b, order: b.order, bond: i });
+      this.near[b.b].push({ to: b.a, order: b.order, bond: i });
+    });
+    // (a centre of a racemic or relative group has its descriptor as it is drawn, or with the whole turned over)
+    const labels = cipLabels({ ...m, groups: undefined });
+    const other: Record<string, string> = turned ? { R: "S", S: "R" } : {};
+    const stated = (r: { label?: string } | object) => ("label" in r && typeof r.label === "string" ? r.label : null);
+    for (const [map, to] of [[labels.centres, this.centres], [labels.bonds, this.sides]] as const)
+      for (const [i, r] of map) {
+        const l = stated(r);
+        if (l) to.set(i, other[l] ?? l);
+      }
+    const naming = namingOf({ atoms: m.atoms, bonds: m.bonds, orbits: symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } });
+    if ("stopped" in naming) throw new NoName(typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge);
+    this.naming = naming;
+  }
+
+  /** The atoms a row's are, where it is there: from its first atom `x` on the atom it hangs on (`hub`), or by the locants of a unit. Groups more stand only where the row has a locant. */
+  private laid(row: Row | Kept, hub: number | null, way: Way | null, x?: number): number[] | null {
+    const f = fragmentOf(row as Row);
+    const at = f.atoms.map((a) => (way && /^\d/.test(a.locant) ? (way.atoms[way.locants.indexOf(a.locant)] ?? -2) : -1));
+    if (x != null && at[f.joins[0].atom] === -1) at[f.joins[0].atom] = x;
+    if (at.includes(-2) || (x != null && at[f.joins[0].atom] !== x)) return null;
+    const same = (i: number, x: number) => this.m.atoms[x].el === f.atoms[i].el && (this.m.atoms[x].charge ?? 0) === f.atoms[i].charge;
+    const go = (): boolean => {
+      for (const b of [...f.joins.map((j) => ({ a: -1, b: j.atom, order: j.order })), ...f.bonds, ...f.bonds.map((b) => ({ a: b.b, b: b.a, order: b.order }))]) {
+        const from = b.a < 0 ? hub : at[b.a] >= 0 ? at[b.a] : null;
+        if (from == null || at[b.b] >= 0) continue;
+        for (const n of this.near[from]) {
+          if (at.includes(n.to) || n.to === hub || !same(b.b, n.to) || (n.order !== b.order && !this.ringed(from, n.to))) continue;
+          at[b.b] = n.to;
+          if (go()) return true;
+          at[b.b] = -1;
+        }
+        return false;
+      }
+      return at.every((x, i) => x >= 0 && same(i, x) && this.holds(f.atoms[i], x, at, hub, "whole" in row && !!row.whole));
+    };
+    if (!go()) return null;
+    // (and no bond among them that the row has not: a cage is not its ring)
+    if (this.m.bonds.filter((b) => at.includes(b.a) && at.includes(b.b)).length !== f.bonds.length) return null;
+    const bonded = f.bonds.every((b) => this.near[at[b.a]].some((n) => n.to === at[b.b] && (n.order === b.order || this.ringed(at[b.a], at[b.b]))));
+    return bonded && f.joins.every((j) => hub != null && this.near[hub].some((n) => n.to === at[j.atom] && n.order === j.order)) ? at : null;
+  }
+
+  // (in a ring the double bonds may be drawn the other way round: each atom's own count of hydrogens says enough)
+  private ringed(a: number, b: number): boolean {
+    return this.m.atoms[a].el === "C" && this.near[a].length > 1 && this.inRing(a, b);
+  }
+  private readonly ringBonds = new Map<string, boolean>();
+  private inRing(a: number, b: number): boolean {
+    const key = a < b ? `${a} ${b}` : `${b} ${a}`;
+    const known = this.ringBonds.get(key);
+    if (known != null) return known;
+    const seen = new Set([a]);
+    for (const x of seen) for (const n of this.near[x]) if (!(x === a && n.to === b)) seen.add(n.to);
+    this.ringBonds.set(key, seen.has(b));
+    return seen.has(b);
+  }
+
+  private holds(f: { h: number; locant: string }, x: number, at: readonly number[], hub: number | null, whole: boolean): boolean {
+    const more = this.near[x].filter((n) => !at.includes(n.to) && n.to !== hub);
+    if (more.length && (whole || !f.locant)) return false;
+    if (f.locant === "*" && (more.length !== 1 || more[0].order !== 1)) return false;
+    return (this.m.atoms[x].hs ?? 0) + more.reduce((n, b) => n + b.order, 0) === f.h;
+  }
+
+  /** The substituent held by `x`, on `from`. */
+  private readonly parts = new Map<string, Part>();
+  part(x: number, from: number): Part {
+    const key = `${x} ${from}`;
+    const known = this.parts.get(key);
+    if (known) return known;
+    const order = this.near[x].find((n) => n.to === from)!.order;
+    const made = this.partOf(x, from, order);
+    const doubt = KEPT_PREFIXES.some((k) => this.laid(k, from, null, x));
+    // (two alike heteroatoms in a row are a parent of their own, P-68: not built)
+    const row = this.m.atoms[x].el !== "C" && this.near[x].some((n) => n.to !== from && this.m.atoms[n.to].el === this.m.atoms[x].el);
+    const part = { ...made, sure: made.sure && !doubt && !row };
+    this.parts.set(key, part);
+    return part;
+  }
+
+  /** The words of their own for the group held by `x`, those that say the most, or null. */
+  private worded(x: number, from: number, ways: readonly Way[]): { size: number; named: Named[] } | null {
+    let best: { size: number; named: Named[] } | null = null;
+    for (const row of ROWS) {
+      if (row.kind !== "prefix") continue;
+      const numbered = (row.locants ?? []).some((l) => /^\d/.test(l));
+      for (const way of numbered ? ways : [null]) {
+        const at = this.laid(row, from, way, x);
+        if (!at) continue;
+        // (an acyl group is no "carbonyl" with a group on it)
+        if (row.needs && this.m.atoms[x].el === "C" && this.near[x].some((n) => n.to !== from && !at.includes(n.to) && !/^[ONS]$/.test(this.m.atoms[n.to].el))) continue;
+        if (best && best.size > at.length) continue;
+        const inside = new Set([...at, from]);
+        const named = this.named(at.flatMap((a, i) => (row.locants?.[i] ? [{ atom: a, locant: numbered ? row.locants[i] : "" }] : [])), inside, full(row.word), (l) => l !== "", way, from, true);
+        if (!best || best.size < at.length) best = { size: at.length, named: [] };
+        best.named.push({ ...named, apart: row.apart });
+      }
+    }
+    return best;
+  }
+
+  private partOf(x: number, from: number, order: number): Part {
+    const on = this.near[x].filter((n) => n.to !== from);
+    const ring = [{ x, from }, ...on.map((n) => ({ x: n.to, from: x }))].find((p) => this.near[p.x].some((n) => n.to !== p.from && this.inRing(p.x, n.to)));
+    const ways = ring && (ring.x === x || this.m.atoms[x].el === "O") ? this.naming.substituent(ring.x, ring.from) : [];
+    const best = this.worded(x, from, ways);
+    const el = this.m.atoms[x].el;
+    // (a small chain on oxygen is contracted with it: P-63.2.2.2)
+    if (el === "O" && order === 1 && on.length === 1 && on[0].order === 1 && this.m.atoms[on[0].to].el === "C" && !(best && best.size > 1)) {
+      const short = ROWS.find((r) => r.kind === "valence" && r.structure)!;
+      const chain = this.naming.substituent(on[0].to, x);
+      if (chain.length && chain.every((w) => w.kind === "chain" && w.atoms.length <= 4 && w.atoms[0] === on[0].to && !this.unsaturated(w).length) && !this.worded(on[0].to, x, [])) {
+        const named = this.best(chain.map((w) => this.unit(w, x, short)));
+        return { ...named, sure: named.sure && this.part(on[0].to, x).sure };
+      }
+    }
+    if (best) return this.best(best.named);
+    if (el !== "C") throw new NoName(say.noGroupOn(el));
+    const units = this.naming.substituent(x, from);
+    if (!units.length) throw new NoName(say.noRing);
+    const valence = ROWS.find((r) => r.kind === "valence" && !r.structure && r.value === order)!;
+    return this.best(units.map((w) => this.unit(w, from, valence)));
+  }
+
+  private unsaturated(w: Way): { order: number; locant: string }[] {
+    return w.atoms.flatMap((a, i) => {
+      const next = w.atoms[i + 1] ?? (w.kind === "ring" ? w.atoms[0] : -1);
+      const order = this.near[a].find((n) => n.to === next)?.order ?? 1;
+      return order > 1 ? [{ order, locant: w.locants[i] }] : [];
+    });
+  }
+
+  /** Groups on the atoms of `spots` put before `core`, and the configuration of what it holds before them (P-91.2.1.1). */
+  private named(spots: { atom: number; locant: string }[], inside: ReadonlySet<number>, core: string, told: (l: string) => boolean, way: Way | null, from: number | null, prefix = false): Named {
+    const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to)).map((n): Item => ({ locant, part: this.part(n.to, atom) })));
+    const { text, order } = cited(items, told);
+    const marks = (way?.atoms ?? []).flatMap((a, i) => {
+      const locant = told(way!.locants[i]) ? way!.locants[i] : "";
+      const own = this.centres.get(a);
+      // (a double bond by its lower end, one to a group by the parent's own atom)
+      const sides = this.near[a].flatMap((n) => {
+        const l = this.sides.get(n.bond);
+        const to = way!.atoms.indexOf(n.to);
+        return l && n.to !== from && (to < 0 || to > i) ? [{ locant: to > i + 1 && locant ? way!.locants[to] : locant, l, out: to < 0 }] : [];
+      });
+      return [...(own ? [{ locant, l: own, out: false }] : []), ...sides];
+    }).sort((p, q) => byLocant(p.locant || "1", q.locant || "1"));
+    const hand = marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "";
+    const grouped = items.length > 0;
+    return {
+      text: hand + text + core,
+      plain: !grouped && !hand && !/\d/.test(core) && (prefix || !/[\s-]/.test(core)),
+      grouped,
+      sure: items.every((i) => i.part.sure) && !marks.some((k) => k.out),
+      count: items.length,
+      set: items.map((i) => rank(i.locant)).sort(compare),
+      order: order.map(rank),
+      hands: marks.map((k) => (/[RrZ]/.test(k.l) ? 0 : 1)),
+    };
+  }
+
+  /** Of the ways left, the one the name settles: most groups, lowest locants, then in the order they are cited (P-45.2, P-14.4 (g)), then R before S (P-31.1.4.3.4). */
+  private best(all: Named[]): Named {
+    const lists = (p: number[][], q: number[][]) => p.map((x, i) => (q[i] ? compare(x, q[i]) : 0)).find((d) => d) ?? 0;
+    const by = (p: Named, q: Named) => q.count - p.count || lists(p.set, q.set) || lists(p.order, q.order);
+    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || compare(p.hands, q.hands) || (p.text < q.text ? -1 : 1));
+    const first = sorted[0];
+    // (two ways that only the order of their names tells apart, P-45.5: right either way, and not said to be the preferred one)
+    return { ...first, sure: first.sure && sorted.every((s) => by(first, s) !== 0 || letters(s) === letters(first)) };
+  }
+
+  /** A parent or a substituent's own: `end` its free valence (`from` the atom it is on), or none for the whole name. */
+  private unit(w: Way, from: number | null, end: Row | null): Named {
+    const inside = new Set(w.atoms);
+    if (from != null) inside.add(from);
+    const groups = end ? [] : w.principal;
+    const principal = new Set(groups.flatMap((g) => g.atoms));
+    const size = w.atoms.length;
+    // (a parent with a word of its own, its principal groups in it or not)
+    let own: { row: Row; at: number[] } | null = null;
+    for (const row of ROWS) {
+      const at = row.kind === "parent" && (row.locants ?? []).some((l) => /^\d/.test(l)) ? this.laid(row, null, w) : null;
+      if (at && w.atoms.every((a) => at.includes(a)) && (!own || own.at.length < at.length) && (!at.some((a) => principal.has(a) && !inside.has(a)) || [...principal].every((a) => at.includes(a)))) own = { row, at };
+    }
+    if (!own && (w.kind === "atom" || w.atoms.some((a) => this.m.atoms[a].el !== "C") || w.locants.some((l, i) => l !== String(i + 1)) || (w.kind === "ring" && w.atoms.some((a, i) => !this.near[a].some((n) => n.to === w.atoms[(i + 1) % size]) || this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2))))
+      throw new NoName(w.kind === "ring" ? say.noRing : say.noParent(this.m.atoms[w.atoms[0]].el));
+    for (const a of own?.at ?? []) inside.add(a);
+    const spots = w.atoms.map((atom, i) => ({ atom, locant: w.locants[i] }));
+    own?.at.forEach((atom, i) => /^[A-Z]/.test(own!.row.locants![i]) && spots.push({ atom, locant: own!.row.locants![i] }));
+    const taken = !!own && groups.length > 0 && [...principal].every((a) => own!.at.includes(a));
+    const suffix = groups.length && !taken ? this.suffix(w, groups) : null;
+    for (const s of suffix?.spots ?? []) spots.push(s);
+    for (const a of suffix?.atoms ?? []) inside.add(a);
+    const unsaturated = own ? [] : this.unsaturated(w);
+    const on = spots.flatMap((s) => this.near[s.atom].filter((n) => !inside.has(n.to)).map((n) => ({ ...s, to: n.to })));
+    const numbered = on.filter((o) => /^\d/.test(o.locant));
+    const atEnd = suffix?.row.at === "end";
+    const ends = suffix && !atEnd ? suffix.locants.length : 0;
+    const first = end && from != null ? w.locants[w.atoms.findIndex((a) => this.near[a].some((n) => n.to === from))] : null;
+    const all = numbered.length + unsaturated.length + ends + (end ? 1 : 0);
+    // (every place of it alike: a chain of two, or a ring of one kind of atom)
+    const even = size <= 2 || (w.kind === "ring" && w.atoms.every((a) => this.m.atoms[a].el === this.m.atoms[w.atoms[0]].el && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2));
+    const left = (a: number) => this.m.atoms[a].hs ?? 0;
+    const free = w.atoms.filter((a) => left(a) + numbered.filter((o) => o.atom === a).length > 0 && !(atEnd && groups.some((g) => g.carbon === a)));
+    const alike = numbered.length > 1 && w.atoms.every((a) => !left(a) || (atEnd && groups.some((g) => g.carbon === a))) && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1 && !unsaturated.length;
+    const onN = suffix?.spots.some((s) => left(s.atom) > 0 || on.some((o) => o.atom === s.atom)) ?? false;
+    // (where no place can be mistaken none is given: P-14.3.4.2, .4, .5, .6)
+    const silent =
+      (size === 1 && on.length === numbered.length) ||
+      (all <= 1 && even && !atEnd && on.length === numbered.length) ||
+      (size === 2 && unsaturated.length === 1 && all === 2 && !atEnd && on.length === numbered.length) ||
+      (alike && !ends) ||
+      (size === 2 && ends === 2 && numbered.length === 2 && !unsaturated.length && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1 && w.atoms.every((a) => !left(a))) ||
+      (ends > 2 && ends === all && w.atoms.every((a) => !left(a))) ||
+      (size === 2 && unsaturated.length === 1 && numbered.length === free.length * 1 && free.every((a) => !left(a)) && !ends && !end && numbered.length === 4 && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1) ||
+      (atEnd && !onN && groups[0].rank !== CLASS.aldehyde && (free.length === 1 || (suffix!.n === 2 && size === 4 && all === 1 && !unsaturated.length)));
+    const endings: Ending[] = [];
+    for (const order of [2, 3]) {
+      const these = unsaturated.filter((u) => u.order === order);
+      if (these.length) endings.push({ word: word("unsaturated", order), n: these.length, locants: silent || size === 2 || (all === 1 && even) ? null : these.map((u) => u.locant) });
+    }
+    const contracted = end && !own && !endings.length && first === "1";
+    if (!endings.length && !own && !contracted) endings.push({ word: word("saturated"), n: 1, locants: null });
+    if (suffix) endings.push({ word: suffix.row.word, n: suffix.n, locants: atEnd || size === 1 || silent || (all === 1 && even) ? null : suffix.locants });
+    if (end) endings.push({ word: end.word, n: 1, locants: contracted || size === 1 || silent ? null : [first!] });
+    const stem = own ? own.row.word : (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
+    // (a free valence or a group of its own on a whole stem needs no vowel put in)
+    const core = contracted ? stem + end!.word : joined(stem, endings);
+    const spotsOn = spots.filter((s) => !end || s.atom !== from);
+    // (one numbered place beside an N is said too: P-31.1.4.2.4)
+    const made = this.named(spotsOn, inside, core, (l) => /^[A-Z]/.test(l) || !silent, w, from);
+    const kept = !end && !taken && KEPT_PARENTS.some((k) => {
+      const at = this.laid(k, null, w);
+      return at && groups.every((g) => g.atoms.every((a) => at.includes(a))) && (k.part || w.atoms.every((a) => at.includes(a)));
+    });
+    // (all places of a parent alike, and its suffix beside them: whether the places go is not settled here)
+    return { ...made, sure: made.sure && !kept && !(alike && ends > 0 && !silent) && !this.replaced(w, groups) };
+  }
+
+  /** Where the preferred name may be of a kind not built: every bond of a ring double, two N on one carbon (P-62.3.1.4). */
+  private replaced(w: Way, groups: readonly Group[]): boolean {
+    return (w.kind === "ring" && this.unsaturated(w).length === w.atoms.length) || (groups.length > 1 && groups[0].rank === CLASS.amine && w.atoms.length === 1) || (groups[0]?.rank === CLASS.imine && this.near[groups[0].at].filter((n) => n.order === 2).length > 1);
+  }
+
+  /** The row of the principal groups on a unit: one that holds the chain's own end, or one that hangs on it (P-33.2.1). */
+  private suffix(w: Way, groups: readonly Group[]): { row: Row; n: number; locants: string[]; atoms: number[]; spots: { atom: number; locant: string }[] } {
+    const kind = groups[0].rank === CLASS.carboxylicEster ? "ester" : "suffix";
+    const held = groups.map((g) => (g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.includes(g.at) ? g.at : w.atoms.find((a) => this.near[a].some((n) => g.atoms.includes(n.to)))!));
+    const end = groups[0].carbon != null && w.atoms.includes(groups[0].carbon);
+    for (const row of ROWS) {
+      if (row.kind !== kind || (row.at === "end") !== end) continue;
+      const f = fragmentOf(row);
+      // (the row's own atoms laid on the group's: an N and an ester's oxygen may hold more)
+      const laid = groups.map((g, i) => this.placed(row, held[i], g));
+      if (laid.some((l) => !l)) continue;
+      const locants = held.map((a) => w.locants[w.atoms.indexOf(a)]);
+      const sorted = groups.map((_, i) => i).sort((p, q) => byLocant(locants[p], locants[q]));
+      const spots = sorted.flatMap((i) => f.atoms.flatMap((a, k) => (a.el === "N" && a.h > 0 ? [{ atom: laid[i]![k], locant: groups.length === 1 ? "N" : w.atoms.length > 1 ? `N${locants[i]}` : `N${"'".repeat(sorted.indexOf(i))}` }] : [])));
+      return { row, n: groups.length, locants: sorted.map((i) => locants[i]), atoms: laid.flatMap((l) => l!), spots };
+    }
+    throw new NoName(say.noClass(groups[0].name));
+  }
+
+  private placed(row: Row, hub: number, g: Group): number[] | null {
+    const f = fragmentOf(row);
+    // (each of the group's atoms once: the group is small, and its atoms differ by element, order or hydrogens)
+    const at = f.atoms.map(() => -1);
+    const go = (i: number): boolean => {
+      if (i === at.length) return true;
+      for (const x of g.atoms) {
+        const a = this.m.atoms[x];
+        if (x === hub || at.includes(x) || a.el !== f.atoms[i].el || (a.charge ?? 0) !== f.atoms[i].charge) continue;
+        at[i] = x;
+        const bonds = [...f.joins.filter((j) => j.atom === i).map((j) => ({ to: hub, order: j.order })), ...f.bonds.flatMap((b) => (b.a === i && b.b < i ? [{ to: at[b.b], order: b.order }] : b.b === i && b.a < i ? [{ to: at[b.a], order: b.order }] : []))];
+        const open = f.atoms[i].h > 0 && (a.el === "N" || row.kind === "ester");
+        if (bonds.every((b) => this.near[x].some((n) => n.to === b.to && n.order === b.order)) && (open || (a.hs ?? 0) === f.atoms[i].h) && go(i + 1)) return true;
+        at[i] = -1;
+      }
+      return false;
+    };
+    return go(0) && g.atoms.every((x) => x === hub || at.includes(x)) ? at : null;
+  }
+
+  name(): { name: string; sure: boolean } {
+    const { parents, multiplied } = this.naming;
+    const named = parents.map((w) => ({ w, n: this.unit(w, null, null) }));
+    const best = this.best(named.map((n) => n.n));
+    const { w } = named.find((n) => n.n.text === best.text)!;
+    const esters = w.principal.filter((g) => g.rank === CLASS.carboxylicEster);
+    // (four heteroatoms in a chain or four rings in a row, and the preferred name may be one of replacement or a phane's: P-51.4, P-52.2.5)
+    const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
+    const acids = this.naming.acids;
+    const sure = best.sure && !multiplied && links < 4 && !(acids > 1 && w.principal.length < acids);
+    if (!esters.length) return { name: best.text, sure };
+    // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
+    const items = esters.map((g): Item => {
+      const held = g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.find((a) => a === g.at)!;
+      return { locant: w.locants[w.atoms.indexOf(held)], part: this.part(g.away!, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) };
+    });
+    const alike = new Map<string, Item[]>();
+    for (const i of items) alike.set(i.part.text, [...(alike.get(i.part.text) ?? []), i]);
+    const told = alike.size > 1 && (best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
+    const words = [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
+      const many = times(g.length, g[0].part.grouped);
+      return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + (many && !g[0].part.plain ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+    });
+    return { name: `${words.join(" ")} ${best.text}`, sure: sure && items.every((i) => i.part.sure) };
+  }
+}
+
+/** What a name cannot say here, told before any is sought. */
+function unsaid(m: IdentityInput): string | null {
+  if (!m.atoms.length) return say.noStructure;
+  const seen = new Set([0]);
+  for (const x of seen) for (const b of m.bonds) if (b.a === x || b.b === x) seen.add(b.a === x ? b.b : b.a);
+  if (seen.size < m.atoms.length) return say.noSeveral;
+  if (m.atoms.some((a) => a.isotope)) return say.noIsotopes;
+  if (m.unstated) return say.noRepeats;
+  if (m.atoms.some((a) => !/^[A-Z][a-z]?$/.test(a.el) || a.el === "R")) return say.noOpen;
+  // (a charge and its opposite side by side are one neutral group: nitro)
+  if (m.atoms.some((a, i) => a.charge && !m.bonds.some((b) => (b.a === i || b.b === i) && m.atoms[b.a === i ? b.b : b.a].charge === -a.charge!))) return say.noIons;
+  if (!m.atoms.some((a) => a.el === "C")) return say.noParent(m.atoms[0].el);
+  const bonds = m.atoms.map((a) => a.hs ?? 0);
+  for (const b of m.bonds) for (const x of [b.a, b.b]) bonds[x] += b.order;
+  if (m.atoms.some((a, i) => a.radical || valencesAt(a.el, a.charge ?? 0).length && !valencesAt(a.el, a.charge ?? 0).includes(bonds[i]))) return say.noRadicals;
+  return m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length ? say.noConfiguration : null;
+}
+
+/** The name as it is put together, before it is read back: `written` is what there is to give. */
+export function drafted(input: IdentityInput): { name: string; sure: boolean } | { none: string } {
+  const folded = hydrogensFolded(input);
+  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
+  const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+  const none = unsaid(m);
+  if (none) return { none };
+  const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
+  const groups = m.groups ?? [];
+  if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
+  try {
+    let { name, sure } = new Writer(m).name();
+    // (of its two hands the one whose first centre is R is written, P-93.1.3)
+    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true).name());
+    const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
+    return { name: (kind ?? "") + name, sure };
+  } catch (e) {
+    if (e instanceof NoName) return { none: e.message };
+    throw e;
+  }
+}
+
+/** The name of a structure, or why there is none. */
+export function writeName(input: IdentityInput): NameWritten {
+  const made = drafted(input);
+  if ("none" in made) return made;
+  const read = readName(made.name);
+  if ("stopped" in read || read.readings.length !== 1 || read.readings[0].identity !== identity(input).text) return { none: say.noName };
+  return { name: made.name, preferred: made.sure };
+}
