@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { measured } from "../../../testing/timeouts";
 import { smilesInput } from "../../layout/smilesInput";
 import type { IdentityInput } from "../identity";
-import { isomersOf, NOT_COUNTED_JOINED } from "../isomers";
+import { isomersOf } from "../isomers";
 import type { Tetrahedral } from "../perception/stereo/types";
 import { canBeMade, FORCED, mostForced } from "./canBeMade";
 import { plainReference, structureOf, withHydrogenAtoms } from "./plainGeometry.fixtures";
@@ -133,9 +133,9 @@ describe("whether a stereoisomer can be made", () => {
     }
   }, measured(400));
 
-  it("norbornene oxide, which the count leaves out: its exo and its endo form, each written two ways round, and no other", () => {
+  it("norbornene oxide, as many as are counted: its exo and its endo form, each written two ways round, and no other", () => {
     const smiles = "C1CC2CC1C1OC21";
-    expect(isomersOf(smilesInput(smiles) as unknown as IdentityInput)).toEqual({ notCounted: NOT_COUNTED_JOINED });
+    expect(counted(smiles)).toHaveLength(2);
     expect(tally(answers(smiles, [2, 4, 5, 7]))[0]).toBe(4);
   }, measured(3_000));
 

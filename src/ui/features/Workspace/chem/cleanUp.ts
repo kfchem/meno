@@ -1144,10 +1144,12 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
     : job0;
   const asRead: LayoutJob = { ...withChelatePairs(plain, written), ...(aside.size ? { depthLost: aside } : {}), ...(own.size ? { depthOwn: own } : {}) };
   let job: LayoutJob = given && givenFits(asRead, written) ? withGiven(asRead, written, given) : asRead;
-  // (a run so given is drawn as given, not kept straight at its ends as the plugin's drawing of it may have them - a drawing of the
-  //  structure with nothing given, which leaves an odd cumulene open: layout/drawn `openDoubleBonds`)
-  if (job !== asRead && given?.cumulated.length) {
-    const ends = new Set(given.cumulated.flatMap((c) => c.atoms));
+  // (a run so given, and a double bond, is drawn as given, not kept straight at its ends as the drawing of it may have them - one of the
+  //  structure with nothing given, which leaves an odd cumulene open, or a double bond the chemist drew so: layout/drawn `openDoubleBonds`)
+  const doubles = given?.configuration?.doubles.flatMap((d) => written.bonds[d.bond] ?? []) ?? [];
+  if (job !== asRead && given && (given.cumulated.length || doubles.length)) {
+    const named = new Set(doubles.flatMap((b) => [b.a, b.b]));
+    const ends = new Set([...given.cumulated.flatMap((c) => c.atoms), ...job.ids.flatMap((id, k) => (named.has(id) ? [k] : []))]);
     job = { ...job, input: { ...job.input, atoms: job.input.atoms.map(({ linear, ...a }, k) => (linear && !ends.has(k) ? { ...a, linear } : a)) } };
   }
   // (and one left open with one group at each end: each end kept straight on from it, so that it states neither cis nor trans - ST-4.4 -

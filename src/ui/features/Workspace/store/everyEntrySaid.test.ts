@@ -103,7 +103,7 @@ describe("every entry that goes into a step", () => {
       // (those that ran, so that a walk that runs nothing is seen)
       expect(ran).toEqual(
         drawings
-          ? ["filter", "check-structures", "onto-structures"]
+          ? ["filter", "check-structures", "stereoisomers", "onto-structures"]
           : ["minimise", "energy-window", "duplicates", "filter", "rank", "take-frames", "as-conformers", "tag", "species", "combine", "measure", "merge", "fewer-side", "rebond", "compare-bonding", "barrier", "displace"],
       );
     }, 20_000);

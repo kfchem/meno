@@ -5,6 +5,7 @@
  * it - and comes to rest beside it, tied to it atom by atom
  * (docs/WORKSPACE.md, stage 2).
  */
+import type { WrittenFrom } from "./isomersOnDrawing";
 import { repeatsWhy, WRITTEN_MOST } from "./repeatUnits";
 import { placesOf } from "../utils/edit3d";
 import * as THREE from "three";
@@ -96,6 +97,12 @@ export function asDrawn(part: Model): boolean {
 /** The parts of a structure drawn, as a step on structures drawn is asked about them (`asDrawn`): a bare atom's too. */
 export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
   return blocksOf(model, atoms, asDrawn);
+}
+
+/** A structure drawn and which of its atoms and bonds each of its blocks' is, one block after another (`drawnBlocksOf`): none where a block has more than its drawing, a repeat unit written out. */
+export function writtenFrom(drawn: Model): WrittenFrom | undefined {
+  const blocks = drawnBlocksOf(drawn, drawn.atoms.map((a) => a.id));
+  return blocks.some((b) => b.copies?.length) ? undefined : { drawn, atoms: blocks.flatMap((b) => b.atoms), bonds: blocks.flatMap((b) => b.bonds) };
 }
 
 /**
@@ -313,7 +320,7 @@ export function pageCount(block: Pick<Block, "molblock">, chosen: Pick<Chemistry
  */
 export function conformersOnPage(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -439,7 +446,7 @@ type AtIsomer = { place: number | null };
  * the face of a ring it is drawn on (chem/facesMade). Of such a drawing no
  * half is another's reflection: that has the metal on the other face.
  */
-async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
+async function madeWithoutRefused<T>(stereo: StereoAsked | null, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
   const isomers = async (of: "one" | "all") => {
     const to = await isomersToMake(stereo, block.molblock, block.like, of, CONFORMERS_MS);
     if (!to.halves?.some((h) => h?.mirrorOf != null) || !facesMade(block.part).any) return to;
@@ -468,8 +475,8 @@ async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "
 
 /**
  * Each stereoisomer asked for, its conformers made for the page - which
- * ones, Meno's (chem/openStereo `isomersToMake`, asked of `stereo`, the
- * plugin that finds stereoisomers): the first, or each - `count` tried
+ * ones, Meno's count (chem/openStereo `isomersToMake`), or that of
+ * `stereo`, the plugin chosen to find them: the first, or each - `count` tried
  * (`pageCount`), with the options the plugin takes for the role, as chosen
  * in Settings - as the page shows them: lowest first, each once, laid over
  * the first, alike atoms in like places (`asThePageShows`, in a worker of
@@ -487,7 +494,7 @@ async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "
  */
 export async function conformersOf(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues = {},
@@ -712,7 +719,7 @@ export function firstLookOf(molblock: string, threads: number, first: number): n
  */
 export async function conformersGrowing(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues,

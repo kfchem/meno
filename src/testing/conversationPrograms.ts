@@ -112,15 +112,8 @@ export function testPrograms(o: { conformers?: Omit<Conformers, "chosen"> | ((se
           return { isomers: [typeof o.conformers === "function" ? o.conformers(sense) : (o.conformers ?? ETHANOL_3D)] };
         },
       } as unknown as ChemClient;
-      // (the plugin that finds stereoisomers: none it reads as stereogenic - Meno's own reading counts them - and each one Meno asks for made whole as asked)
-      const stereo = {
-        request: async (op: string, args: { configured?: unknown }) => {
-          if (op === "stereo_elements") return { read: true, elements: [] };
-          if (op === "stereoisomers") return { free: false, isomers: [{ configured: args.configured, smiles: "" }] };
-          throw new Error(`no ${op} here`);
-        },
-      } as unknown as ChemClient;
-      return { chem, stereo, options: {}, draws: false };
+      // (its stereoisomers counted by Meno: no plugin chosen to find them)
+      return { chem, stereo: null, options: {}, draws: false };
     },
     read: async (source, by) => {
       asked.read.push({ source, ...(by ? { by } : {}) });
