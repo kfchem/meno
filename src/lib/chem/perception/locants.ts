@@ -15,7 +15,7 @@
  * The core takes no symmetry search of its own (lib/chem/identity is outside it): the molecule's orbits come in with it, as do the CIP
  * descriptors where it has them. Without orbits every tie a rule cannot break is said (`own`), never guessed as a symmetry.
  */
-import { leastLeft, mostPairs } from "../matching";
+import { leastLeft, mostPairs } from "./matching";
 import { ELEMENTS } from "../elements";
 import type { ChemAtom, ChemBond } from "./graph";
 import { factsOf } from "./facts";

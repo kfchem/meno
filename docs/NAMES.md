@@ -335,7 +335,7 @@ Not written: a fused system with two parts on a part that is itself put on the l
 
 A salt is written from its ions, each named as its neutral compound with the ending changed and read back. Not said to be preferred: a base beside an acid of a halogen, a nitrogen with four groups, an `olate` made by the rule, a multiplied organic ion without a kept name, tetrafluoroborate and hexafluorophosphate.
 
-A structure of very many like parts is refused in words, by counts that are the same on every machine: more than a thousand atoms, or a spiro row with more than eight rings that may be gone round either way (the two end rings among them). More than forty fused rings are not laid out. The hydrogen of a ring system is found by pairing its atoms (lib/chem/matching.ts), not by trying sets of them.
+A structure of very many like parts is refused in words, by counts that are the same on every machine: more than a thousand atoms, or a spiro row with more than eight rings that may be gone round either way (the two end rings among them). More than forty fused rings are not laid out. The hydrogen of a ring system is found by pairing its atoms (lib/chem/perception/matching.ts), not by trying sets of them.
 
 Benzene on a ring of five to ten atoms that are not all carbon is one component (P-25.2.2.4), read and written: "1H-1-benzazonine", "1,2,3,4-benzotetrazine", "indolo[1,2-e][1,5]benzoxazocine". Where more rings are fused to such a one of eight or more with two or more atoms that are not carbon, the name is not said to be preferred: which way round the whole is numbered is not proved.
 

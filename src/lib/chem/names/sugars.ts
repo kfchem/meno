@@ -307,9 +307,12 @@ function acidsGroup(stem: string, times: string | undefined, of: Of): string[] |
   const own = ALCOHOLS_ACIDS[`${stem}ate`];
   const acid = of(own ?? `${stem}${ACID_OF}`);
   // ("3-nitrobenzoate" leaves the place of the nitro group unsaid, or that of the ester)
-  if ("stopped" in acid || (!own && acid.ways.length > 1)) return null;
+  if (!acid || "stopped" in acid || (!own && acid.ways.length > 1)) return null;
   // ("3,5-dichloroacetate" does not say of what there are two)
-  if (!own && times && times in HOW_MANY && !("stopped" in of(`${times}${stem}${ACID_OF}`))) return null;
+  if (!own && times && times in HOW_MANY) {
+    const both = of(`${times}${stem}${ACID_OF}`);
+    if (both && !("stopped" in both)) return null;
+  }
   const lines = acid.ways.flatMap((w) => {
     const oh = w.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && !a.charge && w.bonds.some((b) => (b.a === i || b.b === i) && w.bonds.some((c) => c !== b && c.order === 2 && [c.a, c.b].includes(b.a === i ? b.b : b.a) && w.atoms[w.atoms[c.a].el === "O" ? c.a : c.b].el === "O")) ? [i] : []));
     return oh.length && (own || oh.length === 1) ? [ownRings(lineFrom(w, oh[0]).replace(/^O/, ""))] : [];
@@ -339,7 +342,7 @@ export function groupsAfterName(typed: string, of: Of, whole: Of): Read | null {
     const read = of(word);
     // (a steroid's kept name has the place before the oxygen: "3-O-")
     const placed = word.replace(/^O(\d+)-/, "$1-O-");
-    return "stopped" in read && placed !== word ? whole(placed) : read;
+    return (!read || "stopped" in read) && placed !== word ? whole(placed) : read;
   })) : null;
   return lines && { ways: lines.map(readOf) };
 }

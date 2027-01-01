@@ -3,7 +3,7 @@
  * then double and triple bonds, suffix or free valence (P-31.1.4), then the groups on it.
  */
 import { hydratedCarotene } from "./carotenes";
-import { everyLeast, mostPairs } from "../matching";
+import { everyLeast, mostPairs } from "../perception/matching";
 import { valencesAt } from "../perception/hydrogens";
 import { EPOXY } from "./table/fusion";
 import { DEHYDRO } from "./table/naturalParents";

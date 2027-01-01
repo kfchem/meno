@@ -2,7 +2,7 @@
  * Single rings: where atoms that are not carbon stand in them (P-22.2.2.1.3), and where the double bonds of a ring with as many as it can have
  * go, by the hydrogen that is given (P-14.7, P-31.2.2).
  */
-import { leastLeft, mostPairs } from "../matching";
+import { leastLeft, mostPairs } from "../perception/matching";
 import { fragmentOf, type Row } from "./table";
 import { ATOMS, LAMBDA, RINGS, STEMS } from "./table/rings";
 import { smallestRings } from "../perception/rings";
