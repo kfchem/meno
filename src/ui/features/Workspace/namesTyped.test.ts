@@ -3,10 +3,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readName } from "../../../lib/chem/names/read";
+import { withBlock } from "../../../lib/chem/smilesBlock";
 import { compoundNamed, mayBeName, NameOfSeveral, namesListed } from "./chem/namesTyped";
 import { namesRead } from "./chem/patternOff";
 import { NameRows } from "./QuickAdd";
 import { enterDoes, fieldReadings, fieldRows, nameReadings, readingSaid, withNames } from "./quickAddSmiles";
+import { drawnFromSmiles } from "./utils/smilesDrawn";
 
 const field = (text: string) => withNames(fieldReadings(text, true), nameReadings(text, readName(text)));
 
@@ -37,6 +39,25 @@ describe("a name typed", () => {
     const names = nameReadings("pentan-2-ol", readName("pentan-2-ol"));
     const words = (over: boolean) => withNames({ readings: [{ typed: "pentan-2-ol", as: "words", over }], group: null, refused: null }, names).readings.map((r) => r.as);
     expect([words(false), words(true)]).toEqual([["name", "words"], ["words", "name"]]);
+  });
+});
+
+describe("a racemate by its name", () => {
+  // (P-93.1.3 rac and P-91.2.1.2.1 trans, which says how two centres stand and not which hand; of an alanine the one centre is atom 2 of N, C, C)
+  const block = (text: string) => withBlock(text).block;
+  it("is pasted with the block that says both hands, and drawn with it", async () => {
+    const dl = (await compoundNamed("DL-alanine")) as { smiles: string };
+    expect(block(dl.smiles)).toMatch(/^\|&1:\d\|$/);
+    expect(drawnFromSmiles(dl.smiles, "flat", true).atoms.map((a) => a.stereoGroup?.kind).filter(Boolean)).toEqual(["and"]);
+    const trans = (await compoundNamed("trans-cyclohexane-1,2-diol")) as { smiles: string };
+    expect(block(trans.smiles)).toMatch(/^\|o1:\d,\d\|$/);
+    expect(block(((await compoundNamed("L-alanine")) as { smiles: string }).smiles)).toBeUndefined();
+  });
+  it("keeps it on the field's row and in a list of names", async () => {
+    const row = field("DL-alanine").readings[0];
+    expect(row).toMatchObject({ as: "name", smiles: expect.stringMatching(/ \|&1:\d\|$/) });
+    const list = (await namesListed("DL-alanine\nL-alanine"))!;
+    expect(list.rows.map((e) => [block(e.smiles), e.name])).toEqual([[expect.stringMatching(/^\|&1:\d\|$/), "DL-alanine"], [undefined, "L-alanine"]]);
   });
 });
 

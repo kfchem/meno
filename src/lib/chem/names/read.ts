@@ -6,6 +6,7 @@ import { alkaloidSaid } from "./alkaloids";
 import { cipLabels, impossibleCentres } from "../cip";
 import { identity, type IdentityGroup, type IdentityInput } from "../identity";
 import { smilesWritten } from "../smiles";
+import { blockWritten } from "../smilesBlock";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
@@ -16,6 +17,7 @@ import { saltRead, type Role } from "./salts";
 import { signRead } from "./signs";
 import { steroidSaid } from "./steroidNames";
 import { ketalized, type Ketals } from "./ketals";
+import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { sugarNamed } from "./sugars";
 import { ALKALOIDS } from "./table/alkaloids";
 import { UNCLEAR } from "./table/everyday";
@@ -56,7 +58,15 @@ export function readName(typed: string): NameRead {
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
-  const sugar = (text: string, anion?: true) => nucleosideNamed(text, (of) => part(of, "compound"), anion) ?? sugarNamed(text, (of) => part(of, "compound"), anion);
+  const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
+    const r = nucleosideNamed(text, (of) => part(of, "compound"), anion) ?? sugarNamed(text, (of) => part(of, "compound"), anion);
+    if (!r || "stopped" in r) return r;
+    // (its groups were read each by itself: what their letters mean is settled here, where the compound is whole)
+    const made = r.ways.map(settledInWhole);
+    const ways = made.flatMap((m) => ("cannot" in m ? [] : [m]));
+    const none = made.find((m): m is Extract<typeof m, { cannot: unknown }> => "cannot" in m);
+    return ways.length || !none ? { ways } : { stopped: { said: say.notACentre(none.cannot.label, ""), at: 0, to: text.length } };
+  };
   /** What a name of several words is of, or null where it is no such name. */
   const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? part(of, role, plain));
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
@@ -78,7 +88,7 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
 }
 
 /** Every hand of it the other way. */
-const mirrored = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
+const mirrored = (m: Lettered): Lettered => ({ ...lettersTurned(m), atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
 
 /** "L-tartaric acid", "D-lactate", "DL-malate": the hand and the acid's stem. */
 const HANDED_ACID = new RegExp(`^(.* )?(DL|[DL])-(?=(${Object.keys(HANDS_OF_ACIDS).join("|")})(?:ic acid|ate)$)`);
@@ -187,17 +197,18 @@ function bracketFault(text: string, name: string): { said: string; at: number; t
   return open.length ? { said: say.openBracket(name.slice(open[0], open[0] + 12)), at: open[0], to: open[0] + 1 } : null;
 }
 
+/** The structure as a line; a racemate, or one hand or the other, by the block after it, without which it would be the one hand written. */
 function smilesOf(input: IdentityInput): string {
-  return smilesWritten(
+  const { text, order } = smilesWritten(
     input.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
     input.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: { refs: [b.stereo.refs[0], b.stereo.refs[1]], cis: b.stereo.cis } } : {}) })),
-  ).text;
+  );
+  const place = new Map(order.map((a, i) => [a, i]));
+  const block = blockWritten(order.length, { groups: (input.groups ?? []).map(({ kind, atoms }) => ({ kind, atoms: atoms.map((a) => place.get(a)!) })) });
+  return block ? `${text} ${block}` : text;
 }
 
 const OTHER: Readonly<Record<string, string>> = { R: "S", S: "R", r: "s", s: "r", E: "Z", Z: "E" };
-
-/** Descriptors of one name whose arrangements are all tried where turning the wrong ones does not settle them. */
-const MOST_TURNED = 8;
 
 type Draft = { atoms: { el: string; charge: number; h: number; volume?: 1 | -1 }[]; bonds: { a: number; b: number; order: number; cis?: boolean }[] };
 
@@ -226,7 +237,7 @@ function ownHandsOf({ f, marks, key }: WordHands, name: string): OwnHands {
 }
 
 /** A structure with the configuration its name says: each descriptor set, then worked out again from the structure and compared. */
-function configured(p: Piece, name: string): IdentityInput {
+function configured(p: Piece, name: string): Lettered {
   const draft: Draft = { atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.map((b) => ({ ...b })) };
   const near = draft.atoms.map((_, i) => draft.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
   const input = (turned = false): IdentityInput => ({
@@ -348,37 +359,16 @@ function configured(p: Piece, name: string): IdentityInput {
     if (s.atom != null) draft.atoms[s.atom].volume = draft.atoms[s.atom].volume ?? 1;
     else draft.bonds[s.bond!].cis = draft.bonds[s.bond!].cis ?? true;
   }
-  // (a descriptor can hang on another's, r and s above all: each turned that is not as said, until all are)
-  const wrongNow = () => {
-    const l = cipLabels(input(), { centres: set.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: set.flatMap((s) => (s.bond != null ? [s.bond] : [])) });
-    return set.filter((s) => {
-      const r = s.atom != null ? l.centres.get(s.atom) : l.bonds.get(s.bond!);
-      return !r || !("label" in r) || r.label !== s.m.label;
-    });
-  };
   const turn = (s: (typeof set)[number]) => {
     if (s.atom != null && fixed.has(s.atom)) return;
     if (s.atom != null) draft.atoms[s.atom].volume = -draft.atoms[s.atom].volume! as 1 | -1;
     else draft.bonds[s.bond!].cis = !draft.bonds[s.bond!].cis;
   };
-  for (let round = 0; set.length; round++) {
-    const wrong = wrongNow();
-    if (!wrong.length) break;
-    if (round > set.length + 1) {
-      // (centres that hang on one another round a ring: every arrangement in turn, one centre turned at a step)
-      let found = false;
-      if (set.length <= MOST_TURNED) for (let k = 1; k < 2 ** set.length && !found; k++) {
-        turn(set[Math.log2(k & -k)]);
-        found = !wrongNow().length;
-      }
-      const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
-      if (!found) {
-        const empty = set.find((s) => !says(s.atom != null ? { atom: s.atom } : { bond: s.bond! }));
-        stop(hand ? say.handUnfit(hand) : empty ? say.notACentre(empty.m.label, empty.m.locant) : say.cannotStand(wrong.map((s) => s.m.locant).filter((l) => l)));
-      }
-      break;
-    }
-    for (const s of wrong) turn(s);
+  const wrong = turnedAsSaid(set, () => notAsSaid(input(), set, (x) => x.m.label), turn);
+  if (wrong.length) {
+    const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
+    const empty = set.find((s) => !says(s.atom != null ? { atom: s.atom } : { bond: s.bond! }));
+    stop(hand ? say.handUnfit(hand) : empty ? say.notACentre(empty.m.label, empty.m.locant) : say.cannotStand(wrong.map((s) => s.m.locant).filter((l) => l)));
   }
   // (a side is said of what stands there, a hand of the same: two that differ are of two compounds, and neither goes before the other)
   for (const s of set) {
@@ -428,7 +418,8 @@ function configured(p: Piece, name: string): IdentityInput {
       for (const s of set) draft.atoms[s.atom].volume = (s.volume * turned) as 1 | -1;
     }
   }
-  const made = input();
+  const letters = set.map(({ m, atom, bond }) => ({ label: m.label, ...(atom != null ? { atom } : { bond }) }));
+  const made: Lettered = { ...input(), ...(letters.length ? { letters } : {}) };
   // (asked only where there are two rings or more)
   const cannot = made.bonds.length > made.atoms.length ? impossibleCentres(made) : null;
   if (cannot?.size) {
