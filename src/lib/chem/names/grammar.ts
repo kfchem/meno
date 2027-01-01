@@ -5,6 +5,7 @@
 import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
 import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
+import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
 import { FREE_VALENCES } from "./table/parents";
 import type { Cage } from "./cages";
 import { beforeParent, stereoparentOf, withSides } from "./stereoparents";
@@ -276,6 +277,9 @@ export class Grammar {
       if (item.bridge) continue;
       for (const c of this.cores(end, false)) {
         if (roleOf(c.core) !== "substituent") continue;
+        // ("phenylthiourea" is phenyl on thiourea; only an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3)
+        const own = needsGroup(c.core) ? THIO_WORDS.exec(this.low.slice(end))?.[0] : undefined;
+        if (own && !(THIO_CHAIN.test(own) && item.group !== "acid hydrogen" && isAlkyl(item.group.core) && !item.locants?.some((l) => /^N/.test(l)))) continue;
         const on = (inner: Item, locants: string[] | null) =>
           out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: needsGroup(c.core) || (locants && acylWord(c.core)) ? ("bracket" as const) : acylWord(c.core) ? ("acyl" as const) : ("row" as const) }) } } });
         if (!item.locants || !needsGroup(c.core)) on(item, null);

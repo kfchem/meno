@@ -6,6 +6,7 @@ import { DEHYDRO } from "./table/naturalParents";
 import { BRIDGES } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
 import { RINGS_MEANT } from "./table/rings";
+import { THIOPHENYL } from "./table/everyday";
 import type { Cage } from "./cages";
 import { placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
@@ -155,6 +156,11 @@ function foremost({ from, group }: Item): Group | null {
 /** The word "amine" alone, whose groups are before it. */
 const isAmine = ({ core: { base, end } }: Pick<Group, "core">): boolean => "row" in base && base.row.kind === "parent" && base.row.structure === "N" && !end;
 const onNitrogen = ({ locants }: Item): boolean => !!locants?.some((l) => /^N/.test(l));
+/** A nitrogen that takes the groups before it: "amine", "amino", "hydrazine". */
+const isNitrogen = ({ core: { base, end } }: Pick<Group, "core">): boolean => "row" in base && !end && /^\*?NN?$/.test(base.row.structure ?? "");
+const isUrea = ({ core: { base, end } }: Pick<Group, "core">): boolean => "row" in base && !end && /^NC\(=(O|S|\[Se\])\)N$/.test(base.row.structure ?? "");
+const isNitroso = ({ group }: Item): boolean => group !== "acid hydrogen" && "row" in group.core.base && group.core.base.row.structure === "*N=O";
+const isAlkylItem = (item: Item | undefined): boolean => !!item && item.group !== "acid hydrogen" && isAlkyl(item.group.core);
 const isHalogen = ({ base }: Group["core"]): boolean => "row" in base && /^\*(F|Cl|Br|I)$/.test(base.row.structure ?? "");
 const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
 const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
@@ -322,15 +328,27 @@ export class Builder {
     });
     // (three alike and more are not meant for the middle of such a word: "trifluoroacetylacetone" is CF3's)
     else if ("row" in g.core.base && g.core.base.row.begins && g.items.length && !g.items.some((i) => !i.locants && i.n > 2)) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "word") }));
-    // (two groups that are both meant for the parent stand in the order of their letters, P-14.5: "phenylmethylamino" is (phenylmethyl)amino only.
-    // The words before "amine" are in use for both, but for one amino group on the other)
+    // (a group meant for the next one is there first, and both on the parent come after that; where general use has both on the parent, the other way about)
     const amine = isAmine(g);
-    const strung = g.items.flatMap((item, i) => (item.strung && !(amine && onNitrogen(g.items[i - 1])) && this.meantOn(g.items[i - 1], foremost(item)) ? [{ ...item.strung, before: g.items[i - 1].group as Group }] : []));
+    const foremosts = g.items.slice(1).map((item, i) => ({ item, first: g.items[i], on: foremost(item) }));
+    const strung = foremosts.some(({ item, first, on }) => item.strung && !(amine && onNitrogen(first)) && !this.sideBySide(g, first, first.locants, on) && this.meantOn(first, on));
+    const aside = foremosts.some(({ item, first, on }) => item.strung && this.sideBySide(g, first, first.locants, on));
+    const chained = g.items.some((i) => i.group !== "acid hydrogen" && i.group.loose && i.group.items.length > 0 && this.name[i.to - 1] !== ")" && this.sideBySide(g, i.group.items[0], i.locants, i.group));
+    if (chained || (THIOPHENYL === this.name.slice(g.core.from, g.core.to).toLowerCase() && g.loose && isAlkylItem(g.items[0]))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "strung") }));
+    // (an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3: "2-methylthioacetamide" is (methylthio)acetamide)
+    if ("row" in g.core.base && g.core.base.row.structure === "NC(=S)C" && g.items.some((i) => isAlkylItem(i) && !onNitrogen(i))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "longer") }));
+    // (on urea: the nitroso group and the other on one nitrogen, an acyl group on the other one)
+    if (aside && isUrea(g)) {
+      const one = g.items.some(isNitroso);
+      const meant = (p: Piece) => p.atoms.some((x) => x.el === "N" && x.h === 2) === one;
+      out = [...out.filter(meant), ...out.filter((p) => !meant(p)).map((p) => ({ ...p, faults: withFault(p.faults, "strung") }))];
+    }
     // (of silicon, phosphorus or an ammonium ion every group is said: "dimethylphenylphosphine" has three)
     const lone = "row" in g.core.base && !g.core.end && /^\*?\[?(?!H|C[^a-z]|C$|N[^+]*$)[A-Z][a-z]?(H\d?)?\+?\]?$/.test(g.core.base.row.structure ?? "");
-    if (strung.length) {
-      const fault = strung.every((s) => (amine ? !isAmino(s.before.core) || !s.before.items.length : s.ordered)) ? "strung" : "parted";
-      out = out.map((p) => (lone && !p.atoms[0].h ? p : { ...p, faults: withFault(p.faults, fault) }));
+    if (strung) {
+      // (a substituted amino group on the nitrogen of "amine" would be a hydrazine, which has that name, P-68.3.1.2)
+      const hydrazine = amine && g.items.some((i) => i.group !== "acid hydrogen" && isAmino(i.group.core) && i.group.items.length > 0);
+      out = out.map((p) => (lone && !p.atoms[0].h ? p : { ...p, faults: withFault(p.faults, hydrazine ? "parted" : "strung") }));
     }
     // (and the other way about where the two fill all the places there are)
     else if (lone && g.items.some((i) => i.group !== "acid hydrogen" && i.group.loose === "row")) out = out.map((p) => (p.atoms[0].h === 1 ? { ...p, faults: withFault(p.faults, "strung") } : p));
@@ -357,11 +375,69 @@ export class Builder {
       });
       // (with a double bond at the chain's end its carbon has no hydrogen left and is a ketene's: no ketone either)
       const ends = (a: number) => p.bonds.filter((b) => (b.a === a || b.b === a) && !(b.order === 2 && p.atoms[b.a === a ? b.b : b.a].el === "O")).length < 2;
-      const aldehyde = p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].h > 0);
-      const terminal = aldehyde || (p.atoms.length > 2 && p.ketones.some(ends));
+      // (two C=O or more whose places are all said leave nothing open, whatever the ending: "1,2-propanedione")
+      const clear = p.ketones.length > 1 && !p.faults.has("place");
+      const aldehyde = !clear && p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].h > 0);
+      const terminal = aldehyde || (!clear && p.atoms.length > 2 && p.ketones.some(ends));
       const formyl = aldehyde && p.ketones.length === 1 ? { formyl: p.ketones[0] } : {};
       return { ...p, ...formyl, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(terminal ? (["terminal"] as const) : []), ...(aldehyde ? (["aldehyde"] as const) : [])) };
     });
+  }
+
+  /** What a group is held by, and what kind of group that makes it; null where it cannot be built alone. */
+  private heldBy(group: Group): { el: string; ring: boolean; rings: boolean; acyl?: "said" | "bracket"; double: boolean; size: number } | null {
+    let p: Piece;
+    try {
+      p = this.group(group)[0];
+    } catch (e) {
+      if (e instanceof NotBuilt) return null;
+      throw e;
+    }
+    if (!p?.join) return null;
+    const { atom } = p.join;
+    const next = (x: number) => p.bonds.flatMap((b) => (b.a === x ? [{ to: b.b, order: b.order }] : b.b === x ? [{ to: b.a, order: b.order }] : []));
+    const inRing = (x: number) => next(x).some(({ to }) => {
+      const seen = new Set([x, to]);
+      const todo = next(to).filter((n) => n.to !== x);
+      while (todo.length) {
+        const { to: y } = todo.pop()!;
+        if (!seen.has(y)) for (const n of (seen.add(y), next(y))) {
+          if (n.to === x) return true;
+          todo.push(n);
+        }
+      }
+      return false;
+    });
+    const at = next(atom);
+    const oxo = at.filter((n) => n.order === 2 && p.atoms[n.to].el === "O").length;
+    const el = p.atoms[atom].el;
+    const acyl = !oxo || (el !== "C" && el !== "S") ? undefined : el === "S" || at.every((n) => n.order === 2 || p.atoms[n.to].el === "C") ? "said" : "bracket";
+    const double = el === "C" && !inRing(atom) && p.bonds.some((b) => b.order > 1 && p.atoms[b.a].el === "C" && p.atoms[b.b].el === "C" && !inRing(b.a) && !inRing(b.b));
+    return { el, ring: inRing(atom), rings: p.atoms.some((_, x) => inRing(x)), ...(acyl ? { acyl } : {}), double, size: p.atoms.length };
+  }
+
+  /**
+   * Whether two groups in a row without brackets are in general use both on what comes after them, though the first could be on the second:
+   * a nitroso group and an alkyl group, two rings' groups, on an amine an alkyl or acyl group and a ring's, an acyl or a benzyl group and an alkyl;
+   * and a group whose place the second does not have, "4-methoxyallylbenzene". `places`: those said before the first.
+   */
+  private sideBySide(g: Group, first: Item, places: string[] | null, on: Group | null): boolean {
+    if (!on || first.group === "acid hydrogen" || first.bridge) return false;
+    const [by, alkyl] = [first.group, isAlkyl(on.core)];
+    const said = !!places?.some((l) => !/^N/.test(l));
+    const second = this.heldBy({ stereo: [], items: [], core: on.core });
+    // (a longer chain before its oxygen has a name of its own, "allylmethoxy" none)
+    if (isAlkyl(by.core) && second?.el === "O" && second.size === 2) return true;
+    if (said) return !!second?.double && /^(N|O|S|F|Cl|Br|I)$/.test(this.heldBy(by)?.el ?? "");
+    if (isNitroso(first)) return alkyl;
+    const amine = isNitrogen(g);
+    if (isAlkyl(by.core) && by.items.every(isNitroso)) return amine && !!second?.ring;
+    const held = second && this.heldBy(by);
+    if (!held) return false;
+    if (held.ring && second.ring) return true;
+    if (!amine && !isUrea(g)) return false;
+    if (held.acyl && (held.acyl === "said" || this.name[first.to - 1] === ")")) return alkyl || second.rings;
+    return amine && alkyl && held.el === "C" && held.rings && !held.ring && !held.acyl && !by.items.length && "row" in by.core.base;
   }
 
   /**
