@@ -101,6 +101,8 @@ function isHydrocarbon({ core: { base, end }, items }: Group): boolean {
   if (items.length || (end && (end.row.kind !== "valence" || end.row.structure))) return false;
   return "size" in base ? !base.atoms.length : "row" in base && /^\*C[C()=\d]*$/.test((base.isomer ? base.row.isomers![base.isomer] : base.row.structure) ?? "");
 }
+/** A group held by a carbon that has carbon and hydrogen only beside it: what an acid's oxygen holds in an ester, not an acyl group or a cyano group. */
+const byCarbon = ({ atoms, bonds, join }: Piece): boolean => !!join && atoms[join.atom].el === "C" && bonds.every(({ a, b }) => (a !== join.atom && b !== join.atom) || atoms[a === join.atom ? b : a].el === "C");
 const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
 const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
 
@@ -179,7 +181,7 @@ export class Builder {
     if (!groups.length && !free) return out;
     const all = groups.reduce((n, g) => n + g.n, 0);
     const on = { from: name.core.from, to: name.core.to };
-    out = out.flatMap((p) => {
+    out = this.each(out, (p) => {
       if (free ? p.esters.length <= all : p.esters.length !== all) this.stop(say.groupsForPlaces(all, p.esters.length, this.said(on.from, on.to)), groups.length ? { from: groups[0].from, to: groups[groups.length - 1].to } : on);
       let ways: { p: Piece; left: number[] }[] = [{ p, left: p.esters.map((_, i) => i) }];
       for (const item of groups)
@@ -306,6 +308,13 @@ export class Builder {
         if (ways.length) return this.few(ways).map((w) => this.joined(p, q, w.map((k) => nitrogens[k]), item, ways.length > 1 ? ["place"] : []));
       }
       const ways = choices(p.open.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
+      // (the acid's two oxygens are alike: one way for one group, one for two)
+      const acid = "row" in g.core.base && g.core.base.row.onAcid && order === 1 && byCarbon(q) ? p.bonds.flatMap(({ a, b }) => (p.atoms[a].el === "P" && p.atoms[b].el === "O" && p.atoms[b].h > 0 ? [b] : [])) : [];
+      if (acid.length >= item.n) {
+        const on = acid.slice(0, item.n);
+        const made = this.joined(p, q, on, item, ["apart"]);
+        return [{ ...made, esters: made.esters.filter((e) => !on.includes(e.atom)) }, ...this.few(ways).map((w) => this.joined(p, q, w.map((k) => p.open[k]), item, []))];
+      }
       // (a group of carbon on a parent that has nitrogen too: "dimethylacetamide" has them on the one or the other, and both are given)
       const letters = "row" in g.core.base && !g.core.end && q.atoms[q.join!.atom].el === "C" ? [...p.places].filter(([l, a]) => /^N'*$/.test(l) && !p.open.includes(a)).map(([, a]) => a) : [];
       const onN = choices(letters.map((a) => Math.floor(p.atoms[a].h / order)), item.n).map((w) => this.joined(p, q, w.map((k) => letters[k]), item, ["place"]));

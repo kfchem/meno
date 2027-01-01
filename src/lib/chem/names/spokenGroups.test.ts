@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { fromSmiles } from "../../layout/testdata/fromSmiles";
+import { identity } from "../identity";
+import type { Molecule } from "../types";
+import { readName } from "./read";
+
+const of = (smiles: string) => identity(fromSmiles(smiles) as Molecule).text;
+const read = (name: string) => {
+  const r = readName(name);
+  return "stopped" in r ? [] : r.readings.map((x) => x.identity);
+};
+/** The compound meant is the first one given. */
+const first = (rows: [string, string][]) => it.each(rows)("%s", (name, smiles) => expect(read(name)[0]).toBe(of(smiles)));
+/** ... and the only one. */
+const alone = (rows: [string, string][]) => it.each(rows)("%s, alone", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
+
+describe("groups right before phosphonoacetate (P-65.6.3.3.2)", () => {
+  first([
+    ["tert-butyl diethylphosphonoacetate", "CCOP(=O)(CC(=O)OC(C)(C)C)OCC"],
+    ["methyl bis(2,2,2-trifluoroethyl)phosphonoacetate", "COC(=O)CP(=O)(OCC(F)(F)F)OCC(F)(F)F"],
+    ["diethylphosphonoacetic acid", "OC(=O)CP(=O)(OCC)OCC"],
+    ["ethylphosphonoacetic acid", "OC(=O)CP(=O)(O)OCC"],
+  ]);
+  // (what is no ester's group, and what stands beside a full number of them, is on carbon)
+  alone([
+    ["triethyl methylphosphonoacetate", "CCOC(=O)C(C)P(=O)(OCC)OCC"],
+    ["triethyl fluorophosphonoacetate", "CCOC(=O)C(F)P(=O)(OCC)OCC"],
+    ["trimethyl acetylphosphonoacetate", "COC(=O)C(C(C)=O)P(=O)(OC)OC"],
+    ["difluorophosphonoacetic acid", "OC(=O)C(F)(F)P(=O)(O)O"],
+    ["triethyl phosphonoacetate", "CCOC(=O)CP(=O)(OCC)OCC"],
+  ]);
+});
