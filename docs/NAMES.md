@@ -229,7 +229,7 @@ A salt is written from its ions, each named as its neutral compound with the end
 
 A structure of very many like parts is refused in words, by counts that are the same on every machine: more than a thousand atoms, or a spiro row with more than eight rings that may be gone round either way (the two end rings among them). More than forty fused rings are not laid out. The hydrogen of a ring system is found by pairing its atoms (lib/chem/matching.ts), not by trying sets of them.
 
-Benzene on a ring of eight or more atoms, two of them or more not carbon, is one component by P-25.2.2.4; that is not built, so such a name is not said to be preferred.
+Benzene on a ring of five to ten atoms that are not all carbon is one component (P-25.2.2.4), read and written: "1H-1-benzazonine", "1,2,3,4-benzotetrazine", "indolo[1,2-e][1,5]benzoxazocine". Where more rings are fused to such a one of eight or more with two or more atoms that are not carbon, the name is not said to be preferred: which way round the whole is numbered is not proved.
 
 ### A steroid's own name
 

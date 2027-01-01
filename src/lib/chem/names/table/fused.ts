@@ -1,4 +1,4 @@
-import { benzoWord, placesOf } from "../rings";
+import { benzoBuiltWord, benzoWord, placesOf } from "../rings";
 import type { Row, Status } from "../table";
 import { NUMBERS } from "./numbers";
 
@@ -8,17 +8,23 @@ const HYDROCARBON = { rule: "P-25.1.1" } as const;
 const entered = (word: string, skeleton: string, more: Partial<Row> = {}): Row => fused(word, { skeleton, ...more });
 const general = { status: "general" as Status };
 
+const at = (side: readonly string[]) => side.flatMap((el, i) => (el === "C" ? [] : [i])).join();
+/** Of two ends with the same places the one that gives the senior atom the lower (table 2.4). */
+const SENIOR = ["O", "S", "Se", "N"];
+const kinds = (side: readonly string[]) => SENIOR.map((e) => side.flatMap((el, i) => (el === e ? [i] : [])).join()).join("|");
+/** Whether a side is numbered from the lower end. */
+function lowest(side: readonly string[]): boolean {
+  const back = side.slice().reverse();
+  return at(side) < at(back) || (at(side) === at(back) && kinds(side) <= kinds(back));
+}
+
 /** The sides of a ring fused to benzene: its atoms between the two it shares, one to three of them not carbon, numbered from the lower end. */
 function sides(): string[][] {
   const out: string[][] = [];
   const grow = (side: string[], size: number) => {
     if (side.length === size) {
-      const at = (s: string[]) => s.flatMap((el, i) => (el === "C" ? [] : [i])).join();
-      const back = side.slice().reverse();
       const count = side.filter((el) => el !== "C").length;
-      // (of two ends with the same places the one that gives the senior atom the lower: table 2.4)
-      const order = (s: string[]) => ["O", "S", "Se", "N"].map((e) => s.flatMap((el, i) => (el === e ? [i] : [])).join()).join("|");
-      if (count && count < 4 && (at(side) < at(back) || (at(side) === at(back) && order(side) <= order(back)))) out.push(side);
+      if (count && count < 4 && lowest(side)) out.push(side);
       return;
     }
     for (const el of ["C", "N", "O", "S", "Se"]) grow([...side, el], size);
@@ -30,19 +36,62 @@ function sides(): string[][] {
 
 /** A ring of five to seven atoms fused to benzene (P-25.2.2.4), by its word, the places of its atoms before it: 1,3-benzothiazole. */
 function benzo(): Row[] {
-  const many = (n: number) => NUMBERS.find((r) => r.kind === "numeral" && r.value === n)!.word;
   // (the one meant where the name does not say, in general use)
   const usual = new Set(["1-benzofuran", "1-benzothiophen(e)", "1,3-benzoxazol(e)", "1,3-benzothiazol(e)", "1,3-benzodioxol(e)"]);
   const words = new Map<string, Row>();
   for (const side of sides()) {
     const word = benzoWord(side, many);
     if (!word) continue;
-    const structure = `${side.map((el, i) => (el.length > 1 ? `[${el}]` : el) + (i ? "" : "1")).join("")}C2C1CCCC2`;
+    const structure = besideBenzene(side);
     const places = placesOf(side, side.map((_, i) => String(i + 1)));
     const row = words.get(word) ?? fused(word, { isomers: {}, rule: "P-25.2.2.4", source: "calculated" });
     words.set(word, { ...row, isomers: { ...row.isomers, [places]: structure }, ...(usual.has(`${places}-${word}`) ? { structure } : {}) });
   }
   return [...words.values()];
+}
+
+const many = (n: number) => NUMBERS.find((r) => r.kind === "numeral" && r.value === n)!.word;
+const besideBenzene = (side: readonly string[]) => `${side.map((el, i) => (el.length > 1 ? `[${el}]` : el) + (i ? "" : "1")).join("")}C2C1CCCC2`;
+/** Whether the rows of `benzo` leave a side out: it makes a ring of eight to ten, or has more than three atoms that are not carbon. */
+const further = (side: readonly string[]) => side.length > 5 || side.filter((el) => el !== "C").length > 3;
+
+/** The same for the sides `further` tells: a row for each choice of atoms, the places they can have worked out when they are first asked for. */
+function benzoFurther(): Row[] {
+  const out: Row[] = [];
+  const choose = (els: string[], from: number, size: number) => {
+    const side = [...els, ...Array.from({ length: size - els.length }, () => "C")];
+    const word = els.length && further(side) ? benzoBuiltWord(side, many) : null;
+    if (word) {
+      let made: Record<string, string> | null = null;
+      out.push(Object.defineProperty(fused(word, { rule: "P-25.2.2.4", source: "calculated", late: true }), "isomers", { enumerable: true, get: () => (made ??= placed(side)) }));
+    }
+    if (els.length < size) SENIOR.forEach((el, i) => i >= from && choose([...els, el], i, size));
+  };
+  for (const size of [4, 5, 6, 7, 8]) choose([], 0, size);
+  return out;
+}
+/** Every order of a side's atoms, by the places it is named with. */
+function placed(atoms: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  const grow = (side: string[], left: readonly string[]) => {
+    if (!left.length) {
+      if (lowest(side)) out[placesOf(side, side.map((_, i) => String(i + 1)))] = besideBenzene(side);
+      return;
+    }
+    for (const el of new Set(left)) grow([...side, el], left.filter((_, i) => i !== left.indexOf(el)));
+  };
+  grow([], atoms);
+  return out;
+}
+/** The word of benzene and such a ring by their atoms and bonds in the order of their locants, the places of its atoms before it: "1,5-benzoxazocin(e)". */
+export function benzoFurtherWord(els: readonly string[], bonds: readonly { a: number; b: number }[]): string | null {
+  const side = els.slice(0, -6);
+  const last = els.length - 1;
+  const round = bonds.filter((b) => [1, last].includes(Math.abs(b.a - b.b))).length;
+  if (side.length < 4 || bonds.length !== els.length + 1 || round !== els.length || els.slice(-6).some((el) => el !== "C") || !further(side)) return null;
+  if (side.some((el) => el !== "C" && !SENIOR.includes(el)) || !bonds.some((b) => Math.max(b.a, b.b) === last && Math.min(b.a, b.b) === last - 5)) return null;
+  const word = side.some((el) => el !== "C") && benzoBuiltWord(side, many);
+  return word ? `${placesOf(side, side.map((_, i) => String(i + 1)))}-${word}` : null;
 }
 
 const closing = (n: number) => (n > 9 ? `%${n}` : String(n));
@@ -168,6 +217,7 @@ export const FUSED: Row[] = [
   ...([["chromen(e)", "O"], ["thiochromen(e)", "S"], ["selenochromen(e)", "[Se]"], ["tellurochromen(e)", "[Te]"]] as const).flatMap(([w, el]) => [fused(w, { structure: `${el}1CCCC2C1CCCC2`, ...general }), fused(`iso${w}`, { structure: `C1${el}CCC2C1CCCC2`, ...general })]),
   fused("isobenzofuran", { structure: "C1OCC2C1CCCC2", rule: "P-25.2.2.4", ...general }),
   ...benzo(),
+  ...benzoFurther(),
   // (the one way two benzene rings can be on the ring, so that it is said without letters)
   entered("dibenzofuran", "dibenzo[b,d]furan", { rule: "P-25.3.6", status: "read" }),
   entered("dibenzothiophen(e)", "dibenzo[b,d]thiophene", { rule: "P-25.3.6", status: "read" }),

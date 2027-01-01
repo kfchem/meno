@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { tooLarge } from "./refusals";
+import { readName } from "./read";
 import { writeName } from "./write";
 
 const FIRST = "Oc1cc(O)c2c(c1)O[C@H](c1ccc(O)c(O)c1)[C@H](O)[C@H]2";
@@ -24,8 +25,16 @@ describe("structures of many like rings come to an end", () => {
 });
 
 describe("benzene on a ring of eight or more with two other atoms", () => {
-  // (P-25.2.2.4 makes one component of the two, which is not built for such a ring: another last part could be the senior one)
+  // (one component, P-25.2.2.4, and the senior one by its ring, P-25.3.2.4 (c); which of its two ends has the lower places is not proved)
   it("is not said to be preferred", () => {
-    expect(writeName(fromSmiles("C1COc2ccccc2-c2cc3ccccc3n2C1"))).toMatchObject({ preferred: false });
+    expect(writeName(fromSmiles("C1COc2ccccc2-c2cc3ccccc3n2C1"))).toMatchObject({ name: "7,8-dihydro-6H-indolo[1,2-e][1,5]benzoxazocine", preferred: false });
+  });
+  it.each([
+    ["C1=CC=CC=Cc2ccccc2N1", "1H-1-benzazonine"],
+    ["C1CCOc2ccccc2SCC1", "3,4,5,6-tetrahydro-2H-1,7-benzoxathionine"],
+    ["c1ccc2nnnnc2c1", "1,2,3,4-benzotetrazine"],
+  ])("%s is %s, one component with benzene, written and read", (smiles, name) => {
+    expect(writeName(fromSmiles(smiles))).toMatchObject({ name, preferred: true });
+    expect(readName(name)).toHaveProperty("readings.length", 1);
   });
 });

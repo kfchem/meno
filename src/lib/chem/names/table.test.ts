@@ -73,7 +73,7 @@ describe("the one table of nomenclature", () => {
   });
 
   it("gives each isomer by what stands before the word, and all of them without it", () => {
-    for (const r of TABLE.filter((x) => x.isomers && !x.fused && x.kind !== "prefix" && x.kind !== "centre")) {
+    for (const r of TABLE.filter((x) => !x.fused && x.isomers && x.kind !== "prefix" && x.kind !== "centre")) {
       for (const [which, structure] of Object.entries(r.isomers!)) expect(read(`${which}-${whole(r)}`), r.word).toEqual([key(structure)]);
       expect(read(whole(r)).sort(), r.word).toEqual([...new Set(Object.values(r.isomers!).map(key))].sort());
     }
