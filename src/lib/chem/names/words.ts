@@ -70,7 +70,7 @@ const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N
 const ON_LETTER = /(\d+'*(?:,\d+'*)*)-([OC])-/y;
 const ON_LETTERS = new RegExp(`(\\d+'*(?:,\\d+'*)+)-(?=(?:${Object.keys(TIMES).join("|")})-?([OC])-)`, "y");
 const AFTER_TIMES = /-?[OC]-/y;
-const LOCANTS = new RegExp(/(?:(?:[NOSP]\(\d+\)(?=[,-])|[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
+const LOCANTS = new RegExp(/(?:(?:[NOSP](?:\(\d+\)|~\d+~)(?=[,-])|[omp](?=[,-])|(?:N\^?-?(?:\(NITROGEN\)|(?!beta-alan)NITROGEN)(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).split("NITROGEN").join(LETTER), "y");
 
 /** R, S, E and Z with their places, RS and SR for a racemate (P-93.1.3), and the sides of a steroid: "(3beta,20R)-". */
 const MARK = "(?:(?:\\d+[a-z]?'*)?(?:RS|SR|[RSrsEZ])|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
@@ -162,7 +162,7 @@ export class Words {
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
     const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^([NOSP])\((\d+)\)$/, "$1$2")).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => SPELLED_PLACES[l] ?? l), end: place + m[0].length };
+    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^([NOSP])[(~](\d+)[)~]$/, "$1$2")).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => SPELLED_PLACES[l] ?? l), end: place + m[0].length };
   }
 
   /** Places of a ring's atoms of which one at least has a bonding number that is not the usual one (P-14.1.3): "1\u03bb6,2-". */

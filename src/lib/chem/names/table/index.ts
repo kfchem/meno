@@ -1,6 +1,6 @@
 import type { Row } from "../table";
 import { ACID_WORDS } from "./acidWords";
-import { AMINO_ACIDS } from "./amino";
+import { AMINO_ACIDS, AMINO_ACYL_GROUPS } from "./amino";
 import { CAGES } from "./cages";
 import { JOINING } from "./centres";
 import { EVERYDAY } from "./everyday";
@@ -29,7 +29,7 @@ import { LACTAMS_AND_PROSTANES } from "./lactamsAndProstanes";
 import { NATURAL_PARENTS } from "./naturalParents";
 import { STEREOPARENTS } from "./stereoparents";
 
-const ROWS: Row[] = [...NUMBERS, ...ACID_WORDS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...CHARGED_PREFIXES, ...SUFFIXES, ...CONJUNCTIVE, ...OLDER_WORDS, ...STEREO, ...STEREOPARENTS, ...NATURAL_PARENTS, ...LACTAMS_AND_PROSTANES, ...NATURAL_NAMES, ...LIPIDS, ...AROMATIC_NAMES, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...MACROCYCLES, ...DYES, ...BASES, ...CAGES, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY, ...REAGENTS, ...BOTTLES, ...PROTECTING, ...PHENYL_CHAINS, ...OTHERS, ...JOINING];
+const ROWS: Row[] = [...NUMBERS, ...ACID_WORDS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...CHARGED_PREFIXES, ...SUFFIXES, ...CONJUNCTIVE, ...OLDER_WORDS, ...STEREO, ...STEREOPARENTS, ...NATURAL_PARENTS, ...LACTAMS_AND_PROSTANES, ...NATURAL_NAMES, ...LIPIDS, ...AROMATIC_NAMES, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...MACROCYCLES, ...DYES, ...BASES, ...CAGES, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...AMINO_ACYL_GROUPS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY, ...REAGENTS, ...BOTTLES, ...PROTECTING, ...PHENYL_CHAINS, ...OTHERS, ...JOINING];
 const WORDS: ReadonlySet<string> = new Set(ROWS.map((r) => r.word));
 /** The older spelling of sulfur's words, read and never written: "sulphonic acid". */
 const WITH_PH = ROWS.filter((r) => /sulf/.test(r.word) && !WORDS.has(r.word.replace(/sulf/g, "sulph"))).map((r): Row => ({ ...r, word: r.word.replace(/sulf/g, "sulph"), status: "read" }));

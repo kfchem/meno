@@ -52,11 +52,25 @@ const rows = (stem: string, acid: string, rule: string, old: boolean | undefined
   return [row(acid, rule, "O"), row(`${stem}at(e)`, "P-103.2.6", "O", { ester: true }), ...(amide ? [row(`${stem}amide`, "P-103.2.7", "N")] : [])];
 };
 
-/** The nitrogens of a row by the letters of their carbons too, where its locants are numbers: "N\u03b5" of lysine is N6; its first has the letter of the centre. */
+/** The nitrogens of a row by the letters of their carbons too, where its locants are numbers: "N\u03b5" of lysine is N6; its first has the letter of the centre. Those of arginine have numbers too. */
 function lettered(r: Row): Row {
   const first = r.locants![0];
-  const also = Object.entries(GREEK_NITROGEN).flatMap(([l, n]) => (r.locants!.includes(n) ? [[`N${l}`, n]] : []));
-  return { ...r, also: { ...(/^N/.test(first) && r.structure!.includes("@") && !r.locants!.includes("N\u03b1") ? { "N\u03b1": first } : {}), ...Object.fromEntries(also), ...r.also } };
+  const has = (l: string) => r.locants!.includes(l);
+  const also = Object.entries(GREEK_NITROGEN).flatMap(([l, n]) => (has(n) ? [[`N${l}`, n]] : has(`N${l}`) ? [[n, `N${l}`]] : []));
+  return plainN({ ...r, also: { ...(/^N/.test(first) && r.structure!.includes("@") && !has("N\u03b1") ? { "N\u03b1": first } : {}), ...Object.fromEntries(also), ...r.also } });
+}
+
+/**
+ * "N" without a number where a name has several nitrogens. On an amide it is the amide's (P-66.1.1.3) and, in general use, the one beside the centre after it
+ * ("N-acetylglycinamide"); on an acid the one beside the centre, and after it that of a side chain which takes groups as well ("N-acetyl-L-lysine").
+ */
+function plainN(r: Row): Row {
+  const [first] = r.locants!;
+  if (!/^N./.test(first)) return r;
+  const other = r.locants!.includes("N1") ? "N1" : r.locants!.find((l) => /^N[456]$/.test(l));
+  const ways = other === "N1" ? [other, first] : other ? [first, other] : [first];
+  const by = (n: string) => ({ ...r.also, N: n });
+  return { ...r, also: by(ways[0]), ...(ways[1] ? { otherLocants: r.locants, otherAlso: by(ways[1]) } : {}) };
 }
 
 /** The amino acids by their own names, their esters and amides (P-103). No word here is said to be a preferred one: the rules say none (P-100). */
@@ -90,8 +104,18 @@ export const AMINO_ACYLS: AminoAcyl[] = [
   ...Object.entries(ACID_SIDES).flatMap(([acid, sides]) => Object.values(sides).map((by) => ({ word: `${acid.replace("ic acid", "")}-${by}-yl`, acid, common: true, by }))),
   ...["glycine", "proline"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: true })),
   ...["sarcosine", "\u03b2-alanine", "beta-alanine"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: false })),
+  // (in general use the acid's "in" stays too)
+  ...["serine", "threonine", "histidine", "leucine", "valine", "proline"].map((acid) => ({ word: acid.replace("ine", "inyl"), acid, common: true })),
   { word: "pyroglutamyl", acid: "proline", common: true, front: "5-oxo-" },
 ];
+/** The acyl groups as groups of another compound, each with its own hand and places ("(N-acetyl-L-alanyl)amino"): a ring's N has no C=O before it, and a letter for the second acid group is the peptides' alone. */
+export const AMINO_ACYL_GROUPS: Row[] = AMINO_ACYLS.flatMap(({ word, acid, by, front }) => {
+  const r = AMINO_ACIDS.find((a) => a.word === acid)!;
+  if (by || front) return [];
+  const less = <T,>(l: readonly T[]) => l.slice(0, -1);
+  const own = { structure: r.structure!.replace(/O$/, "*"), locants: less(r.locants!), ...(r.otherLocants ? { otherLocants: less(r.otherLocants) } : {}) };
+  return [{ ...r, word, kind: "prefix", ...own, rule: "P-103.2.5", status: "read", acyl: true } as Row];
+});
 /** What follows a peptide's name and is its last residue's (P-103.2.6). */
 export const LAST_WORDS = / (?:ester|\S*(?:am|anil)ide\)?)$/i;
 /** The last words of a peptide whose L is not said (P-103.3.4): the acids of Table 10.4, their esters and amides. */
@@ -104,6 +128,19 @@ export const handAtWord = (name: string): string | null => {
   const m = HAND_FIRST.exec(name);
   return m && /[a-z]/i.test(m[3]) ? `${m[1]}${m[3]}-${m[2]}-${m[4]}` : null;
 };
+const HAND_INSIDE = new RegExp(`^(.+-)(?:\\(([RS])\\)|([RS]))-(${CHIRAL}|carnitine)$`, "i");
+/** "O-acetyl-(R)-carnitine" with its one centre's letter where the rules have it, before the whole name (P-91.3); null for any other name. */
+export const letterAtWord = (name: string): string | null => {
+  const m = HAND_INSIDE.exec(name);
+  if (!m) return null;
+  // ("O-4,8-dimethylnonanoyl-": one group on that atom)
+  const one = /^([NOS])-(?![([{])((?:(?!-[NOS]-).)+)-$/.exec(m[1]);
+  const [front, letter] = [one ? `${one[1]}-(${one[2]})-` : m[1], (m[2] ?? m[3]).toUpperCase()];
+  // (R is L-carnitine, its esters too: the group's own centres are then not asked)
+  return /^carnitine$/i.test(m[4]) ? `${front}${letter === "R" ? "L" : "D"}-${m[4]}` : `(${letter})-${front.replace(/-$/, "")}${m[4]}`;
+};
+/** The word before the brackets of a ring of residues (P-103.3.5.4). */
+export const RING_OF_RESIDUES = /^cyclo-?(?=[([{])/i;
 /** The word after an amino acid's or a peptide's name for the amide it makes with an amine, and the amine's own ending (P-66.1.1.3.4). */
 export const AMIDE_OF: readonly (readonly [end: string, amine: string, of?: "ammonia" | "two nitrogens"])[] = [["anilide", "aniline"], ["hydrazide", "hydrazine", "two nitrogens"], ["toluidide", "toluidine"], ["amide", "amine", "ammonia"]];
 /** The halides of an acid, said after its own name (P-65.5.1 has "benzoyl chloride"), and how many of its groups they or the amides are of. */
@@ -111,6 +148,8 @@ export const HALIDE_OF: Readonly<Record<string, string>> = { fluoride: "F", chlo
 export const ON_GROUPS: readonly (readonly [RegExp, number])[] = [[/^di(?=(?:anilide|amide|hydrazide|fluoride|chloride|bromide|iodide)$)/i, 2], [/^bis(?=\(.*\)$)/i, 2], [/^tri(?=(?:anilide|amide|hydrazide|chloride)$)/i, 3], [/^tris(?=\(.*\)$)/i, 3]];
 /** A name whose last word is an amino acid's own. */
 export const ENDS_IN_ACID = new RegExp(`(?:${AMINO_ACIDS.filter((r) => !r.ester && /O$/.test(r.structure!)).map((r) => r.word).join("|")})$`, "i");
+/** A name whose last word is an amino acid's amide. */
+export const ENDS_IN_AMIDE = new RegExp(`(?:${AMINO_ACIDS.filter((r) => /amide$/.test(r.word)).map((r) => r.word).join("|")})$`, "i");
 /** An ester of an acid with two carboxyl groups: the word of its acid before "ate". */
 export const TWO_SIDED = new RegExp(`(${Object.keys(ACID_SIDES).map((a) => a.replace("ic acid", "")).join("|")})ate$`, "i");
 
