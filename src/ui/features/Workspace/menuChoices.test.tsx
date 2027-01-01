@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
-import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
+import MenuChoice, { ChoiceOptions, ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import { shortcutLabel } from "../../../lib/doc/shortcuts";
 import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, columnChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, toldApartChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
@@ -195,7 +195,7 @@ describe("one-row sets of the other menus", () => {
     const labels = labelWeightChoice({ bold: false, set });
     // (the key that does the same, at the end of its row)
     expect(labels.options.map((o) => o.keys)).toEqual([undefined, shortcutLabel("B")]);
-    expect(renderToString(<MenuChoice set={labels} open />)).toContain(`${shortcutLabel("B")}</kbd>`);
+    expect(renderToString(<ChoiceOptions options={labels.options} shut={() => {}} />)).toContain(`${shortcutLabel("B")}</kbd>`);
     expect(read(labels)).toEqual({ now: "Regular", on: ["Regular"], names: ["Regular", "Bold"] });
     pick(labels, "Bold");
     expect(read(labelWeightChoice({ bold: true, set }))).toMatchObject({ now: "Bold", on: ["Bold"] });
