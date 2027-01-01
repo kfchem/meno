@@ -36,7 +36,7 @@ import { inositolNamed } from "./inositols";
 import { phospholipidNamed } from "./phospholipids";
 import { invertedRead } from "./inverted";
 import { sphingoidNamed } from "./sphingoids";
-import { groupsAfterName, NoSugar, sugarNamed } from "./sugars";
+import { groupsAfterName, NoSugar, sugarNamed, PLACED_NUCLEOSIDE } from "./sugars";
 import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
@@ -258,7 +258,7 @@ function readGiven(typed: string, signed = true): NameRead {
     if (known) return known;
     const plain = byItself(word);
     // (a group that has a sugar in it itself, "4-(beta-D-glucopyranosyloxy)phenyl")
-    const r = "stopped" in plain && /osyl/.test(word) ? natural(word) ?? plain : plain;
+    const r = "stopped" in plain && (/osyl/.test(word) || PLACED_NUCLEOSIDE.test(word)) ? natural(word) ?? plain : plain;
     groups.set(word, r);
     return r;
   };
