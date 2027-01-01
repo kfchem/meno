@@ -61,6 +61,8 @@ const PHENYL = TABLE.find((r) => r.kind === "prefix" && r.structure === "*C1=CC=
 const placedWord = (row: Row) => TABLE.find((r) => r.kind === "prefix" && r.structure === row.structure && /-1-yl$/.test(r.word))?.word;
 /** Hydrazine, a parent numbered 1 and 2 (P-68.3.1.2.1). */
 const HYDRAZINE = TABLE.find((r) => r.structure === "NN" && r.rule === "P-68.3.1.2.1")!.word;
+/** What makes, with a number before it, a row of like atoms: "az" of "triazane" (P-21.2.2). */
+const ROW_STEMS: ReadonlyMap<string, string> = new Map(TABLE.filter((r) => r.kind === "atom stem" && r.rule === "P-21.2.2").map((r) => [r.structure!.replace(/[[\]]/g, ""), r.word]));
 const places = (row: Row | Kept) => (row.locants ?? []).some((l) => /^\d/.test(l));
 const bare = (w: string) => w.replace(/\(\w\)/, "");
 const full = (w: string) => w.replace(/\(([a-z])\)/g, "$1");
@@ -319,8 +321,8 @@ class Writer {
     const doubt = KEPT_PREFIXES.some((k) => this.laid(k, from, null, x)) || this.unread(x, from) ||
       // (an acyl group of a ring's N has a word of its own that is not written, "piperidine-1-carbonyl": P-65.1.7.4.2)
       (this.m.atoms[x].el === "C" && this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O") && this.near[x].some((n) => n.to !== from && this.m.atoms[n.to].el === "N" && this.near[n.to].some((r) => this.inRing(n.to, r.to))));
-    // (two alike heteroatoms in a row, not in a ring, are a parent of their own, P-68: not built)
-    const row = this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.inRing(x, n.to) && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge);
+    // (two alike heteroatoms in a row, not in a ring, are a parent of their own, P-68, or joined as a centre: not built, but for a peroxide or disulfide of a hydrocarbon chain)
+    const row = !this.peroxyOfChain(x, from) && this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.inRing(x, n.to) && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge);
     const twin = this.near[x].some((n) => n.to !== from && this.inRing(x, n.to)) && !this.inRing(x, from) && this.naming.substituent(x, from).some((w) => this.assembled(w, from));
     // (an ester of nitric, nitrous or a hypohalous acid has its acid's name, P-67.1.3: as a prefix not the preferred one)
     const ester = this.m.atoms[x].el === "O" && this.near[x].some((n) => /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el) || (this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")));
@@ -452,6 +454,23 @@ class Writer {
     const kept = chain.some((w) => w.atoms.length !== 2) ? null : this.worded(x, from, ring ? this.naming.substituent(r, c) : chain, true);
     const named = kept && kept.size > 2 ? this.best(kept.named) : this.acyl(c, x, from);
     return named && { ...named, sure: named.sure && acids.length === 1 };
+  }
+
+  /** Whether the group at `x` is -OO-R or -SS-R on carbon, R a chain of carbon and hydrogen alone: then no multiplied name is there to be preferred (P-63.3.1). */
+  private peroxyOfChain(x: number, from: number): boolean {
+    const { el } = this.m.atoms[x];
+    const far = this.near[x].find((n) => n.to !== from)?.to;
+    if (!/^[OS]$/.test(el) || this.m.atoms[from].el !== "C" || far == null || this.near[x].length !== 2 || this.m.atoms[far].el !== el || this.near[far].length !== 2) return false;
+    const seen = new Set([x, far]);
+    const open = this.near[far].filter((n) => n.to !== x).map((n) => n.to);
+    while (open.length) {
+      const a = open.pop()!;
+      if (seen.has(a)) continue;
+      if (this.m.atoms[a].el !== "C" || this.near[a].some((n) => this.inRing(a, n.to))) return false;
+      seen.add(a);
+      for (const n of this.near[a]) open.push(n.to);
+    }
+    return true;
   }
 
   /** Whether the group at `x` is of a kind that is not built with its preferred name: a halide of an acid as a prefix, and sulfur, selenium and tellurium in place of an acid's oxygen. */
@@ -791,8 +810,11 @@ class Writer {
         }
       }
     }
-    const hydrazine = from == null && this.hydrazine(w);
-    if (!own && !mixed && !hydrazine && (w.kind === "atom" || w.atoms.some((a) => this.m.atoms[a].el !== "C") || w.locants.some((l, i) => l !== String(i + 1)) || (w.kind === "ring" && w.atoms.some((a, i) => !this.near[a].some((n) => n.to === w.atoms[(i + 1) % size]) || this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2))))
+    const row = from == null && !own && !mixed ? this.rowOfLike(w) : null;
+    const hydrazine = row === HYDRAZINE;
+    // (each N of a diazene has one place: none is said, P-68.3.1.3.2.2)
+    const diazene = !!row && !hydrazine && size === 2 && this.m.atoms[w.atoms[0]].el === "N";
+    if (!own && !mixed && !row && (w.kind === "atom" || w.atoms.some((a) => this.m.atoms[a].el !== "C") || w.locants.some((l, i) => l !== String(i + 1)) || (w.kind === "ring" && w.atoms.some((a, i) => !this.near[a].some((n) => n.to === w.atoms[(i + 1) % size]) || this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2))))
       throw new NoName(w.kind === "ring" ? say.noRing : say.noParent(this.m.atoms[w.atoms[0]].el));
     for (const a of own?.at ?? []) inside.add(a);
     // (urea, guanidine and oxamide the other way round, where that gives the groups on their two N the lower places, then the first cited: P-14.4 (f), (g))
@@ -840,6 +862,7 @@ class Writer {
     const openN = groups[0]?.carbon != null && spots.some((s) => s.locant.startsWith("N") && left(s.atom) > 0);
     // (where no place can be mistaken none is given: P-14.3.4.2, .4, .5, .6)
     const silent = !needed && (
+      diazene ||
       // (both N held by a double bond: no group can be elsewhere, "(butan-2-ylidene)(cyclohexylidene)hydrazine", P-68.3.1.2.3.2)
       (hydrazine && on.length === 2 && on.every((o) => this.near[o.atom].some((n) => n.to === o.to && n.order === 2))) ||
       (own?.row.kind === "functional" && own.row.substitution == null && free.length === 1 && !own.row.locants?.some((l) => /^[A-Z]/.test(l))) ||
@@ -864,7 +887,7 @@ class Writer {
     if (!endings.length && !own && !hydrazine && !contracted && !(ring && !ring.unsaturated)) endings.push({ word: word("saturated"), n: 1, locants: null });
     if (suffix) endings.push({ word: suffix.row.word, n: suffix.n, locants: atEnd || size === 1 || silent || (all === 1 && even) ? null : suffix.locants, added: ring?.added, ...this.endingIsotopes(ending, suffix.n) });
     if (end) endings.push({ word: end.word, n: 1, locants: contracted || size === 1 || silent || (acyl && (end.at === "end" || (all === 1 && even))) ? null : [first!], added: ring?.added });
-    const stem = own ? own.word : hydrazine ? HYDRAZINE : ring ? ring.before + ring.word : (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
+    const stem = own ? own.word : hydrazine ? HYDRAZINE : ring ? ring.before + ring.word : row ?? (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
     // (a free valence or a group of its own on a whole stem needs no vowel put in)
     const core = contracted ? stem + end!.word : w.spiro && endings.length ? this.inBrackets(ring!, endings) : w.rings && endings.length ? this.enclosed(ring!, endings) : joined(stem, endings, !own && !hydrazine && (!ring || ring.unsaturated));
     const spotsOn = spots.filter((s) => !end || s.atom !== from || s.locant === "N");
@@ -890,12 +913,36 @@ class Writer {
     const lone = !!this.heavy && ((needed && all === 0 && !groups.length && w.atoms.filter((a) => this.heavy!.at.has(a)).length === 1 && (size === 2 || (w.kind === "ring" && this.oneKind(w)))) || (!!own && !groups.length && own.at.some((a) => !w.atoms.includes(a) && this.m.atoms[a].el === "C")));
     const doubt = lone || dial || (!!end && !!ring && !fused && !w.rings && !cage && size > 3 && all === 1 && this.oneKind(w)) || (cage && !!own && size === 8 && all === 1) || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
     const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (groups.length > 0 || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
-    return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+    return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
 
-  /** Whether the unit is the two N of a hydrazine with carbon and hydrogen alone on them: with a nitroso or a sulfonyl group the compound has another name. */
-  private hydrazine(w: Way): boolean {
-    return w.kind === "chain" && w.atoms.length === 2 && w.atoms.every((a) => this.m.atoms[a].el === "N" && !this.m.atoms[a].charge && !this.four(a) && this.near[a].every((n) => (w.atoms.includes(n.to) ? n.order === 1 : this.m.atoms[n.to].el === "C")));
+  /**
+   * The word or stem of a row of like atoms that is a parent: "hydrazine", "diaz", "disil" (P-21.2.2, P-68.3.1). With carbon and hydrogen alone on them, and halogen on
+   * those of group 14: with a nitroso or a sulfonyl group, or an OH, the compound has another name.
+   */
+  private rowOfLike(w: Way): string | null {
+    const { el } = this.m.atoms[w.atoms[0]];
+    const stem = ROW_STEMS.get(el);
+    const four = /^(Si|Ge|Sn|Pb)$/.test(el);
+    if (w.kind !== "chain" || w.atoms.length < 2 || !stem || !(four || /^(N|P|As|Sb)$/.test(el))) return null;
+    const plain = w.atoms.every((a) => {
+      const { charge, hs } = this.m.atoms[a];
+      const bonds = this.near[a].reduce((n, b) => n + b.order, 0) + (hs ?? 0);
+      return this.m.atoms[a].el === el && !charge && !this.four(a) && bonds === bondsOf(el) && this.near[a].every((n) => (w.atoms.includes(n.to) ? n.order === 1 || (el === "N" && n.order === 2) : this.m.atoms[n.to].el === "C" || (four && /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el))));
+    });
+    if (!plain) return null;
+    const single = this.near[w.atoms[0]].every((n) => n.to !== w.atoms[1] || n.order === 1);
+    return el === "N" && w.atoms.length === 2 && single ? HYDRAZINE : numeral(w.atoms.length) + stem;
+  }
+
+  /**
+   * Whether another row of the same element is there, or another atom of it but N: which is the parent, or whether both are, is not settled here (P-51.3).
+   * Nor is it where a carbon on the row has =O or its like: that may be the senior group (P-64.1.2.1).
+   */
+  private rowUnsettled(w: Way): boolean {
+    const { el } = this.m.atoms[w.atoms[0]];
+    if (w.atoms.some((a) => this.near[a].some((n) => this.m.atoms[n.to].el === "C" && this.near[n.to].some((o) => o.order > 1 && this.m.atoms[o.to].el !== "C" && !w.atoms.includes(o.to))))) return true;
+    return this.m.atoms.some((a, i) => a.el === el && !w.atoms.includes(i) && !this.near[i].some((n) => this.inRing(i, n.to)) && (el !== "N" || this.near[i].some((n) => !w.atoms.includes(n.to) && this.m.atoms[n.to].el === el)));
   }
 
   /** The symbols before an ending, where each of its groups has the same isotopes (P-82.2.2.2). */
@@ -1066,15 +1113,16 @@ class Writer {
     return found.length === 1 ? { row: found[0].row, part: this.part(found[0].c, found[0].o) } : null;
   }
 
-  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2), an amide of nitric or nitrous acid, which is senior to amines and imines (P-67.1.2.6.3), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
+  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2) but a peroxide or disulfide of a hydrocarbon chain, an amide of nitric or nitrous acid, which is senior to amines and imines (P-67.1.2.6.3), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
   unranked(): boolean {
     const chalcogen = (x: number) => /^(O|S|Se|Te)$/.test(this.m.atoms[x].el) && !this.near[x].some((n) => n.order > 1);
+    const pair = (x: number, y: number) => this.near[x].some((n) => n.to !== y && this.peroxyOfChain(x, n.to));
     const large = (a: number, b: number) => {
       const far = new Map([[a, 0]]);
       for (const [x, d] of far) for (const n of this.near[x]) if (!(x === a && n.to === b) && !far.has(n.to)) far.set(n.to, d + 1);
       return (far.get(b) ?? 0) > 6;
     };
-    if (this.m.bonds.some((b, i) => (chalcogen(b.a) && chalcogen(b.b) && !this.inRing(b.a, b.b)) || (b.order === 2 && b.stereo && !this.sides.has(i) && large(b.a, b.b)))) return true;
+    if (this.m.bonds.some((b, i) => (chalcogen(b.a) && chalcogen(b.b) && !this.inRing(b.a, b.b) && !pair(b.a, b.b) && !pair(b.b, b.a)) || (b.order === 2 && b.stereo && !this.sides.has(i) && large(b.a, b.b)))) return true;
     const oxo = (x: number) => this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O");
     const nitramide = (x: number) => this.m.atoms[x].el === "N" && !oxo(x) && this.near[x].every((n) => !this.inRing(x, n.to)) && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && oxo(n.to));
     if (this.m.atoms.some((_, x) => nitramide(x))) return true;
