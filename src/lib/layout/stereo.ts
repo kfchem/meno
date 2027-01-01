@@ -513,6 +513,8 @@ export function placeStereo(
       if (p.to < 0 || q.to < 0) return p.to < 0 ? 1 : -1;
       const larger = doubled ? beyond(mol, c, p.to) - beyond(mol, c, q.to) : 0;
       if (larger) return larger;
+      // (of two end atoms the one that is no carbon - an OH, an NH2, a Cl before a methyl: the methyl is the end of the carbon chain, which stays plain)
+      if (mol.neighbours[p.to].length === 1 && mol.neighbours[q.to].length === 1 && (mol.el[p.to] === "C") !== (mol.el[q.to] === "C")) return mol.el[p.to] === "C" ? 1 : -1;
       const off = offBisector(p.to) - offBisector(q.to);
       return Math.abs(off) > TIE_BY_DRAWING ? off : (byAtoms ??= byPiece(mol))(p.to, q.to);
     };
