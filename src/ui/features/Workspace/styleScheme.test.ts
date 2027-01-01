@@ -209,8 +209,8 @@ describe("a row with even gaps, its page's style changed", () => {
           expect(was.breaks.map((b) => b?.length ?? 0)).toEqual([1, 0, 1]);
           was.gaps.forEach((g) => expect(g).toBeCloseTo(EVEN, 6));
           expect(now.breaks).toEqual(was.breaks);
-          // (Meno's own typeface is a little narrower than the others: words set in one that is wider or narrower have their arrow as long as they are; and the bonds' width is the style's)
-          const near = [from.preset, to.preset].includes("meno") ? 0.15 : 0.02;
+          // (IBM Plex Sans, Meno's and Slides', is a little narrower than the others' typeface: words set in one that is wider or narrower have their arrow as long as they are; and the bonds' width is the style's)
+          const near = styleOf(from).fontFamily === styleOf(to).fontFamily ? 0.02 : 0.15;
           now.gaps.forEach((g) => expect(Math.abs(g - EVEN)).toBeLessThan(near));
         });
 });

@@ -44,7 +44,7 @@ const readings = (f: FigureDrawn): [string, string] => {
 };
 
 const LABELS: Label[] = [
-  ...["NMe3+", "NEt3+", "PPh3+", "SMe2+", "N2+", "CO2-", "SO3-", "OSO3-", "CH2SO3-", "CH2CO2-", "CH2NMe3+", "CH2CH2NMe3+", "CH2NH3+", "CH2CH2NH3+", "CH(NH3+)CO2-"].map((el) => ({ el })),
+  ...["NMe3+", "NEt3+", "PPh3+", "SMe2+", "N2+", "CO2-", "SO3-", "PO3H-", "OSO3-", "CH2SO3-", "CH2CO2-", "CH2NMe3+", "CH2CH2NMe3+", "CH2NH3+", "CH2CH2NH3+", "CH(NH3+)CO2-"].map((el) => ({ el })),
   { el: "CH2NMe3", charge: 1 },
   { el: "O", charge: -1 },
 ];
@@ -58,6 +58,14 @@ describe("a label with its charge in a circle, read back from Meno's own drawing
           expect(readings(drawn(m, preset)), `${label.el} ${way} ${up}`).toEqual([same(m), same(m)]);
         }
   }, measured(20000));
+
+  it("an acid with two charges, set first at a left end, is read from its lines, at either end", () => {
+    for (const el of ["PO3(2-)", "CH2PO3(2-)", "OPO3(2-)"])
+      for (const way of [1, -1] as const) {
+        const m = chain({ el }, way, 1);
+        expect(readings(drawn(m, "acs"))[0], `${el} ${way}`).toBe(same(m));
+      }
+  });
 
   it("a counter-ion apart, BF4- by a diazonium, is read with its charge", () => {
     for (const preset of STYLES) {

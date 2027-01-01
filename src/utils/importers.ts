@@ -138,30 +138,59 @@ export function buildEditorModelFromRXN(text: string, place: (mols: ParsedMol[])
     };
   const scale = computeScaleForMols(allMols);
   const conv = allMols.map((m) => convertMolToEditorModel(m, scale));
+  const { moves, arrow, pluses } = schemeSetOut(
+    conv.map((c) => ({ box: drawnBox(c.model), centroid: c.centroid })),
+    { reactants: groups.reactants.length, products: groups.products.length },
+  );
+  const placedAtoms: EditorAtom[] = [];
+  const placedBonds: EditorBond[] = [];
+  let idCounter = 1;
+  conv.forEach((c, i) => {
+    const { model, next } = editorRenumbered(c.model, idCounter);
+    idCounter = next;
+    pushAll(placedAtoms, model.atoms.map((a) => ({ ...a, x: a.x + moves[i].x, y: a.y + moves[i].y })));
+    pushAll(placedBonds, model.bonds);
+  });
+  return { model: { atoms: placedAtoms, bonds: placedBonds }, arrow, pluses, centroid: atomsCentroid(placedAtoms) };
+}
+
+/** The middle of the places of `atoms`; the origin, of none. */
+export function atomsCentroid(atoms: readonly { x: number; y: number }[]): { x: number; y: number } {
+  if (!atoms.length) return { x: 0, y: 0 };
+  let sx = 0,
+    sy = 0;
+  for (const a of atoms) {
+    sx += a.x;
+    sy += a.y;
+  }
+  return { x: sx / atoms.length, y: sy / atoms.length };
+}
+
+/**
+ * Where the compounds of a reaction go in its scheme, of an RXN file and of a reaction SMILES alike (`buildEditorModelFromRXN`, the
+ * page's chem/reactionDrawn): `drawn`, each as it is drawn - its box, labels included, and its atoms' centroid -, the reactants first,
+ * then the products, the rest reagents. How far each moves (`moves`), the arrow, and the middles of the "+" signs.
+ */
+export function schemeSetOut(
+  drawn: readonly { box: { minX: number; maxX: number; minY: number; maxY: number }; centroid: { x: number; y: number } }[],
+  { reactants, products }: { reactants: number; products: number },
+): { moves: { x: number; y: number }[]; arrow: { x1: number; y1: number; x2: number; y2: number }; pluses: { x: number; y: number }[] } {
   // Between two structures on one side of the arrow: room for a "+", and
   // two fifths of a bond clear of it either side
   const hGap = NOMINAL_BOND_LENGTH * 1.25;
   // Each structure's width as it is drawn, its labels included: measured at
   // its atoms, an OH at the end of a structure ran into the arrow.
-  const boxes = conv.map((c) => drawnBox(c.model));
-  const widthOf = (i: number) => Math.max(0.6, boxes[i].maxX - boxes[i].minX);
+  const widthOf = (i: number) => Math.max(0.6, drawn[i].box.maxX - drawn[i].box.minX);
+  const agents = drawn.length - reactants - products;
   const getClusterWidth = (from: number, count: number) => {
     if (!count) return 0;
     let w = hGap * (count - 1);
     for (let i = from; i < from + count; i++) w += widthOf(i);
     return w;
   };
-  const reactConv = conv.slice(0, groups.reactants.length);
-  const prodConv = conv.slice(
-    groups.reactants.length,
-    groups.reactants.length + groups.products.length
-  );
-  const agentConv = conv.slice(
-    groups.reactants.length + groups.products.length
-  );
-  const reactW = getClusterWidth(0, reactConv.length);
-  const prodW = getClusterWidth(reactConv.length, prodConv.length);
-  const agentW = getClusterWidth(reactConv.length + prodConv.length, agentConv.length);
+  const reactW = getClusterWidth(0, reactants);
+  const prodW = getClusterWidth(reactants, products);
+  const agentW = getClusterWidth(reactants + products, agents);
   // The arrow: two and two-thirds of a bond, or half a bond longer than the
   // reagents above it are wide on either side
   const ARROW_LEN = Math.max(NOMINAL_BOND_LENGTH * ARROW_LENGTH_BONDS, agentW + NOMINAL_BOND_LENGTH);
@@ -172,71 +201,32 @@ export function buildEditorModelFromRXN(text: string, place: (mols: ParsedMol[])
   const reactCenterX = startX + reactW / 2;
   const arrowCenterX = startX + reactW + arrowGap / 2;
   const prodCenterX = startX + reactW + arrowGap + prodW / 2;
-  const placedAtoms: EditorAtom[] = [];
-  const placedBonds: EditorBond[] = [];
+  const moves: { x: number; y: number }[] = [];
   const pluses: { x: number; y: number }[] = [];
-  let idCounter = 1;
   /**
-   * Lays `items` out side by side about `centerX`: each centroid on
-   * `baselineY`, or - `sitOn` given - the bottom of each, as drawn, on that
-   * line. `plus`: a "+" in each gap between them.
+   * Lays `count` of them, the first `first`, out side by side about `centerX`:
+   * each centroid on the arrow's line, or - `sitOn` given - the bottom of
+   * each, as drawn, on that one. `plus`: a "+" in each gap between them.
    */
-  const placeCluster = (
-    items: typeof conv,
-    first: number,
-    centerX: number,
-    targetArr?: EditorAtom[],
-    baselineY = 0,
-    { sitOn, plus }: { sitOn?: number; plus?: boolean } = {},
-  ) => {
-    const tw = getClusterWidth(first, items.length);
-    const sx = centerX - tw / 2;
-    let cursorX = sx;
-    for (let i = 0; i < items.length; i++) {
-      const c = items[i];
-      const box = boxes[first + i];
-      const width = widthOf(first + i);
+  const placeCluster = (first: number, count: number, centerX: number, { sitOn, plus }: { sitOn?: number; plus?: boolean } = {}) => {
+    let cursorX = centerX - getClusterWidth(first, count) / 2;
+    for (let i = first; i < first + count; i++) {
+      const { box, centroid } = drawn[i];
+      const width = widthOf(i);
+      if (plus && i > first) pluses.push({ x: cursorX - hGap / 2, y: 0 });
       // the middle of what is drawn where it belongs, not the atoms' centroid,
-      // which a long chain pulls to one side
-      const offsetX = cursorX + width / 2 - (box.minX + box.maxX) / 2;
-      // Align each cluster's centroid to baselineY (do not use bbox center)
-      const offsetY = sitOn != null ? sitOn - box.minY : baselineY - c.centroid.y;
-      if (plus && i > 0) pluses.push({ x: cursorX - hGap / 2, y: baselineY });
-      const { model, next } = editorRenumbered(c.model, idCounter);
-      idCounter = next;
-      const atoms = model.atoms.map((a) => ({ ...a, x: a.x + offsetX, y: a.y + offsetY }));
-      pushAll(placedAtoms, atoms);
-      pushAll(placedBonds, model.bonds);
-      if (targetArr) pushAll(targetArr, atoms);
+      // which a long chain pulls to one side; in height each centroid on the
+      // line (not the middle of its box)
+      moves.push({ x: cursorX + width / 2 - (box.minX + box.maxX) / 2, y: sitOn != null ? sitOn - box.minY : 0 - centroid.y });
       cursorX += width + hGap;
     }
   };
-  const reactPlaced: EditorAtom[] = [];
-  const prodPlaced: EditorAtom[] = [];
-  placeCluster(reactConv, 0, reactCenterX, reactPlaced, 0, { plus: true });
-  placeCluster(prodConv, reactConv.length, prodCenterX, prodPlaced, 0, { plus: true });
+  placeCluster(0, reactants, reactCenterX, { plus: true });
+  placeCluster(reactants, products, prodCenterX, { plus: true });
   // the reagents above the arrow, clear of its head
-  placeCluster(agentConv, reactConv.length + prodConv.length, arrowCenterX, undefined, 0, {
-    sitOn: REAGENT_CLEARANCE,
-  });
-  const centroid = (() => {
-    if (!placedAtoms.length) return { x: 0, y: 0 };
-    let sx = 0,
-      sy = 0;
-    for (const a of placedAtoms) {
-      sx += a.x;
-      sy += a.y;
-    }
-    return { x: sx / placedAtoms.length, y: sy / placedAtoms.length };
-  })();
+  placeCluster(reactants + products, agents, arrowCenterX, { sitOn: REAGENT_CLEARANCE });
   // Place horizontal arrow in the gap between reactants and products, avoiding overlap
-  const arrow = {
-    x1: arrowCenterX - ARROW_LEN / 2,
-    y1: 0,
-    x2: arrowCenterX + ARROW_LEN / 2,
-    y2: 0,
-  };
-  return { model: { atoms: placedAtoms, bonds: placedBonds }, arrow, pluses, centroid };
+  return { moves, arrow: { x1: arrowCenterX - ARROW_LEN / 2, y1: 0, x2: arrowCenterX + ARROW_LEN / 2, y2: 0 }, pluses };
 }
 
 /** How far above a reaction arrow the reagents over it sit: two fifths of a bond. */

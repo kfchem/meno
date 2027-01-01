@@ -14,7 +14,7 @@
   },
   "definitions": {
     "style": {
-      "enum": ["meno", "acs1996", "rsc", "wiley", "nature"],
+      "enum": ["meno", "acs1996", "rsc", "wiley", "nature", "slides"],
       "description": "The drawing style, by its name in this list. A figure's own stands over the manifest's; left out in both, \"meno\"."
     },
     "count": { "type": "integer", "minimum": 1, "description": "A number counted from 1: an atom's or a bond's in the order of its file, a record's, the items to a row." },

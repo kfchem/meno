@@ -21,6 +21,8 @@ import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
 import { useSinceAMoment } from "./layingOut";
 import { answersSaid, chemistryLine, faultInField, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type PartTyped, type TemplateTyped, type WordsTyped } from "./quickAddSmiles";
+import { withPattern, type PatternTyped } from "./quickAddPattern";
+import { usePatternFound } from "./usePatternFound";
 import { useDownloads, useFetched } from "../../../lib/pyEnv";
 import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import { ATOM_ORBITALS, BOND_ORBITALS, type OrbitalForm } from "../../../lib/chem/orbitals";
@@ -374,6 +376,7 @@ export default function QuickAdd({
   onTemplate,
   onPart,
   onWords,
+  onPattern,
 }: {
   /** Opened by Space pressed twice: its field for a SMILES or a name alone, the caret in it, the card standing about (`x`, `y`) - the middle of the view - rather than up and to the right of it. */
   typed?: boolean;
@@ -387,6 +390,7 @@ export default function QuickAdd({
   onPart?: PartTyped;
   /** A text typed in its field set as words: over the arrow it is for, or, plainly no structure, where the field is aimed (utils/wordsTyped `wordsTyped`). */
   onWords?: WordsTyped;
+  onPattern?: PatternTyped;
   /** The canvas, for it to stand at its point on the page and the view to ease along for it (useMenuAt). */
   anchor?: MenuAnchor;
   x: number;
@@ -582,7 +586,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} widest={within.width - 2 * MENU_MARGIN - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onWords={onWords} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} widest={within.width - 2 * MENU_MARGIN - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onWords={onWords} onPattern={onPattern} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </Room>
       )}
@@ -695,6 +699,7 @@ function SmilesField({
   onTemplate,
   onPart,
   onWords,
+  onPattern,
 }: {
   width: number;
   /** The widest it may be made for the words of what it reads as. */
@@ -718,6 +723,7 @@ function SmilesField({
   onTemplate?: TemplateTyped;
   onPart?: PartTyped;
   onWords?: WordsTyped;
+  onPattern?: PatternTyped;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -739,7 +745,10 @@ function SmilesField({
   // (a group - a ring's size, a group the dictionary has, a SMILES with its "*" - read by the same reader, named and offered as the
   //  dictionary's molecules are, as it goes where the field is aimed; refused where it cannot go there: its chip says why, and Enter
   //  draws nothing - ./quickAddSmiles `fieldReadings`)
-  const { readings, group, refused, beside } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate, onPart, onWords), [text, named, onGroup, onTemplate, onPart, onWords]);
+  const read0 = useMemo(() => fieldReadings(text, named, onGroup, onTemplate, onPart, onWords), [text, named, onGroup, onTemplate, onPart, onWords]);
+  // (a pattern, a SMARTS: what it matches on the page offered to be selected, once it is found - ./quickAddPattern)
+  const pattern = usePatternFound(text, read0, onPattern);
+  const { readings, group, refused, beside } = useMemo(() => (onPattern ? withPattern(text, read0, pattern.found) : read0), [text, read0, pattern.found, onPattern]);
   // (the plugins that look names up, and of them those that take the text; the network's state, for a lookup that cannot go out)
   const finders = onFound ? nameFinders() : [];
   const fit = fitting(text, finders);
@@ -888,12 +897,19 @@ function SmilesField({
   const enter = () => {
     const smiles = text.trim();
     // (a group refused: nothing drawn - its chip says why)
-    if (!smiles || busy || going || reading.current || notRead) return;
+    if (!smiles || busy || going || reading.current) return;
+    // (a pattern chosen, or nothing else, still looked for: what it matches selected as soon as it is found)
+    if (pattern.looking && (chosen?.as === "pattern" || (!readings.length && (pattern.plain || !lookable)))) {
+      const nth = Math.max(0, offered.filter((r) => r.as === "pattern").findIndex((r) => r === chosen));
+      return pattern.whenFound((rows) => onPattern!.draw(rows[nth] ?? rows[0]));
+    }
+    if (notRead) return;
     const does = enterDoes(shown, at, !!several, group);
     if (does === "group" && group) onGroup!.draw(group);
     else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
     else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
     else if (does === "words" && chosen?.as === "words") onWords!.draw(chosen);
+    else if (does === "pattern" && chosen?.as === "pattern") onPattern!.draw(chosen);
     else if (does === "spiro" && chosen?.as === "ring") onGroup!.draw(chosen);
     else if (does === "beside" && chosen?.as === "label") onGroup!.draw(chosen);
     else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
@@ -1208,7 +1224,7 @@ export function DrawAs({
   return (
     // (one line, always - the card keeps its height from key to key: where the chips do not fit, the lookup gives way first, then the readings)
     // (and the one the keys choose brought along into it, where the readings are more than fit: the residues of one number)
-    <div ref={line} role="radiogroup" aria-label={offered.some((r) => r.as === "part") ? "Select or draw as" : offered.some((r) => r.as === "words") ? "Set or draw as" : "Draw as"} className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
+    <div ref={line} role="radiogroup" aria-label={offered.some((r) => r.as === "part" || r.as === "pattern") ? "Select or draw as" : offered.some((r) => r.as === "words") ? "Set or draw as" : "Draw as"} className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
       {offered.map((r, i) => (
         <button
           key={i}

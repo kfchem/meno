@@ -222,7 +222,8 @@ describe("ions side by side", () => {
     expect(page("NMe3+ Cl-", 180)).toBe("NMe|_3|{+}| Cl|{-}");
     // (the bond runs from the N straight to the right, where the sign would stand: it stands beside the N)
     expect(page("NMe3+ Cl-", 0)).toBe("Cl|{-}| Me|_3|N");
-    expect(page("CO2- Na+", 0)).toBe("Na|{+}| O|_2|C");
+    // (the minus at the acid's O, before it, not beside its C)
+    expect(page("CO2- Na+", 0)).toBe("Na|{+}| |{-}|O|_2|C");
   });
 });
 

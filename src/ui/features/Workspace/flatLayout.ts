@@ -13,7 +13,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlineCurve, shapeBounds, strokePieces } from "../../../lib/chem/shapes";
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
-import { HALO_EMS, labelBox, labelSetOf, textSize, type Layout, type LayoutOptions, type SvgLetters } from "../../../lib/chem/layout2d";
+import { HALO_EMS, inTypeface, labelBox, labelSetOf, textSize, type Layout, type LayoutOptions, type SvgLetters } from "../../../lib/chem/layout2d";
 import { pictureByLevel, pictureSvg, type PictureLayout } from "../../../lib/chem/levelledPicture";
 import { levelOf } from "../../../lib/doc/level";
 import { anyLevel, atomLevels, markLevel, relationLevel } from "./utils/pageOrder";
@@ -276,7 +276,7 @@ export function layoutWith<R>(
   });
   if (words.length) {
     // (each line's ink, about where it is set)
-    const boxes = words.map((t) => ({ t, b: labelBox(t, textSize(t, opts, layout.zoom), t.family ? { ...set, fontFamily: t.family } : set) }));
+    const boxes = words.map((t) => ({ t, b: labelBox(t, textSize(t, opts, layout.zoom), t.family ? inTypeface(set, t.family) : set) }));
     take(
       boxes.flatMap(({ t, b }) => [t.x - b.left, t.x + b.right]),
       boxes.flatMap(({ t, b }) => [t.y - b.bottom, t.y + b.top]),

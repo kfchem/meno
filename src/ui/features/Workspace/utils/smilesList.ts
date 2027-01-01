@@ -13,7 +13,8 @@
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
 import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
-import { readSmiles, SmilesError } from "../../../../lib/chem/smiles";
+import { isReactionSmiles, readReactionSmiles, REACTION_SIDES, type ReactionCompound } from "../../../../lib/chem/reactionSmiles";
+import { readSmiles, SmilesError, type SmilesRead } from "../../../../lib/chem/smiles";
 import { withBlock } from "../../../../lib/chem/smilesBlock";
 import { endedOnce } from "../../../../lib/chem/smilesWhy";
 import { records } from "../../../../lib/table";
@@ -76,21 +77,34 @@ function readAlone(cell: string): { plain: () => boolean; formula: string } | { 
   const { smiles, rest } = withBlock(cell);
   if (/\s/.test(rest) || namesByArrows(cell)) return { why: "This is not a SMILES." };
   try {
-    const s = readSmiles(cell, { block: true });
-    const counts = new Map<string, number>();
-    const add = (el: string, n: number) => void (n && counts.set(el, (counts.get(el) ?? 0) + n));
-    let charge = 0;
-    s.atoms.forEach((a, i) => {
-      if (a.el !== "*") add(a.el, 1);
-      add("H", s.hydrogens[i]);
-      charge += a.charge ?? 0;
-    });
-    let plainly: boolean | undefined;
-    return { plain: () => (plainly ??= plain(smiles, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
+    if (isReactionSmiles(cell)) return reactionAlone(cell);
+    return structureAlone(smiles, readSmiles(cell, { block: true }));
   } catch (e) {
     if (!(e instanceof SmilesError)) throw e;
     return { slip: true, why: endedOnce(e.message.charAt(0).toUpperCase() + e.message.slice(1)) };
   }
+}
+
+/** A reaction read as a line's SMILES: its sides' formulas, an arrow between them, what stands over it left to its SMILES; plainly one where it has two atoms or more. */
+function reactionAlone(cell: string): { plain: () => boolean; formula: string } {
+  const r = readReactionSmiles(cell, { block: true });
+  const side = (compounds: readonly ReactionCompound[]) => compounds.map((c) => structureAlone(c.smiles, c.read).formula).join(" + ");
+  const atoms = REACTION_SIDES.flatMap((s) => r[s]).reduce((n, c) => n + c.read.atoms.length, 0);
+  return { plain: () => atoms > 1, formula: `${side(r.reactants)} \u2192 ${side(r.products)}`.trim() };
+}
+
+/** A structure read as a line's SMILES, `smiles` without the block after it: its formula, and whether it is plainly one. */
+function structureAlone(smiles: string, s: SmilesRead): { plain: () => boolean; formula: string } {
+  const counts = new Map<string, number>();
+  const add = (el: string, n: number) => void (n && counts.set(el, (counts.get(el) ?? 0) + n));
+  let charge = 0;
+  s.atoms.forEach((a, i) => {
+    if (a.el !== "*") add(a.el, 1);
+    add("H", s.hydrogens[i]);
+    charge += a.charge ?? 0;
+  });
+  let plainly: boolean | undefined;
+  return { plain: () => (plainly ??= plain(smiles, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
 }
 
 /** Whether a word that does not read is a SMILES with a slip in it, and no name, formula, abbreviation or word of a scheme's. */

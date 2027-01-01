@@ -100,3 +100,32 @@ it("built, the picture's file has none of what only the page calls, and what a m
     rmSync(root, { recursive: true, force: true });
   }
 }, measured(3_000));
+
+it("built where the page has a file that holds the bundler's helpers with more, the picture's file takes none but its own", async () => {
+  const root = mkdtempSync(join(tmpdir(), "meno-shared-"));
+  try {
+    mkdirSync(join(root, "src"));
+    const files = {
+      begin: 'export const picture = () => import("./picture"); export const page = () => import("./page"); export const other = () => import("./other");',
+      picture: 'export const shown = () => "FROM_THE_PICTURE";',
+      page: 'import { shown } from "./picture"; import { all } from "./both"; export const said = () => [shown(), ...Object.keys(all)];',
+      other: 'import { all } from "./both"; export const said = () => Object.keys(all);',
+      both: 'import * as all from "./named"; export { all };',
+      named: "export const one = 1; export const two = 2;",
+    };
+    for (const [name, code] of Object.entries(files)) writeFileSync(join(root, "src", `${name}.ts`), code);
+    const { plugin, partOf } = sharedFirst([{ name: "begin", begins: [join(root, "src/begin.ts")] }, { name: "picture", begins: [join(root, "src/picture.ts")] }], { apart: "none", both: "picture", page: join(root, "src/page.ts") });
+    const { output } = (await build({
+      configFile: false, root, logLevel: "silent", plugins: [plugin],
+      build: { modulePreload: false, outDir: "out", rolldownOptions: { input: join(root, "src/begin.ts"), preserveEntrySignatures: "exports-only", output: { entryFileNames: "[name].js", chunkFileNames: "[name].js", codeSplitting: { groups: ["begin", "picture"].map((name, at) => ({ name, test: (id: string) => partOf(id) === name, priority: 2 - at })) } } } },
+    })) as Rolldown.RolldownOutput;
+    const fileOf = (name: string) => output.find((o) => o.type === "chunk" && o.fileName === `${name}.js`) as Rolldown.OutputChunk;
+    // (what the two of the page's share, the helpers put in it)
+    expect(fileOf("named").moduleIds.map((id) => id.split("/").pop())).toEqual(["runtime.js", "named.ts"]);
+    const picture = fileOf("picture");
+    expect(picture.code).toContain("FROM_THE_PICTURE");
+    expect(picture.code).not.toMatch(/from\s*"/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, measured(3_000));

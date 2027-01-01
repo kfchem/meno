@@ -141,6 +141,11 @@ export default function PdfColumn() {
   useFrame((_, dt) => {
     if (kept.current && over.step(dt)) invalidate();
   });
+  // (the page put away on the way, another tab of the window's in front: no frame comes to end it, so it ends)
+  const away = useThree((s) => s.frameloop === "never");
+  useLayoutEffect(() => {
+    if (away) over.putAway();
+  }, [away, over]);
   const source = useShowsSource(store, text?.id ?? null);
   const what = pdf ? `pdf-${pdf.id}` : text ? `text-${text.id}-${text.markdown && !source ? "read" : "write"}` : "";
   const taken = useRef<(() => Kept | null) | null>(null);

@@ -254,14 +254,20 @@ export function soughtRefusalOf(molblock: string): string | null {
 }
 
 /**
+ * The window for new conformers a search in rounds starts from, in
+ * kcal/mol, unless the chemist gives another: of a structure made in 3D on
+ * the page and of a workflow's *Conformers* step alike, so that either is
+ * searched with nothing asked first. Meno's choice, the chemist's to change
+ * - no measured basis claimed. This is the one place it is said.
+ */
+export const WITHIN_3D = 5;
+/**
  * What the window for new conformers in a search in rounds says under it,
- * the window being the chemist's own: what it is for, a guide - not a
- * default - and what energies it is of.
+ * on a step and in Settings: whose the value it starts with is, what it is
+ * for, a guide - not where that value is from - and what energies it is of.
  */
 export const WITHIN_GUIDE =
-  "Meno sets none: give your own. A round that brings no new conformer within this of the lowest is the last. As a guide, at 298.15 K one 2.73\u00a0kcal/mol above the lowest weighs 1/100 as much (RT\u00a0ln\u00a0100). The energies are the search's own force field's.";
-/** The window's guide in Settings, for the page: Meno's value said, the chemist's to change (lib/settings/appSettings `WITHIN_3D`); the guide as `WITHIN_GUIDE`'s. */
-export const pageWithinGuide = (within: number) => WITHIN_GUIDE.replace("Meno sets none: give your own.", `Meno's is ${within}\u00a0kcal/mol; yours to change.`);
+  `Meno's is ${WITHIN_3D}\u00a0kcal/mol; yours to change. A round that brings no new conformer within this of the lowest is the last. As a guide, at 298.15 K one 2.73\u00a0kcal/mol above the lowest weighs 1/100 as much (RT\u00a0ln\u00a0100). The energies are the search's own force field's.`;
 /** What a search in rounds given no window needs, wherever it is asked. */
 export const WITHIN_NEEDED = "Give the window for new conformers, in kcal/mol";
 
@@ -277,8 +283,8 @@ export const roundsChosen = (s: { within3d?: number; first3d?: number; most3d?: 
  * Where its search gives another set of tries for each draw (`draws`), as
  * many as the molecule needs is asked in rounds (chem/conformerRounds),
  * with their own options - `rounds`, from Settings: the window for new
- * conformers, the chemist's own, none until given; the first round, 0 the
- * molecule's own count; the most tried.
+ * conformers, the chemist's own, Meno's (`WITHIN_3D`) until given; the first
+ * round, 0 the molecule's own count; the most tried.
  */
 export function soughtOptions(sought: "needed" | "fixed" = "needed", count = RING_CONFORMERS, rounds?: RoundsChosen): Option[] {
   const needed = { when: { id: "sought", in: ["needed"] } };
@@ -296,7 +302,7 @@ export function soughtOptions(sought: "needed" | "fixed" = "needed", count = RIN
     { id: "count", when: { id: "sought", in: ["fixed"] }, label: "How many", type: "number", default: count, min: 1, max: MOST_CONFORMERS, step: 1, whole: true },
     ...(rounds
       ? ([
-          { id: "within", ...needed, label: "New conformers within", type: "number", default: rounds.within ?? Number.NaN, min: 0, step: 0.5, unit: "kcal/mol", note: WITHIN_GUIDE },
+          { id: "within", ...needed, label: "New conformers within", type: "number", default: rounds.within ?? WITHIN_3D, min: 0, step: 0.5, unit: "kcal/mol", note: WITHIN_GUIDE },
           {
             id: "first",
             ...needed,

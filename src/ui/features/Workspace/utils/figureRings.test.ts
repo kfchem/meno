@@ -88,13 +88,19 @@ describe("a structure with more joints than bonds, its corners' pieces no wedges
   for (const [name, smiles, formula, place, said] of RINGS)
     it(`reads ${name} as ${formula} in every style`, { timeout: measured(1500) }, () => readsInEveryStyle(smiles, formula, place, said));
 
-  it("reads an even ring of 24 or 30 as the ring where its corners have pieces, as the four styles draw it that round off each joint, and says it may be a circle; without them no structure is read", { timeout: measured(1500) }, () => {
+  it("reads an even ring of 24 or 30 as the ring where its corners have pieces, as the four styles draw it that round off each joint, and says it may be a circle; in Meno's and in Slides, whose lines end round and need no pieces, no structure is read, and that is said", { timeout: measured(1500) }, () => {
+    const unread: string[] = [];
     for (const n of [24, 30])
-      for (const { id } of STYLE_PRESETS) {
+      for (const { id, style } of STYLE_PRESETS) {
         const { figure } = drawn(`C1${"C".repeat(n - 1)}1`, id, 0, false, even(n));
-        if (!shapesOf(figure).wedges.length) expect([n, id, "none" in figureFrom(figure, "a".repeat(64), 0)]).toEqual([n, "meno", true]);
-        else expect([n, id, told(figure).formula, [...new Set(told(figure).said)]]).toEqual([n, id, `C${n}H${2 * n}`, [EVEN_RING]]);
+        expect([n, id, shapesOf(figure).wedges.length > 0]).toEqual([n, id, style.ends !== "round"]);
+        if (style.ends === "round") {
+          // (nothing but lines all round: as a circle drawn in short lines is, and read as no more)
+          unread.push(`${id} ${n}`);
+          expect([n, id, figureFrom(figure, "a".repeat(64), 0)]).toEqual([n, id, { none: "No structure is drawn there." }]);
+        } else expect([n, id, told(figure).formula, [...new Set(told(figure).said)]]).toEqual([n, id, `C${n}H${2 * n}`, [EVEN_RING]]);
       }
+    expect(unread).toEqual(["meno 24", "slides 24", "meno 30", "slides 30"]);
   });
 });
 

@@ -30,6 +30,7 @@ import { RoundsSeen } from "../../src/ui/features/Workspace/chem/conformerRounds
 import { countedOf } from "../../src/ui/features/Workspace/chem/countedOf";
 import { formulaRead } from "../../src/ui/features/Workspace/chem/formulaRead";
 import { Growing, roundSent, roundTaken, type ShownWith } from "../../src/ui/features/Workspace/chem/growing";
+import { patternPlaces, type PatternAsked } from "../../src/ui/features/Workspace/chem/patternPlaces";
 import { identityInputOf, identityOfDrawn } from "../../src/ui/features/Workspace/chem/identityOf";
 import { asThePageShows } from "../../src/ui/features/Workspace/chem/pageConformers";
 import { CHLOROETHANE, chloroethane, roundOf } from "../../src/ui/features/Workspace/chem/testdata/turnedConformers";
@@ -57,6 +58,8 @@ const ALANINE = "C[C@H](N)C(=O)O";
 /** Butan-2-ol with nothing said of its stereocentre. */
 const OPEN_BUTANOL = "CC(O)CC";
 const NORBORNANE = "C1CC2CCC1C2";
+/** Where a carboxylic acid is found in alanine drawn. */
+const ALANINE_ASKED: PatternAsked = { smarts: "C(=O)[OX2;H1]", page: 1, model: drawnFromSmiles(ALANINE), molecules: [] };
 const input = (smiles: string): IdentityInput => identityInputOf(drawnFromSmiles(smiles)).input;
 
 /** Ethanol's heavy atoms, in angstroms. */
@@ -189,6 +192,7 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     const { atoms, bonds } = CHLOROETHANE;
     return { sent: [{ kind: "start", atoms, bonds, window: 5 }, { kind: "add", ...TURNED }], answer: { kind: "added", fresh: new RoundsSeen(atoms, bonds, 5).add(TURNED.frames, TURNED.energies) } };
   },
+  pattern: () => ({ sent: [{ asked: ALANINE_ASKED }], answer: { ok: true, found: patternPlaces(ALANINE_ASKED) } }),
   stereo: () => ({ sent: [{ asked: CHFCLBR }], answer: { ok: true, stereo: stereoIn3d(...CHFCLBR) } }),
   // (a page Meno drew, its words invented, with four structures and their numbers)
   structures: () => {

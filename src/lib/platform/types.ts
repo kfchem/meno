@@ -52,7 +52,9 @@ export type StoragePart = Storage | null;
 export type Typefaces = {
   families(): Promise<string[]>;
   /** A typeface's file, or its bold, italic or both; null where the computer has none. */
-  file(family: string, cut?: { bold: boolean; italic: boolean }): Promise<ArrayBuffer | null>;
+  file(family: string, cut?: { weight: number; italic: boolean }): Promise<ArrayBuffer | null>;
+  /** The weights its upright faces come in, each once, as CSS numbers them; none where that cannot be told. */
+  weights?(family: string): Promise<number[]>;
 };
 /** Null where the computer's own are not to be had. */
 export type TypefacesPart = Typefaces | null;

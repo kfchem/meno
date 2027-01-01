@@ -89,7 +89,7 @@ describe("a text no structure is read from", () => {
   });
 
   it("is an option there is none of", async () => {
-    expect(await why("CCO", { style: "none" })).toBe('There is no drawing style "none". There are: meno, acs1996, rsc, wiley, nature.');
+    expect(await why("CCO", { style: "none" })).toBe('There is no drawing style "none". There are: meno, acs1996, rsc, wiley, nature, slides.');
     expect(await why("CCO", { zoom: 0 })).toBe("The zoom is not a number above 0.");
   });
 });

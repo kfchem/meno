@@ -49,6 +49,6 @@ async function lettersRead(layout: Layout, opts: LayoutOptions, carries: boolean
       if (labelFonts.getState().state[family] !== "ready") await typefaceRead(DEFAULT_LABEL_FAMILY);
     }),
     ...(!carries && needsFallback(texts) ? [typefaceRead(FALLBACK_TYPEFACE)] : []),
-    ...(set.ownCuts ? words.flatMap((t) => cutsIn([t], t.family ?? own)).map(({ family, as }) => cutRead(family, as)) : []),
+    ...(set.ownCuts ? words.flatMap((t) => cutsIn([t], t.family ?? own, t.family ? undefined : set.labelWeight)).map(({ family, as }) => cutRead(family, as)) : []),
   ]);
 }

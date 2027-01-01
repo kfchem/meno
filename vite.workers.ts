@@ -13,7 +13,7 @@ const WORKER_WRITTEN = /new URL\("(\.[\w./-]*?(\w+)Worker\.ts)", import\.meta\.u
  * The workers that import the page's files. A file two of them share holds all that either calls of it, so each takes in more than it did
  * whole and answers its first question later: by 4 to 22 ms, for 385 to 505 kB gzipped that are not fetched for it.
  */
-export const SHARING: readonly string[] = ["builtin", "layout", "rewrite", "structures"];
+export const SHARING: readonly string[] = ["builtin", "layout", "pattern", "rewrite", "structures"];
 
 /**
  * The workers built whole, for one of five reasons. `little`: what it holds is under 31 kB gzipped, 5 ms of a line of 50 Mbit/s, and a

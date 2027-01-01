@@ -6,12 +6,13 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { cleanUp } from "../chem/cleanUp";
 import { BOLD } from "../components/textBatch";
-import { contractToAbbreviation, createWorkspaceDocument, writtenAsLabels } from "../document";
+import { contractToAbbreviation, createWorkspaceDocument, setLabelWeight, writtenAsLabels } from "../document";
 import { drawingSvg } from "../fileActions";
 import { editorLayoutOptions, layoutAtomOf } from "../layoutOptions";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { clipItems, readDrawn, readRecord } from "./copyPaste";
+import { registerGlyphs, registerWeights } from "../../../../lib/chem/labelFonts";
 import { labelWeightOf } from "./labelWeight";
 
 const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
@@ -40,8 +41,11 @@ const type = (store: ReturnType<typeof canvas>["store"], id: number, label: stri
 };
 const bolds = (m: Pick<Model, "atoms">) => m.atoms.map((a) => a.weight);
 
+/** Which of the two it is, without what they are called. */
+const only = (of: ReturnType<typeof labelWeightOf>) => of && { bold: of.bold };
+
 describe("what a menu's Label weight says", () => {
-  const said = (m: Model, ids: number[]) => labelWeightOf(m, new Set(ids), opts);
+  const said = (m: Model, ids: number[]) => only(labelWeightOf(m, new Set(ids), opts));
 
   it("of an atom with a label, bold or not; of a corner's carbon, or of no atom, nothing", () => {
     const m = chloroethanol();
@@ -121,7 +125,7 @@ describe("a label set bold", () => {
     expect(st().model.atoms[2].el).toBe("OMe");
     kept();
     st().setSel({ atoms: all, bonds: new Set([101, 102, 103]) });
-    expect(labelWeightOf(st().model, st().sel.atoms, opts)).toEqual({ bold: null });
+    expect(only(labelWeightOf(st().model, st().sel.atoms, opts))).toEqual({ bold: null });
   });
 
   it("stays where a label is drawn out as its group, and the group is written as a label again", () => {
@@ -182,5 +186,38 @@ describe("a bold label is no chemistry", () => {
       expect(mol(bold)).toBe(mol(m));
     }
     expect(drawnSmiles(drawings[1])).not.toBe(drawnSmiles(drawings[2]));
+  });
+});
+
+describe("in a style that sets labels bold", () => {
+  const doc = () => ({ ...createWorkspaceDocument().getState(), style: { preset: "slides", changes: { labelWeight: 700 } }, model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }, { id: 2, x: 1, y: 0, r: 0.9, el: "O" }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }] } as Model });
+  const said = (d: ReturnType<typeof doc>) => only(labelWeightOf(d.model, new Set([2]), editorLayoutOptions(styleOf(d.style))));
+
+  it("a label reads as bold, is set regular by a weight of its own, and bold again by none", () => {
+    const heavy = doc();
+    expect(said(heavy)).toEqual({ bold: true });
+    expect(setLabelWeight(heavy, [2], "bold")).toBe(heavy);
+    const plain = setLabelWeight(heavy, [2], null);
+    expect([plain.model.atoms[1].weight, said(plain as typeof heavy)]).toEqual(["regular", { bold: false }]);
+    expect("weight" in setLabelWeight(plain, [2], "bold").model.atoms[1]).toBe(false);
+  });
+
+  it("a label set regular there is kept so as its file is opened or it is pasted", () => {
+    const plain = setLabelWeight(doc(), [2], null);
+    expect(readDrawn(JSON.parse(JSON.stringify(plain.model)))?.atoms[1].weight).toBe("regular");
+  });
+});
+
+describe("what the two weights of a menu are called", () => {
+  registerGlyphs("One Weight Alone", { has: () => true, advance: () => 0.5, hull: () => [], capHeight: 0.7 });
+  registerWeights("One Weight Alone", [400]);
+  const atoms = [{ id: 2, x: 1, y: 0, r: 0.9, el: "O" }] as Model["atoms"];
+  const names = (changes: { labelWeight?: number; fontFamily?: string }) => labelWeightOf({ atoms, bonds: [] }, new Set([2]), editorLayoutOptions(styleOf({ preset: "slides", changes })))?.names;
+
+  it("is by the style's own weight and the one that stands out from it, a made-up bold said to be so", () => {
+    expect(names({})).toEqual(["Medium", "Bold"]);
+    expect(names({ labelWeight: 700 })).toEqual(["Regular", "Bold"]);
+    expect(names({ fontFamily: "Arial" })).toEqual(["Regular", "Bold"]);
+    expect(names({ fontFamily: "One Weight Alone" })).toEqual(["Regular", "Bold (thickened)"]);
   });
 });

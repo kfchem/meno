@@ -13,8 +13,8 @@ vi.mock("troika-three-text", async (real) => ({ ...(await real<object>()), prelo
 // (a typeface of the computer's own that has no Japanese letters: Plex Sans's file, under a name Meno does not ship; its bold and italic too)
 vi.mock("@tauri-apps/api/core", async (real) => ({
   ...(await real<object>()),
-  invoke: (command: string, of: { family: string; bold?: boolean; italic?: boolean }) =>
-    command === "font_file" && of.family === "Own" ? held(of.bold ? "OwnBold" : of.italic ? "OwnItalic" : "Own", of.bold ? "Bold" : of.italic ? "Italic" : "Regular") : Promise.reject(new Error(command)),
+  invoke: (command: string, of: { family: string; weight?: number; italic?: boolean }) =>
+    command === "font_file" && of.family === "Own" ? held(of.weight === 700 ? "OwnBold" : of.italic ? "OwnItalic" : "Own", of.weight === 700 ? "Bold" : of.italic ? "Italic" : "Regular") : Promise.reject(new Error(command)),
 }));
 
 const bytesOf = (path: string) => {

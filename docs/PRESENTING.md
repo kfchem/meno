@@ -813,7 +813,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   on its side where what is selected is wider than tall and standing
   where it is taller; or from Quick Add (*Scheme*, *Print frame*, beside
   *Slide*), A4 standing, its middle where Quick Add was opened. A4 when
-  made. What is larger than the paper reaches past its edge: the frame
+  made. One put round what is selected that is not all in view is shown:
+  the view eases to it, out as little as needed.
+  What is larger than the paper reaches past its edge: the frame
   does not grow, and what is in it is not made smaller.
 - **Its paper's name** stands over its upper left corner in place of a
   slide's number - *A4* or *Letter* - and its edge is a slide's. Both are
