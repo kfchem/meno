@@ -184,12 +184,16 @@ const centresOf = (p: Named) => p.marks.replace(/[EZ]/g, "");
 const unlike = (p: Named) => (/^(RS|SR)$/.test(centresOf(p)) ? 1 : 0);
 type Named = Part & { count: number; set: number[][]; order: number[][]; hands: number[]; marks: string; chain: string };
 
+/** More atoms than this are not named: every atom is held against every other to find the like ones. */
+const MOST_ATOMS = 1000;
+
 class Writer {
   private readonly near: { to: number; order: number; bond: number }[][];
   readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
   readonly naming: Naming;
   constructor(private readonly m: IdentityInput, turned = false, seen = m, parented = false, private readonly whole?: Whole) {
+    if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
       this.near[b.a].push({ to: b.b, order: b.order, bond: i });
