@@ -76,7 +76,7 @@ function fusedWords(): ReadonlyMap<string, string> {
   if (fusedNames) return fusedNames;
   fusedNames = new Map();
   for (const row of ROWS)
-    if (row.fused && !row.holds)
+    if (row.fused && !row.tautomers)
       for (const [places, structure] of row.isomers ? Object.entries(row.isomers) : [["", row.structure ?? ""]]) {
         const f = fragmentOf(row, structure);
         fusedNames.set(fusedKey(f.atoms.map((a) => a.el), f.bonds), (places ? `${places}-` : "") + row.word);

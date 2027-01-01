@@ -472,7 +472,7 @@ export class Builder {
     if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
     if (set) {
       const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
-      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], every, items, "row" in base ? base.row.holds : undefined));
+      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], every, items, "row" in base ? base.row : undefined));
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row).map((row) => this.ofRow(row, s, core.hand)));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
@@ -568,7 +568,7 @@ export class Builder {
         return core.end ? this.ended(p, core.end, core) : [p];
       }
       const usual = "row" in of && of.row.hydrogen ? many.map((k) => named(of.row.hydrogen!, k)) : [];
-      return this.withHydrogen(r, core, hydro, usual, every, [], "row" in of ? of.row.holds : undefined);
+      return this.withHydrogen(r, core, hydro, usual, every, [], "row" in of ? of.row : undefined);
     });
   }
 
@@ -592,7 +592,9 @@ export class Builder {
    * A ring with as many double bonds as it can have, by the hydrogen its name gives: the atoms indicated, those the hydro prefixes and a suffix
    * take out of the double bonds; where one more has to be and the name does not say which, every way (P-14.7, P-31.2.2).
    */
-  private withHydrogen(ring: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[], every: boolean, items: Group["items"], holds: readonly string[] = []): Piece[] {
+  private withHydrogen(ring: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[], every: boolean, items: Group["items"], row?: Row): Piece[] {
+    // (what the name states of nitrogen goes before the forms its word may have)
+    if (row?.tautomers && !core.hydrogens) return row.tautomers.flatMap((on) => this.withHydrogen(ring, core, hydro, usual, every, items, { ...row, tautomers: undefined, holds: [...(row.holds ?? []), ...on] }));
     const r = { ...ring, atoms: this.bonded(ring.atoms, core, (l) => ring.locants.indexOf(l)) };
     const high = new Set((core.high ?? []).map(([l]) => r.locants.indexOf(l)));
     const on = this.said(core.from, core.to);
@@ -603,7 +605,7 @@ export class Builder {
     const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h > 0 ? [i] : []));
     const { end } = core;
     const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
-    const said = [...(core.hydrogens ?? []), ...holds.filter((l) => !core.hydrogens || r.atoms[at(l)].el !== "N"), ...(end?.added ?? [])];
+    const said = [...(core.hydrogens ?? []), ...(row?.holds ?? []), ...(end?.added ?? [])];
     // (each place the suffix may be at, where its own is left out)
     const forced = (ls: string[]) => ls.filter((l) => r.atoms[at(l)].h - 1 < need * ls.filter((x) => x === l).length);
     // (a hydron asks for no hydrogen of the ring: its place is sought when the double bonds are set)

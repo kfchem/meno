@@ -62,17 +62,18 @@ function calixarenes(): Row[] {
 const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 const PORPHYRIN = "N1C2CCC1CC3CCC(N3)CC4CCC(N4)CC5CCC(N5)C2";
 const AROUND = ["21", ...upTo(1, 9), "22", ...upTo(10, 14), "23", ...upTo(15, 19), "24"];
-const pyrroles = (word: string, holds: readonly string[], more: Partial<Row> = {}): Row =>
-  read(word, "parent", PORPHYRIN, "P-101.2.7", [...AROUND, "20"], { mancude: true, fused: true, holds, ...more });
+const pyrroles = (word: string, tautomers: readonly (readonly string[])[], more: Partial<Row> = {}): Row =>
+  read(word, "parent", PORPHYRIN, "P-101.2.7", [...AROUND, "20"], { mancude: true, fused: true, tautomers, ...more });
 /** The numbers are those of the figures of the nomenclature of tetrapyrroles (TP-1.1, TP-1.6, TP-4.1, TP-5.3), and so are the nitrogens that hold hydrogen. */
 const TETRAPYRROLES: Row[] = [
-  pyrroles("porphyrin", ["21", "23"], { status: "general", source: "read" }),
-  pyrroles("porphin(e)", ["21", "23"]),
-  pyrroles("chlorin", ["2", "3", "21", "23"]),
-  pyrroles("bacteriochlorin", ["7", "8", "17", "18", "21", "23"]),
-  pyrroles("isobacteriochlorin", ["2", "3", "7", "8", "21", "23"]),
-  pyrroles("corrol(e)", ["21", "22", "23"], { structure: "N1C2CCC1CC3CCC(N3)CC4CCC(N4)CC5CCC2N5", locants: AROUND }),
-  pyrroles("phthalocyanin(e)", ["29", "31"], {
+  pyrroles("porphyrin", [["21", "23"]], { status: "general", source: "read" }),
+  pyrroles("porphin(e)", [["21", "23"]]),
+  // (of a reduced ring: first the form with hydrogen on the nitrogens of the others, then that of the figures)
+  pyrroles("chlorin", [["22", "24"], ["21", "23"]], { holds: ["2", "3"] }),
+  pyrroles("bacteriochlorin", [["21", "23"]], { holds: ["7", "8", "17", "18"] }),
+  pyrroles("isobacteriochlorin", [["23", "24"], ["21", "23"]], { holds: ["2", "3", "7", "8"] }),
+  pyrroles("corrol(e)", [["21", "22", "23"]], { structure: "N1C2CCC1CC3CCC(N3)CC4CCC(N4)CC5CCC2N5", locants: AROUND }),
+  pyrroles("phthalocyanin(e)", [["29", "31"]], {
     structure: "N1C2C3CCCCC3C1NC4C5CCCCC5C(N4)NC6C7CCCCC7C(N6)NC8C9CCCCC9C(N8)N2",
     locants: ["29", "28", "28a", ...upTo(1, 4), "4a", ...upTo(5, 7), "7a", ...upTo(8, 11), "11a", "12", "32", "13", "14", "14a", ...upTo(15, 18), "18a", "19", "31", "20", "21", "21a", ...upTo(22, 25), "25a", "26", "30", "27"],
   }),

@@ -91,8 +91,10 @@ export type Row = {
   skeleton?: string;
   /** Where its hydrogen is when the name does not say (P-14.7.1). */
   hydrogen?: string;
-  /** The hydrogen its word says by itself, beyond what a ring's double bonds ask for: that on two nitrogens of porphyrin. What a name states of nitrogen goes before it. */
+  /** The hydrogen its word says by itself, beyond what a ring's double bonds ask for: that of the two carbons of chlorin. */
   holds?: readonly string[];
+  /** The nitrogens that hold hydrogen where the name does not say, each way there is, the one meant first before the others. */
+  tautomers?: readonly (readonly string[])[];
   /** It is a group, attached by the place that stands before it: "2-pyridyl". */
   attached?: true;
   /** A word for rings that share single atoms only (P-24.2). */
@@ -100,6 +102,8 @@ export type Row = {
   ester?: true;
   /** What the class name of an ester means with fewer groups than its acid has places for, where it is used so. */
   fewer?: readonly string[];
+  /** Another compound the same word is used for, without places: read after the first. */
+  other?: string;
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
   /** A group held by its carbon, right before the word, is on the oxygens of its phosphorus acid first: "diethylphosphonoacetate". */
@@ -209,7 +213,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^((\d,\d'|\d)-|\(\d(\.\d)*\)|\d+-(?=crown))?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^((\d+,)*\d+'?-|\(\d(\.\d)*\))?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
   if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
@@ -242,7 +246,7 @@ function beforeVowel(text: string, at: number): boolean {
 /** The finder: every row whose word stands in `text` at `at`. */
 export function finderOf(rows: readonly Row[]): (text: string, at: number) => Found[] {
   const root: Node = { next: new Map(), rows: [] };
-  for (const row of rows.flatMap((r) => [r, ...(r.fewer ?? []).map((structure): Row => ({ ...r, structure, fewer: undefined }))]))
+  for (const row of rows.flatMap((r) => [r, ...(r.fewer ?? []).map((structure): Row => ({ ...r, structure, fewer: undefined })), ...(r.other ? [{ ...r, structure: r.other, other: undefined, locants: undefined }] : [])]))
     for (const { text, elided } of formsOf(row)) {
       let n = root;
       for (const c of text) {
