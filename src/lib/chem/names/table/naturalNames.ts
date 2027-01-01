@@ -6,6 +6,8 @@
  */
 import type { Row } from "../table";
 
+/** The places of lycopene, each methyl after the carbon it is on. */
+const LYCOPENE = [...[16, 1, 17, 2, 3, 4, 5, 18, 6, 7, 8, 9, 19, 10, 11, 12, 13, 20, 14, 15].map(String), ...[15, 14, 13, 20, 12, 11, 10, 9, 19, 8, 7, 6, 5, 18, 4, 3, 2, 1, 17, 16].map((n) => `${n}'`)];
 const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 const row = (word: string, kind: "functional" | "prefix", structure: string, locants: readonly string[] | null, more: Partial<Row> = {}): Row => ({ word, kind, structure, rule: "P-101.1", status: "read", source: "calculated", ...(locants ? { locants } : { substitution: "none" as const }), ...more });
 const whole = (word: string, structure: string, locants: readonly string[] | null = null, more: Partial<Row> = {}) => row(word, "functional", structure, locants, more);
@@ -50,7 +52,8 @@ const CHAINS: Row[] = [
   whole("phytol", "OCC=C(C)CCCC(C)CCCC(C)CCCC(C)C", ["", ...C20], { marks: "2E,7R,11R" }),
   group("phytyl", "*CC=C(C)CCCC(C)CCCC(C)CCCC(C)C", C20, { marks: "2E,7R,11R" }),
   whole("squalen(e)", "CC(C)=CCCC(C)=CCCC(C)=CCCC=C(C)CCC=C(C)CCC=C(C)C", ["1", "2", "", "3", "4", "5", "6", "", ...upTo(7, 10), "", ...upTo(11, 15), "", ...upTo(16, 19), "", ...upTo(20, 23), "", "24"], { marks: "6E,10E,14E,18E" }),
-  whole("lycopen(e)", "CC(C)=CCCC(C)=CC=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC=C(C)CCC=C(C)C", ["1", "2", "", ...upTo(3, 6), "", ...upTo(7, 10), "", ...upTo(11, 14), "", ...upTo(15, 19), "", ...upTo(20, 23), "", ...upTo(24, 27), "", ...upTo(28, 31), "", "32"], { marks: upTo(3, 13).map((i) => `${2 * Number(i)}E`).join() }),
+  // (the places are a carotenoid's: 1 is the carbon that has the two methyls, 16 and 17)
+  whole("lycopen(e)", "CC(C)=CCCC(C)=CC=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC=C(C)CCC=C(C)C", LYCOPENE, { marks: [5, 7, 9, 11, 13].flatMap((i) => [`${i}E`, `${i}'E`]).join() + ",15E" }),
   whole("myrcen(e)", "CC(C)=CCCC(=C)C=C"),
 ];
 

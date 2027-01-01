@@ -54,3 +54,6 @@ export const IONS: Row[] = [
   ion("phenoxide", "anion", "functional", "[O-]C1=CC=CC=C1", "P-72.2.2.2.2", { locants: ["", ...ACROSS] }),
   ion("phenolate", "anion", "functional", "[O-]C1=CC=CC=C1", "P-72.2.2.2.2", { locants: ["", ...ACROSS], status: "general" }),
 ];
+/** The alcohol that is a cation by itself, and its esters of acids with more than one OH. */
+export const CHOLINE = "choline";
+export const CHOLINE_ESTERS: Readonly<Record<string, string>> = { sulfate: "C[N+](C)(C)CCOS(=O)(=O)[O-]", sulphate: "C[N+](C)(C)CCOS(=O)(=O)[O-]", phosphate: "C[N+](C)(C)CCOP(=O)(O)[O-]" };

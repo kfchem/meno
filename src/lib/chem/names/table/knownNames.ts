@@ -33,6 +33,11 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   lupeol: `${LUPENE}-3beta-ol`,
   humulene: "(1E,4E,8E)-humula-1(11),4,8-triene", caryophyllene: "(3E,8S,9R)-caryophylla-3,7(15)-diene",
   "caryophyllene oxide": "(1R,4R,6R,10S)-4,12,12-trimethyl-9-methylidene-5-oxatricyclo[8.2.0.0^{4,6}]dodecane",
+  dithianon: "5,10-dioxo-5,10-dihydronaphtho[2,3-b][1,4]dithiine-2,3-dicarbonitrile",
+  propylthiouracil: "6-propyl-2-thiouracil", methylthiouracil: "6-methyl-2-thiouracil",
+  selenocysteine: "2-amino-3-selanylpropanoic acid", "l-selenocysteine": "(2R)-2-amino-3-selanylpropanoic acid",
+  methylselenocysteine: "2-amino-3-(methylselanyl)propanoic acid", "l-methylselenocysteine": "(2R)-2-amino-3-(methylselanyl)propanoic acid",
+  selenomethionine: "2-amino-4-(methylselanyl)butanoic acid", "l-selenomethionine": "(2S)-2-amino-4-(methylselanyl)butanoic acid",
   borazine: "1,3,5,2,4,6-triazatriborinane", boroxine: "1,3,5,2,4,6-trioxatriborinane",
   betulin: `${LUPENE}e-3beta,28-diol`,
   "betulinic acid": `3beta-hydroxy${LUPENE}-28-oic acid`,
@@ -80,6 +85,7 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   desogestrel: "13-ethyl-11-methylidene-18,19-dinor-17alpha-pregn-4-en-20-yn-17-ol",
   exemestane: "6-methylideneandrosta-1,4-diene-3,17-dione",
   abiraterone: "17-(pyridin-3-yl)androsta-5,16-dien-3beta-ol",
+  "abiraterone acetate": "17-(pyridin-3-yl)androsta-5,16-dien-3beta-yl acetate",
   // (both hands of hyoscyamine, as the label means; homatropine's mandelic acid has its hand left open)
   atropine: "rac-tropan-3alpha-yl (2S)-3-hydroxy-2-phenylpropanoate",
   homatropine: "tropan-3alpha-yl hydroxy(phenyl)acetate",
@@ -115,6 +121,7 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   tretinoin: "all-trans-retinoic acid",
   isotretinoin: "13-cis-retinoic acid",
   "alpha-tocopherol": tocopherol("5,7,8", "tetra"),
+  "alpha-tocopherol succinate": tocopherol("5,7,8", "tetra").replace(/ol$/, "yl hydrogen butanedioate"),
   "beta-tocopherol": tocopherol("5,8", "tri"),
   "gamma-tocopherol": tocopherol("7,8", "tri"),
   "delta-tocopherol": tocopherol("8", "di"),
@@ -123,6 +130,8 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   pyridoxal: "3-hydroxy-5-(hydroxymethyl)-2-methylpyridine-4-carbaldehyde",
   pyridoxine: "4,5-bis(hydroxymethyl)-2-methylpyridin-3-ol",
   pyridoxamine: "4-(aminomethyl)-5-(hydroxymethyl)-2-methylpyridin-3-ol",
+  "pyridoxine phosphate": "(5-hydroxy-4-(hydroxymethyl)-6-methylpyridin-3-yl)methyl dihydrogen phosphate",
+  "pyridoxamine phosphate": "(4-(aminomethyl)-5-hydroxy-6-methylpyridin-3-yl)methyl dihydrogen phosphate",
   "pyridoxal phosphate": "(4-formyl-5-hydroxy-6-methylpyridin-3-yl)methyl dihydrogen phosphate",
   riboflavin: "7,8-dimethyl-10-[(2S,3S,4R)-2,3,4,5-tetrahydroxypentyl]benzo[g]pteridine-2,4(3H,10H)-dione",
   "folic acid": "N-[4-[[(2-amino-4-oxo-3,4-dihydropteridin-6-yl)methyl]amino]benzoyl]-L-glutamic acid",
@@ -136,11 +145,14 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   aspartame: "methyl L-alpha-aspartyl-L-phenylalaninate",
   captopril: "(2S)-1-[(2S)-2-methyl-3-sulfanylpropanoyl]pyrrolidine-2-carboxylic acid",
 };
+/** The phosphate is on the CH2OH at C5, whose place is said with a prime or without. */
+const PHOSPHATES_OF_B6 = Object.fromEntries(["pyridoxal", "pyridoxine", "pyridoxamine"].flatMap((w) => ["5'-", "5-"].map((at) => [`${w} ${at}phosphate`, `${w} phosphate`])));
 /** Other names of one and the same compound. */
 export const KNOWN_TOO: Readonly<Record<string, string>> = {
   ethynylestradiol: "ethinylestradiol", norethindrone: "norethisterone", taxol: "paclitaxel", "beta-caryophyllene": "caryophyllene", boroxin: "boroxine", taxotere: "docetaxel", aciclovir: "acyclovir", cefalexin: "cephalexin", amoxycillin: "amoxicillin", benzylpenicillin: "penicillin g", phenoxymethylpenicillin: "penicillin v", "6-apa": "6-aminopenicillanic acid",
   pge1: "prostaglandin e1", alprostadil: "prostaglandin e1", pge2: "prostaglandin e2", dinoprostone: "prostaglandin e2", pgf2alpha: "prostaglandin f2alpha", dinoprost: "prostaglandin f2alpha", "18beta-glycyrrhetinic acid": "glycyrrhetinic acid", enoxolone: "glycyrrhetinic acid",
   "ru-486": "mifepristone", artenimol: "dihydroartemisinin", hyoscine: "scopolamine", harmane: "harman", azidothymidine: "zidovudine", azt: "zidovudine", "3tc": "lamivudine", rutoside: "rutin", ursodiol: "ursodeoxycholic acid",
-  "d-alpha-tocopherol": "alpha-tocopherol", "vitamin b7": "biotin", "vitamin b6": "pyridoxine", "vitamin b2": "riboflavin", "vitamin b5": "pantothenic acid", "vitamin b9": "folic acid", "d-biotin": "biotin", "pyridoxal 5'-phosphate": "pyridoxal phosphate",
+  "d-alpha-tocopherol": "alpha-tocopherol", "vitamin b7": "biotin", "vitamin b6": "pyridoxine", "vitamin b2": "riboflavin", "vitamin b5": "pantothenic acid", "vitamin b9": "folic acid", "d-biotin": "biotin", ...PHOSPHATES_OF_B6, "alpha-tocopherol hydrogen succinate": "alpha-tocopherol succinate", "d-alpha-tocopherol succinate": "alpha-tocopherol succinate",
+  "6-propylthiouracil": "propylthiouracil", "6-methylthiouracil": "methylthiouracil", "se-methylselenocysteine": "methylselenocysteine", "se-methyl-l-selenocysteine": "l-methylselenocysteine", "l-se-methylselenocysteine": "l-methylselenocysteine",
   "d-glucose 1-phosphate": "glucose 1-phosphate", "d-glucose 6-phosphate": "glucose 6-phosphate", thyroxine: "l-thyroxine", levothyroxine: "l-thyroxine", penicillamine: "d-penicillamine",
 };

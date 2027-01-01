@@ -17,9 +17,13 @@ const HYDRIDES: Row[] = [
 ];
 
 /** Rows of like atoms (P-21.2.2), and of such atoms with O or N between each two (P-21.2.3.1). */
+/** Chains of two elements in turn, the one named first at both ends: "disiloxane", "tetrasilazane", "distannathiane". */
+const ALTERNATING = [["sil", "Si"], ["germ", "Ge"], ["stann", "Sn"]].flatMap(([stem, end]) =>
+  [["oxan(e)", "O"], ["azan(e)", "N"], ["athian(e)", "S"]].flatMap(([word, between]) =>
+    ["di", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"].map((many, i) => [`${many}${stem}${word}`, `[${end}H3]${between}${`[${end}H2]${between}`.repeat(i)}[${end}H3]`, 2 * i + 3] as const)));
 const ROWS: Row[] = [
   ...([["disilan(e)", "[SiH3][SiH3]", 2], ["trisilan(e)", "[SiH3][SiH2][SiH3]", 3], ["digerman(e)", "[GeH3][GeH3]", 2], ["distannan(e)", "[SnH3][SnH3]", 2], ["diphosphan(e)", "PP", 2], ["disulfan(e)", "SS", 2], ["trisulfan(e)", "SSS", 3]] as const).map(([w, s, n]) => row(w, "parent", s, "P-21.2.2", "general", upTo(n))),
-  ...([["disiloxan(e)", "[SiH3]O[SiH3]", 3], ["trisiloxan(e)", "[SiH3]O[SiH2]O[SiH3]", 5], ["disilazan(e)", "[SiH3]N[SiH3]", 3], ["distannoxan(e)", "[SnH3]O[SnH3]", 3]] as const).map(([w, s, n]) => row(w, "parent", s, "P-21.2.3.1", "general", upTo(n))),
+  ...ALTERNATING.map(([w, s, n]) => row(w, "parent", s, "P-21.2.3.1", "general", upTo(n))),
 ];
 
 /** Older names of tin and aluminium compounds, two words that are read as one: each with as many groups as its atom has left. */

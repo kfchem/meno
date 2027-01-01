@@ -98,7 +98,7 @@ export const ESTER_WORDS: Readonly<Record<string, string>> = { enanthate: "hepta
 export const CHANGES_PARENT = /hydro(?!xy|per)|deoxy|homo|seco|cyclo(?!prop|but|pent|hex|hept|oct)|abeo|keto|iso(?!prop|but|pent|hex)|ent-|des-|retro/;
 /** The words the semisystematic name is put together with: how many, the groups, and the ester whose place the table has. */
 export const MANY = ["", "", "di", "tri", "tetra", "penta"];
-export const GROUPS = { oh: "hydroxy", o: "oxo" };
+export const GROUPS = { oh: "hydroxy", o: "oxo", acid: "sulfo" };
 export const PLACED_ESTER = "acetate";
 export const OLDER_SPELLING: [RegExp, string] = [/oestr(?=adiol|iol|one)/g, "estr"];
 export const INVERTED = "epi";

@@ -5,9 +5,10 @@
 import type { IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import type { Row } from "./table";
-import { alkaloidBefore } from "./alkaloids";
+import { alkaloidBefore, alkaloidSaid } from "./alkaloids";
 import { esterified } from "./derive";
 import * as say from "./refusals";
+import { CHOLINE, CHOLINE_ESTERS } from "./table/ions";
 import { BASES_ON_ACID } from "./table/alkaloids";
 import { LEAVES_ONE_ACID } from "./table/amino";
 import { MONO } from "./table/numbers";
@@ -113,6 +114,10 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   }
   const alkaloid = cations.length ? null : alkaloidBefore(text.toLowerCase());
   if (alkaloid) {
+    // (with its acid it is a known name by itself: "pyridoxal phosphate" in its hydrate)
+    const known = alkaloidSaid(text);
+    const one = known && read(known, "compound");
+    if (one && !("stopped" in one)) return { ways: one.ways };
     const from = alkaloid.word.length + 1;
     const beside = { stopped: { said: say.notBeside(alkaloid.word), at: 0, to: alkaloid.word.length } };
     // (a place is that of an ester: "morphine 6-sulfate")
@@ -154,6 +159,11 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
       }
   }
   const ways = [...first, ...across(parts)].filter((m) => chargeOf(m) === 0);
+  // (a cation before an anion is a salt, P-65.6.2.1, and is what bottles hold; the ester of choline's own OH is meant as often in biochemistry, and comes after it)
+  if (ways.length && cations.length === 1 && !parts.some((p) => p.counted) && text.slice(0, at).toLowerCase() === `${CHOLINE} `) {
+    const ester = CHOLINE_ESTERS[text.slice(at).toLowerCase()];
+    ways.push(...(ester ? [structureOf({ structure: ester } as Row)] : anion.ways.flatMap((w) => acidOf(w) ?? []).flatMap((a) => esterified(cations[0].ways[0], a, 1) ?? [])));
+  }
   const ions = parts.every((p) => p.ways.every((w) => (p === anion ? chargeOf(w) < 0 : chargeOf(w) > 0)));
   return ways.length && ions ? { ways } : { stopped: { said: say.unbalanced, at: 0, to: name.length } };
 }

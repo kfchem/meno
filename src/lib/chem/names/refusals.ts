@@ -24,6 +24,8 @@ export const cannotStand = (locants: readonly string[]) => `The configurations $
 export const onlyRelative = (locant: string) => `The name says how two centres of its parent stand to each other, and not how they stand to the one${locant ? ` at ${locant}` : ""}.`;
 export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
 export const onlyOnCarbon = (group: string) => `${quoted(group)} is two nitrogens on a carbon atom, and here there is none for it.`;
+export const ketoneAtEnd = (name: string) => `${quoted(name)} puts a ketone at the end of a chain, where its C=O is an aldehyde: another place is meant, or another ending.`;
+export const hydroxyThere = (at: string, of: string) => `${quoted(of)} already has a hydroxy group at ${at}, and no other group on oxygen is put there.`;
 export const unclear = (word: string) => `${quoted(word)} by itself does not say one compound.`;
 export const manyCentres = (label: string) => `${label} is given without a place, and it could stand at several.`;
 export const handUnfit = (hand: string) => `${quoted(hand)} is given to an amino acid that has no such centre here, or another one than its descriptors say.`;
