@@ -214,7 +214,9 @@ An alkaloid by its own name takes any acid Meno reads (`names/salts.ts`): two mo
 
 Also read: "deuterio", "deutero" and "tritio" as groups, "(D3)", "deuterium oxide", and of a whole compound "chloroform-d", "acetone-d6", "succinic acid-2,2,3,3-d4", "hexadeuterioethanol". "Perdeuterio" does not say whether an acid's or alcohol's own hydrogen is meant: first that of carbon alone, then all of it.
 
-Not read: a symbol before an ending ("ethan(2H)ol"), a place by a word or Greek letter ("(carboxyl-13C)"), "methyl-d3" within a name, isotopes in the names of sugars, nucleosides and steroids with a reader of their own but for those said of the whole. No name with isotopes is written yet.
+A symbol right before an ending is of the ending's own atoms: "ethan(2H)ol", "methan(2H,18O)ol", "(1-14C)butan(3H)oic acid", "benzene(13C)carbonitrile", "cyclopentane-1,1-di[(14C)carboxylic acid]" (P-82.2.1, P-82.2.2.2).
+
+Not read: a symbol between the words of an acid that is not made by an ending ("acetic (2H)acid"), a place by a word or Greek letter ("(carboxyl-13C)"), "methyl-d3" within a name, isotopes in the names of sugars, nucleosides and steroids with a reader of their own but for those said of the whole. No name with isotopes is written yet.
 
 ## What a name leaves open
 
