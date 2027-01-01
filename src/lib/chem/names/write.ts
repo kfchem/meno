@@ -1334,7 +1334,7 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
 /** The name as it is put together, before it is read back: `written` is what there is to give. Where a row of like rings has none, each ring has its own. */
 export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean } | { none: string } {
   const made = draftedOnce(input, false, fourOnN, seen, whole, cage);
-  const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole) : null;
+  const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole, cage) : null;
   if (apart && "name" in apart) return apart;
   // (a fused system with a bridge has von Baeyer's name too: where the one is not built, the other)
   const other = "none" in made && !cage && rings(input) > 2 ? draftedOnce(input, false, fourOnN, seen, whole, true) : null;
@@ -1342,9 +1342,9 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
 }
 
 /** The same with like rings named one on the other, "2-(piperidin-2-yl)pyridine": correct, but not the preferred name (P-54.3). Null where no such rings are joined. */
-function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole): { name: string; sure: boolean } | { none: string } | null {
+function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean } | { none: string } | null {
   if (!joinedAlike(hydrogensFolded(input))) return null;
-  const made = draftedOnce(input, true, fourOnN, seen, whole);
+  const made = draftedOnce(input, true, fourOnN, seen, whole, cage);
   return "name" in made ? { ...made, sure: false } : made;
 }
 
@@ -1536,10 +1536,14 @@ function bySystem(input: IdentityInput): NameWritten {
   if ("none" in first) return first;
   const light = withoutIsotopes(hydrogensFolded(input));
   const reads = readsBack(first.name, input);
-  const apart = reads ? null : draftedApart(input);
-  const cage = reads || (apart && "name" in apart) || rings(input) < 3 ? null : drafted(input, false, undefined, undefined, true);
-  const made = apart && "name" in apart ? apart : cage && "name" in cage ? { ...cage, sure: false } : first;
-  if (!reads && (made === first || !readsBack(made.name, input))) return { none: light ? say.noIsotopes : say.noName };
+  // (one that does not read back: the like rings named one on the other, then a bridged fused system by von Baeyer's name)
+  const others = reads ? [] : [() => draftedApart(input), () => (rings(input) > 2 ? drafted(input, false, undefined, undefined, true) : null)];
+  let made = reads ? first : null;
+  for (const other of others) {
+    const next = made ? null : other();
+    if (next && "name" in next && next.name !== first.name && readsBack(next.name, input)) made = { ...next, sure: false };
+  }
+  if (!made) return { none: light ? say.noIsotopes : say.noName };
   return { name: made.name, preferred: made.sure && !natural(light?.plain ?? input) && !FLAVONOID.test(made.name) && !("name" in lipidDrafted(input)) };
 }
 

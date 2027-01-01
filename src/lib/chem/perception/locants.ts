@@ -1287,7 +1287,9 @@ function numberedAlone(c: Ctx, atoms: readonly number[]): SystemAlone | null {
   const [sys] = own.systems;
   if (own.systems.length !== 1 || sys.atoms.length !== atoms.length || sys.rings.length < 2 || vonBaeyerKind(own, sys)) return null;
   const n = systemNumbering(own, 0);
-  const ways = n.ownAll || !n.mancude ? [] : n.cands.map((cd) => ({ atoms: cd.atoms.map((a) => atoms[a]), locants: cd.locants.map(written) }));
+  // (round a carbon that three rings share by four bonds the shapes of the figure do not always give the numbers in general use, as in `inDoubt`)
+  const doubt = atoms.some((_, i) => own.around[i].length > 3);
+  const ways = doubt || n.ownAll || !n.mancude ? [] : n.cands.map((cd) => ({ atoms: cd.atoms.map((a) => atoms[a]), locants: cd.locants.map(written) }));
   return { ways, sizes: sys.rings.map((r) => own.rings[r].length), open: !!n.open };
 }
 

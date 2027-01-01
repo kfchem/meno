@@ -21,6 +21,11 @@ describe("a fused system with a bridge", () => {
   it.each(NAMES)("%s: %s", (_, name, smiles) => {
     expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: true });
   });
+  it("does not number a fused system round a carbon with four bonds in it, which others number otherwise", () => {
+    const made = writeName(smilesInput("C1CNC2Cc3cccc4c3C15C2Cc2c6ccccc6[nH]c2C5O4"));
+    expect(made).toMatchObject({ preferred: false });
+    expect("name" in made && made.name).not.toMatch(/methano.*carbazole/);
+  });
   it("keeps the name of von Baeyer where no two rings of five atoms are fused (P-52.2.4.1)", () => {
     expect(writeName(smilesInput("C1CC2CCC1C2"))).toEqual({ name: "bicyclo[2.2.1]heptane", preferred: true });
   });
