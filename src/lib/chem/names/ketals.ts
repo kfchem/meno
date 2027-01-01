@@ -63,7 +63,7 @@ export function ketalized(p: Piece, k: Ketals, name: string): Piece {
       const from = atoms.length;
       // (the acid without the oxygen it loses, which stays in the list as the alcohol's own)
       const to = (x: number) => (x === k.lost ? o : from + x - (x > k.lost ? 1 : 0));
-      atoms.push(...k.acid.atoms.filter((_, x) => x !== k.lost).map((x) => ({ el: x.el, charge: x.charge ?? 0, h: x.hs ?? 0 })));
+      atoms.push(...k.acid.atoms.filter((_, x) => x !== k.lost).map((x) => ({ el: x.el, charge: x.charge ?? 0, h: x.hs ?? 0, ...(x.isotope ? { isotope: x.isotope } : {}) })));
       bonds.push(...k.acid.bonds.map((b) => ({ a: to(b.a), b: to(b.b), order: b.order })));
       atoms[o].h = 0;
     }

@@ -23,7 +23,7 @@ export const chargeOf = (m: IdentityInput) => m.atoms.reduce((n, a) => n + (a.ch
 
 export function structureOf(row: Row): IdentityInput {
   const s = readSmiles(row.structure!);
-  return { atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i], ...(a.charge ? { charge: a.charge } : {}) })), bonds: s.bonds.map((b, i) => ({ a: b.a1, b: b.a2, order: s.orders[i] })) };
+  return { atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i], ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}) })), bonds: s.bonds.map((b, i) => ({ a: b.a1, b: b.a2, order: s.orders[i] })) };
 }
 
 /** Structures side by side as one. */

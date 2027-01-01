@@ -13,6 +13,9 @@ export const noPlace = (locant: string, on: string) => `Locant ${locant} is not 
 export const taken = (locant: string, on: string) => `At ${locant} of ${quoted(on)} no oxygen is left for what is named there.`;
 export const noOxide = (locant: string, on: string) => `The atom at ${locant} of ${quoted(on)} cannot take the oxygen of such an oxide.`;
 export const noRoom = (el: string, locant: string) => `${ELEMENT[el] ?? el}${locant && locant !== el ? ` ${locant}` : ""} would have too many bonds.`;
+export const noIsotopeThere = (label: string, locant: string) => (locant ? `There is no hydrogen or atom for ${quoted(label)} at ${locant}.` : `There are not as many places for ${quoted(label)} as the name says.`);
+export const isotopeOpen = (label: string) => `The name does not say where ${quoted(label)} is.`;
+export const isotopeCount = (label: string, n: number, places: number) => `${n} of ${quoted(label)}, and ${places} places for them.`;
 export const nowhere = (what: string, on: string) => `There is no place for ${quoted(what)} on ${quoted(on)}.`;
 export const ringTooSmall = (n: number) => `A ring has three atoms or more, not ${n}.`;
 export const groupsForPlaces = (groups: number, places: number, on: string) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${places} ${places === 1 ? "place" : "places"} on ${quoted(on)}.`;

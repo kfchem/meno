@@ -111,7 +111,10 @@ const DERIVED: Row[] = [
 ];
 
 /** Parents, groups and acids built on an atom that is not carbon. */
-export const OTHERS: Row[] = [...HYDRIDES, ...CHAINED, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, ...DERIVED];
+/** The elements of hydrogen's isotopes (P-82.2.1). */
+const HEAVY_HYDROGEN: Row[] = [["deuterium", "[2H][2H]"], ["tritium", "[3H][3H]"]].map(([word, structure]) => row(word, "functional", structure, "P-82.2.1", "read", undefined, { substitution: "none" }));
+
+export const OTHERS: Row[] = [...HYDRIDES, ...HEAVY_HYDROGEN, ...CHAINED, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, ...DERIVED];
 
 /** The words a name of one such atom is written with, by the atom, its =O, its -O-, its N and its Cl: the acid, and its esters' (P-67.1.1, P-67.1.2.4, P-67.1.3.2, P-68.1.4.1). */
 export const ATOM_ACIDS: Record<string, readonly [string, string]> = {

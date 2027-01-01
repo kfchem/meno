@@ -4,6 +4,7 @@
  */
 import { withSides } from "./stereoparents";
 import { skeletonNamed, skeletonsOf, type Cage } from "./cages";
+import { isotopesAt } from "./isotopes";
 import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
@@ -65,6 +66,8 @@ const MARKS = new RegExp(`\\(${MARK}(?:, ?${MARK})*\\)-?`, "y");
 export class Words {
   private readonly known = new Map<number, Found[]>();
   private readonly numbers = new Map<number, Numeral[]>();
+  /** Whether a "(2H)" is an isotope here: set where the name is nothing without one. */
+  isotopic = false;
   constructor(readonly text: Text) {}
 
   at(place: number, ...kinds: Kind[]): Found[] {
@@ -227,6 +230,11 @@ export class Words {
   hand(place: number): { hand: Hand; end: number } | null {
     const m = /^(DL|D,L|L|D)-/.exec(this.text.as.slice(place, place + 4));
     return m ? { hand: m[1].replace(",", "") as Hand, end: place + m[0].length } : null;
+  }
+
+  /** Isotopes before a name (P-82.2.1): asked only where the name is nothing without them. */
+  isotopes(place: number): ReturnType<typeof isotopesAt> {
+    return this.isotopic ? isotopesAt(this.text.as, place) : null;
   }
 
   /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */

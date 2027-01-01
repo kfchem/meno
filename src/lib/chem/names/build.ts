@@ -4,6 +4,7 @@
  */
 import { everyLeast, mostPairs } from "../matching";
 import { DEHYDRO } from "./table/naturalParents";
+import { placed, symbolOf, type Isotope, type IsotopeMark } from "./isotopes";
 import { BRIDGES } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
 import { RINGS_MEANT } from "./table/rings";
@@ -17,10 +18,10 @@ import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
 import * as say from "./refusals";
 
-export type Atom = { el: string; charge: number; h: number };
+export type Atom = { el: string; charge: number; h: number; isotope?: number };
 export type Bond = { a: number; b: number; order: number };
 /** What a name says of a configuration, for the atoms from `from` to `to`; `atom` and `next` where it gives the place. */
-export type Mark = { label: string; locant: string; atom?: number; next?: number; from: number; to: number };
+export type Mark = { label: string; locant: string; atom?: number; next?: number; from: number; to: number; /** What is said is an isotope (./isotopes). */ isotope?: IsotopeMark };
 /**
  * How a structure goes against the rules its name was read by: a place left out that had a choice, brackets left out, a place where groups
  * would have made the parent's chain longer (P-44.3), a ketone at a chain's end (P-64.1.1, P-66.6.1). "parted" and "beside": a group and the
@@ -28,9 +29,10 @@ export type Mark = { label: string; locant: string; atom?: number; next?: number
  * "beside" where a name could be meant so, and "apart" where it is the first thing meant. "word": the groups are on a word in use that
  * begins with an acyl word, as "acetylacetone". "branched": a group on the carbon with an alkyl group's free valence, as "1-methylpropyl", which the
  * preferred names have as "butan-2-yl" (P-29.3.2.1, P-29.3.2.2). "strung": two groups without brackets are both on what comes after them, where the first is meant
- * for the second, as in "carboxymethylamino".
+ * for the second, as in "carboxymethylamino". "spread": isotopes are said of the groups after them as well as of the parent, where they are
+ * the nearest part's (P-82.2.1).
  */
-export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word" | "strung" | "branched";
+export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word" | "strung" | "branched" | "spread";
 export type Piece = {
   atoms: Atom[];
   bonds: Bond[];
@@ -176,6 +178,14 @@ const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in bas
 const numberings = (row: Row): Row[] => (row.otherLocants ? [row, { ...row, locants: row.otherLocants, also: row.otherAlso }] : [row]);
 
 /** Every way `n` alike go on places that hold `room` of them each, in order. */
+/** The carbon of an acid's group by its number, which takes no group and has no place of its own: 1 of acetic acid, 4 of succinic acid. */
+function numberedBeside(p: Piece, locant: string): number | undefined {
+  const own = new Set(p.places.values());
+  const next = [-1, 1].flatMap((d) => p.places.get(String(Number(locant) + d)) ?? []);
+  const found = p.bonds.flatMap(({ a, b }) => (next.includes(a) ? [b] : next.includes(b) ? [a] : [])).filter((i) => p.atoms[i].el === "C" && !own.has(i));
+  return found.length === 1 ? found[0] : undefined;
+}
+
 function choices(room: number[], n: number, from = 0): number[][] {
   if (n === 0) return [[]];
   const out: number[][] = [];
@@ -259,6 +269,41 @@ export class Builder {
     });
   }
 
+  /** Isotopes said before a part, each at its place; they are put there where the whole is made (`labelled`). */
+  private marked(p: Piece, isotopes: readonly Isotope[] | undefined, on: { from: number; to: number }): Piece {
+    if (!isotopes) return p;
+    const scope = { from: 0, to: p.atoms.length };
+    const marks = isotopes.flatMap(({ el, mass, n, locants }): Mark[] => {
+      const label = symbolOf({ el, mass });
+      if (!locants.length) return [{ label, locant: "", ...scope, isotope: { el, mass, n: n ?? 1 } }];
+      const all = locants.length === 1 ? Array.from({ length: n ?? 1 }, () => locants[0]) : locants;
+      if (n != null && n !== all.length) this.stop(say.isotopeCount(label, n, all.length), on);
+      return all.map((locant) => {
+        const atom = p.places.get(locant) ?? numberedBeside(p, locant);
+        const letter = /^[NOSP]/.exec(locant)?.[0];
+        if (atom == null && (!letter || locant !== letter)) this.stop(say.noPlace(locant, this.said(on.from, on.to)), on);
+        return { label, locant, ...scope, ...(atom != null ? { atom } : {}), isotope: { el, mass, n: 1, ...(atom == null ? { letter } : {}) } };
+      });
+    });
+    return { ...p, marks: [...p.marks, ...marks] };
+  }
+
+  /** A whole structure with the isotopes its name says, every way they can stand: those with a place first. */
+  labelled(p: Piece): Piece[] {
+    const said = p.marks.filter((m) => m.isotope);
+    if (!said.length) return [p];
+    let ways: Piece[] = [{ ...p, marks: p.marks.filter((m) => !m.isotope) }];
+    for (const m of [...said.filter((x) => x.locant), ...said.filter((x) => !x.locant)])
+      ways = ways.flatMap((w) => {
+        const { letter } = m.isotope!;
+        const within = Array.from({ length: m.to - m.from }, (_, i) => m.from + i).filter((i) => !letter || w.atoms[i].el === letter);
+        const made = placed(w, m.isotope!, m.atom != null ? [m.atom] : within);
+        if (typeof made === "string") throw new NotBuilt(made === "none" ? say.noIsotopeThere(m.label, m.locant) : say.isotopeOpen(m.label), 0, this.name.length);
+        return made;
+      });
+    return ways;
+  }
+
   whole(whole: Whole): Piece[] {
     return this.each(this.parts(whole), (p) => {
       // ("4-hydroxy-4-oxido-3,5-dioxa-4\u03bb5-phosphaheptane" says HO-P-O(-) with H on phosphorus: an acid's P=O is meant, or its anion, and the name does not say which)
@@ -325,7 +370,7 @@ export class Builder {
       if (on.some((x) => isAlkyl(x.core))) return row.structure === "*NC=O" ? { ...p, open: [n] } : p;
       return { ...p, open: on.some((x) => isHalogen(x.core)) ? carbon : [...carbon, n] };
     };
-    const parents = this.core(g).map((p) => (unusual || (g.loose && p.open.length === 1 && g.items[0].locants) ? { ...p, faults: withFault(p.faults, "bracket") } : p));
+    const parents = this.core(g).map((p) => this.marked(p, g.core.isotopes, g.core)).map((p) => (unusual || (g.loose && p.open.length === 1 && g.items[0].locants) ? { ...p, faults: withFault(p.faults, "bracket") } : p));
     // (the places that are given first, so that one left out is sought among those still free)
     const items = [...g.items.filter((i) => i.locants), ...g.items.filter((i) => !i.locants)];
     const older = items.some((i) => i.locants?.some((l) => /^([omp]|N)$/.test(l)));
@@ -362,6 +407,7 @@ export class Builder {
     }
     // (and the other way about where the two fill all the places there are)
     else if (lone && g.items.some((i) => i.group !== "acid hydrogen" && i.group.loose === "row")) out = out.map((p) => (p.atoms[0].h === 1 ? { ...p, faults: withFault(p.faults, "strung") } : p));
+    if (g.isotopes) out = out.map((p) => ({ ...this.marked(p, g.isotopes, g.core), faults: withFault(p.faults, "spread") }));
     const sides = g.stereo.flatMap((s) => ("label" in s && /[\u03b1\u03b2\u03be]/.test(s.label) ? [s] : []));
     for (const s of sides) out = out.flatMap((p) => {
       const atom = p.steroids?.[0]?.own && p.places.get(s.locant);
@@ -598,7 +644,7 @@ export class Builder {
     const f = fragmentOf({ word, kind: "prefix", structure: BRIDGES[word] } as Row);
     // (one atom between has no place for both its bonds on one carbon)
     if (a === b && f.joins[0].atom === f.joins[1].atom) return this.stop(say.nowhere(word, on), item);
-      out.atoms.push(...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })));
+      out.atoms.push(...f.atoms.map(({ locant: _, ...a }) => a));
     out.bonds.push(...f.bonds.map((x) => ({ a: x.a + from, b: x.b + from, order: x.order })), ...f.joins.map((j, k) => ({ a: k ? b : a, b: j.atom + from, order: 1 })));
     if (a === b) return out;
     const inRing = (x: number) => p.steroids![0].rings.some((r) => r.includes(x));
@@ -943,7 +989,7 @@ export class Builder {
     // (the O or S of an acid takes an ester's group, a word of its own: what stands right before "carbamothioate" is on N)
     const acidic = (l: string) => !!row.ester && !row.amino && /^[OS]$/.test(l) && f.atoms.some((x) => /^[NP]$/.test(x.locant));
     const open = f.atoms.flatMap((a, i) => (a.locant && !acidic(a.locant) && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
-    const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
+    const atoms = f.atoms.map(({ locant: _, ...a }) => a);
     const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand: row.spatial ? ("L" as const) : hand, ...(row.spatial ? { spatial: true as const } : {}), centres: f.centres }] } : {}) };
     const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(oneOn(m.slice(0, -1))) }));
     const words: WordHands[] = marks.length ? [{ f, marks, key: `${structure ?? row.structure ?? row.skeleton}|${marks.map((m) => `${m.label}${m.atom}`).join()}`, related: !!row.related, yields: !!row.marksYield, from: 0, on: null }] : [];
@@ -1106,7 +1152,7 @@ export class Builder {
           return;
         }
         const from = out.atoms.length;
-        out.atoms.push(...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })));
+        out.atoms.push(...f.atoms.map(({ locant: _, ...a }) => a));
         out.bonds.push(...f.bonds.map((b) => ({ a: b.a + from, b: b.b + from, order: b.order })), ...f.joins.map((j) => ({ a, b: j.atom + from, order: j.order })));
         if (e.row.onRing && e.n === 1) f.atoms.forEach((x, i) => x.locant && out.places.set(x.locant, from + i));
         if (acyl) {
