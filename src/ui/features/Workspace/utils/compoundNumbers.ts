@@ -233,7 +233,7 @@ export function sameCompound(model: Model, a: number, b: number): boolean {
 }
 
 /** The atom words that belong to the structure of the atoms `ids` are tied by: the first, by id, of its largest piece joined by bonds. */
-function anchorOf(model: Model, ids: readonly number[]): number {
+export function anchorOf(model: Model, ids: readonly number[]): number {
   const mine = new Set(ids);
   const next = new Map<number, number[]>();
   for (const b of model.bonds)
@@ -290,14 +290,14 @@ function tablesDrawn(doc: Page, opts: LayoutOptions, of: Box): Box[] {
 }
 
 /** Where a structure's new number, `text`, stands: centred under its drawn box, a line's height below it, under its own words (`tied`) where those stand below it - or, where a table is there (`tablesDrawn`), at the nearest place clear of it, of the structures, of other words, arrows and "+" signs. */
-function numberPlace(doc: Page, ids: ReadonlySet<number>, tied: readonly Caption[], text: string): { x: number; y: number } | null {
+export function numberPlace(doc: Page, ids: ReadonlySet<number>, tied: readonly Caption[], text: string, marks: Caption["marks"] = numberMarks(text)): { x: number; y: number } | null {
   const box = drawnStructureBox(doc.model, ids, doc.style);
   if (!box) return null;
   const opts = editorLayoutOptions(styleOf(doc.style ?? DEFAULT_STYLE_CHOICE));
   const lowest = Math.min(box.y0, ...tied.filter((c) => c.y < box.y0).map((c) => c.y - wordsSet(c, opts, labelSetOf(opts)).halfH));
   const at = { x: (box.x0 + box.x1) / 2, y: lowest - opts.fontPx };
   const tables = tablesDrawn(doc, opts, box);
-  const { halfW, halfH } = wordsSet({ ...at, text, marks: numberMarks(text) }, opts, labelSetOf(opts));
+  const { halfW, halfH } = wordsSet({ ...at, text, marks }, opts, labelSetOf(opts));
   const round = (p: { x: number; y: number }): Box => ({ x0: p.x - halfW, x1: p.x + halfW, y0: p.y - halfH, y1: p.y + halfH });
   if (!tables.some((t) => meet(round(at), t, 0))) return at;
   const letter = opts.fontPx * 0.45;

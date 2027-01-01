@@ -299,7 +299,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   back from where it is.
 - **Words changed by no hand go over letter by letter** (`components/wordsAnew`,
   by the rule words of a talk do, `presenting/wordsBetween`): by an undo, a
-  redo, a conversation, a menu or a compound numbered again; over an arrow,
+  redo, a conversation, a menu, a compound numbered again or a structure's
+  name following it - there a word that begins or ends as it did keeps those
+  letters however few they are, as both name one structure; over an arrow,
   under a structure, in a table's cell or anywhere on the page. The letters
   both have, of a word written otherwise too, stand where they stand or go to
   their new place; those that go fade out as those that come fade in, each in

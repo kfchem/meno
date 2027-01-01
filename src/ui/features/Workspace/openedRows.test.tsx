@@ -158,6 +158,24 @@ describe("a menu's rows that open in place", () => {
   });
 });
 
+describe("Add name, on the menu of a structure", () => {
+  const nameRows = (found: NamesOfDrawn) => ({ of: async () => found, add: none });
+  const under = (at: FakeNode, name: string) => row(at, name).nextSibling?.textContent ?? "";
+  const whole = target({ selection: "here", drawing: true });
+
+  it("is greyed where there is none, and says why; says a name that may not be the preferred one", async () => {
+    const no = await mounted(whole, { nameRows: nameRows({ why: "Meno does not name this yet." }) });
+    expect([under(no.at, "Add name"), row(no.at, "Add name").hasAttribute("disabled")]).toEqual(["No name: Meno does not name this yet.", true]);
+    const so = await mounted(whole, { nameRows: nameRows({ text: "ethane", said: "A right name, though it may not be the preferred one." }) });
+    expect([under(so.at, "Add name"), row(so.at, "Add name").hasAttribute("disabled")]).toEqual(["A right name, though it may not be the preferred one.", false]);
+  });
+
+  it("is Remove name where it has one, saying why an empty one is empty", async () => {
+    const { at } = await mounted(whole, { nameRows: { of: async () => ({ why: "Meno does not name this yet." }), remove: none } });
+    expect([under(at, "Remove name"), row(at, "Remove name").hasAttribute("disabled")]).toEqual(["No name: Meno does not name this yet.", false]);
+  });
+});
+
 describe("Copy as name, on the menu of whole structures", () => {
   const whole = target({ selection: "here", drawing: true });
   const clipboard = (found: NamesOfDrawn) => ({ onCut: none, onCopy: none, onCopySmiles: none, onPaste: none, onSelectAll: none, onCopyName: none, nameOf: async () => found });
