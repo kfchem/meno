@@ -21,12 +21,12 @@ const HANDED = `[DL][- ]?(?:${oneOf(PREFIXES)})-`;
 const ACID_ENDS = "osyl(?:ur)?onic_acid|(?:os)?(?:ur)?onosyl|itol|(?:osid)?uron(?:ic_acid|ate|amide)|uronide|(?:os(?:id)?)?on(?:ic_acid|ate|amide)|ono-1,\\d-lactone|ar(?:ic_acid|ate)";
 const ENDS = `(?:o(${oneOf(SUGAR_RINGS)}))?(os(?:e|ide|yl(?:amine)?)|osamin(?:e|ide|yl)|${ACID_ENDS})`;
 const END = `${ENDS}$`;
-/** An acid's group, by the name of the rule and by the shorter one (2-Carb-31.2): "glucopyranosyluronic acid" and "glucopyranuronosyl". */
+/** An acid's group, by the name of the rule and by the shorter one (the acids: P-102.5.6.6.3, P-102.5.6.6.4): "glucopyranosyluronic acid" and "glucopyranuronosyl". */
 const ACID_GROUP = /^(?:osyl(?:ur)?onic_acid|(?:os)?(?:ur)?onosyl)$/;
 const KEPT = new RegExp(`(?:^|[- ])${ANOMER}([DL])[- ]?(${oneOf(KEPT_SUGARS)})${END}`);
 const MADE = new RegExp(`(?:^|[- ])((?:${HANDED})*?)${ANOMER}((?:${HANDED})+)(${oneOf(CHAINS)})(?:-(\\d)-en)?(?:-(\\d)-ul)?${END}`);
 const ESTERS: Readonly<Record<string, string>> = { ...SUGAR_ESTERS, ...INORGANIC };
-/** An ester of phosphoric or sulfuric acid after the sugar's name, with the acid's own hydrogens said or not (P-102.5.6.1.2, 2-Carb-22). */
+/** An ester of phosphoric or sulfuric acid after the sugar's name, with the acid's own hydrogens said or not (P-102.5.6.1.2, P-102.5.6.1.3). */
 const INORGANIC_ESTER = new RegExp(`^(.+?(?:ose|osamine|itol|osyl))[ -](\\d+(?:,\\d+)*-)?(bis|tris)?\\(?(?:(?:di|tri|tetra)?hydrogen )?(${oneOf(INORGANIC)})\\)?$`);
 const GLYCAL = new RegExp(`(?:^|[- ])([DL])-(${GLYCALS.join("|")})al$`);
 /** A kept name's stem where D or L may be missing before it; and groups after D or L, "beta-D-1-thiogalacto-". */
@@ -120,7 +120,7 @@ export function sugarNamed(typed: string, of: Of, anion = false): Read | null {
   }
 }
 
-/** The kept name of the nine-carbon amino acid and of its group (P-102.5.6.6, 2-Carb-31), as the name made by the rule. */
+/** The kept name of the nine-carbon amino acid and of its group (2-Carb-14.2), as the name made by the rule. */
 const sialic = (text: string) => text.replace(NEURAMINIC, (_, at: string | undefined, anomer: string | undefined, end: string) =>
   `${at ?? ""}${NEURAMINIC_NAME[0]}${anomer ?? ""}${NEURAMINIC_NAME[1]}${NEURAMINIC_ENDS[end === "yl" ? "group" : anomer ? "ring" : "open"]}`);
 

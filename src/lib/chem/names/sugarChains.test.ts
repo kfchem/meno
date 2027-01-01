@@ -1,4 +1,4 @@
-/** Nine-carbon acids, acids' groups and long chains of sugars (P-102, 2-Carb-31, 2-Carb-37): names made by the rules, against names with R and S or hand-worked lines. */
+/** Nine-carbon acids, acids' groups and long chains of sugars (P-102, 2-Carb-14.2, 2-Carb-38.4): names made by the rules, against names with R and S or hand-worked lines. */
 import { expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { identity } from "../identity";

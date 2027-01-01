@@ -69,7 +69,7 @@ export const GLUCITOL = "sorbitol";
 /** Water less between two OH groups (P-102.5.6.7.1); the sugars whose 1,2-unsaturated alditols are spoken of as glycals (2-Carb-17.2), by their stems. */
 export const ANHYDRO = "anhydro";
 export const GLYCALS: readonly string[] = ["gluc", "galact", "all", "rhamn", "fuc", "xyl", "arabin"];
-/** Neuraminic acid and its group, with what stands before and after the letter of its anomer in the name made by the rule (2-Carb-31). */
+/** Neuraminic acid and its group, with what stands before and after the letter of its anomer in the name made by the rule (2-Carb-14.2). */
 export const NEURAMINIC = /(^|[- ([])(?:(alpha-|beta-|[\u03b1\u03b2]-)?)(?:D-)?neuramin(yl|ic_acid)/g;
 export const NEURAMINIC_NAME: readonly [string, string] = ["5-amino-3,5-dideoxy-D-glycero-", "D-galacto-non-2-ulo"];
 export const NEURAMINIC_ENDS = { group: "pyranosonosyl", ring: "pyranosonic_acid", open: "osonic_acid" };
