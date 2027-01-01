@@ -65,7 +65,7 @@ function wholeLines(said: string, of: Of, name: string): string[] | null {
   const four = CARDIOLIPIN.exec(text);
   if (four) return four[1] ? wholeLines(`1,3-bis(1,2-di(${four[1]})-sn-glycero-3-phospho)-glycerol`, of, name) : fault(say.openLipid(name));
   const acid = BY_ACID.exec(text);
-  const ester = acid && byAcid(acid, racemic, of, name);
+  const ester = acid && byAcid(acid, racemic, of);
   if (ester) return ester;
   const onN = ESTER_OF_N.exec(text);
   if (onN) {
@@ -146,7 +146,7 @@ function glycerolOf(text: string, racemic: boolean, of: Of, name: string): strin
   return choices([...on.values()]).map((w) => wrote({ on: new Map([...on.keys()].map((k, i) => [k, [w[i]]])), inSpace: !!m[1] && !racemic }, ""));
 }
 
-function byAcid([, hand, places, much, stem]: RegExpExecArray, racemic: boolean, of: Of, name: string): string[] | null {
+function byAcid([, hand, places, much, stem]: RegExpExecArray, racemic: boolean, of: Of): string[] | null {
   const at = places ? places.slice(0, -1).split(",") : TIMES[much] === 3 ? ["1", "2", "3"] : null;
   if (!at || (TIMES[much] ?? 1) !== at.length) return null;
   const lines = stem === NITRIC.stem ? linesOf(NITRIC.group, of) : acylOf(`${stem}ic acid`, of);

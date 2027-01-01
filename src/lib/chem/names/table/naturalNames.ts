@@ -60,7 +60,6 @@ const CHAINS: Row[] = [
 const RING_END = "C=C(C)C=CC=C(C)C=CC1=C(C)CCCC1(C)C";
 const AFTER = ["14", "13", "20", "12", "11", "10", "9", "19", "8", "7", "6", "5", "18", "4", "3", "2", "1", "16", "17"];
 const RETINOID: Partial<Row> = { marks: "7E,9E,11E,13E", marksYield: true, hands: { "all-trans-": "7E,9E,11E,13E", "9-cis-": "7E,9Z,11E,13E", "11-cis-": "7E,9E,11Z,13E", "13-cis-": "7E,9E,11E,13Z" } };
-const BARE = Array<string>(9).fill("");
 /** Vitamin A's, all-trans where the name does not say, and beta-carotene, its chain between the rings numbered from 7 to 7' (P-101.1). */
 const POLYENES: Row[] = [
   whole("retinol", `OC${RING_END}`, ["", "15", ...AFTER], RETINOID),

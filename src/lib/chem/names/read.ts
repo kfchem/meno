@@ -527,7 +527,7 @@ function configured(p: Piece, name: string): Lettered {
       // (a part in brackets that says its own, P-91.2.1.1, leaves the sign before the whole to what is not said yet)
       const open = all.length > 1 ? all.filter((f) => !saidWithin(m, f)) : all;
       const row = marks.filter((x) => x.atom == null && x.from === m.from && x.to === m.to && (x.label === "E" || x.label === "Z") === onBond);
-      const each = open.length > 1 ? inRow(row.map((x) => x.label), open.map((f) => ({ m, ...f, atoms: f.bond != null ? [draft.bonds[f.bond].a, draft.bonds[f.bond].b] : [f.atom!] })), p.places) : open;
+      const each = open.length > 1 ? inRow(row.map((x) => x.label), open.map((f) => ({ ...f, atoms: f.bond != null ? [draft.bonds[f.bond].a, draft.bonds[f.bond].b] : [f.atom!] })), p.places) : open;
       if (!each) throw new NotBuilt(say.manyCentres(m.label), 0, name.length, true);
       const at = open.length > 1 ? each[row.indexOf(m)] : each[0];
       found = at && { m, ...(at.bond != null ? { bond: at.bond } : { atom: at.atom }) };
@@ -592,7 +592,7 @@ function configured(p: Piece, name: string): Lettered {
   const sides = p.marks.filter((m) => m.label === "cis" || m.label === "trans");
   const along = sides.length > 1 && sides.every((m) => m.from === sides[0].from && m.to === sides[0].to) ? draft.bonds.flatMap((b, i) => (ofChain(draft, near, double, i) && inside(sides[0], b.a) && inside(sides[0], b.b) ? [{ bond: i, atoms: [b.a, b.b] }] : [])) : [];
   // (said of every double bond of a chain, one word for each: a ring or a double bond with more groups leaves open which are meant)
-  const each = along.length && draft.bonds.every((b, i) => !double(i) || along.some((x) => x.bond === i)) ? inRow(sides.map((m) => m.label), along, p.places) : null;
+  const each = along.length && draft.bonds.every((_, i) => !double(i) || along.some((x) => x.bond === i)) ? inRow(sides.map((m) => m.label), along, p.places) : null;
   for (const m of sides) {
     const way = each ? each[sides.indexOf(m)] : acrossOf(m, draft, near, double, inside);
     if (!way || (sides.length > 1 && !each)) return stop(say.cisUnclear(m.label));

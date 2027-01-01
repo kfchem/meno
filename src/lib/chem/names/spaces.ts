@@ -70,6 +70,7 @@ function splits(name: string): Split[] {
 
 /**
  * The readings of a name without a space that ends as an acid's anion, of which `anions` are those with the group on the acid (none where it is not read):
+ * - a group with a number right after it and no hyphen ("methyl4-hydroxybenzoate"): the ester alone;
  * - a group that has no place of its own in the acid, or that a hyphen stands after: the ester, and the anion after it only where that has one place for the group;
  * - one alkyl group on an acid of two that has one place for it ("methylmalonate"): the anion, and after it the ester of one of the two;
  * - a group in brackets before an acid that has one place for it ("(2-oxocyclopentyl)acetate"): the anion, and the ester after it;
@@ -86,6 +87,11 @@ export function spaceLeftOut(name: string, anions: readonly IdentityInput[], rea
     const ways = letters ? read(`${groups} ${letters}${acid}`, anion) : read(`${groups} ${acid}`, anion);
     return ways.length || !letters ? ways : read(`${letters}${groups} ${acid}`, anion);
   };
+  // (a number right after the group, with no hyphen: nothing but a space can have stood there, and the group is a word of its own)
+  for (const { group, acid, mark } of all) {
+    const ways = mark !== "-" && /^\d/.test(acid) && groupKind(group, read) ? ester(group, acid) : [];
+    if (neutral(ways)) return ways;
+  }
   const after = anions.length === 1 ? anions : [];
   let second: IdentityInput[] | null = null;
   for (const { group, acid, mark } of all) {

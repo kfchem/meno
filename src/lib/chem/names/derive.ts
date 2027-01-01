@@ -59,8 +59,8 @@ function saidToday(name: string, read: (text: string) => Read): Read | null {
     // (a group said without "N-" is the acid's first: "phenylacetohydroxamic acid")
     const free = (m: IdentityInput) => m.atoms.some((a) => a.el === "N" && a.hs === 2);
     const ways = [...base.ways.filter(free), ...base.ways.filter((m) => !free(m))].flatMap((m) => {
-      const n = only(all(m, (i) => m.atoms[i].el === "N" && m.atoms[i].hs > 0 && near(m, i).some((x) => near(m, x.to).some((y) => y.order === 2 && m.atoms[y.to].el === "O"))));
-      return n == null ? [] : [added({ ...m, atoms: m.atoms.map((a, i) => (i === n ? { ...a, hs: a.hs - 1 } : a)) }, [{ el: "O", hs: 1 }], [{ a: n, b: m.atoms.length, order: 1 }])];
+      const n = only(all(m, (i) => m.atoms[i].el === "N" && !!m.atoms[i].hs && near(m, i).some((x) => near(m, x.to).some((y) => y.order === 2 && m.atoms[y.to].el === "O"))));
+      return n == null ? [] : [added({ ...m, atoms: m.atoms.map((a, i) => (i === n ? { ...a, hs: a.hs! - 1 } : a)) }, [{ el: "O", hs: 1 }], [{ a: n, b: m.atoms.length, order: 1 }])];
     });
     return ways.length ? { ways: once(ways) } : { stopped: { said: say.noDerivative(name.slice(at), name.slice(0, at)), at, to: name.length } };
   }
@@ -100,7 +100,10 @@ function onMadeBond(m: IdentityInput, label: string): IdentityInput | null {
   const [p, q] = [beyond(k.a, k.b), beyond(k.b, k.a)];
   if (p == null || q == null) return null;
   const made = [true, false].map((cis): IdentityInput => ({ ...m, bonds: m.bonds.map((b, i) => (i === at ? { ...b, stereo: { refs: [p, q], cis } } : b)) }));
-  return made.find((x) => cipLabels(x, { centres: [], bonds: [at] }).bonds.get(at)?.label === label) ?? null;
+  return made.find((x) => {
+    const r = cipLabels(x, { centres: [], bonds: [at] }).bonds.get(at);
+    return !!r && "label" in r && r.label === label;
+  }) ?? null;
 }
 
 /** Oxygen on the one phosphorus with three groups, or across the one double bond of carbon that is no benzene's. */
