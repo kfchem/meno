@@ -276,6 +276,51 @@ cannot be passed off as a newer one. The Tauri CLI writes that version
 from 2.12 on; an update signed without it is refused by every Meno from
 0.1.1 on, which is what each job's last step guards against.
 
+## The package for web pages
+
+`npm run build-web` builds the element for any page (docs/ARCHITECTURE.md, *A
+structure shown in any page*) into `dist-web/`, and that folder is the package
+`@kfchem/meno` as npm takes it: `scripts/web/packaged.ts` gives it its
+`package.json`, with the version of the app's own, so that there is one number to
+raise; its declarations, taken from the element's source; and its README
+(`scripts/web/package/README.md`). It needs no other package.
+`scripts/browser/packaged.test.ts` holds all of it to the built files and to the source.
+
+Before it is published, at the commit of the release's tag:
+
+```sh
+npm run browser-package
+```
+
+packs it, which sends nothing, unpacks it, and works in the README's examples in a
+browser: with the folder beside the page, with it on another site, and in a site
+that imports it, built by Vite and as it is being written. *Right:* `all held`.
+
+**The first time**, by hand, by the maintainer, as no workflow can be trusted
+with a package that is not there yet. With npm 11.15 or later, signed in to npm
+with two-factor authentication:
+
+```sh
+npm ci && npm run build-web
+cd dist-web
+npm pack --dry-run     # read the list of files and the version
+npm publish            # public, as its package.json says
+```
+
+*Right:* `npm view @kfchem/meno version` gives the number. A version once
+published is never published again, even if it is taken back: what was wrong in
+it is put right in the next.
+
+**From then on**, by a workflow, with no token kept anywhere. Once, on npmjs.com,
+in the package's settings, a trusted publisher is added: GitHub Actions, the
+repository `kfchem/Meno`, the workflow's file name, and staged publishing alone
+allowed. npm checks nothing when it is saved, and drops it where nothing was
+published through it within two days: add it when a version is about to go out.
+The workflow is then run with the release's tag. It builds, tests and packs, and
+`npm stage publish` leaves the version with npm, where nobody can install it yet.
+The maintainer looks at it on npmjs.com and approves or rejects it there, with
+two-factor authentication.
+
 ## Third-party notices
 
 Meno carries the licences of the software by others it is built with, in
