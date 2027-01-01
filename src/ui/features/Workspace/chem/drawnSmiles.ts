@@ -254,7 +254,7 @@ function statingNothingAlone(input: IdentityInput): number[] {
  * in the one hand or the other where the two are one compound, as cis-[CoCl2(NH3)4]+'s are. Where they are two, neither is stated, and
  * it has no mark. Each structure's are asked of it alone (`eachAlone`).
  */
-function standings(input: IdentityInput, square: (metal: number) => boolean): { tells: number[]; stands: Map<number, Standing> } {
+export function standings(input: IdentityInput, square: (metal: number) => boolean): { tells: number[]; stands: Map<number, Standing> } {
   const squares = new Set(metalsStated(input).filter(square));
   const each = eachAlone(input, (own, atoms) => standingsAlone(own, (m) => squares.has(atoms[m])), (atoms) => atoms.flatMap((a, k) => (squares.has(a) ? [k] : [])));
   return {

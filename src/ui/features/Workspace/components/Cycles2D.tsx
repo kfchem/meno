@@ -49,9 +49,8 @@ const HANDLE_AT = -Math.PI / 4;
  * a handle at each end of its arrows sets how far that end stops short of
  * what it points at (its menu gives it back the cycle's own).
  */
-/** How a cycle looks (utils/markPresence): one put down or taken off comes and goes; its own changes it eases by itself (`CycleChange`). */
-const LOOK = { form: "", colour: "" };
-const lookOf = () => LOOK;
+/** How a cycle looks (utils/markPresence): one put down or taken off comes and goes, and one given another colour goes over to it; its own changes it eases by itself (`CycleChange`). */
+const lookOf = (c: Cycle) => ({ form: "", colour: c.color ?? "", paints: [c.color ?? ""] });
 /** Where a cycle lies and how large it is: gone over to by itself, with what lies on it, where no hand sizes it; moved whole, its group goes (utils/thingWays). */
 type Placed = { x: number; y: number; r: number };
 const PLACE: MarkPlace<Cycle, Placed> = {
@@ -85,7 +84,7 @@ export default function Cycles2D() {
     },
     [gl, camera],
   );
-  const { ways, gone: left } = useMarksApart("cycle", cycles, lookOf, {}, PLACE);
+  const { ways, gone: left } = useMarksApart("cycle", cycles, lookOf, { own: () => [styleOf(docStyle).bondColor ?? "black"] }, PLACE);
   // (one taken off drawn on by what drew it, by the same key: as it was, what lay on it gone or not)
   const drawn = [...cycles.map((c) => ({ c, gone: undefined })), ...left.map((g) => ({ c: g.item, gone: g.key }))];
   return (
@@ -102,7 +101,7 @@ export default function Cycles2D() {
 // (drawn again only as it changes, or on its way: one given another size leaves the others as they were)
 const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, hovered, zoom, toWorld }: { c: Cycle; /** The cycles on their way: where each is drawn, and how strong. */ ways: MarkWays<Cycle, Placed>; /** Off the page, going, by this key: nothing of it takes the pointer. */ goneBy?: string; things: ReturnType<typeof cycleThings>; selected: boolean; hovered: boolean; zoom: number; toWorld: (cx: number, cy: number) => Pt }) {
   const way = useMarkWay(ways, c, goneBy);
-  const { at, strength } = way ?? { at: c, strength: 0 };
+  const { at, strength, paints } = way ?? { at: c, strength: 0, paints: null };
   const gone = goneBy != null;
   const store = useEditorStore();
   const invalidate = useThree((st) => st.invalidate);
@@ -344,7 +343,7 @@ const CycleItem = memo(function CycleItem({ c, ways, goneBy, things, selected, h
       {arrows.map((a, i) => {
         const dx = (Math.cos(a.angle) * a.length) / 2;
         const dy = (Math.sin(a.angle) * a.length) / 2;
-        return <ReactionArrow2D key={i} x1={a.x - dx} y1={a.y - dy} x2={a.x + dx} y2={a.y + dy} form={a} color={a.color} headScale={a.headScale} strength={strength} />;
+        return <ReactionArrow2D key={i} x1={a.x - dx} y1={a.y - dy} x2={a.x + dx} y2={a.y + dy} form={a} color={paints?.[0].color ?? a.color} headScale={a.headScale} strength={strength} />;
       })}
       {/* (lit along its line under the pointer, and more while it is selected) */}
       {lit > 0 && (

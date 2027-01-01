@@ -71,7 +71,7 @@ import { NoticeAt } from "./NotesMark3D";
 import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
 import { atStrength, useMarks } from "./markPresence";
-import { wordOf, placeBetween, type MarkPlace } from "../utils/markPresence";
+import { wordOf, placeBetween, type MarkPlace, type Paint } from "../utils/markPresence";
 import { useWayWith, wayOf, type Way } from "./wayWith";
 import { pairMiddles, ThinStrokes, ThinStrokesContext } from "./drawnInk";
 import { devicePx } from "../pageGl/units";
@@ -193,20 +193,23 @@ export function ShapeInk({ area, pieces, width, fill: filled, line: lined, eases
 }
 
 /** A shape as it is drawn: its fill and its line, at `z` among the shapes. */
-function ShapeLook({ s, pointPx, ink, opacity = 1, eases }: { s: ShapeGeometry & { stroke?: string; fill?: string }; pointPx: number; ink: string; opacity?: number; eases?: boolean }) {
+function ShapeLook({ s, pointPx, ink, opacity = 1, eases, paints }: { s: ShapeGeometry & { stroke?: string; fill?: string }; pointPx: number; ink: string; opacity?: number; eases?: boolean; /** The colours of its line and its fill, on their way to its own. */ paints?: readonly Paint[] | null }) {
   const key = JSON.stringify(s);
+  // (a line or a fill given it, or taken from it, comes or goes in its own colour, the other staying)
+  const [line, fill] = paints ?? [];
+  const [lined, filled] = [s.stroke !== "none" || (line?.there ?? 0) > 0, !!s.fill || (fill?.there ?? 0) > 0];
   const { area, pieces } = useMemo(
-    () => ({ area: s.fill ? fillOutline(s, pointPx) : null, pieces: s.stroke !== "none" ? strokePieces(s, pointPx) : null }),
+    () => ({ area: filled ? fillOutline(s, pointPx) : null, pieces: lined ? strokePieces(s, pointPx) : null }),
     // (made again when the shape changes, not when it is drawn again)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, pointPx],
+    [key, pointPx, lined, filled],
   );
-  return <ShapeInk area={area} pieces={pieces} width={lineWidthOf(s, pointPx)} fill={{ color: s.fill, opacity }} line={{ color: s.stroke && s.stroke !== "none" ? s.stroke : ink, opacity }} eases={eases} />;
+  return <ShapeInk area={area} pieces={pieces} width={lineWidthOf(s, pointPx)} fill={{ color: fill?.color ?? s.fill, opacity: opacity * (fill?.there ?? 1) }} line={{ color: line?.color ?? (s.stroke && s.stroke !== "none" ? s.stroke : ink), opacity: opacity * (line?.there ?? 1) }} eases={eases} />;
 }
 
 /** How a shape looks as it lies (utils/markPresence): not where - its box goes over to a new one by itself -, nor what is written at brackets. */
 const NOT_LOOK = ["id", "x0", "y0", "x1", "y1", "level", "stroke", "fill", "word", "around", "nearly"];
-const lookOf = (s: Shape) => ({ form: wordOf(s, NOT_LOOK), colour: `${s.stroke ?? ""} ${s.fill ?? ""}` });
+const lookOf = (s: Shape) => ({ form: wordOf(s, NOT_LOOK), colour: `${s.stroke ?? ""} ${s.fill ?? ""}`, paints: [s.stroke === "none" ? null : (s.stroke ?? ""), s.fill ?? null] });
 /** The box a shape lies in, or its ends, going over to another no hand gives it (utils/markPresence): not brackets, which go with what they are round. */
 const PLACE: MarkPlace<Shape, Box | null> = {
   of: (s) => (s.kind === "brackets" ? null : boxAlone(s)),
@@ -273,7 +276,7 @@ export default function Shapes2D() {
     : [];
   // (one put down, gone or changed by itself: utils/markPresence. One drawn out is seen already as it is put down, as strong as that was)
   const draftInk = useRef<number | null>(null);
-  const marks = useMarks("shape", shapes, lookOf, { from: () => draftInk.current }, PLACE);
+  const marks = useMarks("shape", shapes, lookOf, { from: () => draftInk.current, own: () => [ink] }, PLACE);
   useLayoutEffect(() => void (draftInk.current = draft ? (draft.pair ? 1 : DRAFT_INK) : null), [draft]);
   /** Where a shape is drawn, on its way to where it lies; there, none. */
   const boxOf = (s: Shape): Box | undefined => {
@@ -310,11 +313,11 @@ export default function Shapes2D() {
       <ThinStrokesContext.Provider value={thin}>
       <group>
         {shapes.map((s, i) => (
-          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} way={wayIn(s) ?? marks.wayIn(s.id)} on={boxOf(s)} />
+          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} way={wayIn(s) ?? marks.wayIn(s.id)} on={boxOf(s)} paints={marks.paints(s.id)} />
         )).concat(going.map(({ g, way }, i) => (
           <ShapeItem key={g.s.id} s={asDrawn(g.s)} z={SHAPES_Z + (shapes.length + i) * SHAPES_STEP} pointPx={pointPx} ink={ink} word={g.word} selected={g.selected} hovered={false} toWorld={toWorld} way={way} gone />
-        )), marks.gone.map(({ key, item, strength }) => (
-          <ShapeItem key={key} s={asDrawn(item)} z={SHAPES_Z + underOf(item.id) * SHAPES_STEP} pointPx={pointPx} ink={ink} word={item.word} selected={false} hovered={false} toWorld={toWorld} way={atStrength(strength)} gone />
+        )), marks.gone.map(({ key, item, strength, paints }) => (
+          <ShapeItem key={key} s={asDrawn(item)} z={SHAPES_Z + underOf(item.id) * SHAPES_STEP} pointPx={pointPx} ink={ink} word={item.word} selected={false} hovered={false} toWorld={toWorld} way={atStrength(strength)} gone paints={paints} />
         )))}
         {drafted && (
           <group position={[0, 0, SHAPES_Z + shapes.length * SHAPES_STEP]}>
@@ -387,6 +390,7 @@ const ShapeItem = memo(function ShapeItem({
   way = null,
   on,
   gone = false,
+  paints,
 }: {
   s: Shape;
   z: number;
@@ -405,6 +409,8 @@ const ShapeItem = memo(function ShapeItem({
   on?: Box;
   /** Off the page, going from view with what it was round: nothing of it takes the pointer. */
   gone?: boolean;
+  /** The colours of its line and its fill, on their way to its own; there, none. */
+  paints?: readonly Paint[] | null;
 }) {
   const store = useEditorStore();
   // (the canvas's state taken a part at a time: the whole of it would draw every shape again as any of it changed)
@@ -548,8 +554,8 @@ const ShapeItem = memo(function ShapeItem({
     <group ref={there} position={[0, 0, z]} userData={atLevel(s.level)}>
       <group position={way ? [way.at.x, way.at.y, 0] : [0, 0, 0]} scale={way ? [way.size, way.size, 1] : [1, 1, 1]}>
         {glowing && <LightAlong along={() => outlinesOf(look, pointPx)} made={`${JSON.stringify(look)}@${pointPx}`} width={lineWidthOf(look, pointPx)} chosen={selected} to={selected ? CHOSEN : hovered ? LIT : 0} strength={way?.strength} gone={() => setGlowing(false)} />}
-        {/* (made anew as it is there whole: its line opaque from then on) */}
-        <ShapeLook key={way ? "on its way" : "there"} s={look} pointPx={pointPx} ink={ink} opacity={way?.strength} eases={!!way} />
+        {/* (made anew as it is there whole: its line opaque from then on - and as its colours go over: a fill that comes is painted before the line, as one made with it is) */}
+        <ShapeLook key={way || paints ? "on its way" : "there"} s={look} pointPx={pointPx} ink={ink} opacity={way?.strength} eases={!!(way || paints)} paints={paints} />
         {s.kind === "brackets" && <BracketsWord s={word === look.word ? look : { ...look, word }} wrong={wrong} read={s} strength={way?.strength} />}
       </group>
       {going && <BoxEase key={`${s.x0},${s.y0},${s.x1},${s.y1}`} from={shownBox} to={s} onStep={setShownBox} />}

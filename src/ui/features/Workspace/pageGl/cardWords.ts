@@ -11,9 +11,9 @@
  *
  * Lengths are the card's page px, y down, as `cardLayout` gives them.
  */
-import { DURATION, EASE, EASE_LEAVE, eased, easeOut } from "../../../theme/motion";
+import { DURATION, EASE_LEAVE, eased, easeOut, evenly } from "../../../theme/motion";
 import { CARD, clampScroll, scrollMax, type CardBox, type CardChip, type CardLayout, type CardLine } from "./conversationCard";
-import { SCROLL_MS } from "./conversationScroll";
+import { SCROLL_MS, scrollGone } from "./conversationScroll";
 import { widthOfRuns, type Run } from "./texts";
 
 /** How long words take to come or go, in ms. */
@@ -64,7 +64,7 @@ function strengthOf(way: Way | undefined, now: number): number {
   const { kind, from, cross, cut, change } = way;
   if (change.start == null) return (kind === "out" && !cut) || kind === "till" ? from : 0;
   const u = (now - change.start) / WORDS_MS;
-  if (kind === "in") return cross ? easeOut(u) : eased(EASE, u);
+  if (kind === "in") return cross ? easeOut(u) : evenly(u);
   if (kind === "out") return from * (cross ? easeOut(1 - u) : 1 - eased(EASE_LEAVE, u));
   return kind === "part" ? 1 : 0;
 }
@@ -161,6 +161,8 @@ export class CardWords {
   /** How much taller than laid the card is still drawn, and since when it and its blocks go to where they are laid. */
   private taller = 0;
   private moved = -Infinity;
+  /** Whether by what was said, not by its frame being sized. */
+  private said = false;
   private at = 0;
   private view = 0;
   /** The lines the last window held. */
@@ -182,7 +184,7 @@ export class CardWords {
   }
 
   private rest(now: number): number {
-    return 1 - eased(EASE, (now - this.moved) / SCROLL_MS);
+    return 1 - scrollGone(now - this.moved, this.said);
   }
 
   /** How tall its history is drawn at `now`: as laid, once it has got there. */
@@ -197,9 +199,10 @@ export class CardWords {
 
   /**
    * Laid as `layout` from `now` on, `view` tall and on its way to `target`. `atOnce`: it is there, whole - a card not seen before, a page
-   * out of sight. Whether none of what was there is left: there is nothing to scroll by then.
+   * out of sight; `said`: by what was said or taken back, not its frame being sized. Whether none of what was there is left: there is
+   * nothing to scroll by then.
    */
-  to(layout: CardLayout, now: number, how: { atOnce: boolean; target: number; view: number }): boolean {
+  to(layout: CardLayout, now: number, how: { atOnce: boolean; target: number; view: number; said: boolean }): boolean {
     const [was, old, oldIds, oldOff] = [this.layout, this.blocks, this.ids, this.off];
     const [blocks, rest] = [blocksOf(layout), this.rest(now)];
     const height = this.height(now);
@@ -370,6 +373,7 @@ export class CardWords {
     this.ghosts = ghosts;
     this.taller = height - layout.height;
     this.moved = now;
+    this.said = how.said;
     // (nothing new in it: there are no letters to wait for)
     if (!fresh) change.start = now;
     this.changes.push(change);

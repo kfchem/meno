@@ -299,7 +299,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
                 role="row"
                 aria-selected={chosen.has(row.at)}
                 onClick={(e) => choose(row, e)}
-                className={clsx("absolute inset-x-0 grid pr-3 cursor-default select-none border-b border-gh-line/40", chosen.has(row.at) ? "bg-gh-base" : "hover:bg-gh-base/60")}
+                className={clsx("absolute inset-x-0 grid pr-3 cursor-default select-none border-b border-gh-line/40 transition-colors duration-150 motion-reduce:transition-none", chosen.has(row.at) ? "bg-gh-base" : "hover:bg-gh-base/60")}
                 style={{ gridTemplateColumns: grid, height: COMPOUND_ROW_PX, top: i * COMPOUND_ROW_PX }}
               >
                 <div role="gridcell" className="min-w-0 px-2 flex items-center gap-1">

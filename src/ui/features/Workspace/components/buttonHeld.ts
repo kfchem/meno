@@ -1,16 +1,19 @@
 /**
  * Whether a pointer button is held down anywhere in the window: what moves
  * then is being dragged, and is followed at once rather than gone over to.
+ * As the event says which are; none, once the window has lost the front: a
+ * button let go elsewhere is not heard here.
  */
 let held = 0;
+export const buttonsNow = (e: { type: string; buttons?: number }): void => {
+  if (e.type === "blur" || e.type === "pointercancel") held = 0;
+  else if (e.type.startsWith("pointer")) held = e.buttons ?? held;
+};
 if (typeof window !== "undefined") {
-  window.addEventListener("pointerdown", () => (held += 1), true);
-  const up = () => (held = Math.max(0, held - 1));
-  window.addEventListener("pointerup", up, true);
-  window.addEventListener("pointercancel", up, true);
-  window.addEventListener("blur", () => (held = 0));
+  for (const type of ["pointerdown", "pointerup", "pointercancel"]) window.addEventListener(type, (e) => buttonsNow(e as PointerEvent), true);
+  window.addEventListener("blur", buttonsNow);
 }
-export const buttonHeld = () => held > 0;
+export const buttonHeld = () => held !== 0;
 
 /**
  * Whether the arrow keys are moving the selection now (../utils/arrowMove):

@@ -66,7 +66,7 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
 
 /** How an arrow looks as it lies (utils/markPresence): not where, what it is not seen by, nor how long, which way and by what corners it goes, nor its one line longer than the other, which are gone over to by themselves. */
 const NOT_LOOK = ["id", "x", "y", "angle", "length", "corners", "level", "color", "atomMap", "nearly", "longer"];
-const lookOf = (a: Arrow) => ({ form: wordOf(a, NOT_LOOK), colour: a.color ?? "" });
+const lookOf = (a: Arrow) => ({ form: wordOf(a, NOT_LOOK), colour: a.color ?? "", paints: [a.color ?? ""] });
 /** How one gone, or as it was before a change, lies: a hair under those there. A pixel of ink at one height is painted once (./drawnInk `inkOnce`), and what comes, faint yet, took the pixels of what it was: an arrow given dashes was a quarter as strong at once. */
 const WAS_Z = 0.019;
 /** How an arrow lies, going over to another length, direction or place no hand gives it, its corners with it (utils/markPresence). */
@@ -159,7 +159,7 @@ export default function Arrows2D() {
     const { drawn } = lastDrawn.current.get(a.id) ?? {};
     return !drawn ? a : headsOf(drawn) > 1 ? drawn : { ...drawn, length: shownLength.current.get(a.id) ?? drawn.length };
   };
-  const marks = useMarks("arrow", madeArrows, lookOf, { from: () => (drafted.current ? 1 : null), last: lastSeen, same: goesOver }, PLACE);
+  const marks = useMarks("arrow", madeArrows, lookOf, { from: () => (drafted.current ? 1 : null), last: lastSeen, same: goesOver, own: () => [opts.bondColor ?? "black"] }, PLACE);
   useLayoutEffect(() => void (drafted.current = !!draft), [draft]);
   const goesTo = useRef(new Map<number, Pose>());
   const lastMade = useRef(new Map<number, (typeof madeArrows)[number]>());
@@ -613,11 +613,11 @@ export default function Arrows2D() {
   }
   return (
     <group>
-      {marks.gone.map(({ key, item: a, strength }) => {
+      {marks.gone.map(({ key, item: a, strength, paints }) => {
         const { from, to } = arrowEnds(a);
         return (
           <group key={key} position={[0, 0, WAS_Z]} userData={atLevel(a.level)}>
-            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} strength={strength} />
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={paints?.[0].color ?? a.color} strength={strength} />
           </group>
         );
       })}
@@ -687,7 +687,7 @@ export default function Arrows2D() {
             onPointerOut={() => store.getState().setHoveredArrow(null)}
             onPointerDown={(e) => startMove(a.id, e)}
           >
-            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} halves={shownHalves.current.get(a.id)} strength={way?.strength} />
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={marks.paints(a.id)?.[0].color ?? a.color} halves={shownHalves.current.get(a.id)} strength={way?.strength} />
             {lines.map((points, k) => (
               <ArrowLight key={k} points={points} shown={selArrows.has(a.id) || litArrows.has(a.id)} />
             ))}

@@ -30,16 +30,23 @@
  * them. Where a label is another it is the new one from the first frame - what
  * goes or comes of its letters fades where it stands (utils/labelRuns) - and
  * with it, at once, how far its bonds are cut back for it: no line runs
- * through letters.
+ * through letters. Where a bond is to run through letters that go, those go
+ * first and the bond closes up after them (`Clear`).
  */
 import { bondKind, NOBODY, type Atom as LAtom, type Bond as LBond, type BondReach, type Circle, type Layout, type LayoutPart, type LineSeg, type Poly, type TextItem, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
 import type { LaidOut } from "../../../../lib/chem/layoutStructures";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { colourMix } from "../../../theme/colors";
+import { DURATION } from "../../../theme/motion";
 import { extentOf, lineOf, pieceOf, shapeWay, sideBySide, strandsOf, type As, type Figure, type Piece } from "./bondShapes";
 import type { GlidePlan } from "./glide";
 import { atOnce, type Steps } from "./inTurns";
 import { keepsSymbol } from "./labelRuns";
+
+/** How long letters take to go where a bond is to run (components/labelFade `yielding`), in seconds: less than others. */
+export const YIELDS = (DURATION.quick * 2) / 3;
+/** When they have gone, a frame over, and by when the bond has closed up to its atom: shares of the time its way takes. */
+const [LETTERS_GONE, CLOSED] = [(YIELDS + 1 / 60) / DURATION.move, 0.8];
 
 /** An atom drawn elsewhere than it is, on its way: where it is drawn - and, of one that is gone, where it goes to and into which. */
 export type OnWay = Vec2 & { to?: Vec2; into?: number };
@@ -49,6 +56,9 @@ export type LaidDrawing = { atoms: readonly LAtom[]; bonds: readonly LBond[]; la
 
 /** How far the label of each atom of a drawing reaches, by its id. */
 export type Room = ReadonlyMap<number, { x0: number; y0: number; x1: number; y1: number }>;
+
+/** The same of the drawing left, and of the one gone to, each worked out as it is asked for. */
+export type Rooms = { was: () => Room; end: () => Room };
 
 /** So many atoms and more on their way go so; fewer are laid out at each frame, each label and second line on the side it would have there. */
 export const WAY_LEAST = 150;
@@ -88,7 +98,14 @@ type Drawn = {
   quick?: true;
   /** Drawn back to beside letters, where no line hides the end of it: gone as it is there. */
   shuts?: true;
+  /** Of a bond, or an atom, whose letters go: kept clear of them till they have. */
+  clear?: Clear;
 };
+type Box = { x0: number; y0: number; x1: number; y1: number };
+/** How far from an atom its bond was drawn, or its letters reach where it had none, and how far from it the bond is at the end. */
+type Clearing = { was: number | Box; now: number };
+/** A bond that comes nearer to an atom as letters of that go: its atoms, where they start and end, and what it is kept clear of at either. Of what is an atom's own, `a` alone. */
+type Clear = { a: { from: Vec2; to: Vec2 }; b?: { from: Vec2; to: Vec2 }; atA?: Clearing; atB?: Clearing; cutA: number; cutB: number };
 type Label = { text: TextItem; was?: TextItem; /** How strong at the start, of what it is at the end: one coming with its atom. */ seen: number; atom: Goes; x0: number; y0: number; dx: number; dy: number; dx1: number; dy1: number };
 /** The colours of what is given none of its own: the bonds', and the labels'. */
 export type Inks = { line: string; label: string };
@@ -113,6 +130,8 @@ export type LayoutWay = {
   inks: Inks;
   /** The atoms that come out of another, and those that go into one. */
   hung: Map<number, { from: Vec2; to: Vec2; into?: number }>;
+  /** The atoms with letters that go where one of their bonds is to run: those go first, and the bond comes nearer after them. */
+  yields: ReadonlySet<number>;
   /** Whether anything of it is on its way at all. */
   goes: boolean;
 };
@@ -141,6 +160,8 @@ type Name = number | string;
 type Of = { name: Name; a: number; b: number; /** Of a bond going over by its shape: which mark of that. */ as?: As };
 /** The name of a sign beside the label of an atom: a charge's, a radical's dots. */
 const signOf = (id: number) => `sign-${id}`;
+/** The name of a bracket's line, told of no atom (`NOBODY`), by the atom nearest to it. */
+const bracketOf = (id: number) => `bracket-${id}`;
 /** Whose what is on its way out is: said nowhere in its drawing (`LayoutPart.whose` is the end's), and asked for where the drawing changes again meanwhile. */
 const going = new WeakMap<Mark, Of>();
 
@@ -163,8 +184,10 @@ function* thingsOf(d: LaidDrawing, kind: Kind, moves: ReadonlySet<number>, by: R
         if (by && one !== undefined && !by.has(d.atoms[one].id) && !by.has(d.atoms[bond?.a2 ?? one].id)) continue;
         const mark = list[i];
         const at = one ?? nearestOf(d.atoms, its, pointsOf(kind, mark)[0]);
+        // (a repeat unit's brackets: the only lines a drawing that tells whose each is tells of none)
+        const bracket = kind === "lines" && !!told && one === undefined;
         const [a, b] = [d.atoms[at].id, d.atoms[bond?.a2 ?? at].id];
-        out.push({ mark, i, of: (one === undefined && going.get(mark)) || { name: who > NOBODY ? signOf(a) : (kind === "circles" && (mark as Circle).key) || named(a, b), a, b } });
+        out.push({ mark, i, of: (one === undefined && going.get(mark)) || { name: who > NOBODY ? signOf(a) : bracket ? bracketOf(a) : (kind === "circles" && (mark as Circle).key) || named(a, b), a, b } });
       }
       yield;
     }
@@ -256,7 +279,7 @@ function alike(kind: Kind, a: Mark, b: Mark, wider: number): boolean {
  * atoms going as `plan` has them. What of the end stays where it is is taken
  * as it is.
  */
-export const wayBetween = (was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, inks?: Inks, room?: () => Room): LayoutWay => atOnce(wayFound(was, end, plan, inks, room));
+export const wayBetween = (was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, inks?: Inks, rooms?: Rooms): LayoutWay => atOnce(wayFound(was, end, plan, inks, rooms));
 
 /**
  * `was` with the atoms a stroke of the pointer laid down (`id` below 0) as
@@ -435,7 +458,7 @@ function writtenAlike(a: TextItem, b: TextItem): boolean {
 }
 
 /** `wayBetween` in steps: for a drawing whose end is made ready ahead of being gone to. */
-export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, inks: Inks = { line: "", label: "" }, room?: () => Room): Steps<LayoutWay> {
+export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, inks: Inks = { line: "", label: "" }, reaches?: Rooms): Steps<LayoutWay> {
   // (each structure's turn, as it ends: a point about its middle turned and turned over)
   const turns = plan.parts.map((p) => ({ c: Math.cos(p.turn), s: Math.sin(p.turn), k: p.over ? -1 : 1, from: p.from, to: p.to }));
   const goes = new Map<number, Goes>();
@@ -505,6 +528,8 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
   const relabelled = new Set<number>();
   // (and of those the ones whose symbol is not the one there was: all of the label is there at once, or gone)
   const renamed = new Set<number>();
+  // (and those letters of whose stay a moment, fading: a label that keeps its symbol, or one that is gone with none in its place)
+  const letGo = new Set<number>();
   if (moving.size) {
     end.layout.texts.forEach((t, j) => {
       const a = atomIn(t, end.atoms);
@@ -512,15 +537,21 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       if (!a || (then && (then === t || writtenAlike(then, t)))) return;
       relabelled.add(a.id);
       // (letters of it go or come, whatever its bonds do: components/Labels2D)
-      if (then && keepsSymbol(then, t)) on = true;
+      if (then && keepsSymbol(then, t)) {
+        on = true;
+        letGo.add(a.id);
+      }
       else if (!t.beside) renamed.add(a.id);
     });
     was.layout.texts.forEach((t, i) => {
       const a = kept[i] < 0 ? atomIn(t, was.atoms) : undefined;
       if (!a) return;
       relabelled.add(a.id);
-      if (!t.beside) renamed.add(a.id);
+      if (t.beside || t.by) return;
+      renamed.add(a.id);
+      letGo.add(a.id);
     });
+    for (const [j, name] of namesEnd.entries()) if (stood[j] < 0 && name.startsWith("atom-")) letGo.delete(atomIn(end.layout.texts[j], end.atoms)!.id);
   }
   // (by which atoms anything drawn is another - where the structures move, by all -, and each thing drawn by those, then and now)
   const changed = plan.parts.length || !near0(wider, 1) ? null : yield* changedIn(was, wasMoving, end, moving, [...came, ...went]);
@@ -586,7 +617,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
   for (const [id, on] of was.on ?? []) if (ends.has(id) && placeOf.has(id) && !goesOf(id)!.part) hung.set(id, { from: on, to: ends.get(id)! });
   const [leavers, held] = stemsOf(was, went, placeOf, spanned);
   const staysAt = (id: number): Vec2 => hung.get(id)?.to ?? ends.get(id)!;
-  const rooms = leavers.size && relabelled.size ? room?.() : undefined;
+  const rooms = leavers.size && relabelled.size ? reaches?.end() : undefined;
   /** `stem`, of a bond that goes, cut back for the letters there are at the end where it hung. */
   const cleared = (stem: Stem): Stem => {
     const f = relabelled.has(stem.into) ? rooms?.get(stem.into) : undefined;
@@ -670,6 +701,46 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
   };
   const startOf = (id: number): Vec2 => hung.get(id)?.from ?? placeOf.get(id) ?? ends.get(id)!;
   const endOf = (id: number): Vec2 => hung.get(id)?.to ?? ends.get(id) ?? placeOf.get(id)!;
+  // (a bond nearer to its atom than it was, or a new one, where letters of that atom go: no line runs through them, faint as they are. What of it
+  //  would stand in them is not drawn till they are gone, which they are the sooner for it; then it closes up to its atom)
+  const yields = new Set<number>();
+  const clears = new Map<Name, Clear>();
+  if (letGo.size && reaches) {
+    const wasReach = reaches.was();
+    const clearing = (id: number, other: number, now: number): Clearing | undefined => {
+      const from = letGo.has(id) && !goesOf(id)!.part && !hung.has(id) ? placeOf.get(id) : undefined;
+      if (!from) return undefined;
+      const stood = spanned.get(id, other) && placeOf.has(other) ? stemTo(id, other, placeOf, spanned).cut : undefined;
+      const over = stood ?? wasReach.get(id);
+      if (over === undefined || (typeof over === "number" && over <= now + 1e-6)) return undefined;
+      yields.add(id);
+      return { was: over, now };
+    };
+    const way = (id: number) => ({ from: startOf(id), to: endOf(id) });
+    for (const [name, { of }] of draws) {
+      if ((!letGo.has(of.a) && !letGo.has(of.b)) || goesOf(of.a)?.part || goesOf(of.b)?.part) continue;
+      const [cutA, cutB] = [stemTo(of.a, of.b, ends, spans).cut, stemTo(of.b, of.a, ends, spans).cut];
+      const [atA, atB] = [clearing(of.a, of.b, cutA), clearing(of.b, of.a, cutB)];
+      if (atA || atB) clears.set(name, { a: way(of.a), b: way(of.b), ...(atA ? { atA } : {}), ...(atB ? { atB } : {}), cutA, cutB });
+    }
+  }
+  // (what is an atom's own at either end of such a bond: a cap goes with the bond it is on, a join in the corner is there as they have closed up)
+  const ending = new Map<number, { name: Name; to: number }[]>();
+  if (clears.size) for (const b of end.bonds) for (const [k, l] of [[b.a1, b.a2], [b.a2, b.a1]]) putBy(ending, end.atoms[k].id, { name: named(end.atoms[k].id, end.atoms[l].id), to: end.atoms[l].id });
+  const clearOf = (of: Of, points?: readonly Vec2[]): { clear?: Clear } => {
+    if (!clears.size || of.name === signOf(of.a)) return {};
+    let clear = clears.get(of.name);
+    const its = of.a === of.b ? (ending.get(of.a) ?? []) : [];
+    if (its.length === 1) clear = clears.get(its[0].name);
+    else if (its.length && yields.has(of.a) && points) {
+      const at = ends.get(of.a)!;
+      const [x, y] = [points.reduce((n, q) => n + q.x, 0) / points.length - at.x, points.reduce((n, q) => n + q.y, 0) / points.length - at.y];
+      const along = ({ to }: { to: number }) => { const q = ends.get(to)!; return (x * (q.x - at.x) + y * (q.y - at.y)) / Math.hypot(q.x - at.x, q.y - at.y); };
+      if (Math.hypot(x, y) > 0.1 * NOMINAL_BOND_LENGTH) clear = clears.get(its.reduce((p, q) => (along(q) > along(p) ? q : p)).name);
+      else if (its.some(({ name }) => clears.has(name))) clear = { a: { from: startOf(of.a), to: endOf(of.a) }, cutA: 0, cutB: 0 };
+    }
+    return clear ? { clear } : {};
+  };
   /** Whether a bond hangs on no atom, and has a length where it comes from, or goes to: it closes a ring between two that stay. */
   const spansGap = (of: Of, stem: Stem | null, to: (id: number) => Vec2) => !stem && of.a !== of.b && Math.hypot(to(of.a).x - to(of.b).x, to(of.a).y - to(of.b).y) > 1e-6;
   /** Whether what is drawn is of a bond, or a join of its atom's: it is there as long as its line is. Else it comes and goes in strength. */
@@ -789,7 +860,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
         const ink = color === undefined ? {} : { color };
         return m.kind === "lines" ? { x1: 0, y1: 0, x2: 0, y2: 0, widthPx: 2 * thin * zoom, ...ink } : m.kind === "fills" ? { c: { x: 0, y: 0 }, r: thin, ...ink } : { points: [], ...ink };
       };
-      (out[m.kind] ??= []).push({ mark: mark(colours.end, end.layout.zoom), was: mark(colours.was, was.layout.zoom), at, n: m.from.length, from: from.strength, to: 1, of: { ...of, as: m.as }, when: m.when });
+      (out[m.kind] ??= []).push({ mark: mark(colours.end, end.layout.zoom), was: mark(colours.was, was.layout.zoom), at, n: m.from.length, from: from.strength, to: 1, of: { ...of, as: m.as }, when: m.when, ...clearOf(of) });
     }
     shaped.set(name, { its: out, ...(whole ? {} : { cut: (q: Vec2) => page(cut(local(q))) }) });
     yield;
@@ -890,6 +961,17 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       }
       // (of a bond on its way in already: its own, however far it has come)
       const least = hangs(its[0].of) || (typeof name === "string" && kind === "circles") ? Infinity : LEAP;
+      // (a sign is one: all of it goes to where it is, a little further on, or it goes as it was and comes as it is - no piece of the one
+      //  goes over into the nearest of the other. Made bold with its label it is the same sign, its strokes a little broader)
+      const signs = name === signOf(its[0].of.a) ? (starts.get(name) ?? []) : null;
+      if (signs) {
+        const on = signs.length === its.length ? signs.map((s, k) => (alike(kind, s.mark, its[k].mark, wider) ? apart(s, its[k].points, LEAP) : null)) : [];
+        const by = (k: number, j: number) => { const { first, way } = on[k]!; const n = its[k].points.length; const i = nth(n, { first, way }, j); return [its[k].points[j].x - signs[k].gx[i], its[k].points[j].y - signs[k].gy[i]]; };
+        const broader = Math.max(1e-3, 0.5 * lineHalf(end.layout));
+        const whole = on.length > 0 && on.every((m, k) => m && its[k].points.every((_, j) => Math.hypot(by(k, j)[0] - by(0, 0)[0], by(k, j)[1] - by(0, 0)[1]) < broader));
+        if (whole) on.forEach((m, k) => { signs[k].taken = true; met.set(its[k], { s: signs[k], first: m!.first, way: m!.way }); });
+        continue;
+      }
       const pairs = (starts.get(name) ?? []).flatMap((s) =>
         its.flatMap((e) => {
           const m = alike(kind, s.mark, e.mark, wider) ? apart(s, e.points, least) : null;
@@ -928,10 +1010,11 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
     const core = (points: readonly Vec2[]): Vec2 => ({ x: points.reduce((n, q) => n + q.x, 0) / points.length, y: points.reduce((n, q) => n + q.y, 0) / points.length });
     const none = (m: Mark): Mark => ("r" in m ? { ...m, r: 0 } : m);
     // (what has no line of its own to grow from comes and goes by its strength: a light under the drawing, a sign, a bond that is in one of the
-    //  two drawings alone and hangs on no atom that comes or goes)
-    const fades = ({ name, a, b }: Of) => kind === "under" || name === signOf(a) || (a === b ? !placeOf.has(a) || !ends.has(a) : !drew.has(name) || !draws.has(name));
+    //  two drawings alone and hangs on no atom that comes or goes, a repeat unit's brackets - where they stand, all their lines alike)
+    const fades = ({ name, a, b }: Of) => kind === "under" || name === signOf(a) || name === bracketOf(a) || (a === b ? !placeOf.has(a) || !ends.has(a) : !drew.has(name) || !draws.has(name));
     // (a sign - a charge's, a radical's dots - goes and comes as the letters it is by do: faded where they are, as quick)
-    const quick = (of: Of) => of.name === signOf(of.a) && relabelled.has(of.a) && !renamed.has(of.a);
+    //  (and brackets, by the same share in every frame as what is written at them)
+    const quick = (of: Of) => of.name === bracketOf(of.a) || (of.name === signOf(of.a) && relabelled.has(of.a) && !renamed.has(of.a));
     const lost = (of: Of) => of.a === of.b && relabelled.has(of.a) && !quick(of) && !hung.has(of.a) && !goesOf(of.a)!.part;
     const answered = new Map<number, Drawn>();
     for (const e of wanted) {
@@ -942,7 +1025,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       const tip = kind === "fills" ? tipAt(of, tips.to, points[0]) : undefined;
       if (tip) {
         again(tip.k);
-        answered.set(i, { mark, ...(m ? { was: m.s.mark } : {}), at, n, from: m?.s.strength ?? 1, to: 1 });
+        answered.set(i, { mark, ...(m ? { was: m.s.mark } : {}), at, n, from: m?.s.strength ?? 1, to: 1, ...clearOf(of, points) });
         continue;
       }
       const from = m ? { one: m.s, first: m.first, way: m.way } : parting && byLines(of.name) ? nearest(starts.get(of.name) ?? [], (s) => (alike(kind, s.mark, mark, wider) ? apart(s, points, Infinity) : null)) : null;
@@ -950,10 +1033,10 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
         const s = from.one;
         for (let j = 0; j < n; j++) goTo(s, nth(n, from, j), points[j]);
         // (as it was, where it was: drawn as the end has it)
-        const stays = m && s.strength >= 1 && sameLook(kind, s.mark, mark, wider) && part.slice(at).every((p) => !p) && rest.slice(2 * at).every((v) => Math.abs(v) < 1e-9);
+        const stays = m && s.strength >= 1 && sameLook(kind, s.mark, mark, wider) && part.slice(at).every((p) => !p) && rest.slice(2 * at).every((v) => Math.abs(v) < 1e-9) && !clearOf(of, points).clear;
         if (stays) for (const list of [part, about, rest, start, bend]) list.length = list === part ? at : 2 * at;
         else {
-          answered.set(i, { mark, was: s.mark, at, n, from: s.strength, to: 1 });
+          answered.set(i, { mark, was: s.mark, at, n, from: s.strength, to: 1, ...clearOf(of, points) });
           tipped(tips.to, of, points, at);
           // (and the caps it had, where the end has none: they go with it)
           tipped(tips.from, s.of, Array.from({ length: n }, (_, j) => s.points[nth(n, from, j)]), at);
@@ -971,7 +1054,14 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
         continue;
       }
       // (what is drawn at an atom whose label is another, there with its letters)
-      if (lost(of)) continue;
+      if (lost(of)) {
+        // (what joins its bonds there with those, as they get there)
+        const { clear } = kind === "polys" || kind === "fills" ? clearOf(of, points) : {};
+        if (!clear) continue;
+        for (const q of points) put(0, q.x, q.y, 0, 0, q.x, q.y);
+        answered.set(i, { mark, at, n, from: 1, to: 1, clear });
+        continue;
+      }
       if (hangs(of)) {
         const flat = flatOf(of, holds, ends);
         const stem = flat ? null : stemOf(of, ends, comes);
@@ -981,12 +1071,12 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
           put(0, g.x, g.y, q.x - g.x, q.y - g.y, g.x, g.y);
         }
         const line = ofLine(kind, mark, of, ends) && (flat ? flat.over : !spansGap(of, stem, startOf));
-        answered.set(i, { mark, at, n, from: line ? 1 : 0, to: 1, ...(line ? { opens: true } : {}) });
+        answered.set(i, { mark, at, n, from: line ? 1 : 0, to: 1, ...(line ? { opens: true } : {}), ...clearOf(of, points) });
         continue;
       }
       const g = core(points);
       for (const q of points) putShape(of, fades(of) ? q : g, q);
-      answered.set(i, fades(of) ? { mark, at, n, from: 0, to: 1, ...(quick(of) ? { quick: true } : {}) } : { mark, was: none(mark), at, n, from: 1, to: 1 });
+      answered.set(i, fades(of) ? { mark, at, n, from: 0, to: 1, ...(quick(of) ? { quick: true } : {}), ...clearOf(of, points) } : { mark, was: none(mark), at, n, from: 1, to: 1, ...clearOf(of, points) });
     }
     // (what of the start has none to answer to: after its structure's own at the end)
     const leaves = new Map<number, Drawn[]>();
@@ -1033,7 +1123,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
         const g = core(there);
         there.forEach((q, k) => putShape(s.of, q, fades(s.of) ? q : g, s.points[k]));
       }
-      const d: Drawn = { mark: onto ? onto.one.mark : tip || fades(s.of) ? s.mark : none(s.mark), was: s.mark, at, n, from: s.strength, to: fades(s.of) ? 0 : 1, of: s.of, ...(quick(s.of) ? { quick: true } : {}) };
+      const d: Drawn = { mark: onto ? onto.one.mark : tip || fades(s.of) ? s.mark : none(s.mark), was: s.mark, at, n, from: s.strength, to: fades(s.of) ? 0 : 1, of: s.of, ...(quick(s.of) ? { quick: true } : {}), ...clearOf(s.of, s.points) };
       if (onto) tipped(tips.from, s.of, Array.from({ length: n }, (_, j) => s.points[nth(n, onto, j)]), at);
       putBy(leaves, to, d);
     }
@@ -1093,7 +1183,7 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
   });
   const at = new Map((end.layout.parts ?? []).map((p, k) => [p.its, k]));
   const levels = end.layout.byLevel ? [...end.layout.byLevel].map(([level, l]) => ({ level, end: l, parts: (l.parts ?? []).map((p) => at.get(p.its)!) })) : null;
-  return { end: end.layout, plan, marks, part: Int32Array.from(part), about: Float64Array.from(about), rest: Float64Array.from(rest), start: Float64Array.from(start), bend: Float64Array.from(bend), labels, parts, reach, levels, wider, inks, hung, goes: on };
+  return { end: end.layout, plan, marks, part: Int32Array.from(part), about: Float64Array.from(about), rest: Float64Array.from(rest), start: Float64Array.from(start), bend: Float64Array.from(bend), labels, parts, reach, levels, wider, inks, hung, yields, goes: on };
 }
 
 /** Half the width of a drawing's own line. */
@@ -1171,6 +1261,60 @@ function mixed(a: string, b: string, u: number): string {
   return p && q ? colourMix(p, q, u) : u < 0.5 ? a : b;
 }
 
+/** What of a bond, or of what is an atom's own, is drawn `e` of the way there as it keeps clear of letters: from where to where along it, from its atom `a` - none of it yet: null. */
+function clearAt(c: Clear, e: number): { x: number; y: number; dx: number; dy: number; least: number; most: number } | null {
+  const u = 1 - Math.cbrt(1 - e);
+  const closed = Math.max(0, Math.min(1, (u - LETTERS_GONE) / (CLOSED - LETTERS_GONE)));
+  const at = ({ from, to }: { from: Vec2; to: Vec2 }) => ({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
+  const a = at(c.a);
+  if (!c.b) return closed < 1 ? null : { ...a, dx: 1, dy: 0, least: -Infinity, most: Infinity };
+  const b = at(c.b);
+  const long = Math.hypot(b.x - a.x, b.y - a.y);
+  if (!(long > 1e-9)) return null;
+  const [dx, dy] = [(b.x - a.x) / long, (b.y - a.y) / long];
+  const off = (h: Clearing | undefined, p: Vec2, x: number, y: number): number => {
+    if (!h || closed >= 1) return -Infinity;
+    const was = typeof h.was === "number" ? h.was : outOf(h.was, p, x, y);
+    return was <= h.now ? -Infinity : was + (h.now - was) * closed;
+  };
+  const [least, most] = [off(c.atA, a, dx, dy), long - off(c.atB, b, -dx, -dy)];
+  return Math.max(least, c.cutA) < Math.min(most, long - c.cutB) - 1e-9 ? { ...a, dx, dy, least, most } : null;
+}
+
+/** `m` as far as it is `within` - its points, or its middle, along its bond -, or none of it. */
+function keptClear<T extends Mark>(m: T, within: NonNullable<ReturnType<typeof clearAt>>): T | null {
+  const { x, y, dx, dy, least, most } = within;
+  if (least === -Infinity && most === Infinity) return m;
+  const far = (q: Vec2) => (q.x - x) * dx + (q.y - y) * dy;
+  const onto = (q: Vec2, to: number): Vec2 => ({ x: q.x + dx * (to - far(q)), y: q.y + dy * (to - far(q)) });
+  if ("r" in m) {
+    const s = far(m.c);
+    return s < least || s > most ? { ...m, c: onto(m.c, Math.max(least, Math.min(most, s))) } : m;
+  }
+  const between = (p: Vec2, q: Vec2, to: number): Vec2 => {
+    const t = (to - far(p)) / (far(q) - far(p));
+    return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+  };
+  if ("points" in m) {
+    let points = m.points as readonly Vec2[];
+    for (const [to, way] of [[least, 1], [most, -1]] as const) {
+      if (!Number.isFinite(to)) continue;
+      const inside = (q: Vec2) => (far(q) - to) * way >= 0;
+      points = points.flatMap((q, i) => {
+        const p = points[(i + points.length - 1) % points.length];
+        return inside(p) === inside(q) ? (inside(q) ? [q] : []) : inside(q) ? [between(p, q, to), q] : [between(p, q, to)];
+      });
+    }
+    return points.length > 2 ? { ...m, points: points as Vec2[] } : null;
+  }
+  const [p, q] = [{ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 }];
+  const [s, t] = [far(p), far(q)];
+  if (Math.max(s, t) <= least || Math.min(s, t) >= most) return null;
+  const end = (one: Vec2, other: Vec2, at: number) => (at < least ? between(one, other, least) : at > most ? between(one, other, most) : one);
+  const [a, b] = [end(p, q, s), end(q, p, t)];
+  return { ...m, x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+}
+
 /** The drawing `e` of the way there, 0 to 1, its colours `tint` of theirs: what is on its way each at its place there, what stays as the end has it. */
 export function layoutOnWay(way: LayoutWay, e: number, tint = e): LaidOut {
   if (e >= 1) return way.end;
@@ -1201,6 +1345,8 @@ export function layoutOnWay(way: LayoutWay, e: number, tint = e): LaidOut {
   const faint: NonNullable<Layout["faint"]> = {};
   // (what is not there at this moment is left out, and each structure told how many it has of each kind then)
   let parts = way.parts;
+
+  const clearNow = new Map<Clear, ReturnType<typeof clearAt>>();
   const drawn = <T extends Mark>(kind: Kind, make: (d: Drawn) => T): T[] => {
     const list = way.marks[kind];
     let strengths: number[] | undefined;
@@ -1217,7 +1363,17 @@ export function layoutOnWay(way: LayoutWay, e: number, tint = e): LaidOut {
         left.push(i);
         continue;
       }
-      const now = d.first === "whole" ? (d.was as T) : make(d);
+      let now = d.first === "whole" ? (d.was as T) : make(d);
+      if (d.clear && !still) {
+        if (!clearNow.has(d.clear)) clearNow.set(d.clear, clearAt(d.clear, e));
+        const within = clearNow.get(d.clear);
+        const seen = within ? keptClear(now, within) : null;
+        if (!seen) {
+          left.push(i);
+          continue;
+        }
+        now = seen;
+      }
       if (d.of) going.set(now, d.of);
       const strength = still && d.opens ? 0 : (d.from + (d.to - d.from) * (d.quick ? tint : e)) * (d.shuts ? Math.min(1, Math.cbrt((1 - e) / SHUTS)) : 1);
       if (strength < 1) strengths ??= new Array<number>(out.length).fill(1);
@@ -1227,9 +1383,14 @@ export function layoutOnWay(way: LayoutWay, e: number, tint = e): LaidOut {
     if (strengths) faint[kind] = Float32Array.from(strengths);
     if (left.length) {
       let gone = 0;
-      parts = parts.map((p) => {
+      parts = parts.map((p, k) => {
+        const [from, first] = [gone, k ? way.parts[k - 1][kind] : 0];
         while (gone < left.length && left[gone] < p[kind]) gone++;
-        return gone ? { ...p, [kind]: p[kind] - gone } : p;
+        if (!gone) return p;
+        // (and whose each of the rest is, where one of its own is left out - not one gone, or of the way alone, which stand after them)
+        const told = kind === "lines" || kind === "polys" || kind === "fills" ? p.whose?.[kind] : undefined;
+        const out = told && gone > from && left[from] - first < told.length ? new Set(left.slice(from, gone).map((i) => i - first)) : null;
+        return { ...p, [kind]: p[kind] - gone, ...(out ? { whose: { ...p.whose!, [kind]: told!.filter((_, i) => !out.has(i)) } } : {}) };
       });
     }
     return out;
