@@ -262,11 +262,11 @@ export class Builder {
     return this.each(this.parts(whole), (p) => {
       // ("4-hydroxy-4-oxido-3,5-dioxa-4\u03bb5-phosphaheptane" says HO-P-O(-) with H on phosphorus: an acid's P=O is meant, or its anion, and the name does not say which)
       const odd = p.atoms.some((x, i) => {
-        const bonds = { P: 5, S: 4 }[x.el];
+        const bonds = { P: [5], S: [4, 6] }[x.el];
         if (!bonds || x.charge || x.h < 1) return false;
         const at = p.bonds.flatMap(({ a, b, order }) => (a === i ? [{ to: b, order }] : b === i ? [{ to: a, order }] : []));
         const oxygens = at.filter((b) => p.atoms[b.to].el === "O");
-        return at.reduce((n, b) => n + b.order, x.h) === bonds && oxygens.every((b) => b.order === 1) && oxygens.some((b) => p.atoms[b.to].charge < 0);
+        return bonds.includes(at.reduce((n, b) => n + b.order, x.h)) && oxygens.every((b) => b.order === 1) && oxygens.some((b) => p.atoms[b.to].charge < 0);
       });
       return odd ? this.stop(say.acidUnclear(this.said(whole.name.core.from, whole.name.core.to)), whole.name.core) : [p];
     });
