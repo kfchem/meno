@@ -694,12 +694,30 @@ opened in it too.
 **Bond keys** (users' wish, relayed by the maintainer on 2026-11-02; pressed
 again they go on round, 2026-11-04). With the pointer on a bond, 1, 2
 and 3 set its kind, and a key pressed again goes on round:
+- **The style's label weight.** A style sets its labels, and the words on the
+  page in no typeface of their own, in a weight by its number, as CSS has
+  them (100 to 1000; 400, regular, in every preset but Slides, which has 500,
+  Medium). Its settings list the weights the typeface has, by name: of IBM
+  Plex Sans four, of a typeface of the computer's its upright faces as wide
+  as its regular one (`src-tauri/src/fonts.rs` `font_weights`), and of one
+  with a single weight *Regular* and *Bold (thickened)*. A weight the
+  typeface has not is drawn in the nearest as CSS Fonts 4 finds it, and the
+  number is kept, so that it is there again with a typeface that has it. A
+  label set bold is drawn in the bold weight, where there is one and it is
+  heavier than the style's, or else in the heaviest there is; where the
+  style's own is the heaviest, a label can be set *Regular*. One place says
+  all this: `lib/chem/labelFonts.ts` `weightSet`. A program that knows a
+  typeface by its family and a bold alone is told of a weight between by that
+  face's own family, "IBM Plex Sans Medm".
 - **Label weight.** A label can be bold, for emphasis: *Label weight*, one
   row of the menu of an atom with a label, of several, of a ring with a
-  label, of a part and of whole structures, eases open to *Regular* and
-  *Bold* - *Mixed* where the labels chosen differ. An atom drawn without a
+  label, of a part and of whole structures, eases open to the weight
+  the style sets labels in (*Regular*, in Slides *Medium*) and *Bold* -
+  *Bold (thickened)* where the typeface has one weight alone and its bold is
+  made up, *Mixed* where the labels chosen differ. An atom drawn without a
   label has no such row. One undo step; saved with the atom (`Atom.weight`,
-  `"bold"`; regular is none, so that a file without any opens as it did),
+  `"bold"` or `"regular"`; none where it is as the style sets labels,
+  `DrawingStyle.labelWeight`),
   and anything else found there is left out as a file is opened or a
   drawing pasted. It is kept through moves, turning, copy and paste, a
   label typed over it, a label drawn out as its group or a group written as
@@ -3743,7 +3761,8 @@ Both go together, because both touch every layer.
 - **Where it is set.** Settings holds the application's style, and
   *Styles…* (a right-click on empty space) gives a
   document one of its own. Either is
-  a preset - ACS 1996, RSC, Wiley or Nature - and what was changed from it;
+  a preset - ACS 1996, RSC, Wiley, Nature or Slides (ACS 1996 heavier, its
+  labels in IBM Plex Sans Medium, for talks) - and what was changed from it;
   every setting has its name, description, unit and range in
   `styleFields.ts`, and the preview is drawn by the same layout as the
   canvas. The application's style is kept in `settings.json` in the app's

@@ -1565,6 +1565,7 @@ pub fn run() {
             fonts::font_families,
             labelfonts::label_fonts_installed,
             fonts::font_file,
+            fonts::font_weights,
             // uv + env
             py_env_python_path_uv,
             py_env_setup_uv,

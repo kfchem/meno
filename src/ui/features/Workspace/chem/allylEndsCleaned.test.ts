@@ -220,10 +220,12 @@ describe("a phenyl on an allyl's end beside a phosphine has room", () => {
     const { bend, apart } = measured(once);
     expect(bend).toBeCloseTo(120, 0);
     expect(apart).toBeGreaterThan(want[0] === "anti" ? 0.55 : 0.8);
-    // (the chloride and the phosphorus as far round from the allyl as each other)
+    // (the chloride and the phosphorus as far round from the allyl as each other - but for the two whose Cl would touch a methyl's line on the P
+    //  in the heavy lines and letters of Slides: a label at a metal is clear in every built-in style, whichever the page is in, so one of them is turned a step, 5 degrees)
     const [pd, star, cl, ph] = ["Pd", "*", "Cl", "P"].map((el) => once.atoms.find((a) => a.el === el)!);
     const round = (a: { x: number; y: number }) => Math.acos(((a.x - pd.x) * (star.x - pd.x) + (a.y - pd.y) * (star.y - pd.y)) / (Math.hypot(a.x - pd.x, a.y - pd.y) * Math.hypot(star.x - pd.x, star.y - pd.y)));
-    expect(round(cl)).toBeCloseTo(round(ph), 2);
+    const turned = _name.startsWith("anti on carbon 3") ? (5 * Math.PI) / 180 : 0;
+    expect(Math.abs(round(cl) - round(ph))).toBeCloseTo(turned, 2);
     // (and again, the same drawing: each atom where one of its element was, two methyls alike in either's place)
     for (const a of (await cleaned(once)).atoms) expect(Math.min(...once.atoms.map((b) => (b.el === a.el ? Math.hypot(a.x - b.x, a.y - b.y) : 9)))).toBeLessThan(0.01);
   });

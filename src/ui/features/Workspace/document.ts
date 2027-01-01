@@ -59,6 +59,7 @@ import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/
 import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
 import type { Superposition } from "../../../lib/chem/superpose";
 import { ARROW_CLEAR, inArrowReach, onArrowMiddle, wordsSet, type WordsMark } from "../../../lib/chem/captions";
+import { weightSet } from "../../../lib/chem/labelFonts";
 import { labelSetOf, type LabelWeight } from "../../../lib/chem/layout2d";
 import { isBox, isFilled, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
@@ -396,15 +397,19 @@ export function setLabelSides(doc: WorkspaceDocument, ids: Iterable<number>, sid
   return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
 }
 
-/** `doc` with the labels of the atoms `ids` set bold - or, `weight` null, regular again: a look alone (store/types `Atom.weight`; docs/EDITOR-2D.md, *Label weight*). */
+/** `doc` with the labels of the atoms `ids` set bold - or, `weight` null, regular: a look alone (store/types `Atom.weight`; docs/EDITOR-2D.md, *Label weight*). One that comes to what the style sets labels at holds none of its own. */
 export function setLabelWeight(doc: WorkspaceDocument, ids: Iterable<number>, weight: LabelWeight | null): WorkspaceDocument {
   const these = new Set(ids);
+  const { fontFamily, labelWeight } = styleOf(doc.style);
+  // (with the style's own weight the heaviest there is, its labels are the bold ones: lib/chem/labelFonts `weightSet`)
+  const styled = weightSet(fontFamily, labelWeight) === weightSet(fontFamily, labelWeight, "bold") ? "bold" : "regular";
+  const wanted = weight ?? "regular";
   let changed = false;
   const atoms = doc.model.atoms.map((a) => {
-    if (!these.has(a.id) || (a.weight ?? null) === weight) return a;
+    if (!these.has(a.id) || (a.weight ?? styled) === wanted) return a;
     changed = true;
     const { weight: _was, ...rest } = a;
-    return weight ? { ...rest, weight } : rest;
+    return wanted === styled ? rest : { ...rest, weight: wanted };
   });
   return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
 }

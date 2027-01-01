@@ -121,6 +121,10 @@ const APART = 0.3;
 const LABEL_STOPS = 0.5;
 /** A piece between two joints shorter than this, in the bond, is a joint thinning left open: `closedJoints`. */
 const JOINT_SHORT = 0.35;
+/** Two pieces in line at a crossing are one bond's where they are together no longer than this many bonds (`crossedThrough`): a carbon's two are two bonds long. */
+const CROSSED_LONG = 1.12;
+/** ... and each of a crossing's four pieces is longer than this many widths of the line: thinning leaves a joint of four as two joints nearer each other than that, and the piece between them is no bond's. */
+const CROSSED_LEAST = 3;
 /**
  * A wedge's wide end is as broad as a bond is far from its atom, and the line of the bond it meets may be drawn out of the wedge's
  * corner, not of its middle: a piece between the two, on along the wedge within `WIDE_TURN` degrees and shorter than this share of the
@@ -954,7 +958,7 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
   const { pieces } = piecesOf(nodes, chains, line0, (q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0);
   // (each piece's two ends: where pieces meet, the point found; a fork's, on its own line; a free end, on along its line to where its ink ends)
   type Laid = { piece: Piece; a: Point; b: Point; length: number };
-  const laid: Laid[] = pieces.map((p) => {
+  const cut: Laid[] = pieces.map((p) => {
     let a = p.endA ?? (p.a.free ? onLine(p.a.at, p.fit!) : p.a.at);
     let b = p.endB ?? (p.b.free ? onLine(p.b.at, p.fit!) : p.b.at);
     const l = dist(a, b) || 1;
@@ -963,6 +967,8 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     if (p.b.free) b = inkEnd(ink, patch, p.patch, b, u, 4 * line0 + 4);
     return { piece: p, a, b, length: dist(a, b) };
   });
+  // (a bond passing behind others with no gap there, cut at each of them: whole again, before anything is measured of it)
+  const laid = crossedThrough(cut, line0);
   // (how wide each is drawn along it, `line0` and the reach of its own ink clear of the lines meeting it)
   const reachOf = ({ inner }: Piece) => 2 * Math.max(...inner!.map((q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0)) + 2;
   const clear = (v: Vertex, reach: number) => (v.free ? line0 : reach + line0);
@@ -1202,6 +1208,61 @@ export function widePieces(laid: readonly { piece: Piece; a: Point; b: Point; le
       if (between(way(tip, base), way(from, to)) <= WIDE_TURN) out.add(k);
     }
   });
+  return out;
+}
+
+/**
+ * Two bonds crossing with no gap in the one behind, traced as a joint of four, each bond whole again: a bond behind others is drawn whole
+ * where its pieces between them would be too short to see, as in heavy lines. Such a joint has just four pieces, in two pairs, each pair in
+ * line within `STRAIGHT_DEG`; and one pair, between two joints, is together no longer than one bond (`CROSSED_LONG`), where a carbon's own
+ * two bonds in line are two bonds long. Each piece is longer than `CROSSED_LEAST` of `line`, the line's width. Each pair is made one piece, and a bond crossed twice is so made whole crossing by crossing, its
+ * pieces each shorter than a bond. A spiro carbon's four bonds lie in two lines too, and stay. Gives the pieces as they are then; `laid` is left as it is.
+ */
+export function crossedThrough<L extends { piece: Piece; a: Point; b: Point; length: number }>(laid: readonly L[], line: number): L[] {
+  const out = [...laid];
+  // (how long a bond of each patch is drawn: half of all that its lines between two joints draw is in lines as long or longer - so that
+  //  the short pieces, a crossing's own among them, count by how little they are)
+  const bonds = new Map<number, number>();
+  const bondOf = (patch: number): number => {
+    const known = bonds.get(patch);
+    if (known !== undefined) return known;
+    const jointed = laid.filter((l) => l.piece.patch === patch && !l.piece.a.free && !l.piece.b.free).map((l) => l.length).sort((p, q) => q - p);
+    const all = jointed.reduce((t, l) => t + l, 0);
+    let run = 0;
+    const bond = jointed.find((l) => (run += l) >= all / 2) ?? 0;
+    bonds.set(patch, bond);
+    return bond;
+  };
+  const into = new Map<Vertex, L[]>();
+  for (const l of laid) for (const v of [l.piece.a, l.piece.b]) if (!v.free) (into.get(v) ?? into.set(v, []).get(v)!).push(l);
+  for (const [v, met] of into) {
+    if (met.length !== 4 || new Set(met).size !== 4 || met.some((l) => l.length <= CROSSED_LEAST * line)) continue;
+    const from = (l: L) => (l.piece.a === v ? { p: l.a, q: l.b, far: l.piece.b } : { p: l.b, q: l.a, far: l.piece.a });
+    const inLine = (k: L, l: L) => {
+      const [f, g] = [from(k), from(l)];
+      const way = (p: Point, q: Point): Point => ({ x: (q.x - p.x) / (dist(p, q) || 1), y: (q.y - p.y) / (dist(p, q) || 1) });
+      return f.far !== g.far && between(way(f.q, f.p), way(g.p, g.q)) <= STRAIGHT_DEG;
+    };
+    const [k, ...rest] = met;
+    const other = rest.find((l) => inLine(k, l));
+    const [m, n] = rest.filter((l) => l !== other);
+    if (!other || !inLine(m, n)) continue;
+    const pairs = [[k, other], [m, n]] as const;
+    if (!pairs.some(([c, d]) => !from(c).far.free && !from(d).far.free && c.length + d.length <= CROSSED_LONG * bondOf(c.piece.patch))) continue;
+    for (const [c, d] of pairs) {
+      const [f, g] = [from(c), from(d)];
+      const ptsOf = (l: L, outward: boolean, pts: readonly Point[]) => ((l.piece.a === v) === outward ? [...pts] : [...pts].reverse());
+      const piece: Piece = { a: f.far, b: g.far, pts: [...ptsOf(c, false, c.piece.pts), ...ptsOf(d, true, d.piece.pts)], patch: c.piece.patch };
+      if (c.piece.inner && d.piece.inner) piece.inner = [...ptsOf(c, false, c.piece.inner), ...ptsOf(d, true, d.piece.inner)];
+      const joined: L = { ...c, piece, a: f.q, b: g.q, length: dist(f.q, g.q) };
+      out.splice(out.indexOf(c), 1, joined);
+      out.splice(out.indexOf(d), 1);
+      for (const [end, old] of [[f.far, c], [g.far, d]] as const) {
+        const there = into.get(end);
+        if (there) there.splice(there.indexOf(old), 1, joined);
+      }
+    }
+  }
   return out;
 }
 

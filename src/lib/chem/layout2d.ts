@@ -3,7 +3,7 @@ import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
 import { bracketLine, END_CLEAR, groupBrackets, lastBracket, UNIT_HALF, UNIT_HALF_MOST } from "./brackets";
 import { segmentsCross } from "../layout/geometry";
-import { labelFont, letterPlaces, THICKENED, type Cut as LetterCut, type LabelFont } from "./labelFonts";
+import { isHeavy, labelFont, letterPlaces, runWeight, THICKENED, weightSet, type Cut as LetterCut, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
 import {
   chargeText,
@@ -98,7 +98,7 @@ export type Atom = AtomChem & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is: drawn in it exactly. */
   highlight?: string;
-  /** Its label - its charge with it - set bold, for emphasis: a look, no chemistry. Unset, regular. */
+  /** Its label - its charge with it - set bold, for emphasis, or regular: a look, no chemistry. Unset, as the style sets labels (`LayoutOptions.labelWeight`). */
   weight?: LabelWeight;
   /** How large its structure is shown: laid out in the style so many times over (layoutStructures `magnifiedOptions`). Unset, 1. */
   magnified?: number;
@@ -232,6 +232,8 @@ export type LayoutOptions = {
   /** How long a point is, in the same units: what words on the page given a size of their own in points are set at (lib/chem/captions `wordsFontPx`). */
   pointPx?: number;
   fontPx: number;
+  /** The weight labels are set in, and words on the page with no typeface of their own, as CSS numbers weights: see `LabelSet.labelWeight`. */
+  labelWeight?: number;
   /**
    * How far a bond stops short of a label's letters. Left unset, it is 16%
    * of the font size - ACS 1996's 1.6 pt at 10 pt.
@@ -376,8 +378,10 @@ export type TextRun = {
   part?: boolean;
   /** Set in italics: the t of t-Bu, the p of p-Ts (IUPAC's Table II). */
   italic?: boolean;
-  /** Set bold, as words on the page are marked (lib/chem/captions `WordsMark`). */
+  /** Set bold, as words on the page are marked (lib/chem/captions `WordsMark`), or a label to stand out: in which of its typeface's weights, lib/chem/labelFonts `runWeight` says. */
   bold?: boolean;
+  /** The weight it is drawn in, whatever the style's and `bold` say. */
+  weight?: number;
   /** Its colour, where it is not the text's (as #rrggbb): words on the page marked so. */
   color?: string;
   /** Set in a typeface of its own, by its name, where it is not the label's: words on the page marked so. */
@@ -430,6 +434,8 @@ export type LabelSet = {
   superscriptRise?: number;
   stackSpacing: number;
   fontFamily?: string;
+  /** The weight its letters are set in, as CSS numbers weights, regular (400) when unset: of its typeface's the nearest to it, and heavier for what is set bold (lib/chem/labelFonts `weightSet`). Not of words in a typeface of their own (`inTypeface`). */
+  labelWeight?: number;
   /** Its bold and italic runs measured by the typeface's own bold and italic: see `LayoutOptions`. */
   ownCuts?: boolean;
 };
@@ -444,10 +450,11 @@ export const ACS_LABEL_SET: LabelSet = {
 };
 
 /** How labels are set under these options. */
-export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "ownCuts">): LabelSet {
+export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight" | "ownCuts">): LabelSet {
   return {
     ...(opts.labelSet ?? ACS_LABEL_SET),
     fontFamily: opts.labelSet?.fontFamily ?? opts.fontFamily ?? "Arial",
+    ...(opts.labelWeight ? { labelWeight: opts.labelWeight } : {}),
     ...(opts.ownCuts ? { ownCuts: true } : {}),
   };
 }
@@ -553,6 +560,8 @@ export type PlacedRun = {
   italic?: boolean;
   /** Bold, in a colour and in a typeface of its own: see `TextRun`. */
   bold?: boolean;
+  /** The weight its letters are drawn in, where it is neither the typeface's regular one nor the bold `bold` says. */
+  weight?: number;
   color?: string;
   family?: string;
   /** Drawn, not set in type: see `TextRun`. */
@@ -990,10 +999,13 @@ function runWidth(font: LabelFont, text: string, size: number): number {
 }
 
 /** The letters a run is set in: of its own typeface (`TextRun.family`), or the label's - bold or italic, the typeface's own, where it is set so (`LayoutOptions.ownCuts`). */
-export function runFont(run: { family?: string; bold?: boolean; italic?: boolean }, set: Pick<LabelSet, "fontFamily" | "ownCuts">): LabelFont {
+export function runFont(run: LetterCut & { family?: string }, set: Pick<LabelSet, "fontFamily" | "labelWeight" | "ownCuts">): LabelFont {
   const font = labelFont(run.family ?? set.fontFamily);
-  return set.ownCuts ? font.cut(run) : font;
+  return set.ownCuts ? font.cut({ ...run, ...runWeight(run, set) }) : font;
 }
+
+/** The set of words given a typeface of their own: in its regular weight, whatever the style's labels are set in. */
+export const inTypeface = (set: LabelSet, family: string): LabelSet => ({ ...set, fontFamily: family, labelWeight: undefined });
 
 /** How much nearer to the run before it than that one's width has it run `i` is set, in ems of the label: a count after its bracket (./countGap), both in one typeface. */
 function nearerBy(runs: readonly TextRun[], i: number, set: LabelSet): number {
@@ -1094,6 +1106,7 @@ export function placeLabel(
     sub: !!runs[i].sub,
     ...(runs[i].italic ? { italic: true } : {}),
     ...(runs[i].bold ? { bold: true } : {}),
+    ...(runs[i].mark && !set.labelWeight ? {} : runWeight(runs[i], set)),
     ...(runs[i].color ? { color: runs[i].color } : {}),
     ...(runs[i].family ? { family: runs[i].family } : {}),
     ...(runs[i].mark ? { mark: runs[i].mark } : {}),
@@ -1205,6 +1218,9 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
   return dots;
 }
 
+/** The heaviest a charge's circle and its sign are drawn, of the circle's radius: a style of heavy lines would fill it. */
+const MARK_LINE_MOST = 0.4;
+
 /**
  * The marks of the labels, drawn: a charge of one as its sign in a circle,
  * a radical as a dot, or two for a carbene's pair - in lines, shapes and
@@ -1236,8 +1252,8 @@ function labelMarks(
     for (const run of placeLabel(t, fontSize, set)) {
       if (!run.mark) continue;
       const { c, r } = markCircle(run);
-      // (a bold label's as heavy as a bond's line)
-      const light = run.bold ? 1 : 0.8;
+      // (a bold label's as heavy as a bond's line - never so heavy that the circle closes on its sign)
+      const light = Math.min(isHeavy(run) ? 1 : 0.8, (MARK_LINE_MOST * r) / lineWorld);
       const w = lineWorld * light;
       // (in its label's colour, where it has one)
       const color = t.color ? { color: t.color } : {};
@@ -3354,11 +3370,23 @@ function lineOnLetter(p: Vec2, q: Vec2, hull: readonly Vec2[], room: number): bo
 /** The elements whose hydrides are written hydrogens first: groups 16 and 17. */
 const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "Po", "F", "Cl", "Br", "I", "At"]);
 
-/** How heavy an atom's label is set (`Atom.weight`): bold; unset, regular. */
-export type LabelWeight = "bold";
+/** How an atom's label is set beside the others (`Atom.weight`): "bold", to stand out from them, or - where the style sets labels in the heaviest weight there is - "regular". In which weight that is, lib/chem/labelFonts `weightSet` says. */
+export type LabelWeight = "regular" | "bold";
+
+/** The weight the label of `a` is drawn in, as `opts` sets labels. */
+export const labelWeightAt = (a: Pick<Atom, "weight"> | undefined, opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight">): number =>
+  weightSet(labelSetOf(opts).fontFamily, opts.labelWeight, a?.weight);
 
 /** How far a bold letter's ink stands out past the regular one's, in ems: the outline the page draws a bold label with (the canvas's textBatch `BOLD`). */
 export const BOLD_GROWS = 0.035;
+
+/** A label set as its atom's own weight says: every run of it. */
+export const weightedLabel = (t: TextItem, weight: LabelWeight | undefined, opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight">): TextItem =>
+  weight === "bold"
+    ? boldLabel(t)
+    : weight === "regular" && labelWeightAt({ weight }, opts) !== labelWeightAt(undefined, opts)
+      ? { ...t, runs: (t.runs ?? [{ text: t.text }]).map((r) => ({ ...r, weight: labelWeightAt({ weight }, opts) })) }
+      : t;
 
 /** A label set bold: each of its runs. */
 export const boldLabel = (t: TextItem): TextItem => ({ ...t, runs: (t.runs ?? [{ text: t.text }]).map((r) => ({ ...r, bold: true })) });
@@ -3766,7 +3794,7 @@ export function buildTextLabels(
     out = parts;
   }
   // (a label set bold: every run of it, its charge or numbers beside it with it - a drawn mark's own strokes: `labelMarks`)
-  return atoms.some((a) => a.weight === "bold") ? out.map((t) => (atoms[t.atom ?? t.markOf ?? -1]?.weight === "bold" ? boldLabel(t) : t)) : out;
+  return atoms.some((a) => a.weight) ? out.map((t) => weightedLabel(t, atoms[t.atom ?? t.markOf ?? -1]?.weight, opts)) : out;
 }
 
 /**
@@ -3847,7 +3875,7 @@ export function labelTrims(
   // (how far a round end reaches back past where the line stops: none for a flat one)
   const cap = (opts.joinStyle ?? "round") === "round" ? lineHalfOf(opts, zoom) : 0;
   // (a bold label's letters stand out past the outlines measured, the same all round: kept clear of by as much more)
-  const heavier = (at: Atom) => (at.weight === "bold" ? BOLD_GROWS * fontWorld : 0);
+  const heavier = (at: Atom) => (isHeavy({ weight: labelWeightAt(at, opts) }) ? BOLD_GROWS * fontWorld : 0);
   /** Where a bond stops, leaving the atom along `towards`, its ink from `lo` to `hi` along `n`. */
   const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined: number) => {
     // (a label being written: on its way from what its bonds stopped short of before, `k` of the way)
@@ -5438,6 +5466,15 @@ export const CROSSING_CLEAR_FLOOR_PX = 3;
  * front: a gap as wide as a line is seen as one. Narrower, the break would be a nick, and none is made: the bond behind is drawn whole.
  */
 export const CROSSING_LEAST_GAP = 1;
+/**
+ * How many line widths long a bond crossed twice must be for both its breaks, as narrow as they come, to leave it what `brokenBehind` asks of
+ * any bond: at each end the clear space from the atom and as much again that is seen, and between the breaks as long as a break is then. 17
+ * widths. A style whose bond of the usual length is shorter than that, in widths of its own line, has heavy lines: its bonds can never
+ * keep so much, and shorter pieces do there (`CROSSING_SHORTEST_PIECE`).
+ */
+export const CROSSING_ROOM = 4 * CROSSING_CLEAR + 3 * (1 + 2 * CROSSING_LEAST_GAP);
+/** In heavy lines (`CROSSING_ROOM`), the least length of a piece between two breaks, along the bond's middle, in line widths: still plainly longer than wide, no dot. By eye, a matter of look. */
+export const CROSSING_SHORTEST_PIECE = 1.5;
 
 type Built = ReturnType<typeof buildBondPrimitives>;
 
@@ -5590,7 +5627,8 @@ export function passesBehind(bond: Bond, o: Bond, depths: readonly (number | und
  * so made leaves less than half of the bond, the breaks are narrowed instead, each still a gap seen, and the piece between them drawn. And
  * what is left always reads as the bond: where the breaks would leave too little of it, they are narrowed while each still leaves a gap
  * seen (`CROSSING_LEAST_GAP`), and past that none is made - the bond drawn whole, a stroke the front lies on left out where two others
- * are left; bonds
+ * are left. In heavy lines (`CROSSING_ROOM`), where a bond of the usual length is too short for all that, the narrowest breaks are made all
+ * the same where half of the bond is left and no piece is a dot (`CROSSING_SHORTEST_PIECE`); bonds
  * all but along each other (`CROSSING_LEAST_ANGLE_DEG`) are not cut. The band runs the whole line of the bond in front, past its atoms: where
  * a back bond crosses near the front bond's end, it is cut there as it would be at the middle. Returns the lines and shapes, and the ends the
  * breaks make (none: a cut end is finished flat by the cut).
@@ -5760,15 +5798,39 @@ function brokenBehind(
   const leastGap = CROSSING_LEAST_GAP * lineWidth;
   const seenGap = (share: number) => Math.min(...bands.map((band, k) => ((band.hi - band.lo) / 2) * share - inkHalves[k]));
   const shares = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1].filter((share) => share === 1 || seenGap(share) >= leastGap - 1e-9);
+  /**
+   * In heavy lines, the bond with its narrowest breaks where they leave it short pieces, yet all of them: at each end the clear space or more,
+   * between two breaks `CROSSING_SHORTEST_PIECE` or more, measured along the bond's middle (a slanting cut makes one side of a piece longer),
+   * and half of the bond in all. Undefined where the lines are not heavy, the bond is one of strokes or a wave, or a piece would be less.
+   */
+  const inShortPieces = () => {
+    if (strokes || NOMINAL_BOND_LENGTH >= CROSSING_ROOM * lineWidth) return undefined;
+    const share = shares[shares.length - 1];
+    const cuts = bands
+      .map((band) => {
+        const [from, by] = [acrossOf(band, p), vdot(dir, band.normal)];
+        const [middle, half] = [(band.lo + band.hi) / 2, ((band.hi - band.lo) / 2) * share];
+        return { at: (middle - from) / by, reach: half / Math.abs(by) };
+      })
+      .sort((x, y) => x.at - y.at);
+    const last = cuts[cuts.length - 1];
+    const shortest = CROSSING_SHORTEST_PIECE * lineWidth;
+    if (cuts[0].at - cuts[0].reach < clear || length - last.at - last.reach < clear) return undefined;
+    if (cuts.some((cut, k) => k > 0 && cut.at - cut.reach - cuts[k - 1].at - cuts[k - 1].reach < shortest)) return undefined;
+    const out = broken(share, shortest);
+    return !out.joined && out.kept.some((k) => k.span[1] - k.span[0] >= length / 2) && halfLeft(out) ? out : undefined;
+  };
   for (const share of shares) {
     const out = broken(share);
     if (!reads(out)) continue;
     // (two breaks made one that leave less than half of the bond: its two ends alone, far apart, are not seen for one bond - camphor laid
     // flat, a ring bond behind both methyls of its bridge. Narrowed on until the piece between them is as long as a break is then, and
-    // so is drawn; where it never is, the two stay one)
-    const parted = out.joined && !halfLeft(out) ? shares.filter((s) => s < share).map((s) => broken(s, leastBetween * s)).find((o) => !o.joined && reads(o)) : undefined;
+    // so is drawn; where it never is, the two stay one - but for heavy lines' shorter pieces)
+    const parted = out.joined && !halfLeft(out) ? (shares.filter((s) => s < share).map((s) => broken(s, leastBetween * s)).find((o) => !o.joined && reads(o)) ?? inShortPieces()) : undefined;
     return { lines: (parted ?? out).lines, polys: (parted ?? out).polys, ends: [] };
   }
+  const short = inShortPieces();
+  if (short) return { lines: short.lines, polys: short.polys, ends: [] };
   // (drawn whole, which is in front no longer shown; a bond of strokes leaves out a stroke the front's line lies on - no small cross of
   // the two - where two others are left)
   if (strokes) {
@@ -6968,7 +7030,7 @@ function paintOf({ color, halo, size }: SvgRun, thicker = 0): string {
 /** A run as an SVG's `<text>`: its spaces kept, and its letters where the canvas draws them (./svgPieces) - a reader told not to kern them again by itself, where Meno knows how they are kerned. */
 function svgText(run: SvgRun): string {
   const { x, y, size, text, font, as } = run;
-  const [first, ...rest] = svgPieces(font, text, !!(as?.bold || as?.italic));
+  const [first, ...rest] = svgPieces(font, text, !!(as?.bold || as?.italic || as?.weight));
   return (
     `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""}${font.places ? ' style="font-kerning:none"' : ""} ${run.typeface} ${paintOf(run)} text-anchor="start">${escapeXml(first.text)}` +
     rest.map((p) => `<tspan x="${x + p.at * size}">${escapeXml(p.text)}</tspan>`).join("") +
@@ -6987,6 +7049,12 @@ function svgOutlined(run: SvgRun): string {
 /** How far a text's halo reaches out round its letters, in ems of them: as the canvas's (StereoInk3D, its outline's width). */
 export const HALO_EMS = 0.12;
 
+/** The weight a run is set in, as an SVG says it: "bold", or a weight between by its number; nothing for the typeface's regular one. */
+const fontWeight = (run: PlacedRun): string => {
+  const w = run.weight ?? (run.bold ? 700 : undefined);
+  return w === undefined ? "" : ` font-weight="${w === 700 ? "bold" : w}"`;
+};
+
 /** A label as the canvas draws it: set by `placeLabel`, run by run. */
 function svgLabel(
   t: TextItem,
@@ -7001,12 +7069,12 @@ function svgLabel(
   let out = "";
   const runs = placeLabel(t, fontSize, set).filter((run) => !run.mark);
   // (each run in its typeface: its own, where it has one - letters of words marked so - or the label's)
-  if (use) for (const run of runs) noteText(use, run.family ?? family, !!run.bold, !!run.italic, xmlChars(run.text));
+  if (use) for (const run of runs) noteText(use, run.family ?? family, run, xmlChars(run.text));
   const written = (run: (typeof runs)[number], color: string, halo = false) =>
     (letters === "drawn" ? svgOutlined : svgText)({
-      x: run.x, y: -run.y, size: run.size, text: run.text, font: runFont(run, set), as: { bold: run.bold, italic: run.italic }, color, halo,
+      x: run.x, y: -run.y, size: run.size, text: run.text, font: runFont(run, set), as: { bold: isHeavy(run), italic: run.italic, weight: run.weight }, color, halo,
       typeface: `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
-        ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""}`,
+        ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${fontWeight(run)}`,
     });
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's
   // first, then every run's letters, so that no halo lies over the letters of the run before it: one outline, as the canvas sets it)
@@ -7157,7 +7225,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
       ` stroke-linejoin="miter" stroke-miterlimit="2" />`;
   });
   for (const t of layout.texts) {
-    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), letters, use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? inTypeface(set, t.family) : set, svgColor(t.color, fill), letters, use);
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
@@ -7167,7 +7235,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
   }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
-    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), letters, use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? inTypeface(set, t.family) : set, svgColor(t.color, fill), letters, use);
   }
   // (their measurements' lines and fans are in the molecules' image, in
   // depth among the atoms, and their values' chips over them: only what is
@@ -7193,7 +7261,7 @@ function svgColor(css: string | undefined, otherwise = "black"): string {
 /** A measurement's value as an SVG writes it, on its white ground. */
 function svgMeasure(m: MeasureMark, family: string | undefined, letters: SvgLetters, use?: TextUse): string {
   const box = measureLabelBox(m, family);
-  if (use) noteText(use, family ?? "Arial", false, false, xmlChars(m.text));
+  if (use) noteText(use, family ?? "Arial", {}, xmlChars(m.text));
   return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +

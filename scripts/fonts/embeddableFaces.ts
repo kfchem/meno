@@ -17,5 +17,9 @@ export function registerShippedFaces(): void {
   registerEmbeddableFace("IBM Plex Sans", { italic: true }, read(plex("IBMPlexSans-Italic.ttf")));
   registerEmbeddableFace("IBM Plex Sans", { bold: true }, read(plex("IBMPlexSans-Bold.ttf")));
   registerEmbeddableFace("IBM Plex Sans", { bold: true, italic: true }, read(plex("IBMPlexSans-BoldItalic.ttf")));
+  registerEmbeddableFace("IBM Plex Sans", { weight: 500 }, read(plex("IBMPlexSans-Medium.ttf")));
+  registerEmbeddableFace("IBM Plex Sans", { weight: 500, italic: true }, read(plex("IBMPlexSans-MediumItalic.ttf")));
+  registerEmbeddableFace("IBM Plex Sans", { weight: 600 }, read(plex("IBMPlexSans-SemiBold.ttf")));
+  registerEmbeddableFace("IBM Plex Sans", { weight: 600, italic: true }, read(plex("IBMPlexSans-SemiBoldItalic.ttf")));
   registerEmbeddableFace(EMBED_FALLBACK_FAMILY, {}, read(resolve(root, "src/assets/fonts/IBMPlexSansJP-Regular.ttf")));
 }

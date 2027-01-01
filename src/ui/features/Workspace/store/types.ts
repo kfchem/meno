@@ -128,7 +128,7 @@ export type Atom = EditorAtom & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is (#rrggbb; drawn as a light tint). */
   highlight?: string;
-  /** Its label - its charge with it - set bold, for emphasis (docs/EDITOR-2D.md, *Label weight*): a look, no chemistry. Unset, regular. */
+  /** Its label - its charge with it - set bold, for emphasis, or regular (docs/EDITOR-2D.md, *Label weight*): a look, no chemistry. Unset, as the style sets labels. */
   weight?: LabelWeight;
   /** Where it was drawn in the figure it was read from - a PDF's, or a picture (docs/PDF.md, *Stage 5*): lit there while it is under the pointer, and it while that place is. */
   seen?: FigureSpot;

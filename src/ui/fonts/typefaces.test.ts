@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * What a letter set bold or italic asks for: the typeface's own file of it, from Meno's own or the system's, read as the first letter
  * is set so and never before.
  */
-const app = vi.hoisted(() => ({ asked: [] as { family: string; bold?: boolean; italic?: boolean }[], fetched: [] as string[], preloaded: [] as string[], has: new Map<string, ArrayBuffer>() }));
+const app = vi.hoisted(() => ({ asked: [] as { family: string; weight?: number; italic?: boolean }[], fetched: [] as string[], preloaded: [] as string[], has: new Map<string, ArrayBuffer>() }));
 vi.mock("troika-three-text", () => ({
   configureTextBuilder: () => undefined,
   preloadFont: ({ font }: { font: string }, done: () => void) => {
@@ -14,9 +14,11 @@ vi.mock("troika-three-text", () => ({
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (_: string, of: { family: string; bold?: boolean; italic?: boolean }) => {
+  invoke: async (command: string, of: { family: string; weight?: number; italic?: boolean }) => {
+    const face = (weight = 400, italic = false) => app.has.get(`${of.family}${weight === 400 ? "" : weight === 700 ? " bold" : ` ${weight}`}${italic ? " italic" : ""}`);
+    if (command === "font_weights") return [400, 700].filter((w) => face(w));
     app.asked.push(of);
-    const bytes = app.has.get(`${of.family}${of.bold ? " bold" : ""}${of.italic ? " italic" : ""}`);
+    const bytes = face(of.weight, of.italic);
     if (!bytes) throw new Error("no such face");
     return bytes;
   },
@@ -91,7 +93,7 @@ describe("a typeface's own bold and italic", () => {
   it("are the system's for one of the system's: asked for by the name it was found under", async () => {
     app.has.set("Liberation Sans", PLEX).set("Liberation Sans italic", ITALIC).set("Arial italic", BOLD);
     await typefaces.cutRead("Arial", { italic: true });
-    expect(app.asked.filter((a) => a.italic)).toEqual([{ family: "Liberation Sans", bold: false, italic: true }]);
+    expect(app.asked.filter((a) => a.italic)).toEqual([{ family: "Liberation Sans", weight: 400, italic: true }]);
     const name = typefaces.cutName("Arial", { italic: true });
     expect(known().state[name]).toBe("ready");
     expect(known().urls[name]).toMatch(/^blob:/);

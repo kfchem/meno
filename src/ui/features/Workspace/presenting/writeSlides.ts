@@ -4,7 +4,7 @@
  * at a time: ./usePrints.
  */
 import { SolidsNotDrawn } from "../../../../lib/chem/layout2d";
-import { DEFAULT_LABEL_FAMILY, type Cut } from "../../../../lib/chem/labelFonts";
+import { cutCode, DEFAULT_LABEL_FAMILY, type Cut } from "../../../../lib/chem/labelFonts";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { takenBeside, withEnding } from "../../../../lib/io/beside";
 import { writeDocument } from "../../../../lib/io/writeDocument";
@@ -25,10 +25,10 @@ export async function fontOf(family: string, as: Cut = {}): Promise<FontFile | n
   await typefaceRead(family);
   const { state } = useLabelFonts.getState();
   if (state[family] !== "ready") {
-    if (!as.bold && !as.italic && (family === DEFAULT_LABEL_FAMILY || family === FALLBACK_TYPEFACE)) throw new Error("the letters of the words could not be read");
+    if (!cutCode(family, as) && (family === DEFAULT_LABEL_FAMILY || family === FALLBACK_TYPEFACE)) throw new Error("the letters of the words could not be read");
     return null;
   }
-  if (as.bold || as.italic) {
+  if (cutCode(family, as)) {
     await cutRead(family, as);
     const name = cutName(family, as);
     return useLabelFonts.getState().state[name] === "ready" ? fileAt(useLabelFonts.getState().urls[name]) : null;
