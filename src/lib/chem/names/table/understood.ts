@@ -1,3 +1,4 @@
+import { AMINO_ACYLS } from "./amino";
 import { OLDER_WAYS } from "./olderSpellings";
 import { RING_ENDS } from "./others";
 import { ON_THE_OXO } from "./wordsApart";
@@ -144,7 +145,26 @@ const ENDS_HELD: Understood[] = ([["ethan", 2], ["propan|propion", 3], ["butan|b
 /** The rings whose word has its own number before it. */
 const NUMBERED = `([1-8]-(?:${[...Object.keys(RING_ENDS), "indolyl"].join("|")}))`;
 
+/** A name that ends with an amino acid's acyl group, and what such a group is on when an amine or an amino acid by another word follows: its nitrogen (P-103.3). */
+const ACYLATING = `^(\\S*(?:${AMINO_ACYLS.map((a) => a.word).join("|")}))`;
+const ON_ITS_NITROGEN: Understood[] = ([["(?:4|gamma)-amino", "4", "but"], ["(?:2|alpha)-amino", "2", "but"]] as const).flatMap(([amino, place, chain]) =>
+  ([["(?:yric|anoic) acid", "anoic acid"], ["(?:yr|ano)ate", "anoate"], ["anal", "anal"]] as const).map(([end, now]) => ({ at: new RegExp(`${ACYLATING}-?${amino}${chain}${end}$`, "i"), as: [`${place}-[($1)amino]${chain}${now}`] })),
+);
+
 export const UNDERSTOOD: readonly Understood[] = [
+  // (a group before "thiol" is on the SH group, P-63.1.5: no ring of five atoms, whose name would end in "e")
+  { at: /^2-propenyl-1-(thiol)$/i, as: ["prop-2-ene-1-$1"] },
+  { at: /^(\S*yl|nitroso)-?thiol$/i, as: ["($1)sulfane"] },
+  { at: /^(\S*yl)-?selenol$/i, as: ["($1)selane"] },
+  ...ON_ITS_NITROGEN,
+  // (the nitrogen between two chains, by its older words: today azaniumdiyl, P-73.6)
+  { at: /\(dimethyl(?:ammonio|iminio)\)(?=-?(?:\d,\d-)?(?:eth|prop|but)ane-?(?:\d,\d-)?diyl)/i, as: ["(dimethylazaniumdiyl)"] },
+  { at: new RegExp(`${ACYLATING}-?(?:p|4)-aminobenzo(ic acid|ate)$`, "i"), as: ["4-[($1)amino]benzo$2"] },
+  { at: new RegExp(`${ACYLATING}-?(hist|trypt)amine$`, "i"), as: ["N-($1)$2amine"] },
+  // (the C=O of the residue is the ketone's own, as in the inhibitors of proteases)
+  { at: new RegExp(`${ACYLATING} chloromethyl ketone$`, "i"), as: ["($1)chloromethane"] },
+  // (two groups with a hyphen between them are the ketone's two, P-64.2.2.2)
+  { at: /^((?:\S*[a-z)\]])?phenyl|methyl|ethyl)-((?:[\d,]+|[omp]|alpha|beta)-\S*yl) ketone$/i, as: ["$1 $2 ketone"] },
   // (in general use the methyl derivatives of benzotriazole that are sold together, and no tolyl group on triazole)
   { at: /^tolyltriazole$/i, as: ["4-methyl-1H-benzotriazole", "5-methyl-1H-benzotriazole"] },
   // (the ring is in the place of phenylalanine's, P-103.2.1, and on the carbon of acetamide: on nitrogen "N" is said)
