@@ -503,8 +503,12 @@ function configured(p: Piece, name: string): Lettered {
       ofWords.push({ bond, way: cis ? 1 : -1, related: w.related, yields: w.yields, meso: false, word });
     }
   });
-  const set: { m: Mark; atom?: number; bond?: number }[] = [];
-  const marks = p.marks.filter((m) => /^[RSrsEZ]$/.test(m.label));
+  /** A letter as it is set; of "RS" or "SR" the first, and `both` is what was said: the centres that have it are a racemate's together (P-93.1.3). */
+  type Letter = Mark & { both?: string };
+  const set: { m: Letter; atom?: number; bond?: number }[] = [];
+  const marks = p.marks.flatMap((m): Letter[] => (/^[RSrsEZ]$/.test(m.label) ? [m] : /^(?:RS|SR)$/.test(m.label) ? [{ ...m, label: m.label[0], both: m.label }] : []));
+  /** The two centres of "(R,S)-" without places: one letter for each only where the two are alike. */
+  const unplaced: number[] = [];
   /** Whether a sign of a smaller part, one without a place that has only this to stand on or one with its place, is on it. */
   const saidWithin = (whole: Mark, f: { atom?: number; bond?: number }): boolean =>
     marks.some((m) => {
@@ -515,24 +519,26 @@ function configured(p: Piece, name: string): Lettered {
     });
   for (const m of marks) {
     const onBond = m.label === "E" || m.label === "Z";
-    let found: { m: Mark; atom?: number; bond?: number } | undefined;
+    let found: (typeof set)[number] | undefined;
     if (m.atom != null) {
       const between = onBond ? draft.bonds.findIndex((b, i) => double(i) && m.next != null && ((b.a === m.atom && b.b === m.next) || (b.b === m.atom && b.a === m.next))) : -1;
       const bond = onBond ? (between >= 0 ? between : draft.bonds.findIndex((b, i) => double(i) && (b.a === m.atom || b.b === m.atom))) : -1;
       if (onBond ? bond >= 0 : centre(m.atom)) found = onBond ? { m, bond } : { m, atom: m.atom };
     } else {
-      const all: { m: Mark; atom?: number; bond?: number }[] = onBond
+      const all: typeof set = onBond
         ? draft.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && says({ bond: i }) ? [{ m, bond: i }] : []))
         : draft.atoms.flatMap((_, i) => (inside(m, i) && centre(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
       // (a part in brackets that says its own, P-91.2.1.1, leaves the sign before the whole to what is not said yet)
       const open = all.length > 1 ? all.filter((f) => !saidWithin(m, f)) : all;
       const row = marks.filter((x) => x.atom == null && x.from === m.from && x.to === m.to && (x.label === "E" || x.label === "Z") === onBond);
       const each = open.length > 1 ? inRow(row.map((x) => x.label), open.map((f) => ({ m, ...f, atoms: f.bond != null ? [draft.bonds[f.bond].a, draft.bonds[f.bond].b] : [f.atom!] })), p.places) : open;
-      if (!each) throw new NotBuilt(say.manyCentres(m.label), 0, name.length, true);
+      const eitherWay = row.length === 1 ? !!m.both : row.length === 2 && row[0].label === "R" && row[1].label === "S" && !m.both;
+      if (!each) throw new NotBuilt(eitherWay ? say.racemicOrEach : say.manyCentres(m.both ?? m.label), 0, name.length, true);
       const at = open.length > 1 ? each[row.indexOf(m)] : each[0];
       found = at && { m, ...(at.bond != null ? { bond: at.bond } : { atom: at.atom }) };
+      if (eitherWay && open.length > 1 && found?.atom != null) unplaced.push(found.atom);
     }
-    if (!found) return stop(say.notACentre(m.label, m.locant));
+    if (!found) return stop(say.notACentre(m.both ?? m.label, m.locant));
     const twice = set.find((s) => s.atom === found!.atom && s.bond === found!.bond && s.m.label !== m.label);
     if (twice) stop(say.twoHands(m.locant, twice.m.label, m.label));
     set.push(found);
@@ -589,6 +595,9 @@ function configured(p: Piece, name: string): Lettered {
     for (const c of centres) draft.atoms[c.atom].volume = (way * ofL(c)) as 1 | -1;
     if (!said.length) groups.push({ kind: "or", atoms });
   }
+  const racemic = set.filter((s) => s.m.both && s.atom != null);
+  if (racemic.some((s) => s.m.from !== racemic[0].m.from)) stop(say.severalRacemic);
+  if (racemic.length) groups.push({ kind: "and", atoms: racemic.map((s) => s.atom!) });
   const sides = p.marks.filter((m) => m.label === "cis" || m.label === "trans");
   const along = sides.length > 1 && sides.every((m) => m.from === sides[0].from && m.to === sides[0].to) ? draft.bonds.flatMap((b, i) => (ofChain(draft, near, double, i) && inside(sides[0], b.a) && inside(sides[0], b.b) ? [{ bond: i, atoms: [b.a, b.b] }] : [])) : [];
   // (said of every double bond of a chain, one word for each: a ring or a double bond with more groups leaves open which are meant)
@@ -621,6 +630,8 @@ function configured(p: Piece, name: string): Lettered {
           draft.atoms[b].volume = ofL({ atom: b, neighbours: [...tb], volume: ofL({ atom: a, neighbours: [...ta], volume: 1 }) === draft.atoms[a].volume ? -1 : 1 });
   const letters = set.map(({ m, atom, bond }) => ({ label: m.label, ...(atom != null ? { atom } : { bond }) }));
   const made: Lettered = { ...input(), ...(letters.length ? { letters } : {}) };
+  if (unplaced.length && identity(made).text !== identity({ ...made, atoms: made.atoms.map((a, i) => (a.tetra && unplaced.includes(i) ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) }).text)
+    throw new NotBuilt(say.racemicOrEach, 0, name.length, true);
   // (asked only where there are two rings or more)
   const cannot = made.bonds.length > made.atoms.length ? impossibleCentres(made) : null;
   if (cannot?.size) {

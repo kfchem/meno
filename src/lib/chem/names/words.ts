@@ -61,8 +61,8 @@ const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N
 const ON_OXYGEN = /(\d+'*(?:,\d+'*)*)-O-/y;
 const LOCANTS = new RegExp(/(?:(?:[NOSP]\(\d+\)(?=[,-])|[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
 
-/** R, S, E and Z with their places, and the sides of a steroid: "(3beta,20R)-". */
-const MARK = "(?:(?:\\d+[a-z]?'*)?[RSrsEZ]|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
+/** R, S, E and Z with their places, RS and SR for a racemate (P-93.1.3), and the sides of a steroid: "(3beta,20R)-". */
+const MARK = "(?:(?:\\d+[a-z]?'*)?(?:RS|SR|[RSrsEZ])|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
 const MARKS = new RegExp(`\\(${MARK}(?:, ?${MARK})*\\)-?`, "y");
 /** The words found in one text, each place asked once; `far` is how far any word of it has reached. */
 export class Words {
@@ -245,7 +245,7 @@ export class Words {
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     if (!m) return null;
-    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map(withSides).map((d) => ({ label: d.slice(-1), locant: d.slice(0, -1) })), end: place + m[0].length };
+    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map(withSides).map((d) => { const two = /RS$|SR$/.test(d) ? 2 : 1; return { label: d.slice(-two), locant: d.slice(0, -two) }; }), end: place + m[0].length };
   }
 }
 
