@@ -8,6 +8,7 @@ import type { IdentityInput } from "../identity";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { CHARGE_NUMBER, HYDROGEN, IONS, METAL_AMIDE, PARTIAL_ESTERS } from "./table/ions";
 import * as say from "./refusals";
+import { TABLE } from "./table/index";
 
 type Read<T> = T | { stopped: { said: string; at: number; to: number } };
 
@@ -31,6 +32,11 @@ export function numbered(name: string): { name: string; charge: number } | null 
   const m = CHARGE_NUMBER.exec(name);
   return m && { name: name.slice(0, m.index), charge: Number(m[1]) * (m[2] === "+" ? 1 : -1) };
 }
+
+/** The prefixes of an acid's group that say its charge: "carboxylato". */
+const CHARGED_PREFIXES = new RegExp(TABLE.filter((r) => r.kind === "prefix" && /\[[OS]-\]/.test(r.structure ?? "") && !/\+/.test(r.structure ?? "")).map((r) => r.word).join("|"));
+/** Whether a name says each of its charges in words, so that a number behind it can only repeat them: "4-carboxylatobutanoate" is the dianion. */
+export const chargesInWords = (name: string): boolean => CHARGED_PREFIXES.test(name.toLowerCase());
 
 /** Whether a name is an ester's with one group on an acid that has room for more, and does not say that hydrogen is there: "phenyl phosphate". */
 export function oneGroupOnly(name: string, { atoms, bonds }: IdentityInput): boolean {
