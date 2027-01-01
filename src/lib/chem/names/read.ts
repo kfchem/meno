@@ -86,12 +86,17 @@ function readGiven(typed: string): NameRead {
     const none = made.find((m): m is Extract<typeof m, { cannot: unknown }> => "cannot" in m);
     return ways.length || !none ? { ways } : { stopped: { said: say.notACentre(none.cannot.label, ""), at: 0, to: text.length } };
   };
+  /** A sugar's or a nucleotide's name that is an anion's, as the salts' names have it, may stand alone too: "methyl ...pyranosiduronate". */
+  const alone = (read: ReturnType<typeof sugarNamed>, anion: () => ReturnType<typeof sugarNamed>) => {
+    const ion = !read || "stopped" in read ? anion() : null;
+    return ion && !("stopped" in ion) ? ion : read;
+  };
   /** What a name of several words is of, or null where it is no such name. */
   const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? part(of, role, plain));
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
-  const made = sugar(name) ?? peptide(name) ?? several(name);
+  const made = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
   const read = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
