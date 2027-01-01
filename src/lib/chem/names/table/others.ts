@@ -75,6 +75,7 @@ const DERIVED: Row[] = [
   row("phosphono", "prefix", "*P(=O)(O)O", "P-67.1.4.1.1", "preferred"),
   row("phosphoryl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "preferred", ["P", ""], { filled: 2 }),
   row("phosphinoyl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "preferred", ["P", ""]),
+  row("borono", "prefix", "*B(O)O", "P-67.1.4.2", "preferred"),
 ];
 
 /** Parents, groups and acids built on an atom that is not carbon. */

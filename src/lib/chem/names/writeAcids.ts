@@ -76,8 +76,9 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   const before = oxide ? CLASS.ketone : esters.length && !kept ? CLASS.carboxylicHalide : CLASS.oxoacid;
   const hidden = [...twice, ...once.filter((n) => !esters.some((e) => e.o === n.to))].map((n) => [n.to, { el: "F", hs: 0 }] as const);
   const after = oxide ? CLASS.ketone : once.length ? (esters.length ? CLASS.carbonicEster : CLASS.oxoacid) : chlorides.length ? CLASS.sulfinylHalide : CLASS.urea;
-  // (phosphorus with N, Cl or S on it has no word as a group here: beside a senior class it stays what it is without one.)
-  const own = el(x) === "P";
+  // (phosphorus with N, Cl or S on it has no word as a group here: beside a senior class it stays what it is without one. Of boron only
+  // the acid's own group is built, P-67.1.4.2)
+  const own = el(x) !== "B" || (groups.length === 1 && !esters.length);
   const group = amides.length || chlorides.length || thio.length ? { seen: m, before: after + 1 } : own ? { seen: like(new Map([[x, { el: "Ge", hs: 0 }], ...hidden])), before } : undefined;
   return { word: oxide ? PHOSPHANE_OXIDE : word, esters, kept, on: [{ atom: x, groups: groups.map((n) => n.to) }, ...amides.map(({ to: atom }) => ({ atom, groups: near[atom].filter((n) => n.to !== x).map((n) => n.to) }))], room: amides.length > 2 ? 6 : 0, seen, after, group, ...(amides.length ? { letters: true as const } : {}), ...(thio.length ? { onOxygen: true as const } : {}) };
 }

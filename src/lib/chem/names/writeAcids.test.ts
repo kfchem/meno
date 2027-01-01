@@ -97,6 +97,10 @@ test.each([
   ["P-67.1.3.2", "CCOP(=O)(OCC)OC1=NC=CC=C1", "diethyl pyridin-2-yl phosphate"],
   ["P-67.1.3.2", "CCOP(=O)(OCC)OC1=CC=CC=N1", "diethyl pyridin-2-yl phosphate"],
   ["P-41", "NC(=O)CP(Cl)Cl", "(2-amino-2-oxoethyl)phosphonous dichloride"],
+  ["P-68.1.4.2", "OC(=O)c1ccc(B(O)O)cc1[N+](=O)[O-]", "4-borono-2-nitrobenzoic acid"],
+  ["P-41", "OS(=O)(=O)c1cccc(c1)B(O)O", "3-boronobenzene-1-sulfonic acid"],
+  ["P-67.1.4.4.2", "OC(=O)CCOS(O)(=O)=O", "3-(sulfooxy)propanoic acid"],
+  ["P-67.1.4.4.2", "OC(=O)c1ccc(cc1)OS(O)(=O)=O", "4-(sulfooxy)benzoic acid"],
 ])("%s: %s is written", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
 
 // (an ester of boron or sulfur beside a senior acid, boron held by oxygen, a group of phosphorus with a carbon and an oxygen, a halogen, a nitrogen or a hydrogen on it, an ester of carbon beside an acid that keeps an OH, an anhydride, two such atoms, a ketone beside an oxide, a charge, a nitrogen of a ring, with a cyano group or a chlorine on phosphorus, an amide of phosphinous acid, bromine, sulfur beside an OH)
@@ -112,6 +116,7 @@ test.each([
   ["OC(=O)CC(P(O)(O)=O)P(O)(O)=O", "3,3-diphosphonopropanoic acid"],
   ["OC(=O)CNCP(O)(O)=O", "[(phosphonomethyl)amino]acetic acid"],
   ["OC(=O)CP(Cl)Cl", "(dichlorophosphanyl)acetic acid"],
+  ["OC(=O)c1cc(B(O)O)cc(c1)B(O)O", "3,5-diboronobenzoic acid"],
 ])("%s has a group of phosphorus or boron and is not said preferred", (s, name) => expect(named(s)).toEqual({ name, preferred: false }));
 
 // (N is senior to Si, and the group is a disiloxane's, P-21.2.3.1: its name is not built)
