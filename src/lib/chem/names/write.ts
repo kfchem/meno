@@ -295,9 +295,9 @@ class Writer {
     return (this.m.atoms[x].hs ?? 0) + more.reduce((n, b) => n + b.order, 0) - (this.four(x) ? 1 : 0) === f.h;
   }
 
-  /** An N with four bonds, which is drawn here without the charge it has in an ion: one more than a parent has room for. */
+  /** An N with four bonds, or an S with three, which is drawn here without the charge it has in an ion: one more than a parent has room for. */
   private four(x: number): boolean {
-    return this.m.atoms[x].el === "N" && !this.m.atoms[x].charge && (this.m.atoms[x].hs ?? 0) + this.near[x].reduce((n, b) => n + b.order, 0) === 4;
+    return !this.m.atoms[x].charge && (this.m.atoms[x].hs ?? 0) + this.near[x].reduce((n, b) => n + b.order, 0) === ONE_MORE[this.m.atoms[x].el];
   }
 
   /** The substituent held by `x`, on `from`. */
@@ -489,7 +489,7 @@ class Writer {
     const rings = w.rings!;
     const ringAt = (a: number) => rings.findIndex((r) => r.includes(a));
     const own = (a: number) => this.near[a].filter((n) => ringAt(n.to) === ringAt(a));
-    const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
+    const usual = w.atoms.every((a) => this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
     const between = rings.slice(1).map((r, k) => this.m.bonds.flatMap((b) => (ringAt(b.a) === k && r.includes(b.b) ? [[b.a, b.b]] : ringAt(b.b) === k && r.includes(b.a) ? [[b.b, b.a]] : []))[0]);
     const joints = new Set(between.flat());
     const saturated = w.atoms.every((a) => own(a).every((n) => n.order === 1));
@@ -549,7 +549,7 @@ class Writer {
   private cageOf(w: Way): { word: string; before: string; added: null; unsaturated: boolean; sure: boolean } {
     const size = w.atoms.length;
     const els = w.atoms.map((a) => this.m.atoms[a].el);
-    const plain = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(els[i]));
+    const plain = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && (this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(els[i])));
     const word = plain ? cageWord({ size, bonds: this.inside(w) }) : null;
     if (!word) throw new NoName(say.noRing);
     const double = this.unsaturated(w);
@@ -577,7 +577,7 @@ class Writer {
     const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
     const able = w.atoms.flatMap((a, i) => (bondsOf(els[i]) > own(a).length ? [i] : []));
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
-    const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el)) && !w.atoms.some((a) => own(a).some((n) => n.order > 2));
+    const usual = w.atoms.every((a) => this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el)) && !w.atoms.some((a) => own(a).some((n) => n.order > 2));
     const made = name && usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true }) : null;
     // (an atom inside, its place a superscript: not built)
     if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
@@ -621,7 +621,7 @@ class Writer {
     const alike = p.word === q.word;
     const name = alike ? `${p.on},${q.on}'-${SPIROBI}[${p.word}]` : `${SPIROBI.replace(/bi$/, "")}[${full(p.word)}-${p.on},${q.on}'-${q.word}]`;
     const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
-    const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el) && own(a).every((n) => n.order < 3));
+    const usual = w.atoms.every((a) => (this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el)) && own(a).every((n) => n.order < 3));
     const filled = new Set([p, q].flatMap((x) => (x.mancude ? x.atoms : [])));
     const able = w.atoms.flatMap((a, i) => (filled.has(a) && bondsOf(this.m.atoms[a].el) > own(a).length ? [i] : []));
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
@@ -1267,6 +1267,8 @@ function natural(m: IdentityInput): boolean {
   return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
 }
 
+/** The bonds of an atom whose charge is said at the end of the name and left off while the rest is written. */
+const ONE_MORE: Readonly<Record<string, number>> = { N: 4, P: 4, O: 3, S: 3, Se: 3 };
 /** What a name cannot say here, told before any is sought. */
 function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
   if (!m.atoms.length) return say.noStructure;
@@ -1282,7 +1284,7 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
   const bonds = m.atoms.map((a) => a.hs ?? 0);
   for (const b of m.bonds) for (const x of [b.a, b.b]) bonds[x] += b.order;
   const wide = (i: number) => /^(S|Se|Te)$/.test(m.atoms[i].el) && !m.atoms[i].charge && bonds[i] === 4;
-  if (m.atoms.some((a, i) => a.radical || !wide(i) && !(fourOnN && a.el === "N" && bonds[i] === 4) && valencesAt(a.el, a.charge ?? 0).length && !valencesAt(a.el, a.charge ?? 0).includes(bonds[i]))) return say.noRadicals;
+  if (m.atoms.some((a, i) => a.radical || !wide(i) && !(fourOnN && ONE_MORE[a.el] === bonds[i]) && valencesAt(a.el, a.charge ?? 0).length && !valencesAt(a.el, a.charge ?? 0).includes(bonds[i]))) return say.noRadicals;
   return m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length ? say.noConfiguration : null;
 }
 
@@ -1294,7 +1296,7 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
   const none = unsaid(m, fourOnN);
   if (none === say.noSeveral) return saltWritten(m, drafted, times);
-  if (none === say.noIons && !fourOnN) return ionWritten(m, drafted, (n) => times(n, false));
+  if (none === say.noIons && !fourOnN) return ionWritten(m, drafted, (n, grouped = false) => times(n, grouped));
   if (none) return { none };
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];
@@ -1382,7 +1384,7 @@ function ionByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charg
     const made = own(part, fourOnN);
     if (!("none" in made)) found = made;
     return made;
-  }, (n) => times(n, false));
+  }, (n, grouped = false) => times(n, grouped));
   const of = found as ByClass | null;
   return "none" in ion || !of ? { none: say.noIons } : { ...of, name: ion.name };
 }
