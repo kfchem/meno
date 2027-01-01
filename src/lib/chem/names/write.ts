@@ -544,7 +544,8 @@ class Writer {
    * A bridged ring by its descriptor (P-23.2), or a spiro one (P-24.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
    * a name of its own that has other atoms or double bonds, one with the double bonds of a benzene ring, whose places hang on how they are
    * drawn, a double bond that needs two locants, three rings or more with other atoms than carbon, and the skeletons of terpenes, tropanes,
-   * penams and cephams (P-101.2.7); nor a spiro system without carbon (P-24.2.4.2, P-24.2.4.3).
+   * penams and cephams (P-101.2.7); nor a spiro system without carbon (P-24.2.4.2, P-24.2.4.3); nor one that holds two rings of five atoms
+   * or more with one bond in common, whose bridged fused name comes before it (P-25.4, P-52.2.4.1).
    */
   private cageOf(w: Way): { word: string; before: string; added: null; unsaturated: boolean; sure: boolean } {
     const size = w.atoms.length;
@@ -560,7 +561,7 @@ class Writer {
     const at = (el: string) => els.flatMap((e, i) => (e === el ? [i + 1] : [])).join();
     const alkaloid = (word === "bicyclo[3.2.1]" && at("N") === "8") || (word === "bicyclo[3.2.0]" && at("N") === "1") || (word === "bicyclo[4.2.0]" && at("N") === "1");
     const kept = TABLE.some((r) => r.rule === "P-23.7" && r.status === "preferred" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === word);
-    const sure = this.spiro(w) ? els.includes("C") : !terpene && !alkaloid && (carbon || this.inside(w).length === size + 1) && !kept && double.length < 3 && double.every((u) => !u.locant.includes("("));
+    const sure = this.spiro(w) ? els.includes("C") : !w.open && !terpene && !alkaloid && (carbon || this.inside(w).length === size + 1) && !kept && double.length < 3 && double.every((u) => !u.locant.includes("("));
     return { word: word + (size < 5 ? stemOf(size) : bare(numeral(size))), before: carbon ? "" : replacing(els, numeral, false), added: null, unsaturated: true, sure };
   }
   private inside(w: Way): { a: number; b: number }[] {

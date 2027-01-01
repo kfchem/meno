@@ -146,7 +146,7 @@ export function cageWord({ size, bonds }: Cage): string | null {
   const near = Array.from({ length: size }, (_, i) => bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
   if (near.some((n) => n.length > 2) && near.every((n) => n.length !== 3) && near[0].length === 2) return spiroWord({ size, bonds }, near);
   const row = WORDS.find((r) => !r.spiro && r.value === bonds.length - size + 1);
-  const found = row && vonBaeyer(near.map((_, i) => i), (i) => near[i])?.find((f) => f.order.every((a, i) => a === i));
+  const found = row && vonBaeyer(near.map((_, i) => i), (i) => near[i])?.find((f) => !f.open && f.order.every((a, i) => a === i));
   if (!row || !found) return null;
   const inside = /\[(.*)\]/.exec(found.descriptor)![1].replace(/\((\d+,\d+)\)/g, "^$1");
   // (the descriptor is made into bonds again: it is this skeleton or no name)
