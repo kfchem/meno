@@ -33,6 +33,7 @@ describe("an oxide with its places after the parent's name", () => {
     ["1-acetylpiperidine 1-oxide", "The atom at 1"],
     ["pyridine 1,1-dioxide", "The atom at 1"],
     ["thiane 1,1,1-trioxide", "The atom at 1"],
+    ["1\u03bb4-thiolane 1-oxide", "The atom at 1"],
     ["pyridine 7-oxide", "Locant 7"],
     ["thiane 1-dioxide", "2 groups are named for 1 place"],
   ])("%s stops", (name, said) => {
