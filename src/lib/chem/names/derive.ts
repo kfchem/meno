@@ -56,7 +56,9 @@ function saidToday(name: string, read: (text: string) => Read): Read | null {
     if (at < 1) continue;
     const base = read(name.slice(0, at) + amide);
     if ("stopped" in base) return stopped(base);
-    const ways = base.ways.flatMap((m) => {
+    // (a group said without "N-" is the acid's first: "phenylacetohydroxamic acid")
+    const free = (m: IdentityInput) => m.atoms.some((a) => a.el === "N" && a.hs === 2);
+    const ways = [...base.ways.filter(free), ...base.ways.filter((m) => !free(m))].flatMap((m) => {
       const n = only(all(m, (i) => m.atoms[i].el === "N" && m.atoms[i].hs > 0 && near(m, i).some((x) => near(m, x.to).some((y) => y.order === 2 && m.atoms[y.to].el === "O"))));
       return n == null ? [] : [added({ ...m, atoms: m.atoms.map((a, i) => (i === n ? { ...a, hs: a.hs - 1 } : a)) }, [{ el: "O", hs: 1 }], [{ a: n, b: m.atoms.length, order: 1 }])];
     });

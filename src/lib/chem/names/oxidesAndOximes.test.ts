@@ -59,6 +59,7 @@ describe("oximes, hydrazones and hydroxamic acids (P-68.3.1, P-65.1.3.4)", () =>
     ["acetone thiosemicarbazone", "CC(C)=NNC(N)=S"],
     ["acetohydroxamic acid", "CC(=O)NO"],
     ["N-methylacetohydroxamic acid", "CC(=O)N(C)O"],
+    ["4-methoxyphenylacetohydroxamic acid", "ONC(=O)Cc1ccc(OC)cc1"],
     ["pyridine-3-carbohydroxamic acid", "ONC(=O)c1cccnc1"],
   ]);
 });
