@@ -84,7 +84,13 @@ function rowOf(word: string, ends: readonly [string, string], changes: readonly 
   // (an end cut off right beside a methyl group is two methyl groups alike: nothing is trans there until a group is on one)
   const inChain = (l: string, other: string) => near(l).some((x) => [x.a, x.b].every((n) => CHAIN.includes(n) && n !== other) && (near(l).length < 3 || near(x.a === l ? x.b : x.a).length > 1));
   const marks = bonds.filter((x) => x.double && !inRing.has(x.a) && !inRing.has(x.b) && inChain(x.a, x.b) && inChain(x.b, x.a)).map((x) => (parseInt(x.b, 10) < parseInt(x.a, 10) ? x.b : x.a));
-  if (cis.some((l) => !marks.includes(l))) return null;
+  // (what is at such an end is told apart by the group put on it: "8'-apo-...-8'-al" is trans at 9', Car-12.3)
+  const along = (l: string, other: string) => near(l).flatMap((x) => [x.a, x.b]).find((n) => n !== l && n !== other && CHAIN.includes(n));
+  const across = bonds.flatMap((x) => {
+    const [first, second, named] = [along(x.a, x.b), along(x.b, x.a), parseInt(x.b, 10) < parseInt(x.a, 10) ? x.b : x.a];
+    return x.double && !inRing.has(x.a) && !inRing.has(x.b) && first && second && !marks.includes(named) ? [{ chain: [first, x.a, x.b, second] as const, cis: cis.includes(named), named }] : [];
+  });
+  if (cis.some((l) => !marks.includes(l) && !across.some((x) => x.named === l))) return null;
   return {
     word,
     kind: "parent",
@@ -93,6 +99,7 @@ function rowOf(word: string, ends: readonly [string, string], changes: readonly 
     locants: atoms.map((l) => (unnamed.includes(l) ? "" : l)),
     marks: marks.map((l) => `${l}${cis.includes(l) ? "Z" : "E"}`).join(),
     marksYield: true,
+    ...(across.length ? { across } : {}),
     rule: changes.some((c) => c.word === CHANGED.apo) ? CAROTENE_RULES.apo : CAROTENE_RULES.parent,
     status: "read",
     source: "calculated",

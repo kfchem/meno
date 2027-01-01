@@ -32,7 +32,10 @@ describe("a carotene by its two end groups", () => {
   ])("%s", (name, smiles) => expect(ofName(name)[0]).toBe(ofSmiles(smiles)));
 
   it.each([
-    ["8'-apo-beta-caroten-8'-al", `CC1=C(C(C)(C)CCC1)${TO_10}C=O`],
+    ["8'-apo-beta-caroten-8'-al", `CC1=C(C(C)(C)CCC1)${TO_10}/C=O`],
+    ["9'-cis-8'-apo-beta-caroten-8'-al", `CC1=C(C(C)(C)CCC1)${TO_10}\\C=O`],
+    ["8'-apo-beta-carotene", `CC1=C(C(C)(C)CCC1)${TO_10}C`],
+    ["8,8'-diapocarotene-8,8'-dioic acid", "OC(=O)/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)/C(=O)O"],
     ["6,6'-diapocarotene-6,6'-dioic acid", `OC(=O)${CHAIN}C(=O)O`],
     ["14'-apo-beta-caroten-14'-al", "CC1=C(C(C)(C)CCC1)/C=C/C(C)=C/C=C/C(C)=C/C=C/C=O"],
   ])("with what is beyond a place cut off (Car-10): %s", (name, smiles) => expect(ofName(name)[0]).toBe(ofSmiles(smiles)));

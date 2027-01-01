@@ -78,7 +78,7 @@ export type Piece = {
  * A word with the configuration it says of its OWN structure (`f`, its atoms here from `from` on): `marks` are letters of that structure, not of what
  * the name makes of it. `on`: the atom a group's word is attached to. `related`: how its centres stand to each other only, each way a reading.
  */
-export type WordHands = { f: Fragment; marks: Mark[]; key: string; related: boolean; /** What the name itself says at a place goes before the word. */ yields: boolean; from: number; on: number | null };
+export type WordHands = { f: Fragment; marks: Mark[]; key: string; related: boolean; /** What the name itself says at a place goes before the word. */ yields: boolean; from: number; on: number | null; across?: Row["across"] };
 
 export const MOST_PIECES = 256;
 /** Atoms put down for one name, over all its trees: what the building and the telling apart of its structures take time by. */
@@ -1050,7 +1050,7 @@ export class Builder {
     const atoms = f.atoms.map(({ locant: _, ...a }) => a);
     const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand: row.spatial ? ("L" as const) : hand, ...(row.spatial ? { spatial: true as const } : {}), centres: f.centres }] } : {}) };
     const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(oneOn(m.slice(0, -1))) }));
-    const words: WordHands[] = marks.length ? [{ f, marks, key: `${structure ?? row.structure ?? row.skeleton}|${marks.map((m) => `${m.label}${m.atom}`).join()}`, related: !!row.related, yields: !!row.marksYield, from: 0, on: null }] : [];
+    const words: WordHands[] = marks.length ? [{ f, marks, key: `${structure ?? row.structure ?? row.skeleton}|${marks.map((m) => `${m.label}${m.atom}`).join()}`, related: !!row.related, yields: !!row.marksYield, from: 0, on: null, across: row.across }] : [];
     if (row.ester) made.esters = acidOxygens(f);
     if (row.kind !== "class" && row.kind !== "centre") return { ...made, marks: [], ...(words.length ? { words } : {}) };
     // (a class name's groups stand where its structure leaves them room)
