@@ -15,6 +15,7 @@
  * The core takes no symmetry search of its own (lib/chem/identity is outside it): the molecule's orbits come in with it, as do the CIP
  * descriptors where it has them. Without orbits every tie a rule cannot break is said (`own`), never guessed as a symmetry.
  */
+import { leastLeft, mostPairs } from "../matching";
 import { ELEMENTS } from "../elements";
 import type { ChemAtom, ChemBond } from "./graph";
 import { factsOf } from "./facts";
@@ -323,6 +324,9 @@ function vonBaeyerKind(c: Ctx, sys: { atoms: number[]; rings: number[] }): "von 
   return null;
 }
 
+/** The rings of a spiro row whose way round can be either: each doubles the numberings to compare. A row with more is over the budget. */
+const MOST_SPIRO_WAYS = 8;
+
 /**
  * A spiro system whose every component is a single ring, its rings in a row (A4.6; P-24.2.1 to P-24.2.3): from a terminal ring - the
  * smaller - at an atom next to its spiro atom, round it, through the spiro atom, by the shorter way round each ring to the next spiro atom,
@@ -330,7 +334,7 @@ function vonBaeyerKind(c: Ctx, sys: { atoms: number[]; rings: number[] }): "von 
  * (P-24.2.2.1, P-24.2.3.1), then the descriptor's numbers in the order cited (P-24.2.2.2, P-24.2.3.2). Null where the system is no spiro
  * system of single rings in a row; empty where it is one of another shape (branched: not built).
  */
-function spiroCandidates(c: Ctx, sys: { atoms: number[]; rings: number[] }): Candidate[] | null {
+function spiroCandidates(c: Ctx, sys: { atoms: number[]; rings: number[] }): Candidate[] | "over the budget" | null {
   const rings = sys.rings.map((k) => c.rings[k]);
   if (rings.length < 2) return null;
   const meets = (r: readonly number[], q: readonly number[]) => r.filter((a) => q.includes(a));
@@ -349,8 +353,14 @@ function spiroCandidates(c: Ctx, sys: { atoms: number[]; rings: number[] }): Can
     if (rings[order[0]].length > rings[order[order.length - 1]].length && sizes[0] !== sizes[1]) continue;
     const spiroAt = order.slice(0, -1).map((r, k) => meets(rings[r], rings[order[k + 1]])[0]);
     // (each middle ring's way: the shorter arc there, the longer back; both tried where alike - and the first ring's start, either side)
-    const choices = order.length;
-    for (let mask = 0; mask < 1 << choices; mask++) {
+    const even = (k: number) => {
+      const r = rings[order[k]];
+      return 2 * Math.abs(r.indexOf(spiroAt[k - 1]) - r.indexOf(spiroAt[k])) === r.length;
+    };
+    const either = order.flatMap((_, k) => (k === 0 || k === order.length - 1 || even(k) ? [k] : []));
+    if (either.length > MOST_SPIRO_WAYS) return "over the budget";
+    for (let mask = 0; mask < 1 << either.length; mask++) {
+      const turned = (k: number) => (mask & (1 << either.indexOf(k))) !== 0;
       const atoms: number[] = [];
       const arc = (ring: readonly number[], from: number, to: number, dir: 1 | -1) => {
         const n = ring.length;
@@ -365,7 +375,7 @@ function spiroCandidates(c: Ctx, sys: { atoms: number[]; rings: number[] }): Can
       };
       const firstRing = rings[order[0]];
       const s0 = spiroAt[0];
-      const dir0: 1 | -1 = mask & 1 ? 1 : -1;
+      const dir0: 1 | -1 = turned(0) ? 1 : -1;
       // (round the first ring from the spiro atom's neighbour, all the way, to the spiro atom)
       atoms.push(...arc(firstRing, s0, s0, dir0), s0);
       const back: number[][] = [];
@@ -373,14 +383,14 @@ function spiroCandidates(c: Ctx, sys: { atoms: number[]; rings: number[] }): Can
         const ring = rings[order[k]];
         const from = spiroAt[k - 1];
         if (k === order.length - 1) {
-          const dir: 1 | -1 = mask & (1 << k) ? 1 : -1;
+          const dir: 1 | -1 = turned(k) ? 1 : -1;
           atoms.push(...arc(ring, from, from, dir));
           break;
         }
         const to = spiroAt[k];
         const a1 = arc(ring, from, to, 1);
         const a2 = arc(ring, from, to, -1);
-        const [short, long] = a1.length < a2.length ? [a1, a2] : a2.length < a1.length ? [a2, a1] : mask & (1 << k) ? [a1, a2] : [a2, a1];
+        const [short, long] = a1.length < a2.length ? [a1, a2] : a2.length < a1.length ? [a2, a1] : turned(k) ? [a1, a2] : [a2, a1];
         atoms.push(...short, to);
         back.push([...long].reverse());
       }
@@ -588,45 +598,16 @@ function saturatedPositions(c: Ctx, atoms: readonly number[]): number[] {
   return atoms.filter((a) => couldHoldDouble(c, a, sys) && !c.around[a].some((b) => sys.has(b) && orderOf(c, a, b) === 2));
 }
 
-/** Whether the atoms of `atoms` that could hold a ring double bond, `out` left out, can all be paired along the system's bonds. */
-function pairable(c: Ctx, atoms: readonly number[], out: ReadonlySet<number>): boolean {
+/** The atoms of `atoms` that could hold a ring double bond, and the system's bonds. */
+function pairing(c: Ctx, atoms: readonly number[]): { can: Set<number>; bonds: { a: number; b: number }[] } {
   const sys = new Set(atoms);
-  const free = atoms.filter((a) => !out.has(a) && couldHoldDouble(c, a, sys));
-  const freeSet = new Set(free);
-  const mate = new Map<number, number>();
-  const tryAugment = (u: number, seen: Set<number>): boolean => {
-    for (const v of c.around[u]) {
-      if (!freeSet.has(v) || seen.has(v)) continue;
-      seen.add(v);
-      const w = mate.get(v);
-      if (w == null || tryAugment(w, seen)) {
-        mate.set(v, u);
-        mate.set(u, v);
-        return true;
-      }
-    }
-    return false;
-  };
-  for (const u of free) if (!mate.has(u) && !tryAugment(u, new Set([u]))) return false;
-  return true;
+  return { can: new Set(atoms.filter((a) => couldHoldDouble(c, a, sys))), bonds: atoms.flatMap((a) => c.around[a].flatMap((b) => (a < b && sys.has(b) ? [{ a, b }] : []))) };
 }
 
 /** The count k of indicated hydrogens a mancude-named system needs (K2): its atoms that could hold a double bond and cannot be paired. */
 function indicatedCount(c: Ctx, atoms: readonly number[]): number {
-  const sys = new Set(atoms);
-  const can = atoms.filter((a) => couldHoldDouble(c, a, sys));
-  for (let k = 0; k <= can.length; k++) {
-    for (const out of subsets(can, k)) if (pairable(c, atoms, new Set(out))) return k;
-  }
-  return can.length;
-}
-
-function* subsets<T>(xs: readonly T[], k: number, from = 0): Generator<T[]> {
-  if (k === 0) {
-    yield [];
-    return;
-  }
-  for (let i = from; i <= xs.length - k; i++) for (const rest of subsets(xs, k - 1, i + 1)) yield [xs[i], ...rest];
+  const { can, bonds } = pairing(c, atoms);
+  return can.size - mostPairs(can, bonds).size;
 }
 
 /** The lowest set of k saturated positions that, left out, lets every other atom be paired (A5 step 1), as keys; null where none does. */
@@ -634,8 +615,9 @@ function indicatedSet(c: Ctx, atoms: readonly number[], cand: Candidate, k: numb
   if (!k) return [];
   const key = keyIn(cand);
   const sat = saturatedPositions(c, atoms).sort((p, q) => compareKeys(key.get(p)!, key.get(q)!));
-  for (const out of subsets(sat, k)) if (pairable(c, atoms, new Set(out))) return out.map((a) => key.get(a)!);
-  return null;
+  const { can, bonds } = pairing(c, atoms);
+  const out = leastLeft(can, sat, bonds);
+  return out && out.length === k ? out.map((a) => key.get(a)!) : null;
 }
 
 /** A multiple bond's locant in an ane-named unit: its lower-numbered atom's, compound where its atoms are not numbered one after the other. */
@@ -1307,6 +1289,7 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
     return { cands, mancude: false, indicated: 0, ownAll: bridged === "bridged fused" ? "not built" : null };
   }
   const spiro = spiroCandidates(c, sys);
+  if (spiro === "over the budget") return { cands: inOrder(), mancude: false, indicated: 0, ownAll: spiro };
   if (spiro && spiro.length) return { cands: heteroFirst(spiro), mancude: false, indicated: 0, ownAll: null };
   const own = c.laid ? laidOut(c, sys) : null;
   if (own) return { cands: own.cands, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, ...(own.by ? { open: true } : {}) };
@@ -1362,12 +1345,16 @@ function meetingFirst(c: Pick<Ctx, "input" | "rings">, cands: Candidate[], sys: 
   return keepLeast(cands, (cd) => { const k = keyIn(cd); return meets.map((a) => k.get(a)!); }, compareSets);
 }
 
+/** More fused rings than this are not laid out: each way round compares every place of every ring. */
+const MOST_LAID_RINGS = 40;
+
 /**
  * A fused system of any rings of three to eight atoms numbered by its orientation (P-25.3.2.3, P-25.3.3.1): for the names that say what it is
  * fused from, and which rule decided. Null where the rules built leave two numberings of different compounds, or the shapes its rings are
  * given decide.
  */
 export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }): LaidOut | null {
+  if (sys.rings.length > MOST_LAID_RINGS) return null;
   const said: { cands: Candidate[]; key: string; open: number }[] = [];
   for (const free of [false, true]) {
     const all = orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free);
