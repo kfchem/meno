@@ -1,0 +1,78 @@
+/**
+ * Names whose parent is one atom of phosphorus, boron or sulfur with its oxygens: the acids and their esters (P-67.1.1, P-67.1.3.2, P-68.1.4.1),
+ * an oxide of phosphane, which has the ending of a ketone (P-68.3.2.3.1, P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1).
+ * The atom numbers of ../perception do not build on them. Here the atoms of such a parent are found, and a likeness of the structure is made
+ * in which they belong to no class, so that what is left can be named: its groups, and whether one of them is senior.
+ */
+import type { IdentityInput } from "../identity";
+import { CLASS } from "../perception/locantGroups";
+
+export interface AtomParent {
+  /** What the name ends with, and with groups before it in words of their own. */
+  word: string;
+  esters: { o: number; r: number }[];
+  /** The atoms groups stand on, and each one's groups. */
+  on: { atom: number; groups: number[] }[];
+  /** How many groups the parent has room for. */
+  room: number;
+  seen: IdentityInput;
+  /** The principal group of the rest may only be of a class after this one. */
+  after: number;
+}
+
+/** By the atom, its =O and its -O-: the acid, and its esters' word. */
+const ACIDS: Record<string, readonly [string, string]> = {
+  "P 1 3": ["phosphoric acid", "phosphate"],
+  "P 1 2": ["phosphonic acid", "phosphonate"],
+  "P 1 1": ["phosphinic acid", "phosphinate"],
+  "P 0 3": ["phosphorous acid", "phosphite"],
+  "B 0 3": ["boric acid", "borate"],
+  "B 0 2": ["boronic acid", "boronate"],
+  "S 2 2": ["sulfuric acid", "sulfate"],
+};
+const OXIDE = "\u03bb5-phosphanone";
+const ROW = "disiloxane";
+
+export function atomParent(m: IdentityInput): AtomParent | null {
+  const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
+  const el = (i: number) => m.atoms[i].el;
+  const plain = (i: number) => !m.atoms[i].charge;
+  const like = (change: ReadonlyMap<number, { el: string; hs: number }>): IdentityInput => ({
+    atoms: m.atoms.map((a, i) => (change.has(i) ? { ...a, ...change.get(i)!, tetra: undefined } : a)),
+    bonds: m.bonds.map((b) => (change.has(b.a) && change.has(b.b) ? { ...b, order: 1 } : b)),
+  });
+  const silicon = m.atoms.flatMap((a, i) => (a.el === "Si" ? [i] : []));
+  const between = m.atoms.findIndex((a, i) => a.el === "O" && near[i].length === 2 && near[i].every((n) => el(n.to) === "Si"));
+  if (between >= 0) {
+    // (N, P and their kin are senior to Si: P-44.1.2)
+    if (silicon.length !== 2 || m.atoms.some((a) => !/^(C|Si|O|S|F|Cl|Br|I)$/.test(a.el) || a.charge)) return null;
+    const on = silicon.map((atom) => ({ atom, groups: near[atom].filter((n) => n.to !== between).map((n) => n.to) }));
+    if (silicon.some((s) => near[s].some((n) => n.order > 1 || (n.to !== between && /^[OS]$/.test(el(n.to))))) || joined(near, silicon[0], between, silicon[1])) return null;
+    return { word: ROW, esters: [], on, room: 6, seen: like(new Map([[between, { el: "C", hs: 2 }]])), after: CLASS.amine };
+  }
+  const oxygens = (i: number) => near[i].filter((n) => el(n.to) === "O");
+  const centres = m.atoms.flatMap((a, i) => (/^[PB]$/.test(a.el) || (a.el === "S" && oxygens(i).length === 4) ? [i] : []));
+  if (centres.length !== 1) return null;
+  const x = centres[0];
+  const groups = near[x].filter((n) => el(n.to) !== "O");
+  if (!plain(x) || groups.some((n) => el(n.to) !== "C" || n.order !== 1) || near[x].some((n) => joined(near, n.to, x))) return null;
+  const twice = oxygens(x).filter((n) => n.order === 2);
+  const once = oxygens(x).filter((n) => n.order === 1);
+  if (twice.length + once.length !== oxygens(x).length || oxygens(x).some((n) => !plain(n.to))) return null;
+  const esters = once.flatMap(({ to: o }) => near[o].filter((n) => n.to !== x).map((n) => ({ o, r: n.to })));
+  // (an ester with an OH left is another name, and a group held by its C=O an anhydride's)
+  if ((esters.length && esters.length !== once.length) || esters.some(({ r }) => el(r) !== "C" || near[r].some((n) => n.order > 1 && el(n.to) !== "C"))) return null;
+  const bonds = (m.atoms[x].hs ?? 0) + groups.length + once.length + 2 * twice.length;
+  const acid = ACIDS[`${el(x)} ${twice.length} ${once.length}`];
+  const oxide = el(x) === "P" && twice.length === 1 && !once.length;
+  if (!(acid || oxide) || bonds !== (el(x) === "B" ? 3 : el(x) === "S" ? 6 : twice.length ? 5 : 3)) return null;
+  const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...twice.map((n) => [n.to, { el: "F", hs: 0 }] as const), ...once.map((n) => [n.to, esters.length ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
+  return { word: oxide ? OXIDE : acid[esters.length ? 1 : 0], esters, on: [{ atom: x, groups: groups.map((n) => n.to) }], room: 0, seen, after: oxide ? CLASS.ketone : esters.length ? CLASS.carbonicEster : CLASS.oxoacid };
+}
+
+/** Whether `a` comes back to `x` (or to `end`) by another way: the parent would be in a ring. */
+function joined(near: readonly (readonly { to: number }[])[], a: number, x: number, end = x): boolean {
+  const seen = new Set([a]);
+  for (const i of seen) for (const n of near[i]) if (!(i === a && n.to === x)) { if (n.to === end) return true; seen.add(n.to); }
+  return false;
+}

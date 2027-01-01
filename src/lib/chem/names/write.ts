@@ -9,6 +9,7 @@ import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
 import { namingOf, type Naming, type Way } from "../perception/locants";
 import { CLASS, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
+import { atomParent, type AtomParent } from "./writeAcids";
 import { hydrideUnsettled } from "./writeHydrides";
 import { saltWritten } from "./writeSalts";
 import * as say from "./refusals";
@@ -133,6 +134,17 @@ function cited(items: readonly Item[], told: (locant: string) => boolean): { tex
   return { text, order };
 }
 
+/** An ester's groups, words of their own before the acid's, in alphanumerical order (P-65.6.3.3); `placed`: with their locants where they differ. */
+function apart(items: readonly Item[], placed: boolean): string {
+  const alike = new Map<string, Item[]>();
+  for (const i of items) alike.set(i.part.text, [...(alike.get(i.part.text) ?? []), i]);
+  const told = alike.size > 1 && placed;
+  return [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
+    const many = times(g.length, g[0].part.grouped);
+    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + (many && !g[0].part.plain ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+  }).join(" ");
+}
+
 /** A parent's word with its endings, the vowels left out or put in (P-16.7, P-16.8.2). */
 function joined(start: string, endings: readonly Ending[], stem: boolean): string {
   let text = start;
@@ -161,7 +173,7 @@ class Writer {
   private readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
   readonly naming: Naming;
-  constructor(private readonly m: IdentityInput, turned = false) {
+  constructor(private readonly m: IdentityInput, turned = false, seen = m) {
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
       this.near[b.a].push({ to: b.b, order: b.order, bond: i });
@@ -176,7 +188,7 @@ class Writer {
         const l = stated(r);
         if (l) to.set(i, other[l] ?? l);
       }
-    const naming = namingOf({ atoms: m.atoms, bonds: m.bonds, orbits: symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } });
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, orbits: symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } });
     if ("stopped" in naming) throw new NoName(typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge);
     // (a centre of sulfur or nitrogen has its place inside a group's own word: not built)
     if ([...this.centres.keys()].some((i) => m.atoms[i].el !== "C")) throw new NoName(say.noConfiguration);
@@ -831,14 +843,24 @@ class Writer {
       const held = g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.find((a) => a === g.at)!;
       return { locant: w.locants[w.atoms.indexOf(held)], part: this.part(g.away!, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) };
     });
-    const alike = new Map<string, Item[]>();
-    for (const i of items) alike.set(i.part.text, [...(alike.get(i.part.text) ?? []), i]);
-    const told = alike.size > 1 && (best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
-    const words = [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
-      const many = times(g.length, g[0].part.grouped);
-      return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + (many && !g[0].part.plain ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+    const words = apart(items, best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
+    return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure) };
+  }
+
+  /** The name on a parent of ./writeAcids: its groups, and an ester's words before them. */
+  onAtoms(p: AtomParent): { name: string; sure: boolean } {
+    const first = this.naming.parents[0].principal[0];
+    if (first && first.rank <= p.after) throw new NoName(say.noClass("oxoacid"));
+    const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
+    const ways = (p.on.length > 1 ? [p.on, [...p.on].reverse()] : [p.on]).map((on) => {
+      const items = on.flatMap(({ atom, groups }, k): Item[] => groups.map((g) => ({ locant: String(2 * k + 1), part: this.part(g, atom) })));
+      const told = p.room > 0 && items.length > 1 && !(items.length === p.room && items.every((i) => i.part.text === items[0].part.text));
+      return { items, ...cited(items, () => told) };
     });
-    return { name: `${words.join(" ")} ${best.text}`, sure: sure && items.every((i) => i.part.sure) };
+    const set = (w: (typeof ways)[number]) => w.items.map((i) => Number(i.locant)).sort((a, b) => a - b);
+    const { items, text } = ways.sort((a, b) => compare(set(a), set(b)) || compare(a.order.map(Number), b.order.map(Number)))[0];
+    const esters = p.esters.map(({ o, r }): Item => ({ locant: "", part: this.part(r, o) }));
+    return { name: (esters.length ? `${apart(esters, false)} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: links < 4 && [...items, ...esters].every((i) => i.part.sure) };
   }
 }
 
@@ -907,8 +929,9 @@ export function drafted(input: IdentityInput, fourOnN = false): { name: string; 
   const groups = m.groups ?? [];
   if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
   try {
-    const writer = new Writer(m);
-    let { name, sure } = writer.name();
+    const own = groups.length ? null : atomParent(m);
+    const writer = new Writer(m, false, own?.seen);
+    let { name, sure } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;

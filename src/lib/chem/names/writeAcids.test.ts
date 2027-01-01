@@ -1,0 +1,53 @@
+/** Acids of phosphorus, boron and sulfur and their esters, oxides of phosphane and disiloxanes: each name as its rule gives it, and what is not built. */
+import { expect, test } from "vitest";
+import { fromSmiles } from "../../layout/testdata/fromSmiles";
+import { writeName } from "./write";
+
+const named = (s: string) => writeName(fromSmiles(s) as never);
+
+test.each([
+  ["P-68.3.2.3.1", "CP(C)(C)=O", "trimethyl-\u03bb5-phosphanone"],
+  ["P-74.2.1.4", "O=P(c1ccccc1)(c1ccccc1)c1ccccc1", "triphenyl-\u03bb5-phosphanone"],
+  ["P-74.2.1.4", "CCCCP(=O)(CCCC)CCCC", "tributyl-\u03bb5-phosphanone"],
+  ["P-74.2.1.4", "CP(=O)(c1ccccc1)c1ccccc1", "methyldi(phenyl)-\u03bb5-phosphanone"],
+  ["P-67.1.1", "CCP(O)(O)=O", "ethylphosphonic acid"],
+  ["P-67.1.1", "CCP(O)(=O)CC", "diethylphosphinic acid"],
+  ["P-67.1.4", "CP(O)(O)=O", "methylphosphonic acid"],
+  ["P-67.1.1", "OP(O)(=O)c1ccccc1", "phenylphosphonic acid"],
+  ["P-67.1.1", "COc1ccc(cc1)P(O)(O)=O", "(4-methoxyphenyl)phosphonic acid"],
+  ["P-67.1.1", "NCP(O)(O)=O", "(aminomethyl)phosphonic acid"],
+  ["P-67.1.1", "CP(O)(=O)c1ccccc1", "methyl(phenyl)phosphinic acid"],
+  ["P-68.1.4.1", "CB(O)O", "methylboronic acid"],
+  ["P-68.1.4.1", "OB(O)c1ccccc1", "phenylboronic acid"],
+  ["P-68.1.4.1", "Cc1ccc(cc1)B(O)O", "(4-methylphenyl)boronic acid"],
+  ["P-68.1.4.1", "OB(O)c1ccc(O)cc1", "(4-hydroxyphenyl)boronic acid"],
+  ["P-68.1.4.1", "OB(O)c1cccnc1", "(pyridin-3-yl)boronic acid"],
+  ["P-68.1.4.1", "O=Cc1ccc(cc1)B(O)O", "(4-formylphenyl)boronic acid"],
+  ["P-67.1.3.2", "COP(OC)OC", "trimethyl phosphite"],
+  ["P-67.1.3.2", "COP(=O)(OC)OC", "trimethyl phosphate"],
+  ["P-67.1.3.2", "CCOP(=O)(OC)Oc1ccccc1", "ethyl methyl phenyl phosphate"],
+  ["P-67.1.3.2", "CCOP(C)(=O)OCC", "diethyl methylphosphonate"],
+  ["P-67.1.3.2", "ClCCOP(=O)(OCCCl)OCCCl", "tris(2-chloroethyl) phosphate"],
+  ["P-67.1.3.2", "CCOP(=O)(Cc1ccccc1)OCC", "diethyl benzylphosphonate"],
+  ["P-67.1.3.2", "COP(=O)(c1ccccc1)c1ccccc1", "methyl diphenylphosphinate"],
+  ["P-67.1.3.2", "COS(=O)(=O)OC", "dimethyl sulfate"],
+  ["P-67.1.3.2", "COB(OC)OC", "trimethyl borate"],
+  ["P-67.1.3.2", "CC(C)OB(OC(C)C)OC(C)C", "tri(propan-2-yl) borate"],
+  ["P-67.1.3.2", "COB(OC)c1ccccc1", "dimethyl phenylboronate"],
+  ["P-21.2.3.1", "C[Si](C)(C)O[Si](C)(C)C", "hexamethyldisiloxane"],
+  ["P-21.2.3.1", "C[SiH](C)O[SiH](C)C", "1,1,3,3-tetramethyldisiloxane"],
+  ["P-41", "OB(O)c1ccc(cc1)C(N)=O", "(4-carbamoylphenyl)boronic acid"],
+  ["P-21.2.3.1", "C[SiH2]O[Si](C)(C)C", "1,1,1,3-tetramethyldisiloxane"],
+  ["P-31.1.4", "CC[SiH2]O[SiH2]C", "1-ethyl-3-methyldisiloxane"],
+  ["P-21.2.3.1", "CC[SiH2]O[SiH3]", "ethyldisiloxane"],
+  ["P-31.1.4", "CC[SiH2]O[SiH](C)C", "3-ethyl-1,1-dimethyldisiloxane"],
+  ["P-41", "CP(C)(=O)CO", "(hydroxymethyl)di(methyl)-\u03bb5-phosphanone"],
+])("%s: %s is written", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
+
+// (a senior acid or ester beside it, an OH left beside an ester, an anhydride, two such atoms, a ketone beside an oxide, a charge)
+test.each(["OC(=O)c1ccc(cc1)B(O)O", "CCOP(=O)(OCC)CC(=O)OCC", "CCOP(=O)(O)OCC", "CC(=O)OP(=O)(O)O", "OP(O)(=O)CP(O)(O)=O", "CC(=O)CP(C)(C)=O", "COP(=O)(OC)N(C)C", "CC(=O)OP(=O)(OC)OC", "CP(C)(=O)CP(C)C"])("%s is refused in words", (s) => expect(named(s)).toHaveProperty("none"));
+
+// (N is senior to Si, and the group is a disiloxane's, P-21.2.3.1: its name is not built)
+test("a disiloxane on a ring with nitrogen is a group, and its name is not said preferred", () => expect(named("C[SiH2]O[SiH2]c1ccccn1")).toEqual({ name: "2-{[(methylsilyl)oxy]silyl}pyridine", preferred: false }));
+
+test("an ester that keeps an OH is refused as what it is", () => expect(named("CCOP(=O)(O)OCC")).toEqual({ none: "Meno does not name acids of phosphorus, boron and arsenic yet." }));
