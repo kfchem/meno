@@ -29,7 +29,7 @@ export function baseWith(word: string, at: string, parts: readonly string[], gro
   for (const s of said) if (!row.locants!.includes(s.at) && !(s.at in forms)) s.at = s.at.replace(/^N/, "");
   const wanted = said.filter((s) => !CHANGES.includes(s.what) && s.at in forms);
   if (new Set(wanted.map((s) => s.at)).size > 1) return null;
-  const form: Pick<Row, "structure" | "locants"> = wanted.length ? forms[wanted[0].at] : row;
+  const form: Pick<Row, "structure" | "locants"> & { cation?: true } = wanted.length ? forms[wanted[0].at] : row;
   const atoms: Atom[] = [];
   const end = form.structure!.replace(/([^A-Z]*)([A-Z])(\d*)/g, (_, before: string, el: string, rings: string) => (atoms.push({ before, el, rings, on: [] }), ""));
   const index = (place: string) => (place ? form.locants!.indexOf(place) : -1);
@@ -71,6 +71,8 @@ export function baseWith(word: string, at: string, parts: readonly string[], gro
     } else {
       const line = groupOf(s.what);
       if (!line) return null;
+      // (not where a hydro has made the place one with a hydrogen to give)
+      if (form.cation && s.at === wanted[0].at && (double(i) || double(i + 1))) atom.el = "[N+]";
       atom.on.push(line);
     }
   }

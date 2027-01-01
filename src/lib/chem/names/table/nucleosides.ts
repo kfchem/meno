@@ -31,10 +31,11 @@ const PURINE = ["9", "8", "7", "5", "4", "3", "2"];
  * The form of a base that has a place for a group where its usual form has none: with the group on a nitrogen atom of the ring the amino group is
  * an imino group, and with the group on an oxygen atom the hydrogen beside it is gone.
  */
-export const FORMS: Readonly<Record<string, Readonly<Record<string, { structure: string; locants: readonly string[] }>>>> = {
+export const FORMS: Readonly<Record<string, Readonly<Record<string, { structure: string; locants: readonly string[]; cation?: true }>>>> = {
   adenine: { "1": { structure: "N1C=NC2=C1N=CNC2=N", locants: [...PURINE, "1", "6", "N6"] } },
   cytosine: { "3": { structure: "N1C(=O)NC(=N)C=C1", locants: ["1", "2", "", "3", "4", "N4", "5", "6"] } },
-  guanine: { O6: { structure: "N1C=NC2=C1N=C(N)N=C2O", locants: [...PURINE, "N2", "1", "6", "O6"] } },
+  // (a group on 7 takes no hydrogen away, and the name says none is gone: the base is a cation, as "7-methylguanosine 5'-(dihydrogen phosphate)" has it)
+  guanine: { "7": { structure: "N1C=NC2=C1N=C(N)NC2=O", locants: [...PURINE, "N2", "1", "6", ""], cation: true }, O6: { structure: "N1C=NC2=C1N=C(N)N=C2O", locants: [...PURINE, "N2", "1", "6", "O6"] } },
   hypoxanthine: { O6: { structure: "N1C=NC2=C1N=CN=C2O", locants: [...PURINE, "1", "6", "O6"] } },
   uracil: { O4: { structure: "N1C(=O)N=C(O)C=C1", locants: ["1", "2", "", "3", "4", "O4", "5", "6"] }, O2: { structure: "N1C(O)=NC(=O)C=C1", locants: ["1", "2", "O2", "3", "4", "", "5", "6"] } },
   thymine: { O4: { structure: "N1C(=O)N=C(O)C(C)=C1", locants: ["1", "2", "", "3", "4", "O4", "5", "", "6"] }, O2: { structure: "N1C(O)=NC(=O)C(C)=C1", locants: ["1", "2", "O2", "3", "4", "", "5", "", "6"] } },

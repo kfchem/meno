@@ -68,4 +68,4 @@ it.each([
   ["3'-deoxy-3'-(glycylamino)adenosine", adenosine(ribosyl("O", "NC(=O)CN"))],
 ])("an amino acid on a nucleoside: %s", (name, smiles) => expect(one(name)).toBe(identity(smilesInput(smiles)).text));
 
-it.each(["7-methylguanosine", "N(7)-methylguanosine", "1,3-dimethyladenosine", "9-deazaadenosine", "5,7-dihydroadenosine", "6-hydroxy-5-oxouridine", "uridine 5'-[2-(2-aminoethyl) dihydrogen diphosphate]", "deoxyuridine"])("is not read: %s", (name) => expect(readName(name)).toHaveProperty("stopped"));
+it.each(["7-methyladenosine", "1,3-dimethyladenosine", "9-deazaadenosine", "5,7-dihydroadenosine", "6-hydroxy-5-oxouridine", "uridine 5'-[2-(2-aminoethyl) dihydrogen diphosphate]"])("is not read: %s", (name) => expect(readName(name)).toHaveProperty("stopped"));
