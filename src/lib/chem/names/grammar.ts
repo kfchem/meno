@@ -332,7 +332,7 @@ export class Grammar {
       if (onRing(item) && this.low[end] === "-")
         for (const next of this.item(end + 1)) {
           const { group } = next.item;
-          if (next.item.held || next.item.locants || group === "acid hydrogen" || group.loose !== "row" || !isPhenyl(group.core) || !group.items.length || !group.items.every(onRing)) continue;
+          if (next.item.held || next.item.locants || group === "acid hydrogen" || !rowOnPhenyl(group) || !group.items.length || !group.items.every(onRing)) continue;
           if (group.items.some((x) => x.locants!.some((l) => item.locants!.includes(l)))) continue;
           out.push({ end: next.end, item: { from: at, to: next.end, locants: null, n: 1, group: { ...group, items: [item, ...group.items] } } });
         }
@@ -645,6 +645,9 @@ const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence
 export const isAlkyl = ({ base, end }: Core): boolean => (!end || (end.row.kind === "valence" && !end.row.structure)) && ("size" in base ? !base.ring && !base.atoms.length : "row" in base && /^\*C[C()=#/\\]*$/.test((base.isomer ? base.row.isomers![base.isomer] : base.row.structure) ?? ""));
 /** "phenyl" by itself, and a group on places that are its own. */
 export const isPhenyl = ({ base, end }: Core): boolean => !end && "row" in base && base.row.structure === "*C1=CC=CC=C1";
+/** Phenyl, or a group that ends in one: what stands before "benzyl", "benzylidene", "phenoxy", "anilino" and "benzoyl" has its places on that ring (P-29.6.2.1). */
+const endsInPhenyl = ({ base, end }: Core): boolean => !end && "row" in base && /^\*(?:=?C|C\(=O\)|[ON])?C1=CC=CC=C1$/.test(base.row.structure ?? "");
+export const rowOnPhenyl = ({ core, loose }: Group): boolean => (loose === "row" || loose === "acyl") && endsInPhenyl(core);
 export const onRing = ({ locants, bridge }: Item): boolean => !!locants?.length && !bridge && locants.every((l) => /^[2-6]$/.test(l));
 const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !/(?:^|[^=])N/.test(end.row.structure!) : "row" in base && !!base.row.acyl);
 /** Whether a group is a chain's on a sulfonyl or sulfinyl group: what stands right before "methylsulfonyl" is on its carbon, as before an acyl word. */

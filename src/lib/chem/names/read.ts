@@ -734,10 +734,11 @@ function inRing(near: number[][], a: number, b: number): number[] | null {
   return ring;
 }
 
-/** A double bond with one group at each end and in no ring: the two groups "cis" or "trans" is said of. */
+/** A double bond with one group at each end, in no ring and not one of two at one carbon: the two groups "cis" or "trans" is said of. */
 const ofChain = (d: Draft, near: number[][], double: (i: number) => boolean, i: number): boolean => {
   const { a, b } = d.bonds[i];
-  return double(i) && near[a].length === 2 && near[b].length === 2 && !inRing(near, a, b);
+  const cumulated = d.bonds.some((o, k) => k !== i && o.order === 2 && [o.a, o.b].some((x) => x === a || x === b));
+  return double(i) && !cumulated && near[a].length === 2 && near[b].length === 2 && !inRing(near, a, b);
 };
 
 /** The two places "cis" or "trans" speaks of (P-91.2.1.2.1), where there is only one such pair: a double bond with one group at each end, or two centres of one ring. */

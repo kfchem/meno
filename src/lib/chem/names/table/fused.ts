@@ -195,7 +195,7 @@ export const FUSED: Row[] = [
   fused("phenanthrolin(e)", { isomers: Object.fromEntries(PHENANTHROLINES.map((p) => [p, phenanthroline(p)])) }),
   entered("acridin(e)", "acridine"),
   entered("phenanthridin(e)", "phenanthridine"),
-  entered("carbazol(e)", "9H-carbazole", { hydrogen: "9" }),
+  entered("carbazol(e)", "9H-carbazole", { hydrogen: "9", heldBy: "9" }),
   entered("phenoxazin(e)", "10H-phenoxazine", { hydrogen: "10", rule: "P-25.2.2.3" }),
   entered("phenothiazin(e)", "10H-phenothiazine", { hydrogen: "10", rule: "P-25.2.2.3" }),
   fused("pteridin(e)", { structure: "N1CNCC2C1NCCN2" }),

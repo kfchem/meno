@@ -72,7 +72,7 @@ export const RINGS: Row[] = [
   mancude("thiophen(e)", "S1C=CC=C1"),
   mancude("selenophen(e)", "[Se]1C=CC=C1"),
   mancude("tellurophen(e)", "[Te]1C=CC=C1"),
-  mancude("pyrrol(e)", "N1C=CC=C1", { hydrogen: "1" }),
+  mancude("pyrrol(e)", "N1C=CC=C1", { hydrogen: "1", heldBy: "2" }),
   mancude("imidazol(e)", "N1C=NC=C1", { hydrogen: "1", heldBy: "1" }),
   mancude("pyrazol(e)", "N1N=CC=C1", { hydrogen: "1", heldBy: "1" }),
   ...CHALCOGENS.flatMap(([w, el]) => [mancude(`${w}azol(e)`, `${el}1C=NC=C1`, general), mancude(`${iso(w)}azol(e)`, `${el}1N=CC=C1`, general)]),

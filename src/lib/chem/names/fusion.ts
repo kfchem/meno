@@ -9,7 +9,7 @@ import { outlineOf } from "../perception/locantFusion";
 import { fusionNumbering } from "../perception/locants";
 import * as say from "./refusals";
 import { arrangements } from "./rings";
-import { fragmentOf, rowOfFusion, type Row } from "./table";
+import { beforeVowel, fragmentOf, rowOfFusion, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { ANNULENE, CONTRACTED, HYDROCARBONS } from "./table/fusion";
 import { STEMS } from "./table/rings";
@@ -77,7 +77,7 @@ export class Fusions {
         const how = this.descriptor(first.end);
         if (!how) continue;
         // (rings of carbon alone need no letter: "benzo[7]annulene", P-25.3.8)
-        if (n === 1 && first.part.plain && this.low.startsWith(ANNULENE, how.end)) {
+        if (n === 1 && first.part.plain && this.annulene(how.end)) {
           for (const base of this.base(first.end)) out.push(...this.fused(place, base, [{ part: first.part, side: "a" }], 1));
           continue;
         }
@@ -210,13 +210,18 @@ export class Fusions {
     return [...this.base(at).filter(({ part }) => part.bonds.length > part.els.length), ...this.at(at).map(({ row, end, whole }) => ({ part: partOf(row), end, whole }))];
   }
 
+  /** The word "annulene" at `at`, or what is left of it before a vowel (P-16.7). */
+  private annulene(at: number): { end: number; whole: boolean } | null {
+    const end = at + ANNULENE.length;
+    if (this.low.startsWith(ANNULENE, at)) return { end, whole: true };
+    return this.low.startsWith(ANNULENE.slice(0, -1), at) && beforeVowel(this.low, end - 1) ? { end: end - 1, whole: false } : null;
+  }
+
   /** The ring that others are fused to. */
   private base(at: number): (Named & { whole: boolean })[] {
     const { key, from } = this.places(at);
-    if (key && this.low.startsWith(ANNULENE, from)) {
-      const end = from + ANNULENE.length;
-      return [{ part: plain(Number(key)), end, whole: true }];
-    }
+    const annulene = key ? this.annulene(from) : null;
+    if (annulene) return [{ part: plain(Number(key)), ...annulene }];
     const kept = this.words().at(from, "parent").filter((f) => f.row.mancude && !f.row.attached).flatMap((f) => this.ofRow(f.row, key, from, f.end).map((part) => ({ part, end: f.end, whole: !f.elided })));
     return kept.length ? kept : this.byAtoms(from, key, "", at);
   }

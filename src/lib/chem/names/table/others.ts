@@ -84,12 +84,14 @@ const THIO_ESTERS: Row[] = ([
   ["phosphoramidothioat(e)", [["S=P(O)(O)N", " - - O O N"], ["O=P(O)(S)N", " - - O S N"]]],
   ["carbamothioat(e)", [["OC(=S)N", " O - - N"], ["SC(=O)N", " S - - N"]]],
   ["carbamodithioat(e)", [["SC(=S)N", " S - - N"]]],
+  ["thiocarbamat(e)", [["OC(=S)N", " O - - N"], ["SC(=O)N", " S - - N"]]],
+  ["dithiocarbamat(e)", [["SC(=S)N", " S - - N"]]],
   ["carbonothioat(e)", [["OC(=S)O", " O - - O"], ["OC(=O)S", " O - - S"]]],
   ["carbonodithioat(e)", [["OC(=S)S", " O - - S"], ["SC(=O)S", " S - - S"]]],
   ["carbonotrithioat(e)", [["SC(=S)S", " S - - S"]]],
 ] as const).map(([w, forms]) => {
   const [first, ...rest] = forms.map(([structure, l]) => ({ structure, locants: l.trim().split(" ").map((x) => (x === "-" ? "" : x)) }));
-  return row(w, "functional", first.structure, w.startsWith("carb") ? "P-65.6.3.3.7.2.1" : "P-67.1.3.2", w.startsWith("thio") ? "read" : "general", first.locants, { ester: true, ...(rest.length ? { swapped: rest } : {}) });
+  return row(w, "functional", first.structure, w.includes("carb") ? "P-65.6.3.3.7.2.1" : "P-67.1.3.2", /^(?:di)?thio/.test(w) ? "read" : "general", first.locants, { ester: true, ...(rest.length ? { swapped: rest } : {}) });
 });
 
 /** Their halides (P-67.1.2.5) and amides (P-67.1.2.6), and the acids as groups (P-67.1.4.1.1). */

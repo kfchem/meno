@@ -15,7 +15,7 @@ import { THIOPHENYL } from "./table/everyday";
 import type { Cage } from "./cages";
 import { letterIsOf, placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
-import { isAlkyl, isPhenyl, onParent, onRing, OverBudget } from "./grammar";
+import { isAlkyl, onParent, onRing, OverBudget, rowOnPhenyl } from "./grammar";
 import { HYDRONATED, recharged, YLIUM } from "./ions";
 import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
@@ -248,11 +248,13 @@ type Way = { without: ReadonlySet<number>; doubled: readonly number[] };
 
 /**
  * The place a ring's group without one is held by in general use; null where there is no such use. Of a ring by its own word the table says it; a
- * triazole is held by the nitrogen that has its hydrogen, and so is an azepine with hydro prefixes, which is an amine like piperidine.
+ * triazole, benzotriazole too, is held by the nitrogen that has its hydrogen, and so is an azepine with hydro prefixes, which is an amine like piperidine.
  */
 function heldBy(r: Bare, row: Row | undefined, hydrogens: readonly string[], hydro: boolean): string | null {
   const isN = (l: string) => r.atoms[r.locants.indexOf(l)]?.el === "N";
   const own = hydrogens.find(isN);
+  // (benzotriazole, like 1H-1,2,3-triazole)
+  if (r.bonds.length === r.atoms.length + 1 && r.atoms.length === 9 && r.atoms.filter((a) => a.el === "N").length === 3 && ["1", "2", "3"].every(isN)) return own ?? "1";
   if (row) return row.heldBy ? (own && isN(row.heldBy) ? own : row.heldBy) : null;
   if (r.bonds.length !== r.atoms.length || r.atoms.some((a) => a.el !== "C" && a.el !== "N")) return null;
   const size = r.atoms.length;
@@ -460,7 +462,7 @@ export class Builder {
     const aside = foremosts.some(({ item, first, on }) => item.strung && this.sideBySide(g, first, first.locants, on));
     const chained = g.items.some((i) => i.group !== "acid hydrogen" && i.group.loose && i.group.items.length > 0 && this.name[i.to - 1] !== ")" && this.sideBySide(g, i.group.items[0], i.locants, i.group));
     // (of two places said one after the other before "phenyl", one on the parent and one on the ring)
-    const split = g.items.slice(1).some(({ group, locants, held }, i) => !held && !locants && group !== "acid hydrogen" && group.loose === "row" && isPhenyl(group.core) && group.items.length > 0 && group.items.every(onRing) && onRing(g.items[i]) && this.name[g.items[i].to] === "-");
+    const split = g.items.slice(1).some(({ group, locants, held }, i) => !held && !locants && group !== "acid hydrogen" && rowOnPhenyl(group) && group.items.length > 0 && group.items.every(onRing) && onRing(g.items[i]) && this.name[g.items[i].to] === "-");
     if (chained || split || (THIOPHENYL === this.name.slice(g.core.from, g.core.to).toLowerCase() && g.loose && isAlkylItem(g.items[0]))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "strung") }));
     // (an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3: "2-methylthioacetamide" is (methylthio)acetamide)
     if ("row" in g.core.base && g.core.base.row.structure === "NC(=S)C" && g.items.some((i) => isAlkylItem(i) && !onNitrogen(i))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "longer") }));
@@ -1022,9 +1024,9 @@ export class Builder {
     const all = !end || (!need && !end.locants) ? [null] : end.locants ? [end.locants] : choices(r.atoms.map((a, i) => (r.locants[i] ? Math.floor(a.h / need) : 0)), end.n).map((w) => w.map((i) => r.locants[i]));
     // (a place that needs no more hydrogen goes before one that does: a pyridinecarbonitrile is not on nitrogen)
     const least = Math.min(...all.map((ls) => (ls ? forced(ls).length : 0)));
-    // (but the nitrogen with the ring's own hydrogen is one too where general use holds the ring by it: "imidazolyl")
+    // (but the nitrogen with the ring's own hydrogen is one too where general use holds the ring by it, "imidazolyl", and after the carbon in use: "pyrrolyl")
     const meant = end?.row.kind === "valence" && need === 1 && end.n === 1 && !end.locants ? heldBy(r, row, said, hydro.length > 0) : null;
-    const places = all.filter((ls) => !ls || forced(ls).length === least || ls[0] === meant);
+    const places = all.filter((ls) => !ls || forced(ls).length === least || ls[0] === meant || (meant && ls[0] === row?.hydrogen));
     const out = places.flatMap((locants) => {
       const given = new Set([...said, ...hydro.flatMap((h) => h.locants ?? [])].map(at));
       for (const l of forced(locants ?? [])) given.add(at(l));
