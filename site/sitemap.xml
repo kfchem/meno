@@ -190,6 +190,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/figures-from-files/"/>
   </url>
   <url>
+    <loc>https://kfchem.github.io/meno/manual/en/web-pages/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/web-pages/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/web-pages/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/web-pages/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/web-pages/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/web-pages/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/web-pages/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/web-pages/"/>
+  </url>
+  <url>
     <loc>https://kfchem.github.io/meno/manual/en/plugins/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/plugins/"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/plugins/"/>
@@ -212,18 +224,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/settings/"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/settings/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/settings/"/>
-  </url>
-  <url>
-    <loc>https://kfchem.github.io/meno/manual/en/web-pages/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/web-pages/"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/web-pages/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/web-pages/"/>
-  </url>
-  <url>
-    <loc>https://kfchem.github.io/meno/manual/ja/web-pages/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/web-pages/"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/web-pages/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/web-pages/"/>
   </url>
   <url>
     <loc>https://kfchem.github.io/meno/manual/en/agents/</loc>

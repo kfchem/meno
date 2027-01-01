@@ -1,6 +1,6 @@
 {
   "languages": ["en", "ja"],
-  "pages": ["installing", "drawing", "projections", "stereochemistry", "3d", "pictures", "workflows", "steps", "calculations", "conversations", "pdfs", "slides", "files", "figures-from-files", "plugins", "settings", "web-pages", "agents"],
+  "pages": ["installing", "drawing", "projections", "stereochemistry", "3d", "pictures", "workflows", "steps", "calculations", "conversations", "pdfs", "slides", "files", "figures-from-files", "web-pages", "plugins", "settings", "agents"],
   "script": "meno/meno-workspace.js",
   "words": {
     "en": {
