@@ -25,8 +25,8 @@ const AMINO: Amino[] = [
   { stem: "histidin", side: "CC1=CNC=N1", locants: ["\u03b2", "4", "5", "N\u03c4", "2", ""], n: "N\u03b1" },
   { stem: "asparagin", side: "CC(=O)N", locants: ["3", "", "", "N4"], n: "N2" },
   { stem: "glutamin", side: "CCC(=O)N", locants: ["3", "4", "", "", "N5"], n: "N2" },
-  { stem: "aspart", acid: "aspartic acid", side: "CC(=O)O", locants: ["3", "4", "", ""], amide: false },
-  { stem: "glutam", acid: "glutamic acid", side: "CCC(=O)O", locants: ["3", "4", "5", "", ""], amide: false },
+  { stem: "aspart", acid: "aspartic acid", side: "CC(=O)O", locants: ["3", "4", "", "O4"], amide: false },
+  { stem: "glutam", acid: "glutamic acid", side: "CCC(=O)O", locants: ["3", "4", "5", "", "O5"], amide: false },
   { stem: "lysin", side: "CCCCN", locants: ["3", "4", "5", "6", "N6"], n: "N2" },
   { stem: "arginin", side: "CCCNC(=N)N", locants: ["3", "4", "5", "N\u03b4", "", "", "N\u03c9"], n: "N\u03b1" },
   { stem: "ornithin", side: "CCCN", locants: ["3", "4", "5", "N5"], n: "N2", rule: LESS },
@@ -51,7 +51,7 @@ export const AMINO_ACIDS: Row[] = [
     rows(stem, acid, rule, old, amide, (end) => ({
       structure: `N[C@@H](${side})C(=O)${end}`,
       // (the N of the amide is N1, and then the other is N2)
-      locants: [end === "N" && n === "N" ? "N2" : n, GREEK.test(locants[0]) || handed ? "\u03b1" : "2", ...locants, "", "", end === "N" ? "N1" : ""],
+      locants: [end === "N" && n === "N" ? "N2" : n, GREEK.test(locants[0]) || handed ? "\u03b1" : "2", ...locants, "", "", end === "N" ? "N1" : acid.endsWith("ic acid") ? "O1" : ""],
     })).map((r) => (handed ? { ...r, handed } : r)),
   ),
   ...rows("glycin", "glycine", COMMON, false, true, (end) => ({ structure: `NCC(=O)${end}`, locants: [end === "N" ? "N2" : "N", "2", "", "", end === "N" ? "N1" : ""] })),
@@ -60,3 +60,23 @@ export const AMINO_ACIDS: Row[] = [
   ...rows("\u03b2-alanin", "\u03b2-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
   ...rows("prolin", "proline", COMMON, false, true, (end) => ({ structure: `N1CCC[C@H]1C(=O)${end}`, locants: ["1", "5", "4", "3", "2", "", "", end === "N" ? "N" : ""] })).map((r) => (r.word === "prolinamide" ? r : { ...r, also: { N: "1" } })),
 ];
+
+/** The acyl group of an amino acid in a peptide's name (P-103.2.5): `acid` is its acid's word; `common`: one of Table 10.4, whose L is not said in a peptide (P-103.3.4); `by`: the locant of the carbon that acylates, its first where none is given; `front`: groups its word holds. */
+export type AminoAcyl = { word: string; acid: string; common: boolean; by?: string; front?: string };
+
+const ACYL_STEMS: Readonly<Record<string, string>> = { tryptophan: "tryptophyl", cystein: "cysteinyl", homocystein: "homocysteinyl", asparagin: "asparaginyl", glutamin: "glutaminyl" };
+/** The carboxyl groups of the two acids that have two, by the letter and the number that say which acylates (P-103.2.5). */
+export const ACID_SIDES: Readonly<Record<string, Readonly<Record<string, string>>>> = { "aspartic acid": { "\u03b1": "1", "\u03b2": "4" }, "glutamic acid": { "\u03b1": "1", "\u03b3": "5" } };
+
+export const AMINO_ACYLS: AminoAcyl[] = [
+  ...AMINO.map(({ stem, acid = `${stem}e`, rule }) => ({ word: ACYL_STEMS[stem] ?? `${stem.replace(/in$/, "")}yl`, acid, common: !rule })),
+  ...Object.entries(ACID_SIDES).flatMap(([acid, sides]) => Object.values(sides).map((by) => ({ word: `${acid.replace("ic acid", "")}-${by}-yl`, acid, common: true, by }))),
+  ...["glycine", "proline"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: true })),
+  ...["sarcosine", "beta-alanine", "\u03b2-alanine"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: false })),
+  { word: "pyroglutamyl", acid: "proline", common: true, front: "5-oxo-" },
+];
+/** Greek letters as they are spelled, and the N of a side chain that one of them says (P-103.2.1). */
+export const GREEK_LETTERS: Readonly<Record<string, string>> = { alpha: "\u03b1", beta: "\u03b2", gamma: "\u03b3", delta: "\u03b4", epsilon: "\u03b5" };
+export const GREEK_NITROGEN: Readonly<Record<string, string>> = { "\u03b1": "N2", "\u03b4": "N5", "\u03b5": "N6" };
+/** What follows a peptide's name and is its last residue's (P-103.2.6). */
+export const LAST_WORDS = / (?:ester|amide)$/i;

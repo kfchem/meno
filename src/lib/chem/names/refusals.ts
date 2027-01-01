@@ -56,3 +56,5 @@ export const tooLarge = "The structure is too large to be numbered for a name.";
 export const noStructure = "There is no structure to name.";
 export const noName = "Meno has no name for this structure.";
 export const noDerivative = (word: string, of: string) => `"${of}" has no one place that makes its ${word}.`;
+export const racemicResidue = "DL says nothing certain in a peptide, whose other centres may stand either way to it: name each compound.";
+export const noPeptideLink = (word: string) => `"${word}" has no place in this peptide: no free nitrogen, or no free acid group, where the name says.`;

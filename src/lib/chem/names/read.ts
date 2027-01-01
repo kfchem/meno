@@ -8,6 +8,7 @@ import { smilesWritten } from "../smiles";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
+import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
 import { UNCLEAR } from "./table/everyday";
@@ -25,15 +26,19 @@ export function readName(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
-  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens) => {
+  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens): ReturnType<typeof saltRead> & {} => {
+    const chain = role === "compound" && !whole && !oxygens ? peptide(text) : null;
+    if (chain) return chain;
     const r = readPart(text, role, whole, oxygens);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
   /** What a name of several words is of, or null where it is no such name. */
   const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" && derived(of)) || part(of, role, plain));
-  const whole = (text: string) => several(text) ?? part(text, "compound");
-  const made = several(name);
+  const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
+  /** A peptide, residue by residue: each is read as the amino acid's own name. */
+  const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
+  const made = peptide(name) ?? several(name);
   const read = !made ? readPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
