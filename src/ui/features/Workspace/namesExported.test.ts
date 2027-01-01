@@ -32,7 +32,7 @@ const WRITERS: [string, (part: Drawn) => unknown][] = [
   ["SVG", (p) => drawingSvg(p, look, ACS_1996)],
   ["SVG in a file", (p) => seenDrawingSvg(p, look, ACS_1996)],
   // (without the record of the page in a comment of it, which keeps the name as the Office drawing's does)
-  ["EMF", (p) => (({ layout, opts }) => [...layoutEmf(layout, opts)])(drawingLayout(p, look, ACS_1996))],
+  ["EMF", (p) => (({ layout, opts }) => [...layoutEmf(layout, opts).emf])(drawingLayout(p, look, ACS_1996))],
   ["what is copied for Office", async (p) => officeDrawing(await pictureItems(p, look, ACS_1996))],
   ["a page to print", async (p) => (await printPage({ part: p, pictures: [], pdfs: [] }, frame, deps)).svg],
 ];
@@ -46,7 +46,8 @@ describe.each(WRITERS)("%s", (_, write) => {
   });
 });
 
+// (`embed` is the record of the page)
 it("words in no other form of a copy say a name that is behind", async () => {
   const items = await pictureItems(page({ name: { of: "another" } }), look, ACS_1996);
-  expect(items.filter((i) => i.text?.includes("propane")).map((i) => i.flavor)).toEqual([]);
+  expect(items.filter((i) => i.flavor !== "embed" && i.text?.includes("propane")).map((i) => i.flavor)).toEqual([]);
 });

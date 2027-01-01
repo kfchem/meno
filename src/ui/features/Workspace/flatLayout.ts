@@ -3,7 +3,7 @@
  * its molecules in 3D out) and a structure's in a page (src/web/workspace). Nothing drawn in 3D is reached from here, nor from what
  * it calls (src/web/workspace/reach.test.ts; docs/ARCHITECTURE.md, *Meno in a browser page*).
  */
-import { namesSaid } from "./utils/nameFollows";
+import { namesSaid } from "./utils/nameKeys";
 import { seenDrawing } from "./utils/stacks";
 import { linkOutlines, linkStrokes, pushMeasures, pushOutlines, pushStroke } from "../../../lib/chem/pushArrow";
 import { pushShapes } from "./utils/pushes";
@@ -81,7 +81,7 @@ export function layoutWith<R>(
   pictures: readonly PictureLaid[],
   solids: SolidsLaid<R>,
 ): { layout: PictureLayout; opts: LayoutOptions; reach: R[] } {
-  // (no name of a structure that is empty, or not its own as it is now: utils/nameFollows)
+  // (no name of a structure that is empty, or not its own as it is now: utils/nameKeys)
   const model = namesOut(given);
   // (what the brackets on it say, and whose charges stand there: utils/bracketsRound)
   const bracketed = bracketsSaid(model.shapes, model);

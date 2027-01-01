@@ -2,42 +2,23 @@
  * A structure's name on the page (docs/EDITOR-2D.md, *Text*): words that belong to it and say its name, `Caption.name`, as it is changed.
  * Which there are, the key of the structure each is the name of, and which are behind; pure. What asks the names: components/useNamesFollowed.
  */
-import { structureInputOf } from "../chem/identityOf";
 import { marksOf, stylesOf, wordsFontPx, wordsSet, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
 import { nameItalics } from "../../../../lib/chem/names/italics";
-import { identity } from "../../../../lib/chem/identity";
 import { labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
-import type { Bond, Caption, Model } from "../store/types";
+import type { Bond, Caption } from "../store/types";
 import { anchorOf, numberPlace } from "./compoundNumbers";
+import { following, isFollowing, type Follows } from "./nameKeys";
 import { drawnStructureBox, neighbours, structureOf, tiedOpened, writtenPlace } from "./tiedCaptions";
+
+export { followed, following, keyOf, keyOfPart, namesSaid, partOf, type Followed } from "./nameKeys";
 
 /** A name for the structure of the atom `atom`, which has the key `key`. */
 export type NamedHere = { atom: number; name: string; key: string };
 type Page = Parameters<typeof numberPlace>[0];
-type Follows = Caption & { name: NonNullable<Caption["name"]>; of: { atom: number } };
 /** How many of its letters' sizes a name may be wide in one line, where its structure is drawn narrower. */
 const NAME_EMS = 12;
-
-const isFollowing = (c: Caption): c is Follows => !!c.name && !!c.of && "atom" in c.of;
-/** The names on the page that follow their structures. */
-export const following = (captions: readonly Caption[] | undefined): Follows[] => (captions ?? []).filter(isFollowing);
-
-/** The structure of `model` the atom `atom` is in, by itself. */
-export function partOf(model: Model, atom: number, by?: Map<number, number[]>): Model {
-  const ids = structureOf(model.bonds, atom, by);
-  return { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a)) };
-}
-
-/** What `part` is, whatever way it is drawn: what *Remove duplicates* compares structures by - another where a wedge of it cannot be read, as it has no name then. */
-export function keyOfPart(part: Model): string {
-  const { input, unread } = structureInputOf(part);
-  return (unread.length ? "? " : "") + identity(input).text;
-}
-
-/** The key of the structure the atom `atom` is in. */
-export const keyOf = (model: Model, atom: number): string => keyOfPart(partOf(model, atom));
 
 /** The name on the page that follows the structure the atom `atom` is in. */
 export function nameOn(page: { captions?: readonly Caption[]; model: { bonds: readonly Bond[] } }, atom: number): Follows | undefined {
@@ -81,13 +62,6 @@ export function belowItsName(page: Page & { captions?: Caption[] }, atom: number
   return c && c.y < y0 ? Math.min(y0, c.y - linesHalf(c, optsOf(page)).h) : y0;
 }
 
-/** `page` as it goes out - into a picture, another program, onto paper: without a name that is empty, or not that of its structure as it is now. `page` itself where there is none. */
-export function namesSaid<D extends { captions?: Caption[]; model: Model }>(page: D): D {
-  const now = followed(page);
-  const not = new Set(following(page.captions).flatMap((c) => (c.text && c.name.of === now.get(c.id)!.key ? [] : [c.id])));
-  return not.size ? { ...page, captions: page.captions!.filter((c) => !not.has(c.id)) } : page;
-}
-
 /** `doc` with each of `names` under its structure, as *Add text* puts words - under its own words where those stand below it -, where it has none yet. */
 export function namesAdded<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, names: readonly NamedHere[]): D {
   const by = neighbours(doc.model.bonds);
@@ -124,32 +98,6 @@ export function namesJoined<D extends { captions?: Caption[]; model: { bonds: Bo
     if (had.has(c.of.atom)) gone.add(c.id);
     else for (const a of structureOf(next.model.bonds, c.of.atom, by)) had.add(a);
   return gone.size ? { ...next, captions: next.captions!.filter((c) => !gone.has(c.id)) } : next;
-}
-
-/** A name on the page with the structure it follows, by itself, and that one's key. */
-export type Followed = { id: number; part: Model; key: string };
-
-/** The structures the names of `page` follow, each with its key: those as they were when last asked, `known`, neither looked for nor worked out again. */
-export function followed(page: { captions?: readonly Caption[]; model: Model }, known: ReadonlyMap<number, Followed> = new Map()): Map<number, Followed> {
-  const all = following(page.captions);
-  if (!all.length) return new Map();
-  const { atoms, bonds } = page.model;
-  const [atomsNow, bondsNow] = [new Set(atoms), new Set(bonds)];
-  // (the bonds there are now at each structure known: one more is another structure)
-  const at = new Map([...known.values()].flatMap((f) => f.part.atoms.map((a) => [a.id, f.id] as const)));
-  const count = new Map<number, number>();
-  for (const b of bonds) for (const id of new Set([at.get(b.a), at.get(b.b)])) if (id != null) count.set(id, (count.get(id) ?? 0) + 1);
-  const asItWas = (f: Followed | undefined, atom: number): f is Followed =>
-    !!f && f.part.bonds.length === (count.get(f.id) ?? 0) && f.part.atoms.some((a) => a.id === atom) && f.part.atoms.every((a) => atomsNow.has(a)) && f.part.bonds.every((b) => bondsNow.has(b));
-  let by: Map<number, number[]> | undefined;
-  return new Map(
-    all.map((c) => {
-      const was = known.get(c.id);
-      if (asItWas(was, c.of.atom)) return [c.id, was];
-      const part = partOf(page.model, c.of.atom, (by ??= neighbours(bonds)));
-      return [c.id, { id: c.id, part, key: keyOfPart(part) }];
-    }),
-  );
 }
 
 /**
