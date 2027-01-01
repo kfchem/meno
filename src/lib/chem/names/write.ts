@@ -1236,7 +1236,7 @@ const carbohydrateDrafted = (m: IdentityInput) => {
 type ByClass = { name: string; sure: boolean; of: "steroid" | "terpene or alkaloid" | "sugar" | "amino acid"; operations: number };
 
 /** A salt's name with the class's names of its parts, `own` giving these and `none` where a part has none of its class; null where no part has one. */
-function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: boolean) => ByClass | { none: string }, without: string): ByClass | { none: string } | null {
+function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charges) => ByClass | { none: string }, without: string): ByClass | { none: string } | null {
   const found: ByClass[] = [];
   const salt = saltWritten(m, (part, ...rest) => {
     const made = own(part, rest[0]);
@@ -1257,7 +1257,7 @@ function aminoDrafted(input: IdentityInput): ByClass | { none: string } {
 }
 
 /** A steroid's name before it is read back, or a sugar's or a nucleoside's. */
-function steroidDrafted(input: IdentityInput, fourOnN = false): ByClass | { none: string } {
+function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass | { none: string } {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;

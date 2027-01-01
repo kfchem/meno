@@ -4,7 +4,8 @@
  */
 import type { Piece } from "./build";
 import type { Ending } from "./grammar";
-import { CHARGE_NUMBER, HYDROGEN, IONS, METAL_AMIDE } from "./table/ions";
+import type { IdentityInput } from "../identity";
+import { CHARGE_NUMBER, HYDROGEN, IONS, METAL_AMIDE, PARTIAL_ESTERS } from "./table/ions";
 import * as say from "./refusals";
 
 type Read<T> = T | { stopped: { said: string; at: number; to: number } };
@@ -28,6 +29,14 @@ export const HYDRONATED = [["N"], ["P", "As"], ["O", "S", "Se", "Te"]];
 export function numbered(name: string): { name: string; charge: number } | null {
   const m = CHARGE_NUMBER.exec(name);
   return m && { name: name.slice(0, m.index), charge: Number(m[1]) * (m[2] === "+" ? 1 : -1) };
+}
+
+/** Whether a name is an ester's with one group on an acid that has room for more, and does not say that hydrogen is there: "phenyl phosphate". */
+export function oneGroupOnly(name: string, { atoms, bonds }: IdentityInput): boolean {
+  const low = name.toLowerCase();
+  if (!PARTIAL_ESTERS.some((w) => low.endsWith(` ${w}`)) || low.includes(HYDROGEN)) return false;
+  const acid = (i: number) => bonds.filter((b) => b.a === i || b.b === i).filter((b) => { const x = atoms[b.a === i ? b.b : b.a]; return x.el === "O" && (x.hs ?? 0) > 0; }).length;
+  return atoms.some((a, i) => (a.el === "S" && acid(i) === 1) || (a.el === "P" && acid(i) === 2));
 }
 
 /** What is no compound's name may be an ion's: a cation, an anion, or a zwitterion, whose name ends as that of an anion (P-74.2.2). */

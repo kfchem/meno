@@ -61,11 +61,36 @@ const ACIDS: Row[] = ([
   ["", "chlorophosphat(e)", "O=P(O)(O)Cl", undefined],
   ["", "dichlorophosphat(e)", "O=P(O)(Cl)Cl", undefined],
   ["", "fluorophosphat(e)", "O=P(O)(O)F", undefined],
-  ["", "phosphorothioat(e)", "S=P(O)(O)O", ["", "", "O", "O", "O"]],
+  ["sulfamic acid", "sulfamat(e)", "O=S(=O)(O)N", ["", "", "", "", "N"]],
+  ["diphosphoric acid", "diphosphat(e)", "O=P(O)(O)OP(=O)(O)O", undefined],
 ] as [string, string, string, string[] | undefined][]).flatMap(([acid, ester, s, l]) => [
-  ...(acid ? [row(acid, "functional", s, acid.startsWith("bor") ? "P-68.1.4.1" : /^phosphor(o|a)|^phosphon(o|a)[a-z]+idic/.test(acid) && acid !== "phosphorous acid" ? "P-67.1.2.4" : "P-67.1.1", "general", l)] : []),
+  ...(acid ? [row(acid, "functional", s, acid.startsWith("bor") ? "P-68.1.4.1" : acid.startsWith("di") ? "P-67.2.1" : /^sulfam|^phosphor(o|a)|^phosphon(o|a)[a-z]+idic/.test(acid) && acid !== "phosphorous acid" ? "P-67.1.2.4" : "P-67.1.1", "general", l)] : []),
   ...(ester ? [row(ester, "functional", s, "P-67.1.3.2", "general", l, { ester: true })] : []),
 ]);
+
+/**
+ * Esters of acids with S for O, of phosphorus and sulfur (P-67.1.3.2) and of carbonic acid and its amide (P-65.6.3.3.7.2.1). Each place of a group
+ * has its letter, and of the structures of one word the one is meant whose letters are those of the name.
+ */
+const THIO_ESTERS: Row[] = ([
+  ["phosphorothioat(e)", [["S=P(O)(O)O", " - - O O O"], ["O=P(O)(O)S", " - - O O S"]]],
+  ["thiophosphat(e)", [["S=P(O)(O)O", " - - O O O"], ["O=P(O)(O)S", " - - O O S"]]],
+  ["phosphorodithioat(e)", [["S=P(O)(O)S", " - - O O S"], ["O=P(O)(S)S", " - - O S S"]]],
+  ["phosphorotrithioat(e)", [["O=P(S)(S)S", " - - S S S"], ["S=P(O)(S)S", " - - O S S"]]],
+  ["phosphonothioat(e)", [["S=[PH](O)O", " - P O O"], ["O=[PH](O)S", " - P O S"]]],
+  ["phosphonodithioat(e)", [["S=[PH](O)S", " - P O S"], ["O=[PH](S)S", " - P S S"]]],
+  ["phosphinothioat(e)", [["S=[PH2]O", " - P O"], ["O=[PH2]S", " - P S"]]],
+  ["phosphinodithioat(e)", [["S=[PH2]S", " - P S"]]],
+  ["phosphoramidothioat(e)", [["S=P(O)(O)N", " - - O O N"], ["O=P(O)(S)N", " - - O S N"]]],
+  ["carbamothioat(e)", [["OC(=S)N", " O - - N"], ["SC(=O)N", " S - - N"]]],
+  ["carbamodithioat(e)", [["SC(=S)N", " S - - N"]]],
+  ["carbonothioat(e)", [["OC(=S)O", " O - - O"], ["OC(=O)S", " O - - S"]]],
+  ["carbonodithioat(e)", [["OC(=S)S", " O - - S"], ["SC(=O)S", " S - - S"]]],
+  ["carbonotrithioat(e)", [["SC(=S)S", " S - - S"]]],
+] as const).map(([w, forms]) => {
+  const [first, ...rest] = forms.map(([structure, l]) => ({ structure, locants: l.trim().split(" ").map((x) => (x === "-" ? "" : x)) }));
+  return row(w, "functional", first.structure, w.startsWith("carb") ? "P-65.6.3.3.7.2.1" : "P-67.1.3.2", w.startsWith("thio") ? "read" : "general", first.locants, { ester: true, ...(rest.length ? { swapped: rest } : {}) });
+});
 
 /** Their halides (P-67.1.2.5) and amides (P-67.1.2.6), and the acids as groups (P-67.1.4.1.1). */
 const DERIVED: Row[] = [
@@ -78,6 +103,7 @@ const DERIVED: Row[] = [
   row("phosphonous dichlorid(e)", "functional", "[PH](Cl)Cl", "P-67.1.2.5", "general", ["P", "", ""]),
   ...(["phosphoryl trichlorid(e)", "phosphoryl chlorid(e)", "phosphorus oxychlorid(e)"] as const).map((w, i) => row(w, "functional", "O=P(Cl)(Cl)Cl", "P-67.1.2.5", i ? "read" : "general")),
   ...(["sulfuryl dichlorid(e)", "sulfuryl chlorid(e)"] as const).map((w, i) => row(w, "functional", "O=S(=O)(Cl)Cl", "P-67.1.2.5", i ? "read" : "general")),
+  ...["sulfuric diamid(e)", "sulfamid(e)"].map((w, i) => row(w, "functional", "O=S(=O)(N)N", "P-67.1.2.6.1", i ? "read" : "general", ["", "", "", "N", "N'"])),
   row("phosphinic amid(e)", "functional", "O=[PH2]N", "P-67.1.2.6", "general", ["", "P", "N"]),
   row("phosphonic diamid(e)", "functional", "O=[PH](N)N", "P-67.1.2.6", "general", ["", "P", "N", "N'"]),
   row("phosphoric triamid(e)", "functional", "O=P(N)(N)N", "P-67.1.2.6", "general", ["", "", "N", "N'", "N''"]),
@@ -85,11 +111,13 @@ const DERIVED: Row[] = [
   row("phosphono", "prefix", "*P(=O)(O)O", "P-67.1.4.1.1", "preferred"),
   row("phosphoryl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "preferred", ["P", ""], { filled: 2 }),
   row("phosphinoyl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "preferred", ["P", ""]),
+  row("phosphinyl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "read", ["P", ""]),
+  row("phosphorothioyl", "prefix", "*[PH2]=S", "P-67.1.4.1.1.4", "general", ["P", ""], { filled: 2 }),
   row("borono", "prefix", "*B(O)O", "P-67.1.4.2", "preferred"),
 ];
 
 /** Parents, groups and acids built on an atom that is not carbon. */
-export const OTHERS: Row[] = [...HYDRIDES, ...ROWS, ...OLDER_METAL_NAMES, ...ACIDS, ...DERIVED];
+export const OTHERS: Row[] = [...HYDRIDES, ...ROWS, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, ...DERIVED];
 
 /** The words a name of one such atom is written with, by the atom, its =O, its -O-, its N and its Cl: the acid, and its esters' (P-67.1.1, P-67.1.2.4, P-67.1.3.2, P-68.1.4.1). */
 export const ATOM_ACIDS: Record<string, readonly [string, string]> = {

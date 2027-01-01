@@ -8,6 +8,11 @@ export const KETALS: Readonly<Record<string, { carbons: string[]; ring: boolean 
 };
 /** By the word after "with", the chains on the carbon between the two oxygens, by their lengths. */
 export const ON_DIOLS: Readonly<Record<string, readonly number[]>> = { acetone: [1, 1], formaldehyde: [], butyraldehyde: [3] };
+/** Acids of sulfur and phosphorus after an alcohol's name, as its esters: "phenol sulfate", "cyclohexanol dihydrogen phosphate", "ethane-1,2-diol bis(hydrogen sulfate)" (the esters of P-67.1.3.2 by the older way of naming). */
+export const ON_ALCOHOL = /^(.*ol) (?:(mono|bis|tris|di|tri)?\(?(?:di)?(?:hydrogen )?(sulfate|sulphate|phosphate))\)?$/i;
+/** How many of them a word before the acid's says. */
+export const ACIDS_SAID: Readonly<Record<string, number>> = { mono: 1, di: 2, bis: 2, tri: 3, tris: 3 };
+export const ALCOHOLS_ACIDS: Readonly<Record<string, string>> = { sulfate: "sulfuric acid", sulphate: "sulfuric acid", phosphate: "phosphoric acid" };
 /** Acids on hydroxy groups of the places said, after the whole name: "17,21-dipropionate", "17-(2-furoate)". */
 export const PLACED_ESTERS = "(\\d+(?:,\\d+)*)-(di|tri)?(?:\\(([\\da-z,-]+)ate\\)|([a-z]+)ate)";
 export const ACID_OF = "ic acid";

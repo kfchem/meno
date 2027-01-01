@@ -31,10 +31,10 @@ export const PREFIXES: Row[] = [
   prefix("formyl", "*C=O", "P-65.1.1.1"),
   prefix("carbamoyl", "*C(=O)N", "P-65.2.1.5", "preferred", { locants: ["", "", "N"] }),
   prefix("sulfamoyl", "*S(=O)(=O)N", "P-65.3.2.3", "preferred", { locants: ["", "", "", "N"] }),
-  // (the older word for two oxygens in a row, "dioxy" in P-63.3.1)
+  // (kept for two oxygens in a row)
   prefix("peroxy", "*OO", "P-63.3.1", "read", { needs: "a group", locants: ["", "*"] }),
   // (without places: what is on their nitrogens has to say on which, and the double bond moves between them)
-  prefix("carbamimidoyl", "*C(=N)N", "P-66.4.1.2.1.3"),
+  prefix("carbamimidoyl", "*C(=N)N", "P-66.4.1.3.1"),
   prefix("carbamimidamido", "*NC(=N)N", "P-66.4.1.2.1.3"),
   prefix("diazenyl", "*N=N", "P-68.3.1.3.2.2", "preferred", { locants: ["1", "2"] }),
   prefix("oxy", "*O", "P-63.2.2.1.1", "preferred", { needs: "a group", locants: ["*"] }),
@@ -68,9 +68,16 @@ export const SUFFIXES: Row[] = [
   suffix("amide", "*(=O)N", { at: "end" }),
   suffix("carboximidamide", "*C(N)=N", { rule: "P-66.4.1.1" }),
   suffix("imidamide", "*(N)=N", { at: "end", rule: "P-66.4.1.1" }),
-  suffix("ohydrazide", "*(=O)NN", { at: "end", rule: "P-66.3.1.1" }),
+  ...["hydrazide", "ohydrazide"].map((w) => suffix(w, "*(=O)NN", { at: "end", rule: "P-66.3.1.1", ...(w === "hydrazide" ? {} : { status: "read" as const }) })),
   suffix("carboperoxoic acid", "*C(=O)OO", { rule: "P-65.1.4.1" }),
   suffix("peroxoic acid", "*(=O)OO", { at: "end", rule: "P-65.1.4.1" }),
+  // (S for one O: on which the hydrogen is, or an ester's group, a letter says; an acid without it is given both ways)
+  ...([["thioic ", "*(=O)S", "*(=S)O", "end"], ["carbothioic ", "*C(=O)S", "*C(=S)O", undefined]] as const).flatMap(([w, s, o, at]) =>
+    ([["acid", s, { swapped: [{ structure: o }] }], ["s-acid", s, {}], ["o-acid", o, {}]] as const).map(([end, x, more]) => suffix(w + end, x, { at, rule: "P-65.1.5.1", ...(at ? { apart: true as const } : {}), ...more }))),
+  suffix("dithioic acid", "*(=S)S", { at: "end", rule: "P-65.1.5.1" }),
+  suffix("carbodithioic acid", "*C(=S)S", { rule: "P-65.1.5.1" }),
+  ...([["thioate", "*(=O)S", "*(=S)O", "end"], ["dithioate", "*(=S)S", undefined, "end"], ["carbothioate", "*C(=O)S", "*C(=S)O", undefined], ["carbodithioate", "*C(=S)S", undefined, undefined],
+    ["sulfonothioate", "*S(=O)(=O)S", "*S(=O)(=S)O", undefined], ["sulfinothioate", "*S(=O)S", "*S(=S)O", undefined]] as const).map(([w, s, o, at]) => suffix(w, s, { kind: "ester", at, rule: "P-65.6.3.3.7.1", ...(o ? { swapped: [{ structure: o }] } : {}), ...(w === "thioate" ? { apart: true as const } : {}) })),
   suffix("carbonitrile", "*C#N"),
   suffix("nitrile", "*#N", { at: "end" }),
   suffix("carbaldehyde", "*C=O"),

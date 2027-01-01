@@ -201,8 +201,9 @@ const CLASSES: Row[] = [
   old("cyanid(e)", "class", "*C#N", "P-15.2"),
   old("hydrazid(e)", "class", "*NN", "P-66.3.1.1"),
   old("hydroperoxid(e)", "class", "*OO", "P-63.4.1"),
-  old("sulfat(e)", "class", "*OS(=O)(=O)O*", "P-67.1.3.2"),
-  old("phosphat(e)", "class", "*OP(=O)(O*)O*", "P-67.1.3.2", undefined, { fewer: ["*OP(=O)(O)O*"] }),
+  old("sulfat(e)", "class", "*OS(=O)(=O)O*", "P-67.1.3.2", undefined, { fewer: ["*OS(=O)(=O)O"] }),
+  old("phosphat(e)", "class", "*OP(=O)(O*)O*", "P-67.1.3.2", undefined, { fewer: ["*OP(=O)(O)O*", "*OP(=O)(O)O"] }),
+  old("diphosphat(e)", "class", "*OP(=O)(O*)OP(=O)(O*)O*", "P-67.1.3.2", undefined, { fewer: ["*OP(=O)(O)OP(=O)(O)O"] }),
   // (two groups on it: the compound with its hydrogen on phosphorus, and the one with an OH: the name does not say which)
   old("phosphit(e)", "class", "*OP(O*)O*", "P-67.1.3.2", undefined, { fewer: ["*O[PH](=O)O*", "*OP(O)O*"] }),
   old("orthoformat(e)", "class", "*OC(O*)O*", "P-15.2"),
