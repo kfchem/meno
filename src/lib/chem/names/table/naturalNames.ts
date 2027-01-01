@@ -34,6 +34,7 @@ const acid = (stem: string, rest: string, locants: readonly string[], more: Part
   whole(`${stem}ic acid`, `OC(=O)${rest}`, ["", "", "", ...locants], more), whole(`${stem}at(e)`, `OC(=O)${rest}`, ["", "", "", ...locants], { ...more, ester: true }), group(`${stem}oyl`, `*C(=O)${rest}`, ["", "", ...locants], { ...more, acyl: true }),
 ];
 const ALL_TRANS = ["(E,E)-", "trans,trans-", "all-trans-"];
+const allTrans = (marks: string): Partial<Row> => ({ marks, hands: { ...Object.fromEntries(ALL_TRANS.map((w) => [w, marks])), "2Z-": marks.replace("2E", "2Z") } });
 const FARNESOL: Partial<Row> = { hands: Object.fromEntries(ALL_TRANS.map((w) => [w, "2E,6E"])) };
 
 /** Open chains. Farnesol, nerolidol and citral are sold as mixtures of E and Z, and say neither. */
@@ -56,11 +57,13 @@ const CHAINS: Row[] = [
   // (castor oil's: of the hydroxy group beside the double bond one hand)
   ...acid("ricinole", "CCCCCCCC=CCC(O)CCCCCC", [...upTo(2, 12), "", ...upTo(13, 18)], { marks: "9Z,12R" }),
   whole("nerolidol", `OC(C)(C=C)CCC=C(C)${C10}`, ["", "3", "", "2", "1", ...C15.slice(4)], { hands: { "trans-": "6E", "cis-": "6Z", "+": "3S", "-": "3R", ...signedBefore("trans-", "6E"), ...signedBefore("cis-", "6Z") } }),
-  whole("geranylgeraniol", `OCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C20], { marks: "2E,6E,10E", begins: true }),
-  group("geranylgeranyl", `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { marks: "2E,6E,10E", united: true }),
+  whole("geranylgeraniol", `OCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C20], { ...allTrans("2E,6E,10E"), begins: true }),
+  group("geranylgeranyl", `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { ...allTrans("2E,6E,10E"), united: true }),
+  ...acid("geranylgeran", `C=C(C)CCC=C(C)CCC=C(C)${C10}`, C20.slice(1), { marks: "2E,6E,10E" }),
   // (a row head to tail by the names of its parts, the last of which has the free valence: nerylneryl is the all-cis one)
   ...[["nerylneryl", "2Z,6Z,10Z"], ["geranylneryl", "2Z,6E,10E"]].map(([w, marks]) => group(w, `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { marks, united: true })),
-  ...["geranylfarnesyl", "farnesylgeranyl"].map((w) => group(w, `*CC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)${C10}`, C25, { marks: "2E,6E,10E,14E", united: true })),
+  ...["geranylfarnesyl", "farnesylgeranyl"].map((w) => group(w, `*CC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)${C10}`, C25, { ...allTrans("2E,6E,10E,14E"), united: true })),
+  ...["geranylfarnesol", "farnesylgeraniol"].map((w) => whole(w, `OCC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C25], { ...allTrans("2E,6E,10E,14E"), begins: true })),
   whole("phytol", "OCC=C(C)CCCC(C)CCCC(C)CCCC(C)C", ["", ...C20], { marks: "2E,7R,11R" }),
   group("phytyl", "*CC=C(C)CCCC(C)CCCC(C)CCCC(C)C", C20, { marks: "2E,7R,11R" }),
   whole("squalen(e)", "CC(C)=CCCC(C)=CCCC(C)=CCCC=C(C)CCC=C(C)CCC=C(C)C", ["1", "2", "", "3", "4", "5", "6", "", ...upTo(7, 10), "", ...upTo(11, 15), "", ...upTo(16, 19), "", ...upTo(20, 23), "", "24"], { marks: "6E,10E,14E,18E" }),

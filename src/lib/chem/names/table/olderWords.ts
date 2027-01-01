@@ -85,7 +85,9 @@ export const OLDER_WORDS: readonly Older[] = [
   // (P-31.1.4.2.4: the "a" before two double bonds and more)
   [new RegExp(`(cyclo${CHAIN})(?=-\\d+(?:,\\d+)+-(?:di|tri|tetra)en)`, "i"), "$1a"],
   [new RegExp(`(^|[-)a-z])iso(${ISO})(?=(?:an|-\\d+-en)o(?:ic acid|ate|yl))`, "i"), (_, before, stem) => { const n = BRANCHED.indexOf(stem.toLowerCase()); return `${before}${/[a-z)]/i.test(before) ? "-" : ""}${n - 2}-methyl${BRANCHED[n - 1]}`; }],
-  [/(^|[-)a-z])isostearo?(?=ic acid|ate|yl)/i, (_, before) => `${before}${/[a-z)]/i.test(before) ? "-" : ""}16-methylheptadecano`],
+  [/(^|[-)a-z])isostear(?:o(?=yl)|(?=ic acid|ate))/i, (_, before) => `${before}${/[a-z)]/i.test(before) ? "-" : ""}16-methylheptadecano`],
+  // (an alkyl group, as stearyl is)
+  [/(^|[-)a-z])isostearyl/i, (_, before) => `${before}${/[a-z)]/i.test(before) ? "-" : ""}16-methylheptadecyl`],
   // (the steroids' acids without the place of the acid group: the end of the side chain, P-101.7.4)
   [/(cholest(?:an|-\d+-en|a-\d+,\d+-dien))-?(?=o(?:ic acid|ate|yl))/i, "$1-26-"],
   [/(chol(?:an|-\d+-en|a-\d+,\d+-dien))-?(?=o(?:ic acid|ate|yl)|amide)/i, "$1-24-"],
