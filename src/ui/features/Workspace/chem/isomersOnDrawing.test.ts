@@ -9,8 +9,8 @@ import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { madeDrawn } from "./fromSmiles";
 import { identityOfStructure } from "./identityOf";
+import { isomerOn } from "./isomersOnDrawing";
 import { drawnBlocksOf, writtenFrom } from "./make3d";
-import { liesOnItself } from "./namedWhereCrossed";
 import { stereoOf } from "./stereoOf";
 
 const DEFAULTS = optionsOf(STEREO_OPTIONS, {});
@@ -185,9 +185,28 @@ describe("laid out anew only where it cannot stand on the drawing", () => {
     expect(await told(row)).toEqual({ n: 4, kept: 0, turnedOver: 0, anew: 4 });
   });
 
-  it("a side that would lie on another part of the drawing: laid out, and none lies on itself", async () => {
-    const row = rowOf("*Cc1cccc2cccc(/C=C/c3ccccc3)c12");
-    for (const { drawn } of await isomers(row)) expect(liesOnItself(drawn).length).toBeLessThanOrEqual(liesOnItself(row).length);
+  it("a side that would lie on another part of the drawing", () => {
+    const row = rowOf("*F/C=C/F");
+    const double = row.bonds.find((b) => b.order === 2)!;
+    const fluorine = (of: number) => row.bonds.flatMap((b) => (b !== double && (b.a === of || b.b === of) ? [b.a === of ? b.b : b.a] : []))[0];
+    const cis = { centres: new Map(), doubles: [{ ends: [double.a, double.b], refs: [fluorine(double.a), fluorine(double.b)], cis: true }] } as const;
+    const on = isomerOn(row, cis)!;
+    const over = on.atoms.find((a) => moved({ ...on, atoms: on.atoms.filter((b) => b.id !== a.id) }, { ...row, atoms: row.atoms.filter((b) => b.id !== a.id) }) === 0)!;
+    // (a water where the fluorine would come: no room there)
+    const filled: Model = { ...row, atoms: [...row.atoms, { id: 900, el: "O", r: 0.9, x: over.x + 0.1, y: over.y }] };
+    expect([moved(on, row), isomerOn(filled, cis)]).toEqual([1, null]);
+  });
+
+  it("never turns a mark against the side a bridge is on: the bridge goes behind its rings with it", async () => {
+    const row = rowOf("C1CC2CC1C1OC21");
+    const [first] = await isomers(row);
+    const drawn = first.drawn;
+    const over = new Map([...stereoOf(drawn).centres].map(([c, t]) => [c, { neighbours: t.neighbours, volume: (t.volume === 1 ? -1 : 1) as 1 | -1 }]));
+    // (its mirror image, every centre turned: a meso form, so the same compound seen from behind)
+    const on = isomerOn(drawn, { centres: over, doubles: [] })!;
+    const bridge = (m: Model) => m.atoms.reduce((p, a) => (Math.abs(a.z ?? 0) > Math.abs(p.z ?? 0) ? a : p)).z!;
+    expect([moved(on, drawn), Math.sign(bridge(on))]).toEqual([0, -Math.sign(bridge(drawn))]);
+    expect(identityOfStructure(on).text).toBe(identityOfStructure(drawn).text);
   });
 
   it("without the drawing - a plugin's own, a structure in none - as before", async () => {
