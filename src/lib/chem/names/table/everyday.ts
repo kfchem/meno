@@ -189,6 +189,7 @@ const OTHER_PARENTS: Row[] = [
 const GROUPS: Row[] = [
   old("vinyl", "prefix", "*C=C", "P-32.3", ["1", "2"]),
   old("allyl", "prefix", "*CC=C", "P-32.3", ["1", "2", "3"]),
+  old("prenyl", "prefix", "*CC=C(C)C", "P-32.3", ["1", "2", "3", "4", ""]),
   old("propargyl", "prefix", "*CC#C", "P-32.3", undefined, none),
   old("hydrazino", "prefix", "*NN", "P-68.3.1.2.1", ["1", "2"]),
   old("diazo", "prefix", "*=[N+]=[N-]", "P-61.4"),
