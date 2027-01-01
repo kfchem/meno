@@ -119,7 +119,7 @@ export const KEPT_PREFIXES: Row[] = [
   row("phenethyl", "prefix", `*CC${RING}`, "P-29.6.3", "read"),
   row("benzhydryl", "prefix", `*C(${RING})C2=CC=CC=C2`, "P-29.6.3", "read"),
   row("anilino", "prefix", `*N${RING}`, "P-62.2.1.1.1", "preferred", ["N", ...SIX]),
-  row("formamido", "prefix", "*NC=O", "P-66.1.1.4.3", "preferred", ["N", "", ""]),
+  row("formamido", "prefix", "*NC=O", "P-66.1.1.4.3", "preferred", ["N", "C", ""]),
   row("acetamido", "prefix", "*NC(=O)C", "P-66.1.1.4.3", "preferred", ["N", "", "", "2"]),
   row("benzamido", "prefix", `*NC(=O)${RING}`, "P-66.1.1.4.3", "preferred", ["N", "", "", ...SIX]),
   row("piperidino", "prefix", "*N1CCCCC1", "P-63.2.2.1.1", "general", SIX),

@@ -38,10 +38,10 @@ export type Core = {
 const PLACE = "\\d+[a-z]?(?:-?(?:alpha|beta)|[\u03b1\u03b2])?";
 const PAIRS = new RegExp(`(${PLACE},${PLACE}:${PLACE},${PLACE})-(?:bis|di)`, "y");
 const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) => r.word).join("|"));
-export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean } };
+export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
-export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket" | "acyl"; hydro?: Hydro[] };
+export type Group = { stereo: Stereo[]; items: Item[]; core: Core; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
 /** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
 /** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
 export type Centre = { from: number; to: number; of: Group | { row: Row; isomer?: string }; arms?: { row: Row; n: number } };
@@ -179,7 +179,9 @@ export class Grammar {
           const [first, ...rest] = g.group.items;
           if (next === end && first?.from === end && item.n === 1 && this.united(item, first.to)) continue;
           const close = next === end && first?.from === end && this.low[end] !== "(" && first.group !== "acid hydrogen" && (acylWord(first.group.core) || onSulfur(first.group));
-          out.push({ end: g.end, group: { ...g.group, items: close ? [item, { ...first, close: { ordered: this.letters(item) <= this.letters(first) } }, ...rest] : [item, ...g.group.items] } });
+          const strung = !close && next === end && first?.from === end && !first.bridge && !first.locants && first.n === 1 && this.low[end] !== "(";
+          const how = close || strung ? { ordered: this.letters(item) <= this.letters(first) } : null;
+          out.push({ end: g.end, group: { ...g.group, items: how ? [item, { ...first, ...(close ? { close: how } : { strung: how }) }, ...rest] : [item, ...g.group.items] } });
           if (out.length > MOST_TREES) throw new OverBudget();
         }
       }
@@ -275,9 +277,10 @@ export class Grammar {
       for (const c of this.cores(end, false)) {
         if (roleOf(c.core) !== "substituent") continue;
         const on = (inner: Item, locants: string[] | null) =>
-          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: !locants && acylWord(c.core) ? ("acyl" as const) : ("bracket" as const) }) } } });
+          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: needsGroup(c.core) || (locants && acylWord(c.core)) ? ("bracket" as const) : acylWord(c.core) ? ("acyl" as const) : ("row" as const) }) } } });
         if (!item.locants || !needsGroup(c.core)) on(item, null);
-        if (item.locants) on({ ...item, locants: null }, item.locants);
+        // (but an alkyl group, or one in brackets of its own, said to be on nitrogen is not meant for the group after it: "N-methylphenylacetamide")
+        if (item.locants) on({ ...item, locants: null, ...(item.group !== "acid hydrogen" && (isAlkyl(item.group.core) || this.low[item.to - 1] === ")") && item.locants.some((l) => /^N/.test(l)) ? { apart: true } : {}) }, item.locants);
         if (out.length > MOST_TREES) throw new OverBudget();
       }
     }
@@ -506,6 +509,8 @@ function fitsRing(ending: Row, atoms: Ending[]): boolean {
 /** Two or more free valences, each for a single bond: "ethane-1,2-diyl". */
 const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence" && c.end.row.value === 1 && !c.end.row.structure && c.end.n > 1;
 /** Whether a word is an acyl group's, a kept one or one made by its ending; not the group held by the nitrogen of its amide. */
+/** A group by an open chain of carbon and hydrogen, whatever is on it: "methyl", "isopropyl", "allyl". */
+export const isAlkyl = ({ base, end }: Core): boolean => (!end || (end.row.kind === "valence" && !end.row.structure)) && ("size" in base ? !base.ring && !base.atoms.length : "row" in base && /^\*C[C()=#/\\]*$/.test((base.isomer ? base.row.isomers![base.isomer] : base.row.structure) ?? ""));
 const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !end.row.structure!.includes("N") : "row" in base && !!base.row.acyl);
 /** Whether a group is a chain's on a sulfonyl or sulfinyl group: what stands right before "methylsulfonyl" is on its carbon, as before an acyl word. */
 const onSulfur = ({ core, items }: Group): boolean => "row" in core.base && needsGroup(core) && /^\*S\(?=O/.test(core.base.row.structure ?? "") && items.length === 1 && items[0].group !== "acid hydrogen" && "size" in items[0].group.core.base && !items[0].group.core.base.ring && !items[0].group.items.length;

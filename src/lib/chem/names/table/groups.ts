@@ -24,7 +24,7 @@ export const PREFIXES: Row[] = [
   prefix("carboxy", "*C(=O)O", "P-35.2.1"),
   prefix("sulfo", "*S(=O)(=O)O", "P-35.2.1"),
   prefix("sulfanyl", "*S", "P-35.2.2", "preferred", { locants: ["S"], apart: true }),
-  prefix("mercapto", "*S", "P-63.1.5", "read"),
+  prefix("mercapto", "*S", "P-63.1.5", "read", { locants: ["S"] }),
   prefix("sulfanylidene", "*=S", "P-35.2.2", "preferred", { apart: true }),
   prefix("thioxo", "*=S", "P-35.2.2", "general"),
   prefix("formyl", "*C=O", "P-65.1.1.1"),
