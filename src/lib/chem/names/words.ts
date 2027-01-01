@@ -9,7 +9,7 @@ import { isotopesAt } from "./isotopes";
 import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
-import { GREEK, SPELLED_PLACES } from "./table/conjunctive";
+import { SPELLED_PLACES } from "./table/conjunctive";
 import { IN_TURN } from "./table/others";
 import { LAMBDAS } from "./table/rings";
 import { SIGNS } from "./table/naturalNames";
