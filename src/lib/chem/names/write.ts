@@ -274,6 +274,8 @@ class Writer {
     const more = this.near[x].filter((n) => !at.includes(n.to) && n.to !== hub);
     if (more.length && (whole || !f.locant)) return false;
     if (f.locant === "*" && (more.length !== 1 || more[0].order !== 1)) return false;
+    // (an acyl group on a ring's N is no carbamoyl, and that N no amino: "(azetidin-1-yl)carbonyl")
+    if (hub != null && f.h > 0 && !/^\d/.test(f.locant) && this.m.atoms[x].el === "N" && this.near[x].some((n) => this.inRing(x, n.to))) return false;
     return (this.m.atoms[x].hs ?? 0) + more.reduce((n, b) => n + b.order, 0) - (this.four(x) ? 1 : 0) === f.h;
   }
 
@@ -294,7 +296,9 @@ class Writer {
     if (known) return known;
     const order = this.near[x].find((n) => n.to === from)!.order;
     const made = this.partOf(x, from, order);
-    const doubt = KEPT_PREFIXES.some((k) => this.laid(k, from, null, x)) || this.unread(x, from);
+    const doubt = KEPT_PREFIXES.some((k) => this.laid(k, from, null, x)) || this.unread(x, from) ||
+      // (an acyl group of a ring's N has a word of its own that is not written, "piperidine-1-carbonyl": P-65.1.7.4.2)
+      (this.m.atoms[x].el === "C" && this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O") && this.near[x].some((n) => n.to !== from && this.m.atoms[n.to].el === "N" && this.near[n.to].some((r) => this.inRing(n.to, r.to))));
     // (two alike heteroatoms in a row are a parent of their own, P-68: not built)
     const row = this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge);
     const twin = this.near[x].some((n) => n.to !== from && this.inRing(x, n.to)) && !this.inRing(x, from) && this.naming.substituent(x, from).some((w) => this.assembled(w, from));
@@ -722,12 +726,14 @@ class Writer {
     if (!own && !mixed && (w.kind === "atom" || w.atoms.some((a) => this.m.atoms[a].el !== "C") || w.locants.some((l, i) => l !== String(i + 1)) || (w.kind === "ring" && w.atoms.some((a, i) => !this.near[a].some((n) => n.to === w.atoms[(i + 1) % size]) || this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2))))
       throw new NoName(w.kind === "ring" ? say.noRing : say.noParent(this.m.atoms[w.atoms[0]].el));
     for (const a of own?.at ?? []) inside.add(a);
-    // (urea and oxamide the other way round, where that gives the groups on their two N the lower places, then the first cited: P-14.4 (f), (g))
+    // (urea, guanidine and oxamide the other way round, where that gives the groups on their two N the lower places, then the first cited: P-14.4 (f), (g))
     if (own) {
       const { at } = own;
-      const ns = (own.row.locants ?? []).flatMap((l, i) => (l.startsWith("N") ? [i] : []));
+      const ns = (own.row.locants ?? []).flatMap((l, i) => (l.startsWith("N") && l !== "N''" ? [i] : []));
+      // (the two N of a hydrazide are not alike)
+      const alike = ns.length === 2 && !this.near[at[ns[0]]].some((n) => n.to === at[ns[1]]);
       const held = ns.map((i) => this.near[at[i]].filter((n) => !at.includes(n.to)).map((n) => this.part(n.to, at[i])).sort(byLetters));
-      if (ns.length === 2 && (held[1].length - held[0].length || (held[0].map((p, i) => byLetters(p, held[1][i])).find((d) => d) ?? 0)) > 0) [at[ns[0]], at[ns[1]]] = [at[ns[1]], at[ns[0]]];
+      if (alike && (held[1].length - held[0].length || (held[0].map((p, i) => byLetters(p, held[1][i])).find((d) => d) ?? 0)) > 0) [at[ns[0]], at[ns[1]]] = [at[ns[1]], at[ns[0]]];
     }
     const spots = w.atoms.map((atom, i) => ({ atom, locant: w.locants[i] }));
     own?.at.forEach((atom, i) => /^[A-Z]/.test(own!.row.locants?.[i] ?? "") && !w.atoms.includes(atom) && spots.push({ atom, locant: own!.row.locants![i] }));
@@ -792,8 +798,10 @@ class Writer {
     const spotsOn = spots.filter((s) => !end || s.atom !== from || s.locant === "N");
     // (every hydrogen there is to replace has the same group: dimethylformamide, P-66.1.1.3.1.1)
     const filled = !end && own?.row.kind === "functional" && !!own.row.locants?.some(Boolean) && own.row.locants.every((l) => !l || l.startsWith("N")) && on.length > 1 && spots.every((s) => !s.locant.startsWith("N") || !left(s.atom)) && new Set(on.map((o) => this.part(o.to, o.atom).text)).size === 1;
+    // (carbamic acid has no other place than its N, and none is given: "(2-aminoethyl)carbamate", P-65.2.1.1)
+    const onlyN = !end && !!own?.row.ester && own.row.locants?.filter(Boolean).join() === "N";
     // (one numbered place beside an N is said too: P-14.4)
-    const named = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled : !silent), w, from, false, ending);
+    const named = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled && !onlyN : !silent), w, from, false, ending);
     // (the prime of a fusion atom's place is before its letter, P-14.3.1: "4'a")
     const made = w.spiro ? { ...named, text: named.text.replace(/(\d)([a-z])('+)(?=[,\-HRSrs(])/g, "$1$3$2") } : named;
     const kept = !end && KEPT_PARENTS.some((k) => {
@@ -877,6 +885,12 @@ class Writer {
     );
   }
 
+  /** Every characteristic group of the structure, principal or not. */
+  private get everyGroup(): Group[] {
+    return (this.every ??= groupsOf(this.m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), this.m.bonds, this.m.atoms.map((_, i) => this.near[i].some((n) => this.inRing(i, n.to)))));
+  }
+  private every?: Group[];
+
   /** Whether the preferred name of these principal groups is of a kind not built: an acyl cyanide (P-66.5.1.3.1), an N with two acids (P-66.2.1), groups on the N of two amides on one atom (P-66.1.1.3.1.2), and one group on urea, whose place the text gives in some names and not in others. */
   private unsettled(groups: readonly Group[], count: number): boolean {
     const ns = groups.flatMap((g) => g.atoms.filter((x) => this.m.atoms[x].el === "N"));
@@ -885,7 +899,13 @@ class Writer {
       (rank === CLASS.nitrile && groups.some((g) => this.near[g.carbon!].some((n) => n.order === 1 && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")))) ||
       ns.some((x) => this.acyls(x).length > 1) ||
       (rank === CLASS.carboxamide && new Set(groups.map((g) => g.at)).size < groups.length && ns.some((x) => (this.m.atoms[x].hs ?? 0) < 2)) ||
-      (rank === CLASS.urea && count === 1)
+      (rank === CLASS.urea && count === 1) ||
+      // (the senior of two hydrazides on one N-N is not looked for: P-66.3.3.3)
+      (rank === CLASS.hydrazide && groups.some((g) => this.acyls(g.atoms[3]).length > 0)) ||
+      // (a double bond drawn to the N with a group, where hydrogen could have it the other way: P-66.4.1.2.1.2, P-66.4.1.4.1)
+      (rank === CLASS.amidine && groups.some((g) => this.near[g.atoms[1]].length > 1 && g.atoms.slice(2).some((x) => (this.m.atoms[x].hs ?? 0) > (g.atoms.length > 3 ? 0 : 1)))) ||
+      // (as groups of a larger compound these have words of their own that are not written: P-66.3.2.3, P-66.4.1.3.5)
+      this.everyGroup.some((g) => !groups.some((h) => h.carbon === g.carbon) && !g.built && g.carbon != null && (g.rank === CLASS.hydrazide || g.rank === CLASS.amidine))
     );
   }
 
@@ -918,7 +938,10 @@ class Writer {
       if (laid.some((l) => !l)) continue;
       const locants = held.map((a) => w.locants[w.atoms.indexOf(a)]);
       const sorted = groups.map((_, i) => i).sort((p, q) => byLocant(locants[p], locants[q]));
-      const spots = sorted.flatMap((i) => f.atoms.flatMap((a, k) => (a.el === "N" && a.h > 0 ? [{ atom: laid[i]![k], locant: groups.length === 1 ? "N" : w.atoms.length > 1 ? `N${locants[i]}` : `N${"'".repeat(sorted.indexOf(i))}` }] : [])));
+      // (the second N of a hydrazide or an amidine has a prime: P-66.3.3.1, P-66.4.1.4.1)
+      const ns = f.atoms.flatMap((a, k) => (a.el === "N" && a.h > 0 ? [k] : []));
+      if (ns.length > 1 && groups.length > 1 && new Set(locants).size < groups.length) throw new NoName(say.noClass(groups[0].name));
+      const spots = sorted.flatMap((i) => ns.map((k, second) => ({ atom: laid[i]![k], locant: `N${"'".repeat(second)}${groups.length === 1 ? "" : w.atoms.length > 1 ? locants[i] : "'".repeat(sorted.indexOf(i))}` })));
       return { row, n: groups.length, locants: sorted.map((i) => locants[i]), atoms: laid.flatMap((l) => l!), spots };
     }
     throw new NoName(say.noClass(groups[0].name));
