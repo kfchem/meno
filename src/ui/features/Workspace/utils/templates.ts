@@ -64,7 +64,7 @@ export function templateTaken(st: Page, of: TemplateOf): Drawn | null {
   const arrows = withChosen(part.arrows, st.arrows, of.arrows).map(({ atomMap: _m, ...a }) => a);
   const pluses = withChosen(part.pluses, st.pluses, of.pluses);
   const captions = withChosen(part.captions, st.captions, of.captions)
-    .filter((c) => !c.number)
+    .filter((c) => !c.number && !c.name)
     .map(({ from: _f, ...c }) => c);
   return {
     // (a mark of the figure it was read from is this page's; that nobody gave a metal's arrangement is the drawing's, or its lines would give it)

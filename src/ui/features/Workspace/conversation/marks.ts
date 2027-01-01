@@ -33,6 +33,7 @@ import { captionBox, type Box } from "../utils/extent";
 import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut } from "../utils/orbitals";
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
 import { refPageOf, updateLink as linkUpdated, type LinkPatch } from "../utils/relations";
+import { belowItsName } from "../utils/nameFollows";
 import { drawnStructureBox, tiedCaptionOf } from "../utils/tiedCaptions";
 import { atomSaid, bondSaid, clearSpot, frameOf, makeSet, no, NO_ROOM, onPdf, pdfsCover, planSet, SET_EXAMPLE, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
 import { notThere, outOfRoom, seenRelations, withArrowsGone } from "./deleteMoveTurn";
@@ -302,7 +303,7 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     // (its middle across, a line's height under it: as *Add text* opens them under a structure)
     const b = drawnStructureBox(page.model, new Set(s.structureAtoms.get(holding)!), page.style);
     if (!b) return notThere(name.slice(0, 60), '{"what": "words", "text": "crude", "of": "structure:12"}');
-    const at = { x: (b.x0 + b.x1) / 2, y: b.y0 - opts.fontPx };
+    const at = { x: (b.x0 + b.x1) / 2, y: belowItsName(page, holding, b.y0) - opts.fontPx };
     if (!inside(at.x, at.y) || onPdf(page, box(at.x, at.y))) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, ...at, of: holding } };
   }

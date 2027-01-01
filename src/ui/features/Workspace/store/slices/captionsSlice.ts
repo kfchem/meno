@@ -1,3 +1,4 @@
+import { namesAdded, namesRemoved, type NamedHere } from "../../utils/nameFollows";
 import { gestureStep } from "../../../../../lib/doc/document";
 import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
@@ -127,6 +128,13 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     // (a scheme's compounds, or a cycle's, numbered in reading order from the number asked, as words under each that belong to it - one step: utils/compoundNumbers)
     numberCompounds: (of: Numbered, from = 1) => {
       doc.edit("number compounds", (d) => numberedAnew(d, of, from));
+    },
+    // (structures' names put under them, and taken off: utils/nameFollows)
+    addNames: (names: readonly NamedHere[]) => {
+      doc.edit("add name", (d) => namesAdded(d, names));
+    },
+    removeNames: (atoms: readonly number[]) => {
+      doc.edit("remove name", (d) => namesRemoved(d, atoms));
     },
     // (numbers in words that read as compounds' numbers: tied to them, or said to be words - each one step: utils/numbersFound)
     tieFound: (found: readonly NumberInWords[]) => {

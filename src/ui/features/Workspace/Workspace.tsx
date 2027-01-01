@@ -130,6 +130,8 @@ import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import { buttonHeld } from "./components/buttonHeld";
 import { arrowMoveOf, arrowMoves, arrowsSelected, isArrowKey } from "./utils/arrowMove";
 import { selectionMoving } from "./utils/dragSelection";
+import { useNamesFollowed } from "./components/useNamesFollowed";
+import { atomsToName, nameRows } from "./nameRows";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget, type NumbersOffered } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, drawingChanged, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
@@ -393,6 +395,7 @@ import { roomSelected } from "./utils/roomSelected";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
 import { frontBackOf } from "./utils/frontBack";
 import { lineUp, liningUp } from "./utils/lineUpMove";
+import { belowItsName } from "./utils/nameFollows";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
 import { compoundsAsked, cycleCompounds, numberedFrom, schemeArrows, notNumberedSaid as notNumberedInScheme, type Numbered } from "./utils/compoundNumbers";
 import { stepPlace } from "./utils/stepGoing";
@@ -1764,7 +1767,12 @@ function WorkspaceContent({
     return structuresSelected(st) === 1 ? ([...st.sel.atoms][0] ?? null) : null;
   };
   // a record of a stack of drawings right-clicked: its stack laid out as a grid, or stacked again
+  // (the names on the page kept those of their structures)
+  useNamesFollowed(store);
   const menuAtom = structureOfMenu(menu);
+  // (the names of the structures the menu is of, asked once as it opens: ./nameRows)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- of the menu as it was opened
+  const menuNames = useMemo(() => nameRows(store, atomsToName(menu, menuAtom, store.getState().sel.atoms)), [menu, store]);
   // (the structure of the atom or bond right-clicked, where two or more atoms or bonds of it are selected and the part they make is less
   //  than all of it: that part what *Clean up this part* cleans up - docs/EDITOR-2D.md, *A part selected is cleaned alone*)
   const partAtMenu = useMemo(() => {
@@ -3374,12 +3382,13 @@ function WorkspaceContent({
           })()}
           onFitWords={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
-            return c?.width ? () => store.getState().updateCaption(c.id, { width: null }) : undefined;
+            return c?.width && (!c.name || c.name.wide) ? () => store.getState().updateCaption(c.id, { width: null }) : undefined;
           })()}
           onEditText={() => {
             const c = store.getState().captions.find((x) => x.id === menu.id);
             if (c) store.getState().setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y } });
           }}
+          nameRows={menuNames}
           onAddText={(() => {
             // (text under the structure right-clicked, belonging to it, the caret in it - none where it has its text already: utils/tiedCaptions)
             const st = store.getState();
@@ -3403,7 +3412,7 @@ function WorkspaceContent({
               if (!b) return;
               // (its middle across, a line's height under it - a molecule in 3D's under its frames chip, which is part of it as drawn)
               const m3 = "molecule" in of ? now.molecules3d.find((x) => x.id === of.molecule) : undefined;
-              now.setCaptionEdit({ id: null, at: { x: (b.x0 + b.x1) / 2, y: b.y0 - (m3 ? framesChipRoom(m3) : 0) - layoutOpts.fontPx }, of });
+              now.setCaptionEdit({ id: null, at: { x: (b.x0 + b.x1) / 2, y: ("atom" in of ? belowItsName({ ...now, style: now.docStyle }, of.atom, b.y0) : b.y0 - (m3 ? framesChipRoom(m3) : 0)) - layoutOpts.fontPx }, of });
             };
           })()}
           onFreeText={(() => {
