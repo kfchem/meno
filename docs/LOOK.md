@@ -514,7 +514,7 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   canvas drew one picture is kept meanwhile, never more. Another tab pressed
   on the way: on from what is seen to that one, none between waited for. The
   first the column opens with is simply there, and the last one closed goes
-  with the column.
+  with the column. The page put away on the way, it is over.
 - **Fit asked for by hand** (its key, the menu) is always gone to, eased
   over `move`, the first of a page too; what is opened is simply there,
   shown whole (`components/FitToContent2D`).
