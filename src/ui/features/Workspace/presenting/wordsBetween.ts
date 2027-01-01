@@ -89,13 +89,21 @@ function carried(r: Spot, from: Spot, to: Spot): Spot {
 
 /** Whether two words are one written otherwise - a comma after it, an ending more -: at least half of the longer's letters the same at their two ends. */
 function kin(p: Word, q: Word): boolean {
+  return 2 * endsShared(p, q) >= Math.max([...p.text].length, [...q.text].length);
+}
+
+/** Whether two words of the names one structure has one after the other begin or end alike: no more is asked, as they name the same thing - pentane, hexane. */
+const akin = (p: Word, q: Word): boolean => endsShared(p, q) > 0;
+
+/** How many letters two words have the same at their two ends. */
+function endsShared(p: Word, q: Word): number {
   const [a, b] = [[...p.text], [...q.text]];
-  const [short, long] = [Math.min(a.length, b.length), Math.max(a.length, b.length)];
+  const short = Math.min(a.length, b.length);
   let head = 0;
   while (head < short && a[head] === b[head]) head++;
   let tail = 0;
   while (tail < short - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
-  return 2 * (head + tail) >= long;
+  return head + tail;
 }
 
 /** The most words looked through for those two texts share: more, and the one goes as the other comes. */
@@ -104,9 +112,10 @@ const MOST_COMPARED = 1500;
 /**
  * The letters of the words `a` on their way to being `b`, set in a drawing whose labels are `sizes` and `set`. `by`, words changed where they
  * stand: `words`, a word written otherwise keeps the letters it had, as a formula does, and so does one of which some letters were given
- * another colour, and what goes or comes stands in its line all the way, going along with the letters beside it that stay.
+ * another colour, and what goes or comes stands in its line all the way, going along with the letters beside it that stay; `name`, the same
+ * of a structure's name, where a word is written otherwise however few letters it begins or ends with as it did.
  */
-export function wordsBetween(a: Words, b: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet, by?: "words"): Letters[] {
+export function wordsBetween(a: Words, b: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet, by?: "words" | "name"): Letters[] {
   const [A, B] = [wordsOf(a, sizes, set), wordsOf(b, sizes, set)];
   const [midA, midB] = [a, b].map((c): Spot => ({ x: 0, y: 0, size: wordsFontPx(c, sizes) }));
   const out: InTexts[] = [];
@@ -132,7 +141,7 @@ export function wordsBetween(a: Words, b: Words, sizes: { fontPx: number; pointP
     const both = f.length === g.length ? f.length : 0;
     for (let i = 0; i < both; i++) pair(f[i], g[i], inLetters(f[i], g[i]));
     const [p, q] = [left.a.filter((w) => !both || !f.includes(w)), left.b.filter((w) => !both || !g.includes(w))];
-    const which = by && p.length <= MOST_COMPARED && q.length <= MOST_COMPARED ? shared(p, q, kin) : p.map(() => -1);
+    const which = by && p.length <= MOST_COMPARED && q.length <= MOST_COMPARED ? shared(p, q, by === "name" ? akin : kin) : p.map(() => -1);
     p.forEach((w, i) => (which[i] < 0 ? w.pieces.forEach((r) => goes(r, midA, midB)) : pair(w, q[which[i]], inLetters(w, q[which[i]]))));
     q.forEach((w, i) => !which.includes(i) && w.pieces.forEach((r) => comes(r, midA, midB)));
     left.a = [];

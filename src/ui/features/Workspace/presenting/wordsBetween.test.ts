@@ -118,3 +118,20 @@ describe("words changed where they stand, by no hand", () => {
     expect(lettersPast(moved, [], ACS_LABEL_SET)).toEqual(moved);
   });
 });
+
+describe("a name that follows its structure, on its way to the next", () => {
+  const between = (a: string, b: string, by: "words" | "name") => wordsBetween(words(a), words(b), sizes, ACS_LABEL_SET, by);
+  const stays = (a: string, b: string) => said(between(a, b, "name"), "stays").join("");
+  it("keeps the letters both have, however few: both are the one structure's", () => {
+    expect(stays("pentane", "hexane")).toBe("eane");
+    expect(stays("hexane", "heptane")).toBe("heane");
+    expect(stays("butane", "pentane")).toBe("tane");
+    expect(stays("propan-1-ol", "propanoic acid")).toBe("propano");
+    expect(stays("acetic acid", "propanoic acid")).toBe("aicacid");
+  });
+  it("goes whole where neither its beginning nor its ending is the next one's", () => expect(stays("ethanol", "water")).toBe(""));
+  it("is a rule of names: other words have half their letters in common, or go whole", () => {
+    expect(said(between("pentane", "hexane", "words"), "stays")).toEqual([]);
+    expect(said(between("hexane", "heptane", "words"), "stays").join("")).toBe("heane");
+  });
+});
