@@ -14,6 +14,12 @@ const HYDROCARBONS: Row[] = [
   old("carbon tetrachloride", "functional", "C(Cl)(Cl)(Cl)Cl", "P-61.3.1", undefined, none),
   old("cumen(e)", "functional", "CC(C)C1=CC=CC=C1", "P-22.1.3", undefined, none),
   old("p-cymen(e)", "functional", "CC1=CC=C(C(C)C)C=C1", "P-22.1.3", undefined, none),
+  old("isobuten(e)", "functional", "CC(=C)C", "P-31.1.2.1", undefined, none),
+  old("p-terphenyl", "functional", "C1=CC=CC=C1C1=CC=C(C=C1)C1=CC=CC=C1", "P-28.3.2", undefined, none),
+  old("methylene chlorid(e)", "functional", "C(Cl)Cl", "P-61.3.1", undefined, none),
+  old("ethylene dichlorid(e)", "functional", "ClCCCl", "P-61.3.1", undefined, none),
+  old("trichloroethylen(e)", "functional", "ClC=C(Cl)Cl", "P-61.3.1", undefined, none),
+  old("ethyl ether", "functional", "CCOCC", "P-63.2.4.1", undefined, none),
   old("carbon tetrabromide", "functional", "C(Br)(Br)(Br)Br", "P-61.3.1", undefined, none),
 ];
 
@@ -26,8 +32,9 @@ const ALCOHOLS: Row[] = [
   old("isobutanol", "functional", "CC(C)CO", "P-63.1.2", undefined, none),
   old("sec-butanol", "functional", "CCC(O)C", "P-63.1.2", undefined, none),
   old("tert-butanol", "functional", "CC(C)(O)C", "P-63.1.2", undefined, none),
+  old("t-butanol", "functional", "CC(C)(O)C", "P-63.1.2", undefined, none),
   old("propylene glycol", "functional", "CC(O)CO", "P-63.1.1.2", undefined, none),
-  old("catechol", "functional", "OC1=C(O)C=CC=C1", "P-63.1.1.2", undefined, none),
+  old("catechol", "functional", "OC1=C(O)C=CC=C1", "P-63.1.1.2", ["", "1", "2", "", "3", "4", "5", "6"]),
   old("1-naphthol", "functional", "OC1=CC=CC2=CC=CC=C12", "P-63.1.1.2", ["", "1", "2", "3", "4", "", "5", "6", "7", "8", ""]),
   old("2-naphthol", "functional", "OC1=CC2=CC=CC=C2C=C1", "P-63.1.1.2", ["", "2", "1", "", "8", "7", "6", "5", "", "4", "3"]),
   // (with their anions: not the rings of thiophene and selenophene with an "ol" or "olate" at a place left out)
@@ -68,6 +75,7 @@ const CARBONYL: Row[] = [
   ...([["o", `O=C${RING}OC`], ["m", "O=CC1=CC=CC(OC)=C1"], ["p", "O=CC1=CC=C(OC)C=C1"]] as const).map(([l, s]) => old(`${l}-anisaldehyd(e)`, "functional", s, "P-66.6.1.2.1", undefined, none)),
   old("o-benzoquinon(e)", "functional", "O=C1C(=O)C=CC=C1", "P-64.2.1.2", undefined, none),
   old("p-benzoquinon(e)", "functional", "O=C1C=CC(=O)C=C1", "P-64.2.1.2", ["", "1", "2", "3", "4", "", "5", "6"]),
+  old("anthraquinon(e)", "functional", "O=C1C2=CC=CC=C2C(=O)C2=CC=CC=C12", "P-64.2.1.2", ["", "9", "", "1", "2", "3", "4", "", "10", "", "", "5", "6", "7", "8", ""]),
   // (a ring's ketone by the older word: the place before it is the ketone's)
   { word: "pyrrolidon(e)", kind: "functional", isomers: { "2": "O=C1NCCC1", "3": "O=C1CNCC1" }, rule: "P-64.3.1", status: "read", source: "calculated", substitution: "none" },
   { word: "piperidon(e)", kind: "functional", isomers: { "2": "O=C1NCCCC1", "3": "O=C1CNCCC1", "4": "O=C1CCNCC1" }, rule: "P-64.3.1", status: "read", source: "calculated", substitution: "none" },
@@ -93,6 +101,7 @@ const CARBONYL: Row[] = [
   old("caprolactam", "functional", "O=C1NCCCCC1", "P-66.1.5.1", ["", "", "N", "", "", "", "", ""]),
   old("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   old("oxalyl chlorid(e)", "functional", "ClC(=O)C(=O)Cl", "P-65.5.1", undefined, none),
+  old("tosyl chlorid(e)", "functional", "ClS(=O)(=O)C1=CC=C(C)C=C1", "P-65.5.1", undefined, none),
   old("ethylene carbonat(e)", "functional", "O=C1OCCO1", "P-65.6.3.5", undefined, none),
   old("propylene carbonat(e)", "functional", "O=C1OC(C)CO1", "P-65.6.3.5", undefined, none),
 ];
@@ -103,8 +112,13 @@ const ACIDS: Row[] = (
     ["pival", "C(=O)C(C)(C)C", "P-65.1.1.2.2", "pivaloyl"],
     ["isobutyr", "C(=O)C(C)C", "P-65.1.1.2.2", "isobutyryl"],
     ["salicyl", "C(=O)C1=C(O)C=CC=C1", "P-65.1.1.2.3", null, ["", "", "1", "2", "", "3", "4", "5", "6"]],
-    ["1-naphtho", "C(=O)C1=CC=CC2=CC=CC=C12", "P-65.1.1.2.2", "1-naphthoyl"],
-    ["2-naphtho", "C(=O)C1=CC2=CC=CC=C2C=C1", "P-65.1.1.2.2", "2-naphthoyl"],
+    ["1-naphtho", "C(=O)C1=CC=CC2=CC=CC=C12", "P-65.1.1.2.2", "1-naphthoyl", ["", "", "1", "2", "3", "4", "", "5", "6", "7", "8", ""]],
+    ["2-naphtho", "C(=O)C1=CC2=CC=CC=C2C=C1", "P-65.1.1.2.2", "2-naphthoyl", ["", "", "2", "1", "", "8", "7", "6", "5", "", "4", "3"]],
+    ["o-tolu", "C(=O)C1=C(C)C=CC=C1", "P-65.1.1.2.2", null],
+    ["m-tolu", "C(=O)C1=CC=CC(C)=C1", "P-65.1.1.2.2", null],
+    ["p-tolu", "C(=O)C1=CC=C(C)C=C1", "P-65.1.1.2.2", null],
+    ["o-anis", "C(=O)C1=C(OC)C=CC=C1", "P-65.1.1.2.2", null],
+    ["p-anis", "C(=O)C1=CC=C(OC)C=C1", "P-65.1.1.2.2", null],
     ["acetoacet", "C(=O)CC(=O)C", "P-65.1.1.2.3", "acetoacetyl", ["", "", "2", "3", "", "4"]],
     ["chloroform", "C(=O)Cl", "P-65.2.1.4", null],
     ["dicarbon", "C(=O)OC(=O)O", "P-65.2.3.1", null],
@@ -159,6 +173,8 @@ const CLASSES: Row[] = [
 
 const IONS: Row[] = [
   ...["hydrogencarbonat(e)", "hydrogen carbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
+  old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion" }),
+  old("dodecyl sulfat(e)", "salt", "[O-]S(=O)(=O)OCCCCCCCCCCCC", "P-77.1.1", undefined, { ion: "anion" }),
   old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("cyanid(e)", "salt", "[C-]#N", "P-77.1.1", undefined, { ion: "anion" }),
   old("thiocyanat(e)", "salt", "[S-]C#N", "P-77.1.1", undefined, { ion: "anion" }),

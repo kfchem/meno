@@ -107,3 +107,25 @@ describe("words that say no one compound", () => {
   ]);
   reads([["1H-azonine", "N1C=CC=CC=CC=C1"]]);
 });
+
+describe("more words of every day, read only", () => {
+  reads([
+    ["isobutene", "CC(C)=C"],
+    ["p-terphenyl", "c1ccccc1-c1ccc(cc1)-c1ccccc1"],
+    ["methylene chloride", "ClCCl"],
+    ["ethylene dichloride", "ClCCCl"],
+    ["trichloroethylene", "ClC=C(Cl)Cl"],
+    ["ethyl ether", "CCOCC"],
+    ["t-butanol", "CC(C)(C)O"],
+    ["4-tert-butylcatechol", "CC(C)(C)c1ccc(O)c(O)c1"],
+    ["anthraquinone", "O=C1c2ccccc2C(=O)c2ccccc12"],
+    ["2-methylanthraquinone", "O=C1c2ccccc2C(=O)c2cc(C)ccc12"],
+    ["tosyl chloride", "Cc1ccc(cc1)S(=O)(=O)Cl"],
+    ["p-toluic acid", "Cc1ccc(cc1)C(=O)O"],
+    ["methyl o-anisate", "COC(=O)c1ccccc1OC"],
+    ["6-hydroxy-2-naphthoic acid", "OC(=O)c1ccc2cc(O)ccc2c1"],
+    ["4-bromo-1-naphthoic acid", "OC(=O)c1ccc(Br)c2ccccc12"],
+    ["sodium hydride", "[Na+].[H-]"],
+    ["sodium dodecyl sulfate", "[Na+].CCCCCCCCCCCCOS(=O)(=O)[O-]"],
+  ]);
+});
