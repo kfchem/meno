@@ -101,9 +101,9 @@ describe("salts written", () => {
 
   it("has no name for a salt of which part is racemic", () => expect(writeName({ ...input("CC(=O)[O-].[Na+]"), groups: [{ kind: "and", atoms: [0] }] })).toHaveProperty("none"));
 
-  it.each(["CCO.Cl", "CCN.CCN.Cl", "[Na+].[Na+].[Cl-].CC(=O)[O-]"])("has no name for %s either", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  it.each(["[Na+].[Na+].[Cl-].CC(=O)[O-]"])("has no name for %s either", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 
-  it.each(["[Na+].[Cl-]", "CCO.O", "CC(=O)[O-].[Ca+2]", "NCCC(=O)[O-].[Ag+]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  it.each(["CC(=O)[O-].[Ca+2]", "NCCC(=O)[O-].[Ag+]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 });
 
 describe("salts and esters by older words", () => {

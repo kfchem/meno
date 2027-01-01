@@ -18,7 +18,8 @@ import { coenzymeNamed } from "./coenzymes";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed, residuesApart } from "./peptides";
 import * as say from "./refusals";
-import { chargeOf, saltRead, withCharge, type Role } from "./salts";
+import { ADDUCT } from "./table/simple";
+import { beside, chargeOf, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
 import { simpleNamed } from "./simple";
 import { steroidSaid } from "./steroidNames";
@@ -68,6 +69,8 @@ export function readName(typed: string): NameRead {
   // (each table, as any object of the language, answers to these)
   const own = /constructor|__proto__/i.exec(typed);
   if (own) return { stopped: { said: say.notAWord(typed.slice(0, own.index).trim(), own[0]), at: own.index, to: own.index + own[0].length } };
+  const parts = adductRead(typed);
+  if (parts) return parts;
   const first = inWords(typed);
   const plain = withoutStops(typed);
   const low = "stopped" in first ? fromCapitals(plain) ?? (plain === typed ? null : plain) : null;
@@ -76,6 +79,24 @@ export function readName(typed: string): NameRead {
   const read = "stopped" in again ? first : again;
   return "stopped" in read ? read : { readings: read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r)) };
 }
+/** An adduct, "4-nitrobenzoic acid\u2014quinolin-8-ol (1/1)" (P-14.8.1): each part is a name by itself, as many of it as the numbers say; null for any other name. */
+function adductRead(typed: string): NameRead | null {
+  const said = /^(.+) \((\d{1,2}(?:\/\d{1,2})+)\)$/.exec(typed.trim());
+  const names = said?.[1].split(ADDUCT) ?? [];
+  const numbers = said?.[2].split("/").map(Number) ?? [];
+  if (names.length < 2 || names.length !== numbers.length || numbers.some((n) => !n || n > MOST_OF_A_PART)) return null;
+  const all: IdentityInput[] = [];
+  for (const [i, name] of names.entries()) {
+    const read = readName(name);
+    if ("stopped" in read) { const at = typed.indexOf(name); return { stopped: { ...read.stopped, at: at + read.stopped.at, to: at + read.stopped.to } }; }
+    if (read.readings.length !== 1) return { stopped: { said: say.unclear(name.trim()), at: typed.indexOf(name), to: typed.indexOf(name) + name.length } };
+    for (let k = 0; k < numbers[i]; k++) all.push(read.readings[0].input);
+  }
+  const input = beside(all);
+  return { readings: [{ input, smiles: smilesOf(input), identity: identity(input).text }] };
+}
+/** How many of one part an adduct has at the most. */
+const MOST_OF_A_PART = 24;
 /** The name as it stands, or as an index has it, the parent first. */
 function inWords(typed: string): NameRead {
   const read = lettered(typed);

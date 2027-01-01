@@ -1327,10 +1327,23 @@ function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Char
   return found.length ? { ...salt, of: found[0].of, operations: Math.max(...found.map((f) => f.operations)) } : null;
 }
 
+/** The name of an ion alone by the class of the compound it comes from: "adenosine 5'-phosphate(2-)". */
+function ionByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charges) => ByClass | { none: string }): ByClass | { none: string } {
+  let found: ByClass | null = null;
+  const ion = ionWritten(m, (part, fourOnN) => {
+    const made = own(part, fourOnN);
+    if (!("none" in made)) found = made;
+    return made;
+  }, (n) => times(n, false));
+  const of = found as ByClass | null;
+  return "none" in ion || !of ? { none: say.noIons } : { ...of, name: ion.name };
+}
+
 /** The name of a peptide or of one amino acid, or of a salt of either, before it is read back. */
-function aminoDrafted(input: IdentityInput): ByClass | { none: string } {
+function aminoDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass | { none: string } {
   const m = hydrogensFolded(input);
   if (unsaid(m) === say.noSeveral) return saltByClass(m, aminoDrafted, say.noName) ?? { none: say.noName };
+  if (unsaid(m) === say.noIons && !fourOnN) return ionByClass(m, aminoDrafted);
   const name = peptideDrafted(input) ?? peptideDrafted(input, aminoAcidWritten);
   return name ? { name, sure: false, of: "amino acid", operations: 0 } : { none: say.noName };
 }
@@ -1344,6 +1357,7 @@ function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass
   if (none === say.noSeveral) {
     return saltByClass(m, steroidDrafted, say.noSteroid) ?? { none: say.noSteroid };
   }
+  if (none === say.noIons && !fourOnN) return ionByClass(m, steroidDrafted);
   if (none) return { none };
   if (m.groups?.length) return { none: say.noConfiguration };
   const s = steroidOf(m);
