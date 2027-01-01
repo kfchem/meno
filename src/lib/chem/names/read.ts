@@ -14,6 +14,7 @@ import { saltRead, type Role } from "./salts";
 import { sugarNamed } from "./sugars";
 import { UNCLEAR } from "./table/everyday";
 import { handOfSide } from "./stereoparents";
+import { MIRROR } from "./table/naturalParents";
 import { handAtWord } from "./table/amino";
 import { textOf, Words } from "./words";
 
@@ -57,8 +58,19 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
   return [...readings.values()];
 }
 
+/** Every hand of it the other way. */
+const mirrored = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
+
 /** ... and where it is not read, with the hand of an amino acid moved past the groups it stands before. */
 function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
+  const other = name.toLowerCase().indexOf(MIRROR);
+  if (other >= 0 && (!other || /[- ]/.test(name[other - 1]))) {
+    // (it stands at the front of the whole name, P-101.8.1; further in, what is said before it may be meant either way)
+    if (/alpha|beta|[\u03b1\u03b2]|[RS]\)/i.test(name.slice(0, other))) return { stopped: { said: say.entAfterHands, at: other, to: other + MIRROR.length } };
+    const r = handedPart(name.slice(0, other) + name.slice(other + MIRROR.length), ...more);
+    if ("stopped" in r) return { stopped: { ...r.stopped, at: r.stopped.at + (r.stopped.at >= other ? MIRROR.length : 0), to: r.stopped.to + (r.stopped.to > other ? MIRROR.length : 0) } };
+    return { readings: eachOnce(r.readings.map(({ input }) => mirrored(input))) };
+  }
   const read = readPart(name, ...more);
   const moved = "stopped" in read ? handAtWord(name) : null;
   const again = moved ? readPart(moved, ...more) : read;
@@ -220,7 +232,8 @@ function configured(p: Piece, name: string): IdentityInput {
       if (!centre(atom)) stop(say.notACentre(side, label));
       const others = near[atom].filter((n) => !s.bonds.some((b) => (b.a === atom && b.b === n) || (b.b === atom && b.a === n)));
       if (next == null && others.length > 1) stop(say.notACentre(side, label));
-      const hand = handOfSide(s.rings, atom, next ?? others[0] ?? -1, side, near[atom]);
+      const drawn = s.hands.find((h) => h.atom === atom && h.side);
+      const hand = drawn ? { ...drawn, volume: (drawn.side === side ? drawn.volume : -drawn.volume) as 1 | -1 } : handOfSide(s.rings, atom, next ?? others[0] ?? -1, side, near[atom]);
       if (!hand) return stop(say.notACentre(side, label));
       const volume = side === "\u03be" ? 0 : ofL(hand);
       if (said.has(atom) && said.get(atom) !== volume) stop(say.twoSides(String(parseInt(locant, 10))));

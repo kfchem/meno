@@ -1,9 +1,10 @@
 /** A steroid's parent as a name has it: its skeleton, numbers and hands, with atoms taken out (nor) and put in (homo) before it (P-101.3.1, P-101.3.2). */
 import { CLASS_SKELETONS } from "../perception/classSkeletons";
+import { AS_STEROIDS, DRAWN_SIDE, NATURAL_PARENTS, RINGS_OF } from "./table/naturalParents";
 import { HAND_AS, LAST_OF_RING, OLDER_NUMBERS, PUT_IN, SIDES, STEROID_RINGS, TAKEN_OUT } from "./table/stereoparents";
 
 /** Three neighbours of a centre and the sign of the volume they span; a neighbour that is not there is its hydrogen's place. */
-export type Hand3 = { atom: number; neighbours: number[]; volume: 1 | -1 };
+export type Hand3 = { atom: number; neighbours: number[]; volume: 1 | -1; /** The side it has in the parent's figure, where no ring says it. */ side?: string };
 export type Stereoparent = { els: string[]; locants: string[]; bonds: { a: number; b: number; order: number }[]; hands: Hand3[]; /** Anticlockwise, seen from the beta side. */ rings: number[][] };
 export type Face = { locant: string; side: string };
 /** What stands before the parent's word: the sides of its own atoms, atoms taken out and put in. */
@@ -39,13 +40,13 @@ export function stereoparentOf(name: string, changes: readonly Change[]): Stereo
   const atoms = row[2].split(" ").map((a) => a.split(":"));
   const at = new Map(atoms.map(([l], i) => [l, i]));
   // (the table's volume is seen from the centre, the reader's from outside: the other sign)
-  const handsOf = (r: (typeof CLASS_SKELETONS)[number]) => r[4].split(" ").map((h) => /^([^:]+):(.+)([+-])$/.exec(h)!).map(([, c, n, s]) => ({ centre: c, atom: at.get(c)!, neighbours: n.split(",").map((x) => at.get(x)!), volume: (s === "+" ? -1 : 1) as 1 | -1 }));
+  const handsOf = (r: (typeof CLASS_SKELETONS)[number]) => r[4].split(" ").filter(Boolean).map((h) => /^([^:]+):(.+)([+-])$/.exec(h)!).map(([, c, n, s]) => ({ centre: c, atom: at.get(c)!, neighbours: n.split(",").map((x) => at.get(x)!), volume: (s === "+" ? -1 : 1) as 1 | -1 }));
   const like = HAND_AS[name];
-  let hands: Hand3[] = [...handsOf(row), ...(like ? handsOf(CLASS_SKELETONS.find((r) => r[0] === like.of)!).filter((h) => h.centre === like.centre) : [])].map(({ atom, neighbours, volume }) => ({ atom, neighbours, volume }));
+  let hands: Hand3[] = [...handsOf(row), ...(like ? handsOf(CLASS_SKELETONS.find((r) => r[0] === like.of)!).filter((h) => h.centre === like.centre) : [])].map(({ centre, atom, neighbours, volume }) => ({ atom, neighbours, volume, ...(DRAWN_SIDE[name]?.[centre] ? { side: DRAWN_SIDE[name][centre] } : {}) }));
   const locants = atoms.map(([l]) => (l.startsWith("?") ? "" : l));
   const els = atoms.map(([, el]) => el ?? "C");
   let bonds = row[3].split(" ").map((b) => /^(.+)([-=])(.+)$/.exec(b)!).map(([, a, o, b]) => ({ a: at.get(a)!, b: at.get(b)!, order: o === "=" ? 2 : 1 }));
-  let rings = Object.values(STEROID_RINGS).map((r) => r.map((n) => at.get(String(n))!));
+  let rings = Object.values(RINGS_OF[name] ?? (AS_STEROIDS.includes(name) || !NATURAL_PARENTS.some((r) => r.stereoparent === name) ? STEROID_RINGS : {})).map((r) => r.map((n) => at.get(String(n))!)).filter((r) => r.every((x, i) => bonds.some((b) => (b.a === x && b.b === r[(i + 1) % r.length]) || (b.b === x && b.a === r[(i + 1) % r.length]))));
   const near = (i: number) => bonds.flatMap(({ a, b }) => (a === i ? [b] : b === i ? [a] : []));
   const instead = (centre: number, was: number, now: number) => (hands = hands.map((h) => (h.atom === centre ? { ...h, neighbours: h.neighbours.map((n) => (n === was ? now : n)) } : h)));
   const gone: number[] = [];

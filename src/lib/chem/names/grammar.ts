@@ -2,6 +2,7 @@
  * How the words of a name stand together (P-16, P-29, P-31.1, P-33, P-65.6.3): every way the kinds of its words allow, as trees. The places of
  * locants are those of 2013 - before the part they belong to - and the older one, before the parent's name, which is only read.
  */
+import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
 import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { FREE_VALENCES } from "./table/parents";
@@ -33,7 +34,7 @@ export type Core = {
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
   onWhole?: true;
 };
-const STEROID_AFTER = new RegExp(STEREOPARENTS.map((r) => r.word).join("|"));
+const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) => r.word).join("|"));
 export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
@@ -235,9 +236,9 @@ export class Grammar {
     for (const { locants, from } of [...(list ? [{ locants: list.locants, from: list.end }] : []), ...(!list || unbranched ? [{ locants: null, from: at }] : [])]) {
       this.reach(from);
       // ("5,6alpha-epoxy", "9,19-cyclo": of a steroid's own atoms only)
-      if (locants?.length === 2 && STEROID_AFTER.test(this.low.slice(from)))
-        for (const word of Object.keys(BRIDGES)) {
-          if (!this.low.startsWith(word, from)) continue;
+      if (locants && STEROID_AFTER.test(this.low.slice(from)))
+        for (const word of [...Object.keys(BRIDGES), ...Object.keys(DEHYDRO)]) {
+          if (locants.length !== (DEHYDRO[word] ?? 2) || !this.low.startsWith(word, from)) continue;
           const end = from + word.length + (this.low[from + word.length] === "-" ? 1 : 0);
           this.reach(end);
           out.push({ end, item: { from: at, to: end, locants, n: 2, bridge: word, group: "acid hydrogen" } });
@@ -408,6 +409,9 @@ export class Grammar {
         if (!tail) return this.ended(c, end, whole);
         return this.low.startsWith(tail, end) ? [{ end: end + tail.length, core: { ...c, to: end + tail.length } }] : [];
       };
+      // ("ergoline-8-carboxylic acid", "strychnidin-10-one"; "morphinan" has no e to lose, before "ol" and "diol" alike)
+      if (tail === "e") out.push(...(this.low[s.end] === "e" ? this.ended({ ...core, to: s.end + 1, onWhole: true }, s.end + 1, true) : this.ended({ ...core, onWhole: true }, s.end, false)));
+      if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) for (const whole of [true, false]) out.push(...this.ended({ ...core, to: s.end + 2, onWhole: true }, s.end + 2, whole));
       if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) out.push({ end: s.end + 2, core: { ...core, to: s.end + 2, onWhole: true } });
       for (const v of cage?.parent ? [] : this.words.at(s.end, "valence")) {
         // (only the four smallest chains are contracted with oxygen, P-63.2.2.2)

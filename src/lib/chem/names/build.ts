@@ -2,6 +2,7 @@
  * A tree of ./grammar made into structures: every way its places allow where the name leaves one out (P-14.3.4), none chosen. Parent first,
  * then double and triple bonds, suffix or free valence (P-31.1.4), then the groups on it.
  */
+import { DEHYDRO } from "./table/naturalParents";
 import { BRIDGES } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
 import type { Cage } from "./cages";
@@ -373,6 +374,15 @@ export class Builder {
     if (!own || ends.some((a) => a == null)) return this.stop(say.nowhere(word, on), item);
     const [a, b] = ends as number[];
     const out = copy(p);
+    if (DEHYDRO[word]) {
+      for (let k = 0; k < ends.length; k += 2) {
+        const i = out.bonds.findIndex((x) => (x.a === ends[k] && x.b === ends[k + 1]) || (x.b === ends[k] && x.a === ends[k + 1]));
+        if (i < 0) return this.stop(say.nowhere(word, on), item);
+        for (const d of [0, 1]) this.take(out, ends[k + d]!, 1, item, item.locants![k + d]);
+        out.bonds[i] = { ...out.bonds[i], order: out.bonds[i].order + 1 };
+      }
+      return out;
+    }
     for (const [k, x] of [a, b].entries()) this.take(out, x, 1, item, item.locants![k]);
     const from = out.atoms.length;
     const f = fragmentOf({ word, kind: "prefix", structure: BRIDGES[word] } as Row);

@@ -71,3 +71,4 @@ export const openCentre = (locant: string) => `A steroid's name states the confi
 export const mirrored = "This is the mirror image of a steroid, whose name (ent-) Meno does not write.";
 export const offSteroid = "The senior group of this structure is not on the steroid, and its name is the systematic one.";
 export const severalAcids = "Esters of several acids on one steroid have no name here.";
+export const entAfterHands = "\"ent-\" stands before the whole name; after a side or a hand Meno cannot tell which of them it turns.";
