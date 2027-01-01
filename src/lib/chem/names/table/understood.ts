@@ -52,6 +52,10 @@ export const UNDERSTOOD: readonly Understood[] = [
   { at: /^((?:di)?hydroxy(?:ethyl|propyl)|carboxymethyl)(?=theophylline)/i, as: ["7-($1)"], others: true },
   // (P-15.3.2.1: no place is said, and the chain's other end is meant)
   ...ENDS_HELD,
+  // (P-25.2.1, P-25.3.1.3: a ring of seven or more carbons was "cycloheptene" where it is "[7]annulene" today; with one way to be fused it has no letter)
+  ...(["hept", "oct", "non", "dec"] as const).map((size, i) => ({ at: new RegExp(`((?:benzo|naphtho|cyclopenta|cyclohexa|cyclohepta)(?:[[(][a-z](?:,[a-z])*[\\])])?)cyclo${size}en(?=e|-\\d)`, "i"), as: [`$1[${i + 7}]annulen`] })),
+  // (P-22.2.2.1.1: without nitrogen the ring of seven had no "e")
+  { at: /((?:ox|thi)epin)(?=$|\s)/i, as: ["$1e"] },
 ];
 
 /** The groups of terpenes: two of them in one word are a longer row only where that has a name in use (./naturalNames). */
