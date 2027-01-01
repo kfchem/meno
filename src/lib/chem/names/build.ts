@@ -85,13 +85,14 @@ function onChain(item: Item, { core }: Group): boolean {
  * Whether a group and the acyl word right after it can be meant as two groups of one parent: they stand in the order of their letters ("aminobenzoyl"),
  * the first is an alkyl group said to be on nitrogen, or the parent is a ring whose places are alike, as benzene, and its number is not a lone group's ("4-bromoacetylbenzene") or there is none and it is
  * no halogen ("dimethoxyacetylbenzene").
- * Never on an amino acid, where both would be on one nitrogen.
+ * Never on an amino acid, where both would be on one nitrogen, nor a halogen without a number: "trifluoromethanesulfonyl" is one group.
  */
 function meantApart({ core, items }: Group, close: number, even: boolean): boolean {
   const before = items[close - 1];
   if ("row" in core.base && core.base.row.amino) return false;
   const halogen = before.group !== "acid hydrogen" && "row" in before.group.core.base && /^\*(F|Cl|Br|I)$/.test(before.group.core.base.row.structure ?? "");
-  if (even && (before.locants ? before.locants[0] !== "1" : !halogen)) return true;
+  if (halogen && !before.locants) return false;
+  if (even && before.locants?.[0] !== "1") return true;
   return items[close].close!.ordered || (!!before.locants && (before.locants.every((l) => /^N/.test(l)) && before.group !== "acid hydrogen" && isChain(before.group.core)));
 }
 const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";

@@ -51,5 +51,8 @@ describe("both groups on the parent", () => {
       expect(all.slice(1)).toContain(of(apart)[0]);
     }
   });
+  it("is never given for a halogen without a number, whatever the order of letters", () => {
+    expect(read("trifluoromethanesulfonylimidazole")).toEqual(of("FC(F)(F)S(=O)(=O)n1ccnc1", "FC(F)(F)S(=O)(=O)c1ncc[nH]1", "FC(F)(F)S(=O)(=O)c1c[nH]cn1", "FC(F)(F)S(=O)(=O)c1cnc[nH]1"));
+  });
   it("is never given on an amino acid beside the other", () => expect(read("N-aminobenzoylglycine")).toEqual(of("Nc1ccccc1C(=O)NCC(=O)O", "Nc1cccc(c1)C(=O)NCC(=O)O", "Nc1ccc(cc1)C(=O)NCC(=O)O")));
 });
