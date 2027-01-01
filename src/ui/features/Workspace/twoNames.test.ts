@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { NameKind } from "../../../lib/chem/names/write";
 import { namesHere, namesOfDrawn } from "./chem/namesOfDrawn";
-import { namesWritten } from "./chem/patternOff";
+import { namesRead, namesWritten } from "./chem/patternOff";
 import { structureInputOf } from "./chem/identityOf";
 import { createWorkspaceDocument } from "./document";
 import { connectStoreToDocument, createEditorStore } from "./store";
@@ -48,6 +48,12 @@ describe("a structure with two names", () => {
     const of = await namesOfDrawn(two);
     expect("text" in of && of.text.split("\n").sort()).toEqual([first.name, "ethanol"].sort());
     expect(of).not.toHaveProperty("each");
+  });
+
+  it("is shown by the one given first where a name typed or pasted is read", async () => {
+    const [read] = await namesRead(["testosterone"], undefined, 1);
+    const [first] = await names(drawnFromSmiles(TESTOSTERONE));
+    expect("readings" in read && read.readings.map((r) => r.name)).toEqual([first.name]);
   });
 
   it("has it said of its systematic name alone that it may not be the preferred one", async () => {

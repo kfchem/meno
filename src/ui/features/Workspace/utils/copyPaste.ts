@@ -515,7 +515,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     if (!isEntry(c) || !isNum(c.id) || !isNum(c.x) || !isNum(c.y) || typeof c.text !== "string") return null;
     const its = isEntry(c.name) ? (c.name as { of?: unknown }).of : null;
     const { wide, kind } = (c.name ?? {}) as { wide?: unknown; kind?: unknown };
-    const follows = typeof its === "string" ? { of: its, ...(wide === true ? { wide } : {}), ...(kind === "class" || kind === "systematic" ? { kind } : {}) } as const : null;
+    const follows: Caption["name"] | null = typeof its === "string" ? { of: its, ...(wide === true ? { wide } : {}), ...(kind === "class" || kind === "systematic" ? { kind } : {}) } : null;
     // (words without a letter are none - but a table's cells, none of them written in yet, and the name of a structure that has none)
     if (!c.text.trim() && !gridRead(c.grid) && !(follows && c.of != null)) return null;
     const from = wordsFromOf(c.from);
