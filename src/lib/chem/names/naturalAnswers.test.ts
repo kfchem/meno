@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { identity } from "../identity";
 import { smilesInput } from "../../layout/smilesInput";
 import { readName } from "./read";
-import { NATURAL_ANSWERS } from "./naturalAnswers.fixtures";
+import { MORE_NATURAL_ANSWERS, NATURAL_ANSWERS, NATURAL_BY_SYSTEMATIC } from "./naturalAnswers.fixtures";
 
 const one = (name: string) => {
   const r = readName(name);
@@ -11,7 +11,11 @@ const one = (name: string) => {
   return r.readings.length === 1 ? r.readings[0].identity : `${r.readings.length} readings`;
 };
 describe("a terpene's or an alkaloid's name is the structure it is known to be", () => {
-  it.each(NATURAL_ANSWERS)("%s", (name, smiles) => expect(one(name)).toBe(identity(smilesInput(smiles)).text));
+  it.each([...NATURAL_ANSWERS, ...MORE_NATURAL_ANSWERS])("%s", (name, smiles) => expect(one(name)).toBe(identity(smilesInput(smiles)).text));
+  it.each(NATURAL_BY_SYSTEMATIC)("%s is %s", (name, systematic) => {
+    expect(one(name)).toMatch(/\|/);
+    expect(one(name)).toBe(one(systematic));
+  });
   // (the sides the parents' own hydrogens and methyls are known by, said again, change nothing)
   it.each([
     ["3beta,20alpha-yohimban", "yohimban", false], ["3alpha,15alpha,20beta-yohimban", "yohimban", true], ["5beta,10alpha-ergoline", "ergoline", true],
