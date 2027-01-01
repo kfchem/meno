@@ -93,3 +93,17 @@ export const AMINO_ACYLS: AminoAcyl[] = [
 export const LAST_WORDS = / (?:ester|\S*(?:am|anil)ide\)?)$/i;
 /** The last words of a peptide whose L is not said (P-103.3.4): the acids of Table 10.4, their esters and amides. */
 export const COMMON_LAST: ReadonlySet<string> = new Set([...AMINO.filter((a) => !a.rule), { stem: "glycin", acid: undefined }, { stem: "prolin", acid: undefined }].flatMap(({ stem, acid = `${stem}e` }) => [acid, `${stem}ate`, `${stem}amide`]));
+
+const CHIRAL = [...new Set(AMINO_ACIDS.filter((r) => r.structure!.includes("@")).map((r) => r.word.replace("(e)", "e")))].sort((a, b) => b.length - a.length).join("|");
+const HAND_FIRST = new RegExp(`^((?:.*-)?)(DL|[DL])-(\\d(?:(?!-(?:DL|[DL])-).)*?[a-z)])-?(${CHIRAL})$`, "i");
+/** "D-4-hydroxyphenylglycine" with its hand where the rules have it, right before the acid's own word (P-103.1.3.1): "4-hydroxy-D-phenylglycine"; null for any other name. */
+export const handAtWord = (name: string): string | null => {
+  const m = HAND_FIRST.exec(name);
+  return m && /[a-z]/i.test(m[3]) ? `${m[1]}${m[3]}-${m[2]}-${m[4]}` : null;
+};
+/** The word after an amino acid's or a peptide's name for the amide it makes with an amine, and the amine's own ending (P-66.1.1.3.4). */
+export const AMIDE_OF: readonly (readonly [string, string])[] = [["anilide", "aniline"], ["amide", "amine"]];
+/** A name whose last word is an amino acid's own. */
+export const ENDS_IN_ACID = new RegExp(`(?:${AMINO_ACIDS.filter((r) => !r.ester && /O$/.test(r.structure!)).map((r) => r.word).join("|")})$`, "i");
+/** An ester of an acid with two carboxyl groups: the word of its acid before "ate". */
+export const TWO_SIDED = new RegExp(`(${Object.keys(ACID_SIDES).map((a) => a.replace("ic acid", "")).join("|")})ate$`, "i");

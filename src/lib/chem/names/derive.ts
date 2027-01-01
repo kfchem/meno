@@ -10,6 +10,7 @@ import { benzenes } from "./rings";
 import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
 import { fragmentOf, type Row } from "./table";
+import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, TWO_SIDED } from "./table/amino";
 import { ALCOHOL, ANHYDRIDE, ESTER, HYDRATE, isAcetal, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
 import { textOf, Words } from "./words";
 
@@ -127,6 +128,13 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   const last = text.as.lastIndexOf(" ") + 1;
   // (a word of the table that has two words itself is that: "Boc anhydride")
   if (!last || new Words(text).at(0, "functional").some((f) => f.end === name.length)) return null;
+  const ofAmine = amideRead(name, last, read);
+  if (ofAmine) return ofAmine;
+  // ("4-tert-butyl L-aspartate": the group's place is on the acid, as in "L-aspartic acid 4-tert-butyl ester")
+  if (TWO_SIDED.test(name) && sidesOf(name.slice(0, last - 1))) {
+    const r = derivedRead(`${name.slice(last).replace(/ate$/i, "ic acid")} ${name.slice(0, last)}${ESTER.word}`, read, placed);
+    return r && "stopped" in r ? { stopped: { ...r.stopped, at: 0, to: name.length } } : r;
+  }
   const words = new Words(text);
   const row = words.at(last, "derivative").find((f) => f.end === name.length)?.row;
   const before = name.slice(0, last - 1);
@@ -150,10 +158,15 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
       const diol = row === ESTER ? read(group) : null;
       const rings = diol && !("stopped" in diol) ? base.ways.flatMap((m) => diol.ways.flatMap((d) => cyclicEster(m, d) ?? [])) : [];
       if (rings.length) return given(rings);
+      const sides = row === ESTER ? sidesOf(group) : null;
+      const groups = sides?.map((s) => read(`${s.group} ${ALCOHOL}`)) ?? [];
       for (const t of [{ n: 1, end: 0 }, ...new Words(textOf(group)).times(0)]) {
         const alcohol = read(`${group.slice(t.end)} ${ALCOHOL}`);
-        if (!("stopped" in alcohol)) return given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? esterOf(m, a, t.n) : acetalOf(m, a, t.n)))));
+        if ("stopped" in alcohol || (sides && t.n === 1 && sameOne(alcohol, groups[0]))) continue;
+        return given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? esterOf(m, a, t.n) : acetalOf(m, a, t.n)))));
       }
+      if (sides && groups.every((g) => "ways" in g && g.ways.length === 1))
+        return given(base.ways.map((m) => sides.reduce<IdentityInput | null>((made, s, i) => made && onSide(made, sideOf(m, s.place), (groups[i] as { ways: IdentityInput[] }).ways[0]), m)));
     }
     return none;
   }
@@ -204,6 +217,70 @@ function esterOf(m: IdentityInput, alcohol: IdentityInput, n: number): IdentityI
   const lost = only(alcoholic(alcohol));
   if (lost == null || acidic(m).length !== n) return null;
   return acidic(m).reduceRight((made, o) => condensed(beside([made, alcohol]), [o, made.atoms.length + lost]), m);
+}
+
+/** The places of the carboxyl groups of an amino acid that has two, each before the group that is on it: "4-tert-butyl", "gamma-benzyl"; null where a word has none. */
+function sidesOf(text: string): { place: string; group: string }[] | null {
+  const all = text.split(" ").map((w) => SIDE.exec(w));
+  return all.length <= 2 && all.every((m) => m) ? all.map((m) => ({ place: lettered(m![1]), group: m![2] })) : null;
+}
+const lettered = (place: string) => GREEK_LETTERS[place.toLowerCase()] ?? place;
+/** Whether a number says nothing of the group it stands before: "1-methyl", never "1-naphthyl" or "4-methylbenzyl". The number is then the acid's. */
+const sameOne = (whole: Read, bare: Read): boolean => "ways" in whole && "ways" in bare && [...whole.ways, ...bare.ways].every((w) => identity(w).text === identity(bare.ways[0]).text);
+const SIDE = new RegExp(`^(\\d|${Object.keys(GREEK_LETTERS).join("|")}|[${Object.values(GREEK_LETTERS).join("")}])-(.+)$`, "i");
+
+/** The OH of the carboxyl group at a place of an amino acid that has two: 1 is beside the carbon with the nitrogen, and the other is counted from it (P-103.1.2). */
+function sideOf(m: IdentityInput, place: string): number | null {
+  const [carbon, acids] = [(o: number) => near(m, o)[0].to, acidic(m).filter((o) => m.atoms[near(m, o)[0].to].el === "C")];
+  const centre = (o: number) => near(m, carbon(o)).map((n) => n.to).find((c) => m.atoms[c].el === "C" && near(m, c).some((n) => m.atoms[n.to].el === "N"));
+  const first = only(acids.filter((o) => centre(o) != null));
+  const other = only(acids.filter((o) => o !== first));
+  if (first == null || other == null) return null;
+  const far = new Map<number, number>([[carbon(first), 1]]);
+  for (const [at, n] of far) for (const { to } of near(m, at)) if (!far.has(to) && m.atoms[to].el === "C") far.set(to, n + 1);
+  const number = String(far.get(carbon(other)));
+  const letters = Object.values(ACID_SIDES).find((s) => Object.values(s).includes(number));
+  const at = letters?.[place] ?? place;
+  return letters && at === "1" ? first : letters && at === number ? other : null;
+}
+
+/** The alcohol's group on the acid group whose OH is `oh`: the atoms of `m` keep their places. */
+function onSide(m: IdentityInput, oh: number | null, alcohol: IdentityInput): IdentityInput | null {
+  const lost = only(alcoholic(alcohol));
+  return oh == null || lost == null || m.atoms[oh].hs !== 1 ? null : condensed(beside([m, alcohol]), [oh, m.atoms.length + lost]);
+}
+
+const AMMONIA: IdentityInput = { atoms: [{ el: "N", hs: 3 }], bonds: [] };
+/** "L-leucine 4-nitroanilide", "L-glutamic acid gamma-(4-nitroanilide)": the amide of an amino acid or a peptide with the amine the last word names; null for any other name. */
+function amideRead(name: string, last: number, read: (text: string) => Read): Read | null {
+  const [before, word] = [name.slice(0, last - 1).replace(/,$/, ""), name.slice(last)];
+  if (!ENDS_IN_ACID.test(before)) return null;
+  const amine = (text: string): Read | null => {
+    const said = text.replace(/^\((.*)\)$/, "$1");
+    const end = AMIDE_OF.find(([e]) => said.toLowerCase().endsWith(e));
+    if (!end) return null;
+    const group = said.slice(0, -end[0].length);
+    return group || end[0] === "anilide" ? read(group + end[1]) : { ways: [AMMONIA] };
+  };
+  // (a number is the amine's own where it can be: "4-nitroanilide")
+  const side = SIDE.exec(word);
+  const own = amine(word);
+  const bare = side && amine(side[2]);
+  const placed = bare && (!own || "stopped" in own || sameOne(own, bare)) ? side : null;
+  const made = placed ? bare : own;
+  if (!made || "stopped" in made || (placed && made.ways.length > 1)) return null;
+  const base = read(before);
+  if ("stopped" in base) return base;
+  const ways = base.ways.flatMap((m) => made.ways.flatMap((a) => amideOf(m, placed ? sideOf(m, lettered(placed[1])) : only(acidic(m)), a) ?? []));
+  return ways.length ? { ways: once(ways) } : { stopped: { said: say.noDerivative(word, before), at: last, to: name.length } };
+}
+
+/** The amine's nitrogen in place of the OH of one acid group. */
+function amideOf(m: IdentityInput, oh: number | null, amine: IdentityInput): IdentityInput | null {
+  const n = only(all(amine, (i) => amine.atoms[i].el === "N" && !!amine.atoms[i].hs && !amine.atoms[i].charge && near(amine, i).every((x) => x.order === 1 && !near(amine, x.to).some((y) => y.order === 2 && amine.atoms[y.to].el === "O"))));
+  if (oh == null || n == null) return null;
+  const made = condensed(beside([m, amine]), [oh, m.atoms.length + n]);
+  return { ...made, atoms: made.atoms.map((a, i) => (i === oh ? { el: "N", hs: amine.atoms[n].hs! - 1 } : a)) };
 }
 
 /** The one boronic acid with both its oxygens on a 1,2- or 1,3-diol: a ring of five or six. */
