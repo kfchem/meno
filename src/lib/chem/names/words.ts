@@ -5,6 +5,7 @@
 import { skeletonsOf, type Cage } from "./cages";
 import { finderOf, type Found, type Kind } from "./table";
 import { TABLE } from "./table/index";
+import { NITROGEN_LETTERS } from "./table/amino";
 import { GREEK } from "./table/conjunctive";
 import { LAMBDAS } from "./table/rings";
 
@@ -32,7 +33,11 @@ const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^"
 
 /** A list of locants and the hyphen after it; the letters of a side chain may be spelled. */
 const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
-const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?'*|[\u03b1-\u03b4]|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED), "y");
+/** The letter of a nitrogen of an amino acid, by itself or spelled: "N-epsilon-", "N(alpha)-". */
+const LETTER = `(?:${Object.keys(NITROGEN_LETTERS).join("|")}|[\u03b1-\u03c9])`;
+const ON_NITROGEN = new RegExp(`^N[\\^(-]*(${LETTER})\\)?$`);
+const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N${NITROGEN_LETTERS[letter] ?? letter}`);
+const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
 
 /** The words found in one text, each place asked once; `far` is how far any word of it has reached. */
 export class Words {
@@ -98,7 +103,7 @@ export class Words {
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
     const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
+    return { added, locants: plain.split(/, ?/).map(nitrogen).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
   }
 
   /** Places of a ring's atoms of which one at least has a bonding number that is not the usual one (P-14.1.3): "1\u03bb6,2-". */
