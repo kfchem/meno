@@ -135,19 +135,22 @@ describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
     // (the ring between without its places, the one at the end without its own, no primes, primes on the wrong one)
     ["benzo[5,6]cyclohepta[b]pyridine", "does not say how the rings"],
     ["furo[4,5]pyrrolo[2,3-c]pyridine", "does not say how the rings"],
+    ["naphtho[4,5]imidazo[1,2-a]pyridine", "does not say how the rings"],
     ["pyrido[3,2:4,5]thieno[3,2-d]pyrimidine", "does not say how the rings"],
     ["pyrido[3',2':4',5']thieno[3,2-d]pyrimidine", "does not say how the rings"],
     ["pyrido[3',2':4,5]thieno[3',2'-d]pyrimidine", "does not say how the rings"],
     // (one prime too few, one too many, primes on the middle one's places; sides and last parts not as many)
     ["benzo[1,2-b:4,5-b]difuran", "does not say how the rings"],
+    ["benzo[1,2-b:4,5-b]bis(thiophene)", 'the rings of "benzo[1,2-b:4,5-b]bis(thiophene)"'],
     ["benzo[1,2-b':4,5-b']difuran", "does not say how the rings"],
     ["benzo[1,2-b:4',5'-b']difuran", "does not say how the rings"],
     ["benzo[1,2-b:4,5-b']furan", "does not say how the rings"],
     ["benzo[1,2-b:4,5-b':3,6-b'']difuran", "does not say how the rings"],
+    ["benzo[1,2-b:4,5-b']trifuran", "does not say how the rings"],
     ["benzo[1,2-b:4,6-b']difuran", "does not say how the rings"],
     ["benzo[1,2-a:4,5-b']difuran", "does not say how the rings"],
     // (an atom of the middle one that three rings share: a name the rules have, P-25.3.7.1)
-    ["cyclopenta[1,2-b:5,1-b']bis([1,4]oxathiine)", "does not number the rings"],
+    ["cyclopenta[1,2-b:5,1-b']bis([1,4]oxathiine)", `does not number the rings of "cyclopenta[1,2-b:5,1-b']bis([1,4]oxathiine)"`],
     // (one ring by its atoms, or two)
     ["benzo[1,2-d:4,5-d']dithiazole", "needs the places of its atoms"],
     ["benzo[1,2-b:4,5-b']dioxole", "needs the places of its atoms"],
@@ -174,6 +177,8 @@ describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
     ["5H-benzo[b]indole", "numbers of their own"],
     ["furo[b]pyridine", "does not say how the rings"],
     ["naphtho[b]furan", "does not say how the rings"],
+    ["naphtho[1-b]furan", "does not say how the rings"],
+    ["1H-benzo[df]isoquinoline", "does not say how the rings"],
     ["furo[3,4,5-b]pyridine", "does not say how the rings"],
     ["furo[1,2-b]pyridine", "does not say how the rings"],
     ["benzo[a]imidazole", "does not say how the rings"],

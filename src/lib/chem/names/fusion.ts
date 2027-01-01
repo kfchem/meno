@@ -1,7 +1,8 @@
 /**
  * Rings fused together by a name that says of what: "furo[3,2-b]pyridine" (P-25.3.1.3). The ring or rings before the square brackets are put
- * on the sides of the last one that the letters in them say; one or two are read, or three alike, each on the last ring itself, or one on a ring that is
- * (P-25.3.4.1.1); or the first is the one in the middle, with two or more last ones alike about it (P-25.3.7.1). The whole is numbered by perception/locants (`fusionNumbering`). What is not read says so (`why`): a name half understood would be another compound.
+ * on the sides of the last one that the letters in them say; one or two are read, or three alike, each on the last ring itself, or one on a
+ * ring that is (P-25.3.4.1.1); or the first is the one in the middle, with two or more last ones alike about it (P-25.3.7.1). The whole is
+ * numbered by perception/locants (`fusionNumbering`). What is not read says so (`why`): a name half understood would be another compound.
  */
 import { factsOf } from "../perception/facts";
 import { outlineOf } from "../perception/locantFusion";
@@ -288,7 +289,7 @@ const NUMBERS = "\\d+[a-z]?'*(?:,\\d+[a-z]?'*)*";
 /** What the brackets say: "3,2-b", and of a part on a part "3',2':4,5", or "4,5" for a ring of carbon. */
 const SIDE = new RegExp(`^(?:(${NUMBERS})-)?([a-z]+)$`);
 const ABOUT = new RegExp(`^(${NUMBERS})-([a-z]+)('*)$`);
-const OUTER = new RegExp(`^(?:(${NUMBERS}):)?(${NUMBERS})$`);
+const PART_ON_PART = new RegExp(`^(?:(${NUMBERS}):)?(${NUMBERS})$`);
 
 /** Whether each number has so many primes: they say which part it is a place of (P-25.3.4.1.1, P-25.3.6.1). */
 const primed = (said: string, n: number) => said.split(",").every((l) => l.length - l.replace(/'/g, "").length === n);
@@ -307,7 +308,7 @@ function assembled(base: Part, on: readonly On[]): Made | null {
     if (!place) return null;
     if (!outer) continue;
     // (a ring of carbon at the end needs no places of its own, the ring between all of them: P-25.3.8.2, P-25.3.8.3)
-    const o = OUTER.exec(outer.side);
+    const o = PART_ON_PART.exec(outer.side);
     if (!o || !m[1] || !primed(m[1], 0) || !primed(o[2], 0) || (o[1] ? !primed(o[1], 1) : !outer.part.plain)) return null;
     const there = rowOf(part, o[2], 2);
     const own = o[1] ? rowOf(outer.part, o[1], 2) : [0, 1];
