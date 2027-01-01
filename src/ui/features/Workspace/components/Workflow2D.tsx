@@ -1446,7 +1446,7 @@ export default function Workflow2D() {
         return [[`${f.key}:r`, r], [`${f.key}:g`, g], [`${f.key}:b`, b], [`${f.key}:chosen`, f.selected ? 1 : 0], ...(f.progress != null ? [[`${f.key}:bar`, Math.min(1, f.progress)] as [string, number]] : [])] as [string, number][];
       }),
     ),
-    200,
+    DURATION.base,
   );
   const cards = { shapes: [] as Shape[], texts: [] as PageText[], icons: [] as PageIcon[], regions: [] as Region[], tip: null as PageTipAt | null, clocks: [] as RunningClock[] };
   for (const { item, opacity, leaving } of faces) {

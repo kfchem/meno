@@ -42,13 +42,14 @@ vi.mock("./pageField", async (original) => ({
 vi.mock("./Labels2D", async () => {
   const { useLayoutEffect, useRef, createElement } = await import("react");
   return {
-    WholeTexts2D: ({ texts, opacity, onDrawn }: { texts: readonly TextItem[]; opacity?: { current: number }; onDrawn?: (t: readonly TextItem[]) => void }) => {
+    WholeTexts2D: ({ texts, opacity, onDrawn, seenAs }: { texts: readonly TextItem[]; opacity?: { current: number }; onDrawn?: (t: readonly TextItem[]) => void; seenAs?: { current: number } }) => {
       // (those given, and those seen: the ones before, until they are drawn)
       const seen = useRef(texts);
       const told = useRef(onDrawn);
       told.current = onDrawn;
       const drawn = () => {
         seen.current = texts;
+        if (seenAs) seenAs.current = 1;
         told.current?.(texts);
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- told once for each set of letters
@@ -57,6 +58,7 @@ vi.mock("./Labels2D", async () => {
     },
   };
 });
+vi.mock("./Letters2D", () => import("./lettersGiven.fixture"));
 
 // (nor a page to give the pointer to: a drag of their edge holds Meno's sideways one)
 vi.mock("../../../theme/cursors", async (actual) => ({ ...(await actual<typeof import("../../../theme/cursors")>()), holdCursor: () => () => undefined, setCursor: (el: { dataset: Record<string, unknown> }, name: string | null) => void (el.dataset.cursor = name) }));
@@ -184,7 +186,7 @@ async function page(rows = ROWS, grid: NonNullable<Caption["grid"]> = {}) {
   /** Each text drawn, where it is on the page - or, `seen`, as it is seen until what is given is drawn. */
   const texts = (seen = false) => {
     const out: { text: string; x: number; y: number }[] = [];
-    three.scene.traverse((o) => {
+    three.scene.traverseVisible((o) => {
       const items = (seen ? (o.userData.seen as { current: TextItem[] } | undefined)?.current : o.userData.texts) as TextItem[] | undefined;
       const p = { x: 0, y: 0 };
       for (let q: THREE.Object3D | null = o; items && q; q = q.parent) [p.x, p.y] = [p.x + q.position.x, p.y + q.position.y];
@@ -625,12 +627,14 @@ describe("a table changed, its letters not drawn anew yet", () => {
     expect(p.table().text).toBe("entry\tproduct\n\t\n1\t6a");
     await p.frames(2);
     const now = own();
-    expect(now.map((t) => t.text).sort()).toEqual(["1", "5a", "6a", "entry", "product"]);
-    for (const t of now) {
-      const from = was.get(t.text === "6a" ? "5a" : t.text)!;
-      expect(t.x, t.text).toBeCloseTo(from.x, 2);
-      expect(t.y, t.text).toBeCloseTo(from.y, 6);
-    }
+    // (its a the same letter all the way, its figure one going as the other comes; the page's texts are placed by their first letter's middle, those on their way by its start)
+    expect(now.map((t) => t.text).sort()).toEqual(["1", "5", "6", "a", "entry", "product"]);
+    const at = (text: string) => now.find((t) => t.text === text)!;
+    expect(at("6").x).toBeCloseTo(at("5").x, 2);
+    const off = at("1").x - was.get("1")!.x;
+    for (const text of ["1", "entry", "product"]) expect(Math.abs(at(text).x - was.get(text)!.x), text).toBeLessThan(0.5);
+    expect(at("5").x - was.get("5a")!.x).toBeCloseTo(off, 1);
+    for (const [text, stood] of [["6", "5a"], ["entry", "entry"], ["product", "product"]]) expect(at(text).y - at("1").y, text).toBeCloseTo(was.get(stood)!.y - was.get("1")!.y, 6);
   });
 });
 

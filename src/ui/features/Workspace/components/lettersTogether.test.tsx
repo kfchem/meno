@@ -186,7 +186,7 @@ async function page() {
   return { doc, st, after, put, atomsOf };
 }
 
-/** Where in `frames` the letters `texts` of the structure of atom `id` are not as strong as it, or are drawn twice; `whole`, how strong those of one at its whole are, and `others`, how many others at their whole have the same letters. */
+/** (What is written at a bracket is drawn letter by letter - utils/labelRuns `lettersApart` -: the h and the t of ht are looked at each by itself.) Where in `frames` the letters `texts` of the structure of atom `id` are not as strong as it, or are drawn twice; `whole`, how strong those of one at its whole are, and `others`, how many others at their whole have the same letters. */
 function offFrom(frames: readonly Seen[], id: number, texts: readonly string[], whole: number, others = 0): string[] {
   return frames.flatMap((f, n) => {
     const s = f.atoms.get(id) ?? 0;
@@ -206,11 +206,11 @@ describe("the letters of a structure, those at its brackets with them", () => {
       if (beside) for (const x of [-9, 9]) await put(chain(x, "N"));
       const came = await put(chain(0));
       const last = came[came.length - 1];
-      expect(last.letters.map((l) => l.text).sort()).toEqual([...(beside ? ["2HN", "2HN"] : []), "HO", ...Array(beside ? 3 : 1).fill("ht"), ...Array(beside ? 3 : 1).fill("n")]);
+      expect(last.letters.map((l) => l.text).sort()).toEqual([...(beside ? ["2HN", "2HN"] : []), "HO", ...["h", "n", "t"].flatMap((c) => Array<string>(beside ? 3 : 1).fill(c))]);
       const whole = last.letters[0].level;
       const ids = atomsOf("O");
       const off: Record<string, string[]> = {};
-      const look = (name: string, frames: Seen[]) => void (off[name] = offFrom(frames, ids[0], ["HO", "n", "ht"], whole, beside ? 2 : 0));
+      const look = (name: string, frames: Seen[]) => void (off[name] = offFrom(frames, ids[0], ["HO", "n", "h", "t"], whole, beside ? 2 : 0));
       look("put down", came);
       look("deleted", await after(() => (st().setSel({ atoms: new Set(ids), bonds: new Set() }), st().deleteSelection()), 40));
       look("undone", await after(() => void doc.undo(), 40));
@@ -248,7 +248,7 @@ describe("the letters of a structure, those at its brackets with them", () => {
           ...(await after(() => void doc.undo(), back)),
           ...(await after(() => void doc.redo(), 40)),
         ];
-        off.push(...offFrom(frames, ids[0], ["HO", "n", "ht"], whole).map((w) => `${gone} gone, ${back} back, ${w}`));
+        off.push(...offFrom(frames, ids[0], ["HO", "n", "h", "t"], whole).map((w) => `${gone} gone, ${back} back, ${w}`));
         await after(() => void doc.undo(), 40);
       }
     expect(off).toEqual([]);
@@ -264,7 +264,8 @@ describe("the letters of a structure, those at its brackets with them", () => {
       await after(edit, 30);
       return [...new Set(batches.sets)].map((k) => k.split("-")[1]);
     };
-    const own = [ids[0], ids[1], ids[1]].map(String);
+    // (its OH, and at its brackets the n and, letter by letter, the ht)
+    const own = [ids[0], ids[1], ids[1], ids[1]].map(String);
     expect((await setIn(() => (st().setSel({ atoms: new Set(ids), bonds: new Set() }), st().deleteSelection()))).sort()).toEqual(own.sort());
     expect((await setIn(() => void doc.undo())).sort()).toEqual(own.sort());
   });

@@ -107,22 +107,6 @@ export function mentionsSettled<T extends Page>(next: T, before: Page | undefine
   return changed ? { ...page, captions } : next;
 }
 
-/** Whether `now` is the words `was` with only compounds' numbers written anew: a number that is all of them, or those tied among them, every other letter the same. */
-export function numbersAlone(was: Pick<Caption, "text" | "marks" | "number">, now: Pick<Caption, "text" | "marks" | "number">): boolean {
-  if (was.text === now.text) return false;
-  if (was.number && now.number) return true;
-  const about = (c: typeof was) => {
-    let at = 0;
-    const out = mentionsIn(stylesOf(c.text.length, c.marks)).map((m) => {
-      const before = c.text.slice(at, m.from);
-      at = m.to;
-      return before;
-    });
-    return JSON.stringify([...out, c.text.slice(at)]);
-  };
-  return about(was) === about(now);
-}
-
 /** A number in words copied without the compound it is tied to: the words, by their id in the copy, its letters, and the atom that names the compound on the page it is from. */
 export type NumberLeft = Mention & { caption: number };
 
