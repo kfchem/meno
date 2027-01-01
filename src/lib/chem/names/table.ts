@@ -120,6 +120,8 @@ export type Row = {
   also?: Readonly<Record<string, string>>;
   /** Another numbering the same word is used with: a name is read by both. */
   otherLocants?: readonly string[];
+  /** ... and what `also` is there. */
+  otherAlso?: Readonly<Record<string, string>>;
   /** The configuration the word itself says: "2E". */
   marks?: string;
   /** The configuration by a word right before its own, where it is settled which that is: by the sign of "(-)-" and "l-" (./table/naturalNames SIGNS), or by the word itself, "9-cis-". */

@@ -12,7 +12,7 @@ export const KEPT: Row[] = [
   row("toluen(e)", "parent", `C${RING}`, "P-22.1.3", "preferred", ["", ...SIX], listed),
   { word: "xylen(e)", kind: "parent", isomers: { "1,2": "CC1=C(C)C=CC=C1", "1,3": "CC1=CC(C)=CC=C1", "1,4": "CC1=CC=C(C)C=C1", o: "CC1=C(C)C=CC=C1", m: "CC1=CC(C)=CC=C1", p: "CC1=CC=C(C)C=C1" }, ...none, rule: "P-22.1.3", status: "preferred", source: "read" },
   row("mesitylen(e)", "parent", "CC1=CC(C)=CC(C)=C1", "P-22.1.3", "general", undefined, none),
-  row("styren(e)", "parent", `C=C${RING}`, "P-31.1.3.4", "general", ["", "", ...SIX]),
+  row("styren(e)", "parent", `C=C${RING}`, "P-31.1.3.4", "general", ["\u03b2", "\u03b1", ...SIX]),
   row("acetylen(e)", "functional", "C#C", "P-31.1.2.1", "preferred", ["1", "2"], none),
   row("allen(e)", "functional", "C=C=C", "P-31.1.2.1", "general", ["1", "2", "3"]),
   row("isopren(e)", "functional", "C=C(C)C=C", "P-31.1.2.1", "general", undefined, none),
@@ -31,8 +31,7 @@ export const KEPT: Row[] = [
   row("picric acid", "functional", "OC1=C([N+](=O)[O-])C=C([N+](=O)[O-])C=C1[N+](=O)[O-]", "P-63.1.1.2", "general", undefined, none),
   row("aceton(e)", "functional", "CC(=O)C", "P-64.2.1.2", "general", ["1", "2", "", "3"]),
   row("keten(e)", "functional", "C=C=O", "P-64.2.1.2", "general", undefined, none),
-  row("acetophenon(e)", "functional", `CC(=O)${RING}`, "P-64.2.1.2", "general", ["2", "", "", ...PRIMED]),
-  row("benzophenon(e)", "functional", `O=C(${RING})C2=CC=CC=C2`, "P-64.2.1.2", "general", undefined, none),
+  row("benzophenon(e)", "functional", `O=C(${RING})C2=CC=CC=C2`, "P-64.2.1.2", "general", ["", "", ...SIX, ...PRIMED], none),
   { word: "benzoquinon(e)", kind: "functional", isomers: { "1,4": "O=C1C=CC(=O)C=C1" }, locants: ["", "1", "2", "3", "4", "", "5", "6"], rule: "P-64.2.1.2", status: "general", source: "read" },
   row("formamide", "functional", "NC=O", "P-66.1.1.1.2.2", "preferred", ["N", "", ""]),
   row("acetamide", "functional", "NC(=O)C", "P-66.1.1.1.2.1", "preferred", ["N", "", "", "2"]),
@@ -74,7 +73,6 @@ const ACIDS: Acid[] = [
   ["stear", `C(=O)${"C".repeat(17)}`, ["", "", ...Array.from({ length: 17 }, (_, i) => String(i + 2))], GENERAL, "general", null, none],
   ["acryl", "C(=O)C=C", ["", "", "2", "3"], GENERAL, "general", "acryloyl", none],
   ["methacryl", "C(=O)C(C)=C", ["", "", "2", "", "3"], GENERAL, "general", "methacryloyl", none],
-  ["cinnam", `C(=O)C=C${RING}`, ["", "", "2", "3", "", "", "", "", "", ""], GENERAL, "general", null, { ...none, marks: "2E" }],
   ["ole", `C(=O)${"C".repeat(7)}C=C${"C".repeat(8)}`, ["", "", ...Array.from({ length: 17 }, (_, i) => String(i + 2))], GENERAL, "general", null, { ...none, marks: "9Z" }],
   ["malon", "C(=O)CC(=O)O", ["", "", "2", "", "", ""], GENERAL, "general", null, none],
   ["succin", "C(=O)CCC(=O)O", ["", "", "2", "3", "", "", ""], GENERAL, "general", null, none],
@@ -107,7 +105,7 @@ export const NITRIC_ESTERS: Row[] = [
 
 /** Groups that keep a name of their own (P-29.6, P-62.2.1.1.1, P-65.6.3.2.3). */
 export const KEPT_PREFIXES: Row[] = [
-  row("benzyl", "prefix", `*C${RING}`, "P-29.6.1", "preferred", ["", ...SIX], listed),
+  row("benzyl", "prefix", `*C${RING}`, "P-29.6.1", "preferred", ["\u03b1", ...SIX], listed),
   row("benzylidene", "prefix", `*=C${RING}`, "P-29.6.1", "preferred", ["", ...SIX], listed),
   row("benzylidyne", "prefix", `*#C${RING}`, "P-29.6.1", "preferred", ["", ...SIX], listed),
   row("trityl", "prefix", `*C(${RING})(C2=CC=CC=C2)C3=CC=CC=C3`, "P-29.6.2.2", "general", undefined, none),

@@ -127,7 +127,7 @@ const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.
 const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
 
 /** The row, and the row by the other numbering its word is used with. */
-const numberings = (row: Row): Row[] => (row.otherLocants ? [row, { ...row, locants: row.otherLocants, also: undefined }] : [row]);
+const numberings = (row: Row): Row[] => (row.otherLocants ? [row, { ...row, locants: row.otherLocants, also: row.otherAlso }] : [row]);
 
 /** Every way `n` alike go on places that hold `room` of them each, in order. */
 function choices(room: number[], n: number, from = 0): number[][] {

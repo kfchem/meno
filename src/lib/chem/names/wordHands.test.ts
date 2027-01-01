@@ -23,8 +23,8 @@ const CARRIED: [known: string, systematic: string, turned: string][] = [
   ["4-chloro-(+)-catechin", "(2R,3R)-4-chloro-2-(3,4-dihydroxyphenyl)-3,4-dihydro-2H-1-benzopyran-3,5,7-triol", "3: C4 before C2"],
   ["1-methyl-(-)-menthyl acetate", "(1R,2S,5R)-1,5-dimethyl-2-(propan-2-yl)cyclohexyl acetate", "none; the methyl group is where the hydrogen was, not where the oxygen is"],
   ["8-chlorophytol", "(2E,7S,11R)-8-chloro-3,7,11,15-tetramethylhexadec-2-en-1-ol", "7: C8 before C6"],
-  ["3-chlorocinnamaldehyde", "(2Z)-3-chloro-3-phenylprop-2-enal", "3: Cl before phenyl"],
-  ["2-chlorocinnamaldehyde", "(2Z)-2-chloro-3-phenylprop-2-enal", "2: Cl before C1"],
+  ["\u03b2-chlorocinnamaldehyde", "(2Z)-3-chloro-3-phenylprop-2-enal", "3: Cl before phenyl"],
+  ["\u03b1-chlorocinnamaldehyde", "(2Z)-2-chloro-3-phenylprop-2-enal", "2: Cl before C1"],
   ["2-chlorofumaric acid", "(2Z)-2-chlorobut-2-enedioic acid", "2: Cl before C1"],
   ["chloromaleic acid", "(2E)-2-chlorobut-2-enedioic acid", "2: Cl before C1"],
   ["dichloromaleic acid", "(2Z)-2,3-dichlorobut-2-enedioic acid", "both ends, so the letter stays"],
@@ -48,7 +48,7 @@ describe("the configuration a word implies, with a group that changes the letter
 
   it("a place that is a centre or has sides no more says nothing", () => {
     expect(read("2-methylephedrine")).toEqual(read("2-methyl-2-(methylamino)-1-phenylpropan-1-ol"));
-    expect(read("3-phenylcinnamaldehyde")).toEqual(read("3,3-diphenylprop-2-enal"));
+    expect(read("\u03b2-phenylcinnamaldehyde")).toEqual(read("3,3-diphenylprop-2-enal"));
   });
 
   it("trans-decalin with a group is one hand or the other, and is not set beside a centre the name gives a hand", () => {
