@@ -4,6 +4,7 @@ import { identity } from "../identity";
 import { peptideRead } from "../peptideLine";
 import { readName } from "./read";
 import { writeName } from "./write";
+import { measured } from "../../../testing/timeouts";
 
 /** Names and structures worked by hand, atom by atom (P-103.3). */
 const READ: [string, string][] = [
@@ -98,7 +99,7 @@ describe("names of peptides", () => {
   it("a chain of twelve residues is named, each residue once", () => {
     const line = peptideRead(Array(12).fill("Phe").join("-")) as { smiles: string };
     expect(written(line.smiles)).toBe(`${"L-phenylalanyl-".repeat(11)}L-phenylalanine`);
-  }, 4000);
+  }, measured(1_200));
   it("two nitrogens that may hold the group are two readings", () => expect(ways("Boc-L-lysylglycine")).toHaveLength(2));
   it("a ring, a disulfide and a centre not drawn get no peptide name", () => {
     for (const s of ["N1[C@@H](C)C(=O)NCC1=O", "NCC(=O)NC(C)C(=O)O", "NCC(=O)N[C@H]1CSSC[C@@H](C(=O)O)NC1=O"]) expect(written(s)).not.toMatch(/(?:glyc|alan|cystein)yl/);
