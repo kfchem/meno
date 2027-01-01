@@ -817,7 +817,7 @@ export class Builder {
       const others = free.filter((a) => !aldehydic(p, a));
       const waysOn = (of: number[]) => choices(of.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
       // (but an aryl group beside an oxo group that the name puts on the chain's last carbon is meant there first: "4-oxo-phenylbutanoic acid", as the acylation of benzene gives it)
-      const ends = item.n === 1 && order === 1 && !p.formyl && arylic(q) ? free.filter((a) => aldehydic(p, a)) : [];
+      const ends = item.n === 1 && order === 1 && !p.formyl && g.core.end?.row.word !== "al" && arylic(q) ? free.filter((a) => aldehydic(p, a)) : [];
       const open = waysOn(others).length ? [...ends, ...others] : free;
       const ways = waysOn(open);
       // (the acid's two oxygens are alike: one way for one group, one for two)
