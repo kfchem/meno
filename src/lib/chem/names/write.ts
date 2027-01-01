@@ -17,6 +17,8 @@ import { hydrideUnsettled } from "./writeHydrides";
 import { peptideWritten, type Groups } from "./writePeptides";
 import { saltWritten } from "./writeSalts";
 import { sugarDrafted } from "./writeSugars";
+import { ON_OXYGEN } from "./table/sugars";
+import { glycosylDrafted, type Whole } from "./writeGlycosyls";
 import { nucleosideDrafted } from "./writeNucleosides";
 import { mirrorOf, naturalOf } from "./writeNaturalParents";
 import { MIRROR } from "./table/naturalParents";
@@ -185,20 +187,21 @@ class Writer {
   private readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
   readonly naming: Naming;
-  constructor(private readonly m: IdentityInput, turned = false, seen = m, parented = false) {
+  constructor(private readonly m: IdentityInput, turned = false, seen = m, parented = false, private readonly whole?: Whole) {
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
       this.near[b.a].push({ to: b.b, order: b.order, bond: i });
       this.near[b.b].push({ to: b.a, order: b.order, bond: i });
     });
     // (a centre of a racemic or relative group has its descriptor as it is drawn, or with the whole turned over)
-    const labels = cipLabels({ ...m, groups: undefined });
+    // (beside a sugar that is a leaf here a centre is what it is in the whole)
+    const labels = cipLabels({ ...(whole?.seen ?? m), groups: undefined });
     const other: Record<string, string> = turned ? { R: "S", S: "R" } : {};
     const stated = (r: { label?: string } | object) => ("label" in r && typeof r.label === "string" ? r.label : null);
-    for (const [map, to] of [[labels.centres, this.centres], [labels.bonds, this.sides]] as const)
+    for (const [map, to, own] of [[labels.centres, this.centres, m.atoms.length - (whole?.words.size ?? 0)], [labels.bonds, this.sides, m.bonds.length]] as const)
       for (const [i, r] of map) {
         const l = stated(r);
-        if (l) to.set(i, other[l] ?? l);
+        if (l && i < own) to.set(i, other[l] ?? l);
       }
     const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, orbits: symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } });
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
@@ -271,6 +274,10 @@ class Writer {
   /** The substituent held by `x`, on `from`. */
   private readonly parts = new Map<string, Part>();
   part(x: number, from: number): Part {
+    // (a sugar, or the oxygen it is on: "beta-D-glucopyranosyloxy" in one bracket, P-102.6.1.2)
+    const words = this.whole?.words;
+    const sugar = words?.get(x) ?? (this.m.atoms[x].el === "O" ? this.near[x].map((n) => n.to !== from && words?.get(n.to)).find((w) => w) : undefined);
+    if (sugar) return { text: words!.has(x) ? sugar : sugar + ON_OXYGEN, plain: false, grouped: true, sure: false };
     const key = `${x} ${from}`;
     const known = this.parts.get(key);
     if (known) return known;
@@ -1060,7 +1067,7 @@ function unsaid(m: IdentityInput, fourOnN = false): string | null {
 }
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. */
-export function drafted(input: IdentityInput, fourOnN = false, seen?: IdentityInput): { name: string; sure: boolean } | { none: string } {
+export function drafted(input: IdentityInput, fourOnN = false, seen?: IdentityInput, whole?: Whole): { name: string; sure: boolean } | { none: string } {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
@@ -1072,7 +1079,7 @@ export function drafted(input: IdentityInput, fourOnN = false, seen?: IdentityIn
   if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
   try {
     let own = groups.length ? null : atomParent(m);
-    let writer = new Writer(m, false, own?.seen ?? seen);
+    let writer = new Writer(m, false, own?.seen ?? seen, false, whole);
     if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
       writer = new Writer(m, false, own.group.seen);
       own = null;
@@ -1116,7 +1123,14 @@ const carbohydrateDrafted = (m: IdentityInput) => {
     const w = new Writer(of, false, undefined, true);
     return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }) };
   };
-  return nucleosideDrafted(m, groups) ?? sugarDrafted(m, () => groups(m));
+  const made = nucleosideDrafted(m, groups) ?? sugarDrafted(m, () => groups(m));
+  if (made && !("none" in made)) return made;
+  try {
+    return glycosylDrafted(m, groups, (rest, whole) => drafted(rest, false, undefined, whole)) ?? made;
+  } catch (e) {
+    if (e instanceof NoName) return made;
+    throw e;
+  }
 };
 
 /** A steroid's name before it is read back, or a sugar's or a nucleoside's. */
