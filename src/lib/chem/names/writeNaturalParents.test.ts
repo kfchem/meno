@@ -2,9 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { MORE_NATURAL_ANSWERS, NATURAL_ANSWERS, WITHOUT_A_METHYL } from "./naturalAnswers.fixtures";
+import { identity } from "../identity";
+import { readName } from "./read";
 import { writeClassName } from "./write";
 
 const wrote = (smiles: string) => { const w = writeClassName(smilesInput(smiles)); return "name" in w ? w.name : "none"; };
+const identityOfName = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings[0].identity; };
 const signs = (name: string) => name.replace(/alpha/g, "\u03b1").replace(/beta/g, "\u03b2");
 /** The same compound said another way: 8 by R and S, "didehydro" next to the parent, ent- before the whole name (P-101.8.1), a hand the parent has left unsaid. */
 const WRITTEN_SO: Readonly<Record<string, string>> = {
@@ -33,4 +36,19 @@ describe("esters of several acids: the senior acid is the last word, the others 
     ["the longer chain", ESTRADIOL("C(=O)CC"), "17beta-(acetyloxy)estra-1,3,5(10)-trien-3-yl propanoate"],
     ["two chains as long: not decided", ESTRADIOL("C(=O)C(F)(F)F"), "none"],
   ])("%s", (_, smiles, name) => expect(wrote(smiles)).toBe(signs(name)));
+});
+
+// (S at 13a of canadine and R of its mirror image by the sequence rules by hand: N, then the aromatic carbon, then C13; canadine has the 13aS of its parent and bulbocapnine the 6aS, which are not said)
+const BERBERINE = "COC1=C(OC)C2=C(C=C3C4=CC5=C(OCO5)C=C4CC[N+]3=C2)C=C1";
+describe("methylenedioxy on two neighbours of an alkaloid's aromatic ring, and a nitrogen of the parent with four bonds", () => {
+  it.each([
+    ["canadine", "COC1=C(C2=C(C[C@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC", "9,10-dimethoxy-2,3-(methylenedioxy)berbine"],
+    ["its mirror image", "COC1=C(C2=C(C[C@@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC", "(13aR)-9,10-dimethoxy-2,3-(methylenedioxy)berbine"],
+    ["dihydroberberine", "COC1=C(OC)C2=C(C=C3N(CCC4=CC5=C(OCO5)C=C34)C2)C=C1", "9,10-dimethoxy-2,3-(methylenedioxy)-13,13a-didehydroberbine"],
+    ["bulbocapnine", "CN1CCC2=CC3=C(C4=C2[C@@H]1CC5=C4C(=C(C=C5)OC)O)OCO3", "10-methoxy-1,2-(methylenedioxy)aporphin-11-ol"],
+    ["berberine chloride", `${BERBERINE}.[Cl-]`, "9,10-dimethoxy-2,3-(methylenedioxy)-7,8,13,13a-tetradehydroberbin-7-ium chloride"],
+    ["the cation alone", BERBERINE, "none"],
+  ])("%s", (_, smiles, name) => expect(wrote(smiles)).toBe(signs(name)));
+  it("canadine's hand is read where it is said, too", () => expect(identityOfName("(13aS)-9,10-dimethoxy-2,3-(methylenedioxy)berbine")).toBe(identity(smilesInput("COC1=C(C2=C(C[C@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC")).text));
+  it("berberine's older name is read", () => expect(identityOfName("7,8,13,13a-tetradehydro-9,10-dimethoxy-2,3-(methylenedioxy)berbinium chloride")).toBe(identity(smilesInput(`${BERBERINE}.[Cl-]`)).text));
 });
