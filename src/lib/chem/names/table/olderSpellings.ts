@@ -7,6 +7,7 @@ import type { Row } from "../table";
 import { none, old } from "./everyday";
 import type { Understood } from "./understood";
 import { WORDS_APART } from "./wordsApart";
+import { WORDS_OF_USE } from "./wordsOfUse";
 
 const places = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 
@@ -192,4 +193,5 @@ export const WHERE_UNREAD: readonly Understood[] = [
   // (esters of choline and thiocholine, by their acyl group)
   { at: /^(?:O-)?(.*(?:oyl|acetyl|butyryl|valeryl|propionyl))choline?$/i, as: ["2-($1oxy)-N,N,N-trimethylethan-1-aminium"] },
   { at: /^(?:S-)?(.*(?:oyl|acetyl|butyryl|valeryl|propionyl))thiocholine?$/i, as: ["2-($1sulfanyl)-N,N,N-trimethylethan-1-aminium"] },
+  ...WORDS_OF_USE,
 ];
