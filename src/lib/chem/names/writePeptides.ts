@@ -49,7 +49,14 @@ export function peptideWritten(m: IdentityInput, groups: Groups): string | null 
   };
 
   /** The residue whose carboxyl carbon is `c`: an acyl group on `from`, or (`from` null) the last of the chain with its end. */
+  const known = new Map<string, Named | null>();
   const residue = (c: number, from: number | null, above: ReadonlySet<number>): Named | null => {
+    // (each once: every row that lies on a residue asks for all before it, and a long chain would never end)
+    const key = `${c} ${from}`;
+    if (!known.has(key)) known.set(key, residueOf(c, from, above));
+    return known.get(key)!;
+  };
+  const residueOf = (c: number, from: number | null, above: ReadonlySet<number>): Named | null => {
     let best: (Named & { size: number; rank: string }) | null = null;
     for (const row of AMINO_ACIDS) {
       if (row.status === "read" || (from != null && (row.ester || !AMINO_ACYLS.some((a) => a.acid === row.word)))) continue;

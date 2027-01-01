@@ -82,6 +82,10 @@ describe("names of peptides", () => {
     for (const name of ["N6-glycyl-L-alanine", "gamma-L-aspartylglycine", "L-alanyl-N-glycylglycine", "glycyl-N,N-dimethylglycine"]) expect(typeof ways(name)).toBe("string");
   });
   it("a group without a place is not put on an acid's O", () => expect(ways("methyl-L-aspartic acid")).toHaveLength(3));
+  it("a chain of twelve residues is named, each residue once", () => {
+    const line = peptideRead(Array(12).fill("Phe").join("-")) as { smiles: string };
+    expect(written(line.smiles)).toBe(`${"L-phenylalanyl-".repeat(11)}L-phenylalanine`);
+  }, 4000);
   it("two nitrogens that may hold the group are two readings", () => expect(ways("Boc-L-lysylglycine")).toHaveLength(2));
   it("a ring, a disulfide and a centre not drawn get no peptide name", () => {
     for (const s of ["N1[C@@H](C)C(=O)NCC1=O", "NCC(=O)NC(C)C(=O)O", "NCC(=O)N[C@H]1CSSC[C@@H](C(=O)O)NC1=O"]) expect(written(s)).not.toMatch(/(?:glyc|alan|cystein)yl/);
