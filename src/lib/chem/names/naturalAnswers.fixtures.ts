@@ -14,6 +14,7 @@ export const NATURAL_ANSWERS: readonly (readonly [name: string, smiles: string])
   ["2,3-dimethoxystrychnidin-10-one", "COC1=C(C=C2C(=C1)[C@]34CCN5[C@H]3C[C@@H]6[C@@H]7[C@@H]4N2C(=O)C[C@@H]7OCC=C6C5)OC"],
   ["9,10-didehydro-6-methylergoline-8beta-carboxylic acid", "CN1C[C@@H](C=C2[C@H]1CC3=CNC4=CC=CC2=C34)C(=O)O"],
   ["(6aR)-aporphine-10,11-diol", "CN1CCC2=C3[C@H]1CC4=C(C3=CC=C2)C(=C(C=C4)O)O"],
+  ["6abeta-aporphine-10,11-diol", "CN1CCC2=C3[C@H]1CC4=C(C3=CC=C2)C(=C(C=C4)O)O"],
   ["(1R,4R)-bornan-2-one", "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2"],
   ["(1S,4S)-bornan-2-one", "CC1(C)[C@H]2CC[C@]1(C)C(=O)C2"],
   ["(1R,2S,4R)-bornan-2-ol", "C[C@@]12CC[C@@H](C1(C)C)C[C@@H]2O"],
@@ -34,6 +35,13 @@ export const NATURAL_ANSWERS: readonly (readonly [name: string, smiles: string])
   ["13-hydroxy-ent-kaur-16-en-19-oic acid", "C[C@@]12CCC[C@@]([C@H]1CC[C@]34[C@H]2CC[C@](C3)(C(=C)C4)O)(C)C(=O)O"],
   ["ent-kaur-16-en-19-oic acid", "C[C@@]12CCC[C@@]([C@H]1CC[C@]34[C@H]2CC[C@H](C3)C(=C)C4)(C)C(=O)O"],
   ["4,10beta-diacetoxy-2alpha-(benzoyloxy)-5beta,20-epoxy-1,7beta,13alpha-trihydroxytax-11-en-9-one", "CC1=C2[C@H](C(=O)[C@@]3([C@H](C[C@@H]4[C@]([C@H]3[C@@H]([C@@](C2(C)C)(C[C@@H]1O)O)OC(=O)C5=CC=CC=C5)(CO4)OC(=O)C)O)C)OC(=O)C"],
+];
+/** What joins two places where no side is to be said: two atoms of an aromatic ring, or a methyl and a centre whose hand the parent has. Read only. */
+export const JOINED_WITHOUT_SIDE: readonly (readonly [name: string, smiles: string])[] = [
+  ["(13aS)-9,10-dimethoxy-2,3-(methylenedioxy)berbine", "COC1=C(C2=C(C[C@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC"],
+  ["13,13a-didehydro-9,10-dimethoxy-2,3-(methylenedioxy)berbine", "COc1ccc2C=C3c4cc5OCOc5cc4CCN3Cc2c1OC"],
+  ["10-methoxy-1,2-(methylenedioxy)-6aalpha-aporphin-11-ol", "CN1CCC2=CC3=C(C4=C2[C@@H]1CC5=C4C(=C(C=C5)OC)O)OCO3"],
+  ["12,13-epoxytrichothec-9-ene", "CC1=C[C@@H]2[C@](CC1)([C@]3(CC[C@H]([C@@]34CO4)O2)C)C"],
 ];
 /** One known compound or more of each further parent, the same way. */
 export const MORE_NATURAL_ANSWERS: readonly (readonly [name: string, smiles: string])[] = [

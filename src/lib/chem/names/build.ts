@@ -397,7 +397,13 @@ export class Builder {
     const inRing = (x: number) => p.steroids![0].rings.some((r) => r.includes(x));
     const said = item.locants!.map((l) => own.get(l));
     const side = said.find((s) => s);
-    if (!side) return this.stop(say.bridgeSide(word), item);
+    if (!side) {
+      // (two atoms of double bonds lie in one plane; where one end is a methyl of the parent and the other has its hand from the parent, there is one place left)
+      const inParent = (x: number) => p.bonds.filter((i) => (i.a === x || i.b === x) && p.steroids![0].bonds.some((j) => (j.a === i.a && j.b === i.b) || (j.a === i.b && j.b === i.a)));
+      const [flat, held, end] = [(x: number) => inParent(x).some((i) => i.order === 2), (x: number) => p.steroids![0].hands.some((h) => h.atom === x), (x: number) => inParent(x).length === 1];
+      if ((flat(a) && flat(b)) || (held(a) && end(b)) || (held(b) && end(a))) return out;
+      return this.stop(say.bridgeSide(word), item);
+    }
     [a, b].forEach((x, k) => {
       if (inRing(x)) out.steroids = sided(out.steroids!, { atom: x, next: from + f.joins[k].atom, side: said[k] ?? side, locant: item.locants![k] });
     });

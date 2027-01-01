@@ -116,7 +116,8 @@ export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { no
   const open = hands.find((h) => single(h.atom) && stands(m, h) == null);
   if (open && !natural) return { none: say.openCentre(locant(open.atom)) };
   const nucleus = hands.filter((h) => ringed(h.atom) && stands(m, h) != null);
-  if (nucleus.length && nucleus.every((h) => !stands(m, h))) return { none: say.mirrored };
+  // (one centre alone is said by its side, no mirror image of the whole: 6a of aporphine)
+  if (nucleus.length > 1 && nucleus.every((h) => !stands(m, h))) return { none: say.mirrored };
 
   const sideAt = (a: number, next: number) => {
     const hand = handOfSide(rings, a, next, SIDES.beta, near(a));
