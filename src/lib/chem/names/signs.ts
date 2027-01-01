@@ -200,6 +200,8 @@ function asRacemate(name: string, read: (name: string) => NameRead, asWritten: (
   const m = BOTH.exec(name);
   if (!m || m.index || m[1]) return null;
   const written = asWritten(name);
+  // (of a peptide such a word may say the one residue alone, which is refused)
+  if ("stopped" in written && written.stopped.said === say.racemicResidue) return null;
   if (!("stopped" in written) && written.readings.some((x) => x.input.groups?.length)) return null;
   const hands = ["+", "-"].map((sign) => read(`(${sign})-${m[3]}`));
   const both = new Map(hands.flatMap((r) => ("stopped" in r ? [] : r.readings)).map((x) => [x.identity, x]));

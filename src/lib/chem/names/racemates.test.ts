@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { identity, type IdentityInput } from "../identity";
 import { smilesInput } from "../../layout/smilesInput";
 import { readName } from "./read";
+import * as say from "./refusals";
 
 const read = (name: string) => {
   const r = readName(name);
@@ -23,6 +24,9 @@ describe("a racemate of a name with a hand of its own", () => {
   });
   it("is said of the base of a salt", () => {
     expect(read("(+/-)-epinephrine hydrochloride")).toBe(racemate("CNC[C@H](O)c1ccc(O)c(O)c1.Cl", 3));
+  });
+  it("says nothing certain in a peptide, where it may be of one residue alone", () => {
+    expect(read("DL-alanylleucine")).toBe(say.racemicResidue);
   });
   it("leaves the hand where no such word stands, and an open centre open", () => {
     expect(read("epinephrine")).toBe(identity(smilesInput("CNC[C@H](O)c1ccc(O)c(O)c1") as unknown as IdentityInput).text);

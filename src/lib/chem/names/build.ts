@@ -246,6 +246,20 @@ function choices(room: number[], n: number, from = 0): number[][] {
 /** One way of setting a ring's double bonds: the atoms without one, and the bonds. */
 type Way = { without: ReadonlySet<number>; doubled: readonly number[] };
 
+/**
+ * The place a ring's group without one is held by in general use; null where there is no such use. Of a ring by its own word the table says it; a
+ * triazole is held by the nitrogen that has its hydrogen, and so is an azepine with hydro prefixes, which is an amine like piperidine.
+ */
+function heldBy(r: Bare, row: Row | undefined, hydrogens: readonly string[], hydro: boolean): string | null {
+  const isN = (l: string) => r.atoms[r.locants.indexOf(l)]?.el === "N";
+  const own = hydrogens.find(isN);
+  if (row) return row.heldBy ? (own && isN(row.heldBy) ? own : row.heldBy) : null;
+  if (r.bonds.length !== r.atoms.length || r.atoms.some((a) => a.el !== "C" && a.el !== "N")) return null;
+  const size = r.atoms.length;
+  const n = r.atoms.filter((a) => a.el === "N").length;
+  return (size === 5 && n === 3) || (size === 7 && n === 1 && hydro) ? (own ?? "1") : null;
+}
+
 /** The bonds a group takes of the atom it is put on: two for "oxo", "imino" and "methylidene". */
 const bondsTaken = ({ core: { base, end } }: Group): number => (end?.row.kind === "valence" ? end.row.value! : "row" in base && base.row.structure ? Math.max(1, ...fragmentOf(base.row).joins.map((j) => j.order)) : 1);
 /** Whether the bridge that leaves the rings at `from` by `first` ends, by a carbon, at an atom of them that is not beside `from`. */
@@ -981,7 +995,9 @@ export class Builder {
     const all = !end || (!need && !end.locants) ? [null] : end.locants ? [end.locants] : choices(r.atoms.map((a, i) => (r.locants[i] ? Math.floor(a.h / need) : 0)), end.n).map((w) => w.map((i) => r.locants[i]));
     // (a place that needs no more hydrogen goes before one that does: a pyridinecarbonitrile is not on nitrogen)
     const least = Math.min(...all.map((ls) => (ls ? forced(ls).length : 0)));
-    const places = all.filter((ls) => !ls || forced(ls).length === least);
+    // (but the nitrogen with the ring's own hydrogen is one too where general use holds the ring by it: "imidazolyl")
+    const meant = end?.row.kind === "valence" && need === 1 && end.n === 1 && !end.locants ? heldBy(r, row, said, hydro.length > 0) : null;
+    const places = all.filter((ls) => !ls || forced(ls).length === least || ls[0] === meant);
     const out = places.flatMap((locants) => {
       const given = new Set([...said, ...hydro.flatMap((h) => h.locants ?? [])].map(at));
       for (const l of forced(locants ?? [])) given.add(at(l));
@@ -1046,7 +1062,7 @@ export class Builder {
           p.atoms[p.bonds[i].a].h--;
           p.atoms[p.bonds[i].b].h--;
         }
-        return { p: { ...p, faults: withFault(p.faults, ...(ways.length > 1 || places.length > 1 ? (["place"] as const) : []), ...(moved ? (["moved"] as const) : [])) }, locants };
+        return { p: { ...p, faults: withFault(p.faults, ...(ways.length > 1 || places.length > 1 ? (["place"] as const) : []), ...(moved ? (["moved"] as const) : []), ...(meant && locants && locants[0] !== meant ? (["second"] as const) : [])) }, locants };
       });
     });
     if (!out.length) this.stop(say.hydrogenUnfit(on), { from: hydro[0]?.from ?? core.from, to: core.to });
@@ -1233,7 +1249,8 @@ export class Builder {
     if (!ways.length) this.stop(say.nowhere(e.row.word, on), core);
     return ways.map((way) => {
       const out = copy(p);
-      const fault: Fault[] = ways.length > 1 ? ["place"] : [];
+      const held = valence && ways.length > 1 && "row" in core.base ? core.base.row.heldBy : undefined;
+      const fault: Fault[] = ways.length > 1 ? (held && way[0] !== p.places.get(held) ? ["place", "second"] : ["place"]) : [];
       if (out.chain) out.kept = [...(out.kept ?? []), ...way];
       if (several) {
         // ("estra-1,3,5(10)-triene-3,17beta-diyl diacetate": the side of each is said of what will be there)
