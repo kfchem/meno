@@ -26,6 +26,8 @@ export const KEPT_SUGARS: Readonly<Record<string, KeptSugar>> = Object.fromEntri
   ...ketoses(5, { ribul: "erythro", xylul: "threo" }),
   ...ketoses(6, { psic: "ribo", fruct: "arabino", tagat: "lyxo" }),
   ...[changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6), ...ketoses(6, { sorb: "xylo" })].map(([stem, row]): [string, KeptSugar] => [stem, { ...row, found: "L" }]),
+  // (the ketoses of these two, 6-deoxy-L-tagatose and 6-deoxy-L-fructose)
+  ...ketoses(6, { fucul: "lyxo", rhamnul: "arabino" }).map(([stem, row]): [string, KeptSugar] => [stem, { ...row, deoxy: [6], found: "L" }]),
   changed("quinov", "gluco", 6, 6), changed("deoxyrib", "ribo", 5, 2),
   // (the 3,6- and 2,6-dideoxyhexoses of bacteria and of glycosides, by the hexose each is without two OH groups of)
   changed("abequ", "galacto", 6, 3, 6), changed("tyvel", "manno", 6, 3, 6), changed("parat", "gluco", 6, 3, 6),
@@ -59,6 +61,8 @@ export const TWO_IN_GLYCOSIDES: Readonly<Record<string, string>> = {
 };
 /** Esters said after the name (P-102.5.6.1.1), by their acyl groups; the halogens of "acetobromo-". */
 export const INORGANIC: Readonly<Record<string, string>> = { phosphate: "phosphono", diphosphate: "hydroxy(phosphonooxy)phosphoryl", sulfate: "sulfo" };
+/** The ester that may have a second group beside the sugar's, "beta-D-mannopyranosyl octyl hydrogen phosphate". */
+export const PHOSPHATE = "phosphate";
 export const SUGAR_ESTERS: Readonly<Record<string, string>> = { acetate: "acetyl", benzoate: "benzoyl" };
 export const ACETOHALO: Readonly<Record<string, string>> = { fluoro: "fluoride", chloro: "chloride", bromo: "bromide", iodo: "iodide" };
 export const AT_ANOMER: Readonly<Record<string, string>> = { fluoride: "F", chloride: "Cl", bromide: "Br", iodide: "I", azide: "N(=[N+]=[N-])", trichloroacetimidate: "ClC(Cl)(Cl)C(=N)O", phosphate: "OP(=O)(O)O", diphosphate: "OP(=O)(O)OP(=O)(O)O", sulfate: "OS(=O)(=O)O" };

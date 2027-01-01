@@ -7,7 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
 import { closedRings, ownRing, ownRings } from "./ringNumbers";
-import { ACETO, ANHYDRO, ETHER, HOW_OFTEN, URONIDES, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, WITHOUT_O } from "./table/sugars";
+import { ACETO, ANHYDRO, ETHER, HOW_OFTEN, URONIDES, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PHOSPHATE, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, WITHOUT_O } from "./table/sugars";
 import { ACID_OF, ALCOHOLS_ACIDS, HOW_MANY } from "./table/ketals";
 import { textOf } from "./words";
 
@@ -49,10 +49,18 @@ const IN_USE: readonly (readonly [RegExp, string])[] = [
   [/desoxy/g, WITHOUT_O],
   [/(^|[-(])([OS])\((\d)\)-/g, "$1$3-$2-"],
   [/((?:^|\()\d-O-[a-z]+) (?=(?:alpha|beta)-[DL]-)/g, "$1-"],
+  // (an ester by its acid, "ferulic acid beta-D-glucopyranosyl ester", "D-glucopyranuronic acid methyl ester")
+  [/^(.+)ic acid ([^ ]+(?:pyran|furan)osyl) ester$/, "$2 $1ate"],
+  [/^([^ ]+uron)ic acid ([a-z]+yl) ester$/, "$2 $1ate"],
+  // (a group on the N of the one amino group, "N-octanoyl-2-amino-1,3,4-octadecanetriol")
+  [/(^|-)N-([a-z]+oyl)-((?:(?!amino).)*-)?(\d)-amino-?(?=[\da-z,-]+ol$)/, "$1$3$4-($2amino)-"],
   // (the name of an index, its parent first: "beta-D-glucopyranose, 2-amino-2-deoxy-")
   [/^([^ ]+(?:ose|oside|ic_acid)), (.+-)$/, "$2$1"],
 ];
+/** A word of the name begun with a capital: at the head, in brackets, after D and L and after a prefix, "L-threo-Pentulose", "1-(2-Deoxy-...". */
+const CAPITAL = new RegExp(`((?:^|[([{])(?:\\d+(?:,\\d+)*-)?|[DL]-(?:(?:${oneOf(PREFIXES)})-)?)([A-Z])(?=[a-z]{2})`, "g");
 const ARROWS = /->|\u2192/;
+const DIESTER = /^([^ ]+yl) ([^ ]+yl)(?: hydrogen)?$/;
 const LINK = /-\((\d)(?:->|\u2192|-)(\d)\)-/g;
 /** Hands by letters for centres that the prefixes do not speak of (P-102.5.3.4): "(1S)-1,5-anhydro-1-phenyl-D-glucitol". */
 const LETTERED = /^\((\d+[RS](?:,\d+[RS])*)\)-/;
@@ -140,7 +148,7 @@ const some = (lines: string[]) => (lines.length ? lines : null);
 /** `anion`: the name is that of a salt's anion, "D-gluconate"; `plain` reads what has no sugar in it, "4-hydroxybenzoate". */
 export function sugarNamed(typed: string, of: Of, anion = false, plain: Of = of): Read | null {
   // (a name as it begins a line, "D-Glucose", "Sucrose": D, L, O and N stay as they are)
-  let text = sialic(textOf(typed).as.replace(/(^(?:\d+(?:,\d+)*-)?|[DL]-)([A-Z])(?=[a-z]{2})/g, (_, before: string, c: string) => before + c.toLowerCase()).replace(/ic acid(?=$|\)?-\(\d->|\)?-\(\d\u2192)/g, "ic_acid").replace(new RegExp(`-?(?:([DL])-)?${GLUCITOL}$`), (_, hand: string | undefined, at: number) => `${at ? "-" : ""}${hand ?? "D"}-glucitol`));
+  let text = sialic(textOf(typed).as.replace(/^\(([DL])\)-/, "$1-").replace(CAPITAL, (_, before: string, c: string) => before + c.toLowerCase()).replace(/ic acid(?=$|\)?-\(\d->|\)?-\(\d\u2192)|(?<=osyluron)ic acid(?=\)-)/g, "ic_acid").replace(new RegExp(`-?(?:([DL])-)?${GLUCITOL}$`), (_, hand: string | undefined, at: number) => `${at ? "-" : ""}${hand ?? "D"}-glucitol`));
   text = IN_USE.reduce((t, [as, is]) => t.replace(as, is), text);
   many = (text.match(UNRINGED) ?? []).length >= MANY_SUGARS;
   try {
@@ -166,11 +174,11 @@ const inOrder = (text: string) =>
  * (2-Carb-38.4). D is first, but for the few that are met as L (KeptSugar `found`).
  */
 function eitherHand(text: string, of: Of, anion = false): string[] | null {
-  const both = bothHands(text);
-  if (!both) return null;
+  const all = ARROWS.test(text) ? openHands(text) : bothHands(text);
+  if (!all) return null;
   try {
-    const [first, second] = both.map((name) => whole(name, of, anion));
-    return first && second && [...first, ...second];
+    const lines = all.map((name) => whole(name, of, anion));
+    return lines.every((l) => l) ? lines.flatMap((l) => l!) : null;
   } catch (e) {
     if (e instanceof NoSugar) return null;
     throw e;
@@ -185,6 +193,16 @@ export function bothHands(text: string): string[] | null {
   const inside = m[1].startsWith(WITHOUT_O) && /\d-$/.test(text.slice(0, m.index)) ? WITHOUT_O.length : 0;
   const before = text.slice(0, m.index + inside);
   return (KEPT_SUGARS[m[1]].found === "L" ? ["L", "D"] : ["D", "L"]).map((hand) => `${before}${/[^- ]$/.test(before) ? "-" : ""}${hand}-${text.slice(m.index + inside)}`);
+}
+
+/** So many sugars of a chain may be without D and L: each doubles the readings. */
+const MOST_OPEN = 3;
+/** A chain's sugars without D or L, each as both, all by the likelier hand first: "beta-galactopyranosyl-(1->4)-glucopyranose". */
+function openHands(text: string): string[] | null {
+  const open = [...text.matchAll(new RegExp(STEM.source, "g"))].filter((m) => !/[DL]-$/.test(text.slice(0, m.index)) && !m[1].startsWith(WITHOUT_O));
+  if (!open.length || open.length > MOST_OPEN) return null;
+  return open.reduceRight<string[]>((names, m) => (KEPT_SUGARS[m[1]].found === "L" ? ["L", "D"] : ["D", "L"]).flatMap((hand) =>
+    names.map((name) => `${name.slice(0, m.index)}${/[a-z]$/.test(name.slice(0, m.index)) ? "-" : ""}${hand}-${name.slice(m.index)}`)), [text]);
 }
 
 /** An alditol or aldaric acid said to be its own mirror image (P-102.5.6.5.2, P-102.5.6.6.5.1): read only where it is. */
@@ -215,6 +233,12 @@ function whole(text: string, of: Of, anion = false): string[] | null {
   const space = acid2 ? acid2[1].length : text.lastIndexOf(" ");
   const last = acid2 ? `${acid2[2] ?? ""}${acid2[3] ?? ""}${acid2[4]}` : text.slice(space + 1);
   const before = text.slice(0, Math.max(0, space));
+  // (the other ester group of a phosphate at the anomeric atom, "beta-D-mannopyranosyl octyl hydrogen phosphate", P-65.6.3.3.2)
+  const diester = last === PHOSPHATE ? DIESTER.exec(before) : null;
+  for (const [sugar, rest] of diester ? [[diester[1], diester[2]], [diester[2], diester[1]]] : []) {
+    const s = parent(sugar);
+    if (s && /yl$/.test(s.end)) return some((group(rest, 1, of) ?? []).flatMap((g) => forms(s, s.front, of, { exo: `O=P(O)(O${g})O` }) ?? []));
+  }
   const ester = new RegExp(`^(?:${PLACES}-)?(${oneOf(TIMES)})??(${oneOf(ESTERS)})$`).exec(last);
   // (on a glycoside it is the same as the group on that oxygen before the sugar's name)
   const glycoside = ester?.[1] ? /^([^ ]+) ([^ ]+oside)$/.exec(before) : null;
@@ -460,7 +484,7 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   const used = made.exo !== undefined || made.group !== undefined;
   if (size === null || used) start[carbonyl].free = false;
   const closes = size === null ? 0 : carbonyl + size;
-  if (closes > chain || s.acids.includes(closes)) fault(say.sugarRing(s.text));
+  if (closes > chain || s.acids.includes(closes) || s.deoxy.includes(closes)) fault(say.sugarRing(s.text));
   if (closes) start[closes].free = false;
   const bare = (p: Place) => ((p.bare = true), (p.free = false));
   for (const i of s.deoxy) bare(start[i]);
