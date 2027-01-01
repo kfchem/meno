@@ -32,6 +32,9 @@ function groupKind(group: string, read: Read): "alkyl" | "aryl" | null {
   const place = PLACES.exec(group)?.[0];
   const bare = place ? read(`${group.slice(place.length)} iodide`) : [];
   if (bare.length === 1 && identity(bare[0]).text === identity(m).text) return null;
+  // ("6-nonyl" of "2-hydroxy-6-nonylbenzoate" is no nonan-6-yl: the word is a group by itself, and the number its place on the acid)
+  const word = LAST_PLACE.exec(group)?.[1];
+  if (word && read(`${word} iodide`).length === 1) return null;
   const on = m.atoms.flatMap((a, i) => (a.el === "I" ? near(m, i).map((n) => n.to) : []));
   if (!on.length || on.some((i) => m.atoms[i].el !== "C" || acyl(m, i))) return null;
   return on.every((i) => onArene(m, i)) ? "aryl" : "alkyl";
@@ -43,6 +46,8 @@ const acidOnArene = (m: IdentityInput) => m.atoms.every((a, i) => a.el !== "O" |
 /** "(S)-", "(2E)-" and the like before the whole name: it is the acid's where the group has nothing it can say. */
 const LETTERS = /^\((?:\d*[a-z]?'*[RSEZ])(?:,\d*[a-z]?'*[RSEZ])*\)-/;
 const PLACES = /^\d+(?:,\d+)*-/;
+/** A number right before the last word of a group. */
+const LAST_PLACE = /(?:^|-)\d+-([a-z]+)$/i;
 /** The number of groups said before them. */
 const MANY = /^(?:di|tri|tetra|bis|tris|tetrakis)(?=[-(a-z])/;
 
@@ -86,6 +91,8 @@ export function spaceLeftOut(name: string, anions: readonly IdentityInput[], rea
     if (!mark && TAKES_THE_GROUP.test(acid.toLowerCase())) continue;
     const kind = groupKind(group, read);
     if (!kind || (kind === "aryl" && mark !== "-" && !(anions.length && anions.every(acidOnArene)))) continue;
+    // (where the anion is not read and could be what is meant, its name stays refused: "[...pyran-4-yl]acetate")
+    if (!anions.length && mark !== "-" && /\d/.test(group) && !MANY.test(group.toLowerCase())) continue;
     const whole = ester(group, acid);
     const half = !whole.length && anions.length && anions.every((a) => chargeOf(a) === -2) ? ester(group, acid, true) : [];
     const ways = neutral(whole) ? whole : half.length === 1 && chargeOf(half[0]) === -1 ? half : [];
