@@ -18,7 +18,7 @@ export const ringTooSmall = (n: number) => `A ring has three atoms or more, not 
 export const groupsForPlaces = (groups: number, places: number, on: string) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${places} ${places === 1 ? "place" : "places"} on ${quoted(on)}.`;
 export const twoSides = (locant: string) => `The sides given at ${locant} do not go together.`;
 /** R or S, and alpha or beta, given for one place. */
-export const twoHands = (locant: string, hand: string, side: string) => `${hand} and ${side} at ${locant} do not go together: the one says the other arrangement than the other does.`;
+export const twoHands = (locant: string, hand: string, side: string) => `${hand} and ${side}${locant ? ` at ${locant}` : " at one centre"} do not go together: the one says the other arrangement than the other does.`;
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0]);
 export const cannotStand = (locants: readonly string[]) => `The configurations ${locants.length ? `at ${listed(locants)}` : "given"} cannot all be as the name says them: no ring system can be built so.`;
 export const onlyRelative = (locant: string) => `The name says how two centres of its parent stand to each other, and not how they stand to the one${locant ? ` at ${locant}` : ""}.`;
@@ -103,4 +103,8 @@ export const noEsterThere = (of: string) => `Not every place the acid of ${quote
 export const noKetal = (of: string) => `The name does not say surely which oxygens of ${quoted(of)} the ketal is on, or that place has none for it.`;
 export const nucleosideOxygen = (name: string) => `${quoted(name)} does not say which oxygen of the sugar is not there: the place is missing, as in "2'-deoxy".`;
 export const nucleosideNitrogen = (at: string, name: string) => `The nitrogen at ${at} of ${quoted(name)} has no hydrogen: with a group there the base is a cation or another form, which the name does not say.`;
-export const signAgainstHand = (hand: string, name: string, sign: string) => `Hand and sign do not go together: ${quoted(`${hand}-${name}`)} is the (${sign}) one.`;
+export const signAgainstLetters = (name: string, sign: string) => `Letters and sign do not go together: ${quoted(name)} is the (${sign}) one.`;
+export const mesoNone = (name: string) => `${quoted(name)} has no arrangement with R and S centres that is its own mirror image, so "meso" is not read here.`;
+export const mesoSeveral = (name: string, n: number) => `${quoted(name)} can be meso in ${n} ways, and "meso" does not say which: R and S at the places do.`;
+export const mesoTooMany = (name: string) => `${quoted(name)} has too many centres to say which of their arrangements "meso" is: R and S at the places do.`;
+export const signAgainstHand = (name: string, sign: string) => `Hand and sign do not go together: ${quoted(name)} is the (${sign}) one.`;

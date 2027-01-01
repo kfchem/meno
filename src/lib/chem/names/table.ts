@@ -126,6 +126,8 @@ export type Row = {
   marks?: string;
   /** The configuration by a word right before its own, where it is settled which that is: by the sign of "(-)-" and "l-" (./table/naturalNames SIGNS), or by the word itself, "9-cis-". */
   hands?: Readonly<Record<string, string>>;
+  /** Of a group: what stands after it in the compounds whose own sign is known to go with these hands. Before any other whole name a sign is that compound's, not the alcohol's, and says nothing. */
+  signedWith?: readonly string[];
   /**
    * The configuration within the molecule belongs to the word, and the hand does not: "epicatechin" is cis and "catechin" trans, of two mirror images
    * each. The one that is met in nature is given; the word alone is that one and then the other.

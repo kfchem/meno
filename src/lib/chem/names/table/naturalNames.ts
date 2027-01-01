@@ -41,7 +41,7 @@ const CHAINS: Row[] = [
   // (no hand by a sign: the bromide of (-)-citronellol turns light the other way)
   group("citronellyl", `*CCC(C)${C10}`, NEROL),
   whole("linalool", `OC(C)(C=C)${C10}`, ["", "3", "", "2", "1", ...NEROL.slice(4)], signs("3S")),
-  group("linalyl", `*C(C)(C=C)${C10}`, ["3", "", "2", "1", ...NEROL.slice(4)]),
+  group("linalyl", `*C(C)(C=C)${C10}`, ["3", "", "2", "1", ...NEROL.slice(4)], { ...signs("3S"), signedWith: ["acetate"] }),
   whole("farnesol", `OCC=C(C)CCC=C(C)${C10}`, ["", ...C15], FARNESOL),
   group("farnesyl", `*CC=C(C)CCC=C(C)${C10}`, C15, FARNESOL),
   whole("nerolidol", `OC(C)(C=C)CCC=C(C)${C10}`, ["", "3", "", "2", "1", ...C15.slice(4)], { hands: { "trans-": "6E", "cis-": "6Z", "+": "3S", "-": "3R", ...signedBefore("trans-", "6E"), ...signedBefore("cis-", "6Z") } }),
@@ -73,7 +73,7 @@ const RINGED: Row[] = [
   whole("limonen(e)", "CC1=CCC(CC1)C(C)=C", ["7", "1", "2", "3", "4", "5", "6", "8", "10", "9"], signs("4R")),
   whole("carvone", "CC1=CCC(CC1=O)C(C)=C", ["", "2", "3", "4", "5", "6", "1", "", "", "", ""], signs("5S")),
   ...([["menthol", "-", "1S,2R,5S"], ["neomenthol", "+", "1S,2S,5R"], ["isomenthol", "+", "1S,2R,5R"], ["neoisomenthol", "+", "1R,2R,5R"]] as const).map(([w, sign, plus]) => whole(w, "CC1CCC(C(C)C)C(O)C1", ["", "5", "4", "3", "2", "8", "", "", "1", "", "6"], met(sign, plus))),
-  group("menthyl", "*C1CC(C)CCC1C(C)C", ["1", "6", "5", "", "4", "3", "2", "8", "", ""], met("-", "1S,2R,5S")),
+  group("menthyl", "*C1CC(C)CCC1C(C)C", ["1", "6", "5", "", "4", "3", "2", "8", "", ""], { ...met("-", "1S,2R,5S"), signedWith: ["acetate", "benzoate", "chloride", "chloroformate"] }),
   ...([["menthone", "-", "2R,5S"], ["isomenthone", "+", "2R,5R"]] as const).map(([w, sign, plus]) => whole(w, "CC1CCC(C(C)C)C(=O)C1", ["", "5", "4", "3", "2", "8", "", "", "1", "", "6"], met(sign, plus))),
   whole("pulegone", "CC1CCC(=C(C)C)C(=O)C1", ["", "5", "4", "3", "2", "", "", "", "1", "", "6"], signs("5R")),
   ...lettered("\u03b1", "alpha", whole("terpineol", "CC1=CCC(CC1)C(C)(C)O", ["7", "1", "2", "3", "4", "5", "6", "8", "9", "10", ""], signs("4R"))),
@@ -94,8 +94,8 @@ const BRIDGED: Row[] = [
   whole("camphor", "CC1(C)C2CCC1(C)C(=O)C2", ["8", "7", "9", "4", "5", "6", "1", "10", "2", "", "3"], signs("1R,4R")),
   whole("fenchone", "CC1(C)C(=O)C2(C)CCC1C2", ["", "3", "", "2", "", "1", "", "6", "5", "4", "7"], signs("1S,4R")),
   ...([["borneol", "+", "1R,2S,4R"], ["isoborneol", "-", "1S,2S,4S"]] as const).map(([w, sign, plus]) => whole(w, "OC1CC2CCC1(C)C2(C)C", ["", "2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], met(sign, plus))),
-  // (no hand by a sign: the acetate of (+)-borneol is not known to be (+) here)
-  ...([["bornyl", "1R,2S,4R"], ["isobornyl", "1R,2R,4R"]] as const).map(([w, related]) => group(w, "*C1CC2CCC1(C)C2(C)C", ["2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], { related })),
+  // (the acetate of (+)-borneol is (+); of isobornyl's compounds no sign is known here)
+  ...([["bornyl", "+", "1R,2S,4R", ["acetate"]], ["isobornyl", "-", "1S,2S,4S", []]] as const).map(([w, sign, plus, signedWith]) => group(w, "*C1CC2CCC1(C)C2(C)C", ["2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], { ...met(sign, plus), signedWith })),
   whole("muscone", `CC1${"C".repeat(12)}C(=O)C1`, ["", ...upTo(3, 15), "1", "", "2"], signs("3S")),
   whole("jasmone", "CC1=C(CC=CCC)C(=O)CC1"),
 ];

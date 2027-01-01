@@ -69,7 +69,8 @@ describe("an ester after its acid or its alcohol, an acetal, a hydrate", () => {
 describe("what a sign or a hand before a name says", () => {
   it("leaves the configuration unsaid after (+)-, (-)- and (\u00b1)-", () => {
     for (const sign of ["(+)-", "(-)-", "(\u2212)-", "(\u00b1)-"]) expect(read(`${sign}butan-2-ol`)).toEqual([key("CCC(C)O")]);
-    expect(read("(+)-tartaric acid")).toEqual([key("OC(=O)C(O)C(O)C(=O)O")]);
+    // (leucine's sign in water is not its sign in acid)
+    expect(read("(-)-leucine")).toEqual([key("CC(C)CC(N)C(=O)O")]);
   });
 
   it("keeps what the letters beside the sign say, both hands of them after (\u00b1)-", () => {
