@@ -42,8 +42,6 @@ export const threeUnfit = "The descriptors given are not those of this amino aci
 export const cisUnclear = (word: string) => `${quoted(word)} does not say which two groups it is about here.`;
 export const hydrogenUnfit = (on: string) => `The hydrogen given does not fit the double bonds of ${quoted(on)}.`;
 export const manyPlaces = (on: string) => `${quoted(on)} is attached at more than one place, which Meno does not read yet.`;
-export const fusedTwice = (on: string) => `${quoted(on)} is fused to a ring that is itself fused to another, in a way Meno does not read yet.`;
-export const fusedMany = (on: string) => `Three different rings or ring systems, or more, are fused to ${quoted(on)}, which Meno does not read yet.`;
 export const fusedUnfit = (said: string, on: string) => `${quoted(said)} does not say how the rings of ${quoted(on)} are fused.`;
 export const fusedPlaces = (ring: string) => `${quoted(ring)} needs the places of its atoms, in square brackets before it.`;
 /** 3S-8.2: what is beside an opened ring has R and S only. */

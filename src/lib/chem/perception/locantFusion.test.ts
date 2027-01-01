@@ -93,8 +93,8 @@ describe("no ring is drawn out of shape where none needs to be (P-25.3.2.3.2)", 
     const other = naph.split(" ").map((p) => p.split("-").map((n) => Number(n) + 10).join("-")).join(" ");
     expect(at("C".repeat(20) + "OPO", `${naph} ${other} 0-10 1-20 20-21 21-22 22-11`, "P")).toEqual(["O3-P4", "O5-P4"]);
   });
-  // (the rings of four and five on a ring of six: by the figure the square stands in the row, in general use it leans and has 1 and 2)
-  it("does not number cyclobuta[e]indene, whose two ways differ", () => {
-    expect(byRule([..."CCCCCCCCCCC"], pairs("0-1 1-2 2-3 0-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 6-10 2-10"))).toBeNull();
+  // (the rings of four and five on a ring of six: by the figure the square stands in the row, in general use it leans and has 1 and 2, the lower places for the carbons where rings meet)
+  it("numbers cyclobuta[e]indene by the ring of four leaning, where its two ways differ", () => {
+    expect(byRule([..."CCCCCCCCCCC"], pairs("0-1 1-2 2-3 0-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 6-10 2-10"))).toBe("1-2 1-7b 2-2a 2a-3 2a-7b 3-4 4-4a 4a-5 4a-7a 5-6 6-7 7-7a 7a-7b");
   });
 });

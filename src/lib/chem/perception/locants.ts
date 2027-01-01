@@ -1320,15 +1320,28 @@ export function fusionNumbering(input: LocantsInput, name: string): { atoms: num
   const table = tableCandidates(c, c.systems[0].atoms)[0];
   const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
   if (table && LOCANT_PARENTS.some((e) => (e.name === name || e.name === `${name}e`) && e.atoms.length === input.atoms.length)) return by(table);
-  const own = laidOut(c, c.systems[0])?.cands;
+  const own = laidOut(c, c.systems[0])?.cands ?? twoLarge(c, c.systems[0]);
   if (!own) return null;
   if (!table) return by(own[0]);
   const of = ({ atoms, locants }: Candidate) => atoms.map((a, k) => `${input.atoms[a].el}${written(locants[k])}:${c.around[a].map((b) => written(locants[atoms.indexOf(b)])).sort().join()}`).sort().join(" ");
   return of(table) === of(own[0]) ? by(own[0]) : "own";
 }
 
+/**
+ * Two rings of which one has more than eight atoms, which the figure of P-25.3.2.3.1 does not show: side by side in one row they stand alike
+ * every way round, so the rules for the numbers alone decide (P-25.3.3.1.1, P-25.3.3.1.2). Null where these leave two that are said differently.
+ */
+function twoLarge(c: Ctx, sys: { atoms: number[]; rings: number[] }): Candidate[] | null {
+  if (!sys.rings.some((r) => c.rings[r].length > 8)) return null;
+  const all = twoRingFused(c, sys);
+  const left = all.length ? meetingFirst(c, fusedRules(c, all, sys.atoms), sys) : [];
+  return left.length && new Set(left.map((cd) => saidOf(c, cd))).size === 1 ? left : null;
+}
+
 /** The rules of the numbering whose words leave more than one reading: what one of them decides is a name, not the preferred one. */
-const OPEN = ["P-25.3.2.3.3 (c)", "P-25.3.2.3.3 (d)", "P-25.3.3.1.2 (d)"] as const;
+const OPEN = ["P-25.3.2.3.3 (c)", "P-25.3.2.3.3 (d)", "P-25.3.3.1.2 (d)", "P-25.3.2.3.1"] as const;
+/** The place in it of what decides where no other rule does. */
+const LEFT = 3;
 /** `by`: the last of the rules in `OPEN` that the numbering needs; null where the others decide it by themselves. */
 type LaidOut = { cands: Candidate[]; by: (typeof OPEN)[number] | null };
 
@@ -1358,6 +1371,9 @@ export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly 
   const said: { cands: Candidate[]; key: string; open: number }[] = [];
   const ways = [false, true].map((free) => orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free));
   if (ways.some((w) => !w)) return null;
+  // (one answer each: no ring is out of shape, and a ring of four alone can make them two. The figure has it square, the numbers in general use,
+  // "2a,4a,7a,7b" of cyclobuta[e]indene, are those of it leaning: these are taken, as a rule left open)
+  const leaning = ways.every((w) => w!.length === 1) && sys.rings.some((r) => c.rings[r].length === 4);
   for (const all of ways.flatMap((w) => w!)) {
     const ruled = (ways: readonly Numbered[]) => fusedRules(c as Ctx, ways.map((w) => {
       const order = w.atoms.map((_, k) => k).sort((p, q) => compareKeys(keyOfText(w.locants[p].base, w.locants[p].sup), keyOfText(w.locants[q].base, w.locants[q].sup)));
@@ -1370,9 +1386,9 @@ export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly 
     if (!same(cands)) return null;
     // (the first of the rules after which no other numbering is left)
     const settled = before.findIndex(same);
-    said.push({ cands, key, open: settled < 0 ? OPEN.length : settled });
+    said.push({ cands, key, open: settled < 0 ? LEFT : settled });
   }
-  if (said.some((s) => s.key !== said[0].key)) return null;
+  if (said.some((s) => s.key !== said[0].key)) return leaning ? { cands: said[1].cands, by: "P-25.3.2.3.1" } : null;
   return { cands: said[0].cands, by: OPEN[Math.max(...said.map((s) => s.open)) - 1] ?? null };
 }
 const written = (l: Locant) => l.base + (l.sup ? `^${l.sup}` : "");
