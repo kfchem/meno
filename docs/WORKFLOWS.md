@@ -3575,10 +3575,14 @@ Not yet, and where it comes:
 
 ### A job's results laid over what went in
 
-Results that are what came in worked out - *Optimise*, *Energy*,
-*Frequencies* - are put down turned the way that lays each over the
+Results that are what came in worked out - *Optimise*, *Minimise with
+restraints*, *Optimise to a saddle point*, *Energy*, *Frequencies* - are put
+down turned the way that lays each over the
 entry it was worked out from (Horn's quaternion, as a structure in 3D is
 laid over its drawing), and then as that molecule is turned on the page.
+Conformers are laid over it as one, by the one they are first shown at, and
+lie to each other as the program gave them; a molecule made in 3D from its
+drawing is a set of conformers too, be it of one. Nothing is mirrored to fit.
 A program may give its geometries in a frame of its own: Gaussian may
 turn a molecule to its standard orientation before it works, and prints
 its geometries so (gaussian.com, *Symmetry*, its description). The turn

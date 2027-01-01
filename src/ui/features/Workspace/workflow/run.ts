@@ -10,7 +10,7 @@ import { addMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type W
 import type { DrawnModel, ExitKept, Member, Molecule3D, SeriesCore, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { levelOf } from "../../../../lib/calc/output";
 import { turnAfter, turnOver } from "../utils/align3d";
-import { firstTurn } from "../utils/firstTurn";
+import { firstFrame, firstTurn } from "../utils/firstTurn";
 import { energiesFrom, lowestKept } from "../utils/lowest";
 import { motionsFitting } from "../utils/motions";
 import { copiesOf } from "./copies";
@@ -673,7 +673,7 @@ export function withResults(
   return placeResults(doc, step, resultsOf(outcome, step.kind), w, turns);
 }
 /** The kinds of step whose results are what came in, worked out: each laid over what it was worked out from as it is put down (`laidOver`). */
-export const LAID_OVER: readonly StepKind[] = ["optimise", "minimise", "energy", "frequencies", "nci"];
+export const LAID_OVER: readonly StepKind[] = ["optimise", "minimise", "saddle-point", "energy", "frequencies", "nci"];
 const elementsOf = (atoms: readonly { el: string }[]) => atoms.map((a) => a.el).join(" ");
 /** A geometry about its centre, with how far each of its atoms is from it. */
 type AboutCentre = Centred & { out: Float64Array };
@@ -691,7 +691,8 @@ function furtherThan(a: Float64Array, b: Float64Array, most: number): boolean {
 /**
  * How each molecule a step gave is first turned, where it is what came in
  * worked out (docs/WORKFLOWS.md, *Results*): as what it was worked out from
- * lies - its geometry as it is shown, its last frame, laid best over that of
+ * lies - its geometry as it is shown, its last frame or, of conformers, the
+ * one they are first shown at (utils/firstTurn), laid best over that of
  * the entry of the same atoms nearest to it (Horn's quaternion,
  * utils/align3d), and turned as that entry's molecule is (`turnOf`). A
  * program may give a molecule turned and moved - Gaussian, in its standard
@@ -700,17 +701,18 @@ function furtherThan(a: Float64Array, b: Float64Array, most: number): boolean {
  * (`own`, in their order), it is that one, and none is looked for.
  */
 export function laidOver(
-  molecules: readonly Pick<Molecule3D, "atoms" | "frames">[],
+  molecules: readonly Parameters<typeof firstTurn>[0][],
   entries: readonly SetEntry[],
   turnOf: (e: SetEntry) => Turn3D | undefined,
   own?: readonly (SetEntry | undefined)[],
 ): (Turn3D | undefined)[] {
+  const shown = (m: (typeof molecules)[number]) => frameXyz(m, m.conformerSet ? firstFrame(m) : framesOf(m) - 1);
   const over = (xyz: readonly number[], e: SetEntry) => {
     const fit = turnOver(xyz, e.xyz);
     const turn = turnOf(e);
     return turn ? turnAfter(turn, fit) : fit;
   };
-  if (own && own.length === molecules.length && own.every((e, i) => e && elementsOf(e.atoms) === elementsOf(molecules[i].atoms))) return molecules.map((m, i) => over(frameXyz(m, framesOf(m) - 1), own[i]!));
+  if (own && own.length === molecules.length && own.every((e, i) => e && elementsOf(e.atoms) === elementsOf(molecules[i].atoms))) return molecules.map((m, i) => over(shown(m), own[i]!));
   // (hundreds against hundreds: each about its centre once, by its atoms' elements - and none turned over another that no turn could bring
   //  nearer than the nearest yet, the first looked at the one after the last found, as a step gives them in the order they came)
   const alike = new Map<string, { of: { e: SetEntry; about: AboutCentre }[]; next: number }>();
@@ -721,7 +723,7 @@ export function laidOver(
     alike.set(elements, they);
   }
   return molecules.map((m) => {
-    const xyz = frameXyz(m, framesOf(m) - 1);
+    const xyz = shown(m);
     const mine = aboutCentre(xyz);
     const they = alike.get(elementsOf(m.atoms));
     const first = they ? they.next % they.of.length : 0;

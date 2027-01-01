@@ -1136,7 +1136,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (every one its exits give - those it made, those it set aside: the turns of all, in the order they are put down)
     const all = moleculesKept(results);
     const input = inputOf(d, id);
-    if (!input || input.holds === "structures" || results.holds === "conformers") return seenAs(all, undefined, stoodOf(d, id, all));
+    // (conformers a step found are seen as they are first seen; those it worked out, laid over what came in, as any entry is)
+    if (!input || input.holds === "structures" || (results.holds === "conformers" && !LAID_OVER.includes(kind))) return seenAs(all, undefined, stoodOf(d, id, all));
     const turns = get().turns3d;
     const entries = setEntries(input.molecules, input.holds);
     const turnOf = (e: SetEntry) => (e.from != null ? turns[e.from] : undefined);
