@@ -17,6 +17,7 @@ import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
 import { ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
+import { handsMeant } from "./writeHandsMeant";
 import { inositolDrafted } from "./writeInositols";
 import { lipidNamed } from "./writeLipids";
 import { sugarDrafted } from "./writeSugars";
@@ -1537,7 +1538,10 @@ export function writeName(input: IdentityInput): NameWritten {
   // (a peptide by its residues, P-103.3: no name of the chapter on natural products is said to be the preferred one, P-100)
   const chain = peptideDrafted(input);
   if (chain && readsBack(chain, input)) return { name: chain, preferred: false };
-  return bySystem(input);
+  const made = bySystem(input);
+  const meant = "none" in made ? handsMeant(input) : null;
+  const other = meant && bySystem(meant);
+  return other && "name" in other ? other : made;
 }
 
 /** The name by the systematic rules, of a peptide too. */
@@ -1573,6 +1577,14 @@ export const classFirst = ({ of, operations }: Pick<ByClass, "of" | "operations"
  * preferred one where there is one of its class: the rules name no preferred one for such compounds (P-100).
  */
 export function writeNames(input: IdentityInput): NamesWritten {
+  const made = namesOf(input);
+  // (a structure with no name as it is drawn: a hand drawn may say one that is not, or nothing)
+  const meant = "none" in made ? handsMeant(input) : null;
+  const other = meant && namesOf(meant);
+  return other && "names" in other ? other : made;
+}
+
+function namesOf(input: IdentityInput): NamesWritten {
   const own = nameByClass(input);
   const made = bySystem(input);
   const system = "name" in made && made.name !== own?.name ? [{ ...made, preferred: made.preferred && !own, kind: "systematic" as const }] : [];
