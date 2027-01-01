@@ -45,6 +45,8 @@ export const OLDER_WORDS: Row[] = [
   // (numbered from one end to the other)
   old("biguanid(e)", "functional", "NC(=N)NC(=N)N", "P-66.4.1.2.1", ["1", "", "", "3", "", "", "5"], { also: { N: "1", N1: "1", N5: "5", "N'": "5" } }),
   old("ureido", "prefix", "*NC(=O)N", "P-66.1.6.1.1.3", ["1", "", "", "3"], { also: { N: "1", "N'": "3" } }),
+  // (one word: a group before it is on its nitrogen, not on a "thio" of its own)
+  old("thioureido", "prefix", "*NC(=S)N", "P-66.1.6.1.3.3", ["1", "", "", "3"], { also: { N: "1", "N'": "3" }, united: true }),
   ...PTEROIC.flatMap(([hydrogens, ring, locants]): Row[] => {
     const places = ["", "", "1'", "2'", "3'", "4'", "5'", "6'", "10", "9", ...locants.split(" ").map((l) => l.replace("-", ""))];
     const on = `C(=O)C1=CC=C(C=C1)NC${ring}`;
@@ -163,9 +165,9 @@ export const WHERE_UNREAD: readonly Understood[] = [
   { at: /(?:2H-)?(?:1,2-|2-|alpha-|\u03b1-)benzopyrone/i, as: ["chromen-2-one"] },
   { at: /(?:4H-)?(?:1,4-|4-|gamma-|\u03b3-)benzopyrone/i, as: ["chromen-4-one"] },
   // (hydrogens said before a ring's group are the ring's where what follows has no room for them: P-16.5.1.1 puts brackets about both)
-  { at: /((?:\d+[a-z]?(?:,\d+[a-z]?)*-)?(?:di|tetra|hexa|octa|deca)hydro[^()\s]*?yl)(?=[a-z\s(]|-[a-z(])/i, as: ["($1)"] },
+  { at: /((?:\d+[a-z]?(?:,\d+[a-z]?)*-)?(?:di|tetra|hexa|octa|deca)hydro(?!xy)(?:[^()[\]{}\s]|\[[^\]\s]*\])*?yl)(?=[a-z\s(]|-[a-z(])/i, as: ["($1)"] },
   // (and its hands, by its own numbers)
-  { at: /(\((?:\d+[a-z]?[RS],?)+\)-(?:\d+[a-z]?(?:,\d+[a-z]?)*-)?(?:di|tetra|hexa|octa|deca)hydro[^()\s]*?yl)(?=[a-z\s(]|-[a-z(])/i, as: ["($1)"] },
+  { at: /(\((?:\d+[a-z]?[RS],?)+\)-(?:\d+[a-z]?(?:,\d+[a-z]?)*-)?(?:di|tetra|hexa|octa|deca)hydro(?!xy)(?:[^()[\]{}\s]|\[[^\]\s]*\])*?yl)(?=[a-z\s(]|-[a-z(])/i, as: ["($1)"] },
   // (two C=O's oxygens on one sulfur: its bonding number is six, P-14.1.3, and the older names leave that to the reader)
   { at: /(\d),\1-dioxo-(\d,)?\1((?:,\d)*)-(?=\S*thi)/i, as: ["$1,$1-dioxo-$2$1\u03bb6$3-"] },
   { at: /(\d),\1-dioxo-?((?:\d(?:,\d)*-)?(?:di|tetra|hexa)hydro-?)?(?=(?:iso)?thi(?:[aeiou]|morph))/i, as: ["$1,$1-dioxo-$2$1\u03bb6-"] },

@@ -147,6 +147,11 @@ function longerBy(p: Piece, tail: number, k: number): Fault | null {
   if (p.chain - k + tail <= p.chain || !kept.every((a) => a >= k)) return null;
   return p.join && p.tail && !k ? "branched" : "longer";
 }
+/** Whether a group is held by an atom of a ring beside a double bond, as phenyl is. */
+const arylic = (q: Piece): boolean => {
+  const by = q.bonds.filter((b) => b.a === q.join!.atom || b.b === q.join!.atom);
+  return q.atoms[q.join!.atom].el === "C" && by.length > 1 && by.some((b) => b.order === 2 && q.atoms[b.a].el === "C" && q.atoms[b.b].el === "C");
+};
 /** Whether an atom is an aldehyde's carbon, its hydrogen still on it. */
 const aldehydic = (p: Piece, at: number) => p.atoms[at].el === "C" && p.atoms[at].h === 1 && !p.ketones.includes(at)
   && p.bonds.some((b) => b.order === 2 && (b.a === at || b.b === at) && p.atoms[b.a === at ? b.b : b.a].el === "O")
@@ -813,7 +818,9 @@ export class Builder {
       const free = p.open.filter((a) => !said.includes(a));
       const others = free.filter((a) => !aldehydic(p, a));
       const waysOn = (of: number[]) => choices(of.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
-      const open = waysOn(others).length ? others : free;
+      // (but an aryl group beside an oxo group that the name puts on the chain's last carbon is meant there first: "4-oxo-phenylbutanoic acid", as the acylation of benzene gives it)
+      const ends = item.n === 1 && order === 1 && !p.formyl && g.core.end?.row.word !== "al" && arylic(q) ? free.filter((a) => aldehydic(p, a)) : [];
+      const open = waysOn(others).length ? [...ends, ...others] : free;
       const ways = waysOn(open);
       // (the acid's two oxygens are alike: one way for one group, one for two)
       const acid = "row" in g.core.base && g.core.base.row.onAcid && order === 1 && byCarbon(q) ? p.bonds.flatMap(({ a, b }) => (p.atoms[a].el === "P" && p.atoms[b].el === "O" && p.atoms[b].h > 0 ? [b] : [])) : [];

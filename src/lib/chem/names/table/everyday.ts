@@ -269,6 +269,8 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
   methoxypropanol: "1-methoxypropan-2-ol", dimethoxypropane: "2,2-dimethoxypropane", dihydroxyacetone: "1,3-dihydroxyacetone", trimethylpentane: "2,2,4-trimethylpentane", methylbutadiene: "2-methylbuta-1,3-diene",
   dinitrophenol: "2,4-dinitrophenol", trinitrophenol: "2,4,6-trinitrophenol", dinitrotoluene: "2,4-dinitrotoluene", trinitrotoluene: "2,4,6-trinitrotoluene", trinitrobenzene: "1,3,5-trinitrobenzene", dinitrophenylhydrazine: "(2,4-dinitrophenyl)hydrazine", dinitrofluorobenzene: "1-fluoro-2,4-dinitrobenzene", fluorodinitrobenzene: "1-fluoro-2,4-dinitrobenzene",
   "dichlorophenoxyacetic acid": "(2,4-dichlorophenoxy)acetic acid", "trichlorophenoxyacetic acid": "(2,4,5-trichlorophenoxy)acetic acid", hydroxyquinoline: "quinolin-8-ol", dimethylaminopyridine: "4-(dimethylamino)pyridine", tetramethylpiperidine: "2,2,6,6-tetramethylpiperidine",
+  dioxin: "1,4-dioxin", dioxine: "1,4-dioxine", dithiin: "1,4-dithiin", oxathiin: "1,4-oxathiin", oxathiane: "1,4-oxathiane",
+  "diaminopropionic acid": "2,3-diaminopropionic acid", "diaminobutyric acid": "2,4-diaminobutyric acid", "diaminopimelic acid": "2,6-diaminopimelic acid", diaminopimelate: "2,6-diaminopimelate", ureidoglycine: "2-ureidoglycine",
   dioxolane: "1,3-dioxolane", dioxane: "1,4-dioxane", trioxane: "1,3,5-trioxane", trithiane: "1,3,5-trithiane", trichlorotriazine: "2,4,6-trichloro-1,3,5-triazine", triaminotriazine: "1,3,5-triazine-2,4,6-triamine",
   aminotriazole: "1H-1,2,4-triazol-3-amine", aminotetrazole: "1H-tetrazol-5-amine", phenylmercaptotetrazole: "1-phenyl-1H-tetrazole-5-thiol", "triphenyltetrazolium chloride": "2,3,5-triphenyl-2H-tetrazol-3-ium chloride",
   methylthioadenosine: "5'-S-methyl-5'-thioadenosine", ribosylthymidine: "5-methyluridine",
@@ -296,6 +298,9 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
  * those of the ent series; and a trichothecene has the double bond and the epoxide they all have.
  */
 export const WORDS_MEANT_FIRST: readonly (readonly [written: RegExp, meant: string])[] = [
+  // (the medicine and the haem's first step: its amine is at the end)
+  [/(^| )aminolevulin(?=ic|ate)/i, "$15-aminolevulin"],
+  [/^azetylcholin(?=e?$)/i, "acetylcholin"],
   [/^tiglyl (?=alcohol$|\S+ate$)/i, "(2E)-2-methylbut-2-en-1-yl "],
   [/^tropine (?=(?:benzo|mandel|trop|benzil|cinnam|tigl|phenylacet|diphenylacet)ate$)/i, "tropan-3alpha-yl "],
   [/^abiraterone (?=\S+anoate$)/i, "17-(pyridin-3-yl)androsta-5,16-dien-3beta-yl "],
@@ -305,6 +310,8 @@ export const WORDS_MEANT_FIRST: readonly (readonly [written: RegExp, meant: stri
   [/(^|[a-z(]|[a-z)]-|(?:^|-)[NOS]\d*-)dinitrophenyl/i, "$1(2,4-dinitrophenyl)"],
   [/(^|[a-z(]|[a-z)]-|(?:^|-)[NOS]\d*-)trinitrophenyl/i, "$1(2,4,6-trinitrophenyl)"],
 ];
+/** "3-Mercaptothiol": the ring of one sulfur is "thiole" (P-22.2.2.1.1), and what the SH group of "thiol" is on is not said. */
+export const THIOL_OF_NOTHING = /(?:^|yl|thio|mercapto|sulfanyl|amino|hydroxy|oxy|nitro|cyano|fluoro|chloro|bromo|iodo)-?thiol$/;
 /** A group and "thio" with no bracket, before a name whose oxygen "thio" changes too: "propylthiouracil" is propyl on thiouracil, and could be propylthio on uracil (P-16.5.1.1). */
 export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thiouracil/;
 /** Names of their own that begin with "thio" (P-66.1.4.1.2, P-66.1.6.1.3): a group before one is on it, as another on its "thio" would have brackets (P-16.5.1.1). */
@@ -322,7 +329,7 @@ const ACETALS = ["acetal", "ketal"].map((w) => old(w, "derivative", "*O*", "P-66
 export const isAcetal = (r: Row) => ACETALS.includes(r);
 /** The word after an alcohol's group that makes it a compound of its own. */
 /** In general use the salt of the acid of grapes, L-(+)-tartaric acid, unless the name says another hand of it. */
-export const BITARTRATE = { word: /^(?:(DL|[DL])-)?(?:\((\+\/-|[+-])\)-)?bitartrate$/i, hands: { L: "L-tartrate", D: "D-tartrate", DL: "DL-tartrate" }, bySign: { "+": "L", "-": "D", "+/-": "DL" }, plain: "L" } as const;
+export const BITARTRATE = { word: /^(?:(DL|[DL])-)?(?:\((\+\/-|[+-])\)-)?[Bb]itartrate$/, hands: { L: "L-tartrate", D: "D-tartrate", DL: "DL-tartrate" }, bySign: { "+": "L", "-": "D", "+/-": "DL" }, plain: "L" } as const;
 
 export const ALCOHOL = "alcohol";
 /** "phenyl pinacol boronate": the group's boronic acid (P-68.1.4.1) with the diol, as its name ends and as the acid's does. */

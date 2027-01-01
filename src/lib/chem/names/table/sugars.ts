@@ -40,6 +40,10 @@ export const KEPT_SUGARS: Readonly<Record<string, KeptSugar>> = Object.fromEntri
 export const CHAINS: Readonly<Record<string, number>> = { tri: 3, tetr: 4, pent: 5, hex: 6, hept: 7, oct: 8, non: 9, dec: 10 };
 /** From the anomeric atom to the one whose oxygen is in the ring (P-102.3.4.1). */
 export const SUGAR_RINGS: Readonly<Record<string, number>> = { oxir: 1, oxet: 2, furan: 3, pyran: 4, septan: 5 };
+/** A word that is a sugar's own group, in brackets or not: "(alpha-D-glucopyranosyl)", "(alpha-D-glucopyranosyluronic acid)". */
+export const GLYCOSYL_GROUP = /osyl(?:uronic[ _]acid)?[)\]}]*$/;
+/** The groups of pentoses whose ring is not said: on the nitrogen of a base they are the five-membered ones that nucleosides have (P-106.1). */
+export const PENTOSE_OF_NUCLEOSIDES = /(rib|arabin)osyl$/;
 /** Another element in place of oxygen (P-102.5.5). */
 export const IN_PLACE_OF_O: Readonly<Record<string, string>> = { thio: "S", seleno: "[Se]", telluro: "[Te]" };
 /** Disaccharides by their kept names (P-102.7.1), as the names made by the rule. */

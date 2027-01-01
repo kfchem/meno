@@ -42,7 +42,7 @@ import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
 import { otherwise, understood } from "./understood";
 import { onEnds } from "./meantOnEnds";
-import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
+import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, THIOL_OF_NOTHING, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { TABLE } from "./table/index";
 import { ESTER_OF_SEVERAL, GLYCOSIDE, GLYCOSYL, TERPENYLS } from "./table/understood";
@@ -70,6 +70,8 @@ export function readName(typed: string): NameRead {
   // (each table, as any object of the language, answers to these)
   const own = /constructor|__proto__/i.exec(typed);
   if (own) return { stopped: { said: say.notAWord(typed.slice(0, own.index).trim(), own[0]), at: own.index, to: own.index + own[0].length } };
+  // (what stood before the hyphen is lost, and with it where the first group is)
+  if (/^\s*-[a-z]{2}/i.test(typed)) return { stopped: { said: say.notAWord("", typed.trim()), at: 0, to: typed.length } };
   const parts = adductRead(typed);
   if (parts) return parts;
   const first = inWords(typed);
@@ -154,7 +156,7 @@ function readWhole(typed: string): NameRead {
   const meant = [...(first === null ? [] : [first]), ...names].flatMap((name) => of(readWhole(name)));
   if (meant.length && !others) return { readings: eachOnce(meant.map((r) => r.input)) };
   const all = glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed)));
-  const older = "stopped" in all && !meant.length ? otherwise(typed.trim(), readWhole) : null;
+  const older = "stopped" in all && !meant.length && !THIOL_OF_NOTHING.test(low) ? otherwise(typed.trim(), readWhole) : null;
   if (older) return older;
   return meant.length ? { readings: eachOnce([...meant, ...of(all)].map((r) => r.input)) } : all;
 }
@@ -296,7 +298,7 @@ function readGiven(typed: string, signed = true): NameRead {
   };
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
-  const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
+  const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole, compound);
   const ofCharge = numbered(name);
   if (ofCharge) {
     const ion = (ofCharge.charge < 0 ? sugar(ofCharge.name, true) : null) ?? part(ofCharge.name, ofCharge.charge < 0 ? "anion" : "cation");
@@ -421,7 +423,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
-  if (THIO_EITHER_WAY.test(words.text.low)) return stopped(say.unclear(name), 0, name.length);
+  if (THIO_EITHER_WAY.test(words.text.low) || (role === "compound" && THIOL_OF_NOTHING.test(words.text.low))) return stopped(say.unclear(name), 0, name.length);
   const row = (words.text.low.match(TERPENYLS) ?? []).find((w) => !TABLE.some((r) => r.kind === "prefix" && r.word === w));
   if (row) return stopped(say.unclear(row), words.text.low.indexOf(row), words.text.low.indexOf(row) + row.length);
   let grammar = new Grammar(words);
