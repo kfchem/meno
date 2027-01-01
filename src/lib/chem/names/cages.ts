@@ -15,7 +15,7 @@ const key = (bonds: readonly { a: number; b: number }[]) => bonds.map((b) => `${
  * The main ring from a main bridgehead by its longer way to the other and back, then the main bridge from the first (P-23.2.3), then each
  * secondary bridge from its bridgehead of the higher number (P-23.2.6.3).
  */
-function bridged(main: number[], more: { n: number; ends: [number, number] }[]): Cage | null {
+function byBridges(main: number[], more: { n: number; ends: [number, number] }[]): Cage | null {
   const [long, short, over] = main;
   if (long < short || short < over || !short) return null;
   const ring = long + short + 2;
@@ -52,7 +52,7 @@ export function cagesOf(text: string, rings: number): Cage[] {
     const here = m ? [{ n: Number(m[1]), ends: [Number(m[2]), Number(m[3])] as [number, number] }] : flat ? [1, 2].flatMap((k) => (flat[1].length > k && flat[1][k] !== "0" && !(k > 1 && flat[1][0] === "0") ? [{ n: Number(flat[1].slice(0, k)), ends: [Number(flat[1].slice(k)), Number(flat[2])] as [number, number] }] : [])) : [];
     ways = ways.flatMap((w) => here.map((h) => [...w, h]));
   }
-  return ways.flatMap((w) => bridged(parts.slice(0, 3).map(Number), w) ?? []);
+  return ways.flatMap((w) => byBridges(parts.slice(0, 3).map(Number), w) ?? []);
 }
 
 /** One number of a spiro descriptor: how many atoms up to the next spiro atom, or back to one met before, its locant raised (P-24.2.2). */
