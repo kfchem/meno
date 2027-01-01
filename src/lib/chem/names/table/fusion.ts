@@ -8,6 +8,16 @@ export const HYDROCARBONS: readonly { word: string; size: number }[] = [
   { word: "cyclopenta", size: 5 },
   { word: "cyclohepta", size: 7 },
   { word: "cycloocta", size: 8 },
+  { word: "cyclonona", size: 9 },
+  { word: "cyclodeca", size: 10 },
+  { word: "cycloundeca", size: 11 },
+  { word: "cyclododeca", size: 12 },
+  { word: "cyclotrideca", size: 13 },
+  { word: "cyclotetradeca", size: 14 },
+  { word: "cyclopentadeca", size: 15 },
+  { word: "cyclohexadeca", size: 16 },
+  { word: "cycloheptadeca", size: 17 },
+  { word: "cyclooctadeca", size: 18 },
 ];
 
 /** The shortened ones, by the ring's name (P-25.3.2.2.3). */
