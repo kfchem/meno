@@ -11,10 +11,11 @@ import { blockWritten } from "../smilesBlock";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
+import { orIon } from "./ions";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
-import { saltRead, type Role } from "./salts";
+import { chargeOf, saltRead, type Role } from "./salts";
 import { signRead } from "./signs";
 import { steroidSaid } from "./steroidNames";
 import { ketalized, type Ketals } from "./ketals";
@@ -91,7 +92,7 @@ function readGiven(typed: string): NameRead {
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
   const made = sugar(name) ?? peptide(name) ?? several(name);
-  const read = !made ? handedPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
+  const read = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
 

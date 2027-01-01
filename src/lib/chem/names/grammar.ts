@@ -447,7 +447,8 @@ export class Grammar {
       if (tail === "e") out.push(...(this.low[s.end] === "e" ? this.ended({ ...core, to: s.end + 1, onWhole: true }, s.end + 1, true) : this.ended({ ...core, onWhole: true }, s.end, false)));
       if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) for (const whole of [true, false]) out.push(...this.ended({ ...core, to: s.end + 2, onWhole: true }, s.end + 2, whole));
       if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) out.push({ end: s.end + 2, core: { ...core, to: s.end + 2, onWhole: true } });
-      for (const v of cage?.parent ? [] : this.words.at(s.end, "valence")) {
+      // ("methylium" is contracted as "methyl" is, P-73.2.2.1.1)
+      for (const v of cage?.parent ? [] : [...this.words.at(s.end, "valence"), ...this.words.at(s.end, "ion").filter((f) => f.row.value === 0)]) {
         // (only the four smallest chains are contracted with oxygen, P-63.2.2.2)
         if (v.row.structure && (ring || cage || atoms.length || s.size > 4)) continue;
         this.reach(v.end);

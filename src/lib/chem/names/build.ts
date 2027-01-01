@@ -11,6 +11,7 @@ import type { Cage } from "./cages";
 import { letterIsOf, placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
 import { isAlkyl, OverBudget } from "./grammar";
+import { recharged } from "./ions";
 import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
 import * as say from "./refusals";
@@ -945,11 +946,14 @@ export class Builder {
     const bare = all.filter((a) => !p.atoms[a].h);
     const ways = e.locants ? [e.locants.map((l) => p.places.get(l) ?? this.stop(say.noPlace(l, on), core))] : e.n === 1 ? (bare.length ? bare : all).map((a) => [a]) : [];
     if (!ways.length || ways.some((w) => new Set(w).size < w.length || w.some((a) => !all.includes(a)))) this.stop(say.nowhere(e.row.word, on), core);
+    // ("quinolizinium" without a place is the aromatic cation, with no hydrogen on the nitrogen its rings share, P-73.3.1: not that one)
+    if (!e.locants && "row" in core.base && core.base.row.mancude && ways.some((w) => w.some((a) => !p.atoms[a].h && p.bonds.filter((b) => b.a === a || b.b === a).length === 3))) this.stop(say.nowhere(e.row.word, on), core);
     return ways.map((w) => ({ ...copy(p), atoms: p.atoms.map((a, i) => (w.includes(i) ? { ...a, charge: 1, h: a.h + 1 } : { ...a })), faults: withFault(p.faults, ...(ways.length > 1 ? (["place"] as const) : [])) }));
   }
 
   private ended(p: Piece, e: Ending, core: Group["core"]): Piece[] {
     const on = this.said(core.from, core.to);
+    if (e.row.kind === "ion" && !e.row.structure && e.row.value !== 1) return recharged(p, e, (said) => this.stop(said, core), on);
     if (e.row.kind === "ion" && !e.row.structure) return this.hydron(p, e, core);
     const valence = e.row.kind === "valence";
     const acyl = e.row.kind === "acyl";
