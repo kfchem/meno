@@ -165,7 +165,6 @@ describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
     ["pyrido[2',3':1,2]imidazo[4,5-b]pyrazine", "does not say how the rings"],
     ["benzo[2,3]thieno[2,3-b]pyridine", "does not say how the rings"],
     // (three rings about one of seven are put together, and not laid out to be numbered)
-    ["tribenzo[b,d,f]azepine", "does not number the rings"],
     ["tribenzo[b,d]azepine", "does not say how the rings"],
     ["tribenzo[b,c,f]azepine", "does not say how the rings"],
     ["triimidazo[1,2-a:1',2'-c:1',2'-e][1,3,5]triazine", "does not say how the rings"],

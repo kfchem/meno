@@ -33,6 +33,7 @@ const NAMES: [string, string, string][] = [
   ["the senior rings last, a junior one between", "furo[2,3-b:5,4-b']dipyridine", "c1cnc2c(c1)c1cccnc1o2"],
   ["a part on a part, P-25.3.4.1.1", "thieno[2',3':4,5]pyrrolo[1,2-a]pyrazine", "c1cn2c(cn1)cc1sccc12"],
   ["of carbon at the end, P-25.3.8.2", "cyclopenta[4,5]pyrrolo[2,3-c]pyridine", "C1=CC2=Nc3cnccc3C2=C1"],
+  ["the senior one on the last, naphthalene before indene, P-25.3.4.2.2 (a)", "8H-cyclopenta[3,4]naphtho[1,2-d][1,3]oxazole", "n1coc2c1c1ccccc1c1c2C=CC1"],
   ["the lower set on the one between, P-25.3.4.2.4 (e)", "pyrano[3',2':4,5]cyclohepta[1,2-d]oxepine", "O1C=CC2=CC=C3OC=CC=C3C=C2C=C1"],
   ["the lower in order, P-25.3.4.2.4 (f)", "pyrrolo[3',2':4,5]cyclohepta[1,2-b]quinoline", "c1ccc2nc3c(cc2c1)C=C1C=CN=C1C=C3"],
   ["hydrogen that a suffix asks for", "pyrido[2,3-d]pyrimidin-7(8H)-one", "O=C1C=Cc2cncnc2N1"],
