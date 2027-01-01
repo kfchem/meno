@@ -48,7 +48,7 @@ const CYCLO = word("ring");
 const PHENYL = TABLE.find((r) => r.kind === "prefix" && r.structure === "*C1=CC=CC=C1")!.word;
 const places = (row: Row | Kept) => (row.locants ?? []).some((l) => /^\d/.test(l));
 const bare = (w: string) => w.replace(/\(\w\)/, "");
-const full = (w: string) => w.replace(/\((\w)\)/g, "$1");
+const full = (w: string) => w.replace(/\(([a-z])\)/g, "$1");
 
 /** A number's term, its smaller parts first (P-14.2.1.2); its last vowel in brackets where it can go. */
 function numeral(n: number): string {
@@ -204,7 +204,7 @@ class Writer {
     if (why && !parented) throw new NoName(why);
     // (a centre of sulfur or nitrogen has its place inside a group's own word: not built)
     if ([...this.centres.keys()].some((i) => m.atoms[i].el !== "C")) throw new NoName(say.noConfiguration);
-    this.naming = "stopped" in naming ? { parents: [], multiplied: false, acids: 0, substituent: () => { throw new NoName(why!); } } : naming;
+    this.naming = "stopped" in naming ? { parents: [], multiplied: false, acids: 0, substituent: naming.substituent ?? (() => { throw new NoName(why!); }) } : naming;
   }
 
   /** The atoms a row's are, where it is there: from its first atom `x` on the atom it hangs on (`hub`), or by the locants of a unit. Groups more stand only where the row has a locant. */

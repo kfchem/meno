@@ -11,11 +11,13 @@ const WRITTEN_SO: Readonly<Record<string, string>> = {
   "(8alpha,9R)-6'-methoxycinchonan-9-ol": "(8S,9R)-6'-methoxycinchonan-9-ol",
   "(8alpha,9R)-cinchonan-9-ol": "(8S,9R)-cinchonan-9-ol",
   "9,10-didehydro-6-methylergoline-8beta-carboxylic acid": "6-methyl-9,10-didehydroergoline-8beta-carboxylic acid",
+  "7,8-didehydro-4,5alpha-epoxy-17-methylmorphinan-3,6alpha-diol": "4,5alpha-epoxy-17-methyl-7,8-didehydromorphinan-3,6alpha-diol",
+  "7,8-didehydro-4,5alpha-epoxy-3-methoxy-17-methylmorphinan-6alpha-ol": "4,5alpha-epoxy-3-methoxy-17-methyl-7,8-didehydromorphinan-6alpha-ol",
   "13-hydroxy-ent-kaur-16-en-19-oic acid": "ent-13-hydroxykaur-16-en-19-oic acid",
   "(20S)-dammar-24-ene-3beta,12beta,20-triol": "dammar-24-ene-3beta,12beta,20-triol",
 };
 /** Read, and not written yet: no name is said for them, and no wrong one. */
-const NOT_YET = [/epoxy/, /^methyl 17alpha-hydroxyyohimban/, /^2,3-dimethoxystrychnidin/, /^guai-1\(5\)/, /tetradehydrocuran/];
+const NOT_YET = [/tax-11-en/];
 describe("a terpene's or an alkaloid's name on its parent", () => {
   it.each([...NATURAL_ANSWERS, ...MORE_NATURAL_ANSWERS])("%s", (name, smiles) => expect(wrote(smiles)).toBe(NOT_YET.some((r) => r.test(name)) ? "none" : signs(WRITTEN_SO[name] ?? name)));
 });

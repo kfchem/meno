@@ -37,7 +37,8 @@ function drawings(m: IdentityInput): number[][] {
 
 /** The parent, and the structure with its double bonds where the name has them; or why it has no such name. */
 export function naturalOf(m: IdentityInput): { m: IdentityInput; s: Steroid } | { none: string } {
-  const laid = laidOn(m, [], WRITTEN)[0];
+  // (a bond more than the parent has would make one more ring: corynan is no parent of a yohimban)
+  const laid = laidOn(m, [], WRITTEN).find((l) => m.bonds.filter((b) => l.atoms.includes(b.a) && l.atoms.includes(b.b)).length === l.parent.bonds.length);
   if (!laid) return { none: say.noSteroid };
   const s = said(m, laid, true);
   if ("none" in s) return s;
