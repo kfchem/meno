@@ -29,6 +29,10 @@ const NEROL = ["1", "2", "3", "", "4", "5", "6", "7", "", "8"];
 const C15 = [...NEROL.slice(0, 9), "8", "9", "10", "11", "", "12"];
 const C20 = [...C15.slice(0, 14), "12", "13", "14", "15", "", "16"];
 const C25 = [...C20.slice(0, 19), "16", "17", "18", "19", "", "20"];
+/** An acid with its ester and acyl group. */
+const acid = (stem: string, rest: string, locants: readonly string[], more: Partial<Row> = {}): Row[] => [
+  whole(`${stem}ic acid`, `OC(=O)${rest}`, ["", "", "", ...locants], more), whole(`${stem}at(e)`, `OC(=O)${rest}`, ["", "", "", ...locants], { ...more, ester: true }), group(`${stem}oyl`, `*C(=O)${rest}`, ["", "", ...locants], { ...more, acyl: true }),
+];
 const ALL_TRANS = ["(E,E)-", "trans,trans-", "all-trans-"];
 const FARNESOL: Partial<Row> = { hands: Object.fromEntries(ALL_TRANS.map((w) => [w, "2E,6E"])) };
 
@@ -38,6 +42,7 @@ const CHAINS: Row[] = [
     const [stem, marks] = w.split(" ");
     return [whole(`${stem}iol`.replace("neriol", "nerol"), `OCC=C(C)${C10}`, ["", ...NEROL], { marks }), group(`${stem}yl`, `*CC=C(C)${C10}`, NEROL, { marks }), whole(stem === "ner" ? "neral" : "geranial", `O=CC=C(C)${C10}`, ["", ...NEROL], { marks })];
   }),
+  ...acid("geran", `C=C(C)${C10}`, NEROL.slice(1), { marks: "2E", marksYield: true }), ...acid("ner", `C=C(C)${C10}`, NEROL.slice(1), { marks: "2Z" }),
   whole("citral", `O=CC=C(C)${C10}`, ["", ...NEROL]),
   whole("citronellol", `OCCC(C)${C10}`, ["", ...NEROL], signs("3R")),
   whole("citronellal", `O=CCC(C)${C10}`, ["", ...NEROL], signs("3R")),
@@ -47,6 +52,9 @@ const CHAINS: Row[] = [
   group("linalyl", `*C(C)(C=C)${C10}`, ["3", "", "2", "1", ...NEROL.slice(4)], { ...signs("3S"), signedWith: ["acetate"] }),
   whole("farnesol", `OCC=C(C)CCC=C(C)${C10}`, ["", ...C15], FARNESOL),
   group("farnesyl", `*CC=C(C)CCC=C(C)${C10}`, C15, FARNESOL),
+  ...acid("farneso", `C=C(C)CCC=C(C)${C10}`, C15.slice(1), FARNESOL).map((r) => ({ ...r, word: r.word.replace("oo", "o") })),
+  // (castor oil's: of the hydroxy group beside the double bond one hand)
+  ...acid("ricinole", "CCCCCCCC=CCC(O)CCCCCC", [...upTo(2, 12), "", ...upTo(13, 18)], { marks: "9Z,12R" }),
   whole("nerolidol", `OC(C)(C=C)CCC=C(C)${C10}`, ["", "3", "", "2", "1", ...C15.slice(4)], { hands: { "trans-": "6E", "cis-": "6Z", "+": "3S", "-": "3R", ...signedBefore("trans-", "6E"), ...signedBefore("cis-", "6Z") } }),
   whole("geranylgeraniol", `OCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C20], { marks: "2E,6E,10E", begins: true }),
   group("geranylgeranyl", `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { marks: "2E,6E,10E", united: true }),

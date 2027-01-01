@@ -15,7 +15,7 @@ import { THIOPHENYL } from "./table/everyday";
 import type { Cage } from "./cages";
 import { letterIsOf, placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
-import { isAlkyl, onParent, onRing, OverBudget, rowOnPhenyl } from "./grammar";
+import { hydronGone, isAlkyl, onParent, onRing, OverBudget, rowOnPhenyl } from "./grammar";
 import { HYDRONATED, recharged, YLIUM } from "./ions";
 import type { Centre, Ending, Group, Hydro, Item, Joint, Stereo, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
@@ -1128,7 +1128,7 @@ export class Builder {
     const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
     const said = [...(core.hydrogens ?? []), ...(row?.holds ?? []), ...(end?.added ?? [])];
     // (each place the suffix may be at, where its own is left out)
-    const hydronated = !core.ium || core.high ? [] : (core.ium.locants?.map(at) ?? this.onlyOne(r, core.ium));
+    const hydronated = !core.ium || core.high || hydronGone(core.ium) ? [] : (core.ium.locants?.map(at) ?? this.onlyOne(r, core.ium));
     const plus = (l: string) => (hydronated.includes(at(l)) ? 1 : 0);
     const forced = (ls: string[]) => ls.filter((l) => r.atoms[at(l)].h - 1 + plus(l) < need * ls.filter((x) => x === l).length);
     // (a hydron asks for no hydrogen of the ring: its place is sought when the double bonds are set)
@@ -1166,6 +1166,9 @@ export class Builder {
         const least = (on: ReadonlySet<number>) => everyLeast(new Set(can.filter((i) => !on.has(i))), r.bonds.slice(0, r.able), MOST_PIECES)?.map((w) => new Set([...on, ...w]));
         // (`exact`: and none that the name does not say)
         ways = (least(stated) ?? this.stop(say.overBudget, core)).filter((on) => !exact || on.size === stated.size).flatMap((on) => sets(0, on));
+        // (a hydron gone from an atom before the free valence: of the ways with as many hydrogens, those that have one there)
+        const gone = core.ium && hydronGone(core.ium) ? ways.filter((w) => core.ium!.locants?.every((l) => w.without.has(at(l)))) : [];
+        if (gone.length) ways = gone;
         if (ways.length > 1) ways = own(ways).length ? own(ways) : understood(r, ways);
         const grouped = stated.size > given.size;
         const more = !!hydro.length || need > 1 || held.some(({ l, n }) => n > 1 && r.locants.includes(l));

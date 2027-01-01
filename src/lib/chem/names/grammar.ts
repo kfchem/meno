@@ -37,7 +37,7 @@ export type Core = {
   /** The bonding numbers that are not the usual ones, each with its place in the ring (P-14.1.3). */
   high?: [string, number][];
   unsaturated: Ending[];
-  /** A positive charge of the parent's own atoms, named before its suffix or free valence (P-73.5.3.1, P-73.6, P-74.1.2). */
+  /** A charge of the parent's own atoms, named before its suffix or free valence (P-73.5.3.1, P-73.6, P-74.1.2), a negative one before a free valence alone ("pyrrol-1-id-2-yl", P-72.6). */
   ium?: Ending;
   /** Its suffix, its free valence, or neither: a parent as it is. */
   end: Ending | null;
@@ -644,7 +644,10 @@ export class Grammar {
   /** A parent as it stands (`whole`: its last vowel is there), and with each suffix or free valence that follows it. */
   private ended(core: Core, at: number, whole: boolean): At<{ core: Core }>[] {
     const out = this.ending(at, "suffix", "ester", "valence", "acyl", "ion").flatMap((e) => (e.ending.row.structure && e.ending.row.kind === "valence" ? [] : [{ end: e.end, core: { ...core, to: e.end, end: e.ending } }]));
-    const charged = core.ium || !CHARGED.test(this.low) ? [] : this.ending(at, "ion").flatMap((e) => (onParent(e.ending) ? this.ended({ ...core, to: e.end, ium: e.ending }, e.end, false) : []));
+    const charged = core.ium || !CHARGED.test(this.low) ? [] : this.ending(at, "ion").flatMap((e) => {
+      const more = onParent(e.ending) || hydronGone(e.ending) ? this.ended({ ...core, to: e.end, ium: e.ending }, e.end, false) : [];
+      return onParent(e.ending) ? more : more.filter((m) => m.core.end?.row.kind === "valence");
+    });
     return [...(whole ? [{ end: at, core }] : []), ...out, ...charged];
   }
 
@@ -679,10 +682,12 @@ export class Grammar {
 
 /** Whether an ending puts a positive charge on an atom of the parent: "ium", "ylium"; and a name with more after one. */
 export const onParent = ({ row }: Ending): boolean => row.kind === "ion" && !row.structure && row.value !== -1;
+/** ... and a negative one, a hydron gone from an atom of the parent: "ide". */
+export const hydronGone = ({ row }: Ending): boolean => row.kind === "ion" && !row.structure && row.value === -1;
 const CHARGED_CHAIN = /^NN$/;
 /** One atom that is not carbon, a parent or a group. */
 const ONE_ATOM = /^\*?=?(?:[NPSOBI]|Cl|Br|\[(?!C\b|CH)[A-Z][a-z]?(?:H\d?)?\])$/;
-const CHARGED = /ium(?![\s)]|$)/;
+const CHARGED = /ium(?![\s)]|$)|-id(?=-\d)/;
 
 /** Whether a row is a ring to join to others like it: not a word of several compounds without which one ("tolyl", "xylenol"). */
 function ringed(row: Row, isomer?: string): boolean {

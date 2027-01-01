@@ -71,7 +71,7 @@ export const CHARGED_PREFIXES: Row[] = [
 export const IONS: Row[] = [
   ion("ium", "cation", "ion", "", "P-73.1.1.2", { structure: undefined, value: 1 }),
   // (a hydron taken away from an atom of the parent, and a hydride)
-  ion("ide", "anion", "ion", "", "P-72.2.2.1", { structure: undefined, value: -1 }),
+  ion("id(e)", "anion", "ion", "", "P-72.2.2.1", { structure: undefined, value: -1 }),
   ion("ylium", "cation", "ion", "", "P-73.2.2.1.1", { structure: undefined, value: 0 }),
   ion("aminium", "cation", "ion", "*[NH3+]", "P-73.1.2.1"),
   ion("diazonium", "cation", "ion", "*[N+]#N", "P-73.2.2.3"),

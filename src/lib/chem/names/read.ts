@@ -256,10 +256,11 @@ function readGiven(typed: string, signed = true): NameRead {
   /** What a name of several words is of, or null where it is no such name. */
   const salt = (text: string) => saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? orSugar(part(of, role, plain), of, role));
   const several = (text: string): ReturnType<typeof derivedRead> => simpleNamed(text, salt) ?? derived(text) ?? salt(text);
-  /** A salt's cation that bears a sugar's group: a reading of it that has no charge is no cation. */
+  /** A salt's ion that bears a sugar's group, or has its charge in a group on a sugar: a reading of it without that charge is none. */
   const orSugar = (read: ReturnType<typeof part>, of: string, role: Role): ReturnType<typeof part> => {
-    const borne = role === "cation" && "stopped" in read ? sugar(of) : null;
-    return borne && "ways" in borne && borne.ways.every((w) => chargeOf(w) > 0) ? borne : read;
+    const sign = role === "cation" ? 1 : role === "anion" ? -1 : 0;
+    const borne = sign && "stopped" in read ? sugar(of) : null;
+    return borne && "ways" in borne && borne.ways.every((w) => chargeOf(w) * sign > 0) ? borne : read;
   };
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */

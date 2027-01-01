@@ -43,6 +43,17 @@ const TWO_ENDS = `(?:dio|dicarboxyl|phthal|fumar|male|${BY_BOTH_ENDS.map(([end])
 /** Groups that have no number of their own: one before them is the acid's. */
 const NO_NUMBER = "(?:(?:tert|sec)-?|iso|neo|n-)?(?:meth|eth|prop|but|pent|hex|hept|oct|non|dec|benz|all|prenyl|tr[iy]t)yl";
 
+/** A chain by its number of carbons, and that chain with double bonds and nothing between: "hexadecadien", "deca-2,4-dien". */
+const CHAIN = "(?:but|pent|hex|hept|oct|non|(?:un|do|tri|tetra|penta|hexa|hepta|octa|nona)?dec|(?:hen|do|tri|tetra|penta|hexa|hepta|octa|nona)?(?:e?i)?cos|triacont)";
+const WITH_DOUBLES = `${CHAIN}a?(?:-[\\d,]+-)?(?:di|tri|tetra|penta|hexa)?en(?:e|o|al|am|yl|-)`;
+/** At each double bond of such a chain there is one hydrogen on either carbon, so that trans is E and cis Z (P-31.1.4.3.4). */
+const LETTER_OF: Readonly<Record<string, string>> = { cis: "Z", trans: "E" };
+const SIDE = "(?:cis|trans|[EZ])";
+const letterAt = (place: string, side: string) => place + (LETTER_OF[side.toLowerCase()] ?? side.toUpperCase());
+/** Acids with a methyl group on the last carbon but one, by all their carbons (P-65.1.1.2.2). Those of 8 to 10 are names of mixtures in commerce and not read. */
+const BRANCHED = [...CHAINS, "heptadec", "octadec", "nonadec", "icos"];
+const ISO = BRANCHED.flatMap((stem, n) => (n > 3 && (n < 8 || n > 10) ? [stem] : [])).sort((a, b) => b.length - a.length).join("|");
+
 export const OLDER_WORDS: readonly Older[] = [
   // (groups on amino acids by words the rules no longer have: today benzyloxycarbonyl, carbamoyl, carbamimidoyl, methanimidoyl, P-65.2.1.5, P-66.4.1.3.1)
   [/(?<![a-z])carbobenz(?:yl)?oxy-?(?=[a-z(])/i, "benzyloxycarbonyl"],
@@ -63,6 +74,24 @@ export const OLDER_WORDS: readonly Older[] = [
   [/(^|[^a-z])([op])-([a-z]+)-?o-phenylenediamin/i, (_, before, side, group) => `${before}${side === "o" ? 3 : 4}-${group}-o-phenylenediamin`],
   [/(^|[a-z)\]]-)(\d),(\d)-phenylene-?diamin/i, (_, before, one, two) => `${before.replace(/-$/, "")}benzene-${one},${two}-diamin`],
   [/([a-z)\]])-(?:([1-6],[1-6])|([omp]))-phenylene(?!-?diamin)/gi, (_, before, places, side) => `${before}benzene-${places ?? ({ o: "1,2", m: "1,3", p: "1,4" } as Record<string, string>)[side.toLowerCase()]}-diyl`],
+  // (the letters of double bonds without their brackets)
+  [/^((?:\d+)?[EZ](?:,\d+[EZ])*)-(?=[\da-z])/, "($1)-"],
+  // ("2-trans,4-cis-decadienoic acid", "trans-2,cis-4-", "trans,cis-2,4-": each side with its place)
+  [new RegExp(`^\\(?(\\d+-?${SIDE}(?:[-,]\\d+-?${SIDE})*)\\)?-(?=${WITH_DOUBLES})`, "i"), (_, said) => `(${[...said.matchAll(/(\d+)-?([A-Za-z]+)/g)].map((m) => letterAt(m[1], m[2])).join(",")})-`],
+  [new RegExp(`^\\(?(${SIDE}-\\d+(?:[-,]${SIDE}-\\d+)+)\\)?-(?=${WITH_DOUBLES})`, "i"), (_, said) => `(${[...said.matchAll(/([A-Za-z]+)-(\d+)/g)].map((m) => letterAt(m[2], m[1])).join(",")})-`],
+  [new RegExp(`^\\(?((?:${SIDE},)+${SIDE})\\)?-(\\d+(?:,\\d+)+)-(?=${WITH_DOUBLES})`, "i"), (all, sides, places) => { const s = sides.split(","), p = places.split(","); return s.length === p.length ? `(${p.map((n, i) => letterAt(n, s[i])).join(",")})-${places}-` : all; }],
+  // (the letters stand before the groups on the chain, P-91.2.1.1)
+  [new RegExp(`^((?:\\d+(?:,\\d+)*-[a-z]+-)+)(\\(\\d+[EZ](?:,\\d+[EZ])*\\)-)(?=${WITH_DOUBLES})`, "i"), "$2$1"],
+  // (P-31.1.4.2.4: the "a" before two double bonds and more)
+  [new RegExp(`(cyclo${CHAIN})(?=-\\d+(?:,\\d+)+-(?:di|tri|tetra)en)`, "i"), "$1a"],
+  [new RegExp(`(^|[-)a-z])iso(${ISO})(?=(?:an|-\\d+-en)o(?:ic acid|ate|yl))`, "i"), (_, before, stem) => { const n = BRANCHED.indexOf(stem.toLowerCase()); return `${before}${/[a-z)]/i.test(before) ? "-" : ""}${n - 2}-methyl${BRANCHED[n - 1]}`; }],
+  [/(^|[-)a-z])isostearo?(?=ic acid|ate|yl)/i, (_, before) => `${before}${/[a-z)]/i.test(before) ? "-" : ""}16-methylheptadecano`],
+  // (the steroids' acids without the place of the acid group: the end of the side chain, P-101.7.4)
+  [/(cholest(?:an|-\d+-en|a-\d+,\d+-dien))-?(?=o(?:ic acid|ate|yl))/i, "$1-26-"],
+  [/(chol(?:an|-\d+-en|a-\d+,\d+-dien))-?(?=o(?:ic acid|ate|yl)|amide)/i, "$1-24-"],
+  [/acroyl/i, "acryloyl"],
+  // (the acid with its nitrogen on the carbon that bears the ring)
+  [/^((?:\([RS\d,]+\)-)?)(?:beta-|\u03b2-)phenylalan(?:(ine)|(?:o|in)?(yl|ate))(?=$|[- ])/i, (_, hand, acid, end) => `${hand}3-amino-3-phenylpropano${acid ? "ic acid" : end}`],
   // (the small letter of older names, where it is the D of today: of mannitol, as its bottles and its nitrate have it)
   [/^d-(?=mannitol(?: |$))/, "D-"],
   // (a space after a hyphen, as a line break leaves it, before a place, a bracket or a sugar: it says nothing; a name turned round has a comma, and keeps its own)
