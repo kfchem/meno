@@ -33,6 +33,6 @@ describe("a complex's formula in the field", () => {
       }
       throw new Error(`${smiles} was read`);
     };
-    expect(await readSmiles("[CpRhXq2]2", async () => Promise.reject(refusal("[CpRhXq2]2")), "Sketchkit")).toEqual({ error: "Meno does not read \u201cXq\u201d in this formula.", needs: null, place: { at: 5, length: 2 } });
+    expect(await readSmiles("[CpRhXq2]2", async () => Promise.reject(refusal("[CpRhXq2]2")), "Sketchkit")).toEqual({ error: "Meno does not read \u201cXq\u201d in this formula.", place: { at: 5, length: 2 } });
   });
 });

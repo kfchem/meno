@@ -1,6 +1,6 @@
 /**
  * The window's own faces loaded as Meno starts (./pageFaces): each face
- * App.css gives the window's text - Plex Sans JP apart - is one of them, and
+ * App.css gives the window's text - Plex Sans JP and Bold apart - is one of them, and
  * nothing else is; each is asked for once, as Meno starts (main.tsx), and
  * one that cannot be had is no fault.
  */
@@ -22,11 +22,13 @@ function declared(): string[] {
 }
 
 describe("the window's own faces", () => {
-  it("are each face App.css gives the window's text, Plex Sans JP apart, and no other", () => {
+  it("are each face App.css gives the window's text, Plex Sans JP and Bold apart, and no other", () => {
     const faces = declared();
     expect(faces).toContain('400 1em "IBM Plex Sans JP"');
-    expect(faces.length).toBe(10);
-    expect([...PAGE_FACES].sort()).toEqual(faces.filter((f) => !f.endsWith('"IBM Plex Sans JP"')).sort());
+    expect(faces).toContain('700 1em "IBM Plex Sans"');
+    expect(faces).toContain('italic 700 1em "IBM Plex Sans"');
+    expect(faces.length).toBe(12);
+    expect([...PAGE_FACES].sort()).toEqual(faces.filter((f) => !f.endsWith('"IBM Plex Sans JP"') && !f.includes("700 ")).sort());
   });
 
   it("are each asked for once, nothing waiting on them, one that cannot be had no fault", async () => {

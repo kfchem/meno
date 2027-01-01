@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { askKeys } from "../../layouts/asking";
 import { quickAddLeaves, typedIntoQuickAdd, openingOf } from "./quickAddLeave";
-import { afterAdded, chemistryLine, chemistryStep, readSmiles } from "./quickAddSmiles";
-import { addOffered } from "./offerSteps";
-import { NoPlugin } from "../../../lib/roles/worker";
+import { chemistryLine, chemistryStep } from "./quickAddSmiles";
 import { firstSetUpSaid } from "../../../lib/plugins/firstSetUp";
-import type { CatalogueEntry } from "../../../lib/plugins/catalogue";
 
 /** An event as the window hands it on: its type, where it came from, and whether it was stopped. */
 const event = (type: string, target: object, key?: string) => ({ type, target, key, preventDefault: vi.fn(), stopPropagation: vi.fn() }) as unknown as Event & KeyboardEvent;
@@ -72,35 +69,6 @@ describe("what closes Quick Add", () => {
       here.done();
       behind.done();
     }
-  });
-});
-
-describe("a SMILES typed in Quick Add that no plugin here reads", () => {
-  it("is drawn once the plugin offered for it is added - not typed again", async () => {
-    let added = false;
-    const onSmiles = vi.fn(async () => {
-      if (!added) throw new NoPlugin("smiles");
-    });
-    const first = await readSmiles("CCO", onSmiles, "Sketchkit");
-    expect(first).toEqual({ error: "Needs a plugin: Structures from SMILES.", needs: "smiles" });
-    // (the offer's Add: got and set up, then done - Quick Add reads what was typed again: QuickAdd's RoleOffer `done`)
-    let again: Awaited<ReturnType<typeof readSmiles>> | undefined;
-    const entry = { id: "sketchkit", name: "Sketchkit" } as CatalogueEntry;
-    await addOffered(entry, async () => void (again = await readSmiles("CCO", onSmiles, "Sketchkit")), () => {}, async () => void (added = true));
-    await vi.waitFor(() => expect(again).toBeNull());
-    expect(onSmiles.mock.calls).toEqual([["CCO"], ["CCO"]]);
-  });
-
-  it("the plugin added, Quick Add reads what was typed again - or, nothing typed or a read under way, only lets the offer go", () => {
-    const read = vi.fn();
-    const letGo = vi.fn();
-    afterAdded("  CCO ", false, read, letGo);
-    expect(read.mock.calls).toEqual([["CCO"]]);
-    expect(letGo).not.toHaveBeenCalled();
-    afterAdded("CCO", true, read, letGo);
-    afterAdded("  ", false, read, letGo);
-    expect(read).toHaveBeenCalledTimes(1);
-    expect(letGo).toHaveBeenCalledTimes(2);
   });
 });
 

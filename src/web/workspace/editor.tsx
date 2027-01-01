@@ -56,6 +56,7 @@ import { DURATION, EASE } from "../../ui/theme/motion";
 import { forgetFiles, giveFiles } from "../../ui/views/files";
 import { arrivedAt } from "../../ui/views/onItsWay";
 import { openable, workspaceIn } from "../../ui/views/openFile";
+import { facesDeclared } from "./faces";
 import { pictureOf } from "./picture";
 
 /** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
@@ -158,11 +159,7 @@ function ready(): Promise<unknown> {
   if (!begun) {
     pagesSeenThrough();
     setPlatform({ ...browserPage(), clipboard: clip, storage: null, window: talkWindow(() => inFront) });
-    for (const [style, file] of [
-      ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
-      ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
-    ] as const)
-      document.fonts.add(new FontFace("IBM Plex Sans", `url("${file.href}")`, { display: "block", weight: "500", style }));
+    facesDeclared();
     begun = loadAppSettings();
   }
   return begun;

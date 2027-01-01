@@ -48,7 +48,7 @@ describe("what the screen says, by the kind", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("says try again only where trying again can help", () => {
-    for (const where of ["set-up", "start", "SMILES", "compound", "look-up"] as const) {
+    for (const where of ["set-up", "start", "SMILES", "compound", "stereoisomer", "look-up"] as const) {
       for (const kind of ["timed-out", "stopped"] as const) expect(kindSaid(where, kind, "X")).toMatch(/Try again\.$/);
       for (const kind of ["outside", "not-whole", "answer", "engine", "unknown", "offline", "not-allowed"] as const) expect(kindSaid(where, kind, "X")).not.toMatch(/Try again/);
     }

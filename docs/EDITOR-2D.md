@@ -1883,7 +1883,8 @@ has nothing that only a SMILES is written with, as "=" or an atom in
 brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
 its reader reads, "It could not be laid out." is said under the field. A
 plugin chosen for SMILES in Settings reads and draws it in Meno's place,
-and why it did not is said there by its name. Where a plugin,
+and why it did not is said there by its name - but of a name with a slip,
+which is no SMILES to either, that Meno has no compound by it. Where a plugin,
 or what runs it, fails - one that looks a name up, or one being set up -
 the words say what could not be done and what truly can be, by what kind
 of failure it was (lib/plugins/failureSaid `failureKind`): no answer in

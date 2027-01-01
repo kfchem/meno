@@ -66,7 +66,7 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Remove duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
 | Molecules in 3D (core) | a structure in 3D, and its conformers | RDKit (`conformers`) |
-| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below): Meno's own reading, no plugin asked | RDKit (`configurations`), for an earlier Meno |
+| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below): Meno's own reading, or the plugin chosen for it | RDKit (`configurations`) |
 | Molecules in 3D (core) | a formula drawn of a structure in 3D: Meno, or the plugin chosen for it (WORKSPACE.md, *A drawing of a molecule in 3D*). A file's bond orders, from its shape or from a SMILES, and its hydrogens, are Meno's own (WORKSPACE.md, *Hydrogens and bond orders*) | RDKit (`drawing_of`; `add_hydrogens` and `orders_from_smiles`, which Meno no longer asks) |
 | Molecules in 3D | pictures and films of them, rendered (RENDER.md) | Blender (a job: Blender, Meno's own copy, fetched as the plugin is set up) |
 | Drawing | 2D layout, Clean-up | Meno (its layout engine) |
@@ -102,7 +102,8 @@ hold two. A conformer search on a structure with a centre left open can
 embed both.
 
 Meno reads it itself (`src/lib/chem/stereoIn3d.ts`), in a worker
-(`workflow/stereoOff.ts`), and needs no plugin for it. It reads the
+(`workflow/stereoOff.ts`), and needs no plugin for it: one is asked only
+where the chemist chose it (below). It reads the
 molecule as a drawing of it is laid out from (docs/WORKSPACE.md, *A
 drawing of a molecule in 3D*): its centres, those of three bonds and a
 lone pair among them, its double bonds, allenes and longer cumulenes, and
@@ -153,8 +154,31 @@ with two sides, is not perceived, saying so. A molecule tied to no drawing
 has no axis stated: one made from a structure its step held off the page,
 or a conformer set gathered from several drawings.
 
-The role stays in the contract, for a Meno before this one, and is filled
-so:
+**A plugin chosen for it in Settings is asked first and alone**
+(`workflow/configurationsAsker.ts`), by *As conformers*, *Join as
+conformers*, *Duplicates* with mirror images counted, and *Populations*:
+
+- What it could not do is said by its name in its words. Meno's reading is
+  not put in its place.
+- Of what a toolkit's key often holds nothing of, Meno looks which the
+  molecule has (`lib/chem/stereoIn3d` `oftenUntold`): an axis the drawing
+  states, an allene, a longer cumulene, a metal's arrangement where another
+  arrangement of the same donors is another compound, a helicene's hand or
+  that of a trans double bond in a ring of eight, the face of a ring a metal
+  is on. One of these the plugin does not name among its elements is said not
+  to be told by it ("Sketchkit does not tell how the groups round an atom
+  stand"), and the entry's stereoisomer is not known. Meno's own key is never
+  added for it. An axis of a single bond that the drawing does not state is
+  asked of nobody.
+- Answers are kept by who gave them, a plugin's by its version too. A step
+  asks one of them for all its entries, so that keys of two are never
+  compared. One that finds two tellers all the same - another chosen while it
+  began - does nothing, and says so.
+- The step's line names the plugin ("stereoisomers told apart by
+  Sketchkit"). A result made before the choice changed stays as it was, with
+  that line, until its step is run again.
+
+The role is filled so:
 
 - **Given**: MOL blocks in 3D (`configurations`, `{ molblocks }`), in order.
 - **Gives**, for each: its elements that could be stereogenic - a centre
@@ -170,7 +194,7 @@ so:
   perceived, matches nothing. CIP labels (R and S, E and Z) are
   Meno's own, for showing (docs/CIP.md), and are never part of it.
 - **A centre of three bonds the plugin leaves unspecified is Meno's to
-  read** (`lib/chem/lonePairsIn3d`). Of every element the plugin gives as a
+  read** (`lib/chem/lonePairsIn3d`), the one thing the role has Meno add. Of every element the plugin gives as a
   centre with no configuration, those of three bonds, a lone pair the
   fourth group - a phosphine's P, an arsine's As, an N-chloro aziridine's
   N, which the toolkit does not fix from a geometry - are taken by Meno's
@@ -525,7 +549,8 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   never the first by its name (the maintainer, 2026-11-02).
 - **What Meno does itself, it does unless a plugin was chosen for it.** Some
   roles need no plugin (`MENO_FILLS` in `lib/plugins/roles`: structures from
-  SMILES, and formulas drawn from molecules in 3D). There nobody's choosing is
+  SMILES, formulas drawn from molecules in 3D, and which stereoisomer each
+  molecule in 3D is). There nobody's choosing is
   Meno, whichever plugins are added, and no plugin is asked behind it:
   what Meno cannot do, it says. *Meno* stands first in the role's list in
   Settings, then each plugin that fills it. One chosen there does it on every
