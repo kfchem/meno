@@ -118,18 +118,19 @@ function readGiven(typed: string): NameRead {
   };
   /** The groups read so far: a long chain of sugars asks for the same one many times. */
   const groups = new Map<string, NonNullable<ReturnType<typeof sugarNamed>>>();
+  /** What bears a sugar; the coloured cations do too: "cyanidin 3-O-beta-D-glucopyranoside". */
+  const byItself = (word: string) => part(word, CATION_NAMED.test(word) ? "cation" : "compound");
   const natural = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
     const of = (word: string) => {
       const known = groups.get(word);
       if (known) return known;
-      // (the coloured cations carry sugars too: "cyanidin 3-O-beta-D-glucopyranoside")
-      const plain = part(word, CATION_NAMED.test(word) ? "cation" : "compound");
+      const plain = byItself(word);
       // (a group that has a sugar in it itself, "4-(beta-D-glucopyranosyloxy)phenyl")
       const r = "stopped" in plain && /osyl/.test(word) ? natural(word) ?? plain : plain;
       groups.set(word, r);
       return r;
     };
-    return coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => part(word, anion ? "anion" : "compound"));
+    return coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
   };
   const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
     const r = natural(text, anion);
