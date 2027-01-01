@@ -406,15 +406,19 @@ function withoutCopies(shapes: Shapes): Shapes {
 /** How wide the disc over a line's end is at most, in the line's widths: its round end, or a joint. */
 const JOINT_DISC = 1.3;
 
-/** Shapes without the discs drawn over the ends of lines, round ends and joints: no dots, and no part of a hash that begins there. */
+/** How wide the disc over the corner two wedges start from is at most, in the width of their wide ends: a dot that marks an atom is no joint. */
+const JOINT_OF_WEDGES = 0.5;
+
+/** Shapes without the discs drawn over the ends of lines or over the narrow ends of two wedges, round ends and joints: no dots, and no part of a hash that begins there. */
 function withoutJoints(shapes: Shapes): Shapes {
   const widest = shapes.strokes.reduce((m, s) => Math.max(m, s.w), 0);
   const near = endingNear(shapes.strokes, (s) => [s.a, s.b], 0.3 * widest);
   const joint = (b: Blob) => {
     const [w, h] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
-    if (Math.max(w, h) > JOINT_DISC * widest || Math.min(w, h) < 0.8 * Math.max(w, h) || b.parts.length > 1 || !(b.curved || b.pts.length >= 8)) return false;
+    if (Math.min(w, h) < 0.8 * Math.max(w, h) || b.parts.length > 1 || !(b.curved || b.pts.length >= 8)) return false;
     const at = centre(b.box);
-    return near(at).some((s) => Math.max(w, h) <= JOINT_DISC * s.w && Math.min(dist(s.a, at), dist(s.b, at)) < 0.3 * s.w);
+    if (shapes.wedges.filter((v) => Math.max(w, h) <= JOINT_OF_WEDGES * v.w && dist(v.tip, at) < Math.max(w, h) / 2).length > 1) return true;
+    return Math.max(w, h) <= JOINT_DISC * widest && near(at).some((s) => Math.max(w, h) <= JOINT_DISC * s.w && Math.min(dist(s.a, at), dist(s.b, at)) < 0.3 * s.w);
   };
   const blobs = shapes.blobs.filter((b) => !joint(b));
   return blobs.length < shapes.blobs.length ? { ...shapes, blobs } : shapes;

@@ -678,8 +678,8 @@ export function uprightOf(drawn: FigureDrawn, given?: number): { drawn: FigureDr
   };
 }
 
-/** How many times as wide as a bond's own line one is at the least to be a highlight behind it, and no bond's line of its own. */
-const HIGHLIGHT = 4;
+/** How many times as wide as a bond's own line one is at the least to be a highlight behind it, and no bond's line of its own: as wide as `read` says a bar is (`BAR_TIMES`). */
+const HIGHLIGHT = 3.8;
 /** ... how far beside a highlight's middle the ink of the bond it marks may lie, in its width, and how far off its way that may run (the angle's sine). */
 const HIGHLIGHT_ASIDE = 0.25;
 const HIGHLIGHT_LEVEL = 0.1;
