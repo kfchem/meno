@@ -63,6 +63,20 @@ describe("isotopes before the part that holds them (P-82.2.1)", () => {
   });
 });
 
+describe("isotopes before an ending, of its own atoms (P-82.2.1, P-82.6.1.1)", () => {
+  it.each([
+    ["propan(2H)ol", null],
+    ["ethan(2H)ol", "CCO[2H]"],
+    ["methan(2H,18O)ol", "C[18O][2H]"],
+    ["(1-2H1)propan-1-(2H)ol", "[2H]C(O[2H])CC"],
+    ["cyclohexan-1-(18O)ol", "[18OH]C1CCCCC1"],
+    ["(1-14C)butan(3H)oic acid", "[3H]O[14C](=O)CCC"],
+    ["cyclopentane(2H)carboxylic acid", "[2H]OC(=O)C1CCCC1"],
+    ["benzene(13C)carbonitrile", "N#[13C]c1ccccc1"],
+    ["cyclopentane-1,1-di[(14C)carboxylic acid]", "O[14C](=O)C1([14C](=O)O)CCCC1"],
+  ])("%s", (name, smiles) => expect(read(name)).toEqual(smiles ? [of(smiles)] : read("propan-1-(2H)ol").concat(read("propan-2-(2H)ol"))));
+});
+
 describe("isotopes and configuration (P-82.4)", () => {
   // (each hand worked out from the order its groups have with the isotope: O, C, 2H, H)
   it.each([

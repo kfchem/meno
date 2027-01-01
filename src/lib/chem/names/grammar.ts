@@ -17,7 +17,7 @@ import { Spiros } from "./spiroFused";
 import type { Hand, Words } from "./words";
 
 /** An ending and where it is: `locants` null where none are given. */
-export type Ending = { row: Row; n: number; locants: string[] | null; /** Hydrogen added with it (P-14.7.2). */ added?: string[] };
+export type Ending = { row: Row; n: number; locants: string[] | null; /** Hydrogen added with it (P-14.7.2). */ added?: string[]; /** The isotopes said right before it, its own atoms': "ethan(2H)ol" (P-82.2.1). */ isotopes?: Isotope[] };
 /** A chain or ring by its size, with the atoms in it that are not carbon, or a row with a structure. `ending`: a ring named by table 2.5. */
 export type Base = One | { rings: number; /** Null where every place of the ring is alike: "biphenyl". */ junctions: [string, string][] | null; of: One; hydrogens?: string[] };
 type One = { size: number; ring: boolean; atoms: Ending[]; /** A chain or ring without carbon: of like atoms, or of two elements in turn. */ hydride?: "like" | "turn"; ending?: Row; /** The bonds of a bridged ring. */ cage?: Cage } | { row: Row; isomer?: string };
@@ -533,10 +533,25 @@ export class Grammar {
     return [...(whole ? [{ end: at, core }] : []), ...out, ...charged];
   }
 
+  /** An ending with isotopes of its own, "ethan(2H)ol", and several alike, "cyclohexane-1,1-di[(14C)carboxylic acid]" (P-82.2.1, P-82.2.2.2). */
+  private heavyEnding(from: number, locants: string[] | null, kinds: Row["kind"][]): At<{ ending: Ending }>[] {
+    return [{ n: 1, end: from }, ...this.words.times(from).flatMap((t) => (this.low[t.end] === "(" ? [{ n: t.n, end: t.end + 1 }] : []))].flatMap(({ n, end }) => {
+      const heavy = this.words.isotopes(end);
+      if (!heavy || heavy.isotopes.some((i) => i.locants.length) || (locants && locants.length !== n)) return [];
+      return this.words.at(heavy.end, ...kinds).flatMap((f) => {
+        this.reach(f.end);
+        if (!f.row.structure || (n > 1 && this.low[f.end] !== ")")) return [];
+        return [{ end: n > 1 ? f.end + 1 : f.end, ending: { row: f.row, n, locants, isotopes: heavy.isotopes } }];
+      });
+    });
+  }
+
   private ending(at: number, ...kinds: Row["kind"][]): At<{ ending: Ending }>[] {
     const list = this.low[at] === "-" ? this.words.locants(at + 1) : null;
     if (list) this.reach(list.end);
     const from = list ? list.end : at;
+    const heavy = this.heavyEnding(from, list?.locants ?? null, kinds);
+    if (heavy.length) return heavy;
     return [{ n: 1, end: from }, ...this.words.times(from)].flatMap((t) =>
       // (the number of an ion's ending has brackets after it: "bis(aminium)", P-73.1.2.1, and that of one which "di" makes another: "bis(thioic acid)", P-65.1.5.1)
       [...this.words.at(t.end, ...kinds).filter((f) => t.n === 1 || !this.words.at(from, ...kinds).some((w) => w.end === f.end)), ...(t.n > 1 && this.low[t.end] === "(" ? this.words.at(t.end + 1, "ion", ...kinds).filter((f) => f.row.kind === "ion" || f.row.apart).flatMap((f) => (this.low[f.end] === ")" ? [{ ...f, end: f.end + 1 }] : [])) : [])].flatMap((f) => {

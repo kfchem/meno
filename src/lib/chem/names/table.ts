@@ -259,9 +259,9 @@ export function formsOf(row: Row): { text: string; elided: boolean }[] {
 type Node = { next: Map<string, Node>; rows: { row: Row; elided: boolean }[] };
 export type Found = { row: Row; end: number; elided: boolean };
 
-/** Whether a vowel comes next in the name, its locants and the brackets of joined rings passed over: "butan-2-ol" (P-16.7.1 (a)), "[1,1'-bi(cyclohexan)]-1-ol". */
+/** Whether a vowel comes next in the name, its locants and the brackets of joined rings passed over: "butan-2-ol" (P-16.7.1 (a)), "ethan(2H)ol" (P-82.2.1), "[1,1'-bi(cyclohexan)]-1-ol". */
 export function beforeVowel(text: string, at: number): boolean {
-  const next = /\)*(?:-\d(?:[\d,'^ ()a-h\u03b1\u03b2\u03be]|-?(?:alpha|beta|xi))*-)?[aeiouy]/y;
+  const next = /\)*(?:-\d(?:[\d,'^ ()a-h\u03b1\u03b2\u03be]|-?(?:alpha|beta|xi))*-)?(?:\(\d+[a-z]{1,2}\d*(?:,\d+[a-z]{1,2}\d*)*\))?[aeiouy]/y;
   next.lastIndex = at;
   return next.test(text);
 }

@@ -1169,6 +1169,7 @@ export class Builder {
         const from = out.atoms.length;
         out.atoms.push(...f.atoms.map(({ locant: _, ...a }) => a));
         out.bonds.push(...f.bonds.map((b) => ({ a: b.a + from, b: b.b + from, order: b.order })), ...f.joins.map((j) => ({ a, b: j.atom + from, order: j.order })));
+        for (const { el, mass, n } of e.isotopes ?? []) out.marks = [...out.marks, { label: symbolOf({ el, mass }), locant: "", from, to: out.atoms.length, isotope: { el, mass, n: n ?? 1 } }];
         if (e.row.onRing && e.n === 1) f.atoms.forEach((x, i) => x.locant && out.places.set(x.locant, from + i));
         if (acyl) {
           // (an amide's group is held by its N, which may have a group more: P-66.1.1.4.3)
