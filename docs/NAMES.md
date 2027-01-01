@@ -1,0 +1,55 @@
+# Names
+
+Meno reads the name of an organic compound, and writes one, by the 2013 recommendations of IUPAC (Nomenclature of Organic Chemistry), cited here and in the code by rule number. The code is `src/lib/chem/names`, pure: text in, structures out, and back.
+
+- `table.ts`, `table/`: the one table. Every word of nomenclature is a row there, with its structure, its rule and its status (`preferred`, `general`, or `read` for an older form), and stands nowhere else.
+- `rings.ts`: where the atoms that are not carbon stand in a ring, and where its double bonds go by the hydrogen given; the same rules the other way give a ring its word and its hydrogen.
+- `words.ts`: the words found at every place of the text, left out vowels restored (P-16.7), numerical terms put together (P-14.2.1.2), locants.
+- `grammar.ts`: every way those words stand together, as trees.
+- `build.ts`: each tree made into structures, one for each way the name leaves open.
+- `read.ts`: `readName(text)` gives `readings`, each a different compound (`identity`), or `stopped`: one sentence and the place in the text.
+- `write.ts`: `writeName(structure)` gives `{ name, preferred }`, or `{ none }`: one sentence why there is no name.
+- `table/kept.ts`: the few structures whose preferred name is a retained word that no row has.
+- `refusals.ts`: the sentences.
+
+## What is read
+
+Chains of any length and rings of carbon (P-21.2.1, P-22.1.1), double and triple bonds (P-31.1), benzene; alkyl groups and the other simple, compound and complex groups on them (P-29, P-35.2, P-63.2.2), one suffix of the kinds of table 3.3 from acids to imines but sulfonic acids, hydrazides and peroxols; esters, each group named before the acid (P-65.6.3); amines on ammonia as the parent (P-62.2.1.2); locants before the part they belong to, and before the parent as they stood in 1979; R, S, r, s, E, Z, rac, rel, and cis or trans where they can speak of one pair only.
+
+Parents that keep a name (P-22.1.3, P-34.1, P-62.2.1.1, P-63.1.1, P-64.2.1.2): phenol, aniline, toluene, xylene, anisole, acetone and the others of `table/retained.ts`; the kept acids with their esters and acyl groups (P-65.1.1, P-65.1.7), acyl groups by the rule (`-oyl`, `-carbonyl`, `-sulfonyl`), sulfonic and sulfinic acids and their esters, the hydrogen an acid keeps in an ester; benzyl, acetoxy, anilino and the other kept groups.
+
+Rings with heteroatoms: the kept names of P-22.2.1, the names made from the atoms and the size of the ring for three to ten members (P-22.2.2), and atoms in place of carbon in any ring or chain (P-22.2.3, P-15.4). A ring with as many double bonds as it can have gets them anew from the hydrogen its name gives: indicated ("2H-"), added for a suffix ("2(1H)-one"), and the `hydro` prefixes with or without places (P-14.7, P-31.2).
+
+Functional class names with groups of one free valence (P-15.2): ethers, sulfides, selenides, peroxides, disulfides, sulfoxides, sulfones, ketones, alcohols, halides, azides, isocyanates.
+
+A row also says what the rules let be put on it (`substitution`). That is for writing: a name that goes past it is read where the places are known, as such names were allowed before, and only a word without places ("mesitylene") takes nothing.
+
+## What a name leaves open
+
+A name whose places are left out (P-14.3.4) is read every way it can be; the ways that are one compound are one reading, the others are all given and none is chosen. Three things narrow them, each only while another way stays: a chain on a chain that would have made the parent longer (P-44.3), a ketone at a chain's end (P-64.1.1), and a reading that leaves out a place or a compound group's brackets (P-16.5.1.1) beside one that does not. Hydrogen that is not said is where the rules say it is understood (pyrrole is 1H-pyrrole, P-14.7.1), else at every place it can be: pyran is 2H or 4H. A descriptor is set on the structure and worked out again from it: one that the structure cannot have stops the reading.
+
+## What is written
+
+The units of a name and their numberings come from `perception/locants.ts` (`namingOf`, its level 3): every parent and every numbering that the rules without a name leave. `write.ts` names each and takes the one with the most groups, the lowest locants, the lowest in the order of citation (P-45.2, P-14.4 (g)), then R before S and Z before E. Its words are the preferred rows of the table, found by their structure, so a row added there is written too.
+
+A kept word is written only where its row is `preferred`, and with nothing on it where the row says so (`substitution`): toluene, xylene, anisole, acetylene and benzyl stand alone, and with a group more the name is made by the rules ("1-chloro-2-methylbenzene"); phenol, aniline, acetic and benzoic acid take groups.
+
+A single ring of up to ten atoms has its kept name (P-22.2.1) or the one made from its atoms and size (P-22.2.2), by the rules it is read by; a larger one has its atoms in place of carbon (P-22.2.3). Its hydrogen is the indicated one (P-31.1.4.2.4), then what a suffix or a free valence asks for, in brackets (P-31.1.4.3.4), then `hydro` prefixes (P-31.2.2); where the first two meet, the name is not said to be the preferred one.
+
+Amides, nitriles and aldehydes (P-66) have their suffixes and the kept names of formamide, acetamide, benzamide, oxamide, urea, acetonitrile, benzonitrile, formaldehyde, acetaldehyde and benzaldehyde; sulfonamides and sulfinamides theirs. Groups on N have N, N1 or N' before them (P-66.1.1.3.1), and no place where every hydrogen of N has the same group and nothing else can be replaced ("dimethylformamide"). Beside a senior group they are `amido` prefixes (P-66.1.1.4.3), carbamoyl and sulfamoyl, cyano and formyl, and at a chain's end "4-amino-4-oxobutanoic acid" and "4-oxobutanoic acid" (P-66.1.1.4.1.1, P-66.6.1.3). On the N of a ring the group is that ring's suffix ("piperidine-1-carboxamide", "piperidin-1-amine"); an acyl group there makes a ketone (P-66.1.3).
+
+Written besides: acyl groups (P-65.1.7, P-65.3.2.2.2), one acid halide or sulfonyl halide (P-65.5), sulfonic and sulfinic acids and their esters, ethers, sulfides, sulfoxides and sulfones as prefixes.
+
+A name is given only when `readName` reads it back to one structure, the one given, with its configuration. `preferred` is true only where each choice was made by a rule that is built. It is false for a structure in `table/kept.ts` and where the preferred name may be of a kind that is not built: a multiplied parent (P-45.1.1), skeletal replacement (P-51.4), rows of like heteroatoms, an acyl cyanide (P-66.5.1.3.1), an N with two acyl groups (P-66.2.1), one group on urea, groups on the N of two amides on one atom (P-66.1.1.3.1.2), an acid halide or a thio form as a prefix, a single group on a ring whose hydrogens are all alike, one group on a dialdehyde of up to four carbons (P-14.3.4.6), two rings of one kind joined inside a prefix (P-28.2.1), a ring with added hydrogen that could be numbered from its other side (P-58.2), an ester of a hypohalous acid, or of nitric or nitrous acid where there are two or an acid is before it (P-67.1.3), O and S in a row in a chain (P-68.4.2), a methanediimine with one group, carbon dioxide and its sulfur kin, a choice left to the order of names (P-45.5). It is false too for amino acids, their amides and aldehydes, peptides, and sugars of four carbons or more: the chapter on natural products gives them names of their own and says none preferred (P-100). Such a name is right all the same.
+
+An isocyanate, an isothiocyanate and a nitroso group are prefixes (P-61.8, P-61.5.1), and a ketene is a ketone (P-64.2.2.4). One ester of nitric or nitrous acid is named as an ester ("methyl nitrate", P-67.1.3.2), and R-N=C=N-R on methanediimine (P-62.3.1.4).
+
+A group on the one carbon of methanamine, methanimine or methanesulfonamide has the locant 1, for the N has hydrogen too ("1-phenylmethanamine", P-14.3.4.3); on methanol and methanethiol it has none.
+
+Of chains that differ only in configuration, like centres (RR, SS) go before unlike, then R before S (P-44.4.1.12.2). This is built for up to two centres in a chain. The name is not said to be preferred where there are more, where a stated centre would be chosen over one that is not stated, where a descriptor rests on such a difference, or where a double bond of a ring is stated E or Z and the name does not say it.
+
+Not written: any ring system but a single ring, ions, salts, radicals, isotopes, compounds built on another atom than carbon (hydrazines, hydroxylamines, silanes), hydrazides, amidines, carbamates and carbonates as parents, thioamides, a sulfonamide on the N of a ring, acids of phosphorus and boron, two acid halides in one structure, anhydrides, a centre on sulfur or nitrogen, and a centre whose configuration hangs on another that is not stated.
+
+## What is not read yet
+
+Fused, bridged, spiro and joined rings; parents of atoms other than carbon (silane, azane, disulfane); groups with two free valences between two parents or on two places, so neither "ethane-1,2-diyl diacetate" nor "4,4'-methylenediphenol"; annulenes; `dehydro`; anhydrides, peroxy acids, thio and imide forms of acids, diacyl halides; the locant alpha on anisole and toluene; anilides by that name, hydrazides and amidines, and what may be put on guanidine and hydroxylamine; amino acids by their plain names; ions, isotopes, and names turned round as in an index.

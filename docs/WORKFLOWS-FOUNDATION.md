@@ -1444,6 +1444,15 @@ drawn, aromatic rings as one form.* What that means, plainly:
   above (Kekulé structures, bond-shift isomers, hydrogens folded in): the
   text writes the whole structure. Where the budget ran out for any product, the set
   says so, with how many.
+- **one question has one budget** (`oneQuestion`, the same file). An
+  identity, and a structure's reading out of 3D, each ask many searches:
+  every place that may set nothing is asked by writing the whole structure.
+  Together they have `QUESTION`, counted in atoms gone through and never
+  in time, so the answer is the same on every machine. What a search found
+  is kept within the question, for the same is often asked again. Where
+  the budget is gone the identity is not complete, as above; a reading out
+  of 3D keeps what it read of the atoms and bonds, and says beside the
+  structure that not all its formula leaves unsaid could be told.
 
 **The first one is kept.** Where two or more combinations give the same
 structure, the first by number is made. Each later one goes to *aside*:

@@ -206,7 +206,7 @@ import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setDocumentSend, setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
+import { askedOf, doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
 import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
 import type { Doors } from "./parts/registry";
 import { ahead, part } from "./parts/registry";
@@ -2326,6 +2326,15 @@ function WorkspaceContent({
   });
   // Where the view starts, before there is anything to fit
   const style = useDrawingStyle();
+  // (a name's compound drawn small in Quick Add's field, laid out and drawn as it will be on the page: ./components/NamePicture)
+  const pictured = useCallback(
+    async (smiles: string, signal: AbortSignal) => {
+      const laid = await smilesArriving(smiles, style, "refuse", signal);
+      const { aromaticEnabled, aromaticRings } = store.getState();
+      return askedOf("exporting", (door) => door.seenDrawingSvg(laid, { aromaticEnabled, aromaticRings }, style));
+    },
+    [store, style],
+  );
   // words on the page: a size of their own, or the labels'; a box keeping its top as its lines change (docs/EDITOR-2D.md, *Text*)
   const layoutOpts = useMemo(() => editorLayoutOptions(style), [style]);
   // (the sides the right-clicked atom's label can be set to: worked out once as the menu opens, again only as its drawing changes)
@@ -2899,6 +2908,7 @@ function WorkspaceContent({
       <AnimatePresence>
         {quickAdd && (
           <QuickAdd
+            pictured={pictured}
             key={openingOf(quickAdd)}
             x={quickAdd.x}
             y={quickAdd.y}
@@ -4242,6 +4252,8 @@ function WorkspaceContent({
             onCut: () => void clip.cut(),
             onCopy: () => void clip.copy(),
             onCopySmiles: () => void clip.copySmiles(),
+            onCopyName: () => void clip.copyName(),
+            nameOf: clip.nameOf,
             onPaste: () => {
               askedNext();
               void whileOnItsWay(tabId, () => clip.paste(menu.at));

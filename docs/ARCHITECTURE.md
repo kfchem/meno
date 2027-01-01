@@ -1060,6 +1060,7 @@ src/
                           name, THP): what a reference to a label's H's is kept by
   lib/chem/cip/           R/S and E/Z by Meno's own reading of the CIP rules: prepare.ts (the 1966 conventions), digraph.ts,
                           rank.ts (rules 1a to 5), in3d.ts (a molecule in 3D's) - docs/CIP.md; on the drawing by Workspace/chem/cipMarks (cipWorker.ts)
+  lib/chem/names/         a compound's name read by the 2013 IUPAC rules: the one table of words, and every structure a name can be - docs/NAMES.md
   lib/chem/forcefield/mmff/  MMFF94 and MMFF94s (Halgren, J. Comput. Chem. 1996, 17, 490 to 641; 1999, 20, 720): every atom's type and charge, every term's numbers, the energy and its gradient; nothing in the
                           app calls it. molecule.ts puts a nitro group, an N-oxide, an azide and a sulfilimine in one form, however drawn; rings.ts says which rings the field's types take as aromatic (of five and
                           six, six pi electrons; used for the types alone, never shown: Meno's own rule is perception/aromatic.ts); types.ts gives each atom its symbolic type by its neighbours, then what an
