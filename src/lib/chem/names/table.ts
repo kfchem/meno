@@ -93,6 +93,10 @@ export type Row = {
   fewer?: readonly string[];
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
+  /** A group held by its carbon, right before the word, is on the oxygens of its phosphorus acid first: "diethylphosphonoacetate". */
+  onAcid?: true;
+  /** One group wherever its word stands, never the two its parts would name: "chloroformyl". */
+  united?: true;
   /** Read with "L-" or "D-" before it only. */
   handed?: true;
   /** It is, or makes of its parent, an ion: read in a salt only. */

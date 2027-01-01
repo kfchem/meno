@@ -63,10 +63,10 @@ const AZAINDOLES: Row[] = ([["4", "C1CNC2CCCNC12"], ["5", "C1CNC2CCNCC12"], ["6"
 const OTHERS: Row[] = [
   // (older: boronic acid as an ending, P-68.1.4.1)
   old("boronic acid", "suffix", "*B(O)O", "P-68.1.4.1"),
-  whole("phosphonoacetic acid", "OC(=O)CP(=O)(O)O", "P-65.1.2.4"),
-  whole("2-phosphonopropionat(e)", "OC(=O)C(C)P(=O)(O)O", "P-65.6.3.3.2", undefined, { ester: true }),
+  whole("phosphonoacetic acid", "OC(=O)CP(=O)(O)O", "P-65.1.2.4", ["", "", "", "2", "", "", "", ""], { onAcid: true }),
+  whole("2-phosphonopropionat(e)", "OC(=O)C(C)P(=O)(O)O", "P-65.6.3.3.2", ["", "", "", "2", "3", "", "", "", ""], { ester: true, onAcid: true }),
   whole("dansyl chlorid(e)", "CN(C)C1=CC=CC2=C1C=CC=C2S(=O)(=O)Cl", "P-65.5.1"),
-  whole("phosphonoacetat(e)", "OC(=O)CP(=O)(O)O", "P-65.6.3.3.2", undefined, { ester: true }),
+  whole("phosphonoacetat(e)", "OC(=O)CP(=O)(O)O", "P-65.6.3.3.2", ["", "", "", "2", "", "", "", ""], { ester: true, onAcid: true }),
   // (on a bottle the ester of diphenyl phosphate; by its words, two phenyl groups on phosphorus: both are read)
   whole("diphenylphosphoryl azid(e)", `O=P(N=[N+]=[N-])(O${RING})O${RING.replace(/1/g, "2")}`, "P-67.1.2.5"),
   whole("diphenylphosphoryl chlorid(e)", `O=P(Cl)(O${RING})O${RING.replace(/1/g, "2")}`, "P-67.1.2.5"),
@@ -75,6 +75,11 @@ const OTHERS: Row[] = [
 ];
 
 const GROUPS: Row[] = [
+  old("neopentyl glycol", "functional", "CC(C)(CO)CO", "P-63.1.1.2", undefined, none),
+  old("benzoylformic acid", "functional", `OC(=O)C(=O)${RING}`, "P-65.1.1.2.2", ["", "", "", "", "", "1", "2", "3", "4", "5", "6"]),
+  old("benzoylformat(e)", "functional", `OC(=O)C(=O)${RING}`, "P-65.6.3.2.1", ["", "", "", "", "", "1", "2", "3", "4", "5", "6"], { ester: true }),
+  // (one group, the acid chloride's, never chlorine beside a formyl group)
+  old("chloroformyl", "prefix", "*C(=O)Cl", "P-65.2.1.5", undefined, { ...none, united: true }),
   old("mesyl", "prefix", "*S(=O)(=O)C", "P-65.3.2.2.2", undefined, none),
   old("tosyl", "prefix", "*S(=O)(=O)C1=CC=C(C)C=C1", "P-65.3.2.2.2", undefined, none),
   old("9-fluorenylmethyl", "prefix", "*CC1C2=CC=CC=C2C2=CC=CC=C12", "P-29.6.3", undefined, none),

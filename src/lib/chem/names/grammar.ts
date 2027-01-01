@@ -168,12 +168,18 @@ export class Grammar {
           // (the configuration stands before the whole of a name, P-91.2.1.1, never between its groups and its parent)
           if (g.group.stereo.length) continue;
           const [first, ...rest] = g.group.items;
-          const close = next === end && first?.from === end && this.low[end] !== "(" && first.group !== "acid hydrogen" && acylWord(first.group.core);
+          if (next === end && first?.from === end && item.n === 1 && this.united(item, first.to)) continue;
+          const close = next === end && first?.from === end && this.low[end] !== "(" && first.group !== "acid hydrogen" && (acylWord(first.group.core) || onSulfur(first.group));
           out.push({ end: g.end, group: { ...g.group, items: close ? [item, { ...first, close: { ordered: this.letters(item) <= this.letters(first) } }, ...rest] : [item, ...g.group.items] } });
           if (out.length > MOST_TREES) throw new OverBudget();
         }
       }
     return out;
+  }
+
+  /** Whether a group and the one right after it, which ends at `to`, are one word of the table. */
+  private united({ group }: Item, to: number): boolean {
+    return group !== "acid hydrogen" && this.words.at(group.core.from, "prefix").some((w) => w.row.united && w.end === to);
   }
 
   /** What a group is put in order by: its name from the first letter that counts (P-14.5.1, P-14.5.2). */
@@ -448,6 +454,8 @@ function fitsRing(ending: Row, atoms: Ending[]): boolean {
 const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence" && c.end.row.value === 1 && !c.end.row.structure && c.end.n > 1;
 /** Whether a word is an acyl group's, a kept one or one made by its ending; not the group held by the nitrogen of its amide. */
 const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !end.row.structure!.includes("N") : "row" in base && !!base.row.acyl);
+/** Whether a group is a chain's on a sulfonyl or sulfinyl group: what stands right before "methylsulfonyl" is on its carbon, as before an acyl word. */
+const onSulfur = ({ core, items }: Group): boolean => "row" in core.base && needsGroup(core) && /^\*S\(?=O/.test(core.base.row.structure ?? "") && items.length === 1 && items[0].group !== "acid hydrogen" && "size" in items[0].group.core.base && !items[0].group.core.base.ring && !items[0].group.items.length;
 const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
 const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
 

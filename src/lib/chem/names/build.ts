@@ -101,6 +101,8 @@ function isHydrocarbon({ core: { base, end }, items }: Group): boolean {
   if (items.length || (end && (end.row.kind !== "valence" || end.row.structure))) return false;
   return "size" in base ? !base.atoms.length : "row" in base && /^\*C[C()=\d]*$/.test((base.isomer ? base.row.isomers![base.isomer] : base.row.structure) ?? "");
 }
+/** A group held by a carbon that has carbon and hydrogen only beside it: what an acid's oxygen holds in an ester, not an acyl group or a cyano group. */
+const byCarbon = ({ atoms, bonds, join }: Piece): boolean => !!join && atoms[join.atom].el === "C" && bonds.every(({ a, b }) => (a !== join.atom && b !== join.atom) || atoms[a === join.atom ? b : a].el === "C");
 const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
 const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
 
@@ -179,7 +181,7 @@ export class Builder {
     if (!groups.length && !free) return out;
     const all = groups.reduce((n, g) => n + g.n, 0);
     const on = { from: name.core.from, to: name.core.to };
-    out = out.flatMap((p) => {
+    out = this.each(out, (p) => {
       if (free ? p.esters.length <= all : p.esters.length !== all) this.stop(say.groupsForPlaces(all, p.esters.length, this.said(on.from, on.to)), groups.length ? { from: groups[0].from, to: groups[groups.length - 1].to } : on);
       let ways: { p: Piece; left: number[] }[] = [{ p, left: p.esters.map((_, i) => i) }];
       for (const item of groups)
@@ -229,7 +231,11 @@ export class Builder {
       }
     }
     const close = g.items.findIndex((i) => i.close);
-    if (close > 0) out = out.map((p) => ({ ...p, faults: withFault(p.faults, this.apart(g, close, p)) }));
+    if (close > 0) out = out.map((p) => {
+      const onAmide = this.onAmide(g, close, p);
+      // (the amide's nitrogen being said, the acyl group is on the one carbon there is)
+      return { ...p, faults: withFault(onAmide && p.open.length === 1 ? new Set([...p.faults].filter((f) => f !== "place")) : p.faults, onAmide ? "apart" : this.apart(g, close, p)) };
+    });
     // (three alike and more are not meant for the middle of such a word: "trifluoroacetylacetone" is CF3's)
     else if ("row" in g.core.base && g.core.base.row.begins && g.items.length && !g.items.some((i) => !i.locants && i.n > 2)) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "word") }));
     return out.map((p) => {
@@ -257,6 +263,22 @@ export class Builder {
       if (p.open.filter((a) => p.atoms[a].h > 0).length > 1) return isHydrocarbon(before.group) ? "apart" : "beside";
     }
     return meantApart(g, close, made.even) ? "beside" : "parted";
+  }
+
+  /**
+   * Whether the group said to be on "N-" is on an amide's own nitrogen and the acyl word after it on the amide's carbon: "N-phenylbenzoylacetamide".
+   * For a hydrocarbon group, and for one in brackets of its own.
+   */
+  private onAmide({ core, items }: Group, close: number, made: Piece): boolean {
+    const [before, { group }] = [items[close - 1], items[close]];
+    if (close !== 1 || !("row" in core.base) || core.base.row.amino || core.end || before.group === "acid hydrogen" || group === "acid hydrogen") return false;
+    if (!before.locants?.every((l) => l === "N") || !(isHydrocarbon(before.group) || this.name[before.to - 1] === ")")) return false;
+    const [n, [p]] = [made.places.get("N"), this.core(group)];
+    // (an aniline's nitrogen is no amide's: "N-methylbenzoylaniline" is the anilide of methylbenzoic acid first)
+    const [own] = this.core({ stereo: [], items: [], core });
+    const beside = (x: number) => own.bonds.flatMap(({ a, b, order }) => (a === x ? [{ atom: b, order }] : b === x ? [{ atom: a, order }] : []));
+    const amide = n != null && beside(n).some((c) => beside(c.atom).some((o) => o.order === 2 && own.atoms[o.atom].el === "O"));
+    return amide && made.atoms[n!].h === 2 - before.n && p.open.filter((a) => p.atoms[a].h > 0).length > 1;
   }
 
   /** What `make` gives for each; one that cannot be made is left out while another can. */
@@ -309,6 +331,13 @@ export class Builder {
       const said = "row" in g.core.base && g.core.base.row.amino ? [...p.places].filter(([l]) => /^O\d$/.test(l)).map(([, a]) => a) : [];
       const open = p.open.filter((a) => !said.includes(a));
       const ways = choices(open.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
+      // (the acid's two oxygens are alike: one way for one group, one for two)
+      const acid = "row" in g.core.base && g.core.base.row.onAcid && order === 1 && byCarbon(q) ? p.bonds.flatMap(({ a, b }) => (p.atoms[a].el === "P" && p.atoms[b].el === "O" && p.atoms[b].h > 0 ? [b] : [])) : [];
+      if (acid.length >= item.n) {
+        const on = acid.slice(0, item.n);
+        const made = this.joined(p, q, on, item, ["apart"]);
+        return [{ ...made, esters: made.esters.filter((e) => !on.includes(e.atom)) }, ...this.few(ways).map((w) => this.joined(p, q, w.map((k) => open[k]), item, []))];
+      }
       // (a group of carbon on a parent that has nitrogen too: "dimethylacetamide" has them on the one or the other, and both are given)
       const letters = "row" in g.core.base && !g.core.end && q.atoms[q.join!.atom].el === "C" ? [...p.places].filter(([l, a]) => /^N'*$/.test(l) && !p.open.includes(a)).map(([, a]) => a) : [];
       const onN = choices(letters.map((a) => Math.floor(p.atoms[a].h / order)), item.n).map((w) => this.joined(p, q, w.map((k) => letters[k]), item, ["place"]));
