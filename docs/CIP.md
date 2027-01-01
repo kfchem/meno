@@ -466,6 +466,10 @@ a protonated amine's N (*Where it is used*).
   and another, or none, for the other; and what must not change a label -
   numbering the atoms another way, the mirror image (R and S swap, r, s,
   E and Z stay), a drawing's wedges put on other bonds.
+- **Centres with two groups alike** (`alikeGroups.test.ts`): 240 structures -
+  a group twice at C, S, P, N+ and Si, a ring the same either way round, two
+  end atoms alike - none with a letter; and beside them centres whose groups
+  differ, each with one.
 - **Cases of Hanson 2018's validation suite** (`cipCases.test.ts`), each
   redrawn here from its structure and cited by its number, its figure in
   the paper, and the Blue Book section the suite gives for it.
