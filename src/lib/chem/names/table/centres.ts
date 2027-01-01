@@ -11,6 +11,7 @@ export const JOINING: Row[] = [
   centre("peroxy", "*OO*", "P-15.3.1.2.1"),
   centre("sulfanediyl", "*S*", "P-15.3.1.2.1"),
   centre("thio", "*S*", "P-15.3.1.2.1", "read"),
+  centre("dithio", "*SS*", "P-15.3.1.2.1", "read"),
   centre("sulfinyl", "*S(=O)*", "P-15.3.1.2.1"),
   centre("sulfonyl", "*S(=O)(=O)*", "P-15.3.1.2.1"),
   centre("carbonyl", "*C(=O)*", "P-15.3.1.2.1"),

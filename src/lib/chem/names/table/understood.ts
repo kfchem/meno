@@ -25,6 +25,12 @@ const ON_OXYGEN: Understood[] = ([
   { at: new RegExp(`^${place}phosphonato${acid}ate`, "i"), as: [`${hand}${before}(phosphonatooxy)${chain}ate`] },
 ]);
 
+/** Like chains about a centre (P-15.3.1.2.1), each held by the end its own group is not on: the chain's word and that end's number. */
+const ENDS_HELD: Understood[] = ([["ethan", 2], ["propan|propion", 3], ["butan|butyr", 4]] as const).map(([chain, end]) => ({
+  at: new RegExp(`^((?:di)?thio|imino)(di(?:${chain})(?:ol|ic acid|oic acid|ate|oate|enitrile|itrile|onitrile|amide))$`, "i"),
+  as: [`${end},${end}'-$1$2`],
+}));
+
 /** The rings whose word has its own number before it. */
 const NUMBERED = `([1-8]-(?:${[...Object.keys(RING_ENDS), "indolyl"].join("|")}))`;
 
@@ -37,6 +43,11 @@ export const UNDERSTOOD: readonly Understood[] = [
   // (P-15.6.1: indole's acids met in nature have the chain on 3)
   { at: /^((?!.*(?:^|[-,(])3(?:,\d+)*-).*)indole(?=(?:acetic|propionic|butyric|pyruvic|lactic|acetonitrile|acetamide|acetate|propionate|butyrate|pyruvate|lactate))/i, as: ["$1indole-3-"], others: true },
   ...ON_OXYGEN,
+  // (P-65.6.3.3.7.2.1 asks an ester for the letter: with none both are meant, and where the space is left out too the group is on nitrogen first)
+  { at: /^([a-z]+yl)((?:di)?)thiocarbamate$/i, as: ["N-$1$2thiocarbamate", "O-$1 $2thiocarbamate", "S-$1 $2thiocarbamate"] },
+  { at: /^(?![NOS]-)(.*yl) ((?:\S*yl)?(?:thiocarbamate|carbamothioate))$/i, as: ["O-$1 $2", "S-$1 $2"] },
+  // (P-15.3.2.1: no place is said, and the chain's other end is meant)
+  ...ENDS_HELD,
 ];
 
 /** The groups of terpenes: two of them in one word are a longer row only where that has a name in use (./naturalNames). */

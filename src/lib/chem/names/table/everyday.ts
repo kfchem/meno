@@ -296,7 +296,7 @@ export const WORDS_MEANT_FIRST: readonly (readonly [written: RegExp, meant: stri
 /** A group and "thio" with no bracket, before a name whose oxygen "thio" changes too: "propylthiouracil" is propyl on thiouracil, and could be propylthio on uracil (P-16.5.1.1). */
 export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thiouracil/;
 /** Names of their own that begin with "thio" (P-66.1.4.1.2, P-66.1.6.1.3): a group before one is on it, as another on its "thio" would have brackets (P-16.5.1.1). */
-export const THIO_WORDS = /^(?:thio|seleno)(?:urea|carbamoyl|formamide|acetamide|benzamide|(?:iso)?nicotinamide|semicarbazide|barbituric)/;
+export const THIO_WORDS = /^(?:thio|seleno)(?:urea|carbam(?:oyl|ate)|formamide|acetamide|benzamide|(?:iso)?nicotinamide|semicarbazide|barbituric)/;
 /** The one of them that is a chain an alkyl group would make longer. */
 export const THIO_CHAIN = /acetamide$/;
 /** A ring's group without the place it is held by, where "thio" and phenyl say a whole compound: "4-methylthiophenyl" is 4-(methylthio)phenyl. */
