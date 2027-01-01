@@ -177,7 +177,9 @@ function whole(text: string, of: Of, anion = false): string[] | null {
   if (/ide$/.test(s.end)) {
     const word = s.front.lastIndexOf(" ");
     const groups = word > 0 ? group(s.front.slice(0, word), 1, of) : null;
-    return groups && some(groups.flatMap((g) => forms(s, s.front.slice(word + 1), of, { group: g }) ?? []));
+    if (groups) return some(groups.flatMap((g) => forms(s, s.front.slice(word + 1), of, { group: g }) ?? []));
+    const onPhenol = /^(.+?)[ -](\d+'*)-O-(.*)$/.exec(s.front);
+    return onPhenol && some(phenol(onPhenol[1], onPhenol[2], of).flatMap((g) => forms(s, onPhenol[3], of, { group: g }) ?? []));
   }
   if (s.front.includes(" ") || /yl$/.test(s.end)) return null;
   return forms(s, s.front, of, /amine$/.test(s.end) && /yl/.test(s.end) ? { exo: "N" } : {});
@@ -218,6 +220,15 @@ function group(text: string, bonds: 1 | 2, of: Of): string[] | null {
     return cut ? [line.slice(cut[0].length)] : [];
   });
   return lines.length ? lines : null;
+}
+
+/** The group a phenol of a name of its own is without its OH at a place, "quercetin 3-O-beta-D-glucoside": read with the stand-in on that oxygen. */
+function phenol(name: string, place: string, of: Of): string[] {
+  // (a hand by letter stands before the whole, and a sign right before the phenol's own word)
+  const [, hand, rest] = /^((?:\([^()]*[RSEZ]\)-)?)(.*)$/.exec(name)!;
+  const read = of(`${hand}O${place}-${HOLDER.group}${rest.startsWith("(") ? "-" : ""}${rest}`);
+  const held = `[${HOLDER.el}H3]O`;
+  return !read || "stopped" in read ? [] : read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => a.el === HOLDER.el))).filter((l) => l.startsWith(held)).map((l) => l.slice(held.length));
 }
 
 const lineFrom = (w: IdentityInput, at: number) =>
