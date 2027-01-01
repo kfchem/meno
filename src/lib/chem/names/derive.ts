@@ -55,7 +55,7 @@ const acidic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.at
 
 /** Two hydroxy groups less one water: the oxygen of the first stays. */
 function condensed(m: IdentityInput, [kept, lost]: number[]): IdentityInput {
-  const at = (i: number) => (i < 0 ? i : i === lost ? at(kept) : i > lost ? i - 1 : i);
+  const at = (i: number): number => (i < 0 ? i : i === lost ? at(kept) : i > lost ? i - 1 : i);
   return {
     ...m,
     atoms: m.atoms.flatMap((a, i) => (i === lost ? [] : [{ ...a, ...(i === kept ? { hs: 0 } : {}), ...(a.tetra ? { tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(at) } } : {}) }])),
