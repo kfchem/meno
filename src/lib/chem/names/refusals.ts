@@ -27,6 +27,7 @@ export const fusedTwice = (on: string) => `${quoted(on)} is fused to a ring that
 export const fusedMany = (on: string) => `Three different rings or ring systems, or more than three, are fused to ${quoted(on)}, which Meno does not read yet.`;
 export const fusedUnfit = (said: string, on: string) => `${quoted(said)} does not say how the rings of ${quoted(on)} are fused.`;
 export const fusedPlaces = (ring: string) => `${quoted(ring)} needs the places of its atoms, in square brackets before it.`;
+export const bridgeSide = (on: string) => `The name does not say on which side ${quoted(on)} is, as in "5alpha,6alpha-epoxy".`;
 export const fusedOwn = (on: string) => `The rings of ${quoted(on)} have a name and numbers of their own, and these are not the rule's: Meno reads that name only.`;
 export const fusedUnnumbered = (on: string) => `Meno does not number the rings of ${quoted(on)} yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";

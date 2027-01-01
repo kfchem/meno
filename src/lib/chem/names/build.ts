@@ -2,6 +2,7 @@
  * A tree of ./grammar made into structures: every way its places allow where the name leaves one out (P-14.3.4), none chosen. Parent first,
  * then double and triple bonds, suffix or free valence (P-31.1.4), then the groups on it.
  */
+import { BRIDGES } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
 import type { Cage } from "./cages";
 import { placesOf, type Hand3 } from "./stereoparents";
@@ -318,6 +319,7 @@ export class Builder {
   }
 
   private item(p: Piece, item: Item, g: Group): Piece[] {
+    if (item.bridge) return [this.bridged(p, item, item.bridge, this.said(g.core.from, g.core.to))];
     const on = this.said(g.core.from, g.core.to);
     const made = item.group === "acid hydrogen" ? [] : this.group(item.group);
     const short = item.group !== "acid hydrogen" && "row" in item.group.core.base && item.group.core.base.row.onAmino;
@@ -362,6 +364,29 @@ export class Builder {
         return this.joined(p, q, w.map((k) => open[k]), item, [...(ways.length > 1 || onN.length ? (["place"] as const) : []), ...(longer ? (["longer"] as const) : [])]);
       })]);
     });
+  }
+
+  /** Two places of a steroid joined, by what is between: a side said of one end is the side of both. */
+  private bridged(p: Piece, item: Item, word: string, on: string): Piece {
+    const own = p.steroids?.[0]?.own;
+    const ends = item.locants!.map((l) => p.places.get(l));
+    if (!own || ends.some((a) => a == null)) return this.stop(say.nowhere(word, on), item);
+    const [a, b] = ends as number[];
+    const out = copy(p);
+    for (const [k, x] of [a, b].entries()) this.take(out, x, 1, item, item.locants![k]);
+    const from = out.atoms.length;
+    const f = fragmentOf({ word, kind: "prefix", structure: BRIDGES[word] } as Row);
+      out.atoms.push(...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })));
+    out.bonds.push(...f.bonds.map((x) => ({ a: x.a + from, b: x.b + from, order: x.order })), ...f.joins.map((j, k) => ({ a: k ? b : a, b: j.atom + from, order: 1 })));
+    if (a === b) return out;
+    const inRing = (x: number) => p.steroids![0].rings.some((r) => r.includes(x));
+    const said = item.locants!.map((l) => own.get(l));
+    const side = said.find((s) => s);
+    if (!side) return this.stop(say.bridgeSide(word), item);
+    [a, b].forEach((x, k) => {
+      if (inRing(x)) out.steroids = sided(out.steroids!, { atom: x, next: from + f.joins[k].atom, side: said[k] ?? side, locant: item.locants![k] });
+    });
+    return out;
   }
 
   /** `q` on each of the atoms `at` of `p`. */

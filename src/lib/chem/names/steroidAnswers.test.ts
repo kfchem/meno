@@ -17,5 +17,6 @@ describe("a steroid's name is the structure it is known to be", () => {
     expect(known).toMatch(/\|/);
     expect(one(name)).toBe(known);
   });
+  it.each(["5,6-epoxycholestan-3beta-ol", "5alpha,8alpha-epidioxycholest-6-en-3beta-ol", "3alpha,5-cyclo-5alpha-cholestane", "9,10-secocholestane"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
   it("tells one hand from the other", () => expect(one("17alpha-hydroxyandrost-4-en-3-one")).not.toBe(one("17beta-hydroxyandrost-4-en-3-one")));
 });

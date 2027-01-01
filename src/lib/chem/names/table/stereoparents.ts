@@ -21,5 +21,12 @@ export const HAND_AS: Readonly<Record<string, { centre: string; of: string }>> =
 export const OLDER_NUMBERS: Readonly<Record<string, string>> = { "24^1": "28", "24^2": "29" };
 /** The sides, by sign and as typed; a letter alone is read where the parent has no such atom. */
 export const SIDES: Readonly<Record<string, string>> = { alpha: "\u03b1", beta: "\u03b2", xi: "\u03be", a: "\u03b1", b: "\u03b2" };
+/** What joins two atoms of a steroid, or stands twice on one (3S-10, 3S-4), by its words: the atoms between. */
+export const BRIDGES: Readonly<Record<string, string>> = {
+  epoxy: "*O*",
+  "(methylenedioxy)": "*OCO*",
+  ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)"].map((w) => [w, "*OC(C)(C)O*"])),
+  ...Object.fromEntries(["(ethylenedioxy)", "ethylenedioxy", "(ethane-1,2-diyldioxy)"].map((w) => [w, "*OCCO*"])),
+};
 export const TAKEN_OUT = "nor";
 export const PUT_IN = "homo";

@@ -2,6 +2,7 @@
  * How the words of a name stand together (P-16, P-29, P-31.1, P-33, P-65.6.3): every way the kinds of its words allow, as trees. The places of
  * locants are those of 2013 - before the part they belong to - and the older one, before the parent's name, which is only read.
  */
+import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { FREE_VALENCES } from "./table/parents";
 import type { Cage } from "./cages";
@@ -32,7 +33,8 @@ export type Core = {
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
   onWhole?: true;
 };
-export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean } };
+const STEROID_AFTER = new RegExp(STEREOPARENTS.map((r) => r.word).join("|"));
+export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket" | "acyl"; hydro?: Hydro[] };
@@ -232,6 +234,14 @@ export class Grammar {
     const unbranched = this.words.text.as.startsWith("n-", at) || (!!list && this.words.at(at, "prefix").length > 0);
     for (const { locants, from } of [...(list ? [{ locants: list.locants, from: list.end }] : []), ...(!list || unbranched ? [{ locants: null, from: at }] : [])]) {
       this.reach(from);
+      // ("5,6alpha-epoxy", "9,19-cyclo": of a steroid's own atoms only)
+      if (locants?.length === 2 && STEROID_AFTER.test(this.low.slice(from)))
+        for (const word of Object.keys(BRIDGES)) {
+          if (!this.low.startsWith(word, from)) continue;
+          const end = from + word.length + (this.low[from + word.length] === "-" ? 1 : 0);
+          this.reach(end);
+          out.push({ end, item: { from: at, to: end, locants, n: 2, bridge: word, group: "acid hydrogen" } });
+        }
       for (const t of [{ n: 1, end: from }, ...this.words.times(from)]) {
         if (t.end > from) this.reach(t.end);
         // (a hyphen parts the number from a word that begins in italics: "di-tert-butyl")
@@ -243,6 +253,7 @@ export class Grammar {
     // how the name is used, "chloroacetyl", and no fault of it)
     for (let i = 0; i < out.length; i++) {
       const { item, end } = out[i];
+      if (item.bridge) continue;
       for (const c of this.cores(end, false)) {
         if (roleOf(c.core) !== "substituent") continue;
         const on = (inner: Item, locants: string[] | null) =>

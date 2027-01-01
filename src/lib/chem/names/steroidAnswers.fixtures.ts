@@ -107,4 +107,10 @@ export const STEROID_ANSWERS: readonly (readonly [string, string])[] = [
   ["N,N-diethyl-3-oxoandrost-4-ene-17beta-carboxamide", "(8S,9S,10R,13S,14S,17S)-17-(diethylcarbamoyl)-10,13-dimethyl-3-oxo-2,3,6,7,8,9,10,11,12,13,14,15,16,17-tetradecahydro-1H-cyclopenta[a]phenanthrene"],
   ["3-hydroxyestra-1,3,5(10)-triene-17beta-carbonitrile", "(8S,9S,13S,14S,17S)-13-methyl-3-hydroxy-17-cyano-7,8,9,11,12,13,14,15,16,17-decahydro-6H-cyclopenta[a]phenanthrene"],
   ["17beta-aminoestra-1,3,5(10)-trien-3-ol", "(8R,9S,13S,14S,17S)-13-methyl-3-hydroxy-17-amino-7,8,9,11,12,13,14,15,16,17-decahydro-6H-cyclopenta[a]phenanthrene"],
+  ["5,6alpha-epoxy-5alpha-cholestan-3beta-ol", "SMILES C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2C[C@@H]5O[C@]54[C@@]3(CC[C@@H](C4)O)C)C"],
+  ["5alpha,6alpha-epoxycholestan-3beta-ol", "SMILES C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2C[C@@H]5O[C@]54[C@@]3(CC[C@@H](C4)O)C)C"],
+  ["5,6beta-epoxy-5beta-cholestan-3beta-ol", "SMILES C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2C[C@H]5O[C@@]54[C@@]3(CC[C@@H](C4)O)C)C"],
+  ["16alpha,17-epoxypregn-4-ene-3,20-dione", "SMILES CC(=O)[C@]17O[C@@H]7C[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC(=O)CC[C@]34C)C"],
+  ["16alpha,17-(isopropylidenedioxy)pregn-4-ene-3,20-dione", "SMILES CC(=O)[C@]17OC(C)(C)O[C@@H]7C[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC(=O)CC[C@]34C)C"],
+  ["3,3-(ethane-1,2-diyldioxy)cholest-5-ene", "SMILES C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CCC6(C4)OCCO6)C)C"],
 ];
