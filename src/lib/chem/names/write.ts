@@ -203,7 +203,7 @@ class Writer {
     for (const [map, to, own] of [[labels.centres, this.centres, m.atoms.length - (whole?.words.size ?? 0)], [labels.bonds, this.sides, m.bonds.length]] as const)
       for (const [i, r] of map) {
         const l = stated(r);
-        if (l && i < own && (map !== labels.centres || m.atoms[i].tetra)) to.set(i, other[l] ?? l);
+        if (l && i < own) to.set(i, other[l] ?? l);
       }
     const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, orbits: symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
@@ -1214,9 +1214,7 @@ const readsBack = (name: string, input: IdentityInput): boolean => {
 /** The names of a carbohydrate before they are read back, or null where there is no sugar. */
 const carbohydrateDrafted = (m: IdentityInput) => {
   const groups = (of: IdentityInput) => {
-    // (`of` is a part of the whole, its atoms by their own numbers)
-    const seen = { ...m, bonds: [...of.bonds, ...m.bonds.filter((b) => !of.bonds.includes(b))] };
-    const w = new Writer(of, false, undefined, true, { seen, words: new Map() });
+    const w = new Writer(of, false, undefined, true);
     return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }) };
   };
   const made = nucleosideDrafted(m, groups) ?? sugarDrafted(m, () => groups(m));
