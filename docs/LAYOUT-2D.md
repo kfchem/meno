@@ -2998,7 +2998,9 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   nothing is not. So too whether a centre's H must be drawn: at a ring atom with
   every bond in a ring, it must.
 - The bonds a centre's mark may go on, most wanted first: a bond to an end
-  atom that is not a centre (a methyl, an OH, an NH2); a chain's first
+  atom that is not a centre - an OH, an NH2 or a halogen before a methyl,
+  which ends the carbon chain and stays plain as the chain does (L-alanine's
+  NH2, butan-2-ol's OH); a chain's first
   bond; a bond to an acyl carbon - a C=O's carbon - only after those, so
   that a centre beside an ester or an amide carbonyl is marked on its other
   chain (aspartame's, salinomycin's), and at a ring atom with an H after the
