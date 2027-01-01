@@ -10,7 +10,7 @@ import { LIGNAN } from "./table/lignans";
 import { ON_ANY_PARENT, ONE_PLACE, ONE_PLACE_FOR_RING, PERFLUORO, RING_ENDS } from "./table/others";
 import { SIDES_IN_ROW } from "./table/stereo";
 import { BRIDGES, DIOXY, STEREOPARENTS } from "./table/stereoparents";
-import { fragmentOf, type Row } from "./table";
+import { fragmentOf, structuresOf, type Row } from "./table";
 import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
 import { FREE_VALENCES, PARENTS } from "./table/parents";
 import type { Cage } from "./cages";
@@ -410,6 +410,13 @@ export class Grammar {
     return this.cores(at, false).flatMap((c) => (roleOf(c.core) === "substituent" && !needsGroup(c.core) ? [{ end: c.end, group: { stereo: [], items: [], core: c.core } }] : []));
   }
 
+  /** Whether the ring now read is one of a row of like rings. */
+  private inRow = false;
+  /** Whether a word without its last vowel may end here: before a bracket, or the place of an ending where it is a ring of a row, "2,2'-bipyridin-6-yl". */
+  private cutAt(end: number): boolean {
+    return this.low[end] === ")" || (this.inRow && this.low[end] === "-");
+  }
+
   /** A parent with its endings; `lead`: locants may stand before it (the place they had in 1979). */
   private cores(at: number, lead: boolean): At<{ core: Core }>[] {
     const out: At<{ core: Core }>[] = [];
@@ -471,13 +478,13 @@ export class Grammar {
         continue;
       }
       const core: Core = { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null };
-      if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
+      if (f.elided && this.cutAt(f.end)) out.push({ end: f.end, core: { ...core, cut: true } });
       out.push(...this.ended(core, f.end, !f.elided));
     }
     for (const { row, end, whole, hydrogens } of [...this.fusions.at(at).map((f) => ({ ...f, hydrogens: undefined })), ...this.spiros.at(at).map((f) => ({ ...f, hydrogens: undefined })), ...this.bridged.at(at)]) {
       this.reach(end);
       const core: Core = { from: at, to: end, base: { row }, unsaturated: [], end: null, ...(hydrogens ? { hydrogens } : {}) };
-      if (!whole && this.low[end] === ")") out.push({ end, core: { ...core, cut: true } });
+      if (!whole && this.cutAt(end)) out.push({ end, core: { ...core, cut: true } });
       out.push(...this.ended(core, end, whole));
       // (a double bond of a part that is named without any: "spirobi[bicyclo[2.2.1]heptan]-5-ene", P-31.2.3.3.3)
       if (row.rule === "P-24.5.1" && row.holds?.length) for (const f of this.ending(end, "unsaturated")) out.push(...this.ended({ ...core, to: f.end, unsaturated: [f.ending] }, f.end, this.low[f.end - 1] === "e"));
@@ -499,7 +506,7 @@ export class Grammar {
         if (!fitsRing(f.row, atoms) || (!atoms[0].locants && (kept.some((k) => k.end === f.end) || (unplaced && f.row.word === "an(e)")))) continue;
         this.reach(f.end);
         const core: Core = { from: at, to: f.end, base: { size: f.row.value!, ring: true, atoms, ending: f.row }, ...(high ? { high } : {}), unsaturated: [], end: null };
-        if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
+        if (f.elided && this.cutAt(f.end)) out.push({ end: f.end, core: { ...core, cut: true } });
         out.push(...this.ended(core, f.end, !f.elided));
       }
     for (const start of [{ atoms: [] as Ending[], end: at, high: undefined }, ...mixed]) out.push(...this.carbons(at, start.end, start.atoms, start.high));
@@ -517,6 +524,13 @@ export class Grammar {
    * ("bipyridyl", P-28.2.1 (2)); in brackets before an ending, or beside none.
    */
   private assemblies(at: number): At<{ core: Core }>[] {
+    const inRow = (from: number) => {
+      const before = this.inRow;
+      this.inRow = true;
+      const found = this.cores(from, false);
+      this.inRow = before;
+      return found;
+    };
     const open = this.low[at] === "(" ? at + 1 : at;
     const indicated = open > at ? this.words.hydrogens(open) : null;
     const from = indicated ? indicated.end : open;
@@ -527,18 +541,20 @@ export class Grammar {
       // (a name that begins with a number has a hyphen before it: "2,2'-bi-1,3-thiazole")
       const inner = this.low[many.end] === "(" || this.low[many.end] === "-" ? many.end + 1 : many.end;
       const closes = this.low[many.end] === "(" ? 1 : 0;
-      return this.cores(inner, false).flatMap(({ core, end }) => {
+      return inRow(inner).flatMap(({ core, end }) => {
         const { base } = core;
         const ring = !("rings" in base) && ("row" in base ? (base.row.kind === "parent" || base.row.kind === "prefix") && ringed(base.row, base.isomer) : base.ring && !base.cage);
         const group = core.end && core.end.row.kind === "valence" && !core.end.row.structure && core.end.n === 1 && !core.end.locants;
-        if (!ring || core.unsaturated.length || core.hydrogens || (core.end && !group) || (closes && this.low[end] !== ")")) return [];
+        // ("2,2'-bi-1H-benzimidazole": the hydrogen said with the ring's name is on each of them)
+        const own = core.hydrogens && !indicated && list && many.row.value === 2 ? [0, 1].flatMap((k) => core.hydrogens!.map((l) => l + "'".repeat(k))) : null;
+        if (!ring || core.unsaturated.length || (core.hydrogens && !own) || (core.end && !group) || (closes && this.low[end] !== ")")) return [];
         // (without places only where there is one way: the six of benzene are alike)
         if (!list && !("row" in base && base.row.structure === "*C1=CC=CC=C1")) return [];
         const made = end + closes;
         // (rings named as "ylidene" are joined by a double bond: "1,1'-bi(cyclopentylidene)", P-28.2.1; "ylidyne" joins none)
         const double = !!core.end && core.end.row.value === 2;
         if (core.end && (core.end.row.value! > 2 || (double && (many.row.value !== 2 || !closes)))) return [];
-        const now: Core = { from: at, to: made, base: { rings: many.row.value!, junctions: list ? list.pairs : null, ...(double ? { double: true as const } : {}), of: base as One }, unsaturated: [], end: null, ...(indicated ? { hydrogens: indicated.locants } : {}) };
+        const now: Core = { from: at, to: made, base: { rings: many.row.value!, junctions: list ? list.pairs : null, ...(double ? { double: true as const } : {}), of: base as One }, unsaturated: [], end: null, ...(indicated ? { hydrogens: indicated.locants } : own ? { hydrogens: own } : {}) };
         if (open === at) return this.ended(now, made, !core.cut);
         return this.low[made] === ")" ? this.ended({ ...now, to: made + 1 }, made + 1, !core.cut) : [];
       });
@@ -600,7 +616,7 @@ export class Grammar {
       for (const a of this.words.at(s.end, "saturated")) {
         this.reach(a.end);
         // ("[1,1'-bi(cyclohexan)]-1-ol": the vowel left out is the ending's beyond the bracket)
-        if (a.elided && this.low[a.end] === ")") out.push({ end: a.end, core: { ...core, to: a.end, cut: true } });
+        if (a.elided && this.cutAt(a.end)) out.push({ end: a.end, core: { ...core, to: a.end, cut: true } });
         out.push(...ended({ ...core, to: a.end, onWhole: true }, a.end, !a.elided));
       }
       const from = [s.end, ...this.words.at(s.end, "joiner").map((j) => j.end)];
@@ -664,8 +680,10 @@ const CHARGED = /ium(?![\s)]|$)/;
 
 /** Whether a row is a ring to join to others like it: not a word of several compounds without which one ("tolyl", "xylenol"). */
 function ringed(row: Row, isomer?: string): boolean {
-  if (!row.structure && !isomer && !row.skeleton) return false;
-  const f = fragmentOf(row, isomer ? row.isomers![isomer] : undefined);
+  // (of its isomers there may be one alone: "benzimidazole")
+  const only = row.structure || isomer || row.skeleton || row.late ? [] : structuresOf(row);
+  if (!row.structure && !isomer && !row.skeleton && only.length !== 1) return false;
+  const f = fragmentOf(row, isomer ? row.isomers![isomer] : only[0]);
   return f.bonds.length >= f.atoms.length;
 }
 

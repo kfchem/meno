@@ -9,7 +9,7 @@ import { outlineOf } from "../perception/locantFusion";
 import { fusionNumbering } from "../perception/locants";
 import * as say from "./refusals";
 import { arrangements } from "./rings";
-import { beforeVowel, fragmentOf, rowOfFusion, type Row } from "./table";
+import { beforeVowel, fragmentOf, rowOfFusion, structuresOf, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { ANNULENE, CONTRACTED, HYDROCARBONS, NUMBERED_TWO_WAYS } from "./table/fusion";
 import { STEMS } from "./table/rings";
@@ -63,6 +63,9 @@ export class Fusions {
     return this.stops.find((s) => !inside(s)) ?? null;
   }
   private readonly known = new Map<number, { row: Row; end: number; whole: boolean }[]>();
+  /** The rings of the name being read whose places are not said, and how many ways each can be; `taken`: the way now tried. */
+  private open = new Map<string, number>();
+  private taken: { word: string; way: number } | null = null;
   constructor(
     private readonly words: () => Words,
     private readonly atoms: (at: number) => { end: number; atoms: Atoms }[],
@@ -79,7 +82,27 @@ export class Fusions {
     if (known) return known;
     const out: { row: Row; end: number; whole: boolean }[] = [];
     this.known.set(place, out);
-    out.push(...this.alone(place));
+    const { open, taken } = this;
+    const stops = this.stops.length;
+    this.open = new Map();
+    this.taken = null;
+    out.push(...this.read(place));
+    // ("dithiolo[4,3-b]pyrrole": a ring without its places is read where only one way of them fits the sides and atoms that are said)
+    if (!out.length && this.open.size === 1) {
+      const [[word, n]] = this.open;
+      const ways = Array.from({ length: n }, (_, way) => ((this.taken = { word, way }), this.read(place))).filter((w) => w.length);
+      if (ways.length === 1) {
+        out.push(...ways[0]);
+        this.stops.length = stops;
+      }
+    }
+    this.open = open;
+    this.taken = taken;
+    return out;
+  }
+
+  private read(place: number): { row: Row; end: number; whole: boolean }[] {
+    const out = this.alone(place);
     // (a name from parts has its brackets, and none begins without one of these words)
     if (!/[a-z]\)?\([\d',a-z:;-]+\)/.test(this.low.slice(place))) return out;
     // (each on the last ring or on one named after it goes before the one on all the others together, P-25.3.4.1.1)
@@ -167,11 +190,22 @@ export class Fusions {
 
   private text(from: number, to: number) {
     // (round ones stay about a name: "bis([1,3]dioxole)")
-    return this.words().text.as.slice(from, to).replace(/\(([^()]*)\)/g, (all, said: string) => (/[a-z]{5}/i.test(said) ? all : `[${said}]`));
+    const text = this.words().text.as.slice(from, to).replace(/\(([^()]*)\)/g, (all, said: string) => (/[a-z]{5}/i.test(said) ? all : `[${said}]`));
+    return text.replace(/(^|[\])]-?)(\d+(?:,\d+)*)-(?=[a-z])/gi, (_, before: string, said: string) => `${before.slice(0, 1)}[${said}]`);
   }
 
   private stop(said: string, at: number, to: number) {
-    this.stops.push({ said, at, to });
+    if (!this.taken) this.stops.push({ said, at, to });
+  }
+
+  /** A ring whose places are not said, between `at` and `to`: the one there is, or the one now tried. */
+  private unsaid(ways: Part[], at: number, to: number, place = at): Part[] {
+    const word = this.low.slice(at, to).replace(/[eo]$/, "");
+    if (ways.length === 1) return ways;
+    if (this.taken) return this.taken.word === word ? ways.slice(this.taken.way, this.taken.way + 1) : [];
+    this.stop(say.fusedPlaces(this.text(at, to)), place, to);
+    this.open.set(word, ways.length);
+    return [];
   }
 
   /** What stands in the brackets after a ring: "3,2-b". */
@@ -180,10 +214,10 @@ export class Fusions {
     return m ? { said: m[1], end: at + m[0].length } : null;
   }
 
-  /** The places of a ring's own atoms, in brackets before it. */
+  /** The places of a ring's own atoms before it: in brackets, or as they stand before the ring by itself, "1,2,4-triazolo[3,4-b]", "[4,5-g]-1-benzopyran". */
   private places(at: number): { key: string | null; from: number } {
-    const m = /^\((\d+(?:,\d+)*)\)/.exec(this.low.slice(at));
-    return m ? { key: m[1], from: at + m[0].length } : { key: null, from: at };
+    const m = /^(?:\((\d+(?:,\d+)*)\)|-?(\d+(?:,\d+)*)-(?=[a-z]))/.exec(this.low.slice(at));
+    return m ? { key: m[1] ?? m[2], from: at + m[0].length } : { key: null, from: at };
   }
 
   /** A ring named by its atoms and its size (P-22.2.2), `ending` what its name ends with after the stem. */
@@ -197,12 +231,7 @@ export class Fusions {
         if (!this.low.startsWith(stem + ending, end)) return [];
         const to = end + stem.length + ending.length;
         const whole = !ending && this.low[to] === "e";
-        if (!key) {
-          const ways = arrangements(size, els);
-          if (ways.length === 1) return [{ part: ring(ways[0]), end: whole ? to + 1 : to, whole, byAtoms: true as const }];
-          this.stop(say.fusedPlaces(this.text(from, whole ? to + 1 : to)), place, to);
-          return [];
-        }
+        if (!key) return this.unsaid(arrangements(size, els).map(ring), from, whole ? to + 1 : to, place).map((part) => ({ part, end: whole ? to + 1 : to, whole, byAtoms: true as const }));
         const at = key.split(",").map(Number);
         if (at.length !== els.length || new Set(at).size !== at.length || at.some((n) => n < 1 || n > size)) return [];
         const made = Array.from({ length: size }, () => "C");
@@ -215,8 +244,7 @@ export class Fusions {
   private ofRow(row: Row, key: string | null, at: number, to: number): Part[] {
     if (key) return row.isomers?.[key] ? [partOf(row, row.isomers[key])] : [];
     if (row.structure || row.skeleton) return [partOf(row)];
-    this.stop(say.fusedPlaces(this.text(at, to)), at, to);
-    return [];
+    return this.unsaid(row.late ? [] : structuresOf(row).map((s) => partOf(row, s)), at, to);
   }
 
   /** A ring that is fused to another: "[1,2,4]triazolo"; `closed`: a bracket ends its name, "bis([1,3]dioxolo)". */
