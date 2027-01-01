@@ -68,6 +68,9 @@ function onSaidPlaces(name: string, read: (text: string) => Read, named: (word: 
   const at = places.split(",").map((p) => p.replace(/alpha|beta/i, ""));
   const made = counted(after).find((c) => c.n === at.length && groupOf(c.group, read));
   if (!made || new Set(at).size !== at.length) return null;
+  // (what stands before the places is a compound by itself: not the group of "ethyl 2-chloroacetate", nor a metal with the compound after it)
+  const base = read(word);
+  if ("stopped" in base || !base.ways.every((m) => alcoholic(m).length)) return null;
   const group = groupOf(made.group, read)!;
   const as = named(word);
   const own = OWN_NUMBERS[word.toLowerCase()];
