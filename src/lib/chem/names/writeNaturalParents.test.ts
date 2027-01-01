@@ -9,6 +9,7 @@ const signs = (name: string) => name.replace(/alpha/g, "\u03b1").replace(/beta/g
 /** The same compound said another way: 8 by R and S, "didehydro" next to the parent, ent- before the whole name (P-101.8.1), a hand the parent has left unsaid. */
 const WRITTEN_SO: Readonly<Record<string, string>> = {
   "(8alpha,9R)-6'-methoxycinchonan-9-ol": "(8S,9R)-6'-methoxycinchonan-9-ol",
+  "(6aR)-aporphine-10,11-diol": "6abeta-aporphine-10,11-diol",
   "(8alpha,9R)-cinchonan-9-ol": "(8S,9R)-cinchonan-9-ol",
   "9,10-didehydro-6-methylergoline-8beta-carboxylic acid": "6-methyl-9,10-didehydroergoline-8beta-carboxylic acid",
   "7,8-didehydro-4,5alpha-epoxy-17-methylmorphinan-3,6alpha-diol": "4,5alpha-epoxy-17-methyl-7,8-didehydromorphinan-3,6alpha-diol",
