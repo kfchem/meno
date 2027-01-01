@@ -614,6 +614,8 @@ function configured(p: Piece, name: string): Lettered {
       const open = all.length > 1 ? all.filter((f) => !saidWithin(m, f)) : all;
       const row = marks.filter((x) => x.atom == null && x.from === m.from && x.to === m.to && (x.label === "E" || x.label === "Z") === onBond);
       const each = open.length > 1 ? inRow(row.map((x) => x.label), open.map((f) => ({ ...f, atoms: f.bond != null ? [draft.bonds[f.bond].a, draft.bonds[f.bond].b] : [f.atom!] })), p.places) : open;
+      // (each E or Z has a double bond of its own, P-91.2.1.1: "(E,E)" is not said where one is left)
+      if (onBond && all.length && row.length > all.length) stop(say.notACentre(m.label, m.locant));
       const eitherWay = row.length === 1 ? !!m.both : row.length === 2 && row[0].label === "R" && row[1].label === "S" && !m.both;
       if (!each) throw new NotBuilt(eitherWay ? say.racemicOrEach : say.manyCentres(m.both ?? m.label), 0, name.length, true);
       const at = open.length > 1 ? each[row.indexOf(m)] : each[0];
