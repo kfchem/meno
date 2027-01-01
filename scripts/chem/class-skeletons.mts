@@ -27,9 +27,22 @@ const NOT_SAID: Record<string, readonly string[]> = { labdane: ["17", "20"] };
 
 const byLocant = (p: string, q: string) => p.localeCompare(q, "en", { numeric: true });
 
+/** The numbers the source leaves out because they can be no others: of an atom it numbers not, between the atoms n - 1 and n + 1, where no atom has n. */
+function leftOut(p: Read): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const { n } of p.atoms) {
+    if (!n.startsWith("?")) continue;
+    const beside = p.bonds.flatMap(([a, b]) => (a === n ? [Number(b)] : b === n ? [Number(a)] : [])).sort((x, y) => x - y);
+    const own = String(beside[0] + 1);
+    if (beside.length === 2 && beside[1] - beside[0] === 2 && p.atoms.every((a) => a.n !== own)) out.set(n, own);
+  }
+  return out;
+}
+
 function read(path: string, name: string): Read {
   const p = JSON.parse(readFileSync(path, "utf8")) as Read;
-  const said = (n: string) => (NOT_SAID[name]?.includes(n) ? `?${n}` : n);
+  const own = leftOut(p);
+  const said = (n: string) => (NOT_SAID[name]?.includes(n) ? `?${n}` : (own.get(n) ?? n));
   return { ...p, atoms: p.atoms.map((a) => ({ ...a, n: said(a.n) })), bonds: p.bonds.map(([a, b, ...rest]) => [said(a), said(b), ...rest]) };
 }
 

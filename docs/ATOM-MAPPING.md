@@ -1142,8 +1142,9 @@ touched: they are made with the systematic numbers (./locants).
   Names 2013, Appendix 3, *Structures for alkaloids, steroids, terpenoids
   and similar compounds*, each read twice and written by
   scripts/chem/class-skeletons.mts where both readings agree. An atom the
-  source gives no number shows none: lanostane's 15, cardanolide's 7 and
-  15. Labdane's two CH3 on C8 and C10 show none either: the source numbers
+  source gives no number has the one it can only have where it stands
+  between two that leave one out (lanostane's 15, between 14 and 16),
+  and shows none elsewhere (spirostan's two O). Labdane's two CH3 on C8 and C10 show none either: the source numbers
   them the other way round from its other diterpenes. Menthane, one ring
   and its chains, is left to the systematic numbers, and so is fenchane,
   whose numbers in the source would make fenchone's C=O 6, not the 2 of
