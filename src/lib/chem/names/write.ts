@@ -970,7 +970,7 @@ class Writer {
     return found.length === 1 ? { row: found[0].row, part: this.part(found[0].c, found[0].o) } : null;
   }
 
-  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
+  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2), an amide of nitric or nitrous acid, which is senior to amines and imines (P-67.1.2.6.3), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
   unranked(): boolean {
     const chalcogen = (x: number) => /^(O|S|Se|Te)$/.test(this.m.atoms[x].el) && !this.near[x].some((n) => n.order > 1);
     const large = (a: number, b: number) => {
@@ -979,6 +979,9 @@ class Writer {
       return (far.get(b) ?? 0) > 6;
     };
     if (this.m.bonds.some((b, i) => (chalcogen(b.a) && chalcogen(b.b) && !this.inRing(b.a, b.b)) || (b.order === 2 && b.stereo && !this.sides.has(i) && large(b.a, b.b)))) return true;
+    const oxo = (x: number) => this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O");
+    const nitramide = (x: number) => this.m.atoms[x].el === "N" && !oxo(x) && this.near[x].every((n) => !this.inRing(x, n.to)) && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && oxo(n.to));
+    if (this.m.atoms.some((_, x) => nitramide(x))) return true;
     const { orbit } = symmetryOrbits({ atoms: this.m.atoms.map((a) => ({ ...a, tetra: undefined })), bonds: this.m.bonds.map((b) => ({ ...b, stereo: undefined })) });
     const stated = [...this.centres.keys()];
     return stated.some((c) => orbit.some((o, x) => o === orbit[c] && !this.centres.has(x))) && stated.some((c) => new Set(this.near[c].map((n) => orbit[n.to])).size < this.near[c].length);

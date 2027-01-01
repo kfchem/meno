@@ -40,3 +40,9 @@ it.each([
   [true, "4-(hydroxyimino)pentanoic acid", "CC(=NO)CCC(=O)O"],
   [true, "4-(carbamimidoylamino)butanoic acid", "NC(=N)NCCCC(=O)O"],
 ])("a group with an imine's carbon: preferred %s, %s", (preferred, name, smiles) => expect(written(smiles)).toEqual({ name, preferred }));
+
+// (an amide of nitric acid is senior to an imine and to a ring, P-67.1.2.6.3: "N-(piperidin-2-ylidene)nitramide", not built)
+it.each([
+  [false, "2-(nitroimino)piperidine", "O=[N+]([O-])N=C1CCCCN1"],
+  [true, "1-nitropiperidine", "O=[N+]([O-])N1CCCCC1"],
+])("a nitro or nitroso group on nitrogen: preferred %s, %s", (preferred, name, smiles) => expect(written(smiles)).toEqual({ name, preferred }));
