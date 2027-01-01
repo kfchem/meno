@@ -34,7 +34,8 @@ const READ: [string, string][] = [
   ["methyl L-aspartyl-L-phenylalaninate", "N[C@@H](CC(=O)O)C(=O)N[C@@H](Cc1ccccc1)C(=O)OC"],
   ["O-benzyl-L-seryl-O-tert-butyl-L-threonine", "N[C@@H](COCc9ccccc9)C(=O)N[C@@H]([C@@H](C)OC(C)(C)C)C(=O)O"],
   ["glycyl-N-methyl-L-alanine", "NCC(=O)N(C)[C@@H](C)C(=O)O"],
-  ["beta-alanyl-L-histidine", "NCCC(=O)N[C@@H](Cc1c[nH]cn1)C(=O)O"],
+  ["glycyl-\u03b2-alanine", "NCC(=O)NCCC(=O)O"],
+  ["\u03b2-alanyl-L-histidine", "NCCC(=O)N[C@@H](Cc1c[nH]cn1)C(=O)O"],
   ["O4-tert-butyl-L-aspartylglycine", "N[C@@H](CC(=O)OC(C)(C)C)C(=O)NCC(=O)O"],
   ["5-oxo-L-prolyl-L-alaninamide", "N1C(=O)CC[C@H]1C(=O)N[C@@H](C)C(=O)N"],
 ];

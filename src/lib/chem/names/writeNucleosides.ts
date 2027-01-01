@@ -14,6 +14,7 @@ type Near = { to: number; order: number }[][];
 type Prefix = { places: string[]; on: string; part: ReturnType<Groups["part"]>; pairs: boolean };
 type Phosphate = { places: number[]; n: number; ring: boolean; on: string };
 
+const HALOGEN = /^(F|Cl|Br|I)$/;
 const SULFUR = new RegExp(`^(\\d)-${THIO}`);
 /** The bases that a kept nucleoside has, the largest first: thymine before the uracil that is in it. */
 const LAID = Object.entries(NUCLEOSIDES).flatMap(([word, n]) =>
@@ -75,6 +76,10 @@ export function nucleosideDrafted(m: IdentityInput, groupsIn: (m: IdentityInput)
   const acid = m.atoms.map((a, i) => a.el === "P" && near[i].length === 4 && near[i].every((n) => m.atoms[n.to].el === "O") && near[i].filter((n) => n.order === 2).length === 1);
   const ester = (p: number, o: number) => acid[p] && near[o].some((n) => m.atoms[n.to].el === "C");
   const bare = (b: IdentityInput["bonds"][number]) => ester(b.a, b.b) || ester(b.b, b.a);
+  // (a carbon of the sugar with two halogens is first read as one without OH, "2'-deoxy-2',2'-difluoro-")
+  const halogens = (i: number) => near[i].filter((n) => HALOGEN.test(m.atoms[n.to].el)).map((n) => n.to);
+  const twice = new Map(m.atoms.flatMap((a, i): [number, number[]][] => (a.el === "C" && near[i].length === 4 && halogens(i).length === 2 ? [[i, halogens(i)]] : [])));
+  const pair = (b: IdentityInput["bonds"][number]) => !!twice.get(b.a)?.includes(b.b) || !!twice.get(b.b)?.includes(b.a);
   let refused: { none: string } | null = null;
   for (const base of LAID) for (const b of m.bonds) for (const [c, x] of [[b.a, b.b], [b.b, b.a]]) {
     if (b.order !== 1 || m.atoms[c].el !== "C" || !near[c].some((n) => m.atoms[n.to].el === "O")) continue;
@@ -82,7 +87,7 @@ export function nucleosideDrafted(m: IdentityInput, groupsIn: (m: IdentityInput)
     if (!on) continue;
     // (the groups are named where neither phosphorus nor a base's sulfur is, whose own classes have no names)
     const groups = () => groupsIn(partWith({ ...m, atoms: m.atoms.map((a, i) => (base.thio && on.includes(i) && a.el === "S" ? { ...a, el: "O" } : a)) }, c, bare));
-    const alone = partWith({ ...m, atoms: m.atoms.map((a, i) => (i === x ? { el: "O", hs: 1 } : a)) }, c, (y) => bare(y) || (y !== b && (y.a === x || y.b === x)));
+    const alone = partWith({ ...m, atoms: m.atoms.map((a, i) => (i === x ? { el: "O", hs: 1 } : twice.has(i) ? { ...a, hs: 2 } : a)) }, c, (y) => bare(y) || pair(y) || (y !== b && (y.a === x || y.b === x)));
     const sugar = furanoseAt(alone, c, groups);
     if (!sugar) continue;
     if ("none" in sugar) { refused = sugar; continue; }
@@ -97,6 +102,7 @@ export function nucleosideDrafted(m: IdentityInput, groupsIn: (m: IdentityInput)
       if (same) same.places.push(place);
       else all.push({ places: [place], on: "", part, pairs: false });
     };
+    sugar.at.forEach((a, i) => { for (const f of twice.get(a) ?? []) add(`${i}'`, say1.part(f, a)); });
     if (base.thio) add(base.thio, { text: THIO, plain: true, grouped: false });
     for (let i = 0; i < on.length; i++) for (const n of near[on[i]]) {
       if (n.to === c || on.includes(n.to)) continue;

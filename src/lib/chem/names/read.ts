@@ -13,13 +13,14 @@ import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
+import { signRead } from "./signs";
 import { steroidSaid } from "./steroidNames";
 import { ketalized, type Ketals } from "./ketals";
 import { sugarNamed } from "./sugars";
 import { ALKALOIDS } from "./table/alkaloids";
 import { UNCLEAR } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
-import { HANDS_OF_ACIDS, SIGN_OF_D } from "./table/sugars";
+import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
 import { handAtWord } from "./table/amino";
@@ -33,9 +34,6 @@ export type NameRead = { readings: Reading[] } | { stopped: Stopped };
 /** Names with a reader of their own, the longest first: said where one stops among its letters because of what stands beside it. */
 const KEPT = [...Object.keys(ALKALOIDS), ...Object.keys(STEROID_NAMES)].sort((a, b) => b.length - a.length);
 
-/** "L-(+)-lactic acid": a hand and the sign after it, as labels have them. */
-const SIGNED = /(^|-)([DL])-\(([+\-\u2212])\)-(?=(.+)$)/;
-
 export function readName(typed: string): NameRead {
   const lead = typed.length - typed.trimStart().length;
   const name = typed.trim();
@@ -43,18 +41,8 @@ export function readName(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
-  const signed = SIGNED.exec(name);
-  if (signed) {
-    // (the hand says the compound; the sign is held against it where it is known)
-    const [all, front, hand, sign, rest] = signed;
-    const known = SIGN_OF_D[rest.toLowerCase()];
-    const right = known && (hand === "D" ? known : known === "+" ? "-" : "+");
-    if (right && right !== sign.replace("\u2212", "-")) return stopped(say.signAgainstHand(hand, rest, right), signed.index, name.length);
-    const r = readName(name.slice(0, signed.index) + front + hand + "-" + rest);
-    const from = signed.index + all.length;
-    const moved = (i: number) => (i + 4 >= from ? i + 4 : i);
-    return "stopped" in r ? stopped(r.stopped.said, moved(r.stopped.at), moved(r.stopped.to)) : r;
-  }
+  const bySign = signRead(name, readName, (input) => eachOnce([input])[0]);
+  if (bySign) return "stopped" in bySign ? stopped(bySign.stopped.said, bySign.stopped.at, bySign.stopped.to) : bySign;
   const steroid = steroidSaid(name) ?? alkaloidSaid(name);
   if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
   if (steroid) {
@@ -92,13 +80,13 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
 /** Every hand of it the other way. */
 const mirrored = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
 
-/** "L-tartaric acid", "D-lactate": the hand and the acid's stem. */
-const HANDED_ACID = new RegExp(`^([DL])-(?=(${Object.keys(HANDS_OF_ACIDS).join("|")})(?:ic acid|ate)$)`);
+/** "L-tartaric acid", "D-lactate", "DL-malate": the hand and the acid's stem. */
+const HANDED_ACID = new RegExp(`^(.* )?(DL|[DL])-(?=(${Object.keys(HANDS_OF_ACIDS).join("|")})(?:ic acid|ate)$)`);
 
 /** ... and where it is not read, with the hand of an amino acid moved past the groups it stands before. */
 function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
   const acid = HANDED_ACID.exec(name);
-  if (acid) return readPart(`${HANDS_OF_ACIDS[acid[2]][acid[1] as "D" | "L"]}-${name.slice(2)}`, ...more);
+  if (acid) return readPart(`${acid[1] ?? ""}${HANDS_OF_ACIDS[acid[3]][acid[2] as "D" | "L" | "DL"]}-${name.slice(acid[0].length)}`, ...more);
   const other = name.toLowerCase().indexOf(MIRROR);
   if (other >= 0 && (!other || /[- ]/.test(name[other - 1]))) {
     // (it stands at the front of the whole name, P-101.8.1; further in, what is said before it may be meant either way)

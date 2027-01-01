@@ -85,6 +85,7 @@ const ACIDS: Acid[] = [
   ["nicotin", "C(=O)C1=CN=CC=C1", ["", "", "3", "2", "1", "6", "5", "4"], GENERAL, "general", null, none],
   ["isonicotin", "C(=O)C1=CC=NC=C1", ["", "", "4", "3", "2", "1", "6", "5"], GENERAL, "general", null, none],
   ["lact", "C(=O)C(O)C", ["", "", "2", "", "3"], "P-65.1.1.2.3", "general", null, none],
+  ["mal", "C(=O)C(O)CC(=O)O", ["", "", "2", "", "3", "", "", ""], GENERAL, "read", null, none],
   ["glycer", "C(=O)C(O)CO", ["", "", "2", "", "3", ""], "P-65.1.1.2.3", "general", null, none],
   ["pyruv", "C(=O)C(=O)C", ["", "", "2", "", "3"], "P-65.1.1.2.3", "general", null, none],
   ["tartar", "C(=O)C(O)C(O)C(=O)O", ["", "", "2", "", "3", "", "", "", ""], "P-65.1.1.2.3", "general", null, none],

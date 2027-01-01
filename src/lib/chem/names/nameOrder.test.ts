@@ -18,7 +18,7 @@ const AMINO_FIRST: readonly (readonly [smiles: string, name: string])[] = [
   ["N[C@@H]([C@@H](C)CC)C(=O)O", "L-isoleucine"],
   ["N[C@@H]([C@H](C)O)C(=O)O", "L-allothreonine"],
   ["N1CCC[C@H]1C(=O)O", "L-proline"],
-  ["NCCC(=O)O", "beta-alanine"],
+  ["NCCC(=O)O", "\u03b2-alanine"],
   ["N[C@@H](CC(=O)N)C(=O)O", "L-asparagine"],
   ["N[C@@H](CCC(=O)O)C(=O)O", "L-glutamic acid"],
   // esters (P-103.2.6)
@@ -41,7 +41,7 @@ const AMINO_FIRST: readonly (readonly [smiles: string, name: string])[] = [
   ["N[C@@H](CCCCNC(=O)OC(C)(C)C)C(=O)O", "N6-(tert-butoxycarbonyl)-L-lysine"],
   ["N1C[C@H](O)C[C@H]1C(=O)O", "(4R)-4-hydroxy-L-proline"],
   // (the acid, not the ester, is the one the name ends in, P-41)
-  ["COC(=O)CNCCC(=O)O", "N-(2-methoxy-2-oxoethyl)-beta-alanine"],
+  ["COC(=O)CNCCC(=O)O", "N-(2-methoxy-2-oxoethyl)-\u03b2-alanine"],
   // salts
   ["N[C@@H](CC1=CC=CC=C1)C(=O)OC.Cl", "methyl L-phenylalaninate hydrochloride"],
   ["NCC(=O)OCC.Cl", "ethyl glycinate hydrochloride"],
@@ -66,6 +66,10 @@ describe("amino acids", () => {
     expect("stopped" in read ? read.stopped.said : read.readings[0].identity).toBe(identity(m).text);
     expect(names(m)[0]).toEqual({ name, preferred: false, kind: "class" });
     expect(names(m).slice(1)).toEqual([{ ...writeName(m), preferred: false, kind: "systematic" }]);
+  });
+  it("writes the letter of \u03b2-alanine after another residue with its hyphen", () => {
+    expect(names(smilesInput("NCC(=O)NCCC(=O)O")!)[0].name).toBe("glycyl-\u03b2-alanine");
+    expect(names(smilesInput("NCCC(=O)N[C@@H](CC1=CNC=N1)C(=O)O")!)[0].name).toBe("\u03b2-alanyl-L-histidine");
   });
   it.each(AMINO_NOT)("%s has its systematic name only", (smiles) => expect(order(smiles)).toEqual(["systematic"]));
   it("says DL of the two hands in equal parts alone", () => {

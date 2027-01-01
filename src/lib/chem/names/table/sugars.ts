@@ -24,8 +24,8 @@ export const KEPT_SUGARS: Readonly<Record<string, KeptSugar>> = Object.fromEntri
   ...aldoses(6, { all: "allo", altr: "altro", gluc: "gluco", mann: "manno", gul: "gulo", id: "ido", galact: "galacto", tal: "talo" }),
   ...ketoses(4, { erythrul: "glycero" }),
   ...ketoses(5, { ribul: "erythro", xylul: "threo" }),
-  ...ketoses(6, { psic: "ribo", fruct: "arabino", sorb: "xylo", tagat: "lyxo" }),
-  ...[changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6)].map(([stem, row]): [string, KeptSugar] => [stem, { ...row, found: "L" }]),
+  ...ketoses(6, { psic: "ribo", fruct: "arabino", tagat: "lyxo" }),
+  ...[changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6), ...ketoses(6, { sorb: "xylo" })].map(([stem, row]): [string, KeptSugar] => [stem, { ...row, found: "L" }]),
   changed("quinov", "gluco", 6, 6), changed("deoxyrib", "ribo", 5, 2),
 ]);
 
@@ -72,9 +72,18 @@ export const ASCORBIC_NAME = "threo-hex-2-enono-1,4-lactone";
 
 /** The sign of the D compound, where it is the same in every usual solvent (that of the L compound is the other one). */
 export const SIGN_OF_D: Readonly<Record<string, "+" | "-">> = {
-  glucose: "+", galactose: "+", mannose: "+", xylose: "+", fructose: "-", ribose: "-", arabinose: "-", glyceraldehyde: "+",
-  "tartaric acid": "-", "lactic acid": "-",
+  glucose: "+", galactose: "+", mannose: "+", xylose: "+", fructose: "-", ribose: "-", arabinose: "-", glyceraldehyde: "+", sorbose: "+", fucose: "+",
+  "tartaric acid": "-", "dimethyl tartrate": "-", "diethyl tartrate": "-", "diisopropyl tartrate": "-",
+  // (an ester's sign is its own: L-lactic acid is (+), its methyl and ethyl esters (-))
+  "lactic acid": "-", "methyl lactate": "+", "ethyl lactate": "+", "malic acid": "+", "dimethyl malate": "+", "diethyl malate": "+",
+  "mandelic acid": "-", "methyl mandelate": "-", "ethyl mandelate": "-",
+  // (of the amino acids those with one sign in water and in acid; leucine, serine, cysteine, methionine, histidine, asparagine and tryptophan have two)
+  alanine: "-", valine: "-", isoleucine: "-", lysine: "-", ornithine: "-", arginine: "-", glutamine: "-", "glutamic acid": "-", "aspartic acid": "-",
+  proline: "+", phenylalanine: "+", tyrosine: "+", threonine: "+",
 };
 
-/** Hydroxy acids whose D and L are fixed by use, as the name with R and S that is read for the D and for the L compound. */
-export const HANDS_OF_ACIDS: Readonly<Record<string, { D: string; L: string }>> = { tartar: { D: "(2S,3S)", L: "(2R,3R)" }, tartr: { D: "(2S,3S)", L: "(2R,3R)" }, lact: { D: "(2R)", L: "(2S)" }, mal: { D: "(2R)", L: "(2S)" } };
+/** Hydroxy acids whose D and L are fixed by use, as the name with R and S that is read for the D compound, for the L compound and for both. */
+const handsOf = (D: string, L: string) => ({ D, L, DL: `rac-${D}` });
+export const HANDS_OF_ACIDS: Readonly<Record<string, Readonly<Record<"D" | "L" | "DL", string>>>> = {
+  tartar: handsOf("(2S,3S)", "(2R,3R)"), tartr: handsOf("(2S,3S)", "(2R,3R)"), lact: handsOf("(2R)", "(2S)"), mal: handsOf("(2R)", "(2S)"), mandel: handsOf("(R)", "(S)"),
+};

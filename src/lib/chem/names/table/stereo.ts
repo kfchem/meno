@@ -10,6 +10,11 @@ export const STEREO: Row[] = [
   ...["(+)-", "(-)-", "(\u00b1)-"].map((word): Row => ({ word, kind: "stereo", rule: "P-101.8.3", status: "read", source: "read" })),
 ];
 
+/** The words for a racemate before a name, as they are typed (P-93.1.3, P-103.1.3.1), and the sign that is read before any name; the word for a compound that is its own mirror image (P-102.5.6.5.2). */
+export const RACEMIC: readonly string[] = ["DL", "D,L", "dl", "d,l", "rac", "(\u00b1)", "(+-)", "(+/-)"];
+export const RACEMIC_SIGN = "(\u00b1)";
+export const MESO = "meso-";
+
 /** The words of a name set in italics, before a hyphen (P-16.6.4). */
 export const ITALIC: { word: string; rule: string }[] = [
   { word: "tert", rule: "P-29.6.3" },
