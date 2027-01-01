@@ -41,6 +41,9 @@ describe("one name in every order of the atoms", () => {
     ["CNCN", ["N-methylmethanediamine"]],
     // (a parent that is its own mirror image)
     ["CN1[C@@H]2CC[C@H]1CC(=O)C2", ["tropan-3-one", "(1R,5S)-8-methyl-8-azabicyclo[3.2.1]octan-3-one"]],
+    // (a parent numbered alike from either side, with a hand in what it carries; and one that is a mirror image in each way)
+    ["CN1[C@@H]2CC[C@H]1C[C@@H](C2)OC(=O)[C@@H](O)C", ["tropan-3β-yl (2S)-2-hydroxypropanoate", "(1R,3s,5S)-8-methyl-8-azabicyclo[3.2.1]octan-3-yl (2S)-2-hydroxypropanoate"]],
+    ["CN1[C@H]2C[C@H](O)[C@@H]1CC(=O)C2", ["ent-6α-hydroxytropan-3-one", "(1S,5S,6S)-6-hydroxy-8-methyl-8-azabicyclo[3.2.1]octan-3-one"]],
     // (more small rings than a smallest set has)
     ["C12CC3CCC1CC3CC2", ["tricyclo[4.4.0.0^3,8]decane (preferred)"]],
     ["C1CC2(CC3)CCC3(CC2)CCCCCCCCC1", ["tricyclo[11.2.2.2^1,13]nonadecane (preferred)"]],

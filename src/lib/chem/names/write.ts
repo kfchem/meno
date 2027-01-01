@@ -1390,8 +1390,7 @@ function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass
       const plain = s.none === say.noSteroid || !("none" in other) ? other : s;
       const turned = "none" in plain && plain.none === say.mirrored && s.none === say.noSteroid;
       const own = turned ? naturalOf(mirrorOf(m)) : plain;
-      // (tropinone laid on its parent the other way round is its own mirror image, and no "ent-")
-      if (!("none" in own)) return { name: (turned && identity(own.m).text !== identity(m).text ? MIRROR : "") + new Writer(own.m, false, undefined, true).onSteroid({ ...own.s, natural: true }), sure: false, of: "terpene or alkaloid", operations: own.s.operations };
+      if (!("none" in own)) return { name: (turned ? MIRROR : "") + new Writer(own.m, false, undefined, true).onSteroid({ ...own.s, natural: true }), sure: false, of: "terpene or alkaloid", operations: own.s.operations };
       if (own.none !== say.noSteroid) return own;
       const sugar = s.none === say.noSteroid ? carbohydrateDrafted(m) : null;
       if (!sugar || "none" in sugar) return sugar ?? s;
