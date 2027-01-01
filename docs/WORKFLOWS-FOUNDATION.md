@@ -1453,8 +1453,9 @@ RDKit is in the script and the fixture only, never in core.
 #### Whether one structure holds another (2026-11-04)
 
 Meno's own substructure search (`src/lib/chem/substructure.ts`,
-`holdsSubstructure`), for a conversation's search of the page and, later,
-for queries written as SMARTS. It finds each atom of the structure asked
+`holdsSubstructure`), for a conversation's search of the page; a pattern
+written as SMARTS has a matcher and rules of its own (FILE-IO.md,
+*SMARTS*). It finds each atom of the structure asked
 for (the query) among the atoms of the other (the target), one to one,
 with every bond between query atoms a bond between their matches. A
 target's further atoms and bonds are no matter: it is not an induced match.

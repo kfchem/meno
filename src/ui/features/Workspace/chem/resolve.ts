@@ -38,6 +38,7 @@ import { hyphened, peptideOfLetters, peptideRead, type PeptideRead } from "../..
 import { isCommonCompound } from "../../../../lib/chem/reagents";
 import { residueAfterGroup, residueByLetter, residueRead, residueWays } from "../../../../lib/chem/residueTable";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { labelReading, readLabel } from "../utils/labelTyping";
@@ -70,6 +71,12 @@ export type Resolved = { readings: Reading[]; problem?: string; asks?: string };
  * read as a ring too, a whole one (`"molecule"`) or a group joined by one of its atoms (`"group"`) - `ringReading`.
  */
 export function resolve(typed: string, where: Where, rings?: Where): Resolved {
+  // (a SMILES with the block between bars after it is a molecule and nothing else: no group to join by a "*" of it, no name to look up)
+  const { smiles, block, rest } = withBlock(typed.normalize("NFKC"));
+  if (block && !rest.trim()) {
+    const whole = where === "group" ? null : smilesMolecule(smiles, true);
+    return { readings: whole ? [{ typed, as: "smiles", label: `${smiles} ${block}`, group: whole, formula: structureFormula(whole) }] : [] };
+  }
   const ring = rings ? ringReading(typed, rings) : null;
   if (ring) return { readings: [ring] };
   return where === "group" ? asGroup(typed) : asMolecule(typed);
@@ -399,14 +406,14 @@ function wholeLabel(typed: string, label: string): Reading | null {
  * SMILES pasted is) - or null where it is none: "BnBr" has an aromatic
  * nitrogen outside any ring, and is a label.
  */
-function smilesMolecule(text: string): GroupStructure | null {
+function smilesMolecule(text: string, open = false): GroupStructure | null {
   let read: Smiles;
   try {
     read = readSmiles(text);
   } catch {
     return null;
   }
-  if (!read.atoms.length || read.atoms.some((a) => a.el === "*")) return null;
+  if (!read.atoms.length || (!open && read.atoms.some((a) => a.el === "*"))) return null;
   // (an aromatic atom is in a ring of aromatic bonds: two of them at least)
   const aromaticBonds = read.atoms.map(() => 0);
   for (const b of read.bonds) {

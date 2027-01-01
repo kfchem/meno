@@ -9,6 +9,8 @@ import { givenOf, type Given } from "./givenConfiguration";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { readSmiles } from "../../../../lib/chem/smiles";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
+import { blockUnshown } from "../utils/smilesDrawn";
 import { allylsLeft } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
@@ -103,17 +105,15 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   return (await smilesByPlugin(text, style, after, signal)) ?? smilesLaidOut(text, style, after, signal);
 }
 
-/** Text after the first space that ends a SMILES. */
-const AFTER_SPACE = /^[ \t\r\n]*[^ \t\r\n]+[ \t\r\n]+[^ \t\r\n]/;
-
 /**
  * A SMILES read and drawn by the plugin the chemist chose for it (lib/calc/reading `smilesDrawn`), laid out by Meno's engine from that
  * drawing (`drawingOf`), or why the plugin did not; null where Meno does it: nobody chose one that is here to. Text after a space, where it is
- * refused (`after`), is refused by Meno whoever draws. Dropped with `signal`.
+ * refused (`after`), is refused by Meno whoever draws. The block between bars after a SMILES is no part of what a plugin is given, and what it
+ * says is said beside the drawing (utils/smilesDrawn `blockUnshown`). Dropped with `signal`.
  */
 export async function smilesByPlugin(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<SmilesLaidOut | null> {
-  const smiles = smilesOf(text);
-  if (!smiles || (after === "refuse" && AFTER_SPACE.test(text))) return null;
+  const { smiles, block, rest } = withBlock(text);
+  if (!smiles || (after === "refuse" && rest.trim())) return null;
   const answer = await reading()
     .smilesDrawn(smiles, signal)
     .catch((e: unknown) => {
@@ -121,7 +121,18 @@ export async function smilesByPlugin(text: string, style?: DrawingStyle, after: 
     });
   if (!answer) return null;
   if (signal?.aborted) throw new LetGo();
-  return drawingOf(answer.molblock, style, givenOf(undefined, answer.configuration), undefined, signal);
+  const drawn = await drawingOf(answer.molblock, style, givenOf(undefined, answer.configuration), undefined, signal);
+  const unshown = block ? blockSaid(text, after) : [];
+  return unshown.length ? { ...drawn, unshown } : drawn;
+}
+
+/** What is said of the block after the SMILES in `text` beside a drawing that holds nothing of it: what it says, or, where Meno's reader does not read the text, that it says something. */
+function blockSaid(text: string, after: AfterSpace): string[] {
+  try {
+    return blockUnshown(readSmiles(text, { after, block: true }), false);
+  } catch {
+    return ["What the text says after the SMILES, between bars, is not drawn."];
+  }
 }
 
 /**

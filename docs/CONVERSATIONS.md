@@ -352,7 +352,8 @@ model could ask the person instead.
 **To search** - Meno's judgements, so core:
 - the same compound, by Meno's identity (`identityKey`);
 - a substructure, by Meno's own matcher (WORKFLOWS-FOUNDATION.md, *Whether one structure holds another*). A search that stops at its limit says it could not tell, never "not found".
-- Similarity, properties, searches in 3D and SMARTS queries come in stage 2.
+- a pattern, by Meno's own reading of SMARTS (FILE-IO.md, *SMARTS*): `{"smarts": "[NX3;H1]C=O", "how": "matches"}`. A pattern not read is said to be one, with where. It is looked for in each structure by at most 10,000 steps, and one it stops at is one it could not tell; between structures the page's thread is given back.
+- Similarity, properties and searches in 3D come in stage 2.
 
 **To ask** - where it may read:
 - `ask`: a question put to the person by one structure in scope, answered by the atom they pick in it, by the name `read` and `put` give it - or none. The person picks, never the tool.
@@ -646,7 +647,7 @@ Each is independent, from main, with its tests and its part of this file.
 
 Stage 2: a model run on the person's own machine;
 confirming each change; structures read from PDFs; similarity and searches
-in 3D; SMARTS; notes kept across conversations; the question of a right to
+in 3D; notes kept across conversations; the question of a right to
 run.
 
 ## Decided (2026-11-04)

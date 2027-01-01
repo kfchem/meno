@@ -1800,7 +1800,8 @@ reader and laid out by its engine, centred where the double-click was, its
 rings level there (above), and selected, as a paste is - no plugin set up, started or asked for it, the
 first time as every time. Text after a space is refused there, naming
 it, as a field a person types in refuses it (FILE-IO.md, item 13 of *What
-is unclear today*). What went wrong is said under the field, in the
+is unclear today*) - but for the block between bars that is part of a
+SMILES, `|&1:1|` (FILE-IO.md, *The block between bars after a SMILES*). What went wrong is said under the field, in the
 reader's words about the SMILES itself, and the characters at fault are
 selected in the field, to be typed over - a
 formula written for it (each element once, a count after one; a SMILES
