@@ -145,12 +145,20 @@ export const KEPT_PREFIXES: Row[] = [
   row("glycolamido", "prefix", "*NC(=O)CO", "P-66.1.1.4.3", "general", ["N", "", "", "2", ""]),
   row("benzamido", "prefix", `*NC(=O)${RING}`, "P-66.1.1.4.3", "preferred", ["N", "", "", ...SIX]),
   row("piperidino", "prefix", "*N1CCCCC1", "P-63.2.2.1.1", "general", SIX),
+  // (the other rings held by their nitrogen in the same older way: morpholin-4-yl, pyrrolidin-1-yl, piperazin-1-yl)
+  row("morpholino", "prefix", "*N1CCOCC1", "P-29.3.3", "read", ["4", "3", "2", "1", "6", "5"]),
+  row("thiomorpholino", "prefix", "*N1CCSCC1", "P-29.3.3", "read", ["4", "3", "2", "1", "6", "5"]),
+  row("pyrrolidino", "prefix", "*N1CCCC1", "P-29.3.3", "read", ["1", "2", "3", "4", "5"]),
+  row("piperazino", "prefix", "*N1CCNCC1", "P-29.3.3", "read", SIX),
   row("acetoxy", "prefix", "*OC(=O)C", "P-65.6.3.2.3", "general", ["", "", "", "2"]),
   row("seleno", "prefix", "*[SeH]", "P-63.2.2.1.2", "general", ["*"], { needs: "a group" }),
   row("selanyl", "prefix", "*[SeH]", "P-63.2.2.1.2", "preferred", ["Se"]),
   row("disulfanyl", "prefix", "*SS", "P-63.1.5", "preferred", ["1", "2"]),
   row("sulfonyl", "prefix", "*S(=O)=O", "P-65.3.2.2.2", "general", ["*", "", ""], { needs: "a group" }),
   row("sulfinyl", "prefix", "*S=O", "P-65.3.2.2.2", "general", ["*", ""], { needs: "a group" }),
+  row("sulfonimidoyl", "prefix", "*S(=O)=N", "P-65.3.2.2.2", "general", ["*", "", ""], { needs: "a group", also: { S: "*" } }),
+  // (the older "organylazo", a diazenyl with the group on its other nitrogen)
+  row("azo", "prefix", "*N=N", "P-68.3.1.3.2.2", "read", ["", "*"], { needs: "a group" }),
 ];
 
 const word = (w: string, structure: string, rule: string): Row => ({ word: w, kind: "class", structure, rule, status: "general", source: "read" });

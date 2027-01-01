@@ -46,6 +46,7 @@ const ISOFLAVANONE = parent(`O=C1C(${PHENYL_3})COC2=CC=CC=C12`, `- ${ON_ISOFLAVA
 const NEOFLAVAN = parent(`C1CC(${PHENYL_3})C2=CC=CC=C2O1`, `2 3 4 ${PRIMED} 4a 5 6 7 8 8a 1`);
 const COUMARIN = parent("O=C1C=CC2=CC=CC=C2O1", "- 2 3 4 4a 5 6 7 8 8a 1");
 const STILBENE = parent(`C(=C${PHENYL})${PHENYL}`, `\u03b1' \u03b1 1 2 3 4 5 6 ${PRIMED}`);
+const AZOBENZENE = parent(`N(=N${PHENYL})${PHENYL}`, `- - 1 2 3 4 5 6 ${PRIMED}`);
 const ON_CHALCONE = `- - \u03b1 \u03b2 1 2 3 4 5 6 ${PRIMED}`;
 const CHALCONE = parent(`O=C(C=C${PHENYL})${PHENYL}`, ON_CHALCONE);
 const DIHYDROCHALCONE = parent(`O=C(CC${PHENYL})${PHENYL}`, ON_CHALCONE);
@@ -86,6 +87,7 @@ const CLASSES: Row[] = [
   whole("chromone", parent("O=C1C=COC2=CC=CC=C12", "- 4 3 2 1 8a 8 7 6 5 4a")),
   whole("xanthone", parent("O=C1C2=CC=CC=C2OC2=CC=CC=C12", "- 9 9a 1 2 3 4 4a 10 10a 5 6 7 8 8a")),
   whole("acridone", parent("O=C1C2=CC=CC=C2NC2=CC=CC=C12", "- 9 9a 1 2 3 4 4a 10 10a 5 6 7 8 8a"), { also: { N: "10" } }),
+  ring("azobenzen(e)", AZOBENZENE, { rule: "P-68.3.1.3.2.1", source: "read" }),
   whole("stilbene", STILBENE, { rule: "P-31.1.3.4", source: "read" }),
 ];
 

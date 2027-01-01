@@ -110,6 +110,7 @@ export const SUFFIXES: Row[] = [
   suffix("carbonyl", "*C=O", { kind: "acyl", rule: "P-65.1.7.4.1" }),
   suffix("sulfonyl", "*S(=O)=O", { kind: "acyl", rule: "P-65.3.2.2.2" }),
   suffix("sulfinyl", "*S=O", { kind: "acyl", rule: "P-65.3.2.2.2" }),
+  suffix("sulfonimidoyl", "*S(=O)=N", { kind: "acyl", rule: "P-65.3.2.2.2" }),
   // (an amide's group held by its N: the last "e" of the amide's name turned into "o")
   ...([["amido", "*(=O)N", { at: "end" }], ["carboxamido", "*C(=O)N", {}], ["sulfonamido", "*S(=O)(=O)N", {}], ["sulfinamido", "*S(=O)N", {}]] as const).map(([w, s, more]) => suffix(w, s, { kind: "acyl", rule: "P-66.1.1.4.3", ...more })),
   suffix("oate", "*(=O)O", { kind: "ester", at: "end", rule: "P-65.6.3.2.1" }),
