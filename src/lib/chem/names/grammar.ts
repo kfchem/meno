@@ -123,7 +123,7 @@ export class Grammar {
   /** An ion of a salt (P-65.6.2, P-73, P-77.1): the whole text is its name. */
   ion(charge: "cation" | "anion"): Whole[] {
     const named = this.group(0).filter((g) => g.end === this.low.length && roleOf(g.group.core) === charge).map((g): Whole => ({ groups: [], name: g.group }));
-    return charge === "cation" ? named : [...named, ...this.esters(0, [], true).filter((w) => !("row" in w.name.core.base && w.name.core.base.row.kind === "class" && !partial(w.name.core.base.row))).map((w): Whole => ({ ...w, free: true }))];
+    return charge === "cation" ? named : [...named, ...this.esters(0, [], true).filter((w) => !("row" in w.name.core.base && w.name.core.base.row.kind === "class" && !(w.groups.length && partial(w.name.core.base.row)))).map((w): Whole => ({ ...w, free: true }))];
   }
 
   /** The groups of an ester, each a word of its own, then the acid (P-65.6.3.2.1). */
