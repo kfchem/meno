@@ -5,7 +5,7 @@
  */
 import { useEffect } from "react";
 import type { DocumentStore } from "../../../../lib/doc";
-import type { NameWritten } from "../../../../lib/chem/names/write";
+import type { NamesWritten } from "../../../../lib/chem/names/write";
 import { namesOfParts } from "../chem/namesOfDrawn";
 import { movingNow } from "../chem/crossings";
 import type { WorkspaceDocument } from "../document";
@@ -21,7 +21,7 @@ export const NAME_RESTS_MS = 250;
 const KEPT = 400;
 
 type Doc = Pick<DocumentStore<WorkspaceDocument>, "getState" | "subscribe" | "amend" | "lastChange">;
-type With = { ask?: (parts: readonly Model[], signal: AbortSignal) => Promise<NameWritten[]>; /** A press held, something being typed: asked once that is over. */ busy?: () => boolean; /** The page only looked at: nothing asked, nothing written. */ still?: () => boolean };
+type With = { ask?: (parts: readonly Model[], signal: AbortSignal) => Promise<NamesWritten[]>; /** A press held, something being typed: asked once that is over. */ busy?: () => boolean; /** The page only looked at: nothing asked, nothing written. */ still?: () => boolean };
 
 /** The names of `doc` followed from now on, till what it gives is called. */
 export function followNames(doc: Doc, { ask = namesOfParts, busy = () => false, still = () => false }: With = {}): () => void {
@@ -64,7 +64,7 @@ export function followNames(doc: Doc, { ask = namesOfParts, busy = () => false, 
       (names) => {
         if (own.signal.aborted) return;
         left = null;
-        names.forEach((n, i) => keep(keys[i].key, "name" in n ? n.name : ""));
+        names.forEach((n, i) => keep(keys[i].key, "names" in n ? n.names[0].name : ""));
         behind();
       },
       // (not to be had now: the words stand as they are till the structure is next changed)

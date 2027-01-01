@@ -194,3 +194,48 @@ describe("Copy as name, on the menu of whole structures", () => {
     expect(under((await mounted(whole, { clipboard: clipboard({ text: "ethanol" }) })).at)).toBe("");
   });
 });
+
+describe("a structure's two names, on Copy as name and on Add name", () => {
+  const whole = target({ selection: "here", drawing: true });
+  const [first, other] = ["17\u03b2-hydroxyandrost-4-en-3-one", "(a name of the systematic rules, as long as such names are)"];
+  const two: NamesOfDrawn = { text: first, each: [{ name: first, kind: "class" }, { name: other, kind: "systematic", said: "Said of it." }] };
+  const chevron = (b: FakeNode) => /(^| )opacity-100( |$)/.test(b.all("svg")[0]?.getAttribute("class") ?? "");
+
+  for (const name of ["Copy as name", "Add name"]) {
+    const given = (of: () => Promise<NamesOfDrawn>, took: (...a: unknown[]) => void): Partial<Given> =>
+      name === "Add name"
+        ? { nameRows: { of, add: took } }
+        : { clipboard: { onCut: none, onCopy: none, onCopySmiles: none, onPaste: none, onSelectAll: none, onCopyName: took, nameOf: of } };
+
+    it(`open in place under ${name}, and one pressed is taken and the menu done`, async () => {
+      const [took, onClose] = [vi.fn(), vi.fn()];
+      const { at } = await mounted(whole, { ...given(async () => two, took), onClose });
+      const b = row(at, name);
+      expect([chevron(b), b.getAttribute("aria-expanded"), b.textContent]).toEqual([true, "false", name]);
+      await pressed(b);
+      expect([took.mock.calls.length, onClose.mock.calls.length, b.getAttribute("aria-expanded")]).toEqual([0, 0, "true"]);
+      const rows = at.all("button").filter((x) => [first, other].includes(x.textContent ?? ""));
+      // (the first on top, each cut short in its line and whole in its tip)
+      expect(rows.map((x) => [x.textContent, x.getAttribute("data-tip"), /truncate/.test(x.all("span")[0].getAttribute("class") ?? "")])).toEqual([[first, first, true], [other, other, true]]);
+      expect(rows.map((x) => x.nextSibling?.textContent ?? "")).toEqual(["", "Said of it."]);
+      expect(broken(at)).toEqual([]);
+      await pressed(rows[1]);
+      expect(onClose.mock.calls.length).toBe(1);
+      expect(took.mock.calls).toEqual([name === "Add name" ? ["systematic"] : [other, "systematic"]]);
+    });
+
+    it(`are not waited for: ${name} pressed before they are known is done as with one name`, async () => {
+      const [took, onClose] = [vi.fn(), vi.fn()];
+      let come = (_: NamesOfDrawn) => {};
+      const { at } = await mounted(whole, { ...given(() => new Promise((r) => (come = r)), took), onClose });
+      const b = row(at, name);
+      const tall = b.getAttribute("class");
+      expect([chevron(b), b.getAttribute("aria-expanded")]).toEqual([false, null]);
+      await pressed(b);
+      expect([took.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
+      await act(async () => come(two));
+      // (the same button, as high as it was)
+      expect([row(at, name) === b, b.getAttribute("class") === tall, chevron(b)]).toEqual([true, true, true]);
+    });
+  }
+});

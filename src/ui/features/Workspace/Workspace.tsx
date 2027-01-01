@@ -4261,7 +4261,7 @@ function WorkspaceContent({
             onCut: () => void clip.cut(),
             onCopy: () => void clip.copy(),
             onCopySmiles: () => void clip.copySmiles(),
-            onCopyName: () => void clip.copyName(),
+            onCopyName: (name) => void clip.copyName(name),
             nameOf: clip.nameOf,
             onPaste: () => {
               askedNext();

@@ -4,7 +4,7 @@ import { wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
-import type { NameWritten } from "../../../../lib/chem/names/write";
+import type { NamesWritten } from "../../../../lib/chem/names/write";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
@@ -16,7 +16,7 @@ const atom = (id: number, x: number): Atom => ({ id, x, y: id % 2 ? 0 : 0.5, el:
 const bond = (id: number, a: number, b: number): Bond => ({ id, a, b, order: 1, stereo: "none" });
 const ALKANES = ["methane", "ethane", "propane", "butane", "pentane", "hexane", "heptane", "octane in several words"];
 /** By the number of its atoms; a chain of six has none. */
-const nameOf = (p: Model): NameWritten => (p.atoms.length === 6 ? { none: "Meno does not name this yet." } : { name: ALKANES[p.atoms.length - 1], preferred: true });
+const nameOf = (p: Model): NamesWritten => (p.atoms.length === 6 ? { none: "Meno does not name this yet." } : { names: [{ name: ALKANES[p.atoms.length - 1], preferred: true, kind: "systematic" }] });
 
 /** Propane (1-3) with its name, and a methane (9) well away with none; `asked` has the sizes of what was asked. */
 const page = ({ busy = () => false, slow = 0, text = "propane", of }: { busy?: () => boolean; slow?: number; text?: string; of?: string } = {}) => {
