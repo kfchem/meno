@@ -127,3 +127,27 @@ describe("alditols and the acids of sugars", () => {
   it.each(["meso-mannitol", "D-fructitol", "D-glucopyranitol", "D-glucono-1,6-thiolactone", "D-gluconate", "methyl D-glucarate", "aldehydo-D-glucitol", "pentaerythritol acid"])("%s is not read", (name) => expect("stopped" in readName(name)).toBe(true));
   it("leaves pentaerythritol what it was", () => expect(every("pentaerythritol")).toEqual([known("OCC(CO)(CO)CO")]));
 });
+
+/** Water less, and a double bond. */
+const LESS: [string, string][] = [
+  ["1,5-anhydro-D-galactitol", "O1C[C@H](O)[C@@H](O)[C@@H](O)[C@H]1CO"],
+  ["3,6-anhydro-2,4,5-tri-O-methyl-D-glucose", "O=C[C@H](OC)[C@@H]1[C@H](OC)[C@H](OC)CO1"],
+  ["1,6-anhydro-beta-D-glucopyranose", "O1[C@@H]2[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO2"],
+  ["D-glucal", "O1C=C[C@@H](O)[C@H](O)[C@H]1CO"],
+  ["1,5-anhydro-2-deoxy-D-arabino-hex-1-enitol", "O1C=C[C@@H](O)[C@H](O)[C@H]1CO"],
+  ["3,4,6-tri-O-acetyl-D-glucal", "O1C=C[C@@H](OC(C)=O)[C@H](OC(C)=O)[C@H]1COC(C)=O"],
+  ["D-galactal", "O1C=C[C@@H](O)[C@@H](O)[C@H]1CO"],
+  ["L-ascorbic acid", "O=C1C(O)=C(O)[C@H](O1)[C@@H](O)CO"],
+];
+const SAME_LESS: [string, string][] = [
+  ["1,5-anhydro-D-galactitol", "(2R,3R,4R,5S)-2-(hydroxymethyl)oxane-3,4,5-triol"],
+  ["3,6-anhydro-2,4,5-tri-O-methyl-D-glucose", "(2R)-2-[(2S,3R,4R)-3,4-dimethoxyoxolan-2-yl]-2-methoxyacetaldehyde"],
+  ["D-xylal", "1,5-anhydro-2-deoxy-D-threo-pent-1-enitol"],
+  ["ascorbic acid", "L-ascorbic acid"],
+];
+
+describe("anhydro sugars and glycals", () => {
+  it.each(LESS)("%s", (name, smiles) => expect(every(name)[0]).toBe(known(smiles)));
+  it.each(SAME_LESS)("%s is %s", (name, other) => expect(every(name)).toEqual(every(other)));
+  it.each(["1,5-anhydro-D-glucopyranose", "2-O-acetyl-D-glucal", "1,7-anhydro-D-glucitol", "1,5-dianhydro-D-glucitol"])("%s is not read", (name) => expect("stopped" in readName(name)).toBe(true));
+});

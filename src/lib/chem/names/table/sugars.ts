@@ -54,3 +54,9 @@ export const WITHOUT_O = "deoxy";
 export const ACETO = "aceto";
 /** D-Glucitol by the name that is no longer recommended (2-Carb-19.1): always this one where no letter is before it. */
 export const GLUCITOL = "sorbitol";
+/** Water less between two OH groups (P-102.5.6.7.1); the sugars whose 1,2-unsaturated alditols are spoken of as glycals (2-Carb-17.2), by their stems. */
+export const ANHYDRO = "anhydro";
+export const GLYCALS: readonly string[] = ["gluc", "galact", "all", "rhamn", "fuc", "xyl", "arabin"];
+/** Ascorbic acid, L where no letter says it (2-Carb-21.2): the enol lactone of the three forms it is a mixture of. */
+export const ASCORBIC = /^(?:([DL])-)?ascorbic_acid$/;
+export const ASCORBIC_NAME = "threo-hex-2-enono-1,4-lactone";
