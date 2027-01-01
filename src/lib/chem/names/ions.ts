@@ -4,25 +4,29 @@
  */
 import type { Piece } from "./build";
 import type { Ending } from "./grammar";
+import { HYDROGEN, METAL_AMIDE } from "./table/ions";
 import * as say from "./refusals";
 
 type Read<T> = T | { stopped: { said: string; at: number; to: number } };
 
+type Charges = { /** Whether the whole has a charge. */ net: boolean; /** Whether a part of it has a positive one. */ plus: boolean };
+
+/** Whether an anion's name says how many hydrogens are left: an ester of two words does not ("methyl phosphate"), but where it names one or its groups have the cation. An amide of no acid is the word of a metal's salt. */
+const saidWhole = (name: string, { plus }: Charges): boolean => plus || (!name.toLowerCase().endsWith(METAL_AMIDE) && (!name.includes(" ") || name.toLowerCase().includes(HYDROGEN)));
+
 /** What is no compound's name may be an ion's: a cation, an anion, or a zwitterion, whose name ends as that of an anion (P-74.2.2). */
-export function orIon<T extends object>(compound: Read<T>, charge: (read: T) => boolean, as: (role: "cation" | "anion") => Read<T>): Read<T> {
+export function orIon<T extends object>(name: string, compound: Read<T>, charges: (read: T) => Charges, as: (role: "cation" | "anion") => Read<T>): Read<T> {
   if (!("stopped" in compound)) {
     // (an acid's ester with one charge in its groups and a place left: the acid's own charge is what "-ate" says, P-65.6.3.3.2, and no hydrogen was named)
-    if (!charge(compound)) return compound;
+    if (!charges(compound).net) return compound;
     const anion = as("anion");
     return "stopped" in anion ? compound : anion;
   }
-  let far = compound;
   for (const role of ["cation", "anion"] as const) {
     const ion = as(role);
-    if (!("stopped" in ion)) return ion;
-    if (ion.stopped.at > far.stopped.at) far = ion;
+    if (!("stopped" in ion) && (role === "cation" || saidWhole(name, charges(ion)))) return ion;
   }
-  return far;
+  return compound;
 }
 
 /** The parent with a hydron gone ("ide") or a hydride ("ylium") at the places named, or at its one place. */

@@ -870,6 +870,8 @@ export class Builder {
     const bare = all.filter((a) => !p.atoms[a].h);
     const ways = e.locants ? [e.locants.map((l) => p.places.get(l) ?? this.stop(say.noPlace(l, on), core))] : e.n === 1 ? (bare.length ? bare : all).map((a) => [a]) : [];
     if (!ways.length || ways.some((w) => new Set(w).size < w.length || w.some((a) => !all.includes(a)))) this.stop(say.nowhere(e.row.word, on), core);
+    // ("quinolizinium" without a place is the aromatic cation, with no hydrogen on the nitrogen its rings share, P-73.3.1: not that one)
+    if (!e.locants && "row" in core.base && core.base.row.mancude && ways.some((w) => w.some((a) => !p.atoms[a].h && p.bonds.filter((b) => b.a === a || b.b === a).length === 3))) this.stop(say.nowhere(e.row.word, on), core);
     return ways.map((w) => ({ ...copy(p), atoms: p.atoms.map((a, i) => (w.includes(i) ? { ...a, charge: 1, h: a.h + 1 } : { ...a })), faults: withFault(p.faults, ...(ways.length > 1 ? (["place"] as const) : [])) }));
   }
 

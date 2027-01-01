@@ -92,7 +92,7 @@ function readGiven(typed: string): NameRead {
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
   const made = sugar(name) ?? peptide(name) ?? several(name);
-  const read = !made ? orIon(handedPart(name, "compound"), (r) => r.readings.every((x) => chargeOf(x.input) !== 0), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
+  const read = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
 

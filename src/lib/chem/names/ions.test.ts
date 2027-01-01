@@ -62,5 +62,5 @@ describe("ions and zwitterions, read", () => {
     expect(said("(2S)-2-azaniumylpropanoate")).toMatch(/@/);
     expect(said("(2S)-2-azaniumylpropanoate")).toBe(said("(2S)-2-aminopropanoic acid"));
   });
-  it.each(["sodium", "chloride", "methyl", "hexan-1-id", "benzen-7-ide"])("%s is no ion's whole name", (name) => expect("stopped" in readName(name)).toBe(true));
+  it.each(["sodium", "chloride", "methyl", "hexan-1-id", "benzen-7-ide", "quinolizinium"])("%s is no ion's whole name", (name) => expect("stopped" in readName(name)).toBe(true));
 });

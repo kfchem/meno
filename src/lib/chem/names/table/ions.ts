@@ -97,3 +97,6 @@ export const IONS: Row[] = [
 /** The alcohol that is a cation by itself, and its esters of acids with more than one OH. */
 export const CHOLINE = "choline";
 export const CHOLINE_ESTERS: Readonly<Record<string, string>> = { sulfate: "C[N+](C)(C)CCOS(=O)(=O)[O-]", sulphate: "C[N+](C)(C)CCOS(=O)(=O)[O-]", phosphate: "C[N+](C)(C)CCOP(=O)(O)[O-]" };
+/** The hydrogen an anion keeps, a word of its own (P-65.6.2.3), and the ending of an amide that is a metal's. */
+export const HYDROGEN = "hydrogen ";
+export const METAL_AMIDE = "amide";
