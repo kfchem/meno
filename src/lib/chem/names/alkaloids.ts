@@ -13,3 +13,10 @@ export function alkaloidSaid(typed: string): string | null {
   const name = Object.prototype.hasOwnProperty.call(ALKALOIDS, word) ? ALKALOIDS[word] : WITHOUT.get(word);
   return name ? name + salt : null;
 }
+
+/** The alkaloid's name a text begins with, a space after it, and the name it is read as. */
+export function alkaloidBefore(low: string): { word: string; name: string } | null {
+  const word = low.slice(0, Math.max(0, low.indexOf(" ")));
+  const name = alkaloidSaid(word);
+  return name ? { word, name } : null;
+}

@@ -31,6 +31,7 @@ export const STEROID_NAMES: Readonly<Record<string, SteroidName>> = {
   cholesterol: s("cholest-5-en", "3beta"),
   corticosterone: s("pregn-4-en", "11beta 21", "3 20"),
   cortisol: s("pregn-4-en", "11beta 17 21", "3 20", { acetate: "21" }),
+  hydrocortisone: s("pregn-4-en", "11beta 17 21", "3 20", { acetate: "21" }),
   cortisone: s("pregn-4-en", "17 21", "3 11 20", { acetate: "21" }),
   deoxycorticosterone: s("pregn-4-en", "21", "3 20"),
   ecdysone: s("cholest-7-en", "2beta 3beta 14alpha 22 25", "6", { ...B, lead: "(22R)-" }),
@@ -70,7 +71,7 @@ export const STEROID_ACIDS: Readonly<Record<string, SteroidName>> = {
 /** The group a sterol's name makes (note 2 of 3S-4.3), and the sterol. */
 export const STERYLS: Readonly<Record<string, string>> = { cholesteryl: "cholesterol", ergosteryl: "ergosterol", lanosteryl: "lanosterol" };
 /** A word for an ester's acid that these names alone are met with, and the acid's own. */
-export const ESTER_WORDS: Readonly<Record<string, string>> = { enanthate: "heptanoate", oenanthate: "heptanoate" };
+export const ESTER_WORDS: Readonly<Record<string, string>> = { enanthate: "heptanoate", oenanthate: "heptanoate", caproate: "hexanoate" };
 /** What takes atoms, hydrogen or bonds away or puts them in, before a kept name: not read there, but for "nor" and "epi". */
 export const CHANGES_PARENT = /hydro(?!xy|per)|deoxy|homo|seco|cyclo(?!prop|but|pent|hex|hept|oct)|abeo|keto|iso(?!prop|but|pent|hex)|ent-|des-|retro/;
 /** The words the semisystematic name is put together with: how many, the groups, and the ester whose place the table has. */

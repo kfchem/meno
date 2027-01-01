@@ -5,7 +5,9 @@
 import type { IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import type { Row } from "./table";
+import { alkaloidBefore } from "./alkaloids";
 import * as say from "./refusals";
+import { BASES_ON_ACID } from "./table/alkaloids";
 import { LEAVES_ONE_ACID } from "./table/amino";
 import { MONO } from "./table/numbers";
 import { textOf, Words } from "./words";
@@ -52,6 +54,12 @@ function acidsLeft(m: IdentityInput, left: number, amino = false): IdentityInput
   const from = (others.length >= left ? others : acids).map(({ i }) => i);
   const sets = from.reduce<number[][]>((all, i) => [...all, ...all.map((s) => [...s, i])], [[]]);
   return left < acids.length && (first.length || !amino) ? sets.filter((s) => s.length === left).map((s) => hydronated(m, s)) : [];
+}
+
+/** The acid an anion comes from: a hydrogen on as many of its oxygen or sulfur atoms as it has charges. */
+function acidOf(m: IdentityInput): IdentityInput | null {
+  const at = m.atoms.flatMap((a, i) => (a.charge === -1 && /^[OS]$/.test(a.el) ? [i] : [])).slice(0, -chargeOf(m));
+  return at.length && at.length === -chargeOf(m) ? hydronated(m, at) : null;
 }
 
 const MOST_WAYS = 64;
@@ -101,6 +109,21 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     if ("stopped" in c) break;
     cations.push(c);
     at = end + 1;
+  }
+  const alkaloid = cations.length ? null : alkaloidBefore(text.toLowerCase());
+  if (alkaloid) {
+    const from = alkaloid.word.length + 1;
+    const beside = { stopped: { said: say.notBeside(alkaloid.word), at: 0, to: alkaloid.word.length } };
+    // (a place is that of an ester: "morphine 6-sulfate")
+    if (/\d/.test(text[from])) return beside;
+    const [base, acid] = [read(alkaloid.name, "compound"), ionAt(from, name.length, "anion")];
+    if ("stopped" in acid) return acid;
+    if ("stopped" in base || acid.counted) return beside;
+    const ways = acid.ways.flatMap((w) => acidOf(w) ?? []);
+    const most = -chargeOf(acid.ways[0]);
+    const word = text.slice(from).toLowerCase().replace(/^.*-/, "");
+    const made = (BASES_ON_ACID[word] ?? (most > 1 ? [1, most] : [1])).flatMap((n) => across([{ n, counted: false, ways: base.ways, kind: "base" }, { ...acid, ways }]));
+    return made.length ? { ways: made } : beside;
   }
   if (!cations.length) return null;
   const anion = ionAt(at, name.length, "anion");

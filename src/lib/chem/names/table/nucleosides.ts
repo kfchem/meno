@@ -46,3 +46,6 @@ export const THIO = "thio";
 export const NUCLEOTIDE_ACID = "ic acid";
 export const NUCLEOTIDE_SALT = "ate";
 export const SUGAR_IN_ESTER = { free: /ose$/, group: "osyl" };
+
+/** The nitrogen atoms of the base with no hydrogen to give for a group. */
+export const NO_HYDROGEN: Readonly<Record<string, string>> = { adenosine: "137", guanosine: "37", inosine: "37", xanthosine: "7", cytidine: "3" };
