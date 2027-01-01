@@ -318,7 +318,8 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - **A chip under a stack or a molecule** (`pageGl/PagePlaced`), its box, its
   words and its icons together, comes evenly over `base` and goes so, by a
   menu, Undo and Redo, still drawn where it was as it goes; there at once
-  with a file opened or a tab chosen. As a stack goes over to its next the
+  with a file opened, however long its molecules take to be drawn, or a tab
+  chosen; and one on its way goes with its page. As a stack goes over to its next the
   chip is the same one, and what only counts on it, *3 / 60*, is written at
   once.
 - **What does not change is not drawn again.** Where a page may hold
