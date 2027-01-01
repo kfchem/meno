@@ -86,14 +86,15 @@ export function understood<W extends { without: ReadonlySet<number>; doubled: re
   const fused = bonds.length > r.atoms.length;
   const rings = smallestRings(r.atoms.length, bonds.map((b): [number, number] => [b.a, b.b]));
   const lends = (i: number) => LENDS.test(r.atoms[i].el);
+  const whole = (on: ReadonlySet<number>) => mostPairs(on, bonds).size === on.size;
   const all = ways.map((way) => {
     const on = new Set(way.doubled.flatMap((i) => [bonds[i].a, bonds[i].b]));
-    const whole = rings.filter((ring) => {
+    const many = rings.filter((ring) => {
       const own = ring.filter((i) => !on.has(i));
-      return (ring.length === 6 ? !own.length : ring.length === 5 && own.length === 1 && lends(own[0])) && paired(new Set([...on].filter((i) => !ring.includes(i))), bonds);
+      return (ring.length === 6 ? !own.length : ring.length === 5 && own.length === 1 && lends(own[0])) && whole(new Set([...on].filter((i) => !ring.includes(i))));
     }).length;
     const own = r.atoms.flatMap((_, i) => (on.has(i) ? [] : [i]));
-    return { way, whole, onCarbon: [...way.without].filter((i) => !lends(i)).length, aromatic: own.every(lends) && (on.size + 2 * own.length) % 4 === 2 };
+    return { way, whole: many, onCarbon: [...way.without].filter((i) => !lends(i)).length, aromatic: own.every(lends) && (on.size + 2 * own.length) % 4 === 2 };
   });
   // (rings of one ring each, joined: no more than aromatic forms before the others)
   if (!fused) return all.some((x) => x.aromatic) && r.bonds.length > r.atoms.length ? all.filter((x) => x.aromatic).map((x) => x.way) : ways;
