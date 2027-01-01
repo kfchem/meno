@@ -1,4 +1,5 @@
 import type { Row } from "../table";
+import { SEVERAL } from "./naturalNames";
 
 const RING = "C1=CC=CC=C1";
 const SIX = ["1", "2", "3", "4", "5", "6"];
@@ -211,7 +212,7 @@ const IONS: Row[] = [
 ];
 
 /** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea). */
-export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine"]);
+export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine", ...SEVERAL]);
 
 /** What an acid and an alcohol, or an aldehyde or a ketone and two of an alcohol, give, the alcohol's group before the word. */
 export const ESTER = old("ester", "derivative", "*O*", "P-65.6.3.3.1");
