@@ -105,6 +105,16 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     else return false;
     return true;
   };
+  /** An ester of carbonic or carbamic acid, each O but the N's place S or not, on the carbon `c`: a parent of its own (P-65.2.1.1, P-65.2.1.2, P-65.6.3.3.7.2.1), its groups no acyl groups and its N with C and H only. */
+  const carbonicEster = (c: number, twice: number, hetero: readonly number[]): boolean => {
+    if (inRing[c] || hetero.length !== 2 || singles(c).length !== 2 || hetero.some((x) => inRing[x] || atoms[x].charge || !/^[NOS]$/.test(el(x)))) return false;
+    const links = hetero.filter((x) => el(x) !== "N");
+    const away = links.map((x) => singles(x).filter((y) => y !== c));
+    if (!links.length || !away.every((a) => a.length === 1 && el(a[0]) === "C" && (inRing[a[0]] || !around[a[0]].some((y) => y.order > 1 && /^[NOS]$/.test(el(y.to)))))) return false;
+    if (hetero.some((x) => el(x) === "N" && around[x].some((y) => y.order !== 1 || !/^[CH]$/.test(el(y.to))))) return false;
+    add({ rank: CLASS.carbonicEster, name: "carbonic", built: false, at: c, carbon: c, atoms: [c, twice, ...hetero], away: away[0][0] });
+    return true;
+  };
   for (let c = 0; c < n; c++) {
     if (used.has(c)) continue;
     const e = el(c);
@@ -173,6 +183,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             add({ rank: CLASS.carbonicEster, name: "carbonic", built: false, at: c, carbon: c, atoms: [c, oxo, ...acyclicHetero], away: alcohol });
             continue;
           }
+          if (carbonicEster(c, oxo, acyclicHetero)) continue;
           const rank = kinds === "NN" ? CLASS.urea : acyclicHetero.some((x) => isOH(x, c)) ? CLASS.carbonicAcid : CLASS.carbonicEster;
           add({ rank, name: "carbonic", built: false, at: c, atoms: [c, oxo, ...acyclicHetero] });
           continue;
@@ -265,6 +276,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         else if (!inRing[c] && hetero.length === 2 && hetero.every(simple)) add({ rank: CLASS.thioUrea, name: "thiourea", built: false, at: c, carbon: c, atoms: [c, thio, ...hetero] });
         else if (hetero.length === 1 && carbons.length <= 1 && thioic(c, thio, hetero[0], carbons[0] ?? c)) continue;
         else if (ringN != null && beside != null && hetero.length === 2 && !carbons.length && thioic(c, thio, beside, ringN)) continue;
+        else if (carbonicEster(c, thio, hetero)) continue;
         else add({ rank: CLASS.thioAcid, name: "thio", built: false, at: c, atoms: [c, thio] });
         continue;
       }

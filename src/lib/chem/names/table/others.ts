@@ -97,7 +97,7 @@ const THIO_ESTERS: Row[] = ([
   ["carbonotrithioat(e)", [["SC(=S)S", " S - - S"]]],
 ] as const).map(([w, forms]) => {
   const [first, ...rest] = forms.map(([structure, l]) => ({ structure, locants: l.trim().split(" ").map((x) => (x === "-" ? "" : x)) }));
-  return row(w, "functional", first.structure, w.includes("carb") ? "P-65.6.3.3.7.2.1" : "P-67.1.3.2", /^(?:di)?thio/.test(w) ? "read" : "general", first.locants, { ester: true, ...(rest.length ? { swapped: rest } : {}) });
+  return row(w, "functional", first.structure, w.includes("carb") ? "P-65.6.3.3.7.2.1" : "P-67.1.3.2", /^(?:di)?thio/.test(w) ? "read" : w.startsWith("carb") ? "preferred" : "general", first.locants, { ester: true, ...(rest.length ? { swapped: rest } : {}) });
 });
 
 /** Their halides (P-67.1.2.5) and amides (P-67.1.2.6), and the acids as groups (P-67.1.4.1.1). */
