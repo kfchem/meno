@@ -47,9 +47,9 @@ export type Group = { stereo: Stereo[]; items: Item[]; core: Core; /** Its group
 /** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
 export type Centre = { from: number; to: number; of: Group | { row: Row; isomer?: string }; arms?: { row: Row; n: number } };
 /** A word for an acid's esters that loses every hydrogen in a salt (P-67.1.3.2): "phosphate" and "sulfate". "Phosphite" is read with one hydrogen kept, on P and on O. */
-const partial = (row: Row) => row.rule === "P-67.1.3.2" && (row.fewer?.length ?? 0) < 2;
+const partial = (row: Row) => row.rule === "P-67.1.3.2" && !row.fewer?.some((s) => s.includes("[PH]"));
 /** `many`: `name` is there as often as the centre asks, joined to it at `locants`, or, of an ester, by its acid's oxygen. */
-export type Whole = { groups: Item[]; name: Group; free?: true; many?: { centre: Centre; n: number; locants: string[] | null; ester?: true } };
+export type Whole = { groups: Item[]; name: Group; free?: true; many?: { centre: Centre; n: number; locants: string[] | null; ester?: true; /** The acid's hydrogens the name says stay. */ hydrogens?: number } };
 
 /** What ends a core makes of it: something attached to another, an acid that needs its groups named, or a compound. */
 export const roleOf = (c: Core): "substituent" | "ester" | "compound" | "cation" | "anion" => {
@@ -103,6 +103,14 @@ export class Grammar {
         return this.words.times(ester ? end + 1 : end).flatMap((t) => {
           const open = this.low[t.end] === "(" ? 1 : 0;
           this.reach(t.end + open);
+          // ("bis(hydrogen sulfate)": each acid keeps the hydrogens that are said, P-67.1.3.2)
+          if (ester && open)
+            for (const m of [{ n: 1, end: t.end + open }, ...this.words.times(t.end + open)])
+              for (const h of this.words.at(m.end, "acid hydrogen")) {
+                if (this.low[h.end] !== " ") continue;
+                const acids = this.group(h.end + 1).filter((g) => roleOf(g.group.core) === "ester" && this.low[g.end] === ")" && g.end + 1 === this.low.length);
+                if (acids.length) return acids.map((g): Whole => ({ groups: [], name: g.group, many: { centre, n: t.n, locants, ester: true, hydrogens: m.n } }));
+              }
           return this.group(t.end + open).flatMap((g): Whole[] => {
             if (roleOf(g.group.core) !== (ester ? "ester" : "compound") || (open && this.low[g.end] !== ")") || g.end + open !== this.low.length) return [];
             this.reach(g.end + open);
@@ -114,7 +122,8 @@ export class Grammar {
   }
 
   private centres(at: number): At<{ centre: Centre }>[] {
-    if (this.low[at] === "(") return this.centres(at + 1).flatMap((c) => (this.low[c.end] === ")" ? [{ ...c, end: c.end + 1 }] : []));
+    // (a bracket that is no sign of configuration)
+    if (this.low[at] === "(" && !this.words.marks(at)) return this.centres(at + 1).flatMap((c) => (this.low[c.end] === ")" ? [{ ...c, end: c.end + 1 }] : []));
     const which = this.words.isomer(at);
     const out: At<{ centre: Centre }>[] = [
       ...this.words.at(at, "centre").flatMap((f) => (f.row.isomers ? [] : [{ end: f.end, centre: { from: at, to: f.end, of: { row: f.row } } }])),
@@ -161,7 +170,7 @@ export class Grammar {
     const marks = this.words.marks(at);
     if (marks) {
       this.reach(marks.end);
-      for (const g of this.group(marks.end)) out.push({ end: g.end, group: { ...g.group, stereo: [...marks.marks, ...g.group.stereo] } });
+      for (const g of this.group(marks.end)) out.push({ end: g.end, group: signed(g.group, marks.marks) });
     }
     // (a sign that says the hand of the name after it is that name's: ./cores)
     for (const w of this.words.said(at).length ? [] : this.words.at(at, "stereo")) {
@@ -179,6 +188,7 @@ export class Grammar {
           if (g.group.stereo.length) continue;
           const [first, ...rest] = g.group.items;
           if (next === end && first?.from === end && item.n === 1 && this.united(item, first.to)) continue;
+          if (next === end && first?.from === end && item.n === 1 && !first.locants && first.n === 1 && oxyImino(item, first)) continue;
           const close = next === end && first?.from === end && this.low[end] !== "(" && first.group !== "acid hydrogen" && (acylWord(first.group.core) || onSulfur(first.group));
           const strung = !close && next === end && first?.from === end && !first.bridge && !first.locants && first.n === 1 && this.low[end] !== "(";
           const how = close || strung ? { ordered: this.letters(item) <= this.letters(first) } : null;
@@ -487,8 +497,8 @@ export class Grammar {
     if (list) this.reach(list.end);
     const from = list ? list.end : at;
     return [{ n: 1, end: from }, ...this.words.times(from)].flatMap((t) =>
-      // (the number of an ion's ending has brackets after it: "bis(aminium)", P-73.1.2.1)
-      [...this.words.at(t.end, ...kinds), ...(t.n > 1 && this.low[t.end] === "(" ? this.words.at(t.end + 1, "ion").flatMap((f) => (this.low[f.end] === ")" ? [{ ...f, end: f.end + 1 }] : [])) : [])].flatMap((f) => {
+      // (the number of an ion's ending has brackets after it: "bis(aminium)", P-73.1.2.1, and that of one which "di" makes another: "bis(thioic acid)", P-65.1.5.1)
+      [...this.words.at(t.end, ...kinds).filter((f) => t.n === 1 || !this.words.at(from, ...kinds).some((w) => w.end === f.end)), ...(t.n > 1 && this.low[t.end] === "(" ? this.words.at(t.end + 1, "ion", ...kinds).filter((f) => f.row.kind === "ion" || f.row.apart).flatMap((f) => (this.low[f.end] === ")" ? [{ ...f, end: f.end + 1 }] : [])) : [])].flatMap((f) => {
         this.reach(f.end);
         return list && list.locants.length !== t.n ? [] : [{ end: f.end, ending: { row: f.row, n: t.n, locants: list ? list.locants : null, ...(list?.added.length ? { added: list.added } : {}) } }];
       }),
@@ -524,6 +534,22 @@ export const isAlkyl = ({ base, end }: Core): boolean => (!end || (end.row.kind 
 const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !end.row.structure!.includes("N") : "row" in base && !!base.row.acyl);
 /** Whether a group is a chain's on a sulfonyl or sulfinyl group: what stands right before "methylsulfonyl" is on its carbon, as before an acyl word. */
 const onSulfur = ({ core, items }: Group): boolean => "row" in core.base && needsGroup(core) && /^\*S\(?=O/.test(core.base.row.structure ?? "") && items.length === 1 && items[0].group !== "acid hydrogen" && "size" in items[0].group.core.base && !items[0].group.core.base.ring && !items[0].group.items.length;
+/** "Methoxyimino", "hydroxyimino", "aminooxyimino": one group, =N-O-R (P-68.3.1.1.2), never one group and "imino" beside each other. */
+const oxyImino = (item: Item, next: Item): boolean =>
+  item.group !== "acid hydrogen" && next.group !== "acid hydrogen" && !next.group.items.length && "row" in next.group.core.base && !next.group.core.end && next.group.core.base.row.structure === "*=N" && onOxygen(item.group.core);
+const onOxygen = ({ base, end }: Core): boolean => /^\*O(?!O)/.test((end ? end.row.structure : "row" in base ? base.row.structure : "") ?? "");
+/**
+ * The configuration said before a name. Where its places are none of the word at the end, and that word has one group only, they are that group's:
+ * "(9Z)-octadec-9-enoyloxy", the older way to write "[(9Z)-octadec-9-enoyl]oxy" (P-91.2.1.1).
+ */
+function signed(group: Group, marks: Stereo[]): Group {
+  const { core, items } = group;
+  const row = "row" in core.base && !core.end ? core.base.row : null;
+  const [one] = items;
+  const within = row?.kind === "prefix" && items.length === 1 && one.n === 1 && one.group !== "acid hydrogen" && !one.group.stereo.length && /^\*(O|S|N|C=O)$/.test(row.structure ?? "");
+  if (!within || !marks.length || marks.some((m) => "word" in m || !m.locant || row.locants?.includes(m.locant))) return { ...group, stereo: [...marks, ...group.stereo] };
+  return { ...group, items: [{ ...one, group: { ...(one.group as Group), stereo: marks } }] };
+}
 const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
 const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
 

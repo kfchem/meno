@@ -100,3 +100,5 @@ export const CHOLINE_ESTERS: Readonly<Record<string, string>> = { sulfate: "C[N+
 /** The hydrogen an anion keeps, a word of its own (P-65.6.2.3), and the ending of an amide that is a metal's. */
 export const HYDROGEN = "hydrogen ";
 export const METAL_AMIDE = "amide";
+/** The acids with more than one OH whose esters are named with fewer groups too, and no hydrogen said: by the rule the anion (P-67.1.3.2), in general use the acid. */
+export const PARTIAL_ESTERS: readonly string[] = ["sulfate", "sulphate", "phosphate", "diphosphate"];

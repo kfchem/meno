@@ -30,6 +30,8 @@ function shown(row: Row): [string, string] | null {
   }
   if (row.kind === "prefix" && row.structure?.startsWith("*#")) return [`${row.word}methane`, row.structure.replace("*", "C")];
   if (row.kind === "prefix") return [`${row.word}cyclopentane`, (row.marks ? withMark(row) : row.structure!).replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
+  // (S or O by the letter in the name: ./thioEsters.test.ts)
+  if (row.swapped || (row.kind === "ester" && row.rule === "P-65.6.3.3.7.1")) return null;
   if (row.kind === "suffix") return row.at === "end" ? [`pentane${row.word}`, `CCCC${row.structure!.slice(1).replace(/^/, "C")}`] : [`cyclopentane${row.word}`, row.structure!.replace("*", "C1(CCCC1)")];
   if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];
@@ -82,7 +84,7 @@ describe("the one table of nomenclature", () => {
   });
 
   it("gives the ester of each kept acid of carbon its groups (P-65.6.3.2.1)", () => {
-    for (const r of TABLE.filter((x) => x.ester && !x.amino && x.rule !== "P-67.1.3.2" && !NATURAL_NAMES.includes(x))) {
+    for (const r of TABLE.filter((x) => x.ester && !x.amino && x.rule !== "P-67.1.3.2" && x.rule !== "P-65.6.3.3.7.2.1" && !NATURAL_NAMES.includes(x))) {
       // (the first acid group is written from its oxygen, every other ends in one)
       const acids = 1 + (r.structure!.match(/C\(=O\)O(?!C)/g) ?? []).length;
       const methylated = `C${(r.marks ? withMark(r) : r.structure!).replace(/C\(=O\)O(?=\)|$)/g, "C(=O)OC")}`;

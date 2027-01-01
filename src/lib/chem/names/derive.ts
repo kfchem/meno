@@ -7,7 +7,7 @@
 import { ketalsAt, placedEstersAt, type Ketals } from "./ketals";
 import { steroidSaid } from "./steroidNames";
 import { STEROIDS_ONLY } from "./table/stereoparents";
-import { GAMMA_LACTONE } from "./table/ketals";
+import { ACIDS_SAID, ALCOHOLS_ACIDS, GAMMA_LACTONE, ON_ALCOHOL } from "./table/ketals";
 import { identity, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
@@ -165,6 +165,8 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   const last = text.as.lastIndexOf(" ") + 1;
   // (a word of the table that has two words itself is that: "Boc anhydride")
   if (!last || new Words(text).at(0, "functional").some((f) => f.end === name.length)) return null;
+  const inorganic = onAlcohol(name, read);
+  if (inorganic) return inorganic;
   const ofAmine = amideRead(name, last, read);
   if (ofAmine) return ofAmine;
   // ("4-tert-butyl L-aspartate": the group's place is on the acid, as in "L-aspartic acid 4-tert-butyl ester")
@@ -247,6 +249,23 @@ export function esterified(m: IdentityInput, acid: IdentityInput, n: number): Id
   const lost = only(acidic(acid));
   if (lost == null || alcoholic(m).length !== n) return null;
   return alcoholic(m).reduceRight((made, o) => condensed(beside([made, acid]), [o, made.atoms.length + lost]), m);
+}
+
+/**
+ * Sulfuric or phosphoric acid on the hydroxy groups of an alcohol or phenol, each of which has one: null where the numbers are not the same, and
+ * where there is a nitrogen without "=O" beside it, as the name can be that of a salt ("2-aminoethanol sulfate").
+ */
+function onAlcohol(name: string, read: (text: string) => Read): Read | null {
+  const m = ON_ALCOHOL.exec(name);
+  if (!m) return null;
+  const [of, acid] = [read(m[1]), read(ALCOHOLS_ACIDS[m[3].toLowerCase()])];
+  if ("stopped" in of || "stopped" in acid) return null;
+  const [way] = acid.ways;
+  const lost = way.atoms.findIndex((a) => a.el === "O" && a.hs === 1);
+  const n = ACIDS_SAID[m[2]?.toLowerCase()] ?? 1;
+  const bases = of.ways.some((w) => w.atoms.some((a, i) => a.el === "N" && !a.charge && !near(w, i).some((b) => near(w, b.to).some((c) => c.order === 2 && w.atoms[c.to].el === "O"))));
+  if (bases || of.ways.some((w) => alcoholic(w).length !== n)) return null;
+  return { ways: of.ways.map((w) => alcoholic(w).reduceRight((made, o) => condensed(beside([made, way]), [o, made.atoms.length + lost]), w)) };
 }
 
 /** The alcohol's group on every acid group, which are as many as are named. */

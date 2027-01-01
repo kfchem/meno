@@ -4,7 +4,8 @@
  */
 import type { Piece } from "./build";
 import type { Ending } from "./grammar";
-import { HYDROGEN, IONS, METAL_AMIDE } from "./table/ions";
+import type { IdentityInput } from "../identity";
+import { HYDROGEN, IONS, METAL_AMIDE, PARTIAL_ESTERS } from "./table/ions";
 import * as say from "./refusals";
 
 type Read<T> = T | { stopped: { said: string; at: number; to: number } };
@@ -18,6 +19,14 @@ const lastOf = (word: string): string => word.slice(-3).toLowerCase();
 const LAST = { cation: new Set(IONS.filter((r) => r.ion === "cation").map((r) => lastOf(r.word))), anion: new Set(IONS.filter((r) => r.ion === "anion").map((r) => lastOf(r.word))) };
 /** Whether a name can be an ion's by its last letters: asked first, as reading a name again takes as long as reading it did. */
 const endsAs = (name: string, role: "cation" | "anion"): boolean => LAST[role].has(lastOf(name.replace(/[)\]}]+$/, "")));
+
+/** Whether a name is an ester's with one group on an acid that has room for more, and does not say that hydrogen is there: "phenyl phosphate". */
+export function oneGroupOnly(name: string, { atoms, bonds }: IdentityInput): boolean {
+  const low = name.toLowerCase();
+  if (!PARTIAL_ESTERS.some((w) => low.endsWith(` ${w}`)) || low.includes(HYDROGEN)) return false;
+  const acid = (i: number) => bonds.filter((b) => b.a === i || b.b === i).filter((b) => { const x = atoms[b.a === i ? b.b : b.a]; return x.el === "O" && (x.hs ?? 0) > 0; }).length;
+  return atoms.some((a, i) => (a.el === "S" && acid(i) === 1) || (a.el === "P" && acid(i) === 2));
+}
 
 /** What is no compound's name may be an ion's: a cation, an anion, or a zwitterion, whose name ends as that of an anion (P-74.2.2). */
 export function orIon<T extends object>(name: string, compound: Read<T>, charges: (read: T) => Charges, as: (role: "cation" | "anion") => Read<T>): Read<T> {
