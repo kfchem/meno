@@ -619,7 +619,8 @@ class Writer {
     const first = end && from != null ? w.locants[w.atoms.findIndex((a) => this.near[a].some((n) => n.to === from))] : null;
     const all = numbered.length + unsaturated.length + ends + (end ? 1 : 0);
     // (every place of it alike: a chain of two, or a ring of one kind of atom)
-    const even = own?.row.kind === "functional" || w.rings || cage ? false : size <= 2 || (ring ? !fused && !end && this.oneKind(w) : w.kind === "ring" && w.atoms.every((a) => this.m.atoms[a].el === this.m.atoms[w.atoms[0]].el && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2));
+    // (a ring of three has one place as a group too, "oxiranylmethoxy", P-44.1.2.1; of a larger one, "pyrazinyl" or "pyrazin-2-yl", the rule does not say, and no such name is said preferred)
+    const even = own?.row.kind === "functional" || w.rings || cage ? false : size <= 2 || (ring ? !fused && (!end || size === 3) && this.oneKind(w) : w.kind === "ring" && w.atoms.every((a) => this.m.atoms[a].el === this.m.atoms[w.atoms[0]].el && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2));
     const left = (a: number) => this.m.atoms[a].hs ?? 0;
     const free = w.atoms.filter((a) => (!own || !!own.row.locants?.[own.at.indexOf(a)]) && left(a) + numbered.filter((o) => o.atom === a).length > 0 && !((atEnd || acyl) && groups.some((g) => g.carbon === a)));
     const alike = numbered.length > 1 && w.atoms.every((a) => !left(a) || (atEnd && groups.some((g) => g.carbon === a))) && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1 && !unsaturated.length;
@@ -665,7 +666,7 @@ class Writer {
     // (the one place of a dialdehyde: P-14.3.4.1 and P-14.3.4.6 would leave it out, and no name of the text shows it)
     const dial = atEnd && groups[0].rank === CLASS.aldehyde && suffix.n === 2 && on.length > 0 && size < 5;
     // (one group on cubane, whose places are all alike: no name of the text shows whether it has one)
-    const doubt = dial || (cage && !!own && size === 8 && all === 1) || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
+    const doubt = dial || (!!end && !!ring && !fused && !w.rings && !cage && size > 3 && all === 1 && this.oneKind(w)) || (cage && !!own && size === 8 && all === 1) || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
     const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (groups.length > 0 || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
     return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }

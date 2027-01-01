@@ -233,3 +233,21 @@ describe("centres that hang on one another", () => {
     expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(fromSmiles(smiles)).text]);
   });
 });
+
+// (a ring of three with one kind of hydrogen has one place as a group too; of a larger one the text does not say, so its name is not said preferred)
+it.each([
+  ["C1OC1CO[Si](C)(C)C(C)(C)C", "tert-butyldi(methyl)(oxiranylmethoxy)silane", true],
+  ["C1OC1CO", "oxiranylmethanol", true],
+  ["C1NC1CCO", "2-(aziridin-2-yl)ethan-1-ol", true],
+  ["CC1OC1CO", "(3-methyloxiran-2-yl)methanol", true],
+  ["OCCc1cnccn1", "2-(pyrazin-2-yl)ethan-1-ol", false],
+  ["OCCc1ccncn1", "2-(pyrimidin-4-yl)ethan-1-ol", true],
+])("the one place of a ring as a group: %s", (s, name, preferred) => {
+  expect(writeName(fromSmiles(s) as never)).toEqual({ name, preferred });
+});
+
+it("a group of oxirane is read with its place and without", () => {
+  const ids = ["oxiranylmethanol", "(oxiran-2-yl)methanol"].map((n) => { const r = readName(n); return "readings" in r ? r.readings.map((x) => x.identity) : []; });
+  expect(ids[0]).toHaveLength(1);
+  expect(ids[0]).toEqual(ids[1]);
+});
