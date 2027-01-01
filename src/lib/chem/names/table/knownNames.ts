@@ -224,6 +224,8 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   liothyronine: thyronine("3-iodo"),
   "d-penicillamine": "3-sulfanyl-D-valine",
   "l-pyroglutamic acid": "5-oxo-L-proline",
+  phenylephrine: "3-[(1R)-1-hydroxy-2-(methylamino)ethyl]phenol",
+  levodopa: "3-hydroxy-L-tyrosine",
   aspartame: "methyl L-alpha-aspartyl-L-phenylalaninate",
   captopril: "(2S)-1-[(2S)-2-methyl-3-sulfanylpropanoyl]pyrrolidine-2-carboxylic acid",
 };
@@ -241,6 +243,8 @@ export const KNOWN_TOO: Readonly<Record<string, string>> = {
   "epigallocatechin 3-gallate": "epigallocatechin gallate",
   "epigallocatechin 3-o-gallate": "epigallocatechin gallate",
   egcg: "epigallocatechin gallate",
+  // (each word alone is the one hand of the hormone by its definition; "isoprenaline" is in use for the racemate and says none)
+  ...Object.fromEntries(["epinephrine", "adrenaline", "norepinephrine", "noradrenaline"].map((w) => [w, `(R)-${w}`])),
   ethynylestradiol: "ethinylestradiol", norethindrone: "norethisterone", taxol: "paclitaxel", "beta-caryophyllene": "caryophyllene", boroxin: "boroxine", taxotere: "docetaxel", aciclovir: "acyclovir", cefalexin: "cephalexin", amoxycillin: "amoxicillin", benzylpenicillin: "penicillin g", phenoxymethylpenicillin: "penicillin v", "6-apa": "6-aminopenicillanic acid",
   ...Object.fromEntries(Object.keys(PROSTANOIDS).map((w) => [w.replace("prostaglandin ", "pg").replace("thromboxane ", "tx"), w])), prostacyclin: "prostaglandin i2", epoprostenol: "prostaglandin i2",
   alprostadil: "prostaglandin e1", dinoprostone: "prostaglandin e2", dinoprost: "prostaglandin f2alpha", "18beta-glycyrrhetinic acid": "glycyrrhetinic acid", enoxolone: "glycyrrhetinic acid",

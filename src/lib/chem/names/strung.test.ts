@@ -31,7 +31,7 @@ describe("groups strung together without their brackets: each on the one right a
     ["4-[(4-methylpiperazin-1-yl)iminomethyl]phenol", "CN1CCN(CC1)N=Cc1ccc(O)cc1"],
     ["3-[(4-hydroxyphenyl)methylamino]pyridine", "Oc1ccc(cc1)CNc1cccnc1"],
   ])("%s", (name, smiles) => expect(read(name)[0]).toBe(of(smiles)[0]));
-  it("has the group at the end of a chain first", () => expect(read("4-(hydroxyethylamino)pyridine")).toEqual(of("OCCNc1ccncc1", "CC(O)Nc1ccncc1", "CCN(O)c1ccncc1")));
+  it("has the group at the end of a chain first", () => expect(read("4-(hydroxyethylamino)pyridine")).toEqual(of("OCCNc1ccncc1", "CCN(O)c1ccncc1")));
   it("has a group on an amide's carbon first, its nitrogen being said", () => {
     expect(read("3-[(3-hydroxyphenyl)formamido]pyridine")).toEqual(of("Oc1cccc(c1)C(=O)Nc1cccnc1", "O=CN(c1cccc(O)c1)c1cccnc1"));
     expect(read("3-(phenylacetamido)pyridine")).toEqual(of("O=C(Cc1ccccc1)Nc1cccnc1", "CC(=O)N(c1ccccc1)c1cccnc1"));

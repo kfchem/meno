@@ -42,7 +42,8 @@ function shown(row: Row): [string, string] | null {
   if (row.kind === "functional" && row.needs) return [`methyl${whole(row)}`, row.structure!.replace(/^\[(\w+)H\]/, "C[$1]")];
   // (two compounds have this name, or its word says how two hydrogens stand: reagents.test.ts, moreBottles.test.ts)
   if (/^(diphenylphosphoryl |(2|o)-iodoxybenzoic )/.test(row.word) || row.marks?.includes(",")) return null;
-  if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [`${row.amino && row.structure.includes("@") ? "L-" : ""}${whole(row)}`, row.marks ? withMark(row) : row.structure];
+  // (a word in use for one hand of the row's compound says more than the row: meantPlaces.test.ts)
+  if ((row.kind === "parent" || row.kind === "functional") && row.structure) return /^((nor)?(adrenalin|epinephrin)|methamphetamin)\(/.test(row.word) ? null : [`${row.amino && row.structure.includes("@") ? "L-" : ""}${whole(row)}`, row.marks ? withMark(row) : row.alone?.structure ?? row.structure];
   return null;
 }
 /** The structure of a word that says a configuration itself: both groups of its double bond on one side (Z) or not, and of each where it has several. */

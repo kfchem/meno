@@ -181,7 +181,6 @@ const SAME: [known: string, systematic: string][] = [
   ["(S)-amphetamine", "(2S)-1-phenylpropan-2-amine"],
   ["(+)-amphetamine", "(2S)-1-phenylpropan-2-amine"],
   ["4-fluoroamphetamine", "1-(4-fluorophenyl)propan-2-amine"],
-  ["methamphetamine", "N-methyl-1-phenylpropan-2-amine"],
   ["(+)-methamphetamine", "(2S)-N-methyl-1-phenylpropan-2-amine"],
   ["mescaline", "2-(3,4,5-trimethoxyphenyl)ethan-1-amine"],
   ["tyramine", "4-(2-aminoethyl)phenol"],

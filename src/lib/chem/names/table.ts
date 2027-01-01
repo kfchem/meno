@@ -136,6 +136,8 @@ export type Row = {
   also?: Readonly<Record<string, string>>;
   /** Another numbering the same word is used with: a name is read by both. */
   otherLocants?: readonly string[];
+  /** The form the word means with no group at the place `unless`, where hydrogen can be on one of two atoms. */
+  alone?: { unless: string; structure: string; locants: readonly string[] };
   /** ... and what `also` is there. */
   otherAlso?: Readonly<Record<string, string>>;
   /** The configuration the word itself says: "2E". */
@@ -242,7 +244,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^((\d+,)*\d+'?-|\(\d(\.\d)*\))?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^((\d+,)*\d+['h]?-|\(\d(\.\d)*\))?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
   if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);

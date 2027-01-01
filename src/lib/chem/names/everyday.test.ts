@@ -202,7 +202,7 @@ describe("everyday names", () => {
     ..."benzene|butadiene|dimethyl sulfide|pyridine|phenylphosphine|acetylene|(E)-but-2-ene|N-methyl-N-vinylmethanamine|N,N,N',N'-tetramethylbut-2-ene-1,4-diamine".split("|").map((w) => `${w} oxide`),
     ..."dimethylformamide|piperidine|acetonitrile|pyrazine".split("|").map((w) => `${w} N-oxide`),
     ..."cyclohexanol|pyridine|biphenyl|naphthalene".split("|").map((w) => `p-chloro${w}`),
-    ..."p-trichlorobenzene|N-methylpiperazine|N-methylpyridine|lithium|methyl phosphite|dimethylamide|n-pentane-2-ol|n-cyclohexane|n-pent-2-ene".split("|"),
+    ..."p-trichlorobenzene|N-methylimidazolidine|N-methylpyridine|lithium|methyl phosphite|dimethylamide|n-pentane-2-ol|n-cyclohexane|n-pent-2-ene".split("|"),
   ])("refuses %s", (name) => expect(typeof read(name)).toBe("string"));
 
   it("says nothing of how the double bond stands in the ring of an anhydride", () => {

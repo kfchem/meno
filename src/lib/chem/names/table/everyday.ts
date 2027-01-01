@@ -218,6 +218,7 @@ const CLASSES: Row[] = [
 ];
 
 const IONS: Row[] = [
+  old("bitartrat(e)", "salt", "OC(=O)C(O)C(O)C(=O)[O-]", "P-65.6.2.3.2", undefined, { ion: "anion" }),
   ...["hydrogencarbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
   old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("dodecyl sulfat(e)", "salt", "[O-]S(=O)(=O)OCCCCCCCCCCCC", "P-77.1.1", undefined, { ion: "anion" }),
@@ -267,6 +268,7 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
   "2-methyl-4-chlorophenoxyacetic acid": "(4-chloro-2-methylphenoxy)acetic acid",
   phenylethanolamine: "2-amino-1-phenylethan-1-ol", "n-methylphenylethanolamine": "2-(methylamino)-1-phenylethan-1-ol", chloroethylcyclohexylnitrosourea: "lomustine", phenylmethylpyrazolone: "5-methyl-2-phenyl-2,4-dihydro-3H-pyrazol-3-one", "octyl methoxycinnamate": "2-ethylhexyl 4-methoxycinnamate",
   diethylthiourea: "1,3-diethylthiourea", dibutylthiourea: "1,3-dibutylthiourea", diphenylthiourea: "1,3-diphenylthiourea",
+  methamphetamine: "(S)-methamphetamine", "methamphetamine hydrochloride": "(S)-methamphetamine hydrochloride",
   trioxazine: "trimetozine", thioxolone: "tioxolone", dithianone: "dithianon",
   methylumbelliferone: "4-methylumbelliferone", "2,6-dioxopurine": "xanthine", "2,6,8-trioxopurine": "uric acid",
   kaurene: "ent-kaur-16-ene", "(-)-kaurene": "ent-kaur-16-ene", "kaurenoic acid": "ent-kaur-16-en-19-oic acid", "kauren-19-oic acid": "ent-kaur-16-en-19-oic acid", kaurenol: "ent-kaur-16-en-19-ol",

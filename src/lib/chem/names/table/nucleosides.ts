@@ -1,17 +1,22 @@
 /**
  * The words of nucleosides and nucleotides (P-105, P-106), and the bases by the names that 2-Carb-33.6 joins sugars to. A base stands here in the form
- * its nucleosides have: the hydrogen of a purine's ring of five atoms on 9. What moves it, a group on 7 or 3, is not read.
+ * its nucleosides have: the hydrogen of a purine's ring of five atoms on 9. What moves it, a group on 7 or 3, is not read but on xanthine.
  */
 import type { Row } from "../table";
 
 const RULE = "P-105.2.1";
 const base = (word: string, structure: string, locants: readonly string[], more: Partial<Row> = {}): Row => ({ word, kind: "functional", structure, locants, rule: RULE, status: "read", source: "calculated", ...more });
+const XANTHINE_9H = ["N1C=NC2=C1NC(=O)NC2=O", ["9", "8", "7", "5", "4", "3", "2", "", "1", "6", ""]] as const;
+const XANTHINE_7H = ["N1C=NC2=C1C(=O)NC(=O)N2", ["7", "8", "9", "4", "5", "6", "", "1", "2", "", "3"]] as const;
 // (the atoms in the order 9, 8, 7, 5, 4, 3, 2, 1, 6, with what is on 2 and 6 after each)
 export const BASES: Row[] = [
   base("adenin(e)", "N1C=NC2=C1N=CN=C2N", ["9", "8", "7", "5", "4", "3", "2", "1", "6", "N6"], { also: { N: "N6" } }),
   base("guanin(e)", "N1C=NC2=C1N=C(N)NC2=O", ["9", "8", "7", "5", "4", "3", "2", "N2", "1", "6", ""], { also: { N: "N2" } }),
   base("hypoxanthin(e)", "N1C=NC2=C1N=CNC2=O", ["9", "8", "7", "5", "4", "3", "2", "1", "6", ""]),
-  base("xanthin(e)", "N1C=NC2=C1NC(=O)NC2=O", ["9", "8", "7", "5", "4", "3", "2", "", "1", "6", ""]),
+  // (by itself the 7H form, which the crystal and water hold and of which theophylline and caffeine are made; the 9H one under a sugar or another group on 9)
+  base("xanthin(e)", ...XANTHINE_9H, { alone: { unless: "9", structure: XANTHINE_7H[0], locants: XANTHINE_7H[1] } }),
+  base("9h-xanthin(e)", ...XANTHINE_9H),
+  base("7h-xanthin(e)", ...XANTHINE_7H),
   base("cytosin(e)", "N1C(=O)N=C(N)C=C1", ["1", "2", "", "3", "4", "N4", "5", "6"], { also: { N: "N4" } }),
   base("uracil", "N1C(=O)NC(=O)C=C1", ["1", "2", "", "3", "4", "", "5", "6"]),
   base("thymin(e)", "N1C(=O)NC(=O)C(C)=C1", ["1", "2", "", "3", "4", "", "5", "", "6"]),
