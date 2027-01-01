@@ -27,6 +27,7 @@ import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered }
 import { inositolNamed } from "./inositols";
 import { sphingoidNamed } from "./sphingoids";
 import { sugarNamed } from "./sugars";
+import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
 import { MEANT_FIRST, THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
@@ -35,6 +36,9 @@ import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
 import { handAtWord } from "./table/amino";
 import { textOf, Words } from "./words";
+
+/** A name that ends as a flavonoid's cation does, "cyanidin", "...flavylium". */
+const CATION_NAMED = new RegExp(`(?:${AROMATIC_NAMES.filter((r) => r.ion === "cation").map((r) => r.word).join("|")}|flavylium)$`, "i");
 
 export type Reading = { smiles: string; input: IdentityInput; identity: string };
 /** Why nothing was read: the sentence, and the place in the text as typed. */
@@ -113,7 +117,9 @@ function readGiven(typed: string): NameRead {
   };
   const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
     const of = (word: string) => part(word, "compound");
-    const r = coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion);
+    // (the coloured cations carry sugars too: "cyanidin 3-O-beta-D-glucopyranoside")
+    const aglycone = (word: string) => part(word, CATION_NAMED.test(word) ? "cation" : "compound");
+    const r = coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, aglycone, anion);
     if (!r || "stopped" in r) return r;
     // (its groups were read each by itself: what their letters mean is settled here, where the compound is whole)
     const made = r.ways.map(settledInWhole);
@@ -127,7 +133,7 @@ function readGiven(typed: string): NameRead {
     return ion && !("stopped" in ion) ? ion : read;
   };
   /** What a name of several words is of, or null where it is no such name. */
-  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? part(of, role, plain));
+  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? part(of, role, plain));
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);

@@ -43,6 +43,15 @@ export const DISACCHARIDES: Readonly<Record<string, string>> = {
   maltose: "alpha-D-glucopyranosyl-(1->4)-?D-glucopyranose",
   cellobiose: "beta-D-glucopyranosyl-(1->4)-?D-glucopyranose",
 };
+/** Sugars of two rings by the word a glycoside has for them, "quercetin 3-O-rutinoside", joined as they are in the glycosides met in nature. */
+export const TWO_IN_GLYCOSIDES: Readonly<Record<string, string>> = {
+  rutinos: "alpha-L-rhamnopyranosyl-(1->6)-beta-D-glucopyranos",
+  neohesperidos: "alpha-L-rhamnopyranosyl-(1->2)-beta-D-glucopyranos",
+  sophoros: "beta-D-glucopyranosyl-(1->2)-beta-D-glucopyranos",
+  sambubios: "beta-D-xylopyranosyl-(1->2)-beta-D-glucopyranos",
+  gentiobios: "beta-D-glucopyranosyl-(1->6)-beta-D-glucopyranos",
+  robinobios: "alpha-L-rhamnopyranosyl-(1->6)-beta-D-galactopyranos",
+};
 /** Esters said after the name (P-102.5.6.1.1), by their acyl groups; the halogens of "acetobromo-". */
 export const INORGANIC: Readonly<Record<string, string>> = { phosphate: "phosphono", diphosphate: "hydroxy(phosphonooxy)phosphoryl", sulfate: "sulfo" };
 export const SUGAR_ESTERS: Readonly<Record<string, string>> = { acetate: "acetyl", benzoate: "benzoyl" };

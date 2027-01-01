@@ -3,6 +3,8 @@
  * locants are those of 2013 - before the part they belong to - and the older one, before the parent's name, which is only read.
  */
 import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
+import { AROMATIC_NAMES } from "./table/aromaticNames";
+import { LIGNAN } from "./table/lignans";
 import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
@@ -41,9 +43,13 @@ export type Core = {
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
   onWhole?: true;
 };
-const PLACE = "\\d+[a-z]?(?:-?(?:alpha|beta)|[\u03b1\u03b2])?";
+const PLACE = "\\d+[a-z]?'*(?:-?(?:alpha|beta)|[\u03b1\u03b2])?";
 const PAIRS = new RegExp(`(${PLACE},${PLACE}:${PLACE},${PLACE})-(?:bis|di)`, "y");
 const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) => r.word).join("|"));
+/** ... and what joins two places of a flavonoid or a lignan too, as their class documents have it ("3',4'-methylenedioxyflavone"). */
+const ON_AROMATIC = Object.keys(BRIDGES).filter((w) => BRIDGES[w] === "*OCO*");
+const AROMATIC_AFTER = new RegExp([...AROMATIC_NAMES.map((r) => r.word.replace(/\(e\)$/, "")), LIGNAN].join("|"));
+const joinedBefore = (word: string, rest: string) => STEROID_AFTER.test(rest) || (ON_AROMATIC.includes(word) && AROMATIC_AFTER.test(rest));
 export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
@@ -266,7 +272,7 @@ export class Grammar {
     if (pairs) {
       const word = Object.keys(BRIDGES).find((w) => this.low.startsWith(w, PAIRS.lastIndex));
       const from = PAIRS.lastIndex + (word?.length ?? 0);
-      if (word && STEROID_AFTER.test(this.low.slice(from))) {
+      if (word && joinedBefore(word, this.low.slice(from))) {
         const end = from + (this.low[from] === "-" ? 1 : 0);
         this.reach(end);
         out.push({ end, item: { from: at, to: end, locants: pairs[1].split(/[,:]/).map(withSides), n: 2, bridge: word, group: "acid hydrogen" } });
@@ -277,9 +283,9 @@ export class Grammar {
     for (const { locants, from } of [...(list ? [{ locants: list.locants, from: list.end }] : []), ...(!list || unbranched ? [{ locants: null, from: at }] : [])]) {
       this.reach(from);
       // ("5,6alpha-epoxy", "9,19-cyclo": of a steroid's own atoms only)
-      if (locants && STEROID_AFTER.test(this.low.slice(from)))
+      if (locants)
         for (const word of [...Object.keys(BRIDGES), ...Object.keys(DEHYDRO)]) {
-          if (locants.length !== (DEHYDRO[word] ?? 2) || !this.low.startsWith(word, from)) continue;
+          if (locants.length !== (DEHYDRO[word] ?? 2) || !this.low.startsWith(word, from) || !joinedBefore(word, this.low.slice(from))) continue;
           const end = from + word.length + (this.low[from + word.length] === "-" ? 1 : 0);
           this.reach(end);
           out.push({ end, item: { from: at, to: end, locants, n: 2, bridge: word, group: "acid hydrogen" } });

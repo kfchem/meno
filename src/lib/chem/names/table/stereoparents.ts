@@ -32,6 +32,8 @@ export const BRIDGES: Readonly<Record<string, string>> = {
   methano: "*C*",
   methylene: "*C*",
   "(methylenebis(oxy))": "*OCO*",
+  methylenedioxy: "*OCO*",
+  "methylenebis(oxy)": "*OCO*",
   "(butylidenebis(oxy))": "*OC(CCC)O*",
   ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)", "((1-methylethylidene)bis(oxy))"].map((w) => [w, "*OC(C)(C)O*"])),
   ...Object.fromEntries(["(ethylenedioxy)", "ethylenedioxy", "(ethane-1,2-diyldioxy)"].map((w) => [w, "*OCCO*"])),
