@@ -98,6 +98,8 @@ export default function ConversationFrames() {
   const heardLaid = useRef(new Map<number, { text: string; at: number }>());
   // (each card's scroll as it is shown, gliding to where it goes; the card the pointer is on, and a thumb being dragged - the offset it is at)
   const glides = useRef(new Map<number, Glide>());
+  /** How wide each card was laid last. */
+  const laidWide = useRef(new Map<number, number>());
   // (each card's words as they come and go: pageGl/cardWords; what sets them, asked whether they are set)
   const words = useRef(new Map<number, CardWords>());
   const texts = useRef<TextLayer>(null);
@@ -205,18 +207,21 @@ export default function ConversationFrames() {
     const said = words.current.get(c.id) ?? new CardWords(it.key);
     words.current.set(c.id, said);
     said.step(drawnAt, ticked.current, (key) => texts.current?.shown(key) ?? true);
-    if (!said.has(layout) && said.to(layout, drawnAt, { atOnce, target, view })) glides.current.delete(c.id);
+    // (by what was said or taken back, the same share in every frame; a frame being sized is a hand's)
+    const bySaid = !said.has(layout) && laidWide.current.get(c.id) === widthPx;
+    laidWide.current.set(c.id, widthPx);
+    if (!said.has(layout) && said.to(layout, drawnAt, { atOnce, target, view, said: bySaid })) glides.current.delete(c.id);
     const drag = dragging.current?.id === c.id ? dragging.current.offset : null;
     let g = glides.current.get(c.id);
     if (drag != null) g = { from: drag, to: drag, start: drawnAt };
     else if (!g || atOnce) g = { from: target, to: target, start: drawnAt };
-    else if (g.to !== target) g = { from: glideAt(g, drawnAt), to: target, start: drawnAt };
+    else if (g.to !== target) g = { from: glideAt(g, drawnAt), to: target, start: drawnAt, said: bySaid };
     glides.current.set(c.id, g);
     // (a card at its latest keeps up with what grows it: what it saw when it was last scrolled by hand is its own height now)
     if (c.scroll == null) saw.current.set(c.id, height);
     return { it, c, view, ask, field, widthPx, height, said, shown: glideAt(g, drawnAt) };
   });
-  for (const id of [...glides.current.keys()]) if (!scrolled.some((x) => x.c.id === id)) glides.current.delete(id);
+  for (const id of [...glides.current.keys()]) if (!scrolled.some((x) => x.c.id === id)) [glides, laidWide].forEach((of) => of.current.delete(id));
   const wanted = new Map<string, number>();
   for (const { it, c, view, height, said, shown } of scrolled) {
     wanted.set(`${it.key}:track`, pointed === c.id || dragging.current?.id === c.id ? 1 : 0);

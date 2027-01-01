@@ -83,8 +83,8 @@ const strokesOf = (piece: Ink): StrokeMark[] => {
   if (!own) marksOf.set(piece, (own = piece.strokes.map((stroke, i) => ({ id: piece.id * MOST + i, piece, stroke }))));
   return own;
 };
-/** Another stroke is one of another number of points: moved, or in another pen, it is as it is at once. */
-const strokeLook = ({ stroke }: StrokeMark) => ({ form: String(stroke.points.length), colour: "" });
+/** Another stroke is one of another number of points: moved, or in another pen, it is as it is at once; in another colour, it goes over to that. */
+const strokeLook = ({ stroke, piece }: StrokeMark) => ({ form: String(stroke.points.length), colour: piece.color ?? "", paints: [piece.color ?? ""] });
 
 /** Strokes on their way in or out, those of one piece and one strength together, in one geometry from frame to frame (`kept`). */
 function onTheWay(kept: Map<string, readonly InkStroke[]>, list: readonly { item: StrokeMark; strength: number }[], way: string): { key: string; piece: Ink; strokes: readonly InkStroke[]; strength: number }[] {
@@ -111,7 +111,11 @@ export default function Inks2D() {
   const talkInk = useEditor((s) => s.talkInk);
   // (a stroke done again or undone: utils/markPresence. One written by hand is seen already, as `draft`; one rubbed out, or cut in two, is as the rubber has it)
   const written = useRef(false);
-  const marks = useMarks("ink", useMemo(() => inks.flatMap(strokesOf), [inks]), strokeLook, { from: () => (written.current || pressHeld() ? 1 : null), elsewhere: () => pressHeld() });
+  const { opts } = useDrawnLayout();
+  const ink = opts.bondColor ?? "#000000";
+  const marker = markerColour(setInUse(useAppSettings((s) => s.colours)));
+  const own = ({ piece }: StrokeMark) => [inkColour({ pen: piece.pen }, ink, marker)];
+  const marks = useMarks("ink", useMemo(() => inks.flatMap(strokesOf), [inks]), strokeLook, { from: () => (written.current || pressHeld() ? 1 : null), elsewhere: () => pressHeld(), own });
   useLayoutEffect(() => void (written.current = !!draft), [draft]);
   const kept = useRef(new Map<string, readonly InkStroke[]>());
   if (!marks.on) kept.current.clear();
@@ -132,9 +136,7 @@ export default function Inks2D() {
     const at = inks.findIndex((x) => x.id >= id);
     return (pen === "marker" ? Z_MARKER : Z_PEN) + (at < 0 ? inks.length : at) * Z_STEP;
   };
-  const { opts } = useDrawnLayout();
   const pointPx = opts.pointPx ?? POINT_FALLBACK;
-  const ink = opts.bondColor ?? "#000000";
   const camera = useThree((st) => st.camera);
   const gl = useThree((st) => st.gl);
   // (each piece's work at each frame done from this one callback: partFrames)
@@ -151,7 +153,7 @@ export default function Inks2D() {
     <PartFramesProvider value={parts}>
       <group>
         {inks.map((k, i) => (
-          <InkItem key={k.id} k={k} strokes={there(k)} z={(k.pen === "marker" ? Z_MARKER : Z_PEN) + i * Z_STEP} pointPx={pointPx} ink={ink} selected={selInks.has(k.id)} hovered={hovered === k.id} toWorld={toWorld} />
+          <InkItem key={k.id} k={k} strokes={there(k)} z={(k.pen === "marker" ? Z_MARKER : Z_PEN) + i * Z_STEP} pointPx={pointPx} ink={ink} selected={selInks.has(k.id)} hovered={hovered === k.id} toWorld={toWorld} color={marks.paints(k.id * MOST)?.[0].color} />
         ))}
         {ways.map(({ key, piece, strokes, strength }) => (
           <group key={key} position={[0, 0, zOf(piece.id, piece.pen)]} userData={atLevel(piece.level)}>
@@ -183,7 +185,7 @@ function TalkStroke({ k, z, pointPx, ink }: { k: { look: InkLook; stroke: InkStr
 }
 
 // (drawn again only as it changes: a pointer coming onto one piece leaves the other thousands as they were)
-const InkItem = memo(function InkItem({ k, strokes, z, pointPx, ink, selected, hovered, toWorld }: { k: Ink; /** Those of its strokes drawn whole. */ strokes: readonly InkStroke[]; z: number; pointPx: number; ink: string; selected: boolean; hovered: boolean; toWorld: (cx: number, cy: number) => Pt }) {
+const InkItem = memo(function InkItem({ k, strokes, z, pointPx, ink, color, selected, hovered, toWorld }: { /** The colour it is drawn in, on its way to its own (utils/markPresence); there, none. */ color?: string; k: Ink; /** Those of its strokes drawn whole. */ strokes: readonly InkStroke[]; z: number; pointPx: number; ink: string; selected: boolean; hovered: boolean; toWorld: (cx: number, cy: number) => Pt }) {
   const store = useEditorStore();
   const there = useThingRef(`ink:${k.id}`);
   // (the canvas's state taken a part at a time: the whole of it would draw every piece again as any of it changed)
@@ -292,7 +294,7 @@ const InkItem = memo(function InkItem({ k, strokes, z, pointPx, ink, selected, h
           <LightRound k={k} pointPx={pointPx} chosen={selected} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />
         </group>
       )}
-      {strokes.length > 0 && <StrokesLook look={k} strokes={strokes} pointPx={pointPx} ink={ink} />}
+      {strokes.length > 0 && <StrokesLook look={k} strokes={strokes} pointPx={pointPx} ink={ink} color={color} />}
       <mesh args={[SQUARE, UNSEEN]} position={[0, 0, Z_STEP / 2]} raycast={raycast} userData={{ takes: hit }} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
       {held && <InkHeld held={held} b={b} gone={() => setHeld(null)} />}
     </group>

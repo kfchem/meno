@@ -93,14 +93,16 @@ export default function PenCard({ mode, onMode, onDone }: { mode: InkMode; onMod
         {swatches.map((c) => {
           // (a colour for fills alone: a marker's, struck through for the pen's line - palette `fillsOnly`)
           const struck = !marker && c != null && forFillsOnly(set, c);
+          const on = mode.color === c || (c === null && mode.color === own);
           return (
             <button
               key={c ?? "own"}
               aria-label={c == null ? (marker ? "The marker's own" : "The pen's own") : struck ? `${c}, for the marker only` : c}
               title={c == null ? (marker ? "The marker's own" : "The pen's own") : struck ? `${c}: for the marker only` : c}
+              aria-pressed={on}
               disabled={struck}
               onClick={() => onMode({ ...mode, color: c })}
-              className={`shrink-0 rounded-full transition-shadow duration-150 ease-meno ${struck ? "cursor-default" : ""} ${mode.color === c || (c === null && mode.color === own) ? "ring-2 ring-offset-1 ring-gh-gray" : ""}`}
+              className={`shrink-0 rounded-full transition-shadow duration-150 ease-meno ${struck ? "cursor-default" : ""} ${on ? "ring-2 ring-offset-1 ring-gh-gray" : ""}`}
               style={{ width: SWATCH, height: SWATCH, backgroundColor: c ?? own, ...(struck ? { backgroundImage: STRUCK } : {}) }}
             />
           );

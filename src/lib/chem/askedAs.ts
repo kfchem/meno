@@ -81,6 +81,42 @@ export function askedAs(molblocks: readonly string[], given: IsomerConfiguration
   return [named(first, (cis.length ? `cis ${cis.join(" ")}` : "all trans").slice(0, NAME_MOST)), ...rest];
 }
 
+/**
+ * `molblocks` with nothing said of the centres `turned`, those of AND and OR groups a stereoisomer is given whole of (./isomers
+ * `isomersOfGroups`): their wedges plain bonds, and no group (V3000's collections) - what is given beside the blocks says which hand each
+ * has, and no reader turns the group again.
+ */
+export function withoutGroups(molblocks: readonly string[], turned: readonly number[]): string[] {
+  const centres = new Set(turned);
+  let atomsBefore = 0;
+  return molblocks.map((molblock) => {
+    const table = tableOf(molblock);
+    if (!table) return molblock;
+    const { lines, bonds } = table;
+    for (const b of bonds) if (b.order === 1 && centres.has(atomsBefore + b.a)) lines[b.at] = table.marked(lines[b.at], false);
+    atomsBefore += table.atoms;
+    const from = lines.findIndex((l) => /^M {2}V30 BEGIN COLLECTION/.test(l));
+    const to = lines.findIndex((l) => /^M {2}V30 END COLLECTION/.test(l));
+    return lines.filter((_, k) => from < 0 || k < from || k > to).join("\n");
+  });
+}
+
+/** `molblocks` with none of the double bonds `given` marked as of either configuration: what is given beside the blocks says which each has, and a mark would say neither. */
+export function withoutEither(molblocks: readonly string[], given: readonly number[]): string[] {
+  const doubles = new Set(given);
+  let bondsBefore = 0;
+  return molblocks.map((molblock) => {
+    const table = tableOf(molblock);
+    if (!table) return molblock;
+    const { lines, bonds } = table;
+    bonds.forEach((b, k) => {
+      if (b.order === 2 && doubles.has(bondsBefore + k)) lines[b.at] = table.marked(lines[b.at], false);
+    });
+    bondsBefore += bonds.length;
+    return lines.join("\n");
+  });
+}
+
 /** A MOL block's name, its first line. */
 const nameOf = (molblock: string) => /^[^\r\n]*/.exec(molblock)![0];
 /** A MOL block with `name` for its name. */

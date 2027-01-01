@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Text, type BatchedText } from "troika-three-text";
 import { act } from "react";
 import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
-import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+import { EASE_LEAVE, eased, evenly } from "../../../theme/motion";
 import { COLORS } from "../../../theme/colors";
 import { forgetLetters } from "../components/setLetters";
 import { createWorkspaceDocument } from "../document";
@@ -133,7 +133,7 @@ describe("a conversation's card, in every frame drawn", () => {
     for (const f of seen) expect(f.words["What is this?"] ?? 0).toBe(f.bubbles[0] ?? 0);
     const from = seen.findIndex((f) => f.bubbles[0] > 0);
     expect(from).toBeLessThanOrEqual(1);
-    seen.slice(from).forEach((f, i) => expect(f.bubbles[0]).toBeCloseTo(eased(EASE, (i + 1) * STEP), 6));
+    seen.slice(from).forEach((f, i) => expect(f.bubbles[0]).toBeCloseTo(evenly((i + 1) * STEP), 6));
   });
 
   it("a frame slow to come takes it no further than one on time", async () => {
@@ -142,7 +142,7 @@ describe("a conversation's card, in every frame drawn", () => {
     await p.letters();
     let f = await p.frame(0.4);
     while (!f.bubbles[0]) f = await p.frame(0.4);
-    expect(f.bubbles[0]).toBeCloseTo(eased(EASE, STEP), 6);
+    expect(f.bubbles[0]).toBeCloseTo(evenly(STEP), 6);
   });
 
   it("goes as it came, cleared: every word and ground of it, eased, from all of it there", async () => {

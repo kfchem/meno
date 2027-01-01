@@ -175,29 +175,13 @@ function mixHex(a: string, b: string, t: number): string {
   return `#${((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, "0")}`;
 }
 
-/** A look `t` of the way from `a` to `b`: each number and colour between the two - its atoms' too - and the rest `b`'s at once. */
-export function mixLook3d(a: MoleculeLook, b: MoleculeLook, t: number): MoleculeLook {
-  if (t >= 1 || a === b) return b;
-  const out: Record<string, unknown> = { ...b };
-  for (const [key, to] of Object.entries(b)) {
-    const from = (a as Record<string, unknown>)[key];
-    if (typeof to === "number" && typeof from === "number") out[key] = from + (to - from) * t;
-    else if (typeof to === "string" && typeof from === "string" && /^#[0-9a-f]{6}$/i.test(to) && /^#[0-9a-f]{6}$/i.test(from)) out[key] = mixHex(from, to, t);
-  }
-  const colours: Record<string, string> = {};
-  for (const e of ELEMENTS) {
-    const from = atomColour(e.symbol, a);
-    const to = atomColour(e.symbol, b);
-    colours[e.symbol] = from.toLowerCase() === to.toLowerCase() ? to : mixHex(from, to, t);
-  }
-  out.colours = colours;
-  return out as MoleculeLook;
-}
-
-/** A 3D style `t` of the way from `a` to `b`: its looks and its light's numbers and colours between, the rest `b`'s. */
-export function mixStyle3d(a: Style3D, b: Style3D, t: number): Style3D {
+/**
+ * A 3D style whose light, and the scene's other colours, are `t` of the way from `a`'s to `b`'s: its looks are `b`'s, the same ones - each
+ * molecule goes over to those by itself (Workspace/components/Molecule3DView).
+ */
+export function mixScene3d(a: Style3D, b: Style3D, t: number): Style3D {
   if (t >= 1) return b;
-  const out: Record<string, unknown> = { ...b, primary: mixLook3d(a.primary, b.primary, t), secondary: mixLook3d(a.secondary, b.secondary, t) };
+  const out: Record<string, unknown> = { ...b };
   for (const key of CARRIED_SCENE) {
     const from = a[key];
     const to = b[key];

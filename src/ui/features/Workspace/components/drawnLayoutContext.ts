@@ -36,8 +36,8 @@ export type DrawnLayout = {
   way?: object;
   /** While a drawing goes over from one laid out to another (utils/layoutOnWay): the one it goes to, the document's, as what the pointer does is asked of it (`endOf`). */
   end?: { atoms: LAtom[]; layout: Layout };
-  /** While it goes over where it stands, drawn otherwise: that way, a new one as one begins. A label that is another goes over letter by letter meanwhile (Labels2D). */
-  over?: object;
+  /** While it goes over where it stands, drawn otherwise: that way, a new one as one begins. A label that is another goes over letter by letter meanwhile (Labels2D), and one a bond is to run through goes the sooner (`yields`). */
+  over?: { yields: ReadonlySet<number> };
   /** Whether it goes over so: how strong what comes and goes of it is, a ring's circle, is said by its layout (`Layout.faint`), frame by frame. */
   goingOver?: boolean;
   /** While atoms deleted draw back into what is left, how far on they are, 0 to 1, and where each is drawn: what marks them goes with them (SelectionShade2D). */

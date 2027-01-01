@@ -1,4 +1,6 @@
 import { motion } from "motion/react";
+import { useLeaving } from "../../theme/leaving";
+import { DROP } from "../../theme/motion";
 import { useEffect, useRef } from "react";
 import { useInFront } from "../../layouts/inFront";
 import { jobFilesNamed, megabytes, mostSaid, noRoomWhere, type NoRoom } from "./workflow/keptJobs";
@@ -42,8 +44,10 @@ export default function LargeWorkspaceAsk({
   }, []);
   // (Escape cancels while its tab is in front)
   const inFront = useInFront();
+  // (as it goes it is answered: no key, no second click is its)
+  const { leaving, held } = useLeaving();
   useEffect(() => {
-    if (!inFront) return;
+    if (!inFront || leaving) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -51,16 +55,15 @@ export default function LargeWorkspaceAsk({
     };
     host.addEventListener("keydown", onKey);
     return () => host.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront, host]);
+  }, [onCancel, inFront, leaving, host]);
   const byFiles = noRoom?.most === "files";
   const { files: n = 0, more, going = 0 } = noRoom ?? {};
   return (
     <motion.div
       role="dialog"
       aria-labelledby="large-workspace-title"
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
+      {...held}
       className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[420px] max-w-[90%] rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}

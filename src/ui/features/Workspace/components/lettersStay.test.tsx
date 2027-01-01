@@ -14,8 +14,8 @@ import { forgetLetters } from "./setLetters";
 // A label that changes is never blank: in every frame drawn the letters are those of the drawing the bonds are drawn from. Through the
 // real provider, labels and batch; only the setting of letters - off the page's thread, in a page - is done here, when the test says.
 
-const face = vi.hoisted(() => ({ url: "typeface-a.woff" as string | null }));
-vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: () => face.url, useRunFontUrls: () => ({}), useCutUrls: () => ({}), useTypefaces: () => 0, cutName: () => "", needsFallback: () => false }));
+const face = vi.hoisted(() => ({ url: "typeface-a.woff" as string | null, lacks: undefined as RegExp | undefined, read: false }));
+vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: (_: string, other: boolean) => (other && !face.read ? null : face.url), useRunFontUrls: () => ({}), useCutUrls: () => ({}), useTypefaces: () => 0, cutName: () => "", needsFallback: (texts: string[]) => !!face.lacks && texts.some((t) => face.lacks!.test(t)) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -67,6 +67,8 @@ let pending: (() => void)[] = [];
 beforeEach(() => {
   pending = [];
   face.url = "typeface-a.woff";
+  face.lacks = undefined;
+  face.read = false;
   vi.spyOn(Text.prototype, "sync").mockImplementation(function (this: Text, callback?: () => void) {
     const t = this as Text;
     if (!t._needsSync) return;
@@ -168,6 +170,25 @@ async function page() {
 const last = <T,>(of: readonly T[]): T => of[of.length - 1];
 
 describe("a label that changes", () => {
+  // (a radical's dot is no letter of the typeface's, and is drawn with the bonds: no other file is read for it, for which the H was let go of and came anew)
+  it("keeps its letters whole as an unpaired electron is put on it for the first time, its 2 alone fading", async () => {
+    const { st, after } = await page();
+    // (at the top of the chain, where the signs are set within the label, after its N)
+    const n = st().model.atoms.find((a) => a.el === "C" && a.y > 0.1)!.id;
+    await after(() => st().writeLabel([n], "N"), 20);
+    await after(() => st().stepCharge(n, 1), 20);
+    face.lacks = /\u2022/;
+    const frames = await after(() => st().toggleRadical(n), 3);
+    // (the other file read)
+    face.read = true;
+    frames.push(...(await after(() => undefined, 20)));
+    expect(st().model.atoms.find((a) => a.id === n)!.radical).toBeTruthy();
+    for (const f of frames) {
+      expect(f.letters).toMatch(/^2?HHNN$/);
+      expect(f.faint.filter(([c]) => c !== "2")).toEqual([]);
+    }
+    expect(last(frames).letters).toBe("HHNN");
+  });
   // (NH2 whose N loses its charge is NH, and back: the N and the H stay, whole in every frame, and only the 2 fades - utils/labelRuns)
   it("is of letters set before in the very next frame, the bonds with it: no frame without them, nor one that stays paler; only what goes or comes fades", async () => {
     const { doc, st, after, n } = await page();
@@ -209,5 +230,25 @@ describe("a label that changes", () => {
     expect(seen.slice(0, 3).map((f) => f.laid)).toEqual(["N•", "N•", "N•"]);
     expect(last(seen).faint).toEqual([]);
     expect(last(seen).letters).toBe("HN");
+  });
+
+  // (utils/labelRuns `lettersApart`)
+  it("a repeat unit's count becomes another by its letters, those both have staying whole; written by hand, it is there at once", async () => {
+    const { doc, st, after } = await page();
+    const carbons = st().model.atoms.filter((a) => a.el === "C").map((a) => a.id);
+    const unit = st().bracketUnit([carbons[2], carbons[3]]) as number;
+    await after(() => st().updateUnit(unit, { count: "12" }), 30);
+    const faint = (f: Seen) => f.faint.map(([c]) => c).sort().join("");
+    for (const [edit, now] of [[() => st().updateUnit(unit, { count: "15" }), "1HN5"], [() => doc.undo(), "12HN"], [() => doc.redo(), "1HN5"]] as const) {
+      const frames = await after(edit, 4);
+      // (one letter goes as the other comes, which is nothing yet in the first frame)
+      for (const f of frames.slice(1)) expect([[...f.letters].sort().join(""), faint(f)]).toEqual(["125HN", "25"]);
+      const [there] = (await after(() => {}, 20)).slice(-1);
+      expect([[...there.letters].sort().join(""), there.faint]).toEqual([[...now].sort().join(""), []]);
+    }
+    await after(() => st().setBracketTyping({ unit } as never), 10);
+    await after(() => { st().updateUnit(unit, { count: "7" }); st().setBracketTyping(null); }, 1);
+    const [typed] = await after(() => {}, 1);
+    expect([typed.letters.includes("7"), typed.faint.filter(([c]) => c === "7")]).toEqual([true, []]);
   });
 });

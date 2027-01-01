@@ -1,7 +1,7 @@
 /**
  * The programs a conversation's commands start on this computer (docs/CONVERSATIONS.md, *3D structures and figures read*): those the
- * person's own *3D structure* and *Read as structure* start, asked the same way - the plugins that fill the conformers and
- * stereoisomers roles, with the options chosen in Settings (chem/asked3d), and Meno's own reader of a figure or a picture
+ * person's own *3D structure* and *Read as structure* start, asked the same way - the plugin that fills the conformers role
+ * and one chosen to find stereoisomers, with the options chosen in Settings (chem/asked3d), and Meno's own reader of a figure or a picture
  * (utils/readFigure). Never a step's run, and no program of their own: a test puts its own in their place (`setPrograms`), as it puts
  * its scripted model in place of a model plugin (conversation/connections).
  */
