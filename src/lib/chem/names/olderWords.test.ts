@@ -75,3 +75,68 @@ describe("older and everyday words", () => {
     ["5-methyltetrahydropteroylglutamic acid", `O=C(${GLU})c1ccc(cc1)NCC1CNC2=C(N1C)C(=O)NC(N)=N2`],
   ]);
 });
+
+describe("older words for rings", () => {
+  all([
+    ["2-benzopyrone", "O=C1C=Cc2ccccc2O1"],
+    ["4-benzopyrone", "O=C1C=COc2ccccc12"],
+  ]);
+  it("does not say where the oxygen of a benzopyrone is", () => expect(read("benzopyrone")).toHaveLength(1));
+  // P-16.5.1.1: brackets stand about a group with its hydrogens, and are meant where what follows has no room for them
+  all([
+    ["tetrahydro-2-furanylmethanol", "OCC1CCCO1"],
+    ["tetrahydro-2-furanyl acetate", "CC(=O)OC1CCCO1"],
+    ["2-(tetrahydro-2H-pyran-2-yloxy)ethanol", "OCCOC1CCCCO1"],
+    ["tetrahydro-5-methyl-2-furanylmethanol", "OCC1CCC(C)O1"],
+    ["2,3-dihydro-1,4-benzodioxin-2-ylmethanol", "OCC1COc2ccccc2O1"],
+    ["(8aS)-octahydroindolizin-3-ylmethanol", "OCC1CC[C@@H]2CCCCN12"],
+    ["2,3-dihydro-1H-inden-1-yl acetate", "CC(=O)OC1CCc2ccccc12"],
+  ]);
+  it("leaves the hydrogens to the ring that has room for them", () => expect(read("tetrahydro-2-furanylpyridine")).not.toContain(of("c1ccncc1C1CCCO1")));
+  // P-14.1.3: sulfur with two oxo groups has the bonding number six
+  all([
+    ["1,1-dioxothiolan", "O=S1(=O)CCCC1"],
+    ["3-methyl-1,1-dioxothiolane", "CC1CCS(=O)(=O)C1"],
+    ["1,1-dioxotetrahydrothiophen-3-yl acetate", "CC(=O)OC1CCS(=O)(=O)C1"],
+    ["4,4-dioxo-1,4-oxathiane", "O=S1(=O)CCOCC1"],
+    ["1,1-dioxo-1,2-benzothiazol-3(2H)-one", "O=C1NS(=O)(=O)c2ccccc12"],
+  ]);
+  all([
+    ["benzo[1,3]dioxol-5-ylmethanol", "OCc1ccc2OCOc2c1"],
+    ["2-phenylbenzo[1,3]dioxole", "c1ccccc1C1Oc2ccccc2O1"],
+    ["2,3-dihydrobenzo[1,4]dioxin", "C1COc2ccccc2O1"],
+    ["6-nitro-1,4-benzodioxane", "O=[N+]([O-])c1ccc2OCCOc2c1"],
+  ]);
+  // (one double bond in a ring of five, by the atom it begins at)
+  all([
+    ["2-methyl-2-imidazoline", "CC1=NCCN1"],
+    ["2-methylimidazolin", "CC1=NCCN1"],
+    ["1-pyrroline-5-carboxylic acid", "OC(=O)C1CCC=N1"],
+    ["3-pyrrolin-2-one", "O=C1NCC=C1"],
+    ["3-methyl-1-phenyl-2-pyrazolin-5-one", "CC1=NN(C(=O)C1)c1ccccc1"],
+    ["2-amino-2-thiazoline", "NC1=NCCS1"],
+  ]);
+  it("does not choose one of the pyrrolines", () => expect(read("pyrroline")[0]).toMatch(/^Not read/));
+});
+
+// P-16.7: the last "e" goes before a vowel and stays before a consonant and at the end
+describe("a last e left out or one too many", () => {
+  all([
+    ["pentan-2,4-dione", "CC(=O)CC(C)=O"],
+    ["benzen-1,4-diol", "Oc1ccc(O)cc1"],
+    ["but-2-yn-1,4-diol", "OCC#CCO"],
+    ["dodeca-2,4-dien-8,10-diyn-1-ol", "CC#CC#CCCC=CC=CCO"],
+    ["furane", "c1ccoc1"],
+    ["tetrahydrofurane", "C1CCOC1"],
+    ["2-chlorothiophen", "Clc1cccs1"],
+    ["pyridin hydrochloride", "c1ccncc1.Cl"],
+  ]);
+  // (the acids of cholane, by the place of the double bond before the whole word: P-31.1.4.2.4 has it in the name)
+  // (the rings and the hands of cholesterol, without its hydroxy group and with the acid at 24)
+  const CHOLENIC = (acid: string) => `C[C@H](CC${acid})[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CCCC4)C)C`;
+  all([
+    ["5-cholenate", CHOLENIC("C(=O)[O-]")],
+    ["5-cholenoic acid", CHOLENIC("C(=O)O")],
+  ]);
+  it("leaves words alone that no name ends with", () => expect(read("penicillin")[0]).toMatch(/penicillin/));
+});

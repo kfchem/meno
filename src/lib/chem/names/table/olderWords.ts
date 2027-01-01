@@ -8,6 +8,19 @@ import type { Understood } from "./understood";
 
 const places = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 
+/**
+ * Rings of five with one double bond, by the number of the atom it begins at: kept with these endings in the rules of 1979 (B-2.12), hydro prefixes today
+ * (P-31.1.4.2.4). Without a number the one meant is that of C=N between the two atoms, or beside them; of the pyrrolines none is.
+ */
+const ONE_DOUBLE_BOND: Row[] = ([
+  ["pyrrol", ["N1=CCCC1", "N1C=CCC1", "N1CC=CC1"], 1, false],
+  ["imidazol", ["N1C=NCC1", "N1CN=CC1", "N1CNC=C1"], 2, true],
+  ["pyrazol", ["N1N=CCC1", "N1NC=CC1", "N1NCC=C1"], 2, true],
+  ["oxazol", ["O1C=NCC1", "O1CN=CC1", "O1CNC=C1"], 2, true],
+  ["thiazol", ["S1C=NCC1", "S1CN=CC1", "S1CNC=C1"], 2, true],
+] as const).flatMap(([ring, structures, from, alone]) =>
+  structures.flatMap((structure, i) => [`${from + i}-`, ...(alone && !i ? [""] : [])].map((place) => old(`${place}${ring}in(e)`, "parent", structure, "P-31.1.4.2.4", places(1, 5)))));
+
 /** Pteroic acid and what has hydrogens on its ring of pteridine: what says them, the ring from carbon 6 on, and its places ("-" has none). */
 const PTEROIC = ([
   [[""], "C1=CN=C2N=C(N)NC(=O)C2=N1", "6 7 8 8a 1 2 - 3 4 - 4a 5"],
@@ -16,6 +29,7 @@ const PTEROIC = ([
 ] as const).flatMap(([said, ring, locants]) => said.map((hydrogens) => [hydrogens, ring, locants] as const));
 
 export const OLDER_WORDS: Row[] = [
+  ...ONE_DOUBLE_BOND,
   // (umbelliferone is 7-hydroxycoumarin, and the group is held by 7: P-65.6.3.5.1 for the lactone)
   old("umbelliferyl", "prefix", "*C1=CC2=C(C=C1)C=CC(=O)O2", "P-65.6.3.5.1", ["7", "8", "8a", "4a", "5", "6", "4", "3", "2", "", "1"]),
   // (the groups of the amyl alcohols; "amyl" by itself is the one without a branch)
@@ -74,4 +88,35 @@ export const OLDER_WAYS: readonly Understood[] = [
   { at: /^(?:(\S+?)-?)?pteroyl-?(?:L-)?(?:mono)?glutam(ic acid|ate)$/i, as: ["N-($1pteroyl)-L-glutam$2"] },
   { at: /^folate$/i, as: ["N-(pteroyl)-L-glutamate"] },
   { at: /^(\S*(?:di|tetra)hydro)fol(ic acid|ate)$/i, as: ["N-($1pteroyl)-L-glutam$2"] },
+];
+
+/** The same, for a name that is not read as it stands: what it says otherwise comes first. */
+export const WHERE_UNREAD: readonly Understood[] = [
+  // (the benzopyrones by the places of the ring's oxygen and its C=O: P-25.2.2.4 names the ring chromene)
+  { at: /(?:2H-)?(?:1,2-|2-|alpha-|\u03b1-)benzopyrone/i, as: ["chromen-2-one"] },
+  { at: /(?:4H-)?(?:1,4-|4-|gamma-|\u03b3-)benzopyrone/i, as: ["chromen-4-one"] },
+  // (hydrogens said before a ring's group are the ring's where what follows has no room for them: P-16.5.1.1 puts brackets about both)
+  { at: /((?:\d+[a-z]?(?:,\d+[a-z]?)*-)?(?:di|tetra|hexa|octa|deca)hydro[^()\s]*?yl)(?=[a-z\s(]|-[a-z(])/i, as: ["($1)"] },
+  // (and its hands, by its own numbers)
+  { at: /(\((?:\d+[a-z]?[RS],?)+\)-(?:\d+[a-z]?(?:,\d+[a-z]?)*-)?(?:di|tetra|hexa|octa|deca)hydro[^()\s]*?yl)(?=[a-z\s(]|-[a-z(])/i, as: ["($1)"] },
+  // (two C=O's oxygens on one sulfur: its bonding number is six, P-14.1.3, and the older names leave that to the reader)
+  { at: /(\d),\1-dioxo-(\d,)?\1((?:,\d)*)-(?=\S*thi)/i, as: ["$1,$1-dioxo-$2$1\u03bb6$3-"] },
+  { at: /(\d),\1-dioxo-?((?:\d(?:,\d)*-)?(?:di|tetra|hexa)hydro-?)?(?=(?:iso)?thi(?:[aeiou]|morph))/i, as: ["$1,$1-dioxo-$2$1\u03bb6-"] },
+  // (on a ring of its own places the sulfur's number is said where the ring is named by its parts)
+  { at: /1,1-dioxo-1,2-benzothiazol/i, as: ["1,1-dioxo-1\u03bb6-benzo[d]isothiazol"] },
+  { at: /1,1-dioxo-1-benzothiophen/i, as: ["1,1-dioxo-1\u03bb6-benzo[b]thiophen"] },
+  // (the places of the other ring's atoms, which need no side of it: P-25.2.2.4 has them before the whole word)
+  { at: /([a-z)\]])benzo[[(](1,[2-4])[\])](?=(?:diox|oxaz|thiaz|dithi|oxathi)(?:in|ol)(?:$|[-e\s)]|yl))/i, as: ["$1-$2-benzo"] },
+  { at: /benzo[[(](1,[2-4])[\])](?=(?:diox|oxaz|thiaz|dithi|oxathi)(?:in|ol)(?:$|[-e\s)]|yl))/i, as: ["$1-benzo"] },
+  // (the ring of 1,4-benzodioxine with its two hydrogens, by an ending of its own)
+  { at: /1,4-benzodioxan(?=e|-|yl)/i, as: ["2,3-dihydro-1,4-benzodioxin"] },
+  // (the acids of the cholane skeleton, P-101.2.2, whose carbon is 24)
+  { at: /(^|[a-z]-|[a-z]|\d[a-z]?,)(\d+)-choleno?(?=(?:ic acid|ate)$)/i, as: ["$1chol-$2-en-24-o"] },
+  { at: /([a-z]-?|^)cholano?(?=(?:ic acid|ate)$)/i, as: ["$1cholan-24-o"] },
+  // (the last "e" of a ring's or a chain's name left out, as other languages have it, or one too many: P-16.7 asks for it at the end of a word and before a consonant)
+  { at: /([a-z](?<!fur|pyr|phen|glyc)(?:in|an|en|yn|ol|on))(?=$|\s)/i, as: ["$1e"] },
+  // (of the words whose own end that is, the others: else each would be made of the other without an end)
+  { at: /(furan|pyran|phenol|glycol)e(?=$|\s)/i, as: ["$1"] },
+  { at: /([a-z-](?<!fur|pyr|phen|glyc)(?:an|en|yn|in|ol))(?=-\d+[a-z]?(?:[,:]\d+[a-z]?)+-(?:di|tri|tetra|penta|hexa)(?!hydro))/i, as: ["$1e"] },
+  { at: /(furan|pyran)e(?=-?\d|yl)/i, as: ["$1"] },
 ];
