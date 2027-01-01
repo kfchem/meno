@@ -154,7 +154,9 @@ async function page(zoom = 40) {
     const out: Seen = { atoms: new Map(atoms.map((a) => [a.id, { strength: strengthOf(a.id, growing, held), size: growing?.get(a.id) ?? 1 }])), words: new Map(), heights: new Map(), arrows: [], pluses: [], shapes: [] };
     for (const b of batches.all) {
       const root = (b as unknown as { root: THREE.Object3D }).root;
-      if (!root.parent?.visible) continue;
+      let shown = !!root.parent;
+      root.traverseAncestors((o) => (shown &&= o.visible));
+      if (!shown) continue;
       for (const h of b.held.values()) {
         if (!h.set || !h.runs.length) continue;
         const text = h.runs.map((r) => r.text).join("");
@@ -306,15 +308,16 @@ describe("what belongs to a structure comes and goes with it", () => {
     }
   });
 
-  it("words given another colour: the old go as the new come, once those are drawn, and neither is blank", async () => {
+  it("words given another colour go over to it, their letters whole in every frame", async () => {
     const { doc, after, words } = await page();
     await words([{ id: 1, text: "some words", x: 7, y: 0.4 }]);
     const seen = await after(() => void doc.edit("colour", (d) => ({ ...d, captions: (d.captions ?? []).map((c) => ({ ...c, marks: [{ from: 0, to: 10, color: "#c0392b" }] })) })), 30);
-    const by = seen.map((f) => (f.words.get("some words") ?? []).map((w) => +w.strength.toFixed(2)));
-    expect(by[0]).toEqual([1]);
-    expect(by.slice(0, 16).filter((w) => !w.length || Math.abs(w.reduce((a, x) => a + x, 0) - 1) > 0.02)).toEqual([]);
-    expect(by.filter((w) => w.length === 2).length).toBeGreaterThan(8);
-    expect(by[29]).toEqual([1]);
+    // (by themselves, or word by word on the way: once in every frame)
+    const by = (text: string) => seen.map((f) => (f.words.get(text) ?? []).map((w) => w.strength));
+    const [whole, some, words2] = [by("some words"), by("some"), by("words")];
+    for (const k of seen.keys()) expect([[[1], [], []], [[], [1], [1]]]).toContainEqual([whole[k], some[k], words2[k]]);
+    expect(some.filter((w) => w.length).length).toBeGreaterThan(8);
+    expect(whole[29]).toEqual([1]);
   });
 
   it("an arrow and words that stayed as the structure they came with was deleted stay as they are as it comes back", async () => {

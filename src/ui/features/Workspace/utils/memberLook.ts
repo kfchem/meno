@@ -16,6 +16,11 @@ const made = new WeakMap<Style3D, Map<string, Style3D>>();
 const madeOf = new WeakMap<Style3D, Style3D>();
 /** The style whose shapes a style's are - every radius, what is left out, what is a ribbon: a structure's own is the page's in all but colour, so what is worked out of the one holds for the other. */
 export const shapedBy = (style: Style3D): Style3D => madeOf.get(style) ?? style;
+/** `style`, its shapes those of `like`: another light on the same looks, no molecule worked out again for it. */
+export function shapesOf(style: Style3D, like: Style3D): Style3D {
+  madeOf.set(style, shapedBy(like));
+  return style;
+}
 
 const told = new WeakMap<object, string>();
 /**
@@ -46,7 +51,7 @@ export function memberStyle(style: Style3D, m: Pick<Molecule3D, "superposed" | "
     const inColour = (look: Style3D["primary"]) => ({ ...look, colours: { ...look.colours, [el]: s.colour } });
     own = { ...style, primary: inColour(style.primary), secondary: inColour(style.secondary), ribbonColours: s.colour as `#${string}` };
     by.set(key, own);
-    madeOf.set(own, style);
+    shapesOf(own, style);
   }
   return own;
 }

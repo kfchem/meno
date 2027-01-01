@@ -13,6 +13,7 @@ import Cycles2D from "./Cycles2D";
 import Inks2D from "./Inks2D";
 import Shapes2D from "./Shapes2D";
 import Slides2D from "./Slides2D";
+import { COLORS } from "../../../theme/colors";
 import ThingWays2D from "./ThingWays2D";
 import { mountedOn } from "./pageMounted.fixture";
 import { heard } from "./pressHeld";
@@ -128,6 +129,34 @@ describe("slides, cycles and writing come and go eased", () => {
     heard({ type: "pointerdown", buttons: 1 });
     const [first] = await p.after(() => p.st().updateSlide(id, { w: 12 }), 1);
     expect(at(first).w).toBeCloseTo(was.w, 5);
+  });
+
+  it("a slide chosen: its handles as strong as the blue of its line, in every frame, coming and let go", async () => {
+    const p = await page();
+    const id = p.st().addSlide(SLIDE) as unknown as number;
+    await p.after(() => p.st().selectSlides([]), 40);
+    const seen = async (edit: () => void) => {
+      const frames: { grip: number; blue: number }[] = [];
+      await p.does(edit);
+      for (let k = 0; k < 40; k++) {
+        await p.frame();
+        const drawn = new Map<number, THREE.MeshBasicMaterial>();
+        p.three.scene.traverseVisible((o) => void ((o as THREE.Mesh).isMesh && drawn.set(o.renderOrder, (o as THREE.Mesh).material as THREE.MeshBasicMaterial)));
+        const [rest, blue] = [new THREE.Color(COLORS.base), new THREE.Color(COLORS.highlight)];
+        // (its handles' rings, drawn before the line and the number, so that neither is covered)
+        frames.push({ grip: drawn.get(0.1)?.opacity ?? 0, blue: (drawn.get(40)!.color.b - rest.b) / (blue.b - rest.b) });
+      }
+      return frames;
+    };
+    const came = await seen(() => p.st().selectSlides([id]));
+    const went = await seen(() => p.st().selectSlides([]));
+    for (const f of [...came, ...went]) expect(f.grip).toBeCloseTo(f.blue, 5);
+    expect(came[0].grip).toBeGreaterThan(0);
+    expect(came[0].grip).toBeLessThan(0.35);
+    expect(last(came).grip).toBe(1);
+    expect(went[0].grip).toBeGreaterThan(0.65);
+    went.forEach((f, k) => k && expect(went[k - 1].grip - f.grip).toBeLessThan(0.2));
+    expect(last(went)).toEqual({ grip: 0, blue: expect.closeTo(0, 5) });
   });
 
   it("a slide whose place in the talk changes: its new number comes as the old goes", async () => {

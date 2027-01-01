@@ -17,6 +17,7 @@ import {
 } from "../../../lib/chem/style3d";
 import Takes from "../../controls/Takes";
 import { useHost } from "../../../lib/page/host";
+import { cardLook } from "../../controls/cardLook";
 import { usePage } from "../../page";
 import { DURATION, EASE } from "../../theme/motion";
 import CardMenu from "./CardMenu";
@@ -210,8 +211,8 @@ export default function StylePicker3D({
                 aria-label={`${role === "primary" ? "Primary" : "Secondary"}: ${styleName3d(choice, id)}`}
                 {...card(id, role)}
                 className={clsx(
-                  "rounded-lg border bg-white overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-                  editing === id ? "border-accel-base ring-1 ring-accel-base" : "border-gh-line",
+                  cardLook(editing === id, { on: "bg-white", off: "bg-white" }),
+                  "overflow-hidden focus-visible:ring-2 focus-visible:ring-accel-base",
                   lifted && "opacity-30",
                 )}
               >
@@ -247,8 +248,8 @@ export default function StylePicker3D({
             aria-pressed={editing === s.id}
             {...card(s.id, "list")}
             className={clsx(
-              "rounded-lg border bg-white overflow-hidden cursor-grab active:cursor-grabbing select-none outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-              editing === s.id ? "border-accel-base ring-1 ring-accel-base" : "border-gh-line hover:bg-gh-base",
+              cardLook(editing === s.id, { on: "bg-white", off: "bg-white hover:bg-gh-base" }),
+              "overflow-hidden cursor-grab active:cursor-grabbing select-none focus-visible:ring-2 focus-visible:ring-accel-base",
               drag?.id === s.id && "opacity-30",
             )}
           >

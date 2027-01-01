@@ -8,8 +8,8 @@ import { stereoRows } from "./make3d";
 
 /**
  * The known answers of a configuration's groups (foundation part 7, and route (a)): what the plugin
- * that finds stereoisomers makes is scripted here as its toolkit makes it - each AND or OR group turned whole, each tried in 3D - and
- * which halves there are, which is drawn, which is a mirror image and what is said are Meno's.
+ * chosen to find stereoisomers makes is scripted here as its toolkit makes it - each AND or OR group turned whole, each tried in 3D - and
+ * which halves there are, which is drawn, which is a mirror image and what is said are Meno's. And the same with no plugin, by Meno's count.
  */
 
 type Atom = { el: string; x: number; y: number };
@@ -293,5 +293,56 @@ describe("a configuration's groups: the halves made (known answers)", () => {
     expect(m.halves?.map((h) => h?.name)).toEqual(["and1 as drawn", "and1 turned over"]);
     const g = drawnGroupsOf([block])!;
     expect(m.isomers[0].centres.find((c) => c.atom === 0)).toEqual(asNamed(g.read.get(0)!));
+  });
+});
+
+describe("a configuration's groups: the halves by Meno's own count, no plugin asked", () => {
+  const AND = [{ name: "STERAC1", atoms: [0, 1] }];
+  const all = (block: string) => isomersToMake(null, block, undefined, "all");
+
+  it("a racemate, and one with an absolute centre beside: each half, the mirror image told", async () => {
+    const racemate = await all(blockOf(TRANS, AND));
+    expect(words(racemate)).toEqual([["and1 as drawn"], ["and1 turned over: the mirror image of the half as drawn (same energies)", "made as the mirror image of and1 as drawn: not calculated"]]);
+    const read = drawnGroupsOf([blockOf(TRANS, AND)])!.read;
+    const key = (c: ConfiguredCentre) => configurationKey({ centres: [c], doubles: [] });
+    expect(racemate.isomers.map((c) => c.centres.map((x) => key(x) === key(read.get(x.atom)!)))).toEqual([[true, true], [false, false]]);
+    const ether = await all(blockOf(ETHER, AND));
+    expect([ether.count, words(ether)]).toEqual([2, [["and1 as drawn"], ["and1 turned over"]]]);
+    const one = await isomersToMake(null, blockOf(TRANS, AND), undefined, "one");
+    expect([one.count, words(one)]).toEqual([2, [["and1 as drawn only"]]]);
+  });
+
+  it("two groups: four, two mirror pairs", async () => {
+    const m = await all(blockOf(THREE, [...AND, { name: "STERAC2", atoms: [3] }]));
+    expect(m.halves?.map((h) => h?.name)).toEqual(["and1 as drawn, and2 as drawn", "and1 turned over, and2 as drawn", "and1 as drawn, and2 turned over", "and1 turned over, and2 turned over"]);
+    expect(m.halves?.map((h) => h?.mirrorOf)).toEqual([undefined, undefined, 1, 0]);
+  });
+
+  it("a meso form, its two centres one group: one, nothing said of a second", async () => {
+    const m = await all(blockOf(MESO, [{ name: "STERAC1", atoms: [1, 2] }]));
+    expect([m.count, m.said, words(m)]).toEqual([1, [], [["and1 as drawn"]]]);
+  });
+
+  it("an open centre beside a group, and an axis: each way of either half", async () => {
+    // (ETHER with a methyl on C4 not drawn; TRANS with a buta-1,2-dienyl on C4, whose axis is open too)
+    const open = await all(v3000([...ETHER.atoms, { el: "C", x: 0, y: -3 }], [...ETHER.bonds, { a: 3, b: 12, order: 1 }], AND));
+    expect(open.halves?.map((h) => h?.name)).toEqual(["and1 as drawn", "and1 turned over", "and1 as drawn", "and1 turned over"]);
+    const allene = await all(v3000([...TRANS.atoms, ...[[0, -3], [0, -4.3], [0, -5.6], [1.3, -6.3]].map(([x, y]) => ({ el: "C", x, y }))], [...TRANS.bonds, { a: 3, b: 8, order: 1 }, { a: 8, b: 9, order: 2 }, { a: 9, b: 10, order: 2 }, { a: 10, b: 11, order: 1 }], AND));
+    expect(allene.count).toBe(8);
+    expect(allene.halves?.every((h) => h && h.mirrorOf == null)).toBe(true);
+  });
+
+  it("a group's centre that does not read: the group made as drawn, said, and the open one each way", async () => {
+    const bonds = TRANS.bonds.map((b) => (b.a === 1 && b.b === 7 ? { a: 1, b: 7, order: 1 } : b));
+    const m = await all(v3000(TRANS.atoms, bonds, AND));
+    expect([m.count, m.said, m.halves]).toEqual([2, ["and1 is made as drawn: its configuration does not read at atom 2"], [undefined, undefined]]);
+  });
+
+  it("refuses a structure of more than the most: never some of them", async () => {
+    // (octane-2,3,4,5,6,7-hexol, C2 drawn and1, the rest open: 2^6 ways, 8 of them alike from either end, the others in twos - 36)
+    const chain: Atom[] = Array.from({ length: 8 }, (_, k) => ({ el: "C", x: 1.3 * k, y: k % 2 ? 0.75 : 0 }));
+    const oxygens: Atom[] = [1, 2, 3, 4, 5, 6].map((k) => ({ el: "O", x: 1.3 * k, y: k % 2 ? 2.25 : -1.5 }));
+    const bonds: Bond[] = [...[0, 1, 2, 3, 4, 5, 6].map((k) => ({ a: k, b: k + 1, order: 1 })), ...[1, 2, 3, 4, 5, 6].map((k, i) => ({ a: k, b: 8 + i, order: 1, ...(k === 1 ? { stereo: "up" as const } : {}) }))];
+    await expect(all(v3000([...chain, ...oxygens], bonds, [{ name: "STERAC1", atoms: [1] }]))).rejects.toThrow("more than the 32 stereoisomers made of one");
   });
 });
