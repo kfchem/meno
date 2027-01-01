@@ -187,7 +187,7 @@ describe("molecules joined as conformers", () => {
     forgetStereo();
     // (an element whose configuration it leaves open)
     const open: Asker = { plugin: "invented", version: "1.0.0", name: "Invented Stereo", ask: async (blocks) => blocks.map(() => ({ elements: [{ kind: "centre", atoms: [0], specified: false }], key: "A" }) as never) };
-    expect(await notOneCompound(placed, open)).toBe("Not joined as conformers: Invented Stereo does not tell the configuration of a stereocentre in one of the selected molecules.");
+    expect(await notOneCompound(placed, open)).toBe("Not joined as conformers: in one of the selected molecules, Invented Stereo does not tell the configuration of a stereocentre.");
     forgetStereo();
     // (made unlike: two calculations; energies from two sources; stereo labels that differ)
     const withCalc = (method: string) => placed.map((m) => ({ ...m, calc: { program: "invented", method } as never }));

@@ -148,7 +148,7 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
     if (!st.perceived) return `${JOIN_REFUSED.notTold} ${endedOnce(st.why)}`;
     const open = notShown(st.elements);
     if (!open) return JOIN_REFUSED.notTold;
-    return st.name ? `Not joined as conformers: ${st.name} does not tell ${open} in one of the selected molecules.` : `${JOIN_REFUSED.unspecified} ${open}.`;
+    return st.name ? `Not joined as conformers: in one of the selected molecules, ${st.name} does not tell ${open}.` : `${JOIN_REFUSED.unspecified} ${open}.`;
   }
   const unlike = howUnlike(entries);
   if (unlike) return JOIN_REFUSED[unlike];

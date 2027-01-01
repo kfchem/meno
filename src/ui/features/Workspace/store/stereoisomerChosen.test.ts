@@ -205,9 +205,14 @@ describe("what the plugin chosen does not tell", () => {
     expect(await told((id) => binol(id, wedged()))).toEqual(untold(axis));
     const allene = standing("CC=C=CC");
     expect(await told((id) => placed(id, allene, 0.01 * id))).toEqual(untold(axis));
+    // (its two double bonds named as if each were E or Z by itself: the axis is what is not told)
+    const silent = there.answer;
+    there.answer = (blocks) => blocks.map(() => ({ elements: [{ kind: "double", atoms: [1, 2], specified: false }, { kind: "double", atoms: [2, 3], specified: false }], key: "one" }));
+    expect(await told((id) => placed(id, allene, 0.01 * id))).toEqual(untold(axis));
+    there.answer = silent;
     expect(await told((id) => complex(id, "Pt", ["Cl", "Cl", "N", "N"]))).toEqual(untold("how the groups round an atom stand"));
     expect(await told((id) => complex(id, "Co", ["F", "Cl", "Br", "I", "N", "O"]))).toEqual(untold("how the groups round an atom stand"));
-    expect(await notOneCompound([complex(1, "Pt", ["Cl", "Cl", "N", "N"]), complex(2, "Pt", ["Cl", "Cl", "N", "N"])], askerFor())).toBe("Not joined as conformers: Sketchkit does not tell how the groups round an atom stand in one of the selected molecules.");
+    expect(await notOneCompound([complex(1, "Pt", ["Cl", "Cl", "N", "N"]), complex(2, "Pt", ["Cl", "Cl", "N", "N"])], askerFor())).toBe("Not joined as conformers: in one of the selected molecules, Sketchkit does not tell how the groups round an atom stand.");
     expect(there.byMeno).toBe(0);
   }, measured(400));
 

@@ -105,12 +105,16 @@ const sameAtoms = (p: readonly number[], q: readonly number[]) => p.length === q
  * put among its elements as not specified: its key would make one of two
  * stereoisomers that differ there. The key stays the plugin's: Meno's
  * reading of these is never put beside it. An axis of a single bond that
- * the drawing does not state, named and left open by the plugin, is none.
+ * the drawing does not state, named and left open by the plugin, is none:
+ * nor is a double bond at a carbon that has two, which is E or Z only as
+ * part of its whole row (an allene's axis, a longer cumulene).
  */
 export function withUntold(e: Geometry, answer: { elements: StereoElement[]; key: string }, untold: readonly StereoElement[]): { elements: StereoElement[]; key: string } {
   const stated = axesOf(e);
   const turnsFreely = (el: StereoElement) => el.kind === "axis" && !el.specified && e.bonds.some((b) => b.order === 1 && sameAtoms([b.a1, b.a2], el.atoms)) && !stated.some((x) => sameAtoms(x, el.atoms));
-  const elements = answer.elements.filter((el) => !turnsFreely(el));
+  const twoDoubles = (i: number) => e.atoms[i]?.el === "C" && e.bonds.filter((b) => b.order === 2 && (b.a1 === i || b.a2 === i)).length > 1;
+  const inARow = (el: StereoElement) => el.kind === "double" && !el.specified && el.atoms.some(twoDoubles);
+  const elements = answer.elements.filter((el) => !turnsFreely(el) && !inARow(el));
   const left = untold.filter((u) => !elements.some((el) => sameAtoms(el.atoms, u.atoms)));
   return { ...answer, elements: [...elements, ...left.map((u) => ({ ...u, specified: false }))] };
 }
