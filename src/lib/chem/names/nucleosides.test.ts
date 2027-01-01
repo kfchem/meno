@@ -105,7 +105,7 @@ describe("a base by its kept name", () => {
 
 describe("a nucleoside by its kept name", () => {
   it.each(answers(2))("%s", (name, smiles) => expect(one(name)).toBe(identity(smilesInput(smiles)).text));
-  it.each(["deoxyadenosine", "2'-deoxy-5-fluoro-3'-S-methyluridine", "7-methylguanosine", "O6-methylguanosine", "4'-methyluridine", "2'-chloroadenosine", "2'-adenosine"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
+  it.each(["deoxyadenosine", "2'-deoxy-5-fluoro-3'-S-methyluridine", "7-methylguanosine", "3-methyladenosine", "2'-chloroadenosine", "2'-adenosine"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
 });
 
 describe("a nucleotide by its name", () => {

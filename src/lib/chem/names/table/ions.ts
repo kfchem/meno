@@ -59,6 +59,7 @@ export const CHARGED_PREFIXES: Row[] = [
   charged("carboxylato", "*C(=O)[O-]", "P-72.6.1"),
   charged("sulfonato", "*S(=O)(=O)[O-]", "P-72.6.1"),
   charged("sulfinato", "*S(=O)[O-]", "P-72.6.1"),
+  charged("phosphinato", "*[PH](=O)[O-]", "P-72.6.1", { locants: ["P", "", ""], status: "read" }),
   charged("phosphonato", "*P(=O)([O-])[O-]", "P-72.6.1"),
 ];
 

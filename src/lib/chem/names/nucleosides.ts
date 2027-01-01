@@ -3,11 +3,14 @@
  * written again as the base with the sugar's group on it, "9-(2-deoxy-beta-D-ribofuranosyl)adenine", and the sugars' reader reads that.
  */
 import { identity, type IdentityInput } from "../identity";
-import { inputOf } from "./letters";
+import { inputOf, lineFrom } from "./letters";
+import { closedRings, ownRings } from "./ringNumbers";
+import { baseWith } from "./nucleobases";
 import * as say from "./refusals";
-import { sugarNamed } from "./sugars";
-import { CARBONATE, CYCLIC, HYDROGENS, NO_HYDROGEN, NUCLEOSIDES, NUCLEOTIDES, PHOSPHATE, PHOSPHATES, RIBOSYL, THIO } from "./table/nucleosides";
-import { HOLDER, SUGAR_ESTERS, TIMES, WITHOUT_O } from "./table/sugars";
+import { group as groupLines, sugarNamed } from "./sugars";
+import { AMINO_ACYLS } from "./table/amino";
+import { CARBONATE, CYCLIC, HYDROGENS, NO_HYDROGEN, NUCLEOSIDES, NUCLEOTIDES, PHOSPHATE, PHOSPHATES, PHOSPHO, RESIDUES, RIBOSYL, RING_WORDS, THIO } from "./table/nucleosides";
+import { HOLDER, HOLDERS, SUGAR_ESTERS, TIMES, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
 
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
@@ -18,14 +21,28 @@ const NUCLEOSIDE = new RegExp(`^(.*?)(${oneOf(NUCLEOSIDES)})((?: .+)?)$`, "i");
 const NUCLEOTIDE = new RegExp(`^(.*?)(?:(\\d)'-)?(${oneOf(NUCLEOTIDES)})(ic acid|ate)$`, "i");
 /** One ester said after the name: "5'-(dihydrogen phosphate)", "cyclic 3',5'-phosphate", "3',5'-cyclic phosphate", "2',3',5'-triacetate". */
 const ESTER = new RegExp(`^ (${CYCLIC}[- ])?(${PRIMED})-(${CYCLIC} )?(\\()?(?:(${oneOf(HYDROGENS)}) )?((?!${oneOf(PHOSPHATES)})(?:${oneOf(TIMES)}))?\\(?(${oneOf(PHOSPHATES)}|${CARBONATE}|${oneOf(SUGAR_ESTERS)})\\)*(?= |$)`);
-/** A sugar on the other end of the phosphates: "5'-(alpha-D-glucopyranosyl dihydrogen diphosphate)". */
-const BETWEEN = new RegExp(`^ (\\d)'-\\(([^ ]+osyl) (?:(${oneOf(HYDROGENS)}) )?(${oneOf(PHOSPHATES)})\\)(?= |$)`);
+/** A group on the other end of the phosphates: "5'-(alpha-D-glucopyranosyl dihydrogen diphosphate)", "5'-(3-(...) dihydrogen diphosphate)". */
+const BETWEEN = new RegExp(`^ (\\d)'-\\((?:(\\d)-(?=\\())?([^ ]+yl|\\([^ ]+\\)) (?:(${oneOf(HYDROGENS)}) )?(${oneOf(PHOSPHATES)})\\)(?= |$)`);
 /** "bis(dihydrogen phosphate)", which ESTER has as "(dihydrogen bisphosphate)". */
 const TIMES_FIRST = new RegExp(`^( ${PRIMED}-)(bis|tris)\\((${oneOf(HYDROGENS)}) `);
+/** An ester's place joined to the nucleoside's word by a hyphen: "adenosine-5'-monophosphate". */
+const HYPHEN = new RegExp(`(${oneOf(NUCLEOSIDES)})-(?=${PRIMED}-\\(?(?:(?:${oneOf(HYDROGENS)}) )?(?:${oneOf(PHOSPHATES)}))`, "i");
+const SULFUR_FIRST = new RegExp(`^S-([a-z]+)-(\\d')-(?=${THIO})`);
+const SHORT = new RegExp(`(\\d')-(?:O-)?(${oneOf(PHOSPHO)})-?(?=\\d|${oneOf(NUCLEOSIDES)})`, "g");
+/** A nucleotide in a row of them and the places of the phosphate after it (P-106.3.4), "2'-deoxyguanylyl-(3'->5')-". */
+const IN_ROW = new RegExp(`^((?:(?!-\\(\\d'(?:->|\u2192|-)).)*?)(${oneOf(RESIDUES)})-\\((\\d)'(?:->|\u2192|-)(\\d)'\\)-`, "i");
+/** An amino acid's acyl group, before it what is on its nitrogen: "L-lysyl", "N-formyl-L-methionyl". */
+const ACYLS = `((?:N-[a-z]+-)?(?:[DL]-)?)(${AMINO_ACYLS.filter((a) => !a.by && !a.front).map((a) => a.word).sort((a, b) => b.length - a.length).join("|")})`;
+const AMINO_ACYL = new RegExp(`^(\\d-O-)\\(?${ACYLS}\\)?$`);
+/** The same within a group's name, "((L-seryloxy)(hydroxy)phosphoryl)", "(L-tyrosylamino)". */
+const ACYL_WITHIN = new RegExp(`^(\\d-(?:O-)?)(\\(.*?)${ACYLS}(?=\\)?(?:oxy|amino)\\))`);
+/** An oxide of the base, said after the name: "adenosine 1-oxide". */
+const OXIDE = new RegExp(`^ N?\\(?(\\d)\\)?-${RING_WORDS.oxide}(?= |$)`);
+const SUGARS_GROUP = /^[^ ]*osyl$/;
 /** The other end of a group that is between two: the sugar has HOLDER's. */
-const OTHER_END = "Sn";
+const { el: OTHER_END, group: OTHER_GROUP } = HOLDERS[1];
 /** A prefix begins after a hyphen where its places do: numbers, with a prime or without, or a letter. */
-const BEGINS = /^(?:(?:N\d*|\d+'?)(?:,(?:N\d*|\d+'?))*)-/;
+const BEGINS = /^(?:(?:N\d*|O\d|\d+'?)(?:,(?:N\d*|\d+'?))*)-/;
 /** What goes on with a group's name after a number of its own, "prop-1-yn-1-yl". */
 const GOES_ON = /^[\d,]+-(?:di)?(?:yl|yn|en|ol|on|oyl)/;
 
@@ -35,9 +52,35 @@ function phosphoryl(n: number, charged: boolean, one: boolean): string {
   return `[${HOLDER.el}H3]${`P(=O)(${o})O`.repeat(n - 1)}P(=O)(${one ? "O" : o})${o}`;
 }
 
+/** A group between two read from its other end: the stand-in there is now the one that the next reading looks for. */
+const endsTurned = (way: IdentityInput): IdentityInput => ({ ...way, atoms: way.atoms.map((a) => (a.el === OTHER_END ? { ...a, el: HOLDER.el } : a)) });
+
 /** `anion`: the name is that of a salt's anion, "adenosine 5'-phosphate" with no hydrogen left on it. */
 export function nucleosideNamed(typed: string, of: (text: string) => Read | null, anion = false): Read | null {
-  const text = textOf(typed).as;
+  return named(typed, inOneWay(textOf(typed).as), of, anion);
+}
+
+/** The ways of writing that mean the same: capitals, "N(6)-", "O2'-methyl", "S-methyl-5'-thio-", "5'-phospho-", and a hyphen before an ester's place. */
+const inOneWay = (text: string): string => text
+  .replace(/[A-Z][A-Za-z]{2,}/g, (word) => word.toLowerCase())
+  .replace(/\b([NO])\((\d'?)\)(?=[-,])/g, "$1$2")
+  .replace(/\bO(\d')-/g, "$1-O-")
+  .replace(SULFUR_FIRST, "$2-S-$1-$2-")
+  .replace(SHORT, (_, place: string, word: string) => `${place}-O-${PHOSPHO[word]}`)
+  .replace(HYPHEN, "$1 ");
+
+/** What stands before a nucleoside in a row of nucleotides: its place, and the phosphate with all before it. */
+type Before = { place: string; line: IdentityInput };
+
+/** The name `text`; a nucleotide of a row (`to`) is given with a stand-in on the phosphorus atom at that place. */
+function named(typed: string, text: string, of: (text: string) => Read | null, anion: boolean, before?: Before, to?: string): Read | null {
+  const inRow = IN_ROW.exec(text);
+  if (inRow) {
+    const unit = named(typed, inRow[1] + RESIDUES[inRow[2].toLowerCase()], of, false, before, inRow[3]);
+    if (!unit || "stopped" in unit) return unit;
+    if (unit.ways.length !== 1 || to) return null;
+    return named(typed, text.slice(inRow[0].length), of, anion, { place: inRow[4], line: endsTurned(unit.ways[0]) });
+  }
   const nucleotide = NUCLEOTIDE.exec(text);
   const m = nucleotide ?? NUCLEOSIDE.exec(text);
   if (!m) return null;
@@ -56,24 +99,55 @@ export function nucleosideNamed(typed: string, of: (text: string) => Read | null
   const sugar: string[] = [];
   const base: string[] = [];
   const bare = new Set<number>(row.deoxy);
+  if (before) sugar.push(`${before.place}-O-${own(before.line)}`);
+  if (to) sugar.push(`${to}-O-${own(inputOf(`[${HOLDER.el}H3]P(=O)(O)[${OTHER_END}H3]`))}`);
   if (!sorted(m[1], sugar, base, bare)) return stop(notRead(typed));
+  // (an amino acid's group is read by its ester, P-103.2)
+  for (const [i, s] of sugar.entries()) {
+    const acyl = AMINO_ACYL.exec(s);
+    const inside = acyl ? null : ACYL_WITHIN.exec(s);
+    const [front, word] = acyl ? [acyl[2], acyl[3]] : inside ? [inside[3], inside[4]] : ["", ""];
+    const read = word && of(`${HOLDER.group} ${front}${AMINO_ACYLS.find((a) => a.word === word)!.acid.replace(/e$/, "")}ate`);
+    if (!read || "stopped" in read || read.ways.length !== 1) continue;
+    const ester = lineFrom(read.ways[0], read.ways[0].atoms.findIndex((a) => a.el === HOLDER.el)).replace(/^(\[[^\]]*\])O/, "$1");
+    if (acyl) sugar[i] = `${acyl[1]}${own(inputOf(ester))}`;
+    else if (inside) {
+      // (the group is read with a stand-in for the acyl group, which is then put in its place)
+      const lines = groupLines(`${inside[2]}${OTHER_GROUP}${s.slice(inside[0].length)}`, 1, of);
+      if (lines?.length === 1) sugar[i] = `${inside[1]}${own(inputOf(closedRings(`[${HOLDER.el}H3]${lines[0].replace(`[${OTHER_END}H3]`, ownRings(ester.replace(/^\[[^\]]*\]/, "")))}`)))}`;
+    }
+  }
   // (what is an ester's alone: a place, and the acid)
   let charged = false;
   let rest = nucleotide ? ` ${nucleotide[2]}'-${PHOSPHATE}` : m[3];
   while (rest) {
+    const oxide = OXIDE.exec(rest);
+    if (oxide) {
+      base.push(`${oxide[1]}-${RING_WORDS.oxide}`);
+      rest = rest.slice(oxide[0].length);
+      continue;
+    }
     const two = BETWEEN.exec(rest);
     if (two) {
-      const n = PHOSPHATES[two[4]];
-      const left = two[3] ? HYDROGENS[two[3]] : anion ? 0 : n;
+      const n = PHOSPHATES[two[5]];
+      if (two[2] && +two[2] !== 2 * n - 1) return stop(say.nucleosideEster(typed));
+      const left = two[4] ? HYDROGENS[two[4]] : anion ? 0 : n;
       if (left !== n && !(anion && !left)) return stop(say.nucleotideHydrogens(typed));
       const o = left ? "O" : "[O-]";
-      const acid = inputOf(`[${HOLDER.el}H3]${`P(=O)(${o})O`.repeat(n - 1)}P(=O)(${o})[${OTHER_END}H3]`);
-      const word = `qz${lines.size}`;
-      const joined = sugarNamed(`1-O-${word}-${two[2].replace(/yl$/, "e")}`, (w) => (w === `(${word})${HOLDER.word}` ? { ways: [acid] } : of(w)));
-      if (!joined || "stopped" in joined || joined.ways.length !== 1) return stop(say.nucleosideEster(typed));
-      const [way] = joined.ways;
+      const acid = (end: string) => inputOf(`[${HOLDER.el}H3]${`P(=O)(${o})O`.repeat(n - 1)}P(=O)(${o})${end}`);
+      let way: IdentityInput;
+      if (SUGARS_GROUP.test(two[3])) {
+        const word = `qz${lines.size}`;
+        const joined = sugarNamed(`1-O-${word}-${two[3].replace(/yl$/, "e")}`, (w) => (w === `(${word})${HOLDER.word}` ? { ways: [acid(`[${OTHER_END}H3]`)] } : of(w)));
+        if (!joined || "stopped" in joined || joined.ways.length !== 1) return stop(say.nucleosideEster(typed));
+        way = endsTurned(joined.ways[0]);
+      } else {
+        const groups = groupLines(two[3], 1, of);
+        if (groups?.length !== 1) return stop(say.nucleosideEster(typed));
+        way = acid(closedRings(`O${groups[0]}`));
+      }
       charged = charged || !left;
-      sugar.push(`${two[1]}-O-${own({ ...way, atoms: way.atoms.map((a) => (a.el === OTHER_END ? { ...a, el: HOLDER.el } : a)) })}`);
+      sugar.push(`${two[1]}-O-${own(way)}`);
       rest = rest.slice(two[0].length);
       continue;
     }
@@ -116,7 +190,10 @@ export function nucleosideNamed(typed: string, of: (text: string) => Read | null
     const line = lines.get(word);
     return line ? { ways: [line] } : of(word);
   };
-  const read = sugarNamed(name, asked);
+  const usual = sugarNamed(name, asked);
+  // (the base's ring is changed by what stands on it: the base is made here, with the sugar's stand-in)
+  const changed = base.length && (!usual || "stopped" in usual) ? baseWith(row.base, row.at, base, (g) => groupLines(g, 1, of)?.[0] ?? null) : null;
+  const read = changed ? sugarNamed(`${row.at}-${ribosyl}${row.base}`, (word) => (word === `${row.at}-(${HOLDER.group})${row.base}` ? { ways: [changed] } : asked(word))) : usual;
   if (!read) return stop(notRead(typed));
   // (in the words typed: the sugar is asked for under a name made here, its places without their primes)
   const inWords = (said: string) => (said.includes(ribosyl.slice(1, -1)) ? said.replace(ribosyl.slice(1, -1), typed).replace(/^(At \d|Locant O?\d|"[^"]*" at \d)/, "$1'") : said);
@@ -125,7 +202,7 @@ export function nucleosideNamed(typed: string, of: (text: string) => Read | null
 
 /** What is missing in a nucleoside's name that is not read. */
 function notRead(typed: string): string {
-  const low = typed.toLowerCase();
+  const low = inOneWay(textOf(typed).as).toLowerCase();
   if (new RegExp(`(?:^|[a-z]-?)${WITHOUT_O}`).test(low)) return say.nucleosideOxygen(typed);
   const [own, none] = Object.entries(NO_HYDROGEN).find(([w]) => low.endsWith(w)) ?? ["", ""];
   const at = [...none].find((l) => new RegExp(`(?:^|[^'\\d,])${l}-[a-z(]`).test(low));
@@ -150,11 +227,11 @@ function sorted(front: string, sugar: string[], base: string[], bare: Set<number
   const sulfur = new Set<string>();
   // (one word for the base and the sugar, "2',5-difluoro": to each its own)
   const apart = parts.flatMap((part) => {
-    const both = new RegExp(`^([N\\d',]+)-(${oneOf(TIMES)})(.+)$`).exec(part);
+    const both = new RegExp(`^([N\\d',]+)-(O-)?(${oneOf(TIMES)})(.+)$`).exec(part);
     const places = both?.[1].split(",") ?? [];
     const sets = [places.filter((p) => p.endsWith("'")), places.filter((p) => !p.endsWith("'"))];
-    if (!both || sets.some((of) => !of.length) || TIMES[both[2]] !== places.length) return [part];
-    return sets.map((of) => `${of.join(",")}-${of.length > 1 ? Object.keys(TIMES).find((t) => TIMES[t] === of.length) : ""}${both[3]}`);
+    if (!both || sets.some((of) => !of.length) || TIMES[both[3]] !== places.length) return [part];
+    return sets.map((of) => `${of.join(",")}-${of === sets[0] ? both[2] ?? "" : ""}${of.length > 1 ? Object.keys(TIMES).find((t) => TIMES[t] === of.length) : ""}${both[4]}`);
   });
   for (const part of apart) {
     const m = new RegExp(`^(${PRIMED})-(.+)$`).exec(part);

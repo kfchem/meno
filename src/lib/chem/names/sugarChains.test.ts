@@ -75,3 +75,11 @@ it("an ester after a chain's name is on the sugar named last", () => {
   const line = "O[C@@H]1O[C@H](COP(=O)(O)O)[C@@H](O[C@@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O)[C@H](O)[C@H]1O";
   expect(first("beta-D-glucopyranosyl-(1->4)-beta-D-glucopyranose 6-phosphate")).toBe(identity(smilesInput(line)).text);
 });
+
+// (a glycoside's ester said after the name, and the anion of a glycoside's acid alone: by hand from methyl beta-D-glucopyranoside)
+it.each([
+  ["methyl beta-D-glucopyranoside 6-phosphate", "CO[C@@H]1O[C@H](COP(=O)(O)O)[C@@H](O)[C@H](O)[C@H]1O"],
+  ["methyl beta-D-glucopyranoside 6-acetate", "CO[C@@H]1O[C@H](COC(C)=O)[C@@H](O)[C@H](O)[C@H]1O"],
+  ["methyl beta-D-glucopyranoside 2,6-bis(hydrogen sulfate)", "CO[C@@H]1O[C@H](COS(=O)(=O)O)[C@@H](O)[C@H](O)[C@H]1OS(=O)(=O)O"],
+  ["ethyl beta-D-glucopyranosiduronate", "CCO[C@@H]1O[C@H](C(=O)[O-])[C@@H](O)[C@H](O)[C@H]1O"],
+])("a glycoside: %s", (name, line) => expect(first(name)).toBe(identity(smilesInput(line)).text));

@@ -49,7 +49,7 @@ describe("names as labels have them", () => {
     ["morphine 6-sulfate", '"morphine" is a name'],
     ["diacetylmorphine", '"morphine" is a name'],
     ["N-methylmorphine", '"morphine" is a name'],
-    ["1-methyladenosine", "The nitrogen at 1"],
+    ["3-methyladenosine", "The nitrogen at 3"],
     ["7-methylguanosine", "The nitrogen at 7"],
     ["deoxyadenosine", "which oxygen of the sugar"],
   ])("%s is not read, and why is said", (name, why) => expect(read(name)).toContain(why));
