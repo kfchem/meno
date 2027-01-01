@@ -238,6 +238,8 @@ export class Builder {
   private item(p: Piece, item: Item, g: Group): Piece[] {
     const on = this.said(g.core.from, g.core.to);
     const made = item.group === "acid hydrogen" ? [] : this.group(item.group);
+    const short = item.group !== "acid hydrogen" && "row" in item.group.core.base && item.group.core.base.row.onAmino;
+    if (short && !("row" in g.core.base && g.core.base.row.amino)) this.stop(say.aminoOnly(this.said(item.from, item.to)), item);
     const pieces = onChain(item, g) ? made.map((q) => ({ ...q, faults: new Set([...q.faults].filter((f) => f !== "place" && f !== "bracket")) })) : made;
     if (pieces.some((q) => !q.join)) this.stop(say.manyPlaces(this.said(item.from, item.to)), item);
     if (p.first != null && (item.locants ? item.locants.length === 1 && /^[omp]$/.test(item.locants[0]) : item.n === 1)) {

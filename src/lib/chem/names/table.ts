@@ -117,6 +117,8 @@ export type Row = {
   at?: "end" | "within";
   /** A suffix that is a chain with its group, put on a ring only (P-15.6). */
   onRing?: true;
+  /** The letters of a group that protects nitrogen, read on an amino acid only. */
+  onAmino?: true;
   /** A numerical term that stands only inside a longer one, or never begins one (P-14.2.1.1.1). */
   joined?: "only" | "never";
   /** How many groups it has to have on it, its free valence not counted: "phosphoryl" two, "tin hydride" three. */

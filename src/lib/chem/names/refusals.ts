@@ -6,6 +6,7 @@ export const notAWord = (before: string, rest: string) => (before ? `Not read af
 export const endsEarly = (before: string) => `The name is not whole: something has to follow ${quoted(before)}.`;
 export const openBracket = (from: string) => `A bracket opened at ${quoted(from)} is not closed.`;
 export const strayBracket = (c: string) => `The bracket ${quoted(c)} closes nothing.`;
+export const aminoOnly = (word: string) => `"${word}" is read before an amino acid only.`;
 export const noPlace = (locant: string, on: string) => `Locant ${locant} is not on ${quoted(on)}.`;
 export const noRoom = (el: string, locant: string) => `${ELEMENT[el] ?? el}${locant && locant !== el ? ` ${locant}` : ""} would have too many bonds.`;
 export const nowhere = (what: string, on: string) => `There is no place for ${quoted(what)} on ${quoted(on)}.`;

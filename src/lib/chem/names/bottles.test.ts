@@ -77,3 +77,22 @@ describe("names on bottles that leave out what everyone knows", () => {
     expect(read(name)).toEqual(structures.map(key));
   });
 });
+
+describe("short words on bottles", () => {
+  it.each([
+    ["indole-3-carboxaldehyde", "O=Cc1c[nH]c2ccccc12"],
+    ["cyclopropanecarboxaldehyde", "O=CC1CC1"],
+    ["2-thiopheneacetyl chloride", "O=C(Cl)Cc1cccs1"],
+    ["benzenepropionyl chloride", "O=C(Cl)CCc1ccccc1"],
+    ["phenylacetyl chloride", "O=C(Cl)Cc1ccccc1"],
+    ["Ac-L-alanine", "C[C@H](NC(C)=O)C(=O)O"],
+    ["Bz-glycine", "O=C(NCC(=O)O)c1ccccc1"],
+    ["Ms-glycine", "CS(=O)(=O)NCC(=O)O"],
+    ["Ts-glycine", "Cc1ccc(cc1)S(=O)(=O)NCC(=O)O"],
+    ["Trt-glycine", "OC(=O)CNC(c1ccccc1)(c1ccccc1)c1ccccc1"],
+  ])("%s", (name, structure) => expect(read(name)).toEqual([key(structure)]));
+  it("the letters of a group are read before an amino acid only", () => {
+    expect(read("Ac-benzene")).toEqual([]);
+    expect(read("1-Ts-piperidine")).toEqual([]);
+  });
+});

@@ -23,6 +23,7 @@ export const CONJUNCTIVE: Row[] = [
     on(`${acid}ic acid`, `${chain}C(=O)O`),
     on(`${acid}ate`, `${chain}C(=O)O`, "ester"),
     on(`${amide}amide`, `${chain}C(=O)N`),
+    ...(["Cl", "Br"] as const).map((x) => on(`${acid}yl ${x === "Cl" ? "chloride" : "bromide"}`, `${chain}C(=O)${x}`)),
     on(`${nitrile}nitrile`, `${chain}C#N`),
   ]),
 ];
