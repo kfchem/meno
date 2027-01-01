@@ -500,7 +500,7 @@ class Writer {
     const made = name && usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true }) : null;
     // (an atom inside, its place a superscript: not built)
     if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
-    return parts ? { ...made, sure: made.sure && parts.sure } : made;
+    return { ...made, sure: made.sure && !w.open && (parts?.sure ?? true) };
   }
 
   private unsaturated(w: Way): { order: number; locant: string }[] {
