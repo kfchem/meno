@@ -40,6 +40,7 @@ import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
 import { otherwise, understood } from "./understood";
+import { onEnds } from "./meantOnEnds";
 import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { TABLE } from "./table/index";
@@ -272,7 +273,8 @@ function readGiven(typed: string, signed = true): NameRead {
     if (ways.length) return { readings: eachOnce(ways) };
   }
   const made = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
-  const read = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
+  const every = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
+  const read: typeof every = "stopped" in every ? every : { ...every, readings: onEnds(every.readings) };
   const anion = !made && !("stopped" in read) && oneGroupOnly(name, read.readings[0].input) ? handedPart(name, "anion") : null;
   if (anion && !("stopped" in anion) && !("stopped" in read)) {
     // (by the rule no hydrogen is left where none is said, P-67.1.3.2; in general use the same name is the acid's)
