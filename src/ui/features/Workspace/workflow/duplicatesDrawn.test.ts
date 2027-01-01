@@ -1,5 +1,4 @@
 import { cagesOnTwoSilicons, LIKE_ARMS } from "../../../../lib/chem/testdata/likeArms";
-import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { describe, expect, it } from "vitest";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import type { DrawnRecord, Model } from "../store/types";
