@@ -64,6 +64,14 @@ describe("simple molecules and reagents by name", () => {
     for (const other of others) expect(read(other), other).toEqual([first]);
   });
 
+  it("keeps the hands an anion's name says", () => {
+    const hands = (name: string) => { const r = readName(name); return "readings" in r ? r.readings.map((x) => x.smiles) : [r.stopped.said]; };
+    for (const acid of ["(2S)-2-hydroxypropanoate", "L-tartrate"]) for (const [older, name] of [["ferrous", "iron(II)"], ["cobaltous", "cobalt(II)"]]) {
+      expect(hands(`${name} ${acid}`)[0]).toMatch(/@/);
+      expect(hands(`${older} ${acid}`), `${older} ${acid}`).toEqual(hands(`${name} ${acid}`));
+    }
+  });
+
   it.each(["iron chloride", "tin chloride", "copper chloride", "titanium hexachloride", "carbon pentachloride", "periodic acid", "arsenic trioxide"])("chooses nothing for %s, of several compounds or of none", (name) => {
     expect(readName(name)).toHaveProperty("stopped");
   });

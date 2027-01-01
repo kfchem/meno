@@ -10,12 +10,13 @@ import { BY_CHARGE, CHARGE_MEANT, COUNTED, HALIDES, ION_OF, NUMERALS, SIMPLE, SP
 
 const plain = (name: string) => SPELLINGS.reduce((s, [from, to]) => s.replace(from, to), name.trim().toLowerCase().replace(/\s+/g, " "));
 
-/** The name with the metal's charge in it, or the name as it is. */
+/** The name with the metal's charge in it, or the name as it is; the anion's own name stays as it is typed, for the capitals of its hands. */
 function withChargeSaid(name: string): string {
   const space = name.indexOf(" ");
-  const [metal, rest] = [name.slice(0, space), name.slice(space + 1)];
+  const [metal, typed] = [plain(name.slice(0, space)), name.slice(space + 1)];
+  const rest = plain(typed);
   if (space < 0 || rest === "acid") return name;
-  if (Object.prototype.hasOwnProperty.call(BY_CHARGE, metal)) return `${BY_CHARGE[metal]} ${rest}`;
+  if (Object.prototype.hasOwnProperty.call(BY_CHARGE, metal)) return `${BY_CHARGE[metal]} ${typed}`;
   const meant = CHARGE_MEANT.find(([m, anion]) => m.test(metal) && anion.test(rest));
   if (meant) return `${metal}(${meant[2]}) ${rest.replace(/^(?:di|tri)/, "")}`;
   const n = COUNTED.findIndex((w, i) => i > 0 && rest.startsWith(w) && Object.prototype.hasOwnProperty.call(HALIDES, rest.slice(w.length)));
@@ -24,9 +25,9 @@ function withChargeSaid(name: string): string {
 
 /** The structure such a name is of, or null. `salt` reads a salt's name whose metal has its charge said. */
 export function simpleNamed(typed: string, salt: (name: string) => { ways: IdentityInput[] } | { stopped: unknown } | null): { ways: IdentityInput[] } | null {
-  const name = plain(typed);
+  const name = typed.trim();
   const said = withChargeSaid(name);
-  const structure = SIMPLE.get(name) ?? SIMPLE.get(said);
+  const structure = SIMPLE.get(plain(name)) ?? SIMPLE.get(plain(said));
   if (structure) return { ways: [structureOf({ structure } as Row)] };
   const read = said === name ? null : salt(said);
   return read && "ways" in read ? read : null;
