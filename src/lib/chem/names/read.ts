@@ -682,7 +682,8 @@ function configured(p: Piece, name: string): Lettered {
     if (!said.length) groups.push({ kind: "or", atoms });
   }
   const racemic = set.filter((s) => s.m.both && s.atom != null);
-  if (racemic.some((s) => s.m.from !== racemic[0].m.from)) stop(say.severalRacemic);
+  const bracket = ({ m }: (typeof set)[number]) => (m.ofAll ? -1 : m.from);
+  if (racemic.some((s) => bracket(s) !== bracket(racemic[0]))) stop(say.severalRacemic);
   if (racemic.length) groups.push({ kind: "and", atoms: racemic.map((s) => s.atom!) });
   const sides = p.marks.filter((m) => m.label === "cis" || m.label === "trans");
   const along = sides.length > 1 && sides.every((m) => m.from === sides[0].from && m.to === sides[0].to) ? draft.bonds.flatMap((b, i) => (ofChain(draft, near, double, i) && inside(sides[0], b.a) && inside(sides[0], b.b) ? [{ bond: i, atoms: [b.a, b.b] }] : [])) : [];

@@ -48,6 +48,8 @@ export type Core = {
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
   onWhole?: true;
 };
+/** The side of a steroid, said where a hand is. */
+const SIDE = /^(?:alpha|beta|xi|[\u03b1\u03b2\u03be])$/;
 const PLACE = "\\d+[a-z]?'*(?:-?(?:alpha|beta)|[\u03b1\u03b2])?";
 const PAIRS = new RegExp(`(${PLACE},${PLACE}:${PLACE},${PLACE})-(?:bis|di)`, "y");
 const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS, ...LACTAMS_AND_PROSTANES].map((r) => r.word).join("|"));
@@ -71,7 +73,7 @@ export type Joint = Group | { row: Row; isomer?: string };
 /** A word for an acid's esters that loses every hydrogen in a salt (P-67.1.3.2): "phosphate" and "sulfate". "Phosphite" is read with one hydrogen kept, on P and on O. */
 const partial = (row: Row) => row.rule === "P-67.1.3.2" && !row.fewer?.some((s) => s.includes("[PH]"));
 /** `many`: `name` is there as often as the centre asks, joined to it at `locants`, or, of an ester, by its acid's oxygen. */
-export type Whole = { groups: Item[]; name: Group; free?: true; many?: { centre: Centre; n: number; locants: string[] | null; ester?: true; /** The acid's hydrogens the name says stay. */ hydrogens?: number } };
+export type Whole = { groups: Item[]; name: Group; free?: true; many?: { centre: Centre; n: number; locants: string[] | null; /** Said before the whole: each parent's own letters have as many primes as its place. */ stereo?: Stereo[]; ester?: true; /** The acid's hydrogens the name says stay. */ hydrogens?: number } };
 
 /** What ends a core makes of it: something attached to another, an acid that needs its groups named, or a compound. */
 export const roleOf = (c: Core): "substituent" | "ester" | "compound" | "cation" | "anion" => {
@@ -118,12 +120,21 @@ export class Grammar {
 
   /** Like parents, or like ester groups, about one centre (P-15.3.2.1, P-65.6.3): "4,4'-oxydianiline", "ethane-1,2-diyl diacetate". */
   private multiplied(role: "compound" | "cation" | "anion"): Whole[] {
-    const list = this.words.locants(0);
-    return [...(list ? [{ locants: list.locants, from: list.end }] : []), { locants: null, from: 0 }].flatMap(({ locants, from }) =>
+    // ("rac-(2R,2'R)-": the word is said of the whole)
+    const [word] = this.words.at(0, "stereo");
+    const marks = this.words.marks(word?.end ?? 0);
+    // (the sides of a steroid are said within a parent's own name only)
+    const stereo = marks && !marks.marks.some((m) => SIDE.test(m.label)) ? [...(word ? [{ word: word.row.word.slice(0, -1) }] : []), ...marks.marks] : undefined;
+    const list = this.words.locants(stereo ? marks!.end : 0);
+    if (list) this.reach(list.end);
+    // (without places before the centre the letters are the centre's own: "(1R,2R)-cyclohexane-1,2-diyl diacetate")
+    return [...(list ? [{ locants: list.locants, from: list.end, stereo }] : []), { locants: null, from: 0, stereo: undefined }].flatMap(({ locants, from, stereo }) =>
       this.centres(from).flatMap(({ centre, end }) => {
         const ester = this.low[end] === " ";
         if (ester && locants) return [];
-        return this.words.times(ester ? end + 1 : end).flatMap((t) => {
+        return this.words.times(ester || this.low[end] === "-" ? end + 1 : end).flatMap((times) => {
+          // (older print has a hyphen before the parent's own places or its bracket: "thiobis-(2-aminopropanoic acid)")
+          const t = /^-[\d(]/.test(this.low.slice(times.end, times.end + 2)) ? { ...times, end: times.end + 1 } : times;
           const open = this.low[t.end] === "(" ? 1 : 0;
           this.reach(t.end + open);
           // ("bis(hydrogen sulfate)": each acid keeps the hydrogens that are said, P-67.1.3.2)
@@ -132,14 +143,14 @@ export class Grammar {
               for (const h of this.words.at(m.end, "acid hydrogen")) {
                 if (this.low[h.end] !== " ") continue;
                 const acids = this.group(h.end + 1).filter((g) => roleOf(g.group.core) === "ester" && this.low[g.end] === ")" && g.end + 1 === this.low.length);
-                if (acids.length) return acids.map((g): Whole => ({ groups: [], name: g.group, many: { centre, n: t.n, locants, ester: true, hydrogens: m.n } }));
+                if (acids.length) return acids.map((g): Whole => ({ groups: [], name: g.group, many: { centre, n: t.n, locants, stereo, ester: true, hydrogens: m.n } }));
               }
           return this.group(t.end + open).flatMap((g): Whole[] => {
             const is = roleOf(g.group.core);
             const free = !ester && role === "anion" && is === "ester";
             if ((is !== (ester ? "ester" : role) && !free) || (open && this.low[g.end] !== ")") || g.end + open !== this.low.length) return [];
             this.reach(g.end + open);
-            return [{ groups: [], name: g.group, ...(free ? { free } : {}), many: { centre, n: t.n, locants, ...(ester ? { ester: true as const } : {}) } }];
+            return [{ groups: [], name: g.group, ...(free ? { free } : {}), many: { centre, n: t.n, locants, stereo, ...(ester ? { ester: true as const } : {}) } }];
           });
         });
       }),
@@ -178,7 +189,8 @@ export class Grammar {
         ? this.strand(at + 1, left).flatMap((s) => (this.low[s.end] === ")" ? [{ ...s, end: s.end + 1 }] : []))
         : this.joints(at).map((c) => ({ end: c.end, joints: [c.joint] }));
     for (const s of first) this.reach(s.end);
-    return first.flatMap((s) => [s, ...this.strand(s.end, left - s.joints.length).map((next) => ({ end: next.end, joints: [...s.joints, ...next.joints] }))]);
+    // ("ethene-2,1-diyl-4,1-phenylene": the next has its own places after a hyphen)
+    return first.flatMap((s) => [s, ...this.strand(this.low[s.end] === "-" ? s.end + 1 : s.end, left - s.joints.length).map((next) => ({ end: next.end, joints: [...s.joints, ...next.joints] }))]);
   }
 
   /** An ion of a salt (P-65.6.2, P-73, P-77.1): the whole text is its name. */
