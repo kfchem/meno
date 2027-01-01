@@ -36,7 +36,8 @@ const HIDDEN = "\\u0001\\u0000*\\u0002";
 const ONE_BRACKET = new RegExp(`^${HIDDEN}$`);
 const BRACKETS = new RegExp(HIDDEN, "g");
 /** A space, or the edge of a bracket, in a text whose brackets are hidden. */
-const OUTSIDE = new RegExp("[\\s\\u0001\\u0002]");
+const EDGES = "\\s\\u0001\\u0002";
+const OUTSIDE = new RegExp(`[${EDGES}]`);
 const BRANCH = new RegExp(`(?:^|-)(?:(${NITROGEN})-)?${HIDDEN}-?`, "g");
 const lettered = (l: string) => GREEK_LETTERS[l] ?? l;
 const rowOf = (word: string) => AMINO_ACIDS.find((r) => r.word.replace("(e)", "e") === word.toLowerCase())!;
