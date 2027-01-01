@@ -70,8 +70,9 @@ export const AMINO_ACIDS: Row[] = ([
   ),
   ...rows("glycin", "glycine", COMMON, false, true, (end) => ({ structure: `NCC(=O)${end}`, locants: [end === "N" ? "N2" : "N", "2", "", "", end === "N" ? "N1" : ""] })),
   ...rows("sarcosin", "sarcosine", LESS, false, false, (end) => ({ structure: `CNCC(=O)${end}`, locants: ["", "N", "2", "", "", ""] })),
-  ...rows("beta-alanin", "beta-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
+  // (the letter first: it is what is written)
   ...rows("\u03b2-alanin", "\u03b2-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
+  ...rows("beta-alanin", "beta-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
   ...rows("prolin", "proline", COMMON, false, true, (end) => ({ structure: `N1CCC[C@H]1C(=O)${end}`, locants: ["1", "5", "4", "3", "2", "", "", end === "N" ? "N" : ""] })).map((r) => (r.word === "prolinamide" ? r : { ...r, also: { N: "1" } })),
 ] as Row[]).map(lettered);
 
@@ -88,7 +89,7 @@ export const AMINO_ACYLS: AminoAcyl[] = [
   ...AMINO.map(({ stem, acid = `${stem}e`, rule }) => ({ word: ACYL_STEMS[stem] ?? `${stem.replace(/in$/, "")}yl`, acid, common: !rule })),
   ...Object.entries(ACID_SIDES).flatMap(([acid, sides]) => Object.values(sides).map((by) => ({ word: `${acid.replace("ic acid", "")}-${by}-yl`, acid, common: true, by }))),
   ...["glycine", "proline"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: true })),
-  ...["sarcosine", "beta-alanine", "\u03b2-alanine"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: false })),
+  ...["sarcosine", "\u03b2-alanine", "beta-alanine"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: false })),
   { word: "pyroglutamyl", acid: "proline", common: true, front: "5-oxo-" },
 ];
 /** What follows a peptide's name and is its last residue's (P-103.2.6). */
