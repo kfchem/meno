@@ -327,13 +327,16 @@ export class Builder {
         const ways = choices(nitrogens.map((a) => p.atoms[a].h), item.n);
         if (ways.length) return this.few(ways).map((w) => this.joined(p, q, w.map((k) => nitrogens[k]), item, ways.length > 1 ? ["place"] : []));
       }
-      const ways = choices(p.open.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
+      // (the O of an amino acid's carboxyl group holds a group only where the name says its place: "O4-")
+      const said = "row" in g.core.base && g.core.base.row.amino ? [...p.places].filter(([l]) => /^O\d$/.test(l)).map(([, a]) => a) : [];
+      const open = p.open.filter((a) => !said.includes(a));
+      const ways = choices(open.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
       // (the acid's two oxygens are alike: one way for one group, one for two)
       const acid = "row" in g.core.base && g.core.base.row.onAcid && order === 1 && byCarbon(q) ? p.bonds.flatMap(({ a, b }) => (p.atoms[a].el === "P" && p.atoms[b].el === "O" && p.atoms[b].h > 0 ? [b] : [])) : [];
       if (acid.length >= item.n) {
         const on = acid.slice(0, item.n);
         const made = this.joined(p, q, on, item, ["apart"]);
-        return [{ ...made, esters: made.esters.filter((e) => !on.includes(e.atom)) }, ...this.few(ways).map((w) => this.joined(p, q, w.map((k) => p.open[k]), item, []))];
+        return [{ ...made, esters: made.esters.filter((e) => !on.includes(e.atom)) }, ...this.few(ways).map((w) => this.joined(p, q, w.map((k) => open[k]), item, []))];
       }
       // (a group of carbon on a parent that has nitrogen too: "dimethylacetamide" has them on the one or the other, and both are given)
       const letters = "row" in g.core.base && !g.core.end && q.atoms[q.join!.atom].el === "C" ? [...p.places].filter(([l, a]) => /^N'*$/.test(l) && !p.open.includes(a)).map(([, a]) => a) : [];
@@ -342,7 +345,7 @@ export class Builder {
       return this.few([...onN, ...this.few(ways).map((w) => {
         // (a chain on a chain that would have been counted with it: the longest one is the parent, P-44.3)
         const longer = q.tail > 0 && p.chain > 0 && w.some((k) => Math.max(k + 1, p.chain - k) + q.tail > p.chain);
-        return this.joined(p, q, w.map((k) => p.open[k]), item, [...(ways.length > 1 || onN.length ? (["place"] as const) : []), ...(longer ? (["longer"] as const) : [])]);
+        return this.joined(p, q, w.map((k) => open[k]), item, [...(ways.length > 1 || onN.length ? (["place"] as const) : []), ...(longer ? (["longer"] as const) : [])]);
       })]);
     });
   }

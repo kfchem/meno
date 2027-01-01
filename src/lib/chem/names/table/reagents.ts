@@ -83,11 +83,6 @@ const GROUPS: Row[] = [
   old("mesyl", "prefix", "*S(=O)(=O)C", "P-65.3.2.2.2", undefined, none),
   old("tosyl", "prefix", "*S(=O)(=O)C1=CC=C(C)C=C1", "P-65.3.2.2.2", undefined, none),
   old("9-fluorenylmethyl", "prefix", "*CC1C2=CC=CC=C2C2=CC=CC=C12", "P-29.6.3", undefined, none),
-  // (protecting groups by their letters)
-  ...([["ac", "C(=O)C", "P-65.1.7.2.1"], ["bz", `C(=O)${RING}`, "P-65.1.7.2.1"], ["ms", "S(=O)(=O)C", "P-65.3.2.2.2"], ["ts", "S(=O)(=O)C1=CC=C(C)C=C1", "P-65.3.2.2.2"], ["trt", `C(${RING})(C2=CC=CC=C2)C3=CC=CC=C3`, "P-29.6.2.2"]] as const).map(([w, s, rule]) => old(w, "prefix", `*${s}`, rule, undefined, { ...none, onAmino: true })),
-  old("boc", "prefix", "*C(=O)OC(C)(C)C", "P-65.6.3.2.3", undefined, none),
-  old("cbz", "prefix", `*C(=O)OC${RING}`, "P-65.6.3.2.3", undefined, none),
-  old("fmoc", "prefix", "*C(=O)OCC1C2=CC=CC=C2C2=CC=CC=C12", "P-65.6.3.2.3", undefined, none),
 ];
 
 /** Esters and salts of sulfonic acids by the short words of their acyl groups. */

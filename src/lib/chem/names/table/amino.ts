@@ -25,8 +25,8 @@ const AMINO: Amino[] = [
   { stem: "histidin", side: "CC1=CNC=N1", locants: ["\u03b2", "4", "5", "N\u03c4", "2", ""], n: "N\u03b1" },
   { stem: "asparagin", side: "CC(=O)N", locants: ["3", "", "", "N4"], n: "N2" },
   { stem: "glutamin", side: "CCC(=O)N", locants: ["3", "4", "", "", "N5"], n: "N2" },
-  { stem: "aspart", acid: "aspartic acid", side: "CC(=O)O", locants: ["3", "4", "", ""], amide: false },
-  { stem: "glutam", acid: "glutamic acid", side: "CCC(=O)O", locants: ["3", "4", "5", "", ""], amide: false },
+  { stem: "aspart", acid: "aspartic acid", side: "CC(=O)O", locants: ["3", "4", "", "O4"], amide: false },
+  { stem: "glutam", acid: "glutamic acid", side: "CCC(=O)O", locants: ["3", "4", "5", "", "O5"], amide: false },
   { stem: "lysin", side: "CCCCN", locants: ["3", "4", "5", "6", "N6"], n: "N2" },
   { stem: "arginin", side: "CCCNC(=N)N", locants: ["3", "4", "5", "N\u03b4", "", "", "N\u03c9"], n: "N\u03b1" },
   { stem: "ornithin", side: "CCCN", locants: ["3", "4", "5", "N5"], n: "N2", rule: LESS },
@@ -40,19 +40,32 @@ const AMINO: Amino[] = [
   { stem: "phenylglycin", side: "C1=CC=CC=C1", locants: RING, rule: "P-103.1.1.3", old: true, handed: true },
 ];
 
+/** Greek letters as they are spelled, and the N of a side chain that one of them says (P-103.2.1). */
+export const GREEK_LETTERS: Readonly<Record<string, string>> = { alpha: "\u03b1", beta: "\u03b2", gamma: "\u03b3", delta: "\u03b4", epsilon: "\u03b5" };
+export const GREEK_NITROGEN: Readonly<Record<string, string>> = { "\u03b1": "N2", "\u03b3": "N4", "\u03b4": "N5", "\u03b5": "N6" };
+/** The letters a nitrogen has, spelled: of arginine's and histidine's side chains too. */
+export const NITROGEN_LETTERS: Readonly<Record<string, string>> = { ...GREEK_LETTERS, omega: "\u03c9", tau: "\u03c4" };
+
 const GREEK = /\u03b2/;
 const rows = (stem: string, acid: string, rule: string, old: boolean | undefined, amide: boolean, made: (end: string) => { structure: string; locants: string[] }): Row[] => {
   const row = (word: string, by: string, end: string, more: Partial<Row> = {}): Row => ({ word, kind: "functional", ...made(end), amino: true, rule: by, status: old ? "read" : "general", source: "read", ...more });
   return [row(acid, rule, "O"), row(`${stem}at(e)`, "P-103.2.6", "O", { ester: true }), ...(amide ? [row(`${stem}amide`, "P-103.2.7", "N")] : [])];
 };
 
+/** The nitrogens of a row by the letters of their carbons too, where its locants are numbers: "N\u03b5" of lysine is N6; its first has the letter of the centre. */
+function lettered(r: Row): Row {
+  const first = r.locants![0];
+  const also = Object.entries(GREEK_NITROGEN).flatMap(([l, n]) => (r.locants!.includes(n) ? [[`N${l}`, n]] : []));
+  return { ...r, also: { ...(/^N/.test(first) && r.structure!.includes("@") && !r.locants!.includes("N\u03b1") ? { "N\u03b1": first } : {}), ...Object.fromEntries(also), ...r.also } };
+}
+
 /** The amino acids by their own names, their esters and amides (P-103). No word here is said to be a preferred one: the rules say none (P-100). */
-export const AMINO_ACIDS: Row[] = [
+export const AMINO_ACIDS: Row[] = ([
   ...AMINO.flatMap(({ stem, acid = `${stem}e`, side, locants, n = "N", amide = true, rule = COMMON, old, handed }) =>
     rows(stem, acid, rule, old, amide, (end) => ({
       structure: `N[C@@H](${side})C(=O)${end}`,
       // (the N of the amide is N1, and then the other is N2)
-      locants: [end === "N" && n === "N" ? "N2" : n, GREEK.test(locants[0]) || handed ? "\u03b1" : "2", ...locants, "", "", end === "N" ? "N1" : ""],
+      locants: [end === "N" && n === "N" ? "N2" : n, GREEK.test(locants[0]) || handed ? "\u03b1" : "2", ...locants, "", "", end === "N" ? "N1" : acid.endsWith("ic acid") ? "O1" : ""],
     })).map((r) => (handed ? { ...r, handed } : r)),
   ),
   ...rows("glycin", "glycine", COMMON, false, true, (end) => ({ structure: `NCC(=O)${end}`, locants: [end === "N" ? "N2" : "N", "2", "", "", end === "N" ? "N1" : ""] })),
@@ -60,4 +73,37 @@ export const AMINO_ACIDS: Row[] = [
   ...rows("beta-alanin", "beta-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
   ...rows("\u03b2-alanin", "\u03b2-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
   ...rows("prolin", "proline", COMMON, false, true, (end) => ({ structure: `N1CCC[C@H]1C(=O)${end}`, locants: ["1", "5", "4", "3", "2", "", "", end === "N" ? "N" : ""] })).map((r) => (r.word === "prolinamide" ? r : { ...r, also: { N: "1" } })),
+] as Row[]).map(lettered);
+
+/** The acyl group of an amino acid in a peptide's name (P-103.2.5): `acid` is its acid's word; `common`: one of Table 10.4, whose L is not said in a peptide (P-103.3.4); `by`: the locant of the carbon that acylates, its first where none is given; `front`: groups its word holds. */
+export type AminoAcyl = { word: string; acid: string; common: boolean; by?: string; front?: string };
+
+const ACYL_STEMS: Readonly<Record<string, string>> = { tryptophan: "tryptophyl", cystein: "cysteinyl", homocystein: "homocysteinyl", asparagin: "asparaginyl", glutamin: "glutaminyl" };
+/** The carboxyl groups of the two acids that have two, by the letter and the number that say which acylates (P-103.2.5). */
+export const ACID_SIDES: Readonly<Record<string, Readonly<Record<string, string>>>> = { "aspartic acid": { "\u03b1": "1", "\u03b2": "4" }, "glutamic acid": { "\u03b1": "1", "\u03b3": "5" } };
+
+export const AMINO_ACYLS: AminoAcyl[] = [
+  ...AMINO.map(({ stem, acid = `${stem}e`, rule }) => ({ word: ACYL_STEMS[stem] ?? `${stem.replace(/in$/, "")}yl`, acid, common: !rule })),
+  ...Object.entries(ACID_SIDES).flatMap(([acid, sides]) => Object.values(sides).map((by) => ({ word: `${acid.replace("ic acid", "")}-${by}-yl`, acid, common: true, by }))),
+  ...["glycine", "proline"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: true })),
+  ...["sarcosine", "beta-alanine", "\u03b2-alanine"].map((acid) => ({ word: acid.replace("ine", "yl"), acid, common: false })),
+  { word: "pyroglutamyl", acid: "proline", common: true, front: "5-oxo-" },
 ];
+/** What follows a peptide's name and is its last residue's (P-103.2.6). */
+export const LAST_WORDS = / (?:ester|\S*(?:am|anil)ide\)?)$/i;
+/** The last words of a peptide whose L is not said (P-103.3.4): the acids of Table 10.4, their esters and amides. */
+export const COMMON_LAST: ReadonlySet<string> = new Set([...AMINO.filter((a) => !a.rule), { stem: "glycin", acid: undefined }, { stem: "prolin", acid: undefined }].flatMap(({ stem, acid = `${stem}e` }) => [acid, `${stem}ate`, `${stem}amide`]));
+
+const CHIRAL = [...new Set(AMINO_ACIDS.filter((r) => r.structure!.includes("@")).map((r) => r.word.replace("(e)", "e")))].sort((a, b) => b.length - a.length).join("|");
+const HAND_FIRST = new RegExp(`^((?:.*-)?)(DL|[DL])-(\\d(?:(?!-(?:DL|[DL])-).)*?[a-z)])-?(${CHIRAL})$`, "i");
+/** "D-4-hydroxyphenylglycine" with its hand where the rules have it, right before the acid's own word (P-103.1.3.1): "4-hydroxy-D-phenylglycine"; null for any other name. */
+export const handAtWord = (name: string): string | null => {
+  const m = HAND_FIRST.exec(name);
+  return m && /[a-z]/i.test(m[3]) ? `${m[1]}${m[3]}-${m[2]}-${m[4]}` : null;
+};
+/** The word after an amino acid's or a peptide's name for the amide it makes with an amine, and the amine's own ending (P-66.1.1.3.4). */
+export const AMIDE_OF: readonly (readonly [string, string])[] = [["anilide", "aniline"], ["amide", "amine"]];
+/** A name whose last word is an amino acid's own. */
+export const ENDS_IN_ACID = new RegExp(`(?:${AMINO_ACIDS.filter((r) => !r.ester && /O$/.test(r.structure!)).map((r) => r.word).join("|")})$`, "i");
+/** An ester of an acid with two carboxyl groups: the word of its acid before "ate". */
+export const TWO_SIDED = new RegExp(`(${Object.keys(ACID_SIDES).map((a) => a.replace("ic acid", "")).join("|")})ate$`, "i");
