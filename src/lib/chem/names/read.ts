@@ -261,12 +261,17 @@ function readGiven(typed: string, signed = true): NameRead {
     if (ester) return { readings: eachOnce(ester) };
   }
   // ("O-ethyl O-(4-nitrophenyl)phenylphosphonothioate": the phenyl is on phosphorus, and only then is the whole a biphenylyl ester with hydrogen there)
-  if (!("stopped" in read)) return { readings: [...read.readings.filter((r) => !hydrogenOnP(r.input)), ...read.readings.filter((r) => hydrogenOnP(r.input))] };
+  if (!("stopped" in read)) {
+    const most = Math.max(...read.readings.map((r) => heldByP(r.input)));
+    const left = (r: Reading) => heldByP(r.input) < most && r.input.atoms.some((a) => a.el === "P" && !!a.hs);
+    return { readings: [...read.readings.filter((r) => !left(r)), ...read.readings.filter(left)] };
+  }
   const after = inWhole(groupsAfterName(name, ofGroup, (text) => compound(text) ?? { ways: [] }), name);
   return after && !("stopped" in after) ? { readings: eachOnce(after.ways) } : stopped(read.stopped.said, read.stopped.at, read.stopped.to);
 }
 
-const hydrogenOnP = (m: IdentityInput): boolean => m.atoms.some((a) => a.el === "P" && !!a.hs);
+/** How many atoms the phosphorus of a structure holds: the two forms of a phosphite have as many. */
+const heldByP = (m: IdentityInput): number => m.bonds.filter((b) => m.atoms[b.a].el === "P" || m.atoms[b.b].el === "P").length;
 
 /** The structures as readings, each compound once. */
 function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
