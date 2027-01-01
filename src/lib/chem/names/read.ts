@@ -13,7 +13,7 @@ import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { estersOfWhole } from "./wholeSugars";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import { onOxygens, onlyEsters } from "./glycerides";
-import { numbered, oneGroupOnly, orIon } from "./ions";
+import { chargesInWords, numbered, oneGroupOnly, orIon } from "./ions";
 import { coenzymeNamed } from "./coenzymes";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed, residuesApart } from "./peptides";
@@ -300,7 +300,7 @@ function readGiven(typed: string, signed = true): NameRead {
   const ofCharge = numbered(name);
   if (ofCharge) {
     const ion = (ofCharge.charge < 0 ? sugar(ofCharge.name, true) : null) ?? part(ofCharge.name, ofCharge.charge < 0 ? "anion" : "cation");
-    const ways = "stopped" in ion ? [] : ion.ways.flatMap((w) => withCharge(w, ofCharge.charge));
+    const ways = "stopped" in ion ? [] : ion.ways.flatMap((w) => (chargesInWords(ofCharge.name) && chargeOf(w) !== ofCharge.charge ? [] : withCharge(w, ofCharge.charge)));
     if (ways.length) return { readings: eachOnce(ways) };
   }
   const some = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
