@@ -24,6 +24,8 @@ const MOST_TURNED = 8;
 const LETTERS = CLASSES.length + 1;
 const KINDS: readonly IdentityGroup["kind"][] = ["and", "or"];
 const groupCode = (kind: number, n: number, first: boolean, last: boolean) => 1 + kind + 2 * +first + 4 * +last + 8 * n;
+/** The class of one centre that alone stands both ways, a racemate. */
+export const BOTH_WAYS = LETTERS * groupCode(KINDS.indexOf("and"), 0, true, true);
 
 /** The letters of the mirror image; r and s, E and Z are the same there. */
 export const lettersTurned = (m: Lettered): Lettered => (m.letters ? { ...m, letters: m.letters.map((l) => ({ ...l, label: TURNED[l.label] ?? l.label })) } : m);

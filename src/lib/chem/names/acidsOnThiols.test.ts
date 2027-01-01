@@ -35,6 +35,11 @@ describe("acids by their names in general use, with what is named after them", (
     ["hydrocaffeic acid", "OC(=O)CCc1cc(O)c(O)cc1"],
     ["hydrosinapoyl chloride", "ClC(=O)CCc1cc(OC)c(O)c(OC)c1"],
   ]);
+  it("reads vaccenoyl on glycerol, whose side the word leaves out, as the cis group first and then the trans one", () => {
+    const r = readName("2-vaccenoylglycerol");
+    expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([is("OCC(CO)OC(=O)CCCCCCCCC/C=C\\CCCCCC"), is("OCC(CO)OC(=O)CCCCCCCCC/C=C/CCCCCC")]);
+    expect(one("2-trans-vaccenoylglycerol")).toBe(is("OCC(CO)OC(=O)CCCCCCCCC/C=C/CCCCCC"));
+  });
   // (the amine is on the carbon the letter says; the alanine with a phenyl group there is the other meaning)
   it("reads (S)-beta-phenylalanine as the beta-amino acid first", () => {
     const r = readName("(S)-beta-phenylalanine");

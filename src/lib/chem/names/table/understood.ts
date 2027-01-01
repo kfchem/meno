@@ -193,6 +193,8 @@ const ACYL_ON_RING: Understood[] = [{ at: new RegExp(`^${SIGNED}(\\d[\\d,]*-[^()
 
 export const UNDERSTOOD: readonly Understood[] = [
   ...ACIDS_IN_USE,
+  // (the document on lipids gives vaccenic acid no side, Lip-1 appendix A: by itself the word is the trans acid, on glycerol the cis one of membranes first)
+  { at: /^(?=.*glycer)(?!.*vaccen.*vaccen)(.*)(?<!cis-|trans-|[EZ]-|[EZ]\)-)vaccenoyl/i, as: ["$1[(11Z)-octadec-11-enoyl]", "$1[(11E)-octadec-11-enoyl]"] },
   ...ACYL_STEROLS,
   ...PHOSPHATES_OF_MEDICINES,
   ...ACYL_ON_RING,
