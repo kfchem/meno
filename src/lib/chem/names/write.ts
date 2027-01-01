@@ -355,6 +355,8 @@ class Writer {
         if (f.bonds.length < f.atoms.length && at.some((a) => (this.m.atoms[a].el === "C" || (this.m.atoms[a].el === "N" && ofN)) && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
         // (a chain that goes on has its name by its length)
         if (places(row) && !ways.length && el0 === "C" && !this.naming.substituent(x, from).some((w) => w.atoms.every((a) => at.includes(a)))) continue;
+        // (nor any word on a part of a ring: the group that the rest of the ring would be holds the word itself again, and so on without end)
+        if (at.some((a) => this.near[a].some((n) => n.to !== from && !at.includes(n.to) && this.inRing(a, n.to)))) continue;
         const inside = new Set([...at, from]);
         // (two atoms of it that could each hold the groups: then their places are said, but not of one group by a double bond alone, which only the last can hold)
         const held = at.filter((a, i) => /^\d/.test(row.locants?.[i] ?? "")).map((a) => ({ hs: this.m.atoms[a].hs ?? 0, on: this.near[a].filter((n) => !inside.has(n.to)) }));
@@ -544,7 +546,8 @@ class Writer {
    * A bridged ring by its descriptor (P-23.2), or a spiro one (P-24.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
    * a name of its own that has other atoms or double bonds, one with the double bonds of a benzene ring, whose places hang on how they are
    * drawn, a double bond that needs two locants, three rings or more with other atoms than carbon, and the skeletons of terpenes, tropanes,
-   * penams and cephams (P-101.2.7); nor a spiro system without carbon (P-24.2.4.2, P-24.2.4.3).
+   * penams and cephams (P-101.2.7); nor a spiro system without carbon (P-24.2.4.2, P-24.2.4.3); nor one that holds two rings of five atoms
+   * or more with one bond in common, whose bridged fused name comes before it (P-25.4, P-52.2.4.1).
    */
   private cageOf(w: Way): { word: string; before: string; added: null; unsaturated: boolean; sure: boolean } {
     const size = w.atoms.length;
@@ -560,7 +563,7 @@ class Writer {
     const at = (el: string) => els.flatMap((e, i) => (e === el ? [i + 1] : [])).join();
     const alkaloid = (word === "bicyclo[3.2.1]" && at("N") === "8") || (word === "bicyclo[3.2.0]" && at("N") === "1") || (word === "bicyclo[4.2.0]" && at("N") === "1");
     const kept = TABLE.some((r) => r.rule === "P-23.7" && r.status === "preferred" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === word);
-    const sure = this.spiro(w) ? els.includes("C") : !terpene && !alkaloid && (carbon || this.inside(w).length === size + 1) && !kept && double.length < 3 && double.every((u) => !u.locant.includes("("));
+    const sure = this.spiro(w) ? els.includes("C") : !w.open && !terpene && !alkaloid && (carbon || this.inside(w).length === size + 1) && !kept && double.length < 3 && double.every((u) => !u.locant.includes("("));
     return { word: word + (size < 5 ? stemOf(size) : bare(numeral(size))), before: carbon ? "" : replacing(els, numeral, false), added: null, unsaturated: true, sure };
   }
   private inside(w: Way): { a: number; b: number }[] {
@@ -587,7 +590,7 @@ class Writer {
   /**
    * The word of a ring or a ring system in a spiro name (P-24.5.1), its places in brackets (P-16.5.2.2): one with double bonds by its word with
    * all it can have, one without by its saturated one. The double bonds of a ring of carbon and of a bridged one are endings of the whole
-   * (P-31.2.3.3.3); other atoms in a bridged ring (P-24.5.2) are not built.
+   * (P-31.2.3.3.3), and the other atoms of a bridged ring and of one of more than ten atoms stand before it (P-24.5.2).
    */
   private spiroPart(atoms: readonly number[], locants: readonly string[]): PartWord | null {
     const w: Way = { kind: "ring", atoms, locants, principal: [] };
@@ -599,16 +602,18 @@ class Writer {
     const said = (text: string, mancude: boolean, sure: boolean): PartWord => ({ word: text.replace(/^(\d[\d,]*)-/, "[$1]"), mancude, sure });
     if (bonds.length > atoms.length) {
       if (this.caged(w)) {
-        const cage = carbon ? cageWord({ size: atoms.length, bonds }) : null;
+        const cage = cageWord({ size: atoms.length, bonds });
         // (one that keeps a name has the places of its systematic one)
         const kept = carbon && TABLE.find((r) => r.rule === "P-23.7" && r.status === "preferred" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === cage);
-        return cage ? said(kept ? kept.word : cage + stem(atoms.length) + word("saturated"), false, true) : null;
+        // (as in `cageOf`: three rings or more with other atoms than carbon are not said to be preferred)
+        const sure = carbon || bonds.length === atoms.length + 1;
+        return cage ? { ...said(kept ? kept.word : cage + stem(atoms.length) + word("saturated"), false, sure), ...(carbon ? {} : { replaced: true as const }) } : null;
       }
       const own = fusedWordOf(els, bonds);
       const parts = own ? null : fusionWord(els, bonds, fusedWordOf, numeral);
       return own || parts ? said(own ?? parts!.word, true, parts?.sure ?? true) : null;
     }
-    if (carbon) return said(CYCLO + stem(atoms.length) + word("saturated"), false, true);
+    if (carbon || atoms.length > 10) return { ...said(CYCLO + stem(atoms.length) + word("saturated"), false, true), ...(carbon ? {} : { replaced: true as const }) };
     const able = els.flatMap((el, i) => (bondsOf(el) > 2 ? [i] : []));
     const off = double ? [[], ...able.map((i) => [i])].find((o) => paired(new Set(able.filter((i) => !o.includes(i))), bonds)) : able;
     const ring = off && atoms.length <= 10 ? ringWord(els, off, [], numeral) : null;
@@ -619,16 +624,22 @@ class Writer {
   private spiroOf(w: Way, held: ReadonlySet<number>): { word: string; before: string; added: string[] | null; sure: boolean } {
     const [p, q] = w.spiro!;
     const alike = p.word === q.word;
-    const name = alike ? `${p.on},${q.on}'-${SPIROBI}[${p.word}]` : `${SPIROBI.replace(/bi$/, "")}[${full(p.word)}-${p.on},${q.on}'-${q.word}]`;
+    const shared = p.atoms.find((a) => q.atoms.includes(a))!;
+    const others = [p, q].flatMap((x) => (x.replaced ? x.atoms.filter((a) => this.m.atoms[a].el !== "C") : []));
+    // (another atom than carbon that both share: not built)
+    if (others.includes(shared)) throw new NoName(say.noRing);
+    const front = others.length ? replacing(w.atoms.map((a) => (others.includes(a) ? this.m.atoms[a].el : "C")), numeral, false, w.locants) : "";
+    const name = front + (alike ? `${front && "-"}${p.on},${q.on}'-${SPIROBI}[${p.word}]` : `${SPIROBI.replace(/bi$/, "")}[${full(p.word)}-${p.on},${q.on}'-${q.word}]`);
     const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
     const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el) && own(a).every((n) => n.order < 3));
     const filled = new Set([p, q].flatMap((x) => (x.mancude ? x.atoms : [])));
     const able = w.atoms.flatMap((a, i) => (filled.has(a) && bondsOf(this.m.atoms[a].el) > own(a).length ? [i] : []));
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
     const made = usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds: this.inside(w), fused: true }) : null;
-    if (!made || /\^/.test(name + made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
-    // (every place with hydrogen, whose places go away, and hydrogen that is added beside hydro: not settled here)
-    const open = (single.length > 0 && single.length === able.length) || (single.some((i) => held.has(w.atoms[i])) && made.before.includes(HYDRO) && /\dH-|\d'H-/.test(made.before));
+    // (an atom inside a fused system, its place a superscript: not built; the superscripts of a descriptor are its own)
+    if (!made || /\^/.test(w.locants.join() + made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
+    // (every place with hydrogen, whose places go away, hydrogen that is added beside hydro, and hydrogen beside atoms in place of carbon: not settled here)
+    const open = (front && made.before) || (single.length > 0 && single.length === able.length) || (single.some((i) => held.has(w.atoms[i])) && made.before.includes(HYDRO) && /\dH-|\d'H-/.test(made.before));
     return { ...made, sure: made.sure && p.sure && q.sure && !w.open && !open };
   }
 

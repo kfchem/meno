@@ -487,7 +487,9 @@ export class Grammar {
       if (f.elided && this.cutAt(f.end)) out.push({ end: f.end, core: { ...core, cut: true } });
       out.push(...this.ended(core, f.end, !f.elided));
     }
-    for (const { row, end, whole, hydrogens } of [...this.fusions.at(at).map((f) => ({ ...f, hydrogens: undefined })), ...this.spiros.at(at).map((f) => ({ ...f, hydrogens: undefined })), ...this.bridged.at(at)]) {
+    const mixed = this.atoms(at);
+    const spiros = [...this.spiros.at(at), ...mixed.filter((m) => !m.high).flatMap((m) => this.spiros.replaced(m.end, m.atoms))];
+    for (const { row, end, whole, hydrogens } of [...this.fusions.at(at).map((f) => ({ ...f, hydrogens: undefined })), ...spiros.map((f) => ({ ...f, hydrogens: undefined })), ...this.bridged.at(at)]) {
       this.reach(end);
       const core: Core = { from: at, to: end, base: { row }, unsaturated: [], end: null, ...(hydrogens ? { hydrogens } : {}) };
       if (!whole && this.cutAt(end)) out.push({ end, core: { ...core, cut: true } });
@@ -504,7 +506,6 @@ export class Grammar {
     if (alone && !kept.length)
       for (const c of this.cores(alone.end, false))
         if ("row" in c.core.base && ONE_ATOM.test(c.core.base.row.structure ?? "") && !c.core.high) out.push({ end: c.end, core: { ...c.core, from: at, high: [["", alone.value]] } });
-    const mixed = this.atoms(at);
     const unplaced = this.words.hydrides(at, false).length > 0;
     for (const { atoms, high, end } of mixed)
       for (const f of this.words.at(end, "heteroring")) {

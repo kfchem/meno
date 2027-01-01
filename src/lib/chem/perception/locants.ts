@@ -109,7 +109,8 @@ type Candidate = { atoms: number[]; keys: Key[]; locants: Locant[]; spiro?: read
 type Unit = { kind: "ring" | "chain" | "atom" | "assembly"; atoms: number[]; ringSystem?: number; systems?: number[]; parts?: number[][] };
 
 /** A ring or ring system of a spiro name, by `namingOf`'s caller: its word, and whether it is named with all the double bonds it can have. */
-export type PartWord = { word: string; mancude: boolean; sure: boolean };
+/** `replaced`: named as a hydrocarbon, its other atoms said before the whole (P-24.5.2). */
+export type PartWord = { word: string; mancude: boolean; sure: boolean; replaced?: true };
 /** One of the two parts of a spiro system, its atoms in the order of their places; `on` is the spiro atom's place in it, without primes. */
 export type SpiroPart = PartWord & { atoms: readonly number[]; on: string };
 /** What names a part by its atoms in the order of their places, or null where it has no name here. */
@@ -436,7 +437,8 @@ function inWords(p: string, q: string): number {
 /**
  * Two rings or ring systems that share one atom, at least one of them fused or bridged (P-24.3, P-24.5.1): each numbered as it is alone, the
  * spiro atom as low as that allows; the second in the order of their words has primes, and of two alike the one with the higher number at
- * the spiro atom (P-24.3.3). Null where the system is none; empty where a part has no numbers or no word.
+ * the spiro atom (P-24.3.3). A part whose other atoms are said before the whole is numbered as the hydrocarbon it is named as, the spiro atom low
+ * and then those atoms, of both parts together (P-24.3.4, P-24.5.2, P-24.5.4). Null where the system is none; empty where a part has no numbers or no word.
  */
 function spiroParts(c: Ctx, sys: { atoms: number[]; rings: number[] }, word: WordOf): { cands: Candidate[]; hold: number[]; open: boolean } | null {
   const inside = new Set(sys.atoms);
@@ -461,16 +463,20 @@ function spiroParts(c: Ctx, sys: { atoms: number[]; rings: number[] }, word: Wor
   const numbered = found[0].parts.map((side) => {
     const atoms = [s, ...side];
     const bonds = c.input.bonds.flatMap((b, i) => (atoms.includes(b.a) && atoms.includes(b.b) ? [{ a: atoms.indexOf(b.a), b: atoms.indexOf(b.b), order: c.orders[i] }] : []));
-    const own: Ctx = { ...contextOf({ atoms: atoms.map((a) => c.input.atoms[a]), bonds }), laid: true };
-    if (own.systems.length !== 1 || own.systems[0].atoms.length !== atoms.length) return [];
-    const n = systemNumbering(own, 0);
-    if (n.ownAll) return [];
-    open = open || !!n.open;
-    return keepLeast(n.cands, (cd) => [keyIn(cd).get(0)!], compareSets).flatMap((cd) => {
-      const at = cd.atoms.map((a) => atoms[a]);
-      const said = word(at, cd.locants.map(written));
-      return said ? [{ ...cd, atoms: at, said }] : [];
-    });
+    const number = (carbon: boolean): (Candidate & { said: PartWord })[] => {
+      const own: Ctx = { ...contextOf({ atoms: atoms.map((a) => (carbon ? { ...c.input.atoms[a], el: "C" } : c.input.atoms[a])), bonds }), laid: true };
+      if (own.systems.length !== 1 || own.systems[0].atoms.length !== atoms.length) return [];
+      const n = systemNumbering(own, 0);
+      if (n.ownAll) return [];
+      open = open || !!n.open;
+      return keepLeast(n.cands, (cd) => [keyIn(cd).get(0)!], compareSets).flatMap((cd) => {
+        const at = cd.atoms.map((a) => atoms[a]);
+        const said = word(at, cd.locants.map(written));
+        return said ? [{ ...cd, atoms: at, said }] : [];
+      });
+    };
+    const found = number(false);
+    return found.some((n) => n.said.replaced) ? number(true) : found;
   });
   if (numbered.some((n) => !n.length)) return none;
   const first = (n: (typeof numbered)[number]) => keyIn(n[0]).get(s)!;
@@ -486,7 +492,9 @@ function spiroParts(c: Ctx, sys: { atoms: number[]; rings: number[] }, word: Wor
       }),
     ),
   );
-  return { cands, hold: [p[0], q[0]].flatMap((x) => (x.said.mancude ? x.atoms : [])), open };
+  const others = [p[0], q[0]].flatMap((x) => (x.said.replaced ? x.atoms.filter((a) => c.input.atoms[a].el !== "C") : []));
+  const low = others.length ? bySeniorityOrder(c, keepLeast(cands, (cd) => { const key = keyIn(cd); return others.map((a) => key.get(a)!); }, compareSets), others) : cands;
+  return { cands: low, hold: [p[0], q[0]].flatMap((x) => (x.said.mancude ? x.atoms : [])), open };
 }
 
 /** P-25.3.3.1.2 (a) to (d), on a fused system's candidates: heteroatoms as a set; by seniority; fusion carbons low; a fusion heteroatom low. */
@@ -1286,7 +1294,9 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
     if (!found || !found.length) return { cands: inOrder(), mancude: false, indicated: 0, ownAll: found ? "not built" : "over the budget" };
     // (heteroatoms after the hydrocarbon's numbering: the set, then by seniority - P-23.3.2.1, .2)
     const cands = heteroFirst(found.map((f) => ({ atoms: f.order, keys: f.order.map((_, i) => plain(i + 1).key), locants: f.order.map((_, i) => plain(i + 1).locant) })));
-    return { cands, mancude: false, indicated: 0, ownAll: bridged === "bridged fused" ? "not built" : null };
+    // (the page's numbers of a bridged fused system are those of its preferred name; its von Baeyer name is a name all the same)
+    const fusedToo = bridged === "bridged fused";
+    return { cands, mancude: false, indicated: 0, ownAll: fusedToo && !c.laid ? "not built" : null, ...(fusedToo ? { open: true } : {}) };
   }
   const spiro = spiroCandidates(c, sys);
   if (spiro === "over the budget") return { cands: inOrder(), mancude: false, indicated: 0, ownAll: spiro };

@@ -58,6 +58,23 @@ export class Spiros {
     return WORDS.filter((w) => low.startsWith(`${w.word}(`, place)).flatMap((w) => this.more(place, w.value!, this.rings(place + w.word.length + 1).map((r) => ({ rings: [r], joints: [] }))));
   }
 
+  /** The same with atoms in place of carbon before the whole, "3-thiaspiro[bicyclo[2.2.2]octane-2,9'-fluorene]" (P-24.3.4, P-24.5.2), each at a place of a ring that is named as a hydrocarbon. */
+  replaced(place: number, atoms: readonly { row: Row; n: number; locants?: string[] }[]): Found[] {
+    const { low, as } = this.words().text;
+    const put = new Map(atoms.flatMap((a) => (a.locants ?? []).map((l) => [l, fragmentOf(a.row).atoms[0].el] as const)));
+    if (!put.size || put.size !== atoms.reduce((n, a) => n + a.n, 0)) return [];
+    return this.at(low[place] === "-" ? place + 1 : place).flatMap(({ row, end, whole }) => {
+      const f = fragmentOf(row);
+      const fits = [...put].every(([l, el]) => {
+        const i = f.atoms.findIndex((a) => a.locant === l);
+        return i >= 0 && f.atoms[i].el === "C" && row.holds!.includes(l) && f.bonds.filter((b) => b.a === i || b.b === i).length <= bondsOf(el);
+      });
+      if (!fits) return [];
+      const skeleton = { ...f, atoms: f.atoms.map((a) => ({ ...a, el: put.get(a.locant) ?? a.el })) };
+      return [{ row: rowOfFusion([...put].join() + as.slice(place, end), skeleton, { rule: "P-24.5.1", holds: row.holds!.filter((l) => bondsOf(put.get(l) ?? "C") > 2) }), end, whole }];
+    });
+  }
+
   /** The rings of a name in its brackets, one after the other, to the last of `n`. */
   private more(place: number, n: number, begun: { rings: Ring[]; joints: Joint[] }[]): Found[] {
     const { low } = this.words().text;
