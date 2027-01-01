@@ -630,7 +630,7 @@ export class Builder {
       const ends = (a: number) => p.bonds.filter((b) => (b.a === a || b.b === a) && !(b.order === 2 && p.atoms[b.a === a ? b.b : b.a].el === "O")).length < 2;
       // (two C=O or more whose places are all said leave nothing open, whatever the ending: "1,2-propanedione")
       const clear = p.ketones.length > 1 && !p.faults.has("place");
-      const aldehyde = !clear && p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].h > 0);
+      const aldehyde = !clear && p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].el === "C" && p.atoms[a].h > 0);
       const terminal = aldehyde || (!clear && p.atoms.length > 2 && p.ketones.some(ends));
       const formyl = aldehyde && p.ketones.length === 1 ? { formyl: p.ketones[0] } : {};
       const place = meantPlace(g, p);
@@ -1102,15 +1102,15 @@ export class Builder {
     return { ...p, atoms };
   }
 
-  /** Atoms with the hydrogen of their bonding numbers (P-14.1.3): read for sulfur with two bonds in its ring only. */
+  /** Atoms with the hydrogen of their bonding numbers (P-14.1.3): read for sulfur with two bonds in its ring and phosphorus with two or three only. */
   private bonded<A extends { el: string; h: number }>(atoms: A[], core: Group["core"], at: (l: string) => number): A[] {
     const made = atoms.map((a) => ({ ...a }));
     for (const [l, n] of core.high ?? []) {
       const atom = made[at(l)];
       // (a ring's N, O or S with a bond more is a cation's only, P-73.3.1)
       const cation = [core.ium, core.end].some((e) => e && onParent(e) && e.row.value === 0 && (!e.locants || e.locants.includes(l)));
-      if (!atom || atom.h || !(atom.el === "S" ? n === 4 || n === 6 : cation && n === bondsOf(atom.el) + 2)) this.stop(say.noPlace(l, this.said(core.from, core.to)), core);
-      atom.h = n - bondsOf(atom.el);
+      if (!atom || (atom.h && atom.el !== "P") || !(atom.el === "S" ? n === 4 || n === 6 : (atom.el === "P" && n === 5) || cation && n === bondsOf(atom.el) + 2)) this.stop(say.noPlace(l, this.said(core.from, core.to)), core);
+      atom.h += n - bondsOf(atom.el);
     }
     return made;
   }

@@ -9,6 +9,7 @@
  * build is said (`built: false`): the carbonic family, thio acids and their kin, anhydrides, hydrazides, amidines, the oxoacids of
  * P, B, S, Si and their esters and amides, N-halo and N-nitroso amines, hydroxylamines.
  */
+import { oxoBonding } from "./bondingNumber";
 export type GroupAtom = { el: string; hs: number; charge?: number };
 export type GroupBond = { a: number; b: number; order: number };
 
@@ -273,7 +274,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       const oxos = around[c].filter((x) => x.order === 2 && el(x.to) === "O").map((x) => x.to);
       const s1 = singles(c);
       // (in a ring, each O on S is a heterone, of the class of the ketones: P-64.4.2)
-      if (e === "S" && inRing[c] && oxos.length >= 1 && around[c].length === oxos.length + 2 && s1.length === 2 && s1.every((x) => inRing[x])) {
+      if (e === "S" && inRing[c] && oxoBonding(atoms, c, around[c]) && s1.every((x) => inRing[x])) {
         for (const o of oxos) add({ rank: CLASS.ketone, name: "ketone", built: true, at: c, atoms: [c, o] });
         continue;
       }
@@ -322,6 +323,13 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         continue;
       }
     }
+    // (the same of a ring's P: "1,3,2\u03bb5-dioxaphosphepan-2-one", P-65.6.3.5.4)
+    if (e === "P" && inRing[c] && oxoBonding(atoms, c, around[c])) {
+      const [o, s] = [doubleTo(c, "O"), doubleTo(c, "S")];
+      if (o != null) add({ rank: CLASS.ketone, name: "ketone", built: true, at: c, atoms: [c, o] });
+      else if (s != null) add({ rank: CLASS.thioketone, name: "thioketone", built: true, at: c, atoms: [c, s] });
+      continue;
+    }
     if ((e === "P" || e === "B" || e === "As" || e === "Si") && !inRing[c]) {
       const carries = around[c].some((x) => (x.order === 2 && el(x.to) === "O") || (x.order === 1 && (isOH(x.to, c) || (el(x.to) === "N" && !inRing[x.to]))));
       const oc = around[c].some((x) => x.order === 1 && el(x.to) === "O" && !inRing[x.to] && singles(x.to).some((y) => y !== c && el(y) === "C"));
@@ -344,7 +352,9 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       if (s1.length === 1 && el(s1[0]) !== "C" && !used.has(s1[0])) {
         // (OH on a ring N, Si, B, P, S - an N-hydroxy group on an amine, imine or amide is a substituent, not this class)
         const on = s1[0];
-        if (!(el(on) === "N" && !inRing[on])) add({ rank: CLASS.hydroxy, name: "hydroxy on a heteroatom", built: false, at: on, atoms: [c] });
+        // (on a ring's P with =O or =S it is a prefix always: that is a heterone, before any OH)
+        const phosphorus = el(on) === "P" && inRing[on] && oxoBonding(atoms, on, around[on]) > 0;
+        if (!(el(on) === "N" && !inRing[on])) add({ rank: CLASS.hydroxy, name: phosphorus ? "hydroxy" : "hydroxy on a heteroatom", built: phosphorus, at: on, atoms: [c] });
       }
     }
     if (e === "N" && !inRing[c]) {

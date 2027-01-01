@@ -19,6 +19,7 @@ import { leastLeft, mostPairs } from "./matching";
 import { ELEMENTS } from "../elements";
 import type { ChemAtom, ChemBond } from "./graph";
 import { factsOf } from "./facts";
+import { oxoBonding } from "./bondingNumber";
 import { valencesAt } from "./hydrogens";
 import { kekuleOrders, AROMATIC_BOND } from "./kekule";
 import { LOCANT_PARENTS, type EntryLocant } from "./locantParents";
@@ -573,11 +574,12 @@ function tableCandidates(c: Ctx, atoms: readonly number[]): Candidate[] {
 
 // ---------------------------------------------------------------- A5: the rest of P-14.4, on the candidates left
 
-/** Whether a ring atom of a system could hold a ring double bond (K2): its standard valence less its ring bonds in the system is 1 or more. */
+/** Whether a ring atom of a system could hold a ring double bond (K2): its bonding number less its ring bonds in the system is 1 or more. */
 function couldHoldDouble(c: Ctx, a: number, sys: ReadonlySet<number>): boolean {
   const el = c.input.atoms[a].el;
-  if (NEVER_DOUBLE.has(el)) return false;
-  const v = valencesAt(el, c.input.atoms[a].charge ?? 0)[0];
+  const raised = oxoBonding(c.input.atoms, a, c.around[a].map((b) => ({ to: b, order: orderOf(c, a, b) })));
+  if (!raised && NEVER_DOUBLE.has(el)) return false;
+  const v = raised || valencesAt(el, c.input.atoms[a].charge ?? 0)[0];
   if (v == null) return false;
   // (a spiro atom has the bonds of both its rings, whichever is asked)
   const ringBonds = c.around[a].filter((b) => sys.has(b) || (c.inRing[a] && c.systemOf[b] === c.systemOf[a])).length;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { identity } from "../identity";
 import { readName } from "./read";
-import { drafted, writeName } from "./write";
+import { writeName } from "./write";
 
 const written = (smiles: string) => writeName(smilesInput(smiles));
 /** The one compound a name is read as, or what stopped it. */
