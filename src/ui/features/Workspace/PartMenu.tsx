@@ -1,5 +1,6 @@
 import type { NamesOfDrawn } from "./chem/namesOfDrawn";
 import type { NameRows } from "./nameRows";
+import NamesRow, { NoteComing } from "./NamesRow";
 import { useNameOfDrawn } from "./useNameOfDrawn";
 import type { TableLines } from "../../../lib/chem/tableWords";
 import { ofPart, useOffered, usePageUse, type OfPart, type PagePart } from "./pageParts";
@@ -120,8 +121,8 @@ export type MenuClipboard = {
   onCut: () => void;
   onCopy: () => void;
   onCopySmiles: () => void;
-  /** The structures' names copied, one a line; and those names, or why there are none, asked as the menu opens (./useNameOfDrawn). */
-  onCopyName?: () => void;
+  /** The structures' names copied, one a line - or `name`, one of those their one structure has; and those names, or why there are none, asked as the menu opens (./useNameOfDrawn). */
+  onCopyName?: (name?: string) => void;
   nameOf?: (signal: AbortSignal) => Promise<NamesOfDrawn>;
   onPaste: () => void;
   onSelectAll: () => void;
@@ -396,17 +397,6 @@ function Offered({ count, tie, words, light }: NumbersOffered) {
 /** *Paleness by share*: ticked or not - or there and saying why it cannot be. */
 const byShareItem = (o: { on: boolean; set: (on: boolean) => void } | { why: string }): Item =>
   "why" in o ? { name: "Paleness by share", keys: "", run: () => {}, disabled: true, tip: o.why } : { name: "Paleness by share", keys: "", run: () => o.set(!o.on), checked: o.on };
-
-/** Words under an item that come after the menu has opened: they ease in under it, the items below making room. */
-function NoteComing({ said }: { said: string | null | undefined }) {
-  return (
-    <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno motion-reduce:transition-none" style={{ gridTemplateRows: said ? "1fr" : "0fr", opacity: said ? 1 : 0 }}>
-      <div className="min-h-0 overflow-clip" style={{ width: 0, minWidth: "100%", height: "auto" }}>
-        {said && <div className="px-3 pb-1.5 -mt-1 text-[11px] leading-4 text-gh-gray whitespace-normal">{said}</div>}
-      </div>
-    </div>
-  );
-}
 
 export default function PartMenu({
   target,
@@ -1059,7 +1049,7 @@ export default function PartMenu({
   const nameItems: Item[] = nameRows
     ? [
         nameRows.add
-          ? { name: "Add name", keys: "", run: nameRows.add, disabled: !!toName && "why" in toName, after: <NoteComing said={toName && ("why" in toName ? `No name: ${toName.why}` : toName.said)} /> }
+          ? { name: "Add name", keys: "", run: nameRows.add, own: <NamesRow name="Add name" of={toName} take={(_, kind) => nameRows.add?.(kind)} done={onClose} /> }
           : { name: "Remove name", keys: "", run: () => nameRows.remove?.(), after: <NoteComing said={toName && "why" in toName ? `No name: ${toName.why}` : null} /> },
       ]
     : [];
@@ -1907,9 +1897,9 @@ export default function PartMenu({
         // (the names of the structures selected, put under them - of those right-clicked, among their own)
         ...(drawing && !structures ? nameItems : []),
         ...(drawing ? [{ name: "Copy as SMILES", changes: false, keys: "", run: clipboard.onCopySmiles }] : []),
-        // (its words under it come once they are known, eased in: `NoteComing`)
+        // (its words under it come once they are known, eased in, and so do its names where it has two: ./NamesRow)
         ...(drawing && clipboard.onCopyName
-          ? [{ name: "Copy as name", changes: false, keys: "", run: clipboard.onCopyName, disabled: !!named && "why" in named, after: <NoteComing said={named && ("why" in named ? `No name: ${named.why}` : named.said)} /> }]
+          ? [{ name: "Copy as name", changes: false, keys: "", run: clipboard.onCopyName, own: <NamesRow name="Copy as name" of={named} take={clipboard.onCopyName} done={onClose} /> }]
           : []),
         ...(onExport ? [{ part: "files" as const, name: "Export…", changes: false, keys: "", run: onExport }] : []),
         ...(onRender ? [{ part: "molecules" as const, name: "Render…", keys: "", run: onRender }] : []),

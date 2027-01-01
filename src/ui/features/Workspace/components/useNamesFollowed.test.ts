@@ -4,7 +4,7 @@ import { wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
-import type { NameWritten } from "../../../../lib/chem/names/write";
+import type { NamesWritten } from "../../../../lib/chem/names/write";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
@@ -16,7 +16,9 @@ const atom = (id: number, x: number): Atom => ({ id, x, y: id % 2 ? 0 : 0.5, el:
 const bond = (id: number, a: number, b: number): Bond => ({ id, a, b, order: 1, stereo: "none" });
 const ALKANES = ["methane", "ethane", "propane", "butane", "pentane", "hexane", "heptane", "octane in several words"];
 /** By the number of its atoms; a chain of six has none. */
-const nameOf = (p: Model): NameWritten => (p.atoms.length === 6 ? { none: "Meno does not name this yet." } : { name: ALKANES[p.atoms.length - 1], preferred: true });
+/** Whether a structure has a name of its class too, given first: one of five atoms has none. */
+let two = false;
+const nameOf = (p: Model): NamesWritten => (p.atoms.length === 6 ? { none: "Meno does not name this yet." } : { names: [...(p.atoms.length === 5 ? [] : [{ name: `class ${p.atoms.length}`, preferred: false, kind: "class" as const }]).slice(0, two ? 1 : 0), { name: ALKANES[p.atoms.length - 1], preferred: true, kind: "systematic" }] });
 
 /** Propane (1-3) with its name, and a methane (9) well away with none; `asked` has the sizes of what was asked. */
 const page = ({ busy = () => false, slow = 0, text = "propane", of }: { busy?: () => boolean; slow?: number; text?: string; of?: string } = {}) => {
@@ -45,7 +47,10 @@ const grow = (p: On) => {
 };
 const rested = (ms = NAME_RESTS_MS + 1) => vi.advanceTimersByTimeAsync(ms);
 
-beforeEach(() => void vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  two = false;
+});
 afterEach(() => void vi.useRealTimers());
 
 describe("a name on the page", () => {
@@ -218,4 +223,36 @@ it("the page is busy while a label or words are typed, and not at rest", () => {
   expect(busyIn(store)).toBe(true);
   store.getState().setCaptionEdit(null);
   expect(busyIn(store)).toBe(false);
+});
+
+describe("a name that is not the one given first", () => {
+  const kindOf = (p: On) => p.doc.getState().captions![0].name!.kind;
+  const put = (p: On, kind?: "class" | "systematic") => p.doc.reset({ ...p.doc.getState(), captions: p.doc.getState().captions!.map((c) => ({ ...c, name: { ...c.name!, ...(kind ? { kind } : {}) } })) });
+
+  it("goes on being of its kind as the structure is edited, and the first goes on being the first", async () => {
+    two = true;
+    for (const [kind, name] of [["systematic", "butane"], [undefined, "class 4"]] as const) {
+      const p = page();
+      put(p, kind);
+      grow(p);
+      await rested();
+      expect([p.text(), kindOf(p)]).toEqual([name, kind]);
+      p.stop();
+    }
+  });
+
+  it("is the first where the structure has none of its kind, and of its kind again where it has", async () => {
+    two = true;
+    const p = page();
+    put(p, "class");
+    grow(p);
+    await rested();
+    expect(p.text()).toBe("class 4");
+    grow(p);
+    await rested();
+    expect([p.text(), kindOf(p), p.behind()]).toEqual([ALKANES[4], "class", false]);
+    p.doc.undo();
+    expect([p.text(), kindOf(p)]).toEqual(["class 4", "class"]);
+    p.stop();
+  });
 });

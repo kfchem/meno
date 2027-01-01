@@ -3405,7 +3405,7 @@ V, as everywhere, and the same from the menus.
 
 Each compound a name can be of has a row of its own over the field's width: its drawing, the name Meno writes for it, whole, and its formula; past eight it is said how many more there are. A paste waits at most 300 ms for a name to be read; then it is words, and nothing is said of a compound missing.
 
-*Copy as name*, under *Copy as SMILES*, copies the names of the structures selected, one a line in the order of the SMILES. Under the item stands, once it is known, that a name is right but may not be the preferred one, or why there is none; where one of several structures has no name, none is copied. It puts no R or S on the drawing.
+*Copy as name*, under *Copy as SMILES*, copies the names of the structures selected, one a line in the order of the SMILES. Under the item stands, once it is known, that a name is right but may not be the preferred one, or why there is none; where one of several structures has no name, none is copied. It puts no R or S on the drawing. Where one structure alone is selected and has two names, the one of its class and the systematic one, the item opens in place to both, the one given first on top, and the one pressed is copied; *Add name* does the same and puts it on the page. Pressed before the names are known, and of several structures, it takes the first of each. That a name may not be the preferred one is said of a systematic name only.
 
 ## Who does what
 
@@ -6329,7 +6329,10 @@ All hover-based, as above.
     the name is asked off the page's thread and its words go over to it, with
     no step of their own in the history. A structure with no name leaves it
     empty, its place kept; the menu says why. Typed over, or made free, it is
-    plain words and follows no more; *Remove name* takes it off. R and S
+    plain words and follows no more; *Remove name* takes it off. Of
+    a structure's two names, one put that is not the first stays of its
+    kind as the structure is edited (`Caption.name.kind`), and is the
+    first where the structure has none of that kind. R and S
     stand in it because the name was asked for: nothing is put on the
     drawing.
     - Lines: a name's room is the width its structure is drawn in, twelve

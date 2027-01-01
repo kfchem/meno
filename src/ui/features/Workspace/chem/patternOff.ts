@@ -4,7 +4,7 @@
  * The same worker reads and writes names (lib/chem/names), so that the page holds neither their table nor their reader.
  */
 import type { IdentityInput } from "../../../../lib/chem/identity";
-import type { NameWritten } from "../../../../lib/chem/names/write";
+import type { NamesWritten } from "../../../../lib/chem/names/write";
 import { keptWorker } from "../../../../lib/work/keptWorker";
 import type { NamesAnswered, NamesAsked, NameShown } from "./namesAnswered";
 import type { Model, Molecule3D } from "../store/types";
@@ -38,8 +38,8 @@ const MOST_NAMES_MS = 5_000;
 /** What compounds each of `names` is the name of - the first `shown` of them with the name Meno writes for each (`several`: where there are several) -, or where its reading stopped. */
 export const namesRead = (names: readonly string[], signal?: AbortSignal, shown = 0, several = false): Promise<NameShown[]> => answered({ names, shown, several }, signal).then((a) => (a as { read: NameShown[] }).read);
 
-/** The name of each of `structures`, or why it has none. */
-export const namesWritten = (structures: readonly IdentityInput[], signal?: AbortSignal): Promise<NameWritten[]> => answered({ structures }, signal).then((a) => (a as { written: NameWritten[] }).written);
+/** The names of each of `structures`, the one given first at the head, or why it has none. */
+export const namesWritten = (structures: readonly IdentityInput[], signal?: AbortSignal): Promise<NamesWritten[]> => answered({ structures }, signal).then((a) => (a as { written: NamesWritten[] }).written);
 
 const answered = (asked: NamesAsked, signal?: AbortSignal): Promise<unknown> =>
   typeof Worker === "undefined" ? import("./namesAnswered").then(({ namesAnswered }) => namesAnswered(asked)) : worker.ask(asked, { signal, most: MOST_NAMES_MS });

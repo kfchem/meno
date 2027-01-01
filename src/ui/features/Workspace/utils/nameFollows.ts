@@ -4,6 +4,7 @@
  */
 import { captionLines, marksOf, stylesOf, wordsFontPx, wordsSet, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
 import { nameItalics } from "../../../../lib/chem/names/italics";
+import type { NameKind } from "../../../../lib/chem/names/write";
 import { labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -14,8 +15,8 @@ import { drawnStructureBox, neighbours, structureOf, tiedOpened, writtenPlace } 
 
 export { followed, following, keyOf, keyOfPart, namesSaid, partOf, type Followed } from "./nameKeys";
 
-/** A name for the structure of the atom `atom`, which has the key `key`. */
-export type NamedHere = { atom: number; name: string; key: string };
+/** A name for the structure of the atom `atom`, which has the key `key`; `kind`, where it is not the one given first. */
+export type NamedHere = { atom: number; name: string; key: string; kind?: NameKind };
 type Page = Parameters<typeof numberPlace>[0];
 /** How many of its letters' sizes a name may be wide in one line, where its structure is drawn narrower. */
 const NAME_EMS = 12;
@@ -87,14 +88,14 @@ export function belowItsName(page: Page & { captions?: Caption[] }, atom: number
 /** `doc` with each of `names` under its structure, as *Add text* puts words - under its own words where those stand below it -, where it has none yet. */
 export function namesAdded<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, names: readonly NamedHere[]): D {
   const by = neighbours(doc.model.bonds);
-  return names.reduce((d, { atom, name, key }) => {
+  return names.reduce((d, { atom, name, key, kind }) => {
     if (!d.model.atoms.some((a) => a.id === atom) || nameOn(d, atom)) return d;
     const ids = structureOf(d.model.bonds, atom, by);
     const tied = (d.captions ?? []).filter((c) => c.of && "atom" in c.of && ids.has(c.of.atom));
     const at = numberPlace(d, ids, tied, name, []);
     if (!at) return d;
     const id = d.nextCaptionId ?? 1;
-    const one: Follows = { id, ...at, text: name, of: { atom: anchorOf(d.model, [...ids]) }, name: { of: key }, ...marked(nameItalics(name)) };
+    const one: Follows = { id, ...at, text: name, of: { atom: anchorOf(d.model, [...ids]) }, name: { of: key, ...(kind ? { kind } : {}) }, ...marked(nameItalics(name)) };
     const opts = optsOf(d);
     const c = nameInLines(d, one);
     // (its first line where one line would stand)
