@@ -4,7 +4,7 @@ import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/setUpCard";
 import { formulaCharged, resolve, sameFormula, type Reading } from "./chem/resolve";
-import type { NameRead } from "../../../lib/chem/names/read";
+import type { NameShown } from "./chem/namesAnswered";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";
 import { groupRead, groupsBeside, spiroBeside } from "./utils/grow";
@@ -95,8 +95,8 @@ export type PartReading = { typed: string; as: "part"; name: string; residues: r
 /** The text itself, set as words: over the arrow the field is for (`over`), or where it is aimed (utils/wordsTyped). */
 export type WordsReading = { typed: string; as: "words"; over: boolean };
 
-/** A compound the text typed is the name of, as Meno reads it (lib/chem/names): its structure and its formula, the charge with it. Of a name that leaves something open, one of several. */
-export type NameReading = { typed: string; as: "name"; smiles: string; formula: string };
+/** A compound the text typed is the name of, as Meno reads it (lib/chem/names): its structure, the name Meno itself writes for it (`name`; none: the one typed), and its formula, the charge with it. Of a name that leaves something open, one of several. */
+export type NameReading = { typed: string; as: "name"; smiles: string; name?: string; formula: string };
 
 /** What the field does with a text as words: read beside what else it is (`others`) - and whether they come before that (`first`) - and, on Enter, set on the page (utils/wordsTyped `wordsTyped`). */
 export type WordsTyped = { read: (text: string, others: readonly FieldReading[]) => { reading: WordsReading; first: boolean } | null; draw: (r: WordsReading) => void };
@@ -182,11 +182,11 @@ export function fieldReadings(text: string, named: boolean, typed?: GroupTyped, 
 }
 
 /** The rows a name read by Meno gives (`useNameRead`), in the order it was read: none where it was not. */
-export function nameReadings(typed: string, read: NameRead | null): NameReading[] {
+export function nameReadings(typed: string, read: NameShown | null): NameReading[] {
   if (!read || !("readings" in read)) return [];
-  return read.readings.map(({ smiles }) => {
+  return read.readings.map(({ smiles, name }) => {
     const structure = resolve(smiles, "molecule").readings.find((r) => r.as !== "peptide");
-    return { typed, as: "name", smiles, formula: structure ? formulaCharged(structure) : "" };
+    return { typed, as: "name", smiles, ...(name ? { name } : {}), formula: structure ? formulaCharged(structure) : "" };
   });
 }
 
@@ -315,7 +315,7 @@ export function readingParts(r: FieldReading): { head: string; headIsFormula: bo
   if (r.as === "part") return { head: r.name, headIsFormula: false, formula: null };
   if (r.as === "pattern") return { head: patternSaid(r), headIsFormula: false, formula: null };
   if (r.as === "template") return { head: r.name, headIsFormula: false, formula: r.formula || null };
-  if (r.as === "name") return { head: r.typed.trim(), headIsFormula: false, formula: r.formula || null };
+  if (r.as === "name") return { head: r.name ?? r.typed.trim(), headIsFormula: false, formula: r.formula || null };
   if (r.as === "orbital") return { head: orbitalName(r.form), headIsFormula: false, formula: null };
   // (the line with the ends it was read with; a long one, which would push its formula out of the chip, by its length)
   if (r.as === "peptide") return { head: r.label.length > LINE_SHOWN ? `${r.ring ? "Cyclic peptide" : "Peptide"} of ${r.residues} residues` : r.label, headIsFormula: false, formula: r.formula };

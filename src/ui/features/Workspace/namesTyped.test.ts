@@ -1,7 +1,11 @@
 /** A name typed in Quick Add's field or pasted, read by Meno itself (docs/EDITOR-2D.md, *A name typed or pasted*): what is asked, the rows it gives, and what it leaves as it was. */
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readName } from "../../../lib/chem/names/read";
 import { compoundNamed, mayBeName, NameOfSeveral, namesListed } from "./chem/namesTyped";
+import { namesRead } from "./chem/patternOff";
+import { NameRows } from "./QuickAdd";
 import { enterDoes, fieldReadings, fieldRows, nameReadings, readingSaid, withNames } from "./quickAddSmiles";
 
 const field = (text: string) => withNames(fieldReadings(text, true), nameReadings(text, readName(text)));
@@ -19,6 +23,15 @@ describe("a name typed", () => {
     expect(readings.map((r) => r.as)).toEqual(["name", "name", "name"]);
     expect(new Set(readings.map((r) => r.as === "name" && r.smiles)).size).toBe(3);
     expect(fieldRows(readings, true).first).toBe(-1);
+  });
+  it("of several compounds: each row says the name Meno writes for its own, whole, and how many more there are", async () => {
+    const [read] = await namesRead(["dichlorobenzene"], undefined, 2);
+    const rows = nameReadings("dichlorobenzene", read);
+    expect(rows.map((r) => r.name)).toEqual([...new Set(rows.slice(0, 2).map((r) => r.name)), undefined]);
+    expect(rows.slice(0, 2).every((r) => /^1,[234]-dichlorobenzene$/.test(r.name!))).toBe(true);
+    const html = renderToStaticMarkup(createElement(NameRows, { rows: rows.slice(0, 2), more: 1, chosen: undefined, onChoose: () => undefined }));
+    for (const r of rows.slice(0, 2)) expect(html).toContain(`>${r.name} \u00b7 `);
+    expect([html.includes("truncate"), html.includes("and 1 more")]).toEqual([false, true]);
   });
   it("comes before the text set as words at a point, and after the words of an arrow", () => {
     const names = nameReadings("pentan-2-ol", readName("pentan-2-ol"));

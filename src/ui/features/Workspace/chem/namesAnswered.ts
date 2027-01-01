@@ -1,0 +1,27 @@
+/** Names read and structures named (lib/chem/names), as the page asks for them: in the worker (./patternWorker), and where there are none, here. */
+import type { IdentityInput } from "../../../../lib/chem/identity";
+import { readName, type Reading, type Stopped } from "../../../../lib/chem/names/read";
+import { writeName, type NameWritten } from "../../../../lib/chem/names/write";
+
+/** What a name was read as: of its first compounds (`shown`), each with the name Meno itself writes for it, where it has one. */
+export type NameShown = { readings: (Reading & { name?: string })[] } | { stopped: Stopped };
+
+/** Names to be read, the first `shown` compounds of each given their own names; or structures to be named. */
+export type NamesAsked = { names: readonly string[]; shown: number } | { structures: readonly IdentityInput[] };
+export type NamesAnswered = { read: NameShown[] } | { written: NameWritten[] };
+
+export function namesAnswered(asked: NamesAsked): NamesAnswered {
+  if ("structures" in asked) return { written: asked.structures.map(writeName) };
+  return {
+    read: asked.names.map((typed) => {
+      const read = readName(typed);
+      if ("stopped" in read) return read;
+      return { readings: read.readings.map((r, i) => (i < asked.shown ? { ...r, ...nameOf(r.input) } : r)) };
+    }),
+  };
+}
+
+const nameOf = (input: IdentityInput): { name?: string } => {
+  const written = writeName(input);
+  return "name" in written ? { name: written.name } : {};
+};
