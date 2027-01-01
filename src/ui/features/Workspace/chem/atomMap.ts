@@ -10,7 +10,7 @@ import type { Arrow, ArrowAtomMap, Model, Molecule3D, Plus, EditorState } from "
 import { signatureOf, signedStill } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
-import { locants } from "../../../../lib/chem/perception/locants";
+import { handsInSpace, moleculeLocants } from "../../../../lib/chem/perception/classLocants";
 import { heavyAtomsKept } from "./heavyAtoms";
 import { structuresIn } from "./structuresIn";
 import { structuresNamed } from "./formulasWritten";
@@ -436,7 +436,8 @@ export function iupacNumbering(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number
       bonds: pieceBonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
     };
     // (level 2: the principal characteristic group leads - an ester numbered from its acid, a ketone on the chain: perception/locants)
-    const r = locants({ ...input, orbits: heavyOrbits(input), descriptors: descriptorsOf(input.atoms, pieceBonds, piece.map((i) => atoms[i])) }, 2);
+    const places = piece.map((i) => atoms[i]);
+    const r = moleculeLocants({ ...input, orbits: heavyOrbits(input), descriptors: descriptorsOf(input.atoms, pieceBonds, places) }, handsInSpace(places, input.bonds));
     r.order.forEach((k) => order.push(piece[k]));
     for (const o of r.own) own.push(piece[o.atom]);
   }
