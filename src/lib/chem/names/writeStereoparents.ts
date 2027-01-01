@@ -28,6 +28,8 @@ export type Steroid = {
   spoken: number[];
   /** Its own ending has the saturated word in it, and its double bonds stand in `before`. */
   dehydro?: true;
+  /** How many changes of the parent's skeleton the name holds (P-101.3, P-101.4); of them only the atoms taken out, "nor", are written, each of them one. */
+  operations: number;
   /** A terpene or an alkaloid (./writeNaturalParents). */
   natural?: true;
 };
@@ -132,6 +134,7 @@ export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { no
   }).sort((p, q) => parseInt(p) - parseInt(q));
   return {
     word: row.word,
+    operations: out.length,
     tail: row.tail,
     atoms,
     locants: [...parent.locants],

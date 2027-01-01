@@ -75,6 +75,8 @@ export const AMINO_ACIDS: Row[] = ([
   ...rows("prolin", "proline", COMMON, false, true, (end) => ({ structure: `N1CCC[C@H]1C(=O)${end}`, locants: ["1", "5", "4", "3", "2", "", "", end === "N" ? "N" : ""] })).map((r) => (r.word === "prolinamide" ? r : { ...r, also: { N: "1" } })),
 ] as Row[]).map(lettered);
 
+/** Both hands in equal parts (P-103.1.3.1). */
+export const BOTH_HANDS = "DL-";
 /** The acyl group of an amino acid in a peptide's name (P-103.2.5): `acid` is its acid's word; `common`: one of Table 10.4, whose L is not said in a peptide (P-103.3.4); `by`: the locant of the carbon that acylates, its first where none is given; `front`: groups its word holds. */
 export type AminoAcyl = { word: string; acid: string; common: boolean; by?: string; front?: string };
 
