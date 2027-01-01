@@ -13,7 +13,7 @@ import { structuresOf } from "./pieces";
 import { unitsWritten } from "./repeatUnits";
 
 /** A molecule in 3D, as it is asked: what its atoms and bonds are, not where they lie. */
-export type SolidAsked = { id: number; atoms: readonly Pick<ParsedAtom, "symbol" | "charge" | "isotope" | "radical">[]; bonds: readonly Pick<ParsedBond, "a1" | "a2" | "order" | "quadruple">[] };
+export type SolidAsked = { id: number; atoms: readonly Pick<ParsedAtom, "el" | "charge" | "isotope" | "radical">[]; bonds: readonly Pick<ParsedBond, "a1" | "a2" | "order" | "quadruple">[] };
 /** What is asked: the pattern, and the page it is looked for on, its number another where the page is (what is made of the page once is kept for the next pattern). */
 export type PatternAsked = { smarts: string; page: number; model: Model; molecules: readonly SolidAsked[] };
 /**
@@ -52,7 +52,7 @@ function drawnAs(part: Model): Drawn {
 /** A molecule in 3D as a pattern sees it: every hydrogen an atom of it, and no centre's configuration stated. */
 function solidAs(m: SolidAsked): SmartsTarget {
   const input: IdentityInput = {
-    atoms: m.atoms.map((a) => ({ el: a.symbol, hs: 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    atoms: m.atoms.map((a) => ({ el: a.el, hs: 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
     // (a file's bond types 1 to 4 are orders, 4 the aromatic one; a coordination bond and the rest count as one)
     bonds: m.bonds.flatMap((b) => (b.order === HYDROGEN_BOND ? [] : [{ a: b.a1, b: b.a2, order: b.order <= 4 ? b.order : 1, ...(b.quadruple ? { quadruple: true as const } : {}) }])),
   };
@@ -92,7 +92,7 @@ export function patternPlaces(asked: PatternAsked): PatternFound {
     if (!places.length) continue;
     drawn.places += places.length;
     drawn.structures++;
-    const joined = new Map(s.bonds.flatMap((b) => [[`${b.a},${b.b}`, b.id] as const, [`${b.b},${b.a}`, b.id] as const]));
+    const joined = new Map<string, number>(s.bonds.flatMap((b) => [[`${b.a},${b.b}`, b.id] as const, [`${b.b},${b.a}`, b.id] as const]));
     for (const map of places) {
       for (const id of map) if (id !== undefined) atoms.add(id);
       for (const b of pattern.bonds) {

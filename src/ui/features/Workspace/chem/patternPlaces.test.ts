@@ -54,7 +54,7 @@ describe("where a pattern is found on a page", () => {
   // (methanol, every hydrogen an atom of it)
   const methanol: SolidAsked = {
     id: 7,
-    atoms: ["C", "O", "H", "H", "H", "H"].map((symbol) => ({ symbol })),
+    atoms: ["C", "O", "H", "H", "H", "H"].map((el) => ({ el })),
     bonds: [[0, 1], [0, 2], [0, 3], [0, 4], [1, 5]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
   };
   it("finds it in a molecule in 3D, by its atoms' places", () => {
@@ -63,6 +63,6 @@ describe("where a pattern is found on a page", () => {
   it("says it could not tell where a configuration is asked of a molecule in 3D, or the molecule is too large", () => {
     const none = { atoms: [], bonds: [] };
     expect(find("[C@](O)(N)C", none, [methanol]).solid).toEqual({ in: [], untold: 1 });
-    expect(find("C", none, [{ id: 1, atoms: Array.from({ length: SOLID_MOST + 1 }, () => ({ symbol: "C" })), bonds: [] }]).solid).toEqual({ in: [], untold: 1 });
+    expect(find("C", none, [{ id: 1, atoms: Array.from({ length: SOLID_MOST + 1 }, () => ({ el: "C" })), bonds: [] }]).solid).toEqual({ in: [], untold: 1 });
   });
 });

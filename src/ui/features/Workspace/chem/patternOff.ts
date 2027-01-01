@@ -21,7 +21,7 @@ export function patternFound(smarts: string, { model, molecules3d }: { model: Mo
     model: { atoms: model.atoms, bonds: model.bonds },
     molecules: molecules3d.map((m) => ({
       id: m.id,
-      atoms: m.atoms.map(({ symbol, charge, isotope, radical }) => ({ symbol, charge, isotope, radical })),
+      atoms: m.atoms.map(({ el, charge, isotope, radical }) => ({ el, charge, isotope, radical })),
       bonds: m.bonds.map(({ a1, a2, order, quadruple }) => ({ a1, a2, order, quadruple })),
     })),
   };
