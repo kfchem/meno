@@ -1,7 +1,7 @@
 {
   "parts": {
     "element": 8400,
-    "editor": 2222000,
+    "editor": 2310000,
     "calculations": 74200,
     "cleaning": 3950,
     "column": 119200,
@@ -20,7 +20,7 @@
     "layout": 46000,
     "layoutShared": 47150,
     "writer": 26250,
-    "engine": 203500,
+    "engine": 205500,
     "layoutWorker": 520,
     "complexesKept": 70000
   },
