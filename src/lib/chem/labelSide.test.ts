@@ -97,12 +97,8 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     ["N(CH3)3+", "(H3C)3N+", "N"],
     ["PPh3+", "Ph3P+", "P"],
     ["SMe2+", "Me2S+", "S"],
-    ["CO2-", "O2C\u2212", "C"],
-    ["SO3-", "O3S\u2212", "S"],
     ["BF3-", "F3B\u2212", "B"],
     ["B(OH)3-", "(HO)3B\u2212", "B"],
-    ["PO3H-", "HO3P\u2212", "P"],
-    ["PO3(2-)", "O3P(2\u2212)", "P"],
   ])("an ion's label %s is %s left of its bond, the bond at its %s and its charge last, raised", (el, turned, atom) => {
     expect(onRing(el, -1)).toMatchObject({ text: el.replace("-", "\u2212"), atom });
     expect(onRing(el, 1)).toMatchObject({ text: turned, atom, raised: true });
@@ -110,15 +106,30 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
 
   it.each([
     ["NMe3", 1, "Me3N+", "N"],
-    ["CO2", -1, "O2C\u2212", "C"],
-    ["SO3", -1, "O3S\u2212", "S"],
-    ["PO3", -2, "O3P2\u2212", "P"],
-    ["SO2", -1, "O2S\u2212", "S"],
-    ["PO2H", -1, "HO2P\u2212", "P"],
-  ])("so is %s with a charge of %i set at it: %s, the bond at its %s; with none, SO3, SO2 and CO2 are as typed", (el, charge, turned, atom) => {
+    ["BF3", -1, "F3B\u2212", "B"],
+  ])("so is %s with a charge of %i set at it: %s, the bond at its %s", (el, charge, turned, atom) => {
     expect(onRing(el, 1, charge)).toMatchObject({ text: turned, atom });
     expect(onRing(el, -1, charge).atom).toBe(atom);
-    if (/^[CS]O[23]$/.test(el)) expect(onRing(el, 1).text).toBe(el);
+  });
+
+  it("the minus of a CO2 at a left end is before its O, and where a hand put it, there", () => {
+    const at = (chargeAt?: { x: number; y: number }) => {
+      const atoms: Atom[] = [{ id: 1, x: 0, y: 0, el: "CO2", charge: -1, ...(chargeAt ? { chargeAt } : {}) }, { id: 2, x: L, y: 0, el: "C" }];
+      const o = opts();
+      return { em: o.fontPx, items: buildTextLabels(atoms, o, [{ a1: 0, a2: 1, order: 1 }]) };
+    };
+    expect(at().items.filter((t) => t.atom === 0).map((t) => t.text)).toEqual(["\u2212O2C"]);
+    for (const put of [{ x: 0.9, y: 0.9 }, { x: -2, y: 0.4 }]) {
+      const { em, items } = at(put);
+      const [label, sign] = [items.find((t) => t.atom === 0 && !t.beside)!, items.find((t) => t.beside)!];
+      expect(label.text).toBe("O2C");
+      expect(sign.text).toBe("\u2212");
+      expect([sign.x / em, sign.y / em].map((v) => Math.round(v * 100) / 100)).toEqual([put.x, put.y]);
+    }
+  });
+
+  it("SO3, SO2 and CO2 with no charge are as typed", () => {
+    for (const el of ["SO3", "SO2", "CO2"]) expect(onRing(el, 1).text).toBe(el);
   });
 
   it.each([
@@ -150,6 +161,16 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
   });
 
   it.each([
+    // (an acid at the bond itself: its minus is its O's or its S's, not the C's, the S's or the P's the bond is on)
+    ["CO2-", -1, "\u2212O2C", "C"],
+    ["COO-", -1, "\u2212OOC", "C"],
+    ["CS2-", -1, "\u2212S2C", "C"],
+    ["SO3-", -1, "\u2212O3S", "S"],
+    ["SO2-", -1, "\u2212O2S", "S"],
+    ["SSO3-", -1, "\u2212O3SS", "S"],
+    ["PO3H-", -1, "\u2212HO3P", "P"],
+    ["PO2H-", -1, "\u2212HO2P", "P"],
+    ["PO3(2-)", -2, "(2\u2212)O3P", "P"],
     ["CH2SO3-", -1, "\u2212O3SH2C", "C"],
     ["CH2CO2-", -1, "\u2212O2CH2C", "C"],
     ["CH2OSO3-", -1, "\u2212O3SOH2C", "C"],
@@ -172,7 +193,7 @@ describe("a label's bond ends at the atom it is of, on either side of it", () =>
     ["CH(OH)PO3(2-)", -2, "(2\u2212)O3P(HO)HC", "C"],
     ["CH(OH)OSO3-", -1, "\u2212O3SO(HO)HC", "C"],
     ["CH2BF3-", -1, "\u2212F3BH2C", "C"],
-  ])("%s, an acid beyond the atom at the bond with its minus written last or set at it (%i), is %s right to left: the minus at the acid, raised, none on the %s at the bond", (el, charge, turned, atom) => {
+  ])("%s, an acid at the bond or beyond the atom there, with its minus written last or set at it (%i), is %s right to left: the minus at the acid, raised, none on the %s at the bond", (el, charge, turned, atom) => {
     const bare = el.replace(/\(2-\)$|-$/, "");
     const written = onRing(el, 1);
     const set = onRing(bare, 1, charge);

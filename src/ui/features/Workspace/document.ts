@@ -13,7 +13,9 @@ import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, type AtomChem, type SgroupMark } from "../../../lib/chem/molecule";
 import { placedAbbreviation } from "../../../lib/chem/abbreviationPlace";
 import { ligandTyped } from "../../../lib/chem/labelOnBonds";
-import type { GroupStructure } from "../../../lib/chem/ligands";
+import { sameStructure, type GroupStructure } from "../../../lib/chem/ligands";
+import { abbreviationStructure } from "../../../lib/chem/abbreviations";
+import { chargedLabel } from "../../../lib/chem/chargedLabel";
 import { pairKept } from "../../../lib/chem/perception/lentBond";
 import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/biopolymer";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
@@ -1047,6 +1049,24 @@ export function setAtomChemistry(
   // (another element or group on a drawing with depth can make a centre, open: projections/shownByPlace)
   const other = was.el !== chem.el || was.isotope !== chem.isotope || was.abbrev !== chem.abbrev;
   return { ...doc, model: other ? centresChangedShown(model, doc.model, id) : model };
+}
+
+/**
+ * Atom `id` with one charge more or less (`step`), as + and - give it: a complete label on one single bond as the ion a chemist means by
+ * it, CO2H as CO2- and CH2NH2 as CH2NH3+ (lib/chem/chargedLabel); any other atom, and a group held otherwise than its label reads, with
+ * the charge at the atom itself.
+ */
+export function chargeStepped(doc: WorkspaceDocument, id: number, step: 1 | -1): WorkspaceDocument {
+  const atom = doc.model.atoms.find((a) => a.id === id);
+  if (!atom) return doc;
+  const { abbrev, ...bare } = atom;
+  const bonds = atom.charge || atom.radical ? [] : doc.model.bonds.filter((b) => b.a === id || b.b === id || b.endpoints?.includes(id));
+  const single = bonds.length === 1 && bonds[0].order === 1 && !bonds[0].endpoints;
+  const own = abbrev && single ? abbreviationStructure(atom.el) : null;
+  // (held as its label reads: atoms, bonds and where it is attached, however it is laid out)
+  const held = abbrev && { atoms: abbrev.atoms, bonds: abbrev.bonds.map(({ a1, a2, order }) => ({ a1, a2, order })), attach: abbrev.attach };
+  const ion = single && (!held || (own && sameStructure(own, held))) ? chargedLabel(atom.el, step) : null;
+  return ion ? setAtomChemistry(doc, id, { ...bare, el: ion }) : setAtomChemistry(doc, id, { ...atom, charge: (atom.charge ?? 0) + step });
 }
 
 /**

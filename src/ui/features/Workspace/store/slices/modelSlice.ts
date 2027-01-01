@@ -728,10 +728,8 @@ export const createModelSlice = (
   },
 
   stepCharge: (id: number, step: 1 | -1) => {
-    const atom = doc.getState().model.atoms.find((a) => a.id === id);
-    if (!atom) return;
-    const charge = (atom.charge ?? 0) + step;
-    editBonds(doc, "change charge", (d) => ops.setAtomChemistry(d, id, { ...atom, charge }), "charged");
+    if (!doc.getState().model.atoms.some((a) => a.id === id)) return;
+    editBonds(doc, "change charge", (d) => ops.chargeStepped(d, id, step), "charged");
   },
 
   stepCharges: (ids: Iterable<number>, step: 1 | -1) => {
@@ -739,7 +737,7 @@ export const createModelSlice = (
     editBonds(
       doc,
       "change charge",
-      (d) => d.model.atoms.filter((a) => want.has(a.id)).reduce((x, atom) => ops.setAtomChemistry(x, atom.id, { ...atom, charge: (atom.charge ?? 0) + step }), d),
+      (d) => d.model.atoms.filter((a) => want.has(a.id)).reduce((x, atom) => ops.chargeStepped(x, atom.id, step), d),
       "charged",
     );
   },

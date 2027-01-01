@@ -100,7 +100,7 @@ describe("a charge at the end of a label is on the group it is written after", (
   });
 
   it("is moved to its end as a label drawn right to left is written from its bond", () => {
-    for (const [typed, label] of [["-O2CCH2", "CH2CO2-"], ["-O2C(HO)CH", "CH(OH)CO2-"], ["Me3N+CH2", "CH2NMe3+"], ["H3N+H2C", "CH2NH3+"], ["-O3SCH2", "CH2SO3-"]]) expect(turnedWithSign(typed), typed).toContain(label);
-    for (const typed of ["CH2CO2-", "O2N-CH2", "CO2", "NMe3+"]) expect(turnedWithSign(typed), typed).toEqual([]);
+    for (const [typed, label] of [["-O2CCH2", "CH2CO2-"], ["-O2C(HO)CH", "CH(OH)CO2-"], ["Me3N+CH2", "CH2NMe3+"], ["H3N+H2C", "CH2NH3+"], ["-O3SCH2", "CH2SO3-"], ["-O2C", "CO2-"], ["-HO3P", "PO3H-"], ["(2-)O3P", "PO3(2-)"], ["(2-)O3PH2C", "CH2PO3(2-)"]]) expect(turnedWithSign(typed), typed).toContain(label);
+    for (const typed of ["CH2CO2-", "O2N-CH2", "CO2", "NMe3+", "2-Py", "(2)O3P"]) expect(turnedWithSign(typed), typed).toEqual([]);
   });
 });
