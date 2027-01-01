@@ -90,8 +90,48 @@ export const OLDER_WAYS: readonly Understood[] = [
   { at: /^(\S*(?:di|tetra)hydro)fol(ic acid|ate)$/i, as: ["N-($1pteroyl)-L-glutam$2"] },
 ];
 
+/**
+ * Spaces beside a hyphen, a comma between places or a bracket, as copied text has them: none of these marks stands at the end of a word, so that no ester's or
+ * salt's space is one. A hyphen with a space on either side stands between two names too ("water - methanol"), and is taken only after a place or a hand.
+ */
+const SPACES: Understood[] = [
+  { at: /([[(])\s+(?=\S)/, as: ["$1"] },
+  { at: /(\S)\s+(?=[\])])/, as: ["$1"] },
+  { at: /((?:^|[\s([,-])(?:\d+[a-z]?|[NOSP])'*)\s+,\s*(?=(?:\d|[NOSP]\b))/, as: ["$1,"] },
+  { at: /((?:^|[\s([,-])(?:\d+[a-z]?|[NOSP])'*|^\([^()]*\))\s+-\s+(?=[\da-z([])/i, as: ["$1-"] },
+  { at: /(\S)-\s+(?=[\da-z([])/i, as: ["$1-"] },
+  { at: /([\da-z)\]'])\s+-(?=[\da-z([])/i, as: ["$1-"] },
+];
+
+/** A Greek letter spelled or not, and the number it stands for on a group's chain, on naphthalene and on a chain of carbon alone. */
+const LETTERS_AS_PLACES: Understood[] = ([["alpha", "\u03b1", 1], ["beta", "\u03b2", 2], ["gamma", "\u03b3", 3], ["delta", "\u03b4", 4]] as const).flatMap(([word, letter, place]): Understood[] => {
+  const said = `(^|[^a-z])(?:${word}|${letter})`;
+  const on = ["", "ethyl|propyl|butyl", "propyl|butyl", "butyl"][place - 1];
+  return [
+    // (both kinds of place of naphthalene, P-25.2.1: those beside the shared atoms and the others)
+    ...(place < 3 ? [{ at: new RegExp(`${said}-naphth(?=yl|o[li]|al[ad]|am|onitrile)`, "i"), as: [`$1${place}-naphth`] }, { at: new RegExp(`${said}-([a-z]+)(?=naphthalene$)`, "i"), as: [`$1${place}-$2`] }] : []),
+    // (the carbon a group is held by is the first, P-29.2)
+    { at: new RegExp(`${said}-((?:hydroxy|chloro|bromo|fluoro|iodo|amino|cyano|methoxy|ethoxy|mercapto|phenyl|nitro|di(?:m)?ethylamino)(?:${on || "ethyl|propyl|butyl"})(?![a-z]*(?:amine|alcohol)))`, "i"), as: [`$1${place}-$2`] },
+  ];
+}).concat([
+  { at: /^(?:alpha|\u03b1),(?:beta|\u03b2)-(?=di[a-z]+(?:eth|prop|but|pent|hex)ane$)/i, as: ["1,2-"] },
+  { at: /^(?:alpha|\u03b1),(?:gamma|\u03b3)-(?=di[a-z]+(?:prop|but|pent|hex)ane$)/i, as: ["1,3-"] },
+  // (the double bond at the end of a chain)
+  { at: /^(?:alpha|\u03b1)-(?=(?:but|pent|hex|hept|oct|non|(?:un|do|tri|tetra|penta|hexa|hepta|octa|nona)?dec|e?icos)ene$)/i, as: ["1-"] },
+  // (L as in L-lactic acid and L-alanine, P-103.1.3.1: on an acid with a chain of carbon alone beside that place it is S)
+  ...([["L", "(2S)"], ["D", "(2R)"], ["DL", "rac-(2R)"]] as const).map(([hand, hands]): Understood => ({ at: new RegExp(`^${hand}-(?:alpha|\u03b1|2)-(?=(?:hydroxy|amino)-?(?:(?:prop|but|pent|hex|hept|oct|non|dec)ano|propion|butyr|(?:iso)?valer|(?:iso)?capro)(?:ic acid|ate)$)`), as: [`${hands}-2-`] })),
+  // (the methyl carbon of toluene, which has no number)
+  { at: /^((?:.*[a-z)]-)?)(?:(?:alpha|\u03b1),){2}(?:alpha|\u03b1)-tri(fluoro|chloro|bromo)-?(.*)toluene$/i, as: ["1-(tri$2methyl)-$1$3benzene"] },
+  { at: /^((?:.*[a-z)]-)?)(?:alpha|\u03b1),(?:alpha|\u03b1)-di(fluoro|chloro|bromo)-?(.*)toluene$/i, as: ["1-(di$2methyl)-$1$3benzene"] },
+  { at: /^((?:.*[a-z)]-)?)(?:alpha|\u03b1)-(fluoro|chloro|bromo|iodo|hydroxy|cyano|amino|nitro)-?(.*)toluene$/i, as: ["1-($2methyl)-$1$3benzene"] },
+]);
+
 /** The same, for a name that is not read as it stands: what it says otherwise comes first. */
 export const WHERE_UNREAD: readonly Understood[] = [
+  // (the charge or the oxidation number stands right after the metal: P-65.6.2.1)
+  { at: /^([a-z]{3,}) (?=\((?:i{1,3}|iv|[1-4]\+)\) [a-z])/i, as: ["$1"] },
+  ...SPACES,
+  ...LETTERS_AS_PLACES,
   // (the benzopyrones by the places of the ring's oxygen and its C=O: P-25.2.2.4 names the ring chromene)
   { at: /(?:2H-)?(?:1,2-|2-|alpha-|\u03b1-)benzopyrone/i, as: ["chromen-2-one"] },
   { at: /(?:4H-)?(?:1,4-|4-|gamma-|\u03b3-)benzopyrone/i, as: ["chromen-4-one"] },

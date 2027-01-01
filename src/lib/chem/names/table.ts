@@ -266,7 +266,8 @@ export function rowFault(row: Row): string | null {
 
 /** The ways a row's word is written: whole, and with its end left out, which only a vowel after it allows. */
 export function formsOf(row: Row): { text: string; elided: boolean }[] {
-  const m = /^(.*)\((\w)\)$/.exec(row.word);
+  // (an "e" or an "a": "copper(i)" ends with its oxidation number)
+  const m = /^(.*)\(([ae])\)$/.exec(row.word);
   return m ? [{ text: m[1] + m[2], elided: false }, { text: m[1], elided: true }] : [{ text: row.word, elided: false }];
 }
 

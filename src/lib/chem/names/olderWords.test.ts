@@ -140,3 +140,61 @@ describe("a last e left out or one too many", () => {
   ]);
   it("leaves words alone that no name ends with", () => expect(read("penicillin")[0]).toMatch(/penicillin/));
 });
+
+// (a hyphen, a comma between places and a bracket end no word, so that a space beside one is no ester's and no salt's)
+describe("spaces that do not belong", () => {
+  all([
+    ["1,2 -dichlorobenzene", "Clc1ccccc1Cl"],
+    ["1 ,2-dichlorobenzene", "Clc1ccccc1Cl"],
+    ["N, N-dimethylaniline", "CN(C)c1ccccc1"],
+    ["4- chlorophenol", "Oc1ccc(Cl)cc1"],
+    ["4 - chlorophenol", "Oc1ccc(Cl)cc1"],
+    ["methyl 2- chlorobenzoate", "COC(=O)c1ccccc1Cl"],
+    ["2-[ (4-chlorophenyl)methyl ]pyridine", "Clc1ccc(cc1)Cc1ccccn1"],
+    ["(S)- 1-(2-chlorophenyl)ethanol", "C[C@H](O)c1ccccc1Cl"],
+    ["(S) - 1-phenylethanol", "C[C@H](O)c1ccccc1"],
+  ]);
+  it.each(["toluene - 2-propanol", "pyridine - methanol"])("%s is two compounds", (name) => expect(read(name)[0]).toMatch(/^Not read|no part of a name/));
+  // (what a space says stays: the ester and the salt, and not the acid's own group)
+  all([
+    ["ethyl acetate", "CCOC(C)=O"],
+    ["methyl 2-methylbenzoate", "COC(=O)c1ccccc1C"],
+  ]);
+});
+
+describe("Greek letters as places", () => {
+  all([
+    ["alpha-naphthol", "Oc1cccc2ccccc12"],
+    ["beta-naphthyl butyrate", "CCCC(=O)Oc1ccc2ccccc2c1"],
+    ["\u03b2-naphthylamine", "Nc1ccc2ccccc2c1"],
+    ["beta-naphthoic acid", "OC(=O)c1ccc2ccccc2c1"],
+    ["beta-methylnaphthalene", "Cc1ccc2ccccc2c1"],
+    ["alpha,beta-dichloropropane", "CC(Cl)CCl"],
+    ["alpha-dodecene", "C=CCCCCCCCCCC"],
+    ["beta-chloroethyl acetate", "CC(=O)OCCCl"],
+    ["1-(beta-hydroxyethyl)-2-methyl-5-nitroimidazole", "OCCn1c(C)ncc1[N+](=O)[O-]"],
+    ["alpha-bromotoluene", "BrCc1ccccc1"],
+    ["3-chloro-alpha,alpha,alpha-trifluorotoluene", "FC(F)(F)c1cccc(Cl)c1"],
+    // (as L-lactic acid and L-alanine: P-103.1.3.1)
+    ["L-alpha-hydroxybutanoic acid", "CC[C@H](O)C(=O)O"],
+    ["L-alpha-aminobutyric acid", "CC[C@H](N)C(=O)O"],
+    ["D-2-hydroxybutanoic acid", "CC[C@@H](O)C(=O)O"],
+  ]);
+  it("does not say where a naphthol's oxygen is when the name does not", () => expect(read("naphthol")[0]).toMatch(/no part of a name/));
+});
+
+// P-65.6.2.1: the metal's charge or its oxidation number, which for an ion of one atom is the same
+describe("metals with their charge", () => {
+  all([
+    ["thallium(1+) acetate", "[Tl+].CC(=O)[O-]"],
+    ["thallium(I) acetate", "[Tl+].CC(=O)[O-]"],
+    ["copper(I) chloride", "[Cu+].[Cl-]"],
+    ["iron(3+) chloride", "[Fe+3].[Cl-].[Cl-].[Cl-]"],
+    ["copper (II) sulfate", "[Cu+2].[O-]S(=O)(=O)[O-]"],
+    ["sodium(1+) acetate", "[Na+].CC(=O)[O-]"],
+    ["mercury(2+) acetate", "[Hg+2].CC(=O)[O-].CC(=O)[O-]"],
+    ["chromium(III) sulfate", "[Cr+3].[Cr+3].[O-]S(=O)(=O)[O-].[O-]S(=O)(=O)[O-].[O-]S(=O)(=O)[O-]"],
+  ]);
+  // (the chlorine of mercury(II) chloride is bonded, and an oxidation number says no charge)
+  it.each(["mercury(II) chloride", "gold(III) chloride", "iron(3+)", "copper(II)", "sodium(1+)", "iron(5+) chloride"])("%s is not read", (name) => expect(read(name)[0]).toMatch(/no part of a name/));
+});
