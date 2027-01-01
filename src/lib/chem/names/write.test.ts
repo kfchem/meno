@@ -137,6 +137,35 @@ describe("the name written", () => {
   it("is not said to be the preferred one where the rules would multiply the parent (P-45.1.1)", () => {
     expect(written("c1ccccc1Oc1ccccc1")).toEqual({ name: "phenoxybenzene", preferred: false });
   });
+  it("has an isocyanate, its kin and nitroso as prefixes, and a ketene as a ketone (P-61.8, P-61.5.1, P-64.2.2.4)", () => {
+    const names = { "O=C=Nc1ccccc1": "isocyanatobenzene", "O=C=NC1CCCCC1": "isocyanatocyclohexane", "S=C=Nc1ccccc1": "isothiocyanatobenzene", "CN=C=O": "isocyanatomethane", "O=Nc1ccccc1": "nitrosobenzene", "O=C=C(CCCC)CCCC": "2-butylhex-1-en-1-one", "O=C=C1CCCCC1": "cyclohexylidenemethanone" };
+    for (const [smiles, name] of Object.entries(names)) expect(written(smiles)).toEqual({ name, preferred: true });
+    expect(written("CC(=O)N=C=O")).toHaveProperty("none");
+  });
+  it("has hydrazinyl for NH-NH2 as a prefix, and hydroxylamines and oximes on the amine or imine (P-68.3.1)", () => {
+    const names = { "NNc1ccc(cc1)C(=O)O": "4-hydrazinylbenzoic acid", CNO: "N-hydroxymethanamine", "CC(C)=NO": "N-hydroxypropan-2-imine" };
+    for (const [smiles, name] of Object.entries(names)) expect(written(smiles)).toMatchObject({ name });
+  });
+  it("is not said to be the preferred one where the rule is not built or not settled", () => {
+    const doubtful = {
+      "O=C=O": "P-65.2.1",
+      "CO[N+](=O)[O-]": "P-67.1.3",
+      "OCc1ccccc1-c1ccccc1": "P-28.2.1",
+      "O=C1NN=CN1": "P-58.2",
+      "O=CC(O)C=O": "P-14.3.4.6",
+      "OC(=O)[C@@H]1CCCN1": "P-103.1.1.1",
+      "C[C@H](N)C(N)=O": "P-103.2",
+      "C[C@H](N)C=O": "P-103.2",
+      "CC(N)C(=O)NC(C)C(=O)O": "P-103.3",
+      "C[C@H](N)C(=O)N[C@@H](C)C(N)=O": "P-103.3",
+      "O=CC(O)C(O)CO": "P-102.1.2",
+      "OCC1OC(O)C(O)C(O)C1O": "P-102.1.2",
+      "CC1=CN(C(=O)NC1=O)C2CC(O)C(CO)O2": "P-102.1.2",
+    };
+    for (const [smiles, rule] of Object.entries(doubtful)) expect([rule, written(smiles)]).toEqual([rule, { name: expect.any(String), preferred: false }]);
+    // (near them, and settled)
+    for (const smiles of ["O=C1NNC=N1", "O=CC(O)CO", "NCC(=O)N(C)CC(O)CO", "COC1CCCC(OC)O1", "c1ccc(cc1)c1ccccn1", "CC(O)C=O"]) expect([smiles, written(smiles)]).toEqual([smiles, { name: expect.any(String), preferred: true }]);
+  });
   it("reads back to one structure, the one given", () => {
     for (const [, smiles] of KNOWN) {
       const w = written(smiles);

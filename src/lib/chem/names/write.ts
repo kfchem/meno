@@ -213,7 +213,10 @@ class Writer {
     const doubt = KEPT_PREFIXES.some((k) => this.laid(k, from, null, x)) || this.unread(x, from);
     // (two alike heteroatoms in a row are a parent of their own, P-68: not built)
     const row = this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge);
-    const part = { ...made, sure: made.sure && !doubt && !row };
+    const twin = this.near[x].some((n) => n.to !== from && this.inRing(x, n.to)) && !this.inRing(x, from) && this.naming.substituent(x, from).some((w) => this.assembled(w, from));
+    // (an ester of nitric, nitrous or a hypohalous acid has its acid's name, P-67.1.3: not built)
+    const ester = this.m.atoms[x].el === "O" && this.near[x].some((n) => /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el) || (this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")));
+    const part = { ...made, sure: made.sure && !doubt && !row && !twin && !ester };
     this.parts.set(key, part);
     return part;
   }
@@ -413,6 +416,8 @@ class Writer {
           if (!at || !w.atoms.every((a) => at.includes(a)) || (own && own.at.length >= at.length)) continue;
           // (an N of a ring is no acid's amide: 1-(piperidin-1-yl)ethan-1-one, P-66.1.3)
           if (at.some((a) => !inside.has(a) && this.m.atoms[a].el === "N" && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
+          // (an N that is no amine, as an isocyanate's, makes no aniline)
+          if (!groups.length && at.some((a) => !inside.has(a) && this.m.atoms[a].el === "N")) continue;
           if (at.some((a) => principal.has(a) && !inside.has(a)) ? ![...principal].every((a) => at.includes(a)) : row.kind === "functional" && groups.length > 0) continue;
           const isomer = Object.entries(row.isomers ?? {}).find(([k, v]) => v === structure && /^\d/.test(k))?.[0];
           own = { row, at, word: (isomer ? `${isomer}-` : "") + row.word };
@@ -494,7 +499,39 @@ class Writer {
       return at && groups.every((g) => g.atoms.every((a) => at.includes(a))) && (k.part || w.atoms.every((a) => at.includes(a)));
     });
     // (all places of a parent alike, and its suffix beside them: whether the places go is not settled here)
-    return { ...made, sure: made.sure && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+    // (the one place of a dialdehyde: P-14.3.4.1 and P-14.3.4.6 would leave it out, and no name of the text shows it)
+    const dial = atEnd && groups[0].rank === CLASS.aldehyde && suffix.n === 2 && on.length > 0 && size < 5;
+    const doubt = dial || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups));
+    return { ...made, sure: made.sure && !doubt && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+  }
+
+  /** Whether the ring of `w` could be numbered from another side with its heteroatoms at the same places and a suffix lower: where hydrogen is added too, which goes first is not settled here (P-31.1.4.2.4, P-58.2). */
+  private otherSide(w: Way, groups: readonly Group[]): boolean {
+    const n = w.atoms.length;
+    const on = groups.map((g) => w.atoms.indexOf(g.at));
+    const turns = w.atoms.flatMap((_, t) => [w.atoms.map((_, i) => (i + t) % n), w.atoms.map((_, i) => (t - i + n) % n)]);
+    const alike = turns.filter((to) => to.every((k, i) => this.m.atoms[w.atoms[k]].el === this.m.atoms[w.atoms[i]].el));
+    const sorted = (p: number[]) => [...p].sort((a, b) => a - b);
+    return alike.some((to) => compare(sorted(on.map((i) => to[i])), sorted(on)) < 0);
+  }
+
+  /** The carbon of an isocyanate or its kin, or of carbon dioxide: two double bonds to other elements, not both to N. */
+  private cumulated(x: number): boolean {
+    const twice = this.near[x].filter((n) => n.order === 2 && this.m.atoms[n.to].el !== "C");
+    return this.m.atoms[x].el === "C" && twice.length > 1 && twice.some((n) => this.m.atoms[n.to].el !== "N");
+  }
+
+  /** Whether the ring held by `from` is joined to another ring of the same kind: the two are one parent, a ring assembly (P-28.2.1), not built. */
+  private assembled(w: Way, from: number): boolean {
+    const kind = (ring: readonly number[]) => ring.map((a) => this.m.atoms[a].el).sort().join() + this.m.bonds.filter((b) => b.order === 2 && ring.includes(b.a) && ring.includes(b.b)).length;
+    return w.atoms.some((a) =>
+      this.near[a].some((n) => {
+        if (n.to === from || w.atoms.includes(n.to)) return false;
+        const ring = [n.to];
+        for (const x of ring) for (const o of this.near[x]) if (!ring.includes(o.to) && this.inRing(x, o.to)) ring.push(o.to);
+        return ring.length === w.atoms.length && kind(ring) === kind(w.atoms);
+      }),
+    );
   }
 
   /** Whether the preferred name of these principal groups is of a kind not built: an acyl cyanide (P-66.5.1.3.1), an N with two acids (P-66.2.1), groups on the N of two amides on one atom (P-66.1.1.3.1.2), and one group on urea, whose place the text gives in some names and not in others. */
@@ -575,7 +612,11 @@ class Writer {
       if (!named || !/yl$/.test(named.text)) throw new NoName(say.noClass(halides[0].name));
       return { name: `${named.text} ${halide.word}`, sure: named.sure };
     }
-    const named = parents.map((w) => ({ w, n: this.unit(w, null, null) }));
+    // (the carbon of an isocyanate is in that group's word, P-61.8, and no parent beside another)
+    const mine = parents.filter((w) => !(w.atoms.length === 1 && this.cumulated(w.atoms[0])));
+    // (every chain is of one carbon then, and the others are the parents there are)
+    if (!mine.length) for (const [i, a] of this.m.atoms.entries()) if (a.el === "C" && !this.cumulated(i)) mine.push({ ...parents[0], atoms: [i] });
+    const named = (mine.length ? mine : parents).map((w) => ({ w, n: this.unit(w, null, null) }));
     const best = this.best(named.map((n) => n.n));
     const { w } = named.find((n) => n.n.text === best.text)!;
     const esters = w.principal.filter((g) => g.away != null);
@@ -598,6 +639,27 @@ class Writer {
     });
     return { name: `${words.join(" ")} ${best.text}`, sure: sure && items.every((i) => i.part.sure) };
   }
+}
+
+/** Whether it is a sugar of four carbons or more, or a peptide: the chapter on natural products gives them names of their own and says none preferred (P-100, P-102.1.2, P-103.3). */
+function natural(m: IdentityInput): boolean {
+  const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
+  const el = (i: number) => m.atoms[i].el;
+  const acyl = (i: number) => el(i) === "C" && near[i].some((n) => n.order === 2 && el(n.to) === "O");
+  // (a carbon with one oxygen or nitrogen by a single bond: what each carbon of a sugar has)
+  const held = (i: number) => el(i) === "C" && near[i].every((n) => n.order === 1) && near[i].some((n) => /^[ON]$/.test(el(n.to)));
+  const sugar = (i: number) => {
+    // (its carbonyl, free or closed to a ring by an oxygen of its own, and the carbons after it)
+    const closed = held(i) && near[i].filter((n) => /^[ON]$/.test(el(n.to))).length === 2 && near[i].some((n) => el(n.to) === "O" && near[n.to].filter((o) => el(o.to) === "C").length === 2);
+    const open = acyl(i) && near[i].every((n) => el(n.to) === "C" || n.order === 2);
+    if (!closed && !open) return false;
+    const row = new Set([i]);
+    // (in a ring a carbon without one may stand between: a deoxy sugar)
+    for (const x of row) for (const n of near[x]) for (const y of closed && el(n.to) === "C" ? [n.to, ...near[n.to].map((o) => o.to)] : [n.to]) if (held(y) && near[y].filter((o) => el(o.to) === "C").length < 3) row.add(y);
+    return row.size > 3;
+  };
+  const residue = (n: number, from: number) => near[n].some((a) => a.to !== from && el(a.to) === "C" && near[a.to].some((c) => acyl(c.to) && near[c.to].some((x) => x.order === 1 && /^[ON]$/.test(el(x.to)))));
+  return m.atoms.some((_, i) => sugar(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
 }
 
 /** What a name cannot say here, told before any is sought. */
@@ -647,5 +709,5 @@ export function writeName(input: IdentityInput): NameWritten {
   if ("none" in made) return made;
   const read = readName(made.name);
   if ("stopped" in read || read.readings.length !== 1 || read.readings[0].identity !== identity(input).text) return { none: say.noName };
-  return { name: made.name, preferred: made.sure };
+  return { name: made.name, preferred: made.sure && !natural(input) };
 }

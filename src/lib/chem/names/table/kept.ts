@@ -6,6 +6,12 @@ export type Kept = { structure: string; locants: readonly string[]; rule: string
 
 export const KEPT_PARENTS: Kept[] = [
   { structure: "NCC(=O)O", locants: ["N", "2", "1", "", "O"], rule: "P-103.1.1.1", part: true },
+  { structure: "N1CCCC1C(=O)O", locants: ["1", "5", "4", "3", "2", "", "", "O"], rule: "P-103.1.1.1" },
+  { structure: "NCC(=O)N", locants: ["N", "2", "1", "", ""], rule: "P-103.2", part: true },
+  { structure: "NCC=O", locants: ["N", "2", "", ""], rule: "P-103.2", part: true },
+  { structure: "C(=O)=O", locants: ["1", "", ""], rule: "P-65.2.1" },
+  { structure: "C(=S)=S", locants: ["1", "", ""], rule: "P-65.2.1" },
+  { structure: "C(=O)=S", locants: ["1", "", ""], rule: "P-65.2.1" },
   { structure: "C(C=CC1=CC=CC=C1)(C2=CC=CC=C2)=O", locants: ["1", "2", "3", ..."CCCCCCCCCCCC", ""], rule: "P-64.2.1.1" },
 ];
 
