@@ -153,6 +153,10 @@ export const AMINO_ACIDS: Row[] = ([
 
 /** Both hands in equal parts (P-103.1.3.1). */
 export const BOTH_HANDS = "DL-";
+/** The hand of a residue that is not known (P-103.3.4). */
+export const UNKNOWN_HAND = "\u03be-";
+/** The last word of a chain that ends in an alcohol or an aldehyde (P-103.2.8). */
+export const NO_ACID_END = /in(?:ol|al)$/;
 /** The acyl group of an amino acid in a peptide's name (P-103.2.5): `acid` is its acid's word; `common`: one of Table 10.4, whose L is not said in a peptide (P-103.3.4); `by`: the locant of the carbon that acylates, its first where none is given; `front`: groups its word holds. */
 export type AminoAcyl = { word: string; acid: string; common: boolean; by?: string; front?: string };
 

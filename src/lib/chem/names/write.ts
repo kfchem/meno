@@ -1547,9 +1547,20 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: 
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
   if (unsaid(m)) return null;
   let writer: Writer;
-  const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : writer.part(x, from) })), () => true).text;
+  // (a group of one atom has one name wherever it is: a long chain of N-methyl residues asks for it at each)
+  const lone = new Map<string, ReturnType<Writer["part"]>>();
+  const part = (x: number, from: number) => {
+    const bonds = m.bonds.filter((b) => b.a === x || b.b === x);
+    const { el, charge, isotope } = m.atoms[x];
+    if (bonds.length > 1 || charge || isotope) return writer.part(x, from);
+    const key = `${el} ${bonds[0].order} ${m.atoms[from].el}`;
+    if (!lone.has(key)) lone.set(key, writer.part(x, from));
+    return lone.get(key)!;
+  };
+  const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : part(x, from) })), () => true).text;
   try {
-    writer = new Writer(m, false, undefined, false, whole);
+    // (the parent of the whole needs no name here, so a long chain is no matter of its numbers)
+    writer = new Writer(m, false, undefined, true, whole);
     return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), times: (n) => times(n, false) });
   } catch (e) {
     if (e instanceof NoName) return null;
