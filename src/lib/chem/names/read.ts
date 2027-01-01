@@ -59,7 +59,8 @@ export function readName(typed: string): NameRead {
   const own = /constructor|__proto__/i.exec(typed);
   if (own) return { stopped: { said: say.notAWord(typed.slice(0, own.index).trim(), own[0]), at: own.index, to: own.index + own[0].length } };
   const first = inWords(typed);
-  const low = "stopped" in first ? fromCapitals(typed) : null;
+  const plain = withoutStops(typed);
+  const low = "stopped" in first ? fromCapitals(plain) ?? (plain === typed ? null : plain) : null;
   const again = low === null ? first : inWords(low);
   // (what is said of a name that is not read speaks of it as it was typed)
   const read = "stopped" in again ? first : again;
@@ -77,6 +78,8 @@ function lettered(typed: string): NameRead {
 }
 /** A name all in capitals, "BETA-D-GLUCOSE", in small letters but for its hands and the short names of nucleotides; null for any other. */
 const fromCapitals = (typed: string) => (/[a-z]/.test(typed) || !/[A-Z]{4}/.test(typed) ? null : typed.replace(/[A-Z]{2,}/g, (w) => (KEPT_CAPITALS.test(w) ? w : w.toLowerCase())));
+/** An index's letters between full stops, ".beta.-carotene", "(.+-.)-", without them. */
+const withoutStops = (typed: string) => typed.replace(/\.([a-z]{2,7}|\+\/?-)\./gi, "$1");
 const sayingGroups = (input: IdentityInput) => ({ input, smiles: smilesOf(input) });
 
 /** A name that is not read and says isotopes of the whole is that compound's without them, and they are put on it. */
