@@ -11,6 +11,7 @@ import { MOV_PX } from "../constants";
 import { useHitAt, type PagePointer } from "../pageGl/PageHits";
 import { dropOn } from "../pageGl/ports";
 import { useEditorStore } from "../store";
+import { madeByMeno } from "../store/gesture";
 import type { WireEnd, WireTo } from "../store/types";
 import { pageAt } from "../utils/page";
 import { givesOf, wireRefusal } from "../workflow/flow";
@@ -71,6 +72,18 @@ export function pressKept(host: Host): () => PointerEvent[] | null {
   return () => (stop(), left ? null : kept);
 }
 const HEARD = ["pointermove", "pointerup", "pointercancel"] as const;
+
+/**
+ * What lies under the pointer as a press is let go (`ev`), found again by what finds it as the pointer moves - a move of no distance, no
+ * button held, as the view finds it again under a pointer at rest (PanZoom2D): while a button is held nothing new is hovered, so what
+ * the store says is under the pointer is what was there before the press - the molecule in 3D whose port was pressed, say.
+ */
+function foundUnder(canvas: HTMLElement, ev: PointerEvent): void {
+  const at = { clientX: ev.clientX, clientY: ev.clientY, button: -1, buttons: 0, bubbles: true, cancelable: true };
+  canvas.dispatchEvent(madeByMeno(new PointerEvent("pointermove", { ...at, pointerId: ev.pointerId, pointerType: ev.pointerType })));
+  // (a label's other letters are found by the mouse's move: hooks/useStructureEvents)
+  canvas.dispatchEvent(madeByMeno(new MouseEvent("mousemove", { ...at, button: 0 })));
+}
 
 /** What follows a press, and draws a wire by one. `onLost`: a press lost without being let go. */
 export function useWireDrawn(onLost?: () => void) {
@@ -155,6 +168,9 @@ export function useWireDrawn(onLost?: () => void) {
     const on = dropOn(port?.key ?? null, { take: el?.closest("[data-take]")?.getAttribute("data-take"), give: el?.closest("[data-give-set]")?.getAttribute("data-give-set") }, (x) => store.getState().sets.find((b) => b.made?.step === x.step && b.made.exit === x.exit)?.id);
     if (on) return on;
     if (el !== gl.domElement) return null;
+    // (a step's card, a set's tab or edge, a chip: the page's WebGL takes the pointer there, and hovers nothing of the drawing)
+    if (hitAt({ x: ev.clientX, y: ev.clientY })) return null;
+    foundUnder(gl.domElement, ev);
     const s = store.getState();
     const onSomething =
       s.hovered.atomId != null || s.hovered.bondId != null || s.hovered3d || s.hoveredArrow != null || s.hoveredPlus != null || s.hoveredCaption != null || s.hoveredWire != null;
