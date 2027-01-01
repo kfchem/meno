@@ -395,6 +395,12 @@ class Writer {
     return /^(S|Se|Te)$/.test(el) && onN && !(el === "S" && twice.length === 2);
   }
 
+  /** How many O a sulfur atom has that has two bonds besides and nothing else (P-64.4.2); 0 for any other atom. */
+  private oxides(a: number): number {
+    const oxo = this.near[a].filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
+    return this.m.atoms[a].el === "S" && !this.m.atoms[a].charge && !this.m.atoms[a].hs && this.near[a].length === oxo + 2 && this.near[a].every((n) => n.order === 1 || this.m.atoms[n.to].el === "O") ? oxo : 0;
+  }
+
   /** The word of a ring with atoms that are not carbon, its hydrogen with it, by ./rings. `held`: the ring's atoms with a suffix or free valence that a double bond has no room beside. */
   private ringOf(w: Way, held: ReadonlySet<number>, alone: boolean): { word: string; before: string; added: string[] | null; unsaturated: boolean; sure: boolean } {
     const els = w.atoms.map((a) => this.m.atoms[a].el);
@@ -402,13 +408,16 @@ class Writer {
     if (this.fused(w)) return { ...this.fusedOf(w, held), unsaturated: false };
     if (this.caged(w)) return this.cageOf(w);
     const one = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && this.near[a].some((n) => n.to === w.atoms[(i + 1) % els.length]) && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2);
-    const usual = w.atoms.every((a) => this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
+    const high = new Map(w.atoms.flatMap((a, i): [number, number][] => (this.oxides(a) ? [[i, 2 + 2 * this.oxides(a)]] : [])));
+    const usual = w.atoms.every((a, i) => high.has(i) || this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
     if (!one || !usual) throw new NoName(say.noRing);
-    const single = w.atoms.flatMap((a, i) => (bondsOf(els[i]) > 2 && !this.near[a].some((n) => n.order === 2 && w.atoms.includes(n.to)) ? [i] : []));
+    const single = w.atoms.flatMap((a, i) => ((bondsOf(els[i]) > 2 || high.has(i)) && !this.near[a].some((n) => n.order === 2 && w.atoms.includes(n.to)) ? [i] : []));
     const on = single.filter((i) => held.has(w.atoms[i]));
-    const made = els.length > 10 ? { before: replacing(els, numeral, alone), word: word("ring") + bare(numeral(els.length)), added: null, sure: true } : ringWord(els, single, on, numeral);
+    if (high.size && els.length > 10) throw new NoName(say.noRing);
+    const made = els.length > 10 ? { before: replacing(els, numeral, alone), word: word("ring") + bare(numeral(els.length)), added: null, sure: true } : ringWord(els, single, on, numeral, high);
     if (!made || this.unsaturated(w).some((u) => u.order > 2)) throw new NoName(say.noRing);
-    return { ...made, unsaturated: els.length > 10 };
+    // (which of several such atoms is numbered first is not settled here)
+    return { ...made, sure: made.sure && (!high.size || els.filter((el) => el === "S").length === 1), unsaturated: els.length > 10 };
   }
 
   /**

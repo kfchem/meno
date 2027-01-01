@@ -310,6 +310,7 @@ export class Builder {
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row).map((row) => this.ofRow(row, s, core.hand)));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
+    else if (core.high) this.stop(say.nowhere(this.said(core.from, core.to), this.said(core.from, core.to)), core);
     else {
       const { size, ring, cage } = base;
       if (ring && size < 3) this.stop(say.ringTooSmall(size), core);
@@ -319,6 +320,7 @@ export class Builder {
       const suffix = core.end?.row.kind === "suffix" || core.end?.row.kind === "ester";
       for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, !!cage)));
     }
+    if (core.high) out = out.map((p) => ({ ...p, atoms: this.bonded(p.atoms, core, (l) => p.places.get(l) ?? -1) }));
     if (core.end) out = this.each(out, (p) => this.ended(p, core.end!, core));
     // (an atom with more bonds than it has, "5-azaspiro[4.5]decane": only as an ion, "5-azaspiro[4.5]decan-5-ium", is it one)
     return this.each(out, (p) => {
@@ -384,17 +386,30 @@ export class Builder {
     return bare(f.atoms.map((a) => a.el), f.bonds, f.atoms.map((a) => a.locant));
   }
 
+  /** Atoms with the hydrogen of their bonding numbers (P-14.1.3): read for sulfur with two bonds in its ring only. */
+  private bonded<A extends { el: string; h: number }>(atoms: A[], core: Group["core"], at: (l: string) => number): A[] {
+    const made = atoms.map((a) => ({ ...a }));
+    for (const [l, n] of core.high ?? []) {
+      const atom = made[at(l)];
+      if (!atom || atom.el !== "S" || atom.h || (n !== 4 && n !== 6)) this.stop(say.noPlace(l, this.said(core.from, core.to)), core);
+      atom.h = n - bondsOf(atom.el);
+    }
+    return made;
+  }
+
   /**
    * A ring with as many double bonds as it can have, by the hydrogen its name gives: the atoms indicated, those the hydro prefixes and a suffix
    * take out of the double bonds; where one more has to be and the name does not say which, every way (P-14.7, P-31.2.2).
    */
-  private withHydrogen(r: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[]): Piece[] {
+  private withHydrogen(ring: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[]): Piece[] {
+    const r = { ...ring, atoms: this.bonded(ring.atoms, core, (l) => ring.locants.indexOf(l)) };
+    const high = new Set((core.high ?? []).map(([l]) => r.locants.indexOf(l)));
     const on = this.said(core.from, core.to);
     const at = (l: string) => {
       const i = r.locants.indexOf(l);
       return i < 0 ? this.stop(say.noPlace(l, on), core) : i;
     };
-    const can = r.atoms.flatMap((a, i) => (bondsOf(a.el) > 2 && a.h > 0 ? [i] : []));
+    const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h > 0 ? [i] : []));
     const { end } = core;
     const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
     const said = [...(core.hydrogens ?? []), ...(end?.added ?? [])];

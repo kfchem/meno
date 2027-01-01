@@ -3,7 +3,7 @@
  * go, by the hydrogen that is given (P-14.7, P-31.2.2).
  */
 import { fragmentOf, type Row } from "./table";
-import { ATOMS, RINGS, STEMS } from "./table/rings";
+import { ATOMS, LAMBDA, RINGS, STEMS } from "./table/rings";
 
 
 const ORDER = ATOMS.map((r) => fragmentOf(r).atoms[0].el);
@@ -89,17 +89,27 @@ export const replacing = (ring: readonly string[], many: (n: number) => string, 
 
 /**
  * The word of a ring of up to ten atoms, numbered from 1 in the order of `ring`: a kept one, or one of table 2.5. `single`: the
- * atoms that could have a double bond in the ring and have none; `held`: those of them that a suffix or free valence keeps without one.
+ * atoms that could have a double bond in the ring and have none; `held`: those of them that a suffix or free valence keeps without one;
+ * `high`: the bonding numbers that are not the usual ones (P-14.1.3).
  */
-export function ringWord(ring: readonly string[], single: readonly number[], held: readonly number[], many: (n: number) => string): RingWord | null {
+export function ringWord(ring: readonly string[], single: readonly number[], held: readonly number[], many: (n: number) => string, high: ReadonlyMap<number, number> = new Map()): RingWord | null {
   const size = ring.length;
   if (size > 10 || ring.some((el) => el !== "C" && !BONDS.has(el)) || !numberedByRule([...ring])) return null;
-  const able = ring.flatMap((el, i) => (bondsOf(el) > 2 ? [i] : []));
+  const able = ring.flatMap((el, i) => (bondsOf(el) > 2 || high.has(i) ? [i] : []));
   const saturated = single.length === able.length;
-  const word = nameOf(ring, saturated, many);
+  const plain = nameOf(ring, saturated, many);
+  const word = plain && (high.size ? bonded(plain, ring, high) : plain);
   if (!word) return null;
   if (saturated) return { before: "", word, added: null, sure: true };
   return hydrogenOf({ word, able, single, held, many, locants: ring.map((_, i) => String(i + 1)), bonds: ring.map((_, i) => ({ a: i, b: (i + 1) % size })) });
+}
+
+/** A ring's word with the bonding numbers at the places of its atoms; null where the word would need places it has not got. */
+function bonded(word: string, ring: readonly string[], high: ReadonlyMap<number, number>): string | null {
+  const said = (i: number) => `${i + 1}${high.has(i) ? LAMBDA + high.get(i) : ""}`;
+  const places = /^([\d,]+)-/.exec(word);
+  if (places) return `${places[1].split(",").map((l) => said(Number(l) - 1)).join(",")}-${word.slice(places[0].length)}`;
+  return ring.filter((el) => el !== "C").length === 1 ? `${[...high.keys()].map(said).join(",")}-${word}` : null;
 }
 
 /** A single ring's word, its double bonds as many as it can have or (`saturated`) none: a kept one, or one of table 2.5. */

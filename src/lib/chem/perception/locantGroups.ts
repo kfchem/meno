@@ -223,6 +223,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     if (e === "S" || e === "Se" || e === "Te") {
       const oxos = around[c].filter((x) => x.order === 2 && el(x.to) === "O").map((x) => x.to);
       const s1 = singles(c);
+      // (in a ring, each O on S is a heterone, of the class of the ketones: P-64.4.2)
+      if (e === "S" && inRing[c] && oxos.length >= 1 && around[c].length === oxos.length + 2 && s1.length === 2 && s1.every((x) => inRing[x])) {
+        for (const o of oxos) add({ rank: CLASS.ketone, name: "ketone", built: true, at: c, atoms: [c, o] });
+        continue;
+      }
       if (e === "S" && oxos.length >= 1) {
         const carbon = s1.find((x) => el(x) === "C");
         const rest = s1.filter((x) => x !== carbon);

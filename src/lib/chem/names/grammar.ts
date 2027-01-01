@@ -21,6 +21,8 @@ export type Core = {
   hand?: Hand;
   /** Indicated hydrogen (P-14.7.1). */
   hydrogens?: string[];
+  /** The bonding numbers that are not the usual ones, each with its place in the ring (P-14.1.3). */
+  high?: [string, number][];
   unsaturated: Ending[];
   /** Its suffix, its free valence, or neither: a parent as it is. */
   end: Ending | null;
@@ -184,8 +186,7 @@ export class Grammar {
   }
 
   /** Atoms named for a ring or chain in place of carbon: a list of locants, then as many atoms; then, after a hyphen, more (P-22.2.2.1.2, P-22.2.3.1). */
-  private atoms(at: number): At<{ atoms: Ending[] }>[] {
-    const list = this.words.locants(at);
+  private atoms(at: number, list: { locants: string[]; end: number } | null = this.words.locants(at)): At<{ atoms: Ending[] }>[] {
     const out: At<{ atoms: Ending[] }>[] = [];
     const more = (from: number, atoms: Ending[], left: string[] | null) => {
       for (const t of [{ value: 1, end: from }, ...this.words.numerals(from).filter((n) => n.value > 1)])
@@ -301,17 +302,21 @@ export class Grammar {
       if (!whole && this.low[end] === ")") out.push({ end, core: { ...core, cut: true } });
       out.push(...this.ended(core, end, whole));
     }
-    const mixed = this.atoms(at);
+    const high = this.words.bonding(at);
+    // ("1\u03bb6-thiolane": a word that has no need of places has those of such atoms only)
+    if (high && high.high.length === high.locants.length)
+      for (const c of this.cores(high.end, false)) if (("row" in c.core.base || ("size" in c.core.base && c.core.base.ending)) && !c.core.high && !c.core.hydrogens) out.push({ end: c.end, core: { ...c.core, from: at, high: high.high } });
+    const mixed = high ? this.atoms(at, high) : this.atoms(at);
     for (const { atoms, end } of mixed)
       for (const f of this.words.at(end, "heteroring")) {
         // (a ring that has a name of its own has that name for the isomer meant without locants: "oxazole")
         if (!fitsRing(f.row, atoms) || (!atoms[0].locants && kept.some((k) => k.end === f.end))) continue;
         this.reach(f.end);
-        const core: Core = { from: at, to: f.end, base: { size: f.row.value!, ring: true, atoms, ending: f.row }, unsaturated: [], end: null };
+        const core: Core = { from: at, to: f.end, base: { size: f.row.value!, ring: true, atoms, ending: f.row }, ...(high ? { high: high.high } : {}), unsaturated: [], end: null };
         if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
         out.push(...this.ended(core, f.end, !f.elided));
       }
-    for (const start of [{ atoms: [] as Ending[], end: at }, ...mixed]) out.push(...this.carbons(at, start.end, start.atoms));
+    for (const start of [{ atoms: [] as Ending[], end: at }, ...(high ? [] : mixed)]) out.push(...this.carbons(at, start.end, start.atoms));
     // ("n-hexane", "n-butanol": the chain without a branch, held or with its one group at its end; only read)
     if (this.words.text.as.startsWith("n-", at))
       for (const { core, end } of this.carbons(at, at + 2, [])) {
