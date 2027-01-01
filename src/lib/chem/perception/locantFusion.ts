@@ -286,17 +286,21 @@ function numbered({ way, spots }: Laid, carbon: (a: number) => boolean): Numbere
 }
 
 /**
- * Three rings of which one has more than eight atoms, for which the figure of P-25.3.2.3.1 has no shape: the numbers from every way they may be
+ * Three rings, or four (`endOfRow`), of which one has more than eight atoms, for which the figure of P-25.3.2.3.1 has no shape: the numbers from every way they may be
  * turned, and of each whether it is one the rules leave whatever shape the large ring is given (`sure`). Null where that hangs on the shape.
  *
  * Three about one atom: any two are the row, and the third, above the side between them, is cut by the upright axis and counts half (P-25.3.2.3.3
  * (b)) in all six. A middle ring with the others on opposite sides: a row of three, and all four are alike. On a ring of six with the others on
  * neighbouring sides the axis cuts the third too, wherever its middle is, and all four are alike; but one of three or four atoms may stand wholly
  * to the right of it, and is then the one on top. With one side between them the third is up and to the right, which is sure of a small one.
+ * On a large ring with the others not opposite: whether they are a row of three its shape says, and then all four are alike; if not, the one in the
+ * row is on the left, the large ring on the right of the side they share, which is the middle of a row of two, and the third up and to the right,
+ * or cut by the upright axis, and all four are alike again. So the two with the third on the right are left in every case, if the two rings on the
+ * large one have as many atoms: of two that differ the axis may cut one only, and the other is then on top.
  */
 export function aboutLarge(rings: readonly (readonly number[])[], carbon: (a: number) => boolean): { numbers: Numbered; sure: boolean }[] | null {
   const way = oriented(rings);
-  if (!way || way.length !== 3 || !way.some((r) => r.length > 8)) return null;
+  if (!way || way.length < 3 || way.length > 4 || !way.some((r) => r.length > 8)) return null;
   const out: { numbers: Numbered | null; sure: boolean }[] = [];
   for (const side of [way, way.map((r) => r.slice().reverse())]) {
     /** On which side of ring `i`, counterclockwise, ring `j` is: null for none, -1 for more than one. */
@@ -304,6 +308,12 @@ export function aboutLarge(rings: readonly (readonly number[])[], carbon: (a: nu
       const both = side[i].flatMap((a, k) => (side[j].includes(a) && side[j].includes(side[i][(k + 1) % side[i].length]) ? [k] : []));
       return both.length > 1 || side[i].filter((a) => side[j].includes(a)).length > 2 ? -1 : (both[0] ?? null);
     };
+    if (way.length === 4) {
+      const row = endOfRow(side, on);
+      if (!row) return null;
+      out.push({ numbers: numbered({ way: side, spots: side.map((_, i) => ({ x: 0, y: i === row.top ? 1 : 0, faces: [] })) }, carbon), sure: row.right });
+      continue;
+    }
     const pairs = [[0, 1, 2], [1, 2, 0], [2, 0, 1]].map(([i, j, k]) => ({ i, j, k, at: on(i, j) }));
     if (pairs.some((p) => p.at === -1)) return null;
     // (the ring put highest, or farthest right in a row, is the one that the numbers begin in)
@@ -321,10 +331,32 @@ export function aboutLarge(rings: readonly (readonly number[])[], carbon: (a: nu
       // (from the side with the ring in the row on, counterclockwise: the one before it is above it where that ring is on the left)
       const from = (on(middle, top)! - on(middle, row)! + size) % size;
       if (size % 2 === 0 && from === size / 2) first(top, true);
+      else if (size > 8 && from > 1 && from < size - 1) first(top, from > size / 2 && side[top].length === side[row].length);
       else if (size !== 6) return null;
       else if (from === 1 || from === 5) first(top, side[top].length < 5 ? from === 5 : side[row].length > 4);
       else if (from === 4) first(top, side[top].length < 9);
     }
   }
   return out.some((o) => !o.numbers) ? null : (out as { numbers: Numbered; sure: boolean }[]);
+}
+
+/**
+ * Four rings, a large one at the end of a row of three and the fourth on it, one side between it and the row: on the large ring's upper left where
+ * that is at the right end, and right of the middle of the row, which is in the ring before. The fourth is then the one on top, and `right` says
+ * that the large ring is at the right end. Null for any others.
+ */
+function endOfRow(side: readonly (readonly number[])[], on: (i: number, j: number) => number | null): { top: number; right: boolean } | null {
+  const beside = side.map((_, i) => side.flatMap((__, j) => (j !== i && on(i, j) !== null ? [j] : [])));
+  const large = side.findIndex((r) => r.length > 8);
+  const middle = beside[large].find((i) => beside[i].length === 2);
+  const top = beside[large].find((i) => beside[i].length === 1);
+  if (beside[large].length !== 2 || middle === undefined || top === undefined || side[top].length < 5) return null;
+  const end = beside[middle].find((i) => i !== large)!;
+  if (beside[end].length !== 1 || [[large, middle], [large, top], [middle, end]].some(([i, j]) => on(i, j) === -1)) return null;
+  const size = side[middle].length;
+  // (the two sides of the middle ring that are upright are those farthest apart, P-25.3.2.3.3 (a))
+  const apart = Math.abs(on(middle, large)! - on(middle, end)!);
+  if ((size !== 5 && size !== 6) || Math.min(apart, size - apart) !== Math.floor(size / 2)) return null;
+  const from = (on(large, top)! - on(large, middle)! + side[large].length) % side[large].length;
+  return from === 2 || from === side[large].length - 2 ? { top, right: from > 2 } : null;
 }

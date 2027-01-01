@@ -1293,6 +1293,9 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   if (spiro && spiro.length) return { cands: heteroFirst(spiro), mancude: false, indicated: 0, ownAll: null };
   const own = c.laid ? laidOut(c, sys) : null;
   if (own) return { cands: own.cands, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, ...(own.by ? { open: true } : {}) };
+  // (with a ring that the figure of the shapes does not show: a name, not said to be the preferred one)
+  const large = c.laid ? threeLarge(c, sys) : null;
+  if (large) return { cands: large, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, open: true };
   // (a system of another kind - fused rings past the table, a spiro system with a fused or bridged part: not built)
   return { cands: inOrder(), mancude: false, indicated: 0, ownAll: "not built" };
 }

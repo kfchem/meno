@@ -47,8 +47,9 @@ export const NUMBERED_TWO_WAYS: ReadonlySet<string> = new Set([
 /** A ring of carbon that others are fused to, its size in brackets before it (P-25.3.2.1.1). */
 export const ANNULENE = "annulene";
 
-/** A ring of more than ten atoms not all carbon, as one of the rings that are fused: its atoms, then this (P-25.2.2.1, "oxacyclododecine"). */
-export const LARGE_STEMS: readonly { word: string; size: number }[] = ["undec", "dodec", "tridec", "tetradec", "pentadec", "hexadec", "heptadec", "octadec", "nonadec", "icos"].map((w, i) => ({ word: `cyclo${w}in`, size: i + 11 }));
+const UNITS = ["hen", "do", "tri", "tetra", "penta", "hexa", "hepta", "octa", "nona"];
+/** A ring of more than ten atoms not all carbon, as one of the rings that are fused: its atoms, then this (P-25.2.2.1, "oxacyclododecine"); up to 39 atoms. */
+export const LARGE_STEMS: readonly { word: string; size: number }[] = ["undec", "dodec", "tridec", "tetradec", "pentadec", "hexadec", "heptadec", "octadec", "nonadec", "icos", ...UNITS.map((u) => `${u}${u === "hen" ? "i" : ""}cos`), "triacont", ...UNITS.map((u) => `${u}triacont`)].map((w, i) => ({ word: `cyclo${w}in`, size: i + 11 }));
 
 /** What two ring systems alike that share an atom are called before their name (P-24.3.1). */
 export const SPIROBI = "spirobi";
