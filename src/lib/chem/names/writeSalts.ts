@@ -9,6 +9,7 @@ import * as say from "./refusals";
 import { chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
 import { anionOf } from "./writeAcids";
+import { withoutHydrogens } from "./writeNucleosides";
 import type { Row } from "./table";
 
 type Draft = (input: IdentityInput, fourOnN?: boolean, seen?: IdentityInput) => { name: string; sure: boolean } | { none: string };
@@ -114,6 +115,8 @@ function ionNamed(m: IdentityInput, draft: Draft, readsAs: (ion: IdentityInput, 
   if ("none" in made) return null;
   const anion = charged.every((i) => m.atoms[i].el === "O" && m.atoms[i].charge === -1) ? anionOf(made.name, charged.length, times) : null;
   if (anion && reads(anion)) return { word: anion, sure: made.sure && all };
+  const phosphate = withoutHydrogens(made.name, charged.length);
+  if (phosphate && reads(phosphate)) return { word: phosphate, sure: false };
   for (const { from, to } of ENDINGS) {
     if (!made.name.endsWith(from)) continue;
     const word = made.name.slice(0, -from.length) + full(to.word);

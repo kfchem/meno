@@ -77,6 +77,9 @@ export const sugarDeoxy = (group: string, locant: string, name: string) => `${qu
 export const sugarAnomer = (name: string) => `The centre that alpha and beta of ${quoted(name)} are told by is not there.`;
 export const nucleosideGroup = (name: string) => `What stands on the nucleoside of ${quoted(name)} is not read: its sugar's places have primes, its base's none.`;
 export const nucleosideEster = (name: string) => `The ester of ${quoted(name)} is named for another number of places than it is given.`;
+export const nucleosideHands = "Its sugar is not the D-ribose, joined beta, of the nucleosides with kept names.";
+export const nucleotideOther = "A phosphate on its sugar is joined to something that is not named in a nucleotide here.";
+export const nucleosideOnOxygen = "What stands on an oxygen or sulfur of its base is not named on a nucleoside here.";
 export const nucleotidePlace = (name: string) => `${quoted(name)} does not say which OH the phosphate is on: "3'-" or "5'-" before it does.`;
 export const nucleotideHydrogens = (name: string) => `The hydrogens of ${quoted(name)} are not those of its phosphate, or may be on more than one of its oxygens.`;
 export const noSteroid = "Meno finds neither a steroid's skeleton nor a sugar in this structure.";

@@ -42,3 +42,7 @@ export const PHOSPHATE = "phosphate";
 export const CARBONATE = "carbonate";
 export const CYCLIC = "cyclic";
 export const THIO = "thio";
+/** The end of a nucleotide's name after its stem (P-106.1), and a sugar's as it stands in an ester of a diphosphate. */
+export const NUCLEOTIDE_ACID = "ic acid";
+export const NUCLEOTIDE_SALT = "ate";
+export const SUGAR_IN_ESTER = { free: /ose$/, group: "osyl" };
