@@ -265,7 +265,7 @@ fn cmap_format12(map: &std::collections::BTreeMap<u32, u32>) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cmap_format12, face_file, single_face, with_plain_cmap};
+    use super::{cmap_format12, face_file, single_face, weights, with_plain_cmap};
     use fontdb::{Database, Style, Weight};
     use std::collections::BTreeMap;
 

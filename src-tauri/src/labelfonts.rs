@@ -250,7 +250,7 @@ mod tests {
         std::fs::write(to.join(FACES[2].0), b"someone else's").unwrap();
         let (put, done) = copy_missing(&carried(&base), &to);
         assert!(done.is_ok());
-        assert_eq!(put.len(), 3);
+        assert_eq!(put.len(), FACES.len() - 1);
         assert_eq!(std::fs::read(to.join(FACES[2].0)).unwrap(), b"someone else's");
         assert_eq!(std::fs::read(to.join(FACES[0].0)).unwrap(), b"face");
         // (a second time, nothing to put)

@@ -14,7 +14,7 @@ type Spot = { x: number; y: number; size: number };
 export type Letters = { text: string; italic: boolean; bold: boolean; weight?: number; family?: string; a: Spot; b: Spot; colors: [string | undefined, string | undefined]; way: "stays" | "goes" | "comes" };
 
 /** Letters of one run as they are set: a run's piece of a word, or one of its letters. */
-type Piece = Pick<PlacedRun, "text" | "x" | "y" | "size" | "italic" | "bold" | "color" | "family">;
+type Piece = Pick<PlacedRun, "text" | "x" | "y" | "size" | "italic" | "bold" | "weight" | "color" | "family">;
 /** A word: its letters, as many pieces as it is set in runs - a formula's figures ones of their own -, and where it begins. */
 type Word = { text: string; pieces: Piece[]; at: Spot };
 
