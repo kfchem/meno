@@ -299,8 +299,8 @@ class Writer {
     const doubt = KEPT_PREFIXES.some((k) => this.laid(k, from, null, x)) || this.unread(x, from) ||
       // (an acyl group of a ring's N has a word of its own that is not written, "piperidine-1-carbonyl": P-65.1.7.4.2)
       (this.m.atoms[x].el === "C" && this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O") && this.near[x].some((n) => n.to !== from && this.m.atoms[n.to].el === "N" && this.near[n.to].some((r) => this.inRing(n.to, r.to))));
-    // (two alike heteroatoms in a row are a parent of their own, P-68: not built)
-    const row = this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge);
+    // (two alike heteroatoms in a row, not in a ring, are a parent of their own, P-68: not built)
+    const row = this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.inRing(x, n.to) && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge);
     const twin = this.near[x].some((n) => n.to !== from && this.inRing(x, n.to)) && !this.inRing(x, from) && this.naming.substituent(x, from).some((w) => this.assembled(w, from));
     // (an ester of nitric, nitrous or a hypohalous acid has its acid's name, P-67.1.3: as a prefix not the preferred one)
     const ester = this.m.atoms[x].el === "O" && this.near[x].some((n) => /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el) || (this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")));
@@ -328,9 +328,10 @@ class Writer {
         if (row.needs && !row.locants?.includes("*")) continue;
         if (row.needs && this.m.atoms[x].el === "C" && this.near[x].some((n) => n.to !== from && !at.includes(n.to) && !/^[ONS]$/.test(this.m.atoms[n.to].el))) continue;
         if (best && best.size > at.length) continue;
-        // (a word without a ring is not laid on a ring's carbon, nor "sulfamoyl" on a ring's N)
+        // (a word without a ring is not laid on a ring's carbon, nor "sulfamoyl" or "hydrazinyl" on a ring's N)
         const f = fragmentOf(row);
-        if (f.bonds.length < f.atoms.length && at.some((a) => (this.m.atoms[a].el === "C" || (this.m.atoms[a].el === "N" && el0 === "S")) && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
+        const ofN = el0 === "S" || f.atoms.every((a) => a.el === "N");
+        if (f.bonds.length < f.atoms.length && at.some((a) => (this.m.atoms[a].el === "C" || (this.m.atoms[a].el === "N" && ofN)) && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
         // (a chain that goes on has its name by its length)
         if (places(row) && !ways.length && el0 === "C" && !this.naming.substituent(x, from).some((w) => w.atoms.every((a) => at.includes(a)))) continue;
         const inside = new Set([...at, from]);
