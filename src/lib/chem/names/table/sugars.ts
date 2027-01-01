@@ -69,3 +69,12 @@ export const GLYCALS: readonly string[] = ["gluc", "galact", "all", "rhamn", "fu
 /** Ascorbic acid, L where no letter says it (2-Carb-21.2): the enol lactone of the three forms it is a mixture of. */
 export const ASCORBIC = /^(?:([DL])-)?ascorbic_acid$/;
 export const ASCORBIC_NAME = "threo-hex-2-enono-1,4-lactone";
+
+/** The sign of the D compound, where it is the same in every usual solvent (that of the L compound is the other one). */
+export const SIGN_OF_D: Readonly<Record<string, "+" | "-">> = {
+  glucose: "+", galactose: "+", mannose: "+", xylose: "+", fructose: "-", ribose: "-", arabinose: "-", glyceraldehyde: "+",
+  "tartaric acid": "-", "lactic acid": "-",
+};
+
+/** Hydroxy acids whose D and L are fixed by use, as the name with R and S that is read for the D and for the L compound. */
+export const HANDS_OF_ACIDS: Readonly<Record<string, { D: string; L: string }>> = { tartar: { D: "(2S,3S)", L: "(2R,3R)" }, tartr: { D: "(2S,3S)", L: "(2R,3R)" }, lact: { D: "(2R)", L: "(2S)" } };

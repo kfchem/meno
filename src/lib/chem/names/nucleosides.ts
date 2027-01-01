@@ -6,7 +6,7 @@ import { identity, type IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import * as say from "./refusals";
 import { sugarNamed } from "./sugars";
-import { CARBONATE, CYCLIC, HYDROGENS, NUCLEOSIDES, NUCLEOTIDES, PHOSPHATE, PHOSPHATES, RIBOSYL, THIO } from "./table/nucleosides";
+import { CARBONATE, CYCLIC, HYDROGENS, NO_HYDROGEN, NUCLEOSIDES, NUCLEOTIDES, PHOSPHATE, PHOSPHATES, RIBOSYL, THIO } from "./table/nucleosides";
 import { HOLDER, SUGAR_ESTERS, TIMES, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
 
@@ -56,7 +56,7 @@ export function nucleosideNamed(typed: string, of: (text: string) => Read | null
   const sugar: string[] = [];
   const base: string[] = [];
   const bare = new Set<number>(row.deoxy);
-  if (!sorted(m[1], sugar, base, bare)) return stop(say.nucleosideGroup(typed));
+  if (!sorted(m[1], sugar, base, bare)) return stop(notRead(typed));
   // (what is an ester's alone: a place, and the acid)
   let charged = false;
   let rest = nucleotide ? ` ${nucleotide[2]}'-${PHOSPHATE}` : m[3];
@@ -117,10 +117,19 @@ export function nucleosideNamed(typed: string, of: (text: string) => Read | null
     return line ? { ways: [line] } : of(word);
   };
   const read = sugarNamed(name, asked);
-  if (!read) return stop(say.nucleosideGroup(typed));
+  if (!read) return stop(notRead(typed));
   // (in the words typed: the sugar is asked for under a name made here, its places without their primes)
   const inWords = (said: string) => (said.includes(ribosyl.slice(1, -1)) ? said.replace(ribosyl.slice(1, -1), typed).replace(/^(At \d|Locant O?\d|"[^"]*" at \d)/, "$1'") : said);
   return "stopped" in read ? stop(inWords(read.stopped.said)) : { ways: once(read.ways) };
+}
+
+/** What is missing in a nucleoside's name that is not read. */
+function notRead(typed: string): string {
+  const low = typed.toLowerCase();
+  if (new RegExp(`(?:^|[a-z]-?)${WITHOUT_O}`).test(low)) return say.nucleosideOxygen(typed);
+  const [own, none] = Object.entries(NO_HYDROGEN).find(([w]) => low.endsWith(w)) ?? ["", ""];
+  const at = [...none].find((l) => new RegExp(`(?:^|[^'\\d,])${l}-[a-z(]`).test(low));
+  return at ? say.nucleosideNitrogen(at, own) : say.nucleosideGroup(typed);
 }
 
 /** The prefixes of a name to the sugar or the base they are on; false where one is on neither. */

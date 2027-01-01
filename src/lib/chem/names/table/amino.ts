@@ -109,3 +109,6 @@ export const AMIDE_OF: readonly (readonly [string, string])[] = [["anilide", "an
 export const ENDS_IN_ACID = new RegExp(`(?:${AMINO_ACIDS.filter((r) => !r.ester && /O$/.test(r.structure!)).map((r) => r.word).join("|")})$`, "i");
 /** An ester of an acid with two carboxyl groups: the word of its acid before "ate". */
 export const TWO_SIDED = new RegExp(`(${Object.keys(ACID_SIDES).map((a) => a.replace("ic acid", "")).join("|")})ate$`, "i");
+
+/** Anions whose salts are sold with one acid group whole, and are named without saying so: "sodium L-glutamate". */
+export const LEAVES_ONE_ACID = /(?:glutam|aspart)ate$/i;
