@@ -72,7 +72,7 @@ export const AMINO_ACIDS: Row[] = ([
   ...rows("sarcosin", "sarcosine", LESS, false, false, (end) => ({ structure: `CNCC(=O)${end}`, locants: ["", "N", "2", "", "", ""] })),
   // (the letter first: it is what is written)
   ...rows("\u03b2-alanin", "\u03b2-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
-  ...rows("beta-alanin", "beta-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
+  ...rows("beta-alanin", "beta-alanine", LESS, false, true, (end) => ({ structure: `NCCC(=O)${end}`, locants: [end === "N" ? "N3" : "N", "3", "2", "", "", end === "N" ? "N" : ""] })),
   ...rows("prolin", "proline", COMMON, false, true, (end) => ({ structure: `N1CCC[C@H]1C(=O)${end}`, locants: ["1", "5", "4", "3", "2", "", "", end === "N" ? "N" : ""] })).map((r) => (r.word === "prolinamide" ? r : { ...r, also: { N: "1" } })),
 ] as Row[]).map(lettered);
 
