@@ -146,10 +146,13 @@ const HASH_STEP_OFF = 0.25;
 
 /** Whether two short strokes are one way, each across the line through their middles, with a bond of `front` passing between them, not ending there. */
 function acrossGap(s: Stroke, t: Stroke, bond: number, filled: ReadonlySet<Stroke>, front: readonly { a: Point; b: Point }[]): boolean {
-  if (dotOf(s, filled) || dotOf(t, filled)) return false;
+  // (the one a dot - a hash's first line, no longer than it is thick where the bond in front cuts the hash by its narrow end: as thick as the
+  // other, and that one's way is theirs)
+  const dots = [s, t].filter((g) => dotOf(g, filled));
+  if (dots.length > 1 || (dots.length && (filled.has(dots[0]) || Math.abs(s.w - t.w) > 0.05 * Math.max(s.w, t.w)))) return false;
   const [m, n] = [mid(s.a, s.b), mid(t.a, t.b)];
-  const u = unit(s.a, s.b);
-  if (dist(m, n) > HASH_GAP * bond || Math.abs(cross(u, unit(t.a, t.b))) > Math.sin((12 * Math.PI) / 180) || Math.abs(dot(unit(m, n), u)) > Math.sin((12 * Math.PI) / 180)) return false;
+  const u = dots[0] === s ? unit(t.a, t.b) : unit(s.a, s.b);
+  if (dist(m, n) > HASH_GAP * bond || (!dots.length && Math.abs(cross(u, unit(t.a, t.b))) > Math.sin((12 * Math.PI) / 180)) || Math.abs(dot(unit(m, n), u)) > Math.sin((12 * Math.PI) / 180)) return false;
   return front.some((o) => o !== s && o !== t && segmentsCross(o.a, o.b, m, n, mid(m, n)) && ![o.a, o.b].some((p) => dist(p, mid(m, n)) < dist(m, n) / 2));
 }
 
@@ -207,7 +210,10 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>, fr
       if (!left.has(t) || !group.some((g) => acrossGap(g, t, bond, filled, front))) continue;
       left.delete(t);
       const more = grown([t]);
-      if (oneHash([...group, ...more].filter((g) => !dot_(g)), bond)) group.push(...more);
+      const all = [...group, ...more];
+      // (its first line a dot, as `acrossGap` takes one: counted with the rest, at their even steps and where their lengths run out)
+      const first = all.filter((g) => dot_(g) && all.some((h) => !dot_(h) && acrossGap(g, h, bond, filled, front)));
+      if (oneHash(all.filter((g) => !dot_(g) || first.includes(g)), bond)) group.push(...more);
       else for (const g of more) left.add(g);
     }
     // (a hash's lines are of one thickness: one far thicker than most of them - of a curve of short lines laid by it - is another's,

@@ -223,11 +223,17 @@ function filledShape(pts: Point[], curved: boolean, line: number): { stroke: Str
     return { wedge: { tip, base: { x: (lo.x + hi.x) / 2, y: (lo.y + hi.y) / 2 }, w: b(hi) - b(lo), outline: pts } };
   }
   if (fill > 0.75 && long >= 2.5 * short) return { stroke: { a: at(-long / 2), b: at(long / 2), w: short, outline: pts } };
+  // (the piece of a bond left between a label and a bond in front of it, its end cut along that one: four corners, as wide as the
+  // figure's own lines - in heavy lines it is hardly longer than wide)
+  if (!curved && corners.length === 4 && fill > 0.75 && long >= SHORT_BAR * short && Math.abs(short - line) <= 0.05 * line) return { stroke: { a: at(-long / 2), b: at(long / 2), w: short, outline: pts } };
   // (a wedge cut flat at its narrow end, a line's width across - four corners: its narrowest box lies along a
   // side, not down its middle, so it is told by its ends instead)
   const cut = curved ? null : flatTipped(pts);
   return cut ? { wedge: cut } : null;
 }
+
+/** How many of a line's widths long a filled piece as wide as the figure's lines is at least, for which way it goes to be told. */
+const SHORT_BAR = 1.5;
 
 /**
  * How much of its narrowest box a wedge fills at most: a triangle half; one whose sides run in to near half its wide end before
