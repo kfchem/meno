@@ -119,6 +119,8 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   uvaol: "urs-12-ene-3beta,28-diol",
   "ursolic acid": "3beta-hydroxyurs-12-en-28-oic acid",
   "glycyrrhetinic acid": "3beta-hydroxy-11-oxoolean-12-en-30-oic acid",
+  // (the kaurenes of plants are of the ent series)
+  kaurene: "ent-kaur-16-ene", "(-)-kaurene": "ent-kaur-16-ene", "kaurenoic acid": "ent-kaur-16-en-19-oic acid", "kauren-19-oic acid": "ent-kaur-16-en-19-oic acid", kaurenol: "ent-kaur-16-en-19-ol",
   "abietic acid": "abieta-7,13-dien-18-oic acid",
   "dehydroabietic acid": "abieta-8,11,13-trien-18-oic acid",
   "baccatin iii": "4,10beta-bis(acetyloxy)-5beta,20-epoxy-1,7beta,13alpha-trihydroxy-9-oxotax-11-en-2alpha-yl benzoate",

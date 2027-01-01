@@ -29,7 +29,7 @@ import { inositolNamed } from "./inositols";
 import { phospholipidNamed } from "./phospholipids";
 import { invertedRead } from "./inverted";
 import { sphingoidNamed } from "./sphingoids";
-import { NoSugar, sugarNamed } from "./sugars";
+import { groupsAfterName, NoSugar, sugarNamed } from "./sugars";
 import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
@@ -169,26 +169,26 @@ function readGiven(typed: string, signed = true): NameRead {
   const groups = new Map<string, NonNullable<ReturnType<typeof sugarNamed>>>();
   /** What bears a sugar; the coloured cations do too: "cyanidin 3-O-beta-D-glucopyranoside". */
   const byItself = (word: string) => part(word, CATION_NAMED.test(word) ? "cation" : "compound");
+  const ofGroup = (word: string): NonNullable<ReturnType<typeof sugarNamed>> => {
+    const known = groups.get(word);
+    if (known) return known;
+    const plain = byItself(word);
+    // (a group that has a sugar in it itself, "4-(beta-D-glucopyranosyloxy)phenyl")
+    const r = "stopped" in plain && /osyl/.test(word) ? natural(word) ?? plain : plain;
+    groups.set(word, r);
+    return r;
+  };
   const natural = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
-    const of = (word: string) => {
-      const known = groups.get(word);
-      if (known) return known;
-      const plain = byItself(word);
-      // (a group that has a sugar in it itself, "4-(beta-D-glucopyranosyloxy)phenyl")
-      const r = "stopped" in plain && /osyl/.test(word) ? natural(word) ?? plain : plain;
-      groups.set(word, r);
-      return r;
-    };
     try {
-      return coenzymeNamed(text, of, compound, anion) ?? sugarNucleotideNamed(text, of, anion) ?? nucleosideNamed(text, of, anion) ?? phospholipid(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
+      return coenzymeNamed(text, ofGroup, compound, anion) ?? sugarNucleotideNamed(text, ofGroup, anion) ?? nucleosideNamed(text, ofGroup, anion) ?? phospholipid(text, ofGroup, anion) ?? inositolNamed(text, ofGroup, anion) ?? sphingoidNamed(text, ofGroup, anion) ?? sugarNamed(text, ofGroup, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
     } catch (e) {
       // (a sugar's group inside another class's name, in which a part says what cannot be: "UDP-2,3-bis(beta-hydroxymyristoyl)-D-glucosamine")
       if (e instanceof NoSugar) return { stopped: { said: e.message, at: 0, to: text.length } };
       throw e;
     }
   };
-  const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
-    const r = natural(text, anion);
+  const sugar = (text: string, anion?: true) => inWhole(natural(text, anion), text);
+  const inWhole = (r: ReturnType<typeof sugarNamed>, text: string): ReturnType<typeof sugarNamed> => {
     if (!r || "stopped" in r) return r;
     // (its groups were read each by itself: what their letters mean is settled here, where the compound is whole)
     const made = r.ways.map(settledInWhole);
@@ -228,7 +228,9 @@ function readGiven(typed: string, signed = true): NameRead {
     });
     if (ester) return { readings: eachOnce(ester) };
   }
-  return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
+  if (!("stopped" in read)) return read;
+  const after = inWhole(groupsAfterName(name, ofGroup, (text) => compound(text) ?? { ways: [] }), name);
+  return after && !("stopped" in after) ? { readings: eachOnce(after.ways) } : stopped(read.stopped.said, read.stopped.at, read.stopped.to);
 }
 
 /** The structures as readings, each compound once. */
@@ -538,7 +540,11 @@ function configured(p: Piece, name: string): Lettered {
       draft.atoms[atom].volume = way;
       ofWords.push({ atom, way, related: w.related, yields: w.yields, meso: own.meso, word });
     }
-    for (const d of own.doubles) {
+    const across = (w.across ?? []).map(({ chain, cis }) => {
+      const [first, a, b, second] = chain.map((l) => w.f.atoms.findIndex((x) => x.locant === l));
+      return { a, b, refs: [first, second] as [number, number], cis };
+    });
+    for (const d of [...own.doubles, ...across]) {
       const [a, b] = [here(d.a), here(d.b)];
       const bond = draft.bonds.findIndex((x, i) => double(i) && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
       if (bond < 0) continue;

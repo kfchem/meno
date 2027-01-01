@@ -7,7 +7,8 @@ import { identity, type IdentityInput } from "../identity";
 import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
 import { closedRings, ownRing, ownRings } from "./ringNumbers";
-import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, WITHOUT_O } from "./table/sugars";
+import { ACETO, ANHYDRO, ETHER, HOW_OFTEN, URONIDES, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, WITHOUT_O } from "./table/sugars";
+import { ACID_OF, ALCOHOLS_ACIDS, HOW_MANY } from "./table/ketals";
 import { textOf } from "./words";
 
 export type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
@@ -296,23 +297,65 @@ export function group(text: string, bonds: 1 | 2, of: Of): string[] | null {
 }
 
 const TWO_WORDS = new RegExp(`(?:beta-)?(?:D-)?(${oneOf(TWO_IN_GLYCOSIDES)})(?=ide$)`);
-const ON_AGLYCONE = /^(.+?)[ -](\d+'*(?:,\d+'*)*)-(?:(di|tri|bis|tris)-?)?(?:([OC])-)?([^ ]+os)ide(\)?)$/;
+/** The places, how often, the letter of the atom, and a sugar's word, "...oside"; or, in the second, what else is on the oxygens: an ether, an acid's ester, a uronic acid's glycoside. */
+const AT_PLACES = `^(.+?)[ -](\\d+'*(?:,\\d+'*)*)-(?:(${oneOf(HOW_OFTEN)})-?)?(?:([OC])-)?`;
+const ON_AGLYCONE = new RegExp(`${AT_PLACES}([^ ]+os)ide(\\)?)$`);
+const ON_OXYGENS = new RegExp(`${AT_PLACES}(?:([^ ]+yl) ${ETHER}|([^ ]+)(${oneOf(URONIDES)})|\\(?(?:(?:mono|di)?hydrogen )?([^ ]+)ate\\)?)$`);
+
+/** The lines of what an acid leaves on an oxygen, "sulfate", "gallate": the acid without its one OH, or without one of an inorganic acid's. */
+function acidsGroup(stem: string, times: string | undefined, of: Of): string[] | null {
+  const own = ALCOHOLS_ACIDS[`${stem}ate`];
+  const acid = of(own ?? `${stem}${ACID_OF}`);
+  // ("3-nitrobenzoate" leaves the place of the nitro group unsaid, or that of the ester)
+  if ("stopped" in acid || (!own && acid.ways.length > 1)) return null;
+  // ("3,5-dichloroacetate" does not say of what there are two)
+  if (!own && times && times in HOW_MANY && !("stopped" in of(`${times}${stem}${ACID_OF}`))) return null;
+  const lines = acid.ways.flatMap((w) => {
+    const oh = w.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && !a.charge && w.bonds.some((b) => (b.a === i || b.b === i) && w.bonds.some((c) => c !== b && c.order === 2 && [c.a, c.b].includes(b.a === i ? b.b : b.a) && w.atoms[w.atoms[c.a].el === "O" ? c.a : c.b].el === "O")) ? [i] : []));
+    return oh.length && (own || oh.length === 1) ? [ownRings(lineFrom(w, oh[0]).replace(/^O/, ""))] : [];
+  });
+  return some(lines);
+}
+
+/** What stands after a compound's name and the places of its oxygens: the name, the places, how often, the letter, and the lines of one group; null for any other text. */
+function atPlaces(text: string, of: Of): { name: string; places: string; times?: string; link?: string; lines: string[] | null } | null {
+  const sugar = ON_AGLYCONE.exec(text);
+  if (sugar) {
+    const [, name, places, times, link, own, closed] = sugar;
+    // (the whole sugar may be in brackets)
+    const word = unwrapped(`${own}ide${closed}`).replace(TWO_WORDS, (_, w: string) => TWO_IN_GLYCOSIDES[w]);
+    return { name, places, times, link, lines: glycosyl(word.replace(/ide$/, "yl"), of) };
+  }
+  const m = ON_OXYGENS.exec(text);
+  if (!m || m[4] === "C") return null;
+  const [, name, places, times, link, ether, acid, uronide, stem] = m;
+  return { name, places, times, link, lines: ether ? group(ether, 1, of) : uronide ? glycosyl(`${acid}${URONIDES[uronide]}`, of) : acidsGroup(stem, times, of) };
+}
+
+/** "Quercetin 3-sulfate", "quercetin 3,7-dimethyl ether", "kaempferol 3-glucoside 7-sulfate": a compound's own name with groups on its oxygens, where no other way reads it. */
+export function groupsAfterName(typed: string, of: Of, whole: Of): Read | null {
+  const text = textOf(typed).as.replace(/^((?:\([^()]*\)-)*)([A-Z])(?=[a-z]{2})/, (_, before: string, c: string) => before + c.toLowerCase()).replace(/(sul)ph(?=ate)/g, "$1f");
+  const lines = ON_OXYGENS.test(text) ? quietly(() => onAglycone(text, (word) => {
+    const read = of(word);
+    // (a steroid's kept name has the place before the oxygen: "3-O-")
+    const placed = word.replace(/^O(\d+)-/, "$1-O-");
+    return "stopped" in read && placed !== word ? whole(placed) : read;
+  })) : null;
+  return lines && { ways: lines.map(readOf) };
+}
 
 /**
  * A glycoside of a compound that has a name of its own, by the place of the OH (or, after "C-", of the carbon) each sugar is on: "quercetin
  * 3-O-beta-D-glucoside", "quercetin 3-glucoside", "3,7-di-O-", "8-C-". The name is read with stand-ins for the sugars, which are then put there.
  */
 function onAglycone(text: string, of: Of, holders: readonly Holder[] = HOLDERS): string[] | null {
-  const m = ON_AGLYCONE.exec(text);
+  const said = atPlaces(text, of);
   const [holder, ...others] = holders;
-  if (!m || !holder) return null;
-  const [, name, said, , link, own, closed] = m;
-  const places = said.split(",");
-  if (places.length !== (TIMES[m[3]] ?? 1)) return null;
-  // (the whole sugar may be in brackets; one sugar more may be said after the first: "3-O-...oside 7-O-...oside")
-  const sugar = unwrapped(`${own}ide${closed}`).replace(TWO_WORDS, (_, w: string) => TWO_IN_GLYCOSIDES[w]);
-  const lines = glycosyl(sugar.replace(/ide$/, "yl"), of);
-  if (!lines) return null;
+  if (!said?.lines || !holder) return null;
+  const { name, times, link, lines } = said;
+  const places = said.places.split(",");
+  // (one group more may be said after the first: "3-O-...oside 7-O-...oside")
+  if (places.length !== (times ? HOW_OFTEN[times] : 1) || new Set(places).size !== places.length) return null;
   // (a hand by letter stands before the whole, and a sign right before the compound's own word)
   const [, hand, rest] = /^((?:\([^()]*[RSEZ]\)-)?)(.*)$/.exec(name)!;
   const standing = `${hand}${places.map((p) => `${link === "C" ? "" : "O"}${p}`).join(",")}-${Object.keys(TIMES).find((w) => TIMES[w] === places.length) ?? ""}${holder.group}${/^(?:[(\d]|O\d)/.test(rest) ? "-" : ""}${rest}`;
@@ -341,7 +384,7 @@ function within(text: string, plain: Of, of: Of, holders: readonly Holder[] = HO
     for (let depth = 0; open > 0 && (depth || text[open - 1] !== "("); open--) depth += text[open - 1] === ")" ? 1 : text[open - 1] === "(" ? -1 : 0;
     // (the group begins at its bracket, or after the place it stands at)
     const inner = text.slice(open, end);
-    for (const from of [0, ...[...inner.matchAll(/(?:^|-)\d+-(?:O-)?/g)].flatMap((x) => [x.index + x[0].replace("O-", "").length, x.index + x[0].length])]) {
+    for (const from of [0, ...[...inner.matchAll(/(?:^|-)\d+-(?:[OC]-)?/g)].flatMap((x) => [x.index + x[0].replace(/[OC]-/, "").length, x.index + x[0].length])]) {
       const said = inner.slice(from);
       const lines = known.get(said) ?? (known.has(said) ? null : quietly(() => glycosyl(said, of), (e) => (why = why ?? e)));
       known.set(said, lines);

@@ -271,7 +271,6 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
   methamphetamine: "(S)-methamphetamine", "methamphetamine hydrochloride": "(S)-methamphetamine hydrochloride",
   trioxazine: "trimetozine", thioxolone: "tioxolone", dithianone: "dithianon",
   methylumbelliferone: "4-methylumbelliferone", "2,6-dioxopurine": "xanthine", "2,6,8-trioxopurine": "uric acid",
-  kaurene: "ent-kaur-16-ene", "(-)-kaurene": "ent-kaur-16-ene", "kaurenoic acid": "ent-kaur-16-en-19-oic acid", "kauren-19-oic acid": "ent-kaur-16-en-19-oic acid", kaurenol: "ent-kaur-16-en-19-ol",
   // (a pentose's phosphate at place 1, as the cell makes it, is the furanose's)
   ...Object.fromEntries(["", "d-"].flatMap((d) => [[`${d}ribose 1-phosphate`, "D-ribofuranose 1-phosphate"], [`deoxy-${d}ribose 1-phosphate`, "2-deoxy-D-ribofuranose 1-phosphate"], [`2-deoxy-${d}ribose 1-phosphate`, "2-deoxy-D-ribofuranose 1-phosphate"]])),
   "deoxyribose 1-phosphate": "2-deoxy-D-ribofuranose 1-phosphate", "2-deoxyribose 1-phosphate": "2-deoxy-D-ribofuranose 1-phosphate",

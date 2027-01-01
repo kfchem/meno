@@ -79,7 +79,7 @@ describe("indole's acids have their chain on 3 first, and indole its hydrogen on
 
 // P-63.2.5, P-15.2
 describe("two different groups on a sulfide, with groups of their own", () => {
-  check([["hydroxyethyl methyl sulfide", "CSCCO", { later: ["CSC(C)O"] }], ["hydroxymethyl phenyl sulfide", "OCSc1ccccc1", only], ["S-(2-hydroxyethyl) dihydrogen phosphorothioate", "OCCSP(=O)(O)O", only], ["hydroxyethyl methyl ether", "COCCO"], ["hydroxypropyl ethyl ketone", "OCCCC(=O)CC"], ["hydroxyethyl methyl sulfoxide", "CS(=O)CCO"]]);
+  check([["hydroxyethyl methyl sulfide", "CSCCO", only], ["hydroxymethyl phenyl sulfide", "OCSc1ccccc1", only], ["S-(2-hydroxyethyl) dihydrogen phosphorothioate", "OCCSP(=O)(O)O", only], ["hydroxyethyl methyl ether", "COCCO"], ["hydroxypropyl ethyl ketone", "OCCCC(=O)CC"], ["hydroxyethyl methyl sulfoxide", "CS(=O)CCO"]]);
 });
 
 // P-65.1.2.4, P-67.1.4.1.1, P-102.5.6.1.2: a phosphoric group on a hydroxy acid's oxygen

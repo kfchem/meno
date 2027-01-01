@@ -144,6 +144,8 @@ export type Row = {
   marks?: string;
   /** `marks` hold only where the name does not say another at their place: "lycopene" is all-trans, and "(13Z)-lycopene" is not; "(Z)-fumaric acid" is nothing. */
   marksYield?: true;
+  /** A double bond with two groups alike at an end of the word's own compound, which a group on one of them tells apart: the chain's four atoms by their places, and how they stand. */
+  across?: readonly { chain: readonly [string, string, string, string]; cis: boolean }[];
   /** The configuration by a word right before its own, where it is settled which that is: by the sign of "(-)-" and "l-" (./table/naturalNames SIGNS), or by the word itself, "9-cis-". */
   hands?: Readonly<Record<string, string>>;
   /** Of a group: what stands after it in the compounds whose own sign is known to go with these hands. Before any other whole name a sign is that compound's, not the alcohol's, and says nothing. */
