@@ -62,6 +62,9 @@ export const LOCANT_PARENTS: readonly LocantParent[] = [
   entry("1,10-phenanthroline", "N1 2 3 4 4a 5 6 6a 7 8 9 N10 10a 10b", "", "4a-10b 6a-10a", "calculated"),
   entry("tetracene", "1 2 3 4 4a 5 5a 6 6a 7 8 9 10 10a 11 11a 12 12a", "", "4a-12a 5a-11a 6a-10a", "calculated"),
   entry("triphenylene", "1 2 3 4 4a 4b 5 6 7 8 8a 8b 9 10 11 12 12a 12b", "", "4a-12b 4b-8a 8b-12a", "calculated"),
+  // (the two shapes a ring of seven may have leave pleiadene open, and four rings about one of eight are not laid out)
+  entry("pleiadene", "1 2 3 3a 4 5 6 6a 7 7a 8 9 10 11 11a 12 12a", "3a^1", "3a-3a^1 6a-3a^1 12a-3a^1 7a-11a", "calculated"),
+  entry("tetraphenylene", "1 2 3 4 4a 4b 5 6 7 8 8a 8b 9 10 11 12 12a 12b 13 14 15 16 16a 16b", "", "4a-16b 4b-8a 8b-12a 12b-16a", "calculated"),
   entry("acenaphthylene", "1 2 2a 3 4 5 5a 6 7 8 8a", "2a^1", "2a-2a^1 5a-2a^1 8a-2a^1", "calculated"),
   entry("dibenzo[b,d]furan", "1 2 3 4 4a O5 5a 6 7 8 9 9a 9b", "", "4a-9b 5a-9a"),
   entry("dibenzo[b,d]thiophene", "1 2 3 4 4a S5 5a 6 7 8 9 9a 9b", "", "4a-9b 5a-9a", "inferred"),

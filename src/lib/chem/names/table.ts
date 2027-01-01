@@ -192,7 +192,7 @@ function fusedFragment(row: Row, structure: string): Fragment {
   const entry = LOCANT_PARENTS.find((e) => e.name === (row.skeleton ?? structure));
   const read = entry ? null : readSmiles(structure);
   const { els, bonds } = entry ? skeletonOf(entry) : { els: read!.atoms.map((a) => a.el), bonds: read!.bonds.map((b) => ({ a: b.a1, b: b.a2 })) };
-  const way = fusedNumberings({ atoms: els.map((el) => ({ el })), bonds: bonds.map((b) => ({ ...b, order: 1 })) })?.[0];
+  const way = fusedNumberings({ atoms: els.map((el) => ({ el })), bonds: bonds.map((b) => ({ ...b, order: 1 })) }, true)?.[0];
   if (!way) throw new Error(`${row.word}: a fused system without a numbering`);
   const at = (i: number) => way.atoms.indexOf(i);
   return { atoms: way.atoms.map((i, k) => ({ el: els[i], charge: 0, h: 0, locant: way.locants[k] })), bonds: bonds.map((b) => ({ a: at(b.a), b: at(b.b), order: 1 })), joins: [] };
