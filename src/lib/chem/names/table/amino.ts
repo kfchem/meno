@@ -36,6 +36,7 @@ const AMINO: Amino[] = [
   { stem: "norvalin", side: "CCC", locants: ["3", "4", "5"], rule: "P-103.1.1.3", old: true },
   { stem: "norleucin", side: "CCCC", locants: ["3", "4", "5", "6"], rule: "P-103.1.1.3", old: true },
   // (without a hand "phenylglycine" is glycine with a phenyl group, on nitrogen or carbon)
+  { stem: "cyclohexylglycin", side: "C1CCCCC1", locants: RING, rule: "P-103.1.1.3", old: true, handed: true },
   { stem: "phenylglycin", side: "C1=CC=CC=C1", locants: RING, rule: "P-103.1.1.3", old: true, handed: true },
 ];
 

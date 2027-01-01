@@ -73,3 +73,11 @@ describe("a group right before methylsulfonyl is on its carbon", () => {
   ]);
   alone([["3-chloro-4-methylsulfonylbenzoic acid", "OC(=O)c1ccc(S(C)(=O)=O)c(Cl)c1"]]);
 });
+
+describe("words of bottles", () => {
+  alone([
+    ["phenylboronic acid neopentyl glycol ester", "CC1(C)COB(c2ccccc2)OC1"],
+    ["ethyl 4-chlorobenzoylformate", "CCOC(=O)C(=O)c1ccc(Cl)cc1"],
+    ["L-cyclohexylglycine", "N[C@@H](C1CCCCC1)C(=O)O"],
+  ]);
+});

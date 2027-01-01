@@ -75,6 +75,9 @@ const OTHERS: Row[] = [
 ];
 
 const GROUPS: Row[] = [
+  old("neopentyl glycol", "functional", "CC(C)(CO)CO", "P-63.1.1.2", undefined, none),
+  old("benzoylformic acid", "functional", `OC(=O)C(=O)${RING}`, "P-65.1.1.2.2", ["", "", "", "", "", "1", "2", "3", "4", "5", "6"]),
+  old("benzoylformat(e)", "functional", `OC(=O)C(=O)${RING}`, "P-65.6.3.2.1", ["", "", "", "", "", "1", "2", "3", "4", "5", "6"], { ester: true }),
   // (one group, the acid chloride's, never chlorine beside a formyl group)
   old("chloroformyl", "prefix", "*C(=O)Cl", "P-65.2.1.5", undefined, { ...none, united: true }),
   old("mesyl", "prefix", "*S(=O)(=O)C", "P-65.3.2.2.2", undefined, none),
