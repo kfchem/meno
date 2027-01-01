@@ -43,6 +43,8 @@ describe("letters of the centre", () => {
     ["(E)-4,4'-(ethene-1,2-diyl)diphenol", "Oc1ccc(cc1)/C=C/c1ccc(O)cc1"],
     // (1 of a phenol has no side to say: the centre's 1 is meant)
     ["(1Z)-4,4'-(but-1-ene-1,4-diyl)diphenol", "Oc1ccc(cc1)/C=C\\CCc1ccc(O)cc1"],
+    ["(1R,2R)-cyclohexane-1,2-diyl diacetate", "CC(=O)O[C@@H]1CCCC[C@H]1OC(C)=O"],
+    ["(1S,2S)-cyclohexane-1,2-diyl di(3-furoate)", "O=C(c1cocc1)O[C@H]1CCCC[C@@H]1OC(=O)c1cocc1"],
   ]);
 });
 

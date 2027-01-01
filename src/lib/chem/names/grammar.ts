@@ -125,10 +125,10 @@ export class Grammar {
     const marks = this.words.marks(word?.end ?? 0);
     // (the sides of a steroid are said within a parent's own name only)
     const stereo = marks && !marks.marks.some((m) => SIDE.test(m.label)) ? [...(word ? [{ word: word.row.word.slice(0, -1) }] : []), ...marks.marks] : undefined;
-    const start = stereo ? marks!.end : 0;
-    this.reach(start);
-    const list = this.words.locants(start);
-    return [...(list ? [{ locants: list.locants, from: list.end }] : []), { locants: null, from: start }].flatMap(({ locants, from }) =>
+    const list = this.words.locants(stereo ? marks!.end : 0);
+    if (list) this.reach(list.end);
+    // (without places before the centre the letters are the centre's own: "(1R,2R)-cyclohexane-1,2-diyl diacetate")
+    return [...(list ? [{ locants: list.locants, from: list.end, stereo }] : []), { locants: null, from: 0, stereo: undefined }].flatMap(({ locants, from, stereo }) =>
       this.centres(from).flatMap(({ centre, end }) => {
         const ester = this.low[end] === " ";
         if (ester && locants) return [];
