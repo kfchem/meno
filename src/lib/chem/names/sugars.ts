@@ -269,7 +269,7 @@ function onAglycone(text: string, of: Of, holders: readonly Holder[] = HOLDERS):
   if (!lines) return null;
   // (a hand by letter stands before the whole, and a sign right before the compound's own word)
   const [, hand, rest] = /^((?:\([^()]*[RSEZ]\)-)?)(.*)$/.exec(name)!;
-  const standing = `${hand}${places.map((p) => `${link === "C" ? "" : "O"}${p}`).join(",")}-${places.length > 1 ? ["di", "tri"][places.length - 2] : ""}${holder.group}${/^(?:[(\d]|O\d)/.test(rest) ? "-" : ""}${rest}`;
+  const standing = `${hand}${places.map((p) => `${link === "C" ? "" : "O"}${p}`).join(",")}-${Object.keys(TIMES).find((w) => TIMES[w] === places.length) ?? ""}${holder.group}${/^(?:[(\d]|O\d)/.test(rest) ? "-" : ""}${rest}`;
   const more = others.length ? onAglycone(standing, of, others) : null;
   const read = more ? { ways: more.map(readOf) } : of(standing);
   if (!read || "stopped" in read) return null;
