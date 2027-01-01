@@ -8,6 +8,7 @@ import { Page, PageContext } from "../../page";
 import IconTips, { ICON_TIP_REST_MS } from "./components/IconTips";
 import { createWorkspaceDocument } from "./document";
 import { connectStoreToDocument, EditorProvider, storeOf } from "./store";
+import { columnOverOf } from "./components/columnOver";
 import TextColumn from "./TextColumn";
 
 // What goes out of view goes as it came, not at once (docs/LOOK.md, *Motion*): an icon's name, and a tab of the column. Mounted into a
@@ -108,5 +109,46 @@ describe("a tab of the column", () => {
     expect(JSON.parse(tabs()[0].getAttribute("data-exit")!)).toEqual({ opacity: 0, width: 0, marginRight: -4, transition: { ...LEAVE } });
     await act(async () => over.forEach((f) => f()));
     expect(tabs().map((t) => t.hasAttribute("inert"))).toEqual([false]);
+  });
+});
+
+describe("what a tab of the column shows", () => {
+  it("is there from the frame another is chosen or the shown one closed, what was shown over it, out of reach, till it has gone", async () => {
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const [a, b, c] = ["a.csv", "b.csv", "c.csv"].map((name) => st().placeTable(readTable("name,energy (kcal/mol)\na,1.5\n"), { x: 0, y: 0 }, name)!);
+    for (const t of [c, b, a]) st().readSetTable(t);
+    const way = columnOverOf(store);
+    let asked = 0;
+    way.drawnBy({ draws: () => true, ask: () => void asked++ });
+    const at = await mounted(
+      <EditorProvider tabId="t" document={doc}>
+        <TextColumn />
+      </EditorProvider>,
+    );
+    /** Each body there is: its name, whether it is out of reach, how strong it is drawn. */
+    const bodies = () =>
+      everything(at)
+        .filter((e) => e.getAttribute("data-column-body"))
+        .map((e) => [e.getAttribute("data-column-body"), e.hasAttribute("inert"), +Number((e as unknown as HTMLElement).style.opacity || 1).toFixed(3)]);
+    // (the column opened: simply there)
+    expect(bodies()).toEqual([[`set-${a}`, false, 1]]);
+    expect(asked).toBe(0);
+    await act(async () => st().showSetTable(b));
+    expect(bodies()).toEqual([[`set-${a}`, true, 1], [`set-${b}`, false, 0]]);
+    expect(asked).toBe(1);
+    await act(async () => void way.step(1 / 60));
+    expect(bodies()).toEqual([[`set-${a}`, true, 1], [`set-${b}`, false, 0.139]]);
+    // (closed on the way: its neighbour comes from what is seen)
+    await act(async () => st().stopReadingSetTable(b));
+    expect(bodies().filter(([, out]) => !out).length).toBe(1);
+    await act(async () => { while (way.step(1 / 60)); });
+    expect(bodies()).toEqual([[`set-${a}`, false, 1]]);
+    await act(async () => st().stopReadingSetTable(a));
+    expect(bodies()).toEqual([[`set-${a}`, true, 1], [`set-${c}`, false, 0]]);
+    await act(async () => { while (way.step(1 / 60)); });
+    expect(bodies()).toEqual([[`set-${c}`, false, 1]]);
   });
 });

@@ -15,7 +15,8 @@
  *    (CO, carbon monoxide), a whole molecule (HF), or typed as drawn on a
  *    bond's left to a heteroatom (HO is OH, SN NS: rule 3), nor PO, P and
  *    O, nor CS, C and S as CO is C and O, nor CD and ND, their D
- *    deuterium (rule 2); SB and EU are Sb and Eu. And letters each in a
+ *    deuterium (rule 2), nor SR and RN, an S and an N with an R as OR and
+ *    NR are; SB and EU are Sb and Eu. And letters each in a
  *    word as they are typed, small and capital, stay so though they read as
  *    nothing: SiMe2, CHiPr - no S and I, no I and Pr.
  * 2. No element after uranium (Np on) is read from letters typed small:
@@ -495,12 +496,20 @@ function before(a: readonly number[], b: readonly number[]): boolean {
 }
 
 /**
+ * An S and an N with an R, typed as OR and NR are, though the two letters are strontium's and radon's symbols (the maintainer, 2027-01-01):
+ * a thioether's SR and an amine's RN, or with one plus a sulfonium's and an ammonium's. No S or N with an R has another charge (SR++ is
+ * Sr++), and strontium and radon are typed Sr and Rn. The other symbols that hold an R are the elements still - BR, CR, FR, IR, RB, RH, RU.
+ */
+const WITH_R = /^(?:SR|RN)\+?$/;
+
+/**
  * Two capitals typed - a charge after them, if any - that are an element's
  * symbol, read as that element (rule 1): SI is Si. None after uranium (rule 2); none where the letters as typed are
  * a name Meno reads whole - a ligand's, a reagent's, a group's (CO) - or a
  * whole molecule (HF), or are read the other way round, as drawn on a
  * bond's left, to a heteroatom first (HO, SN: rule 3 - SB and EU are the
- * elements), nor PO, which is P and O (the maintainer, 2026-10-18), CS, CD or ND.
+ * elements), nor PO, which is P and O (the maintainer, 2026-10-18), CS, CD or ND,
+ * nor SR or RN (`WITH_R`).
  */
 function symbolInAnyCase(typed: string, reads: Reads): string | null {
   const m = /^([A-Z]{2})([+\u2212-]*)$/.exec(typed);
@@ -513,7 +522,7 @@ function symbolInAnyCase(typed: string, reads: Reads): string | null {
   if (forwards(typed, reads).some((f) => { const r = reads(f); return !!r && !r.whole && HETEROATOM.test(labelUnits(f)[0] ?? ""); })) return null;
   // (PO is P and O, the maintainer's ruling, 2026-10-18: Po, so typed, is polonium - and CS, as CO is, C and S; and in CD and ND the D
   //  typed as a capital is deuterium, rule 2)
-  if (["PO", "CS", "CD", "ND"].includes(m[1])) return null;
+  if (["PO", "CS", "CD", "ND"].includes(m[1]) || WITH_R.test(typed)) return null;
   const as = symbol + m[2];
   return reads(as)?.element === symbol ? as : null;
 }

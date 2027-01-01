@@ -18,6 +18,8 @@ import { DURATION, EASE_SLIDE, FADE, LEAVE } from "../../theme/motion";
 import { documentOf, useEditor, useEditorStore } from "./store";
 import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
+import ColumnBody from "./ColumnBody";
+import { columnOverOf } from "./components/columnOver";
 import { usePage } from "../../page";
 import { usePageUse } from "./pageParts";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
@@ -313,6 +315,14 @@ function Column({
   const stoppable = !!shownJob && (jobsSeen[shownJob]?.state === "waiting" || jobsSeen[shownJob]?.state === "running");
   const markdown = !!shown?.markdown;
   const source = useShowsSource(store, shown?.id ?? null);
+  // what it shows, by its name: another chosen, or the shown one closed, goes over to it (components/columnOver) - what the canvas draws
+  // of it, a text and a PDF, in the column's pass, and the page's HTML, each in a `ColumnBody` of its name
+  const askedFor = pdf && locked.has(pdf.sha256) ? `locked-${pdf.id}` : null;
+  const inHtml = talk ? `talk-${talk.id}` : listed ? "steps" : table ? `set-${table.id}` : lostShown ? `lost-${lostShown.id}` : askedFor;
+  const inView = inHtml ?? (pdf ? `pdf-${pdf.id}` : shown ? `text-${shown.id}-${markdown && !source ? "read" : "write"}` : "");
+  const over = columnOverOf(store);
+  useLayoutEffect(() => over.choose(inView), [over, inView]);
+  useLayoutEffect(() => () => over.shut(), [over]);
   const printing = usePrinting(pdf?.sha256);
   const printPdf = async (p: PdfItem) => {
     setError(null);
@@ -440,26 +450,37 @@ function Column({
             </div>
           )}
         </AnimatePresence>
-        {conversations && talk && <conversations.Body key={`talk-${talk.id}`} conversation={talk} />}
-        {listed && <StepList />}
-        {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
-        {table &&
-          (table.table ? (
-            <ValueTableBody key={`set-${table.id}`} set={table} table={table.table} />
-          ) : holdsMolecules(store.getState(), table) ? (
-            <SetTableBody key={`set-${table.id}`} set={table} />
-          ) : holdsCompounds(table) || isFilling(documentOf(store), table.id) ? (
-            // (a PDF's compounds: their numbers as the PDF prints them, and where each is drawn - docs/PDF.md, *A PDF's compounds as a set*)
-            <CompoundSetTableBody key={`set-${table.id}`} set={table} />
-          ) : (
-            <StructuresTableBody key={`set-${table.id}`} set={table} />
-          ))}
-        {lostShown && (
-          <div key={`lost-${lostShown.id}`} role="status" className="absolute inset-0 flex items-start gap-2 px-4 py-3 bg-white text-xs text-gh-black">
-            <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />
-            <span className="break-words">{lostSaid(lostShown.name)}</span>
-          </div>
-        )}
+        {pdf && !askedFor && <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />}
+        <AnimatePresence initial={false}>
+          {inHtml && (
+            // (its border's pixel is not its)
+            <ColumnBody key={inHtml} name={inHtml} width={width - 1} covers={inHtml !== askedFor}>
+              {conversations && talk ? (
+                <conversations.Body conversation={talk} />
+              ) : listed ? (
+                <StepList />
+              ) : table ? (
+                table.table ? (
+                  <ValueTableBody set={table} table={table.table} />
+                ) : holdsMolecules(store.getState(), table) ? (
+                  <SetTableBody set={table} />
+                ) : holdsCompounds(table) || isFilling(documentOf(store), table.id) ? (
+                  // (a PDF's compounds: their numbers as the PDF prints them, and where each is drawn - docs/PDF.md, *A PDF's compounds as a set*)
+                  <CompoundSetTableBody set={table} />
+                ) : (
+                  <StructuresTableBody set={table} />
+                )
+              ) : lostShown ? (
+                <div role="status" className="absolute inset-0 flex items-start gap-2 px-4 py-3 bg-white text-xs text-gh-black">
+                  <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />
+                  <span className="break-words">{lostSaid(lostShown.name)}</span>
+                </div>
+              ) : (
+                pdf && <LockedPdf pdf={pdf} />
+              )}
+            </ColumnBody>
+          )}
+        </AnimatePresence>
         {/* (over the top of what is read: what is read stays where the canvas draws it) */}
         <AnimatePresence initial={false}>{find && <FindRow key="find" />}</AnimatePresence>
         <TextFind shown={shown} />

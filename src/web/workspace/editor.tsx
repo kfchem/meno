@@ -317,7 +317,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   giveHost(store, host);
   let said: string | null = null;
   try {
-    // (a file: opened as a tab is with one, seen whole)
+    // (a file: opened as a tab is with one - a structure's as large as one pasted, a saved workspace seen whole)
     if (given && "file" in given) {
       const { text, name = "", bytes } = given.file;
       const saved = workspaceIn(name, bytes ?? new TextEncoder().encode(text));
@@ -325,7 +325,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       else openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
       // (Save suggests its name)
       if (name) store.getState().markOpenedOver(name);
-      store.getState().requestFit();
+      if (saved) store.getState().requestFit();
     }
     // (shown once all of what it was given can be: nothing of it comes later)
     await allThere(doc.getState(), partsHere(parts));

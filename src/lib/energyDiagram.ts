@@ -12,6 +12,7 @@
  */
 import { howOf, rowNamer, type Axis, type ChartLeft } from "./chart";
 import type { Table, TableColumn } from "./table";
+import { nameRead } from "./nodes/names";
 import { factor, isUnit, sameDimension } from "./units";
 import { imaginaryWords, multiplicityName } from "./calc/output";
 import { numberText } from "./calc/results";
@@ -83,11 +84,15 @@ export const propertiesTyped = (text: string): string[] =>
     .map((l) => l.trim())
     .filter(Boolean);
 
-/** The columns the properties named are, in the order named - each its place - those no column has left out. */
+/** The property a name typed is, of those a table's columns are of, whatever way it was typed (lib/nodes/names); or why it cannot be told. */
+const columnNamed = (table: Pick<Table, "columns">, typed: string) => nameRead(typed, [Object.fromEntries(table.columns.map((c) => [c.name, c]))]);
+
+/** The columns the properties named are, in the order named - each its place, by its own name - those no column has left out. */
 function propertyAt(table: Pick<Table, "columns">, names: readonly string[]): { name: string; k: number }[] {
-  return names.flatMap((name) => {
-    const k = table.columns.findIndex((c) => c.name === name);
-    return k >= 0 ? [{ name, k }] : [];
+  return names.flatMap((typed) => {
+    const of = columnNamed(table, typed);
+    const k = "why" in of ? -1 : table.columns.findIndex((c) => c.name === of.name);
+    return k >= 0 ? [{ name: table.columns[k].name, k }] : [];
   });
 }
 
@@ -199,8 +204,11 @@ export function diagramOf(
   const what = quantitySaid(quantity);
   const at = (name: string) => table.columns.findIndex((c) => c.name === name);
   const j = at(quantity);
-  const levelsBy = propertiesTyped(options.levelsBy ?? "");
-  const joinedBy = propertiesTyped(options.joinedBy ?? "");
+  // (each property named as the entries hold it, whatever way it was typed: one that fits two is asked for)
+  const typed = [options.levelsBy ?? "", options.joinedBy ?? ""].map((text) => propertiesTyped(text).map((name) => columnNamed(table, name)));
+  const unclear = typed.flat().find((of) => "why" in of);
+  if (unclear && "why" in unclear) return unclear;
+  const [levelsBy, joinedBy] = typed.map((names) => names.flatMap((of) => ("name" in of ? [of.name] : [])));
   const every = options.conformers === "every";
   // (a property named that no entry carries: refused, not read as none)
   for (const [what, names] of [["Levels by", levelsBy], ["Joined by", joinedBy]] as const) {
