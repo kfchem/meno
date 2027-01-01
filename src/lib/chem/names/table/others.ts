@@ -64,9 +64,9 @@ const DERIVED: Row[] = [
   row("phosphinic amid(e)", "functional", "O=[PH2]N", "P-67.1.2.6", "general", ["", "P", "N"]),
   row("phosphonic diamid(e)", "functional", "O=[PH](N)N", "P-67.1.2.6", "general", ["", "P", "N", "N'"]),
   row("phosphoric triamid(e)", "functional", "O=P(N)(N)N", "P-67.1.2.6", "general", ["", "", "N", "N'", "N''"]),
-  row("phosphono", "prefix", "*P(=O)(O)O", "P-67.1.4.1.1", "general"),
-  row("phosphoryl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "general", ["P", ""], { filled: 2 }),
-  row("phosphinoyl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "general", ["P", ""]),
+  row("phosphono", "prefix", "*P(=O)(O)O", "P-67.1.4.1.1", "preferred"),
+  row("phosphoryl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "preferred", ["P", ""], { filled: 2 }),
+  row("phosphinoyl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "preferred", ["P", ""]),
 ];
 
 /** Parents, groups and acids built on an atom that is not carbon. */
@@ -82,6 +82,8 @@ export const ATOM_ACIDS: Record<string, readonly [string, string]> = {
   "B 0 2": ["boronic acid", "boronate"],
   "S 2 2": ["sulfuric acid", "sulfate"],
 };
+/** What the phosphorus of a group with =O holds beside it where the group has this word: two oxygens, or carbon and hydrogen only (P-67.1.4.1.1.2, P-67.1.4.1.1.3, P-67.1.4.1.1.5). */
+export const PHOSPHORUS_GROUPS: Readonly<Record<string, string>> = { phosphoryl: "O", phosphinoyl: "C" };
 /** What an ester or an anion says of the OH it keeps, with its number before it (P-67.1.3.1, P-67.1.3.2). */
 export const KEPT_HYDROGEN = "hydrogen";
 /** An oxide of phosphane, with the ending of a ketone (P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1), as they are written. */

@@ -9,6 +9,7 @@ import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
 import { namingOf, type Naming, type Way } from "../perception/locants";
 import { CLASS, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
+import { PHOSPHORUS_GROUPS } from "./table/others";
 import { atomParent, type AtomParent } from "./writeAcids";
 import { KEPT_HYDROGEN } from "./table/others";
 import { hydrideUnsettled } from "./writeHydrides";
@@ -279,6 +280,9 @@ class Writer {
     const el0 = this.m.atoms[x].el;
     for (const row of ROWS) {
       if (row.kind !== "prefix" || /amido$/.test(row.word) !== amide) continue;
+      const held = PHOSPHORUS_GROUPS[row.word];
+      const on = this.near[x].filter((n) => n.to !== from && n.order === 1);
+      if (held && ((row.filled ?? on.length) !== on.length || on.some((n) => this.m.atoms[n.to].el !== held))) continue;
       // (an atom of a ring is no "amino" or "oxy")
       if (ways.some((w) => w.atoms.includes(x)) && !/^\d/.test(row.locants?.[fragmentOf(row).joins[0].atom] ?? "")) continue;
       const numbered = places(row) && ways.length > 0;
@@ -856,9 +860,14 @@ class Writer {
     return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure) };
   }
 
+  /** The first principal group of the parent. */
+  get principal(): Way["principal"][number] | undefined {
+    return this.naming.parents[0].principal[0];
+  }
+
   /** The name on a parent of ./writeAcids: its groups, and an ester's words before them. */
   onAtoms(p: AtomParent): { name: string; sure: boolean } {
-    const first = this.naming.parents[0].principal[0];
+    const first = this.principal;
     if (first && first.rank <= p.after) throw new NoName(say.noClass("oxoacid"));
     const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
     const ways = (p.on.length > 1 ? [p.on, [...p.on].reverse()] : [p.on]).map((on) => {
@@ -938,8 +947,12 @@ export function drafted(input: IdentityInput, fourOnN = false, seen?: IdentityIn
   const groups = m.groups ?? [];
   if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
   try {
-    const own = groups.length ? null : atomParent(m);
-    const writer = new Writer(m, false, own?.seen ?? seen);
+    let own = groups.length ? null : atomParent(m);
+    let writer = new Writer(m, false, own?.seen ?? seen);
+    if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
+      writer = new Writer(m, false, own.group.seen);
+      own = null;
+    }
     let { name, sure } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true).name());

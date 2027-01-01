@@ -21,6 +21,8 @@ export interface AtomParent {
   seen: IdentityInput;
   /** The principal group of the rest may only be of a class after this one. */
   after: number;
+  /** Beside a principal group of a class before `before` the phosphorus is in a group of that one's parent (P-67.1.4.1.1): a likeness in which it has no class. */
+  group?: { seen: IdentityInput; before: number };
 }
 
 export function atomParent(m: IdentityInput): AtomParent | null {
@@ -57,7 +59,12 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   const oxide = el(x) === "P" && twice.length === 1 && !once.length;
   if (!(acid || oxide) || bonds !== (el(x) === "B" ? 3 : el(x) === "S" ? 6 : twice.length ? 5 : 3)) return null;
   const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...twice.map((n) => [n.to, { el: "F", hs: 0 }] as const), ...once.map((n) => [n.to, esters.some((e) => e.o === n.to) ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
-  return { word: oxide ? PHOSPHANE_OXIDE : acid[esters.length ? 1 : 0], esters, kept: esters.length ? once.length - esters.length : 0, on: [{ atom: x, groups: groups.map((n) => n.to) }], room: 0, seen, after: oxide ? CLASS.ketone : esters.length ? CLASS.carbonicEster : CLASS.oxoacid };
+  const kept = esters.length ? once.length - esters.length : 0;
+  // (an ester that keeps an OH is an acid. A ketone and an oxide are of one class, and which comes first is not settled here)
+  const before = oxide ? CLASS.ketone : esters.length && !kept ? CLASS.carboxylicHalide : CLASS.oxoacid;
+  const hidden = [...twice, ...once.filter((n) => !esters.some((e) => e.o === n.to))].map((n) => [n.to, { el: "F", hs: 0 }] as const);
+  const group = el(x) === "P" ? { seen: like(new Map([[x, { el: "Ge", hs: 0 }], ...hidden])), before } : undefined;
+  return { word: oxide ? PHOSPHANE_OXIDE : acid[esters.length ? 1 : 0], esters, kept, on: [{ atom: x, groups: groups.map((n) => n.to) }], room: 0, seen, after: oxide ? CLASS.ketone : esters.length ? CLASS.carbonicEster : CLASS.oxoacid, group };
 }
 
 /**
