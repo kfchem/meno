@@ -1,6 +1,6 @@
 /**
  * Rings fused together by a name that says of what: "furo[3,2-b]pyridine" (P-25.3.1.3). The ring or rings before the square brackets are put
- * on the sides of the last one that the letters in them say; one or two are read, each on the last ring itself, or one on a ring that is
+ * on the sides of the last one that the letters in them say; one or two are read, or three alike, each on the last ring itself, or one on a ring that is
  * (P-25.3.4.1.1); or the first is the one in the middle, with two or more last ones alike about it (P-25.3.7.1). The whole is numbered by perception/locants (`fusionNumbering`). What is not read says so (`why`): a name half understood would be another compound.
  */
 import { factsOf } from "../perception/facts";
@@ -91,11 +91,11 @@ export class Fusions {
           }
           continue;
         }
-        if (n > 2) {
+        if (n > 3) {
           for (const base of this.base(how.end)) this.stop(say.fusedMany(this.text(how.end, base.end)), place, base.end);
           continue;
         }
-        if (n === 2) {
+        if (n > 1) {
           const sides = how.said.split(how.said.includes(":") ? ":" : ",");
           for (const base of this.base(how.end)) out.push(...this.fused(place, base, sides.map((side) => ({ part: first.part, side })), n));
           continue;
@@ -300,7 +300,7 @@ function assembled(base: Part, on: readonly On[]): Made | null {
     const m = SIDE.exec(side);
     const onto = m && sideOf(base, m[2]);
     if (!m || !onto) return null;
-    // (the second of two has primes, or the same word is used for both without: "2',3'")
+    // (the second has primes and the third two, or the same word is used for all without: "2',3'")
     if (m[1] ? !primed(m[1], 0) && !primed(m[1], k) : !part.plain || onto.length >= part.els.length) return null;
     const row = m[1] ? rowOf(part, m[1], onto.length) : onto.map((_, i) => i);
     const place = row && put(made, part, row, onto);

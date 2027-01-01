@@ -111,10 +111,12 @@ const ABOUT: [string, string][] = [
   ["phenanthro[4,5-bcd:1,2-c']difuran", "c1occ2c1c1ccc3cccc4oc(c2)c1c34"],
 ];
 
-/** Parts alike whose names have places of their own. */
+/** Parts alike: two whose names have places of their own, or three. */
 const ALIKE: [string, string][] = [
   ["2H,6H-bis([1,3]dioxolo)[4,5-b:4',5'-e]pyridine", "C1Oc2cc3OCOc3nc2O1"],
   ["2H,6H-bis[1,3]dioxolo[4,5-b:4',5'-e]pyridine", "C1Oc2cc3OCOc3nc2O1"],
+  ["tribenzo[a,c,h]phenazine", "c1ccc2c(c1)c1ccccc1c1nc3c4ccccc4ccc3nc21"],
+  ["triimidazo[1,2-a:1',2'-c:1'',2''-e][1,3,5]triazine", "c1cn2c(n1)n1ccnc1n1ccnc21"],
 ];
 
 describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
@@ -159,7 +161,14 @@ describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
     ["benzo[3,5]imidazo[1,2-a]pyridine", "does not say how the rings"],
     ["pyrido[2',3':1,2]imidazo[4,5-b]pyrazine", "does not say how the rings"],
     ["benzo[2,3]thieno[2,3-b]pyridine", "does not say how the rings"],
-    ["tribenzo[b,d,f]azepine", "More than two rings"],
+    // (three rings about one of seven are put together, and not laid out to be numbered)
+    ["tribenzo[b,d,f]azepine", "does not number the rings"],
+    ["tribenzo[b,d]azepine", "does not say how the rings"],
+    ["tribenzo[b,c,f]azepine", "does not say how the rings"],
+    ["triimidazo[1,2-a:1',2'-c:1',2'-e][1,3,5]triazine", "does not say how the rings"],
+    ["trithiolo[2,3-b:2',3'-d:2'',3''-f]azepine", "needs the places of its atoms"],
+    ["tetrabenzo[a,c,h,j]phenazine", "or more than three, are fused"],
+    ["benzo[b]furo[2,3-d]thieno[2,3-f]azepine", "Three different rings"],
     ["triazolo[4,5-d]pyrimidine", "needs the places of its atoms"],
     ["7H-imidazo[4,5-d]pyrimidine", "numbers of their own"],
     ["5H-benzo[b]indole", "numbers of their own"],
