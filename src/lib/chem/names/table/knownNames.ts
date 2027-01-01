@@ -31,6 +31,9 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   bufalin: "3beta,14-dihydroxy-5beta-bufa-20,22-dienolide",
   diosgenin: "(25R)-spirost-5-en-3beta-ol",
   lupeol: `${LUPENE}-3beta-ol`,
+  humulene: "(1E,4E,8E)-humula-1(11),4,8-triene", caryophyllene: "(3E,8S,9R)-caryophylla-3,7(15)-diene",
+  "caryophyllene oxide": "(1R,4R,6R,10S)-4,12,12-trimethyl-9-methylidene-5-oxatricyclo[8.2.0.0^{4,6}]dodecane",
+  borazine: "1,3,5,2,4,6-triazatriborinane", boroxine: "1,3,5,2,4,6-trioxatriborinane",
   betulin: `${LUPENE}e-3beta,28-diol`,
   "betulinic acid": `3beta-hydroxy${LUPENE}-28-oic acid`,
   "beta-amyrin": "olean-12-en-3beta-ol",
@@ -135,7 +138,7 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
 };
 /** Other names of one and the same compound. */
 export const KNOWN_TOO: Readonly<Record<string, string>> = {
-  ethynylestradiol: "ethinylestradiol", norethindrone: "norethisterone", taxol: "paclitaxel", taxotere: "docetaxel", aciclovir: "acyclovir", cefalexin: "cephalexin", amoxycillin: "amoxicillin", benzylpenicillin: "penicillin g", phenoxymethylpenicillin: "penicillin v", "6-apa": "6-aminopenicillanic acid",
+  ethynylestradiol: "ethinylestradiol", norethindrone: "norethisterone", taxol: "paclitaxel", "beta-caryophyllene": "caryophyllene", boroxin: "boroxine", taxotere: "docetaxel", aciclovir: "acyclovir", cefalexin: "cephalexin", amoxycillin: "amoxicillin", benzylpenicillin: "penicillin g", phenoxymethylpenicillin: "penicillin v", "6-apa": "6-aminopenicillanic acid",
   pge1: "prostaglandin e1", alprostadil: "prostaglandin e1", pge2: "prostaglandin e2", dinoprostone: "prostaglandin e2", pgf2alpha: "prostaglandin f2alpha", dinoprost: "prostaglandin f2alpha", "18beta-glycyrrhetinic acid": "glycyrrhetinic acid", enoxolone: "glycyrrhetinic acid",
   "ru-486": "mifepristone", artenimol: "dihydroartemisinin", hyoscine: "scopolamine", harmane: "harman", azidothymidine: "zidovudine", azt: "zidovudine", "3tc": "lamivudine", rutoside: "rutin", ursodiol: "ursodeoxycholic acid",
   "d-alpha-tocopherol": "alpha-tocopherol", "vitamin b7": "biotin", "vitamin b6": "pyridoxine", "vitamin b2": "riboflavin", "vitamin b5": "pantothenic acid", "vitamin b9": "folic acid", "d-biotin": "biotin", "pyridoxal 5'-phosphate": "pyridoxal phosphate",

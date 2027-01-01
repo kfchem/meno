@@ -18,7 +18,7 @@ import { steroidSaid } from "./steroidNames";
 import { ketalized, type Ketals } from "./ketals";
 import { sugarNamed } from "./sugars";
 import { ALKALOIDS } from "./table/alkaloids";
-import { UNCLEAR } from "./table/everyday";
+import { THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
@@ -106,6 +106,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
+  if (THIO_EITHER_WAY.test(words.text.low)) return stopped(say.unclear(name), 0, name.length);
   const grammar = new Grammar(words);
   let trees: Whole[];
   try {

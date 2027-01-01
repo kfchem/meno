@@ -6,6 +6,7 @@ import type { IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import type { Row } from "./table";
 import { alkaloidBefore } from "./alkaloids";
+import { esterified } from "./derive";
 import * as say from "./refusals";
 import { BASES_ON_ACID } from "./table/alkaloids";
 import { LEAVES_ONE_ACID } from "./table/amino";
@@ -119,6 +120,11 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     const [base, acid] = [read(alkaloid.name, "compound"), ionAt(from, name.length, "anion")];
     if ("stopped" in acid) return acid;
     if ("stopped" in base || acid.counted) return beside;
+    // (a known compound without a nitrogen is no base: with an acid's name after it, it is the ester, as "testosterone acetate")
+    if (base.ways.every((w) => !w.atoms.some((a) => a.el === "N"))) {
+      const esters = base.ways.flatMap((b) => acid.ways.flatMap((w) => acidOf(w) ?? []).flatMap((a) => esterified(b, a, 1) ?? []));
+      return esters.length ? { ways: esters } : beside;
+    }
     const ways = acid.ways.flatMap((w) => acidOf(w) ?? []);
     const most = -chargeOf(acid.ways[0]);
     const word = text.slice(from).toLowerCase().replace(/^.*-/, "");

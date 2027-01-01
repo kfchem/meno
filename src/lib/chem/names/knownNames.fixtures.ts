@@ -11,6 +11,11 @@ const BILE: Readonly<Record<string, string>> = {
 };
 const bile = Object.entries(BILE).flatMap(([acid, rings]) => ([["", "O"], ["glyco", "NCC(=O)O"], ["tauro", "NCCS(=O)(=O)O"]] as const).map(([lead, tail]) => [`${lead}${acid} acid`, `C[C@H](CCC(=O)${tail})[C@H]1CC[C@@H]2[C@@]1(${rings})C`] as const));
 export const KNOWN_STRUCTURES: readonly (readonly [string, string])[] = [
+  ["humulene", "C/C/1=C\\CC(/C=C/C/C(=C/CC1)/C)(C)C"],
+  ["caryophyllene", "C/C/1=C\\CCC(=C)[C@H]2CC([C@@H]2CC1)(C)C"],
+  ["caryophyllene oxide", "C[C@@]12CC[C@@H]3[C@H](CC3(C)C)C(=C)CC[C@H]1O2"],
+  ["borazine", "B1NBNBN1"],
+  ["boroxine", "B1OBOBO1"],
   ...bile,
   ["prednisolone", "C[C@]12C[C@@H]([C@H]3[C@H]([C@@H]1CC[C@@]2(C(=O)CO)O)CCC4=CC(=O)C=C[C@]34C)O"],
   ["prednisone", "C[C@]12CC(=O)[C@H]3[C@H]([C@@H]1CC[C@@]2(C(=O)CO)O)CCC4=CC(=O)C=C[C@]34C"],
