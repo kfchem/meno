@@ -24,4 +24,5 @@ describe("a ring opened, and the D vitamins", () => {
 });
 describe("one more bond, and a ring taken off", () => {
   it.each(CLOSED_STEROIDS)("%s", check);
+  it("has no oxygen joined twice to one carbon", () => expect(one("3,3-epoxy-5alpha-androstane")).not.toMatch(/\|/));
 });

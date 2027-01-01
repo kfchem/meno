@@ -27,6 +27,6 @@ describe("a steroid's name is the structure it is known to be", () => {
     ["(3S,8S,9S,10R,13R,14S,17R)-10,13-dimethyl-17-[(2R)-6-methylheptan-2-yl]-2,3,4,7,8,9,10,11,12,13,14,15,16,17-tetradecahydro-1H-cyclopenta[a]phenanthren-3-ol", "cholest-5-en-3beta-ol"],
     ["(8R,9S,10R,13S,14S,17S)-17-hydroxy-10,13-dimethyl-1,2,6,7,8,9,10,11,12,13,14,15,16,17-tetradecahydrocyclopenta[a]phenanthren-3-one", "17beta-hydroxyandrost-4-en-3-one"],
   ])("reads the systematic name %s as %s", (systematic, name) => expect(one(systematic)).toBe(one(name)));
-  it.each(["5,6-epoxycholestan-3beta-ol", "3alpha,5-cyclo-5alpha-cholestane", "9,10-secocholestane"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
+  it.each(["5,6-epoxycholestan-3beta-ol", "3,5-cyclocholestane", "2,10-secocholestane"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
   it("tells one hand from the other", () => expect(one("17alpha-hydroxyandrost-4-en-3-one")).not.toBe(one("17beta-hydroxyandrost-4-en-3-one")));
 });

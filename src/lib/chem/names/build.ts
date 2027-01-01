@@ -388,6 +388,8 @@ export class Builder {
     for (const [k, x] of [a, b].entries()) this.take(out, x, 1, item, item.locants![k]);
     const from = out.atoms.length;
     const f = fragmentOf({ word, kind: "prefix", structure: BRIDGES[word] } as Row);
+    // (one atom between has no place for both its bonds on one carbon)
+    if (a === b && f.joins[0].atom === f.joins[1].atom) return this.stop(say.nowhere(word, on), item);
       out.atoms.push(...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })));
     out.bonds.push(...f.bonds.map((x) => ({ a: x.a + from, b: x.b + from, order: x.order })), ...f.joins.map((j, k) => ({ a: k ? b : a, b: j.atom + from, order: 1 })));
     if (a === b) return out;
