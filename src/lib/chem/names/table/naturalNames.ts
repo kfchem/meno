@@ -124,7 +124,19 @@ const SCENTS: Row[] = [
   whole("piperonal", "O=CC1=CC2=C(C=C1)OCO2"),
 ];
 
-export const NATURAL_NAMES: readonly Row[] = [...CHAINS, ...POLYENES, ...RINGED, ...BRIDGED, ...BASES, ...SCENTS];
+/**
+ * The menthanes: 1 to 6 are the ring, 7 the methyl group on 1, 8 to 10 the isopropyl group. The rules held name p-menthane only; m- and o- are
+ * numbered the same way in general use. "para-", "meta-" and "ortho-" are the letters in full.
+ */
+const MENTHANES: Row[] = (
+  [
+    ["p", "para", "CC1CCC(CC1)C(C)C", ["7", "1", "2", "3", "4", "5", "6", "8", "9", "10"]],
+    ["m", "meta", "CC1CCCC(C1)C(C)C", ["7", "1", "6", "5", "4", "3", "2", "8", "9", "10"]],
+    ["o", "ortho", "CC1CCCCC1C(C)C", ["7", "1", "6", "5", "4", "3", "2", "8", "9", "10"]],
+  ] as const
+).flatMap(([letter, spelled, structure, locants]) => [letter, spelled].map((l): Row => ({ word: `${l}-menth`, kind: "skeleton", structure, locants, last: ["6"], rule: "P-101.2.7", status: "read", source: "calculated" })));
+
+export const NATURAL_NAMES: readonly Row[] = [...MENTHANES, ...CHAINS, ...POLYENES, ...RINGED, ...BRIDGED, ...BASES, ...SCENTS];
 /** Words that are several compounds until a Greek letter before them says which. */
 export const SEVERAL = ["pinene", "terpineol", "terpinene"];
 

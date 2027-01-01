@@ -23,6 +23,8 @@ export type Kind =
   | "ring"
   /** What says a bridged skeleton, its descriptor after it: `value` rings (P-23.2). */
   | "cage"
+  /** A bridged or branched skeleton with a name of its own and its own numbers, without its ending: `structure`, its `locants` from 1 on. */
+  | "skeleton"
   /** The vowel put between a stem and a multiplied ending (P-16.8.2). */
   | "joiner"
   /** The ending of a saturated parent. */
@@ -116,7 +118,7 @@ export type Row = {
   hands?: Readonly<Record<string, string>>;
   /** What the rules let be put on it: nothing, or the groups of P-15.1.8.2.2 only. Read all the same where its atoms have locants; for writing. */
   substitution?: "none" | "listed";
-  /** Of a ring's ending: saturated; the nitrogen it asks for; the atoms one of which is named last. */
+  /** Of a ring's ending: saturated; the nitrogen it asks for; the atoms one of which is named last. Of a skeleton: the last atom of its ring, whose double bond goes back to 1. */
   full?: true;
   nitrogen?: "alone" | "not alone" | "none" | "some";
   last?: readonly string[];
