@@ -27,6 +27,7 @@ describe("places general use leaves out, on nitrogen", () => {
     ["N,N-dihydroxyethylaniline", "OCCN(CCO)c1ccccc1"],
     ["hydroxyethyltheophylline", "Cn1c(=O)c2c(ncn2CCO)n(C)c1=O"],
     ["hydroxypropyltheophylline", "CC(O)Cn1cnc2c1c(=O)n(C)c(=O)n2C"],
+    ["dihydroxypropyltheophylline", "OCC(O)Cn1cnc2c1c(=O)n(C)c(=O)n2C"],
     ["carboxymethyltheophylline", "Cn1c(=O)c2c(ncn2CC(=O)O)n(C)c1=O"],
   ])("%s", (name, first) => expect(read(name)[0]).toBe(of(first)));
   it("the other places come after it", () => expect(read("hydroxyethyltheophylline").slice(1)).toContain(of("Cn1c(=O)c2[nH]c(CCO)nc2n(C)c1=O")));
