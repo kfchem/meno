@@ -71,13 +71,50 @@ const NUMBERED: [string, string, string][] = [
   ["P-25.3.2.1.1", "5H-benzo[7]annulene", "C1C=CC=Cc2ccccc12"],
 ];
 
+/** A part on a part that is itself on the last, each structure worked out by hand from the letters and places before the name was read. */
+const DEEPER: [string, string][] = [
+  ["benzo[4,5]imidazo[1,2-a]pyridine", "c1ccn2c(c1)nc1ccccc12"],
+  ["pyrido[3',2':4,5]thieno[3,2-d]pyrimidine", "c1ncc2sc3ncccc3c2n1"],
+  ["pyrido[2',3':4,5]thieno[2,3-d]pyrimidine", "c1ncc2c(n1)sc1cccnc12"],
+  ["pyrido[3',2':4,5]furo[3,2-d]pyrimidine", "c1ncc2oc3ncccc3c2n1"],
+  ["cyclopenta[4,5]pyrrolo[2,3-c]pyridine", "C1=CC2=Nc3cnccc3C2=C1"],
+  ["benzo[4,5]thieno[2,3-d]pyrimidine", "c1ncc2c(n1)sc1ccccc12"],
+  ["benzo[4,5]imidazo[2,1-b][1,3]thiazole", "c1csc2n1c1ccccc1n2"],
+  ["benzo[4,5]imidazo[1,2-a]pyrimidine", "c1cnc2nc3ccccc3n2c1"],
+  ["benzo[4,5]imidazo[1,2-c]quinazoline", "c1ccc2c(c1)ncn1c2nc2ccccc21"],
+  ["pyrido[2',1':2,3]imidazo[4,5-c]isoquinoline", "c1ccc2c(c1)cnc1c2nc2ccccn12"],
+  ["pyrido[2',1':2,3]imidazo[4,5-b]quinoline", "c1ccc2nc3c(cc2c1)nc1ccccn13"],
+  ["pyrido[1',2':1,2]imidazo[4,5-b]pyrazine", "c1ccn2c(c1)nc1nccnc12"],
+  ["thieno[2',3':4,5]pyrrolo[1,2-a]pyrazine", "c1cn2c(cn1)cc1sccc12"],
+  ["6,11-dihydro-5H-benzo[5,6]cyclohepta[1,2-b]pyridine", "C1Cc2cccnc2Cc2ccccc12"],
+  ["10H-furo[3',2':5,6]pyrido[3,4-a]carbazole", "c1ccc2c(c1)[nH]c1c2ccc2c1cnc1occc12"],
+  ["pyrano[3',2':4,5]cyclohepta[1,2-d]oxepine", "O1C=CC2=CC=C3OC=CC=C3C=C2C=C1"],
+  ["pyrrolo[3',2':4,5]cyclohepta[1,2-b]quinoline", "c1ccc2nc3c(cc2c1)C=C1C=CN=C1C=C3"],
+  ["pyrido[1',2':1,2]imidazo[4,5-b]quinoxaline", "c1ccn2c(c1)nc1nc3ccccc3nc12"],
+  ["furo[3',4':5,6]pyrazino[2,3-c]pyridazine", "c1cnnc2nc3cocc3nc12"],
+];
+
 describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
   it.each(KNOWN)("%s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
   it.each(NUMBERED)("%s: %s", (_, name, smiles) => expect(read(name)).toEqual([of(smiles)]));
+  it.each(DEEPER)("one on another, P-25.3.4.1.1: %s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
   it("gives each place of hydrogen that is not said", () => expect(read("pyrrolo[2,3-d]pyrimidine")).toEqual(expect.arrayContaining([of("c1ncc2cc[nH]c2n1")])));
   it.each([
-    ["benzo[4,5]imidazo[1,2-a]pyridine", "fused to a ring that is itself fused"],
-    ["pyrido[1',2':1,2]imidazo[4,5-b]quinoxaline", "fused to a ring that is itself fused"],
+    // (a third in the row, one beside the two, two alike on the ring between)
+    ["pyrido[1'',2'':1',2']imidazo[4',5':5,6]pyrazino[2,3-b]phenazine", "fused to a ring that is itself fused"],
+    ["furo[2',3':4,5]pyrrolo[2,3-b]imidazo[4,5-e]pyrazine", "fused to a ring that is itself fused"],
+    ["dibenzo[4,5:6,7]cycloocta[1,2-c]furan", "fused to a ring that is itself fused"],
+    ["dithieno[2',3':3,4;2'',3'':6,7]cyclohepta[1,2-d]imidazole", "fused to a ring that is itself fused"],
+    // (the ring between without its places, the one at the end without its own, no primes, primes on the wrong one)
+    ["benzo[5,6]cyclohepta[b]pyridine", "does not say how the rings"],
+    ["furo[4,5]pyrrolo[2,3-c]pyridine", "does not say how the rings"],
+    ["pyrido[3,2:4,5]thieno[3,2-d]pyrimidine", "does not say how the rings"],
+    ["pyrido[3',2':4',5']thieno[3,2-d]pyrimidine", "does not say how the rings"],
+    ["pyrido[3',2':4,5]thieno[3',2'-d]pyrimidine", "does not say how the rings"],
+    // (no side of the ring between; carbon on nitrogen; the side that the last ring is on)
+    ["benzo[3,5]imidazo[1,2-a]pyridine", "does not say how the rings"],
+    ["pyrido[2',3':1,2]imidazo[4,5-b]pyrazine", "does not say how the rings"],
+    ["benzo[2,3]thieno[2,3-b]pyridine", "does not say how the rings"],
     ["tribenzo[b,d,f]azepine", "More than two rings"],
     ["triazolo[4,5-d]pyrimidine", "needs the places of its atoms"],
     ["7H-imidazo[4,5-d]pyrimidine", "numbers of their own"],
