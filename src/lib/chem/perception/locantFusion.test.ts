@@ -70,3 +70,31 @@ describe("a ring of eight as it is drawn for this, its slanting sides those of a
     expect([...beside(said, "N")!, ...beside(said, "O")!]).toEqual(["13b-N5", "4a-N5", "6-N5", "8-O9", "9a-O9"]);
   });
 });
+
+describe("no ring is drawn out of shape where none needs to be (P-25.3.2.3.2)", () => {
+  const pairs = (said: string) => said.split(" ").map((p) => p.split("-").map(Number)).map(([a, b]) => ({ a, b }));
+  const at = (els: string, bonds: string, el: string) => byRule(els.split(""), pairs(bonds))?.split(" ").filter((b) => b.includes(el)).sort() ?? null;
+  // (any of its three rings can stand over the two others, 1 ring in the upper right each way; of the six ways the nitrogen is at 3, 5, 6, 8 or 10)
+  it("numbers the nitrogen of azepino[3,2,1-hi]indole 3", () => {
+    expect(at("CCCCCCCCCNCCC", "0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 3-8 8-9 9-10 0-10 9-11 11-12 7-12", "N")).toEqual(["2-N3", "3^1-N3", "4-N3"]);
+  });
+  // (three rings of five in a row, the middle one's level side above; the ring of three over the right one, 1 3/4 rings in the upper right)
+  it("numbers the oxygen of three rings of five in a row with one of three, where rings meet in one atom, 1", () => {
+    expect(at("CCCCCCCCOCCC", "0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 4-9 7-9 9-10 2-10 10-11 0-11", "O")).toEqual(["1a-O1", "7b-O1"]);
+  });
+  // (the skeleton of galanthamine: a ring of seven beside a ring of six that it shares one atom with, the sides drawn apart)
+  it("numbers [1]benzofuro[3a,3,2-ef][2]benzazepine O 4, N 11", () => {
+    const skeleton = ["CCCCCCOCCCCCCCCNC", "0-1 1-2 2-3 3-4 4-5 0-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 7-12 4-12 12-13 13-14 14-15 15-16 3-16"] as const;
+    expect([...at(...skeleton, "O")!, ...at(...skeleton, "N")!]).toEqual(["3a-O4", "4a-O4", "10-N11", "12-N11"]);
+  });
+  // (the ring of seven stands with one side upright in the numbers in general use, which the figure does not show: both are open to it)
+  it("numbers dinaphtho[2,1-d:1',2'-f][1,3,2]dioxaphosphepine O 3, P 4, O 5", () => {
+    const naph = "0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-0 4-9";
+    const other = naph.split(" ").map((p) => p.split("-").map((n) => Number(n) + 10).join("-")).join(" ");
+    expect(at("C".repeat(20) + "OPO", `${naph} ${other} 0-10 1-20 20-21 21-22 22-11`, "P")).toEqual(["O3-P4", "O5-P4"]);
+  });
+  // (the rings of four and five on a ring of six: by the figure the square stands in the row, in general use it leans and has 1 and 2)
+  it("does not number cyclobuta[e]indene, whose two ways differ", () => {
+    expect(byRule([..."CCCCCCCCCCC"], pairs("0-1 1-2 2-3 0-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 6-10 2-10"))).toBeNull();
+  });
+});

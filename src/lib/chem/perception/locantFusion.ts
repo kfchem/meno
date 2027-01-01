@@ -3,10 +3,11 @@
  * as many as can be in a horizontal row, most of them in the upper right quadrant, fewest in the lower left, most above the row; and from each,
  * the numbers round the edge. Pure geometry on rings given as cycles of atoms; which numbering is taken among those left is the caller's.
  *
- * A ring is laid out by the directions its bonds face, in degrees. A ring of six has one shape. Those of other sizes have several, and how far
- * a ring may be drawn out of shape is a matter of the eye (P-25.3.2.3.2): the two sets here (`free`) are both to be tried, and a system
- * that they number differently is not numbered. Three rings about one of seven or eight cannot be drawn with
- * the first set at all: then the smallest ring is the one out of shape (P-25.3.2.3.2), a ring of six on its side (`TURNED`).
+ * A ring is laid out by the directions its bonds face, in degrees, in the shapes of the rule's figure (P-25.3.2.3.1, `SHAPES`); only one of
+ * seven has one more, with one side upright, which the numbers in general use go by. Where a system can be drawn with them, no ring is drawn
+ * out of shape (P-25.3.2.3.2). Where it cannot, how far a ring may be is a matter of the eye: two sets (`free`) are both to be tried, and a
+ * system that they number differently is not numbered. Three rings about one of seven or eight cannot be drawn with the first set at all: then
+ * the smallest ring is the one out of shape, a ring of six on its side (`TURNED`).
  */
 import * as ownMath from "../../ownMath";
 
@@ -24,7 +25,7 @@ const HEXAGON = [0, 60, 120, 180, 240, 300];
 const SHAPES: Record<number, number[][]> = {
   3: every([0, 120, 240]),
   4: every([0, 90, 180, 270]),
-  5: every([0, 60, 120, 240, 300], [0, 90, 180, 240, 300]),
+  5: every([0, 90, 180, 240, 300]),
   6: [HEXAGON],
   7: every([0, 60, 120, 180, 225, 270, 315], [0, 60, 100, 140, 220, 260, 300]),
   8: every([0, 60, 90, 120, 180, 240, 270, 300]),
@@ -32,11 +33,14 @@ const SHAPES: Record<number, number[][]> = {
 const FREE: Record<number, number[][]> = {
   ...SHAPES,
   4: every([0, 90, 180, 270], [60, 120, 240, 300], [0, 60, 180, 240]),
-  5: every(...SHAPES[5], [60, 120, 180, 240, 300], [0, 60, 120, 180, 240]),
   7: every(...SHAPES[7], [0, 60, 90, 120, 180, 240, 300], [0, 30, 60, 120, 180, 240, 300]),
 };
-
-const TURNED: Record<number, number[][]> = { ...SHAPES, 6: [HEXAGON, HEXAGON.map((d) => d + 30)] };
+/** The rings of five out of shape, for a system that cannot be drawn without one (P-25.3.2.3.2). */
+const LEANING = every(...SHAPES[5], [0, 60, 120, 240, 300]);
+const LEANING_FREE = every(...LEANING, [60, 120, 180, 240, 300], [0, 60, 120, 180, 240]);
+/** How far the sides of two rings may be from each other where one of them is out of shape, in degrees. */
+const OFF = 30;
+const TURNED: Record<number, number[][]> = { ...SHAPES, 5: LEANING, 6: [HEXAGON, HEXAGON.map((d) => d + 30)] };
 
 /** The rings with every bond two of them share run the other way round in each, as on a page; null where they cannot be. */
 function oriented(rings: readonly (readonly number[])[]): number[][] | null {
@@ -93,10 +97,25 @@ type Laid = { way: number[][]; spots: Spot[] };
 const NEAR = 1e-6;
 const apart = (a: number, b: number) => Math.min((a - b + 360) % 360, (b - a + 360) % 360);
 
+/**
+ * Whether two rings that share an atom and no bond lie on each other there; null where they share none. Sides that would fall together do not
+ * count: they are drawn apart a little, which puts no ring out of shape (P-25.3.2.3.2, the second example).
+ */
+function meetIn(one: readonly number[], ones: readonly number[], other: readonly number[], others: readonly number[]): boolean | null {
+  const a = one.find((x) => other.includes(x));
+  if (a === undefined) return null;
+  // (the angle inside a ring at the atom: where it begins, and how wide it is)
+  const [[from, wide], [next, far]] = ([[one, ones], [other, others]] as const).map(([ring, faces]) => {
+    const k = ring.indexOf(a);
+    return [faces[k], 180 - ((faces[k] - faces[(k + ring.length - 1) % ring.length] + 360) % 360)];
+  });
+  return (next - from + 360) % 360 < wide - 1 || (from - next + 360) % 360 < far - 1;
+}
+
 /** Every way the rings can be put down, no two on each other. */
-function layouts(way: number[][], shapes: Record<number, number[][]>): Laid[] | null {
+function layouts(way: number[][], shapes: Record<number, number[][]>, off: number, first = 0): Laid[] | null {
   const shared = way.map((r, i) => r.map((a, k) => way.findIndex((o, j) => j !== i && o.some((b, m) => b === r[(k + 1) % r.length] && o[(m + 1) % o.length] === a))));
-  const order = [0];
+  const order = [first];
   for (let i = 0; i < order.length; i++) for (const j of shared[order[i]]) if (j >= 0 && !order.includes(j)) order.push(j);
   const out: Laid[] = [];
   const spots: Spot[] = [];
@@ -118,15 +137,15 @@ function layouts(way: number[][], shapes: Record<number, number[][]>): Laid[] | 
           if (j < 0 || !spots[j]) continue;
           const [p, q] = [way[i][b], way[i][(b + 1) % way[i].length]];
           const theirs = spots[j].faces[way[j].findIndex((a, m) => a === q && way[j][(m + 1) % way[j].length] === p)];
-          // (the first one holds it; one more that it closes round to may be a little off)
-          if (apart(faces[b], (theirs + 180) % 360) > (at ? 30 : 0)) fits = false;
+          // (the first one holds it; one more that it closes round to may be `off` by so much)
+          if (apart(faces[b], (theirs + 180) % 360) > (at ? off : 0)) fits = false;
           else if (!at) at = { x: spots[j].x + ownMath.cos((theirs * Math.PI) / 180), y: spots[j].y + ownMath.sin((theirs * Math.PI) / 180) };
         }
         if (!fits || !at) continue;
         const here = at;
         if (spots.some((s) => s && ownMath.hypot(s.x - here.x, s.y - here.y) < 0.7)) continue;
-        // (rings side by side that share no bond would lie on each other's edge)
-        if (spots.some((s, j) => s && !shared[i].includes(j) && ownMath.hypot(s.x - here.x, s.y - here.y) < 1.05)) continue;
+        // (rings side by side that share no bond would lie on each other's edge; those that meet in an atom have their angles there to go by)
+        if (spots.some((s, j) => s && !shared[i].includes(j) && (meetIn(way[i], faces, way[j], s.faces) ?? ownMath.hypot(s.x - here.x, s.y - here.y) < 1.05))) continue;
         spots[i] = { ...here, faces };
         const on = put(k + 1);
         delete spots[i];
@@ -165,7 +184,7 @@ const less = (a: readonly number[], b: readonly number[]) => {
 /** How many rings stand in a horizontal row as a system is laid out (P-25.3.2.3.3 (a)); 0 where it cannot be. */
 export function longestRow(rings: readonly (readonly number[])[]): number {
   const way = oriented(rings);
-  const all = way && way.every((r) => r.length < 9) ? layouts(way, SHAPES) : null;
+  const all = way && way.every((r) => r.length < 9) ? layouts(way, SHAPES, OFF) : null;
   return Math.max(0, ...(all ?? []).map((laid) => -counts(laid)[0]));
 }
 
@@ -176,23 +195,39 @@ export type Oriented = [Numbered[] | null, Numbered[] | null, Numbered[]];
 
 /**
  * The numberings of a fused system from every orientation the rules leave, its atoms in the order of their locants. `carbon`: whether an atom
- * is one. Null where the system cannot be laid out, has a ring of more than eight atoms, or an atom inside it that is not carbon.
+ * is one. One answer, or where a ring is out of shape one for each ring put down first, which must all say the same. Null where the system
+ * cannot be laid out, has a ring of more than eight atoms, or an atom inside it that is not carbon.
  */
-export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean): Oriented | null {
+export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean): Oriented[] | null {
   const way = oriented(rings);
   if (!way || way.some((r) => r.length > 8)) return null;
-  // (whether there is a way at all is the same for its mirror image)
-  const usual = layouts(way, SHAPES);
-  const turned = !!usual && !usual.length;
-  const shapes = turned ? TURNED : free ? FREE : SHAPES;
+  // (no ring is drawn out of shape where none needs to be, P-25.3.2.3.2: only a ring of four, which the figure has square, is asked both ways,
+  // for the numbers such systems have in general use are those of it leaning; whether there is a way at all is the same for the mirror image)
+  const upright = layouts(way, SHAPES, 0);
+  if (upright?.length) {
+    const one = orientedFrom(way, free ? { ...SHAPES, 4: FREE[4] } : SHAPES, 0, [0], carbon, false);
+    return one && [one];
+  }
+  // (which ring takes up what is out of shape goes by the one put down first: each is, and all must reach a drawing and say the same)
+  const firsts = way.map((_, i) => i);
+  const from = firsts.map((i) => layouts(way, { ...SHAPES, 5: LEANING }, OFF, i));
+  if (from.some((all) => !all)) return null;
+  const turned = from.some((all) => !all!.length);
   // (a ring smaller than six would be the one out of shape, and which way is open)
   if (turned && (way.length !== 4 || way.some((r) => r.length < 6))) return null;
+  const shapes = turned ? TURNED : { ...(free ? FREE : SHAPES), 5: free ? LEANING_FREE : LEANING };
+  const out = (turned ? [firsts] : firsts.map((i) => [i])).map((some) => orientedFrom(way, shapes, OFF, some, carbon, turned));
+  return out.some((o) => !o) ? null : (out as Oriented[]);
+}
+
+/** What the rules leave of the ways the rings can be put down with one of `firsts` put down first. */
+function orientedFrom(way: number[][], shapes: Record<number, number[][]>, off: number, firsts: readonly number[], carbon: (a: number) => boolean, turned: boolean): Oriented | null {
   let best: number[] | null = null;
   let kept: { laid: Laid; counted: number[] }[] = [];
   for (const side of [way, way.map((r) => r.slice().reverse())]) {
-    const all = layouts(side, shapes);
-    if (!all) return null;
-    for (const laid of all) {
+    const all = firsts.map((first) => layouts(side, shapes, off, first));
+    if (all.some((a) => !a)) return null;
+    for (const laid of all.flatMap((a) => a!)) {
       const counted = counts(laid);
       const now = counted.slice(0, 2);
       if (best && less(best, now)) continue;
