@@ -66,6 +66,20 @@ function asRacemic(name: string): string | null {
   return to === "DL" && !front ? before + handed(rest, to) : `${before}${to}-${name.slice(m.index + all.length)}`;
 }
 
+const SMALL = /(^|[ -])([dl])-(?=(.+)$)/;
+/**
+ * "d-" and "l-" in small letters, once the sense in which light is turned and now often "D-" and "L-" typed small (P-103.1.3.1 has the capitals alone): read where
+ * both mean one compound ("l-tyrosine", "d-glucose"), refused where they mean its two hands ("l-alanine", which is (+)); null where the sign is not known.
+ */
+function small(name: string, read: (name: string) => NameRead): NameRead | null {
+  const m = SMALL.exec(name);
+  const ofD = m && !SIGNED.test(name) && SIGN_OF_D[`${name.slice(0, m.index)}${m[1]}${m[3]}`.toLowerCase()];
+  if (!m || !ofD) return null;
+  const at = m.index + m[1].length;
+  if (ofD === "-") return { stopped: { said: say.smallHand(m[2], m[3]), at, to: at + 1 } };
+  return read(`${name.slice(0, at)}${m[2].toUpperCase()}-${m[3]}`);
+}
+
 /** Most centres whose arrangements are gone through for "meso-". */
 const MOST = 8;
 const mirrored = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
@@ -134,5 +148,5 @@ export function signRead(typed: string, read: (name: string) => NameRead, readin
     const r = read(other);
     return "stopped" in r ? { stopped: { ...r.stopped, at: 0, to: name.length } } : r;
   }
-  return bySign(name, read) ?? meso(name, read, reading) ?? (asWritten && ofUnknownSign(name, asWritten, reading));
+  return small(name, read) ?? bySign(name, read) ?? meso(name, read, reading) ?? (asWritten && ofUnknownSign(name, asWritten, reading));
 }

@@ -90,3 +90,18 @@ describe("esters of sulfuric, phosphoric and thio acids, oximes as groups, and g
   // (the letter is missing; a halogen on oxygen; an ether or a group on carbon; a salt or an ester; which hydroxy group)
   it.each(["propyl butanethioate", "1-chloro-sn-glycerol", "2-methylglycerol", "2-aminoethanol sulfate", "butane-1,4-diol sulfate"])("refuses %s", (name) => expect(typeof read(name)).toBe("string"));
 });
+
+// (P-31.1.4: the free valence of a plain chain or ring has the lowest number; an acid with one group has no place for its ester, P-65.6.3.3.2)
+describe("the place before an ester's group is the group's own", () => {
+  const first = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings.map((x) => x.identity); };
+  const same = (smiles: string) => [identity(smilesInput(smiles) as never).text];
+  it.each([
+    ["2-propyl acetate", "CC(C)OC(C)=O"],
+    ["2-butyl propionate", "CCC(C)OC(=O)CC"],
+    ["3-pentyl benzoate", "CCC(CC)OC(=O)c1ccccc1"],
+    ["1-butyl acetate", "CCCCOC(C)=O"],
+    ["1-ethyl acetate", "CCOC(C)=O"],
+    ["1-methyl 2-ethyl phthalate", "COC(=O)c1ccccc1C(=O)OCC"],
+  ])("%s", (name, smiles) => expect(first(name)).toEqual(same(smiles)));
+  it.each(["2-ethyl acetate", "2-methyl acetate", "3-butyl acetate", "3-propyl benzoate", "2-ethyl butyrate", "3-cyclohexyl acetate", "2-phenyl acetate"])("%s is refused: the group has no such place", (name) => expect(readName(name)).toHaveProperty("stopped"));
+});

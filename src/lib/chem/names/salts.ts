@@ -6,7 +6,7 @@ import type { IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import type { Row } from "./table";
 import { alkaloidBefore, alkaloidSaid } from "./alkaloids";
-import { esterified } from "./derive";
+import { esterified, onlyBase } from "./derive";
 import * as say from "./refusals";
 import { CHOLINE, CHOLINE_ESTERS } from "./table/ions";
 import { BASES_ON_ACID } from "./table/alkaloids";
@@ -153,7 +153,15 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     const made = (BASES_ON_ACID[word] ?? (most > 1 ? [1, most] : [1])).flatMap((n) => across([{ n, counted: false, ways: base.ways, kind: "base" }, { ...acid, ways }]));
     return made.length ? { ways: made } : beside;
   }
-  if (!cations.length) return null;
+  if (!cations.length) {
+    // (the name of a base and that of an acid's anion, as on labels: "guanidine acetate" is the salt with one of each, P-77.1.1 has "guanidinium")
+    const acid = ionAt(last, name.length, "anion");
+    if ("stopped" in acid || acid.counted || acid.ways.some((w) => chargeOf(w) !== -1)) return null;
+    const base = read(name.slice(0, last - 1), "compound");
+    if ("stopped" in base || !base.ways.every(onlyBase)) return null;
+    const acids = acid.ways.flatMap((w) => acidOf(w) ?? []);
+    return acids.length ? { ways: across([{ n: 1, counted: false, ways: base.ways, kind: "base" }, { ...acid, ways: acids }]) } : null;
+  }
   const anion = ionAt(at, name.length, "anion");
   if ("stopped" in anion) return anion;
   const parts = [...cations, anion];

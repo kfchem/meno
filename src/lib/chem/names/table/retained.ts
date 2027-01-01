@@ -136,6 +136,8 @@ export const KEPT_PREFIXES: Row[] = [
   row("trityl", "prefix", `*C(${RING})(C2=CC=CC=C2)C3=CC=CC=C3`, "P-29.6.2.2", "general", undefined, none),
   { word: "tolyl", kind: "prefix", isomers: { o: "*C1=C(C)C=CC=C1", m: "*C1=CC(C)=CC=C1", p: "*C1=CC=C(C)C=C1" }, ...none, rule: "P-29.6.2.3", status: "general", source: "read" },
   row("phenethyl", "prefix", `*CC${RING}`, "P-29.6.3", "read"),
+  // (the 2 is the chain's, as in "2-phenylethyl")
+  row("2-phenethyl", "prefix", `*CC${RING}`, "P-29.6.3", "read"),
   row("benzhydryl", "prefix", `*C(${RING})C2=CC=CC=C2`, "P-29.6.3", "read"),
   row("anilino", "prefix", `*N${RING}`, "P-62.2.1.1.1", "preferred", ["N", ...SIX]),
   row("formamido", "prefix", "*NC=O", "P-66.1.1.4.3", "preferred", ["N", "C", ""]),
@@ -166,5 +168,8 @@ export const CLASSES: Row[] = [
   word("azide", "*N=[N+]=[N-]", "P-15.2"),
   word("isocyanate", "*N=C=O", "P-15.2"),
   word("isothiocyanate", "*N=C=S", "P-15.2"),
+  word("cyanate", "*OC#N", "P-15.2"),
+  word("thiocyanate", "*SC#N", "P-15.2"),
+  word("sulfite", "*OS(=O)O*", "P-67.1.3.1"),
   { word: "hydrogen", kind: "acid hydrogen", rule: "P-65.6.3.3.5", status: "preferred", source: "read" },
 ];
