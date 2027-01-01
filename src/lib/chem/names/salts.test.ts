@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { identity, type IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import { readName } from "./read";
+import { writeName } from "./write";
 
 const input = (smiles: string): IdentityInput => {
   const s = readSmiles(smiles);
@@ -69,4 +70,20 @@ describe("salts read by their names", () => {
 
   it.each(["sodium diacetate", "triethylammonium sodium chloride", "calcium dichloride chloride", "butyllithium", "silver acetate", "sodium methyl acetate", "sodium chloride sodium", "sodium ethanol", "methyl ethanolate", "sodium dimethyl sulfide", "ammonium disulfate", "sodium triethylammonium", "triethylammonium"])("refuses %s", (name) =>
     expect(typeof read(name)).toBe("string"));
+});
+
+describe("salts written", () => {
+  it.each([
+    ["CC(=O)[O-].[Na+]", "sodium acetate", true],
+    ["CC(=O)[O-].CC(=O)[O-].[Ca+2]", "calcium diacetate", true],
+    ["Cc1ccc(cc1)S(=O)(=O)[O-].c1cc[nH+]cc1", "pyridin-1-ium 4-methylbenzene-1-sulfonate", true],
+    ["CC(C)(C)[O-].[K+]", "potassium tert-butoxide", true],
+    ["CC[NH+](CC)CC.[Cl-]", "N,N-diethylethanaminium chloride", true],
+    ["[O-]C(=O)CCC(=O)[O-].[Na+].[K+]", "potassium sodium butanedioate", true],
+    ["NCCN.Cl.Cl", "ethane-1,2-diamine dihydrochloride", false],
+    ["CCCC[N+](CCCC)(CCCC)CCCC.[F-]", "N,N,N-tributylbutan-1-aminium fluoride", false],
+    ["CC(C)[O-].[Na+]", "sodium propan-2-olate", false],
+  ])("%s", (smiles, name, preferred) => expect(writeName(input(smiles))).toEqual({ name, preferred }));
+
+  it.each(["OC(=O)CCC(=O)[O-].[K+]", "[Na+].[Cl-]", "CCO.O", "CC(=O)[O-].[Ca+2]", "NCCC(=O)[O-].[Ag+]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 });

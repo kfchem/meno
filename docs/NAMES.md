@@ -11,6 +11,7 @@ Meno reads the name of an organic compound, and writes one, by the 2013 recommen
 - `write.ts`: `writeName(structure)` gives `{ name, preferred }`, or `{ none }`: one sentence why there is no name.
 - `table/kept.ts`: the few structures whose preferred name is a retained word that no row has.
 - `table/amino.ts`: the amino acids by their own names, each drawn in its L form.
+- `salts.ts`, `writeSalts.ts`, `table/ions.ts`: salts read and written, and their ions.
 - `refusals.ts`: the sentences.
 
 ## What is read
@@ -30,6 +31,8 @@ Rings fused together that have a name of their own (`table/fused.ts`): the hydro
 Two to six like rings joined in a row by single bonds (P-28): "1,1'-biphenyl", "2,2'-bipyridine", "1,1'-bi(cyclohexane)", and with the number of each ring before its own locants, written with `^`, "1^1,2^1:2^4,3^1-terphenyl"; also with primes alone ("1,1':4',1''-terphenyl"), by the group's name ("2,2'-bipyridyl") and "biphenyl" without places. Hydrogen is at the front ("1H,1'H-2,2'-bipyrrole"), and only where the bonds between the rings leave it needed (P-28.2.3). An ending stands after square brackets: "[1,1'-bi(cyclohexan)]-1-ol".
 
 Amino acids by their own names (P-103.1.1): the twenty of proteins, ornithine, citrulline, homoserine, homocysteine, sarcosine, beta-alanine, alloisoleucine, allothreonine, and the older norvaline and norleucine; their esters ("methyl L-alaninate", P-103.2.6) and amides ("L-prolinamide", P-103.2.7). L- and D- are capitals and say how the groups of the centre stand in space, not R or S: L-cysteine and 3-chloro-L-alanine are R (P-103.1.3.1). DL- is the racemate, and is refused beside other descriptors. Without a hand the centre is not stated; threonine and isoleucine and their allo forms still say how their two centres stand to each other. The side chain is numbered by P-103.1.2, a ring beside it by its own numbers and the chain there by Greek letters; N has its number only where there is more than one (N2 and N6 of lysine, P-103.2.1). Not read: acyl groups and peptides ("alanyl"), one ester of aspartic or glutamic acid ("1-methyl L-aspartate"), a group on the N of histidine near its chain.
+
+Salts (P-65.6.2, P-77.1): the cations, each a word, then one kind of anion. Anions of carboxylic, sulfonic and sulfinic acids, with the hydrogen or the groups an acid keeps; `olate` and `thiolate`, methoxide to butoxide, tert-butoxide, isopropoxide, phenoxide; ammonium with its groups, anilinium, `aminium`, and `ium` on the nitrogen of a ring; and the simple ions of `table/ions.ts`. The charges must cancel. Only where no number is given and there is one cation and one anion do the charges say how many ("calcium acetate"). "Hydrochloride" and its like (P-77.1.3) give the neutral base beside the acid, which is another structure than the ammonium salt. Not read: an ion alone, other metals, phosphonium and sulfonium, amide ions, hydrates, two kinds of anion.
 
 ## What a name leaves open
 
@@ -59,7 +62,9 @@ A group on the one carbon of methanamine, methanimine or methanesulfonamide has 
 
 Of chains that differ only in configuration, like centres (RR, SS) go before unlike, then R before S (P-44.4.1.12.2). This is built for up to two centres in a chain. The name is not said to be preferred where there are more, where a stated centre would be chosen over one that is not stated, where a descriptor rests on such a difference, or where a double bond of a ring is stated E or Z and the name does not say it.
 
-Not written: a fused system without a row (dibenzofuran, perimidine, names with letters in brackets), like rings joined where some are hydrogenated in part, bridged and spiro rings, ions, salts, radicals, isotopes, compounds built on another atom than carbon (hydrazines, hydroxylamines, silanes), hydrazides, amidines, carbamates and carbonates as parents, thioamides, a sulfonamide on the N of a ring, acids of phosphorus and boron, two acid halides in one structure, anhydrides, a centre on sulfur or nitrogen, and a centre whose configuration hangs on another that is not stated.
+Not written: a fused system without a row (dibenzofuran, perimidine, names with letters in brackets), like rings joined where some are hydrogenated in part, bridged and spiro rings, ions alone, zwitterions, salts with two kinds of anion or an acid only partly ionized, radicals, isotopes, compounds built on another atom than carbon (hydrazines, hydroxylamines, silanes), hydrazides, amidines, carbamates and carbonates as parents, thioamides, a sulfonamide on the N of a ring, acids of phosphorus and boron, two acid halides in one structure, anhydrides, a centre on sulfur or nitrogen, and a centre whose configuration hangs on another that is not stated.
+
+A salt is written from its ions, each named as its neutral compound with the ending changed and read back. Not said to be preferred: a base beside an acid of a halogen, a nitrogen with four groups, an `olate` made by the rule, a multiplied organic ion without a kept name, tetrafluoroborate and hexafluorophosphate.
 
 ## What is not read yet
 

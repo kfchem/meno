@@ -9,6 +9,7 @@ import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
 import { namingOf, type Naming, type Way } from "../perception/locants";
 import { CLASS, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
+import { saltWritten } from "./writeSalts";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
 import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord } from "./rings";
@@ -826,7 +827,7 @@ function natural(m: IdentityInput): boolean {
 }
 
 /** What a name cannot say here, told before any is sought. */
-function unsaid(m: IdentityInput): string | null {
+function unsaid(m: IdentityInput, fourOnN = false): string | null {
   if (!m.atoms.length) return say.noStructure;
   const seen = new Set([0]);
   for (const x of seen) for (const b of m.bonds) if (b.a === x || b.b === x) seen.add(b.a === x ? b.b : b.a);
@@ -840,16 +841,17 @@ function unsaid(m: IdentityInput): string | null {
   const bonds = m.atoms.map((a) => a.hs ?? 0);
   for (const b of m.bonds) for (const x of [b.a, b.b]) bonds[x] += b.order;
   const wide = (i: number) => /^(S|Se|Te)$/.test(m.atoms[i].el) && !m.atoms[i].charge && bonds[i] === 4;
-  if (m.atoms.some((a, i) => a.radical || !wide(i) && valencesAt(a.el, a.charge ?? 0).length && !valencesAt(a.el, a.charge ?? 0).includes(bonds[i]))) return say.noRadicals;
+  if (m.atoms.some((a, i) => a.radical || !wide(i) && !(fourOnN && a.el === "N" && bonds[i] === 4) && valencesAt(a.el, a.charge ?? 0).length && !valencesAt(a.el, a.charge ?? 0).includes(bonds[i]))) return say.noRadicals;
   return m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length ? say.noConfiguration : null;
 }
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. */
-export function drafted(input: IdentityInput): { name: string; sure: boolean } | { none: string } {
+export function drafted(input: IdentityInput, fourOnN = false): { name: string; sure: boolean } | { none: string } {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
-  const none = unsaid(m);
+  const none = unsaid(m, fourOnN);
+  if (none === say.noSeveral) return saltWritten(m, drafted, times);
   if (none) return { none };
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];
