@@ -1267,7 +1267,7 @@ export class Builder {
     const f = fragmentOf(row, structure);
     const places = new Map<string, number>();
     f.atoms.forEach((a, i) => a.locant && a.locant !== "*" && places.set(a.locant, i));
-    for (const [l, as] of Object.entries(row.also ?? {})) places.set(l, places.get(as)!);
+    for (const [l, as] of Object.entries(row.also ?? {})) places.set(l, as === "*" ? f.atoms.findIndex((a) => a.locant === "*") : places.get(as)!);
     // (a letter locant beside numbers is never left out: "chloroaniline" has its chlorine on carbon)
     const numbered = !row.amino && f.atoms.some((a) => /^\d/.test(a.locant));
     // (the O or S of an acid takes an ester's group, a word of its own: what stands right before "carbamothioate" is on N)
@@ -1444,9 +1444,10 @@ export class Builder {
         for (const { el, mass, n } of e.isotopes ?? []) out.marks = [...out.marks, { label: symbolOf({ el, mass }), locant: "", from, to: out.atoms.length, isotope: { el, mass, n: n ?? 1 } }];
         if (e.row.onRing && e.n === 1) f.atoms.forEach((x, i) => x.locant && out.places.set(x.locant, from + i));
         if (acyl) {
-          // (an amide's group is held by its N, which may have a group more: P-66.1.1.4.3; an imidic acid's by its carbon, P-65.1.7.2.2)
+          // (an amide's group is held by its N, which may have a group more: P-66.1.1.4.3; an imidic acid's by its carbon, P-65.1.7.2.2, and a sulfonimidic acid's by its sulfur, P-65.3.2.2.2)
           const n = f.atoms.findIndex((x) => x.el === "N");
-          const atom = n >= 0 && !f.joins.some((j) => j.atom === n && j.order === 2) ? from + n : e.row.at === "end" ? a : from + f.joins[0].atom;
+          const double = f.joins.some((j) => j.atom === n && j.order === 2) || f.bonds.some((b) => b.order === 2 && (b.a === n || b.b === n));
+          const atom = n >= 0 && !double ? from + n : e.row.at === "end" ? a : from + f.joins[0].atom;
           if (n >= 0) out.places.set("N", from + n);
           this.take(out, atom, 1, core, locant);
           out.join = { atom, order: 1 };
@@ -1464,7 +1465,10 @@ export class Builder {
           const second = e.n === 1 && f.atoms.some((y, j) => j < i && y.el === x.el && y.h > 0);
           const key = x.el + "'".repeat(second ? 1 : k);
           if (!out.places.has(key)) out.places.set(key, from + i);
-          if (!out.places.has(x.el + locant)) out.places.set(x.el + locant, from + i);
+          // (the second on one and the same place: N'3)
+          let own = x.el;
+          while (out.places.has(own + locant)) own += "'";
+          out.places.set(own + locant, from + i);
         });
         // (ethane's two places are alike as a ring's are, and both are a chain's ends: "ethanone" alone is acetaldehyde, "1-phenylethanone" a ketone)
         if (e.row.at === "within" && (!ring || (p.atoms.length === 2 && e.n === 1))) out.ketones.push(a);

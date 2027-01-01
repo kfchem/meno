@@ -113,5 +113,5 @@ export const CHARGE_MEANT: readonly (readonly [metal: RegExp, anion: RegExp, num
 
 /** The metals that have an ion of so many charges: "iron trichloride" is the salt that "iron(III) chloride" is. */
 export const ION_OF: ReadonlyMap<string, readonly number[]> = new Map(CHARGES.flatMap(([metals, charges]) => metals.split(" ").map((m) => [m.split(":")[0], charges] as const)));
-export const COUNTED: readonly string[] = COUNTS.map(([w]) => w);
+export const COUNT_WORDS: readonly string[] = COUNTS.map(([w]) => w);
 export const NUMERALS: readonly string[] = ROMAN;

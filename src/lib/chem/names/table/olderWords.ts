@@ -55,6 +55,14 @@ export const OLDER_WORDS: readonly Older[] = [
   [/isobutanoyl/i, "isobutyryl"],
   [/isopentanoyl/i, "isovaleryl"],
   [/(?<![a-z])salicyloyl(?=-?glycin)/i, "(2-hydroxybenzoyl)"],
+  // (the place before the nitrogen on it, "2-N-", "1-N'-", each of a list with its own: N2, N'1 of P-62.2.4.1.2; "4-N,N-dimethylamino" has the 4 of the whole group)
+  [/(?<![\d'^a-z])(\d+[a-z]?'*)-N('*)(?=-(?!oxide)|,\d+[a-z]?'*-N)/g, "N$2$1"],
+  // (P-62.2.4.1.1, P-29.6.2.3: phenylene with groups on it is benzene with their places, as "2-nitro-1,4-phenylenediamine" and "4-methyl-m-phenylene diacetate"; o and p on a phenylenediamine where that is one place)
+  [/(^|[^a-z])(ortho|meta|para)-?phenylene/gi, (_, before, side) => `${before}${side[0].toLowerCase()}-phenylene`],
+  [/(^|[^a-z])o-([a-z]+)-?p-phenylenediamin/i, "$12-$2-p-phenylenediamin"],
+  [/(^|[^a-z])([op])-([a-z]+)-?o-phenylenediamin/i, (_, before, side, group) => `${before}${side === "o" ? 3 : 4}-${group}-o-phenylenediamin`],
+  [/(^|[a-z)\]]-)(\d),(\d)-phenylene-?diamin/i, (_, before, one, two) => `${before.replace(/-$/, "")}benzene-${one},${two}-diamin`],
+  [/([a-z)\]])-(?:([1-6],[1-6])|([omp]))-phenylene(?!-?diamin)/gi, (_, before, places, side) => `${before}benzene-${places ?? ({ o: "1,2", m: "1,3", p: "1,4" } as Record<string, string>)[side.toLowerCase()]}-diyl`],
   // (the small letter of older names, where it is the D of today: of mannitol, as its bottles and its nitrate have it)
   [/^d-(?=mannitol(?: |$))/, "D-"],
   // (a space after a hyphen, as a line break leaves it, before a place, a bracket or a sugar: it says nothing; a name turned round has a comma, and keeps its own)

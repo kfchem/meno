@@ -6,7 +6,7 @@
 import type { IdentityInput } from "../identity";
 import { structureOf } from "./salts";
 import type { Row } from "./table";
-import { BY_CHARGE, CHARGE_MEANT, COUNTED, HALIDES, ION_OF, NUMERALS, SIMPLE, SPELLINGS } from "./table/simple";
+import { BY_CHARGE, CHARGE_MEANT, COUNT_WORDS, HALIDES, ION_OF, NUMERALS, SIMPLE, SPELLINGS } from "./table/simple";
 
 const plain = (name: string) => SPELLINGS.reduce((s, [from, to]) => s.replace(from, to), name.trim().toLowerCase().replace(/\s+/g, " "));
 
@@ -19,8 +19,8 @@ function withChargeSaid(name: string): string {
   if (Object.prototype.hasOwnProperty.call(BY_CHARGE, metal)) return `${BY_CHARGE[metal]} ${typed}`;
   const meant = CHARGE_MEANT.find(([m, anion]) => m.test(metal) && anion.test(rest));
   if (meant) return `${metal}(${meant[2]}) ${rest.replace(/^(?:di|tri)/, "")}`;
-  const n = COUNTED.findIndex((w, i) => i > 0 && rest.startsWith(w) && Object.prototype.hasOwnProperty.call(HALIDES, rest.slice(w.length)));
-  return n > 0 && ION_OF.get(metal)?.includes(n) ? `${metal}(${NUMERALS[n]}) ${rest.slice(COUNTED[n].length)}` : name;
+  const n = COUNT_WORDS.findIndex((w, i) => i > 0 && rest.startsWith(w) && Object.prototype.hasOwnProperty.call(HALIDES, rest.slice(w.length)));
+  return n > 0 && ION_OF.get(metal)?.includes(n) ? `${metal}(${NUMERALS[n]}) ${rest.slice(COUNT_WORDS[n].length)}` : name;
 }
 
 /** The structure such a name is of, or null. `salt` reads a salt's name whose metal has its charge said. */

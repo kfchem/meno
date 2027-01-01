@@ -11,7 +11,7 @@ import { ON_ANY_PARENT, ONE_PLACE, ONE_PLACE_FOR_RING, PERFLUORO, RING_ENDS } fr
 import { SIDES_IN_ROW } from "./table/stereo";
 import { BRIDGES, DIOXY, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
-import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
+import { THIO_CHAIN, THIO_WORDS, AZO_WORD } from "./table/everyday";
 import { FREE_VALENCES, PARENTS } from "./table/parents";
 import type { Cage } from "./cages";
 import type { Isotope } from "./isotopes";
@@ -385,11 +385,15 @@ export class Grammar {
         // ("phenylthiourea" is phenyl on thiourea; only an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3)
         const own = needsGroup(c.core) ? THIO_WORDS.exec(this.low.slice(end))?.[0] : undefined;
         if (own && !(THIO_CHAIN.test(own) && item.group !== "acid hydrogen" && isAlkyl(item.group.core) && !item.locants?.some((l) => /^N/.test(l)))) continue;
+        // ("phenylazo" is a group held by its carbon and then N=N: "aminoazobenzene" and "methylazobenzene" are azobenzenes, P-68.3.1.3.2.2)
+        if (needsGroup(c.core) && ORGANYL_AZO.test((c.core.base as { row: Row }).row.structure ?? "") && (!heldByCarbon(item.group) || (AZO_WORD.test(this.low.slice(c.end - 3)) && isAlkyl((item.group as Group).core)))) continue;
         // (where the ring is in the parent's own word, "phenylethylamine" and "phenylalanine", the places are that word's)
         const held = isPhenyl(c.core) && this.words.at(end, "functional").length > 0;
         const on = (inner: Item, locants: string[] | null) =>
           out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, ...(held ? { held } : {}), group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: needsGroup(c.core) || (locants && acylWord(c.core)) ? ("bracket" as const) : acylWord(c.core) ? ("acyl" as const) : ("row" as const) }) } } });
         if (!item.locants || !needsGroup(c.core)) on(item, null);
+        // ("S-methylsulfonimidoyl": the group is on the sulfur, said since the nitrogen could have one too, P-65.3.2.2.2)
+        else if (item.n === 1 && item.locants[0] === "S" && "row" in c.core.base && SULFONIMIDOYL.test(c.core.base.row.structure ?? "")) on({ ...item, locants: null }, null);
         // (but an alkyl group, or one in brackets of its own, said to be on nitrogen is not meant for the group after it: "N-methylphenylacetamide")
         if (item.locants) on({ ...item, locants: null, ...(item.group !== "acid hydrogen" && (isAlkyl(item.group.core) || this.low[item.to - 1] === ")") && item.locants.some((l) => /^N/.test(l)) ? { apart: true } : {}) }, item.locants);
         if (out.length > MOST_TREES) throw new OverBudget();
@@ -460,6 +464,8 @@ export class Grammar {
       this.reach(f.end);
       const core: Core = { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null };
       if (!f.elided) out.push({ end: f.end, core });
+      // ("hydrazinecarboxamide": its N is the amide's, P-68.3.1.2.4)
+      if (!f.elided && CHARGED_CHAIN.test(f.row.structure ?? "")) out.push(...this.ended({ ...core, base: { row: { ...f.row, also: undefined } } }, f.end, true).flatMap((c) => (c.core.end ? [{ ...c, core: { ...c.core, end: { ...c.core.end, locants: c.core.end.locants ?? (c.core.end.n === 1 ? ["1"] : null) } } }] : [])));
       // ("hydrazinium", "hydrazin-1-ium-2-sulfonate": a chain with a charge, P-73.1.1.2)
       else if (CHARGED_CHAIN.test(f.row.structure ?? "")) for (const e of this.ending(f.end, "ion")) if (onParent(e.ending)) out.push({ end: e.end, core: { ...core, to: e.end, end: e.ending } }, ...this.ended({ ...core, to: e.end, ium: e.ending }, e.end, false));
     }
@@ -717,6 +723,9 @@ function signed(group: Group, marks: Stereo[]): Group {
   if (!within || !marks.length || marks.some((m) => "word" in m || !m.locant || row.locants?.includes(m.locant))) return { ...group, stereo: [...marks, ...group.stereo] };
   return { ...group, items: [{ ...one, group: { ...(one.group as Group), stereo: marks } }] };
 }
+const ORGANYL_AZO = /^\*N=N$/;
+const SULFONIMIDOYL = /^\*S\(=O\)=N$/;
+const heldByCarbon = (group: Item["group"]): boolean => typeof group !== "string" && (!("row" in group.core.base) || !/^\*=?[^C=]/.test(group.core.base.row.structure ?? ""));
 const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
 const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
 
