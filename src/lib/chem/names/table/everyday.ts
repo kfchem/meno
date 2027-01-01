@@ -40,7 +40,7 @@ const PART: Row[] = [
   old("decalin", "parent", "C1CCC2CCCCC2C1", "P-31.2.3", AROUND("2", "3", "4", "4a")("1")),
   old("indan(e)", "parent", "C1CC2=CC=CC=C2C1", "P-31.2.3.3.1", FIVE("2", "3")("1")),
   old("indolin(e)", "parent", "C1CC2=CC=CC=C2N1", "P-31.2.3.3.1", FIVE("2", "3")("1")),
-  old("isoindolin(e)", "parent", "C1C2=CC=CC=C2CN1", "P-31.2.3.3.1", FIVE("1")("3", "2")),
+  old("isoindolin(e)", "parent", "C1NCC2=CC=CC=C12", "P-31.2.3.3.1", FIVE("1", "2", "3")()),
   old("chroman(e)", "parent", "C1CC2=CC=CC=C2OC1", "P-31.2.3.3.1", AROUND("3", "4", "4a")("1", "2")),
   old("isochroman(e)", "parent", "C1CC2=CC=CC=C2CO1", "P-31.2.3.3.1", AROUND("3", "4", "4a")("1", "2")),
   old("1-tetralone", "functional", "O=C1CCCC2=CC=CC=C12", "P-14.7.2", AROUND("", "1", "2", "3", "4", "4a")()),
@@ -252,6 +252,9 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
   aminotriazole: "1H-1,2,4-triazol-3-amine", aminotetrazole: "1H-tetrazol-5-amine", phenylmercaptotetrazole: "1-phenyl-1H-tetrazole-5-thiol", "triphenyltetrazolium chloride": "2,3,5-triphenyl-2H-tetrazol-3-ium chloride",
   methylthioadenosine: "5'-S-methyl-5'-thioadenosine", ribosylthymidine: "5-methyluridine",
   methyllysine: "N6-methyllysine", dimethyllysine: "N6,N6-dimethyllysine", acetyllysine: "N6-acetyllysine", nitroarginine: "Nomega-nitroarginine", farnesylcysteine: "S-farnesylcysteine", geranylgeranylcysteine: "S-geranylgeranylcysteine",
+  trimethylglycine: "betaine", trifluoromethionine: "S-(trifluoromethyl)homocysteine", methyldibromoglutaronitrile: "2-bromo-2-(bromomethyl)pentanedinitrile",
+  "4-hydroxyphenylethanolamine": "4-(2-amino-1-hydroxyethyl)phenol", "p-hydroxyphenylethanolamine": "4-(2-amino-1-hydroxyethyl)phenol",
+  "2-methyl-4-chlorophenoxyacetic acid": "(4-chloro-2-methylphenoxy)acetic acid",
   phenylethanolamine: "2-amino-1-phenylethan-1-ol", "n-methylphenylethanolamine": "2-(methylamino)-1-phenylethan-1-ol", chloroethylcyclohexylnitrosourea: "lomustine", phenylmethylpyrazolone: "5-methyl-2-phenyl-2,4-dihydro-3H-pyrazol-3-one", "octyl methoxycinnamate": "2-ethylhexyl 4-methoxycinnamate",
   diethylthiourea: "1,3-diethylthiourea", dibutylthiourea: "1,3-dibutylthiourea", diphenylthiourea: "1,3-diphenylthiourea",
   trioxazine: "trimetozine", thioxolone: "tioxolone", dithianone: "dithianon",
@@ -259,7 +262,7 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
 /** A group and "thio" with no bracket, before a name whose oxygen "thio" changes too: "propylthiouracil" is propyl on thiouracil, and could be propylthio on uracil (P-16.5.1.1). */
 export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thiouracil/;
 /** Names of their own that begin with "thio" (P-66.1.4.1.2, P-66.1.6.1.3): a group before one is on it, as another on its "thio" would have brackets (P-16.5.1.1). */
-export const THIO_WORDS = /^(?:thio|seleno)(?:urea|formamide|acetamide|benzamide|(?:iso)?nicotinamide|semicarbazide|barbituric)/;
+export const THIO_WORDS = /^(?:thio|seleno)(?:urea|carbamoyl|formamide|acetamide|benzamide|(?:iso)?nicotinamide|semicarbazide|barbituric)/;
 /** The one of them that is a chain an alkyl group would make longer. */
 export const THIO_CHAIN = /acetamide$/;
 /** A ring's group without the place it is held by, where "thio" and phenyl say a whole compound: "4-methylthiophenyl" is 4-(methylthio)phenyl. */

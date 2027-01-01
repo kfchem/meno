@@ -250,9 +250,12 @@ export class Builder {
     if (locants && locants.length !== n) this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
     return this.each(this.group(name).map((p) => (free ? freed(p, p.esters.map((e) => e.atom)) : p)), (p) => {
       let at: number[];
+      // (a carbon that has an O, N or S of its own is not the one meant where there is another: "iminodiethanol" is held by carbon 2)
+      const bears = (i: number) => p.bonds.some(({ a, b }) => (a === i && p.atoms[b].el !== "C") || (b === i && p.atoms[a].el !== "C"));
+      const other = p.open.filter((i) => !bears(i)), meant = other.length ? other : p.open;
       if (ester) at = p.esters.length === 1 + hydrogens ? Array.from({ length: n }, () => p.esters[0].atom) : this.stop(say.groupsForPlaces(1 + hydrogens, p.esters.length, on), where);
       else if (locants) at = locants.map((l, k) => p.places.get(/^(.*?)('*)$/.exec(l)![2].length === k ? l.replace(/'+$/, "") : "") ?? this.stop(say.noPlace(l, on), where));
-      else at = p.open.length === 1 || p.even ? Array.from({ length: n }, () => p.open[0]) : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
+      else at = meant.length === 1 || p.even ? Array.from({ length: n }, () => meant[0] ?? p.open[0]) : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
       // (copies held by different places go on the centre's two ends either way)
       const ways = at.every((a) => a === at[0]) ? [at] : n === 2 ? [at, [at[1], at[0]]] : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
       return this.centre(centre).flatMap((c) => {

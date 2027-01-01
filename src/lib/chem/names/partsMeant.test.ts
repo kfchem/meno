@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { smilesInput } from "../../layout/smilesInput";
+import { identity } from "../identity";
+import { readName } from "./read";
+
+const first = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings[0].identity; };
+const is = (smiles: string) => identity(smilesInput(smiles)).text;
+
+describe("places and parts a name says", () => {
+  // the two sides of the ring told apart by the oxygen on 1 or by the hydrogen on 1 and 3 (P-25.1.3, P-31.1.4.2.4)
+  it.each([
+    ["4-aminoisoindolin-1-one", "O=C1NCc2c(N)cccc12"],
+    ["7-aminoisoindolin-1-one", "O=C1NCc2cccc(N)c12"],
+    ["5-methoxyisoindolin-1-one", "O=C1NCc2cc(OC)ccc12"],
+    ["3-(4-fluoro-1-oxoisoindolin-2-yl)propanoic acid", "O=C1N(CCC(=O)O)Cc2c(F)cccc12"],
+  ])("numbers isoindoline from the carbon beside 7a: %s", (name, smiles) => expect(first(name)).toBe(is(smiles)));
+
+  it("says the same of isoindoline and of the hydro name", () => {
+    for (const at of ["4", "5", "6", "7"]) expect(first(`${at}-bromoisoindolin-1-one`)).toBe(first(`${at}-bromo-2,3-dihydro-1H-isoindol-1-one`));
+  });
+
+  // like parents about one centre, their places left out (P-15.3.2.1): each is held away from the carbon with its own group
+  it.each([
+    ["iminodiethanol", "OCCNCCO"],
+    ["oxydiethanol", "OCCOCCO"],
+    ["thiodiethanol", "OCCSCCO"],
+    ["nitrilotriethanol", "OCCN(CCO)CCO"],
+  ])("holds the copies of ethanol by their other carbon: %s", (name, smiles) => expect(first(name)).toBe(is(smiles)));
+
+  // "thiocarbamoyl" is one group with its sulfur on carbon (P-65.2.1.5), so what comes before is on its nitrogen
+  it.each([
+    ["4-(ethylthiocarbamoyl)benzoic acid", "CCNC(=S)c1ccc(cc1)C(=O)O"],
+    ["4-(N-phenylthiocarbamoyl)benzoic acid", "OC(=O)c1ccc(cc1)C(=S)Nc1ccccc1"],
+  ])("keeps thiocarbamoyl whole: %s", (name, smiles) => expect(first(name)).toBe(is(smiles)));
+
+  // names in general use that mean one compound
+  it.each([
+    ["trimethylglycine", "C[N+](C)(C)CC(=O)[O-]"],
+    ["trifluoromethionine", "NC(CCSC(F)(F)F)C(=O)O"],
+    ["methyldibromoglutaronitrile", "N#CCCC(Br)(CBr)C#N"],
+    ["4-hydroxyphenylethanolamine", "NCC(O)c1ccc(O)cc1"],
+    ["p-hydroxyphenylethanolamine", "NCC(O)c1ccc(O)cc1"],
+    ["2-methyl-4-chlorophenoxyacetic acid", "Cc1cc(Cl)ccc1OCC(=O)O"],
+  ])("reads what is meant: %s", (name, smiles) => expect(first(name)).toBe(is(smiles)));
+});
