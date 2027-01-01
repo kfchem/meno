@@ -56,3 +56,15 @@ describe("dihydroflavonols named after the flavonol", () => {
   it.each([["(2R,3R)-dihydroquercetin", "O=C1[C@H](O)[C@@H](c2ccc(O)c(O)c2)Oc2cc(O)cc(O)c12"]])("%s", (name, smiles) => expect(read(name)).toEqual([same(smiles)]));
   it("has both hands of the trans compound where none is said", () => expect(read("dihydroquercetin 3-acetate")).toEqual(read("taxifolin 3-acetate")));
 });
+
+describe("an acid's oxygen that holds a group has no hydrogen to lose", () => {
+  it.each([
+    ["O5-methyl-L-glutamate", ["COC(=O)CC[C@H](N)C(=O)[O-]"]],
+    ["L-glutamate 5-phosphate", ["OP(=O)(O)OC(=O)CC[C@H](N)C(=O)[O-]"]],
+    ["N-acetyl-L-glutamate 5-phosphate", ["OP(=O)(O)OC(=O)CC[C@H](NC(C)=O)C(=O)[O-]"]],
+    ["L-aspartate 4-phosphate", ["OP(=O)(O)OC(=O)C[C@H](N)C(=O)[O-]"]],
+    ["O,O-dimethyl O-(3-methyl-4-nitrophenyl)phosphorothioate", ["COP(=S)(OC)Oc1ccc([N+](=O)[O-])c(C)c1"]],
+    ["diethylthiophosphate", ["CCOP(=S)([O-])OCC"]],
+  ])("%s", (name, smiles) => expect(read(name)).toEqual(smiles.map(same)));
+  it("a group before a phosphonothioate is on phosphorus first", () => expect(read("O-ethyl O-(4-nitrophenyl)phenylphosphonothioate")[0]).toBe(same("CCOP(=S)(c1ccccc1)Oc1ccc([N+](=O)[O-])cc1")));
+});

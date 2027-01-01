@@ -133,8 +133,8 @@ const lopsided = (ring: readonly string[], items: Group["items"], core: Group["c
   return on.join(";") !== on.slice().reverse().join(";");
 };
 const pieceOf = ({ atoms, bonds, locants }: Bare, more: Partial<Piece> = {}): Piece => ({ atoms: atoms.map((a) => ({ ...a })), bonds: bonds.slice(), places: new Map(locants.flatMap((l, i) => (l ? [[l, i] as [string, number]] : []))), open: locants.flatMap((l, i) => (l ? [i] : [])), join: null, tail: 0, chain: 0, even: false, faults: new Set(), marks: [], esters: [], ketones: [], ...more });
-/** With the hydrogen of these acid groups gone: an anion. */
-const freed = (p: Piece, lost: readonly number[]): Piece => ({ ...p, atoms: p.atoms.map((a, i) => (lost.includes(i) ? { ...a, h: 0, charge: -1 } : a)) });
+/** With the hydrogen of these acid groups gone: an anion. One whose hydrogen a group has taken has none to lose: "O5-methyl-L-glutamate". */
+const freed = (p: Piece, lost: readonly number[]): Piece => ({ ...p, atoms: p.atoms.map((a, i) => (lost.includes(i) && p.bonds.filter((b) => b.a === i || b.b === i).length < 2 ? { ...a, h: 0, charge: -1 } : a)) });
 /**
  * Whether a chain of `tail` atoms at place `k` of a chain makes a longer one with a part of it: that one is the parent (P-44.3), but only where it holds
  * all that the parent must (P-44.1.1). "2-ethylhexan-1-ol" has seven carbons in a row, and the OH is on none of them. An alkyl group's chain begins at
