@@ -12,6 +12,7 @@ import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
+import { steroidSaid } from "./steroidNames";
 import { sugarNamed } from "./sugars";
 import { UNCLEAR } from "./table/everyday";
 import { handOfSide } from "./stereoparents";
@@ -31,6 +32,12 @@ export function readName(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
+  const steroid = steroidSaid(name);
+  if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
+  if (steroid) {
+    const of = readName(steroid);
+    return "stopped" in of ? stopped(of.stopped.said, 0, name.length) : of;
+  }
   const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens): ReturnType<typeof saltRead> & {} => {
     const chain = role === "compound" && !whole && !oxygens ? peptide(text) : null;
     if (chain) return chain;

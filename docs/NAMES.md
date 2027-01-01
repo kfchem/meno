@@ -108,16 +108,20 @@ The fifteen steroid parents of table 10.1 (P-101.2.7) are read as parents: gonan
 
 What stands between two places of a steroid is read for epoxy, epidioxy, methylenedioxy, ethylenedioxy and isopropylidenedioxy, where the name says the side of one end or both ("16alpha,17-epoxy"); without a side it is refused. Cyclo, methano, seco, des and abeo, and the kept names of single steroids (testosterone), are not read yet.
 
-### Terpenes and alkaloids
+The kept names of table 2 of 3S-4.9 are read as the semisystematic names they stand for (names/table/steroidNames.ts): testosterone, progesterone, cortisol, cortisone, corticosterone, aldosterone (the lactol, as the table has it), estradiol, estrone, estriol, androsterone, cholesterol, ergosterol, lanosterol, ecdysone, tigogenin and its kin, and cholic and lithocholic acid; deoxycholic and chenodeoxycholic acid too. They take groups ("17-methyltestosterone"), "nor", "epi" with its place, "3-O-acetyl", salts and esters. An ester of a name with several OH needs its place ("estradiol 17-acetate"), but for the acetates of cortisol and cortisone, which are at 21. A name that says E, Z, R or S for its chain takes no more groups, since these could turn the letter. Brassinolide, the D vitamins' names, and "dihydro", "deoxy" or "homo" before a kept name are not read.
 
-The other parents of Appendix 3 (P-101.2.7) are read from the same table of skeletons (perception/classSkeletons.ts), with the words in names/table/naturalParents.ts. Terpenes: abietane, bornane, cadinane, carane, caryophyllane, cedrane, dammarane, eudesmane, germacrane, guaiane, hopane, humulane, kaurane, labdane, lanostane, lupane, oleanane, pimarane, pinane, taxane, thujane, trichothecane, ursane. Alkaloids: aconitane, aporphine, aspidospermidine, berbine, cinchonan, corynan, crinan, curan, emetan, ergoline, formosanan, galanthan, matridine, morphinan, senecionan, solanidane, sparteine, spirosolane, strychnidine, tropane, yohimban. Not read: ibogamine (the hand of its nitrogen is not settled by the figure), menthane (not in the table of skeletons) and the 17 and 20 of labdane (not numbered there).
-
-Alpha and beta are read on the rings that `RINGS_OF` and `AS_STEROIDS` list, and at 8 of cinchonan; on the other parents the hands are said by R and S. "Didehydro", "tetradehydro" and "hexadehydro" put a double bond between each two places given (P-101.6). "Ent-" turns every hand of the whole name (P-101.8.1), and may stand before the parent where nothing before it says a hand; after a side or a hand it is refused. `writeClassName` does not write these parents yet.
+A printed systematic name that leaves out the ring carbons its groups leave without hydrogen (10 and 13 of a steroid, 17 with two groups, 4a of a naphthalene) is read: no double bond of the ring can be at them, so they count as the places of hydro prefixes do.
 
 - Sides (P-101.2.6): "17beta", "17-beta", "17β" and "17b" are one place, and so are xi and alpha; before the parent ("5alpha-"), before a group or an ending, and in brackets before the name ("(3beta,5alpha)-"). They are read on rings A to D; elsewhere R and S say the hand. Two sides at one place that do not go together are refused.
 - Double bonds: "-5-en-", "-1,3,5(10)-triene", "-8(14)-ene"; 28 and 29 on a chain are read as 24^1 and 24^2.
 - "19-nor", "A-nor" (P-101.3.1), "D-homo", "17a-homo" (P-101.3.2).
 - Not read: seco, cyclo, abeo, des and ent.
+
+### Terpenes and alkaloids
+
+The other parents of Appendix 3 (P-101.2.7) are read from the same table of skeletons (perception/classSkeletons.ts), with the words in names/table/naturalParents.ts. Terpenes: abietane, bornane, cadinane, carane, caryophyllane, cedrane, dammarane, eudesmane, germacrane, guaiane, hopane, humulane, kaurane, labdane, lanostane, lupane, oleanane, pimarane, pinane, taxane, thujane, trichothecane, ursane. Alkaloids: aconitane, aporphine, aspidospermidine, berbine, cinchonan, corynan, crinan, curan, emetan, ergoline, formosanan, galanthan, matridine, morphinan, senecionan, solanidane, sparteine, spirosolane, strychnidine, tropane, yohimban. Not read: ibogamine (the hand of its nitrogen is not settled by the figure), menthane (not in the table of skeletons) and the 17 and 20 of labdane (not numbered there).
+
+Alpha and beta are read on the rings that `RINGS_OF` and `AS_STEROIDS` list, and at 8 of cinchonan; on the other parents the hands are said by R and S. "Didehydro", "tetradehydro" and "hexadehydro" put a double bond between each two places given (P-101.6). "Ent-" turns every hand of the whole name (P-101.8.1), and may stand before the parent where nothing before it says a hand; after a side or a hand it is refused. `writeClassName` does not write these parents yet.
 
 ## What a name leaves open
 

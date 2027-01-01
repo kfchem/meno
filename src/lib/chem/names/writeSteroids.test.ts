@@ -67,7 +67,7 @@ const KNOWN: readonly (readonly [what: string, smiles: string, hands: string, na
   ["lithocholamide", "C1CC(O)CC2CCC3C(C12(C))CCC4(C)C3CCC4C(C)CCC(=O)N", "2R 5R 8R 9S 10S 14R 16S 19R 20R", "3\u03b1-hydroxy-5\u03b2-cholan-24-amide"],
   ["lithocholonitrile", "C1CC(O)CC2CCC3C(C12(C))CCC4(C)C3CCC4C(C)CCC#N", "2R 5R 8R 9S 10S 14R 16S 19R 20R", "3\u03b1-hydroxy-5\u03b2-cholane-24-nitrile"],
   ["testosterone propionate", "C1CC(=O)C=C2CCC3C(C12(C))CCC4(C)C3CCC4(OC(=O)CC)", "8R 9S 10R 14S 16S 19S", "3-oxoandrost-4-en-17\u03b2-yl propanoate"],
-  ["estradiol diacetate", "C1=CC(OC(=O)C)=CC2CCC3C(C1=2)CCC4(C)C3CCC4(OC(=O)C)", "11R 12S 16S 18S 21S", "none: Meno has no name for this structure."],
+  ["estradiol diacetate", "C1=CC(OC(=O)C)=CC2CCC3C(C1=2)CCC4(C)C3CCC4(OC(=O)C)", "11R 12S 16S 18S 21S", "estra-1,3,5(10)-triene-3,17\u03b2-diyl diacetate"],
   ["cholesteryl benzoate", "C1CC(OC(=O)C5=CC=CC=C5)CC2=CCC3C(C12(C))CCC4(C)C3CCC4C(C)CCCC(C)C", "2S 16S 17S 18R 22R 24S 27R 28R", "cholest-5-en-3\u03b2-yl benzoate"],
   ["hydrocortisone acetate", "C1CC(=O)C=C2CCC3C(C12(C))C(O)CC4(C)C3CCC4(O)C(=O)COC(=O)C", "8S 9S 10R 12S 15S 17S 20R", "11\u03b2,17-dihydroxy-3,20-dioxopregn-4-en-21-yl acetate"],
   ["digitoxigenin", "C1CC(O)CC2CCC3C(C12(C))CCC4(C)C3(O)CCC4C5=CC(=O)OC5", "2S 5R 8R 9S 10S 14R 16S 20R", "3\u03b2,14-dihydroxy-5\u03b2-card-20(22)-enolide"],

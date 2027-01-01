@@ -126,6 +126,8 @@ function choices(room: number[], n: number, from = 0): number[][] {
   return out;
 }
 
+/** The ring carbons that the groups at these places leave without hydrogen: no double bond of the ring can be there. */
+const fullOf = (r: Bare, places: readonly string[]) => r.atoms.flatMap((a, i) => (a.el === "C" && a.h > 0 && r.locants[i] && places.filter((l) => l === r.locants[i]).length >= a.h ? [i] : []));
 const sided = (all: NonNullable<Piece["steroids"]>, more: NonNullable<Piece["steroids"]>[number]["sides"][number]) => all.map((s, i) => (i ? s : { ...s, sides: [...s.sides, more] }));
 
 export class Builder {
@@ -434,7 +436,7 @@ export class Builder {
   }
 
   /** The parent with its ending; `every`: a ring in all its forms, where the name leaves its hydrogen out. */
-  private core({ core, hydro = [] }: Group, every = false): Piece[] {
+  private core({ core, hydro = [], items }: Group, every = false): Piece[] {
     const { base } = core;
     let out: Piece[];
     if ("rings" in base) return this.assembly(base, core, hydro, every);
@@ -442,7 +444,7 @@ export class Builder {
     if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
     if (set) {
       const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
-      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], every));
+      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], every, items));
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row).map((row) => this.ofRow(row, s, core.hand)));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
@@ -534,7 +536,7 @@ export class Builder {
         return core.end ? this.ended(p, core.end, core) : [p];
       }
       const usual = "row" in of && of.row.hydrogen ? many.map((k) => named(of.row.hydrogen!, k)) : [];
-      return this.withHydrogen(r, core, hydro, usual, every);
+      return this.withHydrogen(r, core, hydro, usual, every, []);
     });
   }
 
@@ -558,7 +560,7 @@ export class Builder {
    * A ring with as many double bonds as it can have, by the hydrogen its name gives: the atoms indicated, those the hydro prefixes and a suffix
    * take out of the double bonds; where one more has to be and the name does not say which, every way (P-14.7, P-31.2.2).
    */
-  private withHydrogen(ring: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[], every: boolean): Piece[] {
+  private withHydrogen(ring: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[], every: boolean, items: Group["items"]): Piece[] {
     const r = { ...ring, atoms: this.bonded(ring.atoms, core, (l) => ring.locants.indexOf(l)) };
     const high = new Set((core.high ?? []).map(([l]) => r.locants.indexOf(l)));
     const on = this.said(core.from, core.to);
@@ -590,6 +592,12 @@ export class Builder {
         });
       };
       let ways = sets(loose);
+      // (printed names leave out the carbons whose groups leave them no hydrogen, 10 and 13 of a steroid: no double bond can be at one of them)
+      if (!loose && hydro.length) {
+        const full = fullOf(r, [...items.flatMap((x) => x.locants ?? []), ...(need ? (locants ?? []) : [])]);
+        const filled = full.some((i) => !given.has(i)) ? sets(0, new Set([...given, ...full])) : [];
+        if (filled.length) ways = filled;
+      }
       if (!ways.length && !said.length && hydro.every((h) => h.n % 2 === 0)) {
         // (joined rings may each have one)
         let more = 0;
