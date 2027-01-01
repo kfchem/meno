@@ -67,7 +67,7 @@ export const noClass = (name: string) => no(CLASSES[name] ?? `this kind of ${nam
 export const noIons = no("ions");
 export const noRadicals = no("radicals and atoms of an unusual valence");
 export const noOpen = no("structures with open places or groups only named");
-export const noIsotopes = no("structures with isotopes");
+export const noIsotopes = "Meno does not yet know how to say in a name where the isotopes of this structure are.";
 export const noSeveral = no("salts and structures of several parts");
 export const noRepeats = no("repeating units without a count");
 export const noRing = no("this ring system");
