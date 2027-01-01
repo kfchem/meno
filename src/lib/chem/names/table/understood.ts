@@ -1,4 +1,5 @@
 import { AMINO_ACYLS } from "./amino";
+import { KNOWN_NAMES } from "./knownNames";
 import { OLDER_WAYS } from "./olderSpellings";
 import { RING_ENDS } from "./others";
 import { ON_THE_OXO } from "./wordsApart";
@@ -154,7 +155,47 @@ const CARBAMOYLATED: Understood[] = ([["threonyl", "[(1S,2R)-1-carboxy-2-hydroxy
   { at: new RegExp(`^(?:L-)?(?:${acyl}-?carbamoyl|carbamoyl-?(?:L-)?${acyl})(?=[- ]?(?:amp$|adenylate$|adenosine 5'-(?:mono)?phosphate$))`, "i"), as: [`${as}carbamoyl`] },
 ]);
 
+/** What may stand before a name read otherwise: its sign, or its hand as the rules write it. */
+const SIGNED = "((?:\\((?:[+-]|[RS]|RS|\\+/-)\\)-)?)";
+const ACYLS = "(?:[a-z]+oyl|acetyl|formyl|propionyl|butyryl|succinyl|malonyl)";
+/** Amino and hydroxy acids whose groups have no place, or only a letter. */
+const ACIDS_IN_USE: Understood[] = [
+  // (P-103.2.1: the ring is in the place of phenylalanine's; the letter before "naphthyl" is the ring's own, and beta is its place 2)
+  { at: new RegExp(`^(?:beta|\u03b2)-naphthyl-?${HAND}alanine$`, "i"), as: ["3-(naphthalen-2-yl)-$1alanine", "3-(naphthalen-1-yl)-$1alanine"] },
+  { at: new RegExp(`^(?:alpha|\u03b1)-naphthyl-?${HAND}alanine$`, "i"), as: ["3-(naphthalen-1-yl)-$1alanine"], others: true },
+  // (glycine's carbon has both groups: of the methyl group the letter says it, and the aryl group is on no nitrogen then)
+  { at: new RegExp(`^${SIGNED}(?:alpha|\u03b1)-methyl-?((?:\\d-[a-z]+)?phenyl)glycine$`, "i"), as: ["$12-amino-2-($2)propanoic acid"], others: true },
+  // (what tyrosine becomes, and its salt's hands)
+  { at: new RegExp(`^${HAND}dihydroxyphenylalanine$`, "i"), as: ["3,4-dihydroxy-$1phenylalanine"], others: true },
+  // (the ring at the chain's end, as phenylalanine has it)
+  { at: new RegExp(`^${HAND}((?:(?:\\d(?:,\\d)*|[omp])-[a-z]+)?phenyl)-?lact(ic acid|ate)$`, "i"), as: ["$13-($2)lact$3"], others: true },
+  // (3AA-4: of two nitrogens the letter says which one has the acyl group; on carbon none is meant)
+  ...([["alpha|\u03b1", "alpha", "lys|ornith|argin"], ["delta|\u03b4", "delta", "ornith"], ["epsilon|\u03b5", "epsilon", "lys"]] as const).map(([said, letter, acids]) => ({
+    at: new RegExp(`^(?:${said})-(${ACYLS})-?${HAND}((?:${acids})in(?:e|ate))`, "i"), as: [`N${letter}-$1-$2$3`],
+  })),
+  // (the first letter is the acyl group's own, and the group is on nitrogen in an ion as in the acid)
+  { at: /^((?:alpha|beta|gamma|[\u03b1-\u03b3])-(?:[DL]-)?(?:glutam|aspart)yl)(-?(?:[DL]-)?(?:[a-z]+inate|glutamate|aspartate|tryptophanate)\(\d-\))$/i, as: ["N-($1)$2"] },
+];
+
+/** Cholesterol's esters by an acyl group in front: one hydroxy group, and the one place there is for it. */
+const ACYL_STEROLS: Understood[] = [{ at: new RegExp(`^(?:\\(([a-z-]*${ACYLS})\\)|(${ACYLS}))-?(cholesterol)$`, "i"), as: ["3-O-($1$2)$3"] }];
+
+/** The phosphates of medicines that are nucleosides, or stand for one: on the hydroxy group of the chain's end, the only one each has. */
+const ONE_HYDROXY = { zidovudine: "zidovudine|azidothymidine|azt", lamivudine: "lamivudine|3tc", stavudine: "stavudine", didanosine: "didanosine", acyclovir: "acyclovir|aciclovir" } as const;
+const PHOSPHATED = [["(?:mono)?", "(phosphonooxy)"], ["di", "{[hydroxy(phosphonooxy)phosphoryl]oxy}"], ["tri", "[(hydroxy{[hydroxy(phosphonooxy)phosphoryl]oxy}phosphoryl)oxy]"]] as const;
+const PHOSPHATES_OF_MEDICINES: Understood[] = Object.entries(ONE_HYDROXY).flatMap(([known, said]) => PHOSPHATED.map(([count, group]) => ({
+  at: new RegExp(`^(?:${said})[- ](?:5'-)?${count}phosphate$`, "i"),
+  as: [KNOWN_NAMES[known].replace("(hydroxymethyl)", `[${group}methyl]`).replace("(2-hydroxyethoxy)", `[2-${group}ethoxy]`).replace("3'-deoxythymidine", `3'-deoxy-5'-O-${group.slice(1, -1).replace(/oxy$/, "")}thymidine`)],
+})));
+
+/** An acyl group with two places or more and no brackets, before a ring with one nitrogen: the places are its own, for the ring's would ask for one of its own too (P-14.3.4). */
+const ACYL_ON_RING: Understood[] = [{ at: new RegExp(`^${SIGNED}(\\d[\\d,]*-[^()\\s]*-[2-9]-[a-z]+(?:butyryl|propionyl|valeryl|anoyl))(pyrrolidine|piperidine)$`, "i"), as: ["$11-($2)$3"], others: true }];
+
 export const UNDERSTOOD: readonly Understood[] = [
+  ...ACIDS_IN_USE,
+  ...ACYL_STEROLS,
+  ...PHOSPHATES_OF_MEDICINES,
+  ...ACYL_ON_RING,
   // (a group before "thiol" is on the SH group, P-63.1.5: no ring of five atoms, whose name would end in "e")
   { at: /^2-propenyl-1-(thiol)$/i, as: ["prop-2-ene-1-$1"] },
   { at: /^(\S*yl|nitroso)-?thiol$/i, as: ["($1)sulfane"] },
