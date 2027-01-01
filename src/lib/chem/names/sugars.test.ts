@@ -7,6 +7,10 @@ const first = (name: string) => {
   const r = readName(name);
   return "stopped" in r ? r.stopped.said : r.readings[0].identity;
 };
+const last = (name: string) => {
+  const r = readName(name);
+  return "stopped" in r ? r.stopped.said : r.readings[r.readings.length - 1].identity;
+};
 const all = (name: string) => {
   const r = readName(name);
   return "stopped" in r ? 0 : r.readings.length;
@@ -110,9 +114,10 @@ const SAME: [string, string][] = [
 ];
 
 describe("sugars", () => {
-  it.each(HAND)("%s", (name, smiles) => expect(first(name)).toBe(identity(fromSmiles(smiles) as never).text));
-  it.each(SAME)("%s is the systematic name's compound", (name, systematic) => expect(first(name)).toBe(first(systematic)));
-  it("gives the chain first and then the rings where no ring is said", () => {
+  // (the lines without a ring are the chain's; a name that says no ring has it as its last reading)
+  it.each(HAND)("%s", (name, smiles) => expect(/^[A-Z]1/.test(smiles) ? first(name) : last(name)).toBe(identity(fromSmiles(smiles) as never).text));
+  it.each(SAME)("%s is the systematic name's compound", (name, systematic) => expect([first(name), last(name)]).toContain(first(systematic)));
+  it("gives the rings and then the chain where no ring is said", () => {
     expect([all("D-glucose"), all("aldehydo-D-glucose"), all("D-glucopyranose"), all("2,3,4,5,6-penta-O-acetyl-D-glucose")]).toEqual([3, 1, 1, 1]);
   });
   it("reads a name with a capital at its beginning", () => {
