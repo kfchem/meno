@@ -15,6 +15,7 @@ import { allylsLeft, structureInputOf } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { blockOf } from "./blocks3d";
+import { reactionDrawing } from "./reactionDrawn";
 import { isomersDrawnOn, statedOnDrawing, type WrittenFrom } from "./isomersOnDrawing";
 import { keepGiven } from "./givenKept";
 import { type AfterSpace, smilesOf, smilesLaidOut, type SmilesLaidOut, turn, marksLaidOut, type MarkById, ownSmilesPlaced, type NotShown } from "./smilesLaidOut";
@@ -35,8 +36,16 @@ export async function structureFromSmiles(text: string, style?: DrawingStyle, af
   return open && open !== OPEN_NOT_TOLD ? { ...drawn, stereoOpen: open } : drawn;
 }
 
-/** `structureFromSmiles`, not waiting for the stereo it leaves open: that is asked once it is on the page (`Arrived.opens`). Dropped with `signal`. */
+/**
+ * `structureFromSmiles`, not waiting for the stereo it leaves open: that is asked once it is on the page (`Arrived.opens`). Dropped with
+ * `signal`. The one door of a SMILES typed, pasted or in a list; a reaction SMILES comes with its arrow and "+" signs (./reactionDrawn).
+ */
 export async function smilesArriving(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<Arrived> {
+  const reaction = await reactionDrawing(text, smilesDrawing, { style, after, signal });
+  if (reaction) {
+    const { compounds: _of, ...drawn } = reaction;
+    return { ...drawn, opens: opensDrawn({ atoms: drawn.atoms, bonds: drawn.bonds }) };
+  }
   const drawn = await smilesDrawing(text, style, after, signal);
   return { ...drawn, opens: opensDrawn(drawn) };
 }

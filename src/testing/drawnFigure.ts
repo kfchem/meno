@@ -39,6 +39,8 @@ export function figureOfSvg(svg: string): FigureDrawn {
   const ink = (c: string | undefined) => (!c || c === "none" ? null : c.length === 7 ? `${c}ff` : c);
   const paths: FigurePath[] = [];
   const letters: FigureLetter[] = [];
+  // (the line of text a `tspan` goes on with: it says its own place along it, and nothing else)
+  let line = { y: 0, size: 0 };
   for (const [, name, tag, text] of svg.matchAll(/<([a-zA-Z]+)\b([^>]*)>([^<]*)/g)) {
     if (NOT_DRAWN.has(name)) continue;
     const dash = !!attr(tag, "stroke-dasharray");
@@ -52,14 +54,16 @@ export function figureOfSvg(svg: string): FigureDrawn {
       paths.push({ fill: ink(attr(tag, "fill")), stroke: ink(attr(tag, "stroke")), width: num(tag, "stroke-width") * k || 1, d, dash });
     } else if (name === "circle") {
       paths.push({ fill: ink(attr(tag, "fill")), stroke: ink(attr(tag, "stroke")), width: num(tag, "stroke-width") * k || 1, d: circleSteps(X(num(tag, "cx")), Y(num(tag, "cy")), num(tag, "r") * k), dash });
-    } else if (name !== "text") {
+    } else if (name !== "text" && name !== "tspan") {
       throw new Error(`a part of a drawing this does not read: ${name}`);
     } else {
-      const size = num(tag, "font-size") * k;
+      if (name === "text") line = { y: Y(num(tag, "y")), size: num(tag, "font-size") * k };
+      else if (/\s(?!x=)[\w-]+=/.test(tag)) throw new Error(`a piece of text that says more than its place: ${tag}`);
+      const { y, size } = line;
       const anchor = attr(tag, "text-anchor");
       let x = X(num(tag, "x")) - (anchor === "middle" ? 0.5 : anchor === "end" ? 1 : 0) * [...text].reduce((t, c) => t + wide(c) * size, 0);
       for (const c of text) {
-        letters.push(letterAt(c, x, Y(num(tag, "y")), size));
+        letters.push(letterAt(c, x, y, size));
         x += wide(c) * size;
       }
     }

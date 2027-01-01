@@ -186,7 +186,7 @@ in a list alike, by the callers that keep what it says (`readSmiles`,
 What Meno does not hold is named in one sentence with the drawing, never
 dropped with no word: the layout (a SMILES is laid out anew), wavy bonds,
 bonds lent to a metal, hydrogen bonds, repeat units' brackets, data, the
-grouping of parts, the R groups' own structures, search conditions, lone
+grouping of parts (read of a reaction, below), the R groups' own structures, search conditions, lone
 pairs, labels of atoms that are elements - and a group of a centre with no
 configuration written, or a radical the hydrogens leave no room for.
 A block that names an atom the SMILES does not have, puts one in two groups
@@ -198,8 +198,48 @@ It is written by Copy as SMILES alone, and only where a structure has a
 centre in an AND or OR group or an R with a number: the groups, numbered by
 their first atoms, and the numbers. Every other structure has the text it
 would have without one. Whatever compares structures by a SMILES or keeps
-one as a key - the structures table, a conversation, a reaction SMILES - has
+one as a key - the structures table, a conversation, a reaction SMILES copied - has
 the text without a block, and says the group is not written in it.
+
+### A reaction SMILES
+
+"reactants>agents>products" - typed, pasted, a line of a list, or put down
+by a conversation - comes in as an RXN file of the same reaction does: the
+reactants with a "+" between each two, the arrow, the agents over it, the
+products, its atom classes kept as map numbers, one step to undo. It is read
+by `lib/chem/reactionSmiles.ts` from the language's published manual
+(Daylight Theory Manual, chapter 3.5, *Reaction SMILES and Reaction SMARTS*)
+into its compounds, each a SMILES Meno reads and draws as it does one alone
+(`chem/reactionDrawn.ts`), and set out by the RXN reader's own layout
+(`utils/importers` `schemeSetOut`). Laid out by a plugin chosen for SMILES,
+each compound is asked of it. A text is a reaction where its first word has
+two `>` or more outside brackets, the `->` of a lent bond not one; one alone
+is a slip in a structure's SMILES, refused as it was.
+
+- **A side may be empty**, as the manual has it: `CCO>>` is an arrow with
+  nothing past it. `>>` alone holds nothing to draw, and is refused.
+- **A dot** parts compounds. Two parts one ring number bonds, `C1.C1`, are
+  one; a ring number does not go across a `>`. Ions side by side whose
+  charges add up to nothing are one salt, with no "+" between them:
+  `[Na+].[I-]`. The manual leaves which parts belong together unsaid; that
+  one is Meno's rule, as a drawing's ions are read, and `f:` in the block
+  after the text says it otherwise.
+- **The block between bars** is read of the whole text, its atoms and parts
+  counted from 0 through the reactants, the agents and the products as they
+  are written. `f:0.1,5.6` makes parts 0 and 1 one compound, and 5 and 6;
+  with it, no salt is put together besides. Parts of two sides are refused.
+- **Several steps** in one text, `A>>B>>C`, are refused: the manual's
+  reaction has two `>`, and an RXN file holds one reaction too. So does Copy
+  as SMILES, which copies one step at a time.
+- **A compound that cannot be read or laid out** and the reaction is not put
+  down: never short of one unsaid. A fault says its side and has its place in
+  the whole text; what a drawing does not show says whose it is, "Reactant
+  2: ...".
+
+In a list of SMILES a line may be a reaction: all are then put down as
+drawings, one under another, each name as words before its line, and not as a
+set, which holds structures and no arrow. Copied again, a reaction Copy as
+SMILES wrote is the same text (`chem/reactionDrawn.test.ts`).
 
 ### SMARTS
 
@@ -1859,7 +1899,7 @@ As this part of step 5 was built (#155, from main beside step 3):
     pair, U+FFFE and U+FFFF) is drawn as the replacement character, so
     the file is well-formed whatever was pasted.
     The SVG carries the letters it uses of the typefaces Meno ships:
-    IBM Plex Sans (regular, italic, bold, bold italic; SIL Open Font
+    IBM Plex Sans (regular, medium, semibold, bold, each with its italic; SIL Open Font
     License) and, for a character it has not, IBM Plex Sans JP. For each
     face used, one `@font-face` rule in the file's `<defs>` holds a
     subset of it - only the glyphs of the characters the text uses, and

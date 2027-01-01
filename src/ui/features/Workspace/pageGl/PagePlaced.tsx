@@ -115,31 +115,43 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
   const [version, setVersion] = useState(0);
   const dirty = useRef(true);
   const boxes = useRef<readonly Rect[]>([]);
-  // (those on their way in, and those going; each as it was last drawn; and since when the page is there: what a file opened or a tab
-  //  chosen shows, and a page not yet seen, is there at once - as the anchors of its molecules are, some frames after it)
+  // (those on their way in, and those going; each as it was last drawn; and what the page held as it was opened: what a file opened or a tab
+  //  chosen shows, and a page not yet seen, is there at once, however long after it - a molecule's anchor is there only once it is drawn)
   const coming = useRef(new Map<string, OnWay>());
   const leaving = useRef(new Map<string, Leaving>());
   const last = useRef(new Map<string, Drawn>());
   const store = useEditorStore();
   const pageSeen = usePageSeen();
   const pageKey = useEditor((s) => s.pageKey);
-  const since = useRef(0);
+  const opened = useRef<{ molecules3d: unknown; model: unknown } | null>(null);
+  /** Another page come, and no frame of it drawn yet: what was placed on the one before goes with it. */
+  const turned = useRef(false);
   useLayoutEffect(() => {
-    since.current = performance.now();
-  }, [pageKey]);
+    const { molecules3d, model } = store.getState();
+    opened.current = { molecules3d, model };
+    turned.current = true;
+    // (and what was on its way on the page before goes with that page)
+    dirty.current = true;
+    invalidate();
+    coming.current.clear();
+    leaving.current.clear();
+  }, [pageKey, store, invalidate]);
   const registry = useMemo<Registry>(
     () => ({
       set: (key, p, by) => {
-        const atOnce = store.getState().presenting != null || !pageSeen() || performance.now() - since.current < DURATION.move * 1000;
+        const now = store.getState();
+        const atOnce = now.presenting != null || !pageSeen();
         const was = placed.current.get(key);
         if (p) {
           const its = [...leaving.current].find(([k, l]) => k === key || l.by === by);
           if (its) leaving.current.delete(its[0]);
-          if (!was && !atOnce && (its || p.eased === "whole")) coming.current.set(key, { strength: its?.[1].strength ?? 0 });
+          // (the page's molecules and drawings as it was opened with them: what is placed comes with it)
+          const asOpened = opened.current?.molecules3d === now.molecules3d && opened.current?.model === now.model;
+          if (!was && !atOnce && (its || (p.eased === "whole" && !asOpened))) coming.current.set(key, { strength: its?.[1].strength ?? 0 });
           placed.current.set(key, p);
         } else {
           const drawn = last.current.get(key);
-          if (was?.eased && drawn && !atOnce) leaving.current.set(key, { strength: coming.current.get(key)?.strength ?? 1, drawn, by, control: was.control, raised: was.raised });
+          if (was?.eased && drawn && !atOnce && !turned.current) leaving.current.set(key, { strength: coming.current.get(key)?.strength ?? 1, drawn, by, control: was.control, raised: was.raised });
           for (const of of [placed, where, coming, last]) of.current.delete(key);
         }
         dirty.current = true;
@@ -159,6 +171,7 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
     return to > now ? Math.min(to, now + step) : Math.max(to, now - step);
   };
   useFrame((_, dt) => {
+    turned.current = false;
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1;
     const dpr = gl.getPixelRatio();
     if (zoom !== view.current.zoom || dpr !== view.current.dpr) {

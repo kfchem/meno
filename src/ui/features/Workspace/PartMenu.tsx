@@ -935,7 +935,7 @@ export default function PartMenu({
    * Whether the labels of the atoms it is on are bold (docs/EDITOR-2D.md, *Label weight*) - null, where not all alike - and all of them
    * set so, or regular; unset, where none of them has a label: a corner's carbon.
    */
-  labelWeight?: { bold: boolean | null; set: (bold: boolean) => void };
+  labelWeight?: { bold: boolean | null; names: [string, string]; set: (bold: boolean) => void };
   onClose: () => void;
 }) {
   const host = useHost();

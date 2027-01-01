@@ -122,9 +122,10 @@ describe("a SMILES refused: its code, its place and its words", () => {
   }
 
   it("has an example for every code, and no code without one", () => {
-    // (and a fault in the block between bars after a SMILES, which only a caller that keeps what it says reads: ./smilesBlock.test)
-    expect([...new Set(REFUSALS.map(([code]) => code)), "block"].sort()).toEqual([...SMILES_ERROR_CODES].sort());
-    expect(SMILES_ERROR_CODES).toHaveLength(37);
+    // (and a fault in the block between bars after a SMILES, which only a caller that keeps what it says reads: ./smilesBlock.test; and a
+    //  reaction's, which is read by its own reader: ./reactionSmiles.test)
+    expect([...new Set(REFUSALS.map(([code]) => code)), "block", "reaction"].sort()).toEqual([...SMILES_ERROR_CODES].sort());
+    expect(SMILES_ERROR_CODES).toHaveLength(38);
   });
 
   it("gives the first fault in the text, where there are two", () => {

@@ -29,10 +29,10 @@ export function turnedOnBond(label: string): string[] {
 
 /**
  * The texts a label on a bond at its right may be kept as, its charge written where a label is drawn turned round has it: first, or at the
- * onium with the rest of the chain after it - -O2CCH2 is CH2CO2-, Me3N+CH2 CH2NMe3+. None for one with no charge there.
+ * onium with the rest of the chain after it - -O2C is CO2-, (2-)O3P PO3(2-), -O2CCH2 CH2CO2-, Me3N+CH2 CH2NMe3+. None for one with no charge there.
  */
 export function turnedWithSign(label: string): string[] {
-  const m = /^()([+\u2212-])([A-Z(].*)$/.exec(label) ?? /^([^()]*)(\+)([A-Z(].*)$/.exec(label);
+  const m = /^()([+\u2212-]|\(\d[+\u2212-]\))([A-Z(].*)$/.exec(label) ?? /^([^()]*)(\+)([A-Z(].*)$/.exec(label);
   if (!m || /[+\u2212-]$/.test(label)) return [];
   const letters = m[1] + m[3];
   return [...new Set([...turnedRound(letters), turnedByAtom(letters)])].map((text) => text + m[2]);

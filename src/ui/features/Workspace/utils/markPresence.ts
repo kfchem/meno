@@ -153,13 +153,17 @@ export class MarkPresence<T extends { id: number }, P = unknown> {
       }
       const look = this.look(item);
       const formed = k?.look.form === look.form;
-      if (k && (how.hand || (formed && k.look.colour === look.colour) || how.same?.(k.item, item))) {
+      const same = !!k && !!how.same?.(k.item, item);
+      const recoloured = k?.look.colour !== look.colour;
+      // (its colours, where they are told, go over by themselves, whatever else of it does: an arrow with branches given another)
+      const painted = recoloured && (formed || same) && !!k?.look.paints && !!look.paints;
+      if (k && (how.hand || (!painted && (same || (formed && !recoloured))))) {
         this.here.set(item.id, { ...k, item, look, way: how.hand ? undefined : this.wayTo(k, item, now, how), ...(how.hand ? { paint: undefined } : {}) });
         continue;
       }
-      if (k && formed && k.look.paints && look.paints) {
-        const from = this.paintsOf(k, now) ?? paintsIn(k.look.paints, how.own?.(k.item));
-        this.here.set(item.id, { ...k, item, look, way: this.wayTo(k, item, now, how), paint: { from, to: paintsIn(look.paints, how.own?.(item)), at: now } });
+      if (k && painted) {
+        const from = this.paintsOf(k, now) ?? paintsIn(k.look.paints!, how.own?.(k.item));
+        this.here.set(item.id, { ...k, item, look, way: this.wayTo(k, item, now, how), paint: { from, to: paintsIn(look.paints!, how.own?.(item)), at: now } });
         continue;
       }
       const ms = k && formed ? QUICK_MS : BASE_MS;

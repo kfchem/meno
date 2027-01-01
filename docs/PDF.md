@@ -513,6 +513,12 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   joints shorter than 0.35 of the bond is no bond: its ends are one joint,
   where the lines into it cross, a double bond's two lines each kept on
   its own line.
+  First, a bond passing behind others with no gap there - drawn so in heavy
+  lines, where its pieces between gaps would be too short to see - is made
+  whole again (`crossedThrough`): four pieces at a joint, in two lines, each
+  longer than three widths of the line, one pair of them together no longer
+  than one bond. A spiro carbon's four are each a bond long, and stay. Read
+  as a joint, the crossing was a carbon more or took a corner near it.
   A wedge's wide end is broad, and the line of the bond it meets may be
   drawn out of its corner: a piece under 0.6 of the bond between the two,
   met there by the wedge alone and running on along it within 30 degrees,

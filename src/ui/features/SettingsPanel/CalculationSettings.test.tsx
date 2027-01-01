@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import type { OptionValues } from "../../../lib/options";
+import { soughtOptions, WITHIN_3D } from "../../../lib/chem/conformersSought";
+import { defaultsKept } from "../Workspace/workflow/doers";
 import { kindInfo, WINDOW_GUIDE } from "../Workspace/workflow/kinds";
 import type { ReactElement } from "react";
 import OptionRows from "../../options/OptionRows";
@@ -42,5 +44,20 @@ describe("Calculations in Settings, Meno's Energy window", () => {
     expect(clearOf(options.find((o) => o.id === "within")!, { within: "each value" }, () => {})).toBeNull();
     // (and the guide under it, alone)
     expect(renderToString(<OwnValues options={options} />)).not.toMatch(/Clear/);
+  });
+
+  it("keeps the defaults set of a Conformers step, but Meno's window for new conformers as none of the chemist's: a step that ran with none is not another by it", () => {
+    const rounds = soughtOptions("needed", 200, {});
+    const values = { sought: "needed", count: 40, within: WITHIN_3D, first: 0, most: 5000 };
+    const { within: _, ...rest } = values;
+    expect(defaultsKept("conformers", rounds, values, undefined)).toEqual(rest);
+    expect(defaultsKept("conformers", rounds, values, { within: 3 })).toEqual(rest);
+    expect(defaultsKept("conformers", rounds, { ...values, within: 3 }, undefined)).toEqual({ ...rest, within: 3 });
+    // (the same number where the page's own is another, which a step would start from: the chemist's)
+    expect(defaultsKept("conformers", soughtOptions("needed", 200, { within: 3 }), values, undefined)).toEqual(values);
+    // (or kept as the chemist's when Meno had none: theirs still)
+    expect(defaultsKept("conformers", rounds, values, { within: WITHIN_3D })).toEqual(values);
+    // (an Energy window's Within is another option, kept as it is set)
+    expect(defaultsKept("energy-window", options, { window: 2.5, within: "each value" }, undefined)).toEqual({ window: 2.5, within: "each value" });
   });
 });

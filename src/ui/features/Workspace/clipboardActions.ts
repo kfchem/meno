@@ -513,22 +513,26 @@ export function useClipboardActions(
       try {
         const list = await smilesListDrawn(chosen, styleOf(store.getState().docStyle), mine.signal).finally(() => laid?.());
         // (what draws the set they are put in, waited for only where it is still to come)
-        const lost = !!list?.drawn.length && !mine.signal.aborted && toCome("workflow") && !(await doorFor("workflow", store));
+        const lost = !!list?.drawn.length && !list.rows && !mine.signal.aborted && toCome("workflow") && !(await doorFor("workflow", store));
         if (list && !mine.signal.aborted) await mine.free();
         if (!list || mine.signal.aborted) return;
         const next = mine.after();
         mine.made();
         if (lost) return;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
-        const id = list.drawn.length ? putAndShown(store, () => store.getState().placeDrawnAsSet(list.drawn, at, "Pasted structures")) : undefined;
-        if (id == null) {
+        // (with a reaction among them, the schemes and structures themselves, as a paste of them is, selected: a set holds no arrow)
+        if (list.rows) putPointed(store, list.rows, at);
+        const id = list.drawn.length && !list.rows ? putAndShown(store, () => store.getState().placeDrawnAsSet(list.drawn, at, "Pasted structures")) : undefined;
+        if (id == null && !list.rows) {
           if (list.said()) onError(list.said());
           return;
         }
         for (const p of next) p.begun!.here();
         const st = store.getState();
-        st.clearSel();
-        st.selectFlow({ sets: [id], steps: [] });
+        if (id != null) {
+          st.clearSel();
+          st.selectFlow({ sets: [id], steps: [] });
+        }
         const came = st.model.atoms.filter((a) => !had.has(a.id));
         const say = (open?: OpenTold) => {
           const said = list.said(open);

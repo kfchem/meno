@@ -7,5 +7,5 @@ font_file {"family":"Some Sans"}
 # one with others drawn to its widths, and its bold and italic, asked for by the name it was found under
 font_file {"family":"Arial"}
 font_file {"family":"Liberation Sans"}
-font_file {"family":"Liberation Sans","bold":true,"italic":true}
+font_file {"family":"Liberation Sans","weight":700,"italic":true}
 # Arial|bolditalic: missing

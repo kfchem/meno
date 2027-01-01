@@ -5,7 +5,8 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../chem/abbreviations";
-import { turnedRound } from "../chem/labelTurned";
+import { readOnBonds } from "../chem/labelOnBonds";
+import { turnedRound, turnedWithSign } from "../chem/labelTurned";
 import { ELEMENTS } from "../chem/elements";
 import { AROMATIC_BOND, kekuleOrders } from "../chem/kekulize";
 import { isotopeMass } from "../chem/isotopes";
@@ -99,7 +100,9 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
   if (charged) tries.push(`${reversedLabel(charged[1])}${charged[2]}`);
   // (an onium's + within a label drawn turned round, after its N, P or S: Me3N+H2C is CH2NMe3+, kept as that where no label reads it)
   const onium = /^([^+-]*\d(?:N|P|S|As))\+([A-Z][^+-]*)$/.exec(drawn);
-  const outward = onium && `${reversedLabel(onium[1] + onium[2])}+`;
+  // (an acid's charge of more than one, in brackets before a label drawn turned round: (2-)O3P is PO3(2-), kept as that too)
+  const acid = /^\(\d[+-]\)/.test(drawn) ? turnedWithSign(drawn).find((t) => readOnBonds(t, [{ order: 1 }])) : null;
+  const outward = onium ? `${reversedLabel(onium[1] + onium[2])}+` : acid;
   if (outward) tries.push(outward);
   const hn = /^H(\d*)([A-Z][a-z]?)(?=[A-Z(]|$)/.exec(drawn);
   if (hn && hn[2] !== "H") tries.push(`${hn[2]}H${hn[1]}${drawn.slice(hn[0].length)}`);

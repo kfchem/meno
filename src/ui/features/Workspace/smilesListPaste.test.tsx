@@ -186,6 +186,53 @@ describe("a list of SMILES pasted on the page", () => {
   });
 });
 
+describe("a reaction SMILES pasted on the page", () => {
+  /** The arrows, "+" signs and atoms there are. */
+  const there = (p: Awaited<ReturnType<typeof page>>) => {
+    const { arrows, pluses, model } = p.doc.getState();
+    return [arrows.length, pluses.length, model.atoms.length];
+  };
+
+  it("comes in as the reaction drawn, where the pointer is, selected, its atoms' numbers kept: one step to undo", async () => {
+    const p = await page();
+    await p.paste("[CH3:1][OH:2].Cl>O>[CH3:1]Cl.[OH2:2]");
+    expect(p.button("Place")).toBeUndefined();
+    expect([there(p), p.said, p.sets().length]).toEqual([[1, 2, 7], [], 0]);
+    const { selArrows, selPluses, sel } = p.store.getState();
+    expect([selArrows.size, selPluses.size, sel.atoms.size]).toEqual([1, 2, 7]);
+    expect(p.doc.getState().model.atoms.map((a) => a.map ?? 0)).toEqual([1, 2, 0, 0, 1, 0, 2]);
+    await act(async () => p.doc.undo());
+    expect(there(p)).toEqual([0, 0, 0]);
+    await act(async () => p.doc.redo());
+    expect(there(p)).toEqual([1, 2, 7]);
+  });
+
+  it("says why it is not one, and puts nothing down", async () => {
+    const p = await page();
+    await p.paste("CCO>>C1CC");
+    expect(there(p)).toEqual([0, 0, 0]);
+    expect(p.said.join()).toMatch(/^Paste failed: This SMILES could not be read: in its products, /);
+  });
+
+  it("in a list, puts each line on a row of its own with its name before it, and no set: one step to undo", async () => {
+    const p = await page();
+    await p.paste("CCO>>CC=O\toxidation\nCC=O.N>>CC=N.O\nCCO\tethanol");
+    expect(p.button("Place")!.textContent).toBe("Place 3");
+    await p.press("Place");
+    await p.placed();
+    expect([there(p), p.sets().length, p.said]).toEqual([[2, 2, 17], 0, []]);
+    const { arrows, captions, model } = p.doc.getState();
+    expect(captions!.map((c) => c.text)).toEqual(["oxidation", "ethanol"]);
+    // (the rows one under another, clear of each other; a name before its row, at its arrow's height)
+    const rows = [model.atoms.slice(0, 6), model.atoms.slice(6, 14), model.atoms.slice(14)];
+    for (const [above, below] of [[rows[0], rows[1]], [rows[1], rows[2]]]) expect(Math.min(...above.map((a) => a.y)) - Math.max(...below.map((a) => a.y))).toBeGreaterThan(1.5);
+    expect(captions![0].y).toBeCloseTo(arrows[0].y, 6);
+    expect(captions![0].x).toBeLessThan(Math.min(...rows[0].map((a) => a.x)));
+    await act(async () => p.doc.undo());
+    expect([there(p), p.doc.getState().captions ?? []]).toEqual([[0, 0, 0], []]);
+  });
+});
+
 describe("the card of a list of SMILES", () => {
   it("says what of the text is not in its rows", () => {
     const of = (named: string[], more = 0, heading?: string) => leftOfList({ heading, left: { named, more } });

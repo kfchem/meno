@@ -65,10 +65,10 @@ describe("the drawing styles to pick from", () => {
   it("are the built-in presets, then the user's own - and a workspace's own style this computer has not got", () => {
     const own = [{ id: "own-00000000-0000-4000-8000-000000000001", name: "Group style", style: STYLE_PRESETS[2].style }];
     const cards = (choice: Parameters<typeof presetCards>[1]) => presetCards(own, choice).map((c) => `${c.name}:${c.whose}`);
-    expect(cards({ preset: "meno", changes: {} })).toEqual(["Meno:built", "ACS 1996:built", "RSC:built", "Wiley:built", "Nature:built", "Group style:own"]);
+    expect(cards({ preset: "meno", changes: {} })).toEqual(["Meno:built", "ACS 1996:built", "RSC:built", "Wiley:built", "Nature:built", "Slides:built", "Group style:own"]);
     expect(cards({ preset: "own-00000000-0000-4000-8000-000000000007", changes: {}, own: { name: "Their style", style: STYLE_PRESETS[3].style } }).slice(-1)).toEqual(["Their style:workspace"]);
     // (one the user has: listed once)
-    expect(cards({ preset: "own-00000000-0000-4000-8000-000000000001", changes: {}, own: { name: "Group style", style: STYLE_PRESETS[2].style } })).toHaveLength(6);
+    expect(cards({ preset: "own-00000000-0000-4000-8000-000000000001", changes: {}, own: { name: "Group style", style: STYLE_PRESETS[2].style } })).toHaveLength(7);
   });
 
   it("tell a carried own style from the user's own of the same id by what it is - each its own card, the one used chosen", () => {

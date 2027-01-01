@@ -215,7 +215,7 @@ const radicalFits = (named: BlockRadical, own: Radical | "open" | undefined): bo
 /**
  * What the block between bars after the SMILES `s` says that its drawing does not hold, a sentence each: what Meno has no form of; a
  * group of a centre with no configuration written; a radical at an atom whose hydrogens leave it no such electrons; and a configuration
- * said to be relative. `placed` false, the drawing is not Meno's own (chem/fromSmiles `asItCame`) and holds nothing of the block.
+ * said to be relative. `placed` false, the drawing is a plugin's (chem/fromSmiles `smilesByPlugin`) and holds nothing of the block.
  */
 export function blockUnshown(s: SmilesRead, placed = true): string[] {
   if (!s.block) return [];

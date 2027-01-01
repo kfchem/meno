@@ -772,6 +772,8 @@ describe("a charge set at a label", () => {
     ["Ph3P+", "C[P+](c1ccccc1)(c1ccccc1)c1ccccc1", "C19H18P+"],
     ["O3S-", "CS(=O)(=O)[O-]", "CH3O3S-"],
     ["-O2C", "CC(=O)[O-]", "C2H3O2-"],
+    ["-O3S", "CS(=O)(=O)[O-]", "CH3O3S-"],
+    ["(2-)O3P", "CP(=O)([O-])[O-]", "CH3O3P-2"],
     ["PO3(2-)", "CP(=O)([O-])[O-]", "CH3O3P-2"],
     ["CH2SO3-", "CCS(=O)(=O)[O-]", "C2H5O3S-"],
     ["-O2CCH2", "CCC(=O)[O-]", "C3H5O2-"],
@@ -915,6 +917,26 @@ describe("a charge set at a label", () => {
     over.atoms[2] = { ...over.atoms[2], charge: -1 };
     expect(formulaOf(over)).toBe("C7H15NO2-");
     expect(valenceMessage("NHBoc", marksOf(over).valence.get(3)!)).toBe("Too many bonds: a valence of 3, where nitrogen takes at most 2.");
+  });
+
+  it("the keys on a complete label give the ion it means: CO2H the carboxylate, its charge on the acid's O, and back", () => {
+    for (const [el, step, ion, smiles] of [
+      ["CO2H", -1, "CO2-", "CC(=O)[O-]"],
+      ["SO3H", -1, "SO3-", "CS(=O)(=O)[O-]"],
+      ["CH2NH2", 1, "CH2NH3+", "CC[NH3+]"],
+      ["N", 1, "N", "C[NH3+]"],
+      ["O", -1, "O", "C[O-]"],
+    ] as const) {
+      const { s } = page(chain("C", el));
+      const was = keyOf(s().model);
+      s().stepCharge(2, step);
+      expect(s().model.atoms.find((a) => a.id === 2)!.el).toBe(ion);
+      expect(keyOf(s().model)).toBe(keyOf(drawnOut(smiles)));
+      expect(said()).toEqual([]);
+      s().stepCharges([2], -step as 1 | -1);
+      expect(s().model.atoms.find((a) => a.id === 2)!.el).toBe(el);
+      expect(keyOf(s().model)).toBe(was);
+    }
   });
 
   it("a group with a charge of its own takes no other: words, said", () => {

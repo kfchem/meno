@@ -13,10 +13,10 @@ import { colourBetween } from "../utils/becoming";
 /** Letters set in one piece: where they begin, from the middle of their words, on their baseline; and how large. */
 type Spot = { x: number; y: number; size: number };
 /** Letters that go together: where they are in the one and in the other, their colours there - none of their own, the labels' -, and whether they are there all the way, going or coming; `from`, how strong as they set out, where that is not whole, or for those that come nothing. */
-export type Letters = { from?: number; text: string; italic: boolean; bold: boolean; family?: string; a: Spot; b: Spot; colors: [string | undefined, string | undefined]; way: "stays" | "goes" | "comes" };
+export type Letters = { from?: number; text: string; italic: boolean; bold: boolean; weight?: number; family?: string; a: Spot; b: Spot; colors: [string | undefined, string | undefined]; way: "stays" | "goes" | "comes" };
 
 /** Letters of one run as they are set: a run's piece of a word, or one of its letters; `of`, which of its words' texts they are in, a line or a cell's. */
-type Piece = Pick<PlacedRun, "text" | "x" | "y" | "size" | "italic" | "bold" | "color" | "family"> & { of: number };
+type Piece = Pick<PlacedRun, "text" | "x" | "y" | "size" | "italic" | "bold" | "weight" | "color" | "family"> & { of: number };
 /** A word: its letters, as many pieces as it is set in runs - a formula's figures ones of their own -, and where it begins. */
 type Word = { text: string; pieces: Piece[]; at: Spot };
 
@@ -77,9 +77,9 @@ export function shared<T>(a: readonly T[], b: readonly T[], same: (x: T, y: T) =
   return of;
 }
 
-const alike = (p: Piece, q: Piece) => p.text === q.text && !!p.italic === !!q.italic && !!p.bold === !!q.bold && p.family === q.family;
+const alike = (p: Piece, q: Piece) => p.text === q.text && !!p.italic === !!q.italic && !!p.bold === !!q.bold && p.weight === q.weight && p.family === q.family;
 const spot = (r: Piece): Spot => ({ x: r.x, y: r.y, size: r.size });
-const lettered = (r: Piece, a: Spot, b: Spot, colors: Letters["colors"], way: Letters["way"]): Letters => ({ text: r.text, italic: !!r.italic, bold: !!r.bold, ...(r.family ? { family: r.family } : {}), a, b, colors, way });
+const lettered = (r: Piece, a: Spot, b: Spot, colors: Letters["colors"], way: Letters["way"]): Letters => ({ text: r.text, italic: !!r.italic, bold: !!r.bold, ...(r.weight ? { weight: r.weight } : {}), ...(r.family ? { family: r.family } : {}), a, b, colors, way });
 
 /** Letters gone with their word, or - with none - their words: from `from` to `to`, as much larger as those are. */
 function carried(r: Spot, from: Spot, to: Spot): Spot {

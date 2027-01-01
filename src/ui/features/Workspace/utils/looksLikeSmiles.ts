@@ -1,4 +1,5 @@
 import { metal } from "../../../../lib/chem/perception/elements";
+import { isReactionSmiles, readReactionSmiles, REACTION_SIDES } from "../../../../lib/chem/reactionSmiles";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { withBlock } from "../../../../lib/chem/smilesBlock";
 
@@ -43,22 +44,31 @@ export function plainlyNoSmiles(text: string): boolean {
 
 /**
  * A SMILES broken over two lines, as mail or a PDF breaks one, joined: two lines of one word each, neither a SMILES of its own, the two
- * together one. None else: two SMILES on two lines are two.
+ * together one - or a reaction's, broken by one of its ">", whatever the lines are alone. None else: two SMILES on two lines are two.
  */
 export function joinedSmiles(text: string): string | null {
   const lines = text.trim().split(/\r\n?|\n/).map((l) => l.trim());
-  if (lines.length !== 2 || lines.some((l) => !l || /\s/.test(l) || reads(l))) return null;
+  if (lines.length !== 2 || lines.some((l) => !l || /\s/.test(l))) return null;
   const joined = lines.join("");
-  return looksLikeSmiles(joined) && reads(joined) ? joined : null;
+  if ((lines[0].endsWith(">") || lines[1].startsWith(">")) && readsAsReaction(joined)) return joined;
+  return !lines.some(reads) && looksLikeSmiles(joined) && reads(joined) ? joined : null;
 }
 
 /** Whether a word is names in letters alone with an arrow between them: I->II, CO->CN. */
 export const namesByArrows = (word: string): boolean => /^[A-Za-z]+((->|<-)[A-Za-z]+)+$/.test(word);
 
-function reads(smiles: string): boolean {
+const reads = (smiles: string): boolean => smilesAtoms(smiles) > 0;
+
+/** Whether a text is a reaction SMILES that reads, with the block between bars after it where it has one. */
+export const readsAsReaction = (text: string): boolean => isReactionSmiles(text) && smilesAtoms(text, true) > 0;
+
+/** How many atoms a text writes that is a SMILES, or a reaction's; none where it is neither. `block`: the block between bars after it is part of it. */
+export function smilesAtoms(text: string, block = false): number {
   try {
-    return readSmiles(smiles).atoms.length > 0;
+    if (!isReactionSmiles(text)) return readSmiles(text, { block }).atoms.length;
+    const read = readReactionSmiles(text, { block });
+    return REACTION_SIDES.reduce((n, side) => n + read[side].reduce((m, c) => m + c.read.atoms.length, 0), 0);
   } catch {
-    return false;
+    return 0;
   }
 }

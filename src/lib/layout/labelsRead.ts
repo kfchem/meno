@@ -169,6 +169,20 @@ const DRAWN_AROUND = 3;
 export const nearChecked = { on: false, calls: 0, differ: 0, first: [] as string[] };
 
 /**
+ * Where the ink of a structure begins and ends across the page, in bond lengths: its atoms, and every glyph of its labels as the font
+ * shapes it, a charge's circle with them.
+ */
+export function inkAcross(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): { left: number; right: number } {
+  const { drawnAtoms, drawnBonds } = drawnOf(atoms, bonds);
+  const set = labelSetOf(OPTIONS);
+  let [left, right] = [Infinity, -Infinity];
+  for (const { x } of atoms) [left, right] = [Math.min(left, x), Math.max(right, x)];
+  for (const t of buildTextLabels(drawnAtoms, OPTIONS, drawnBonds))
+    for (const h of labelHulls(t, OPTIONS.fontPx, set)) for (const p of h) [left, right] = [Math.min(left, (t.x + p.x) / NOMINAL_BOND_LENGTH), Math.max(right, (t.x + p.x) / NOMINAL_BOND_LENGTH)];
+  return { left, right };
+}
+
+/**
  * The same (`labelsLanding`) for the labels of the atoms `of` only, on bonds, read from the part of the drawing round them: the
  * labels, each atom's bonds and the sides of the double bonds worked out from the whole drawing, as the page does, and only the
  * bonds near those labels (`NEAR_LABEL`) drawn - with the bonds round them (`DRAWN_AROUND`) - and read. The same as the whole

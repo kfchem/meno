@@ -1,4 +1,4 @@
-import { buttonHeld, buttonsNow, movedByKeys } from "./buttonHeld";
+import { buttonHeld, buttonsNow, colourFollowed, movedByKeys } from "./buttonHeld";
 import { typesInto } from "../../../../lib/page/typesInto";
 
 /** How many presses and keys the window has had. */
@@ -20,8 +20,8 @@ if (typeof window !== "undefined") {
   for (const type of ["wheel", "gesturestart"]) window.addEventListener(type, scrolled, { capture: true, passive: true });
 }
 
-/** Whether a pointer button is held now, or the arrow keys are moving the selection: the drawing, and the words that belong to its structures, follow at once rather than ease. */
-export const pressHeld = (): boolean => buttonHeld() || movedByKeys();
+/** Whether a pointer button is held now, the arrow keys are moving the selection, or a colour is being chosen in the system's chooser: the drawing, and the words that belong to its structures, follow at once rather than ease. */
+export const pressHeld = (): boolean => buttonHeld() || movedByKeys() || colourFollowed();
 
 /** How many things the chemist has done in the window - presses, keys, cuts, copies, pastes, edits in a text, drops, commands from the menu bar: compared before and after, whether they did anything between. */
 export const actsSoFar = (): number => held.acts;
