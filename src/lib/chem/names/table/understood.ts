@@ -169,6 +169,11 @@ export const UNDERSTOOD: readonly Understood[] = [
   { at: /^tolyltriazole$/i, as: ["4-methyl-1H-benzotriazole", "5-methyl-1H-benzotriazole"] },
   // (the ring is in the place of phenylalanine's, P-103.2.1, and on the carbon of acetamide: on nitrogen "N" is said)
   { at: new RegExp(`(^|[\\s([])${NUMBERED}(-(?:[dl]|dl)-)?alanine`, "i"), as: ["$13-($2)$3alanine"], others: true },
+  // (the same with the hand in front, and the groups that bear no number of their own)
+  { at: new RegExp(`^((?:[dl]|dl)-)(${NUMBERED}|cyclohexyl|thienyl|naphthyl|pyridyl)alanine(?= |$)`, "i"), as: ["3-($2)-$1alanine"] },
+  { at: /^(cyclohexylalan|phenylser)ine(?= |$)/i, as: ["3-$1ine"], others: true },
+  // (amino acids in general use, the group on glycine's carbon; on its nitrogen "N-" is said)
+  { at: /^((?:\d-(?:hydroxy|fluoro|chloro|bromo|methoxy|methyl|nitro))?phenyl|allyl|vinyl|propargyl|cyclohexyl|cyclopentyl|cyclopropyl|tert-butyl)glycine(?= |$)/i, as: ["2-($1)glycine"], others: true },
   { at: new RegExp(`(^|[\\s([])${NUMBERED}acetamide`, "i"), as: ["$12-($2)acetamide"], others: true },
   // (P-22.2.1 asks for the places; without them 1,2,4-triazole is meant more often than 1,2,3-triazole)
   { at: new RegExp(`(${AFTER_GROUP})triazol(?=e|yl|-\\d)`, "i"), as: ["1,2,4", "1,2,3"].map((places) => `$1-${places}-triazol`) },
