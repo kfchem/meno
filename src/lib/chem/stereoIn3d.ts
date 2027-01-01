@@ -1,7 +1,8 @@
 /**
  * Which stereoisomer a molecule in 3D is, by Meno's own reading of where its atoms are (docs/WORKFLOWS-FOUNDATION.md, *The entry*): what of
  * it could be otherwise (`elements`), each given by its places or not, and one key, which two of the same atoms and bonds share exactly
- * where they are one stereoisomer - whatever order their atoms are in, however they stand, whichever conformer they are.
+ * where they are one stereoisomer - whatever order their atoms are in, however they stand, whichever conformer they are, and whichever
+ * mesomer of an ion each one's bond lengths are nearest (`ordersLeftOut`).
  *
  * Read as a drawing of it is (./drawingFrom3d): its centres, those of three bonds and a lone pair among them, its double bonds, its allenes
  * and longer cumulenes; and, which a drawing does not say,
@@ -52,12 +53,14 @@ export function stereoIn3d(atoms: readonly SolidAtom[], bonds: readonly SolidBon
   const places = from.map((i): Place => [xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
   if (d.ordersUnknown && mayBeDouble(input, places)) return { error: ORDERS_NOT_KNOWN };
 
+  const joined = ordersLeftOut(input);
   const hands = handsHeld(input, places);
   const [own, runs] = [input.axes ?? [], input.cumulated ?? []];
   const at = new Map(from.map((i, k) => [i, k]));
   const turned = axesTurned(input, places, stated.map(([a, b]) => [at.get(a) ?? -1, at.get(b) ?? -1] as const));
-  const key = identityKey({ ...input, axes: [...own, ...turned.map((x) => x.axis), ...hands] });
+  const key = identityKey({ ...joined, axes: [...own, ...turned.map((x) => x.axis), ...hands] });
   const faces = d.unsaid.faces.map((x) => ({ metal: at.get(d.atoms[x.metal].from)!, atoms: x.atoms.map((k) => at.get(d.atoms[k].from)!) }));
+  const charge = input.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0);
   const metals = arrangementKey(atoms, bonds, xyz);
   const arranged = metals == null ? [] : arrangementsIn3d(atoms, bonds, xyz);
   const { shaped, unread } = metals == null ? { shaped: [], unread: [] } : shapedIn3d(atoms, bonds, xyz, arranged);
@@ -81,7 +84,23 @@ export function stereoIn3d(atoms: readonly SolidAtom[], bonds: readonly SolidBon
       ...open.map((m) => of("other", false)([m])),
       ...faces.map((x) => of("other", true)(named(x.atoms))),
     ],
-    key: faces.length ? `${key}|f${facedKey(input, places, faces)}` : key,
+    key: `${key}${faces.length ? `|f${facedKey(joined, places, faces)}` : ""}${charge ? `|q${charge}` : ""}`,
+  };
+}
+
+/**
+ * `input` as its key is made of it: its atoms and their hydrogens, how they are joined, and its configuration, but not the orders of its
+ * bonds nor which of its atoms has a charge. Where a file gives neither, they are read from each geometry's own bond lengths, and an ion
+ * whose charge several atoms share - a guanidinium, an imidazolium, a tetrazolate - reads as one mesomer in one conformer and as another in
+ * the next: one compound all the same. An order stays where it holds a configuration: at a double bond with sides, and in an allene.
+ */
+function ordersLeftOut(input: IdentityInput): IdentityInput {
+  const doubles = input.atoms.map(() => 0);
+  for (const { a, b, order } of input.bonds) if (order === 2 && input.atoms[a].el === "C" && input.atoms[b].el === "C") for (const i of [a, b]) doubles[i]++;
+  return {
+    ...input,
+    atoms: input.atoms.map(({ charge: _charge, radical: _radical, ...a }) => a),
+    bonds: input.bonds.map((b) => (b.stereo || doubles[b.a] > 1 || doubles[b.b] > 1 ? b : { ...b, order: 1 })),
   };
 }
 

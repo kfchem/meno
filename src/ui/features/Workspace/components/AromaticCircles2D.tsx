@@ -32,7 +32,7 @@ export default function AromaticCircles2D() {
   const style = useDrawingStyle();
   const { toggleRing } = useEditor();
   // the rings' circles come with the rest of the drawing
-  const { atoms, bonds, opts, layout, growing, leaving, faded, held, levels, goingOver } = useDrawnLayout();
+  const { atoms, bonds, opts, layout, growing, leaving, held, levels, goingOver } = useDrawnLayout();
   const [now, setNow] = useState(0);
   // each circle as last laid out, with how far it is in view; the preview's
   // last place, with how far it is in view
@@ -307,9 +307,9 @@ export default function AromaticCircles2D() {
           opts.units === "world"
             ? opts.lineWidthPx * Math.max(zoom, 1e-6)
             : opts.lineWidthPx;
-        const size = faded?.has(atom) ? 1 : (growing?.get(atom) ?? 1);
+        // (as large as its structure is shown, one coming in as it grows with it: `Circle.times`)
         // (thinner than a device pixel, a device pixel wide and as faint as the bonds: components/drawnInk)
-        const thin = thinLine(lw * size, 1 / Math.max(dpr, 1));
+        const thin = thinLine(lw * (c.times ?? 1), 1 / Math.max(dpr, 1));
         return (
           <JoinedGroup key={k} atoms={() => ringAtoms(c, atoms)}>
           <group userData={atLevel(levelled.get(c))}>

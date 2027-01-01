@@ -21,7 +21,14 @@
  * waist and across from each other in the second (R. J. Gillespie, R. S. Nyholm, Q. Rev. Chem. Soc. 1957, 11, 339-380): sulfur
  * tetrafluoride is a seesaw, chlorine trifluoride a T, iodine pentafluoride a square pyramid. Across from each
  * other lie the most electronegative atoms, and no double bond (E. L. Muetterties, W. Mahler, R. Schmutzler, Inorg. Chem. 1963, 2, 613-618): the
- * oxygens of an aryliodine(III) diacetate are a bipyramid's two ends, the carbon of an iodine(V) reagent is a pyramid's tip.
+ * oxygens of an aryliodine(III) diacetate are a bipyramid's two ends, the carbon of an iodine(V) reagent is a pyramid's tip. A pair takes more
+ * room than a bond: the ligands at right angles to it lean from it, the more the smaller they are beside the atom (`LEAN`), but not where a
+ * double bond among them takes as much room. Seven places are a pentagonal bipyramid's: with two pairs, at its ends, the five bonds lie in one
+ * plane (XeF5-: K. O. Christe and others, J. Am. Chem. Soc. 1991, 113, 3351-3361); with one, the six bonds are an octahedron with
+ * the pair on one of its faces where there is room for it beside them (XeF6), and a regular one where there is not (TeCl6 2-, BrF6-).
+ *
+ * **Nickel(II) with four bonds** is the one metal here whose d electrons leave the shape open: a square or a tetrahedron, as strong or weak
+ * donors split its d levels far or a little. Its donors decide it (`weakDonors`), and it is told.
  *
  * **No structure is without types.** Where the field has none - a carbon of five bonds, seven about a metal, an element past lawrencium, a
  * ring bound through all its atoms (./bound) - the nearest stands in, it is told, and the angles at such an atom are those of `Round`, which
@@ -53,9 +60,9 @@ const AROMATIC_RING = 5;
  * How the bonds round an atom lie where its type does not say: in a `line`, a `square`, at the corners of a `tetrahedron` or an
  * `octahedron`, on a `face` of one, a ring on the face across from it, or `apart`, each two of them pushed as far from each other as the
  * others let them. With pairs of electrons that keep places for themselves among the bonds: a square `pyramid` (one, five bonds), a `seesaw`
- * (one, four bonds), a `T` (two, three bonds).
+ * (one, four bonds), a `T` (two, three bonds), a `pentagon` (two, five bonds), an octahedron `opened` at one face (one, six bonds).
  */
-export type Round = "line" | "square" | "tetrahedron" | "octahedron" | "face" | "apart" | "pyramid" | "seesaw" | "T";
+export type Round = "line" | "square" | "tetrahedron" | "octahedron" | "face" | "apart" | "pyramid" | "seesaw" | "T" | "pentagon" | "opened";
 
 export type Typed = {
   types: readonly UffType[];
@@ -67,6 +74,8 @@ export type Typed = {
   wide: ReadonlySet<number>;
   /** Of the crowded ones, each two neighbours that do not lie across from each other, where the elements say which do. */
   notAcross: ReadonlyMap<number, readonly (readonly [number, number])[]>;
+  /** At an atom with pairs of electrons among its bonds: by how much (degrees) the bonds at right angles to a pair lean from it, and which atoms are known to be at the ends, and which not to be. */
+  besidePairs: ReadonlyMap<number, { lean: number; ends: readonly number[]; others: readonly number[] }>;
   /** The rings and chains bound to a metal through all their atoms. */
   bound: readonly Bound[];
 };
@@ -74,6 +83,22 @@ export type Typed = {
 /** By how much an atom is more electronegative than another to lie at an end before it (a heavy halogen, always before carbon, counts as chlorine); the largest ring that cannot reach across. */
 const CLEAR = 0.3;
 const SMALL_RING = 7;
+
+/**
+ * How far a bond at right angles to a lone pair leans from it, in degrees for each angstrom by which its ligand's covalent radius is less than
+ * the atom's (../singleLength): one number of Meno's own, from seven structures measured in the gas. Bonds beside the pair, degrees under 90:
+ * ClF3 2.5 (D. F. Smith, J. Chem. Phys. 1953, 21, 609), BrF3 3.8 (D. W. Magnuson, J. Chem. Phys. 1957, 27, 223), BrF5 4.9 and IF5 7.9 (R. K.
+ * Heenan, A. G. Robiette, J. Mol. Struct. 1979, 54, 135 and 55, 191), SF4 3.5 (W. M. Tolles, W. D. Gwinn, J. Chem. Phys. 1962, 36, 1119), SeF4
+ * 5.4 (I. C. Bowater, R. D. Brown, F. R. Burden, J. Mol. Spectrosc. 1968, 28, 454), TeCl4 1.8 (A. Kovacs, K.-G. Martinsen, R. J. M.
+ * Konings, J. Chem. Soc., Dalton Trans. 1997, 1037).
+ */
+const LEAN = 11.3;
+/** The least such difference of radii at which a pair has room on an octahedron's face: between BrF6-, regular, and IF6-, which is not (K. O. Christe, W. W.
+ * Wilson, Inorg. Chem. 1989, 28, 3275-3277: iodine has the room, bromine has not). */
+const ROOM_FOR_PAIR = 0.5;
+
+/** The largest ring two phosphines and a nickel make whose bite, near a right angle, holds the metal square: that of 1,3-bis(diphenylphosphino)propane. */
+const BITE_RING = 6;
 
 /** What stands for the centre of a ring or chain bound through all its atoms: no atom, with no size and no pull of its own. */
 const CENTRE: UffType = { name: "centre", el: "*", lies: "end", state: null, radius: 0, angle: 180, distance: 0, depth: 0, scale: 12, charge: 1.912 };
@@ -146,7 +171,8 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   }
 
   own.forEach((es, i) => {
-    if (count[i] > (D_ORBITAL_VALENCE[atoms[i].el] ?? Infinity)) for (const e of es) if (e.order === 2 && (atoms[e.to].el === "O" || atoms[e.to].el === "N")) orders[e.bond] = BEYOND_ORDER;
+    // (a noble gas has no valence to fill: all its bonds are more than that)
+    if (count[i] > (D_ORBITAL_VALENCE[atoms[i].el] ?? (columnOf(atoms[i].el) === 18 ? 0 : Infinity))) for (const e of es) if (e.order === 2 && (atoms[e.to].el === "O" || atoms[e.to].el === "N")) orders[e.bond] = BEYOND_ORDER;
   });
 
   /** The end atoms of one element round `i` that share its double bonds with a charge, and their bonds. */
@@ -186,6 +212,25 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   const held: HoldsAtom[] = atoms.map((a) => ({ el: a.el, charge: a.charge ?? 0, ...(a.radical ? { radical: a.radical } : {}) }));
   const squares = new Map(metalGeometries(held, holds).map((g) => [g.metal, g.as] as const));
 
+  /**
+   * Whether the four donors on a nickel(II) are weak ones, which leave it a tetrahedron, as measured: halides or isothiocyanates, two or more, with none but
+   * nitrogen, oxygen, sulfur or triarylphosphine donors beside them (L. M. Venanzi, J. Chem. Soc. 1958, 719-724; the like with two alkyl groups on
+   * phosphorus are square, those with one are found as both: R. G. Hayter, F. S. Humiec, Inorg. Chem. 1965, 4, 1701-1706), unless the
+   * two phosphorus atoms are in one small ring with the metal (G. R. Van Hecke, W. D. Horrocks, Inorg. Chem. 1966, 5, 1968-1974); or four
+   * thiolates, each by itself (D. Swenson, N. C. Baenziger, D. Coucouvanis, J. Am. Chem. Soc. 1978, 100, 1932-1934).
+   */
+  const weakDonors = (i: number): boolean => {
+    const on = near[i].map((e) => e.to);
+    const within = (p: number, q: number, most: number) => rings.some((r) => r.length <= most && r.includes(p) && r.includes(i) && r.includes(q) && r.every((k) => k === i || !isMetal(k)));
+    const aryl = (k: number) => atoms[k].el === "C" && aromatic.has(k);
+    const pnictide = (k: number) => atoms[k].el === "P" || atoms[k].el === "As";
+    const triaryl = (k: number) => pnictide(k) && near[k].every((e) => e.to === i || aryl(e.to));
+    const halide = (k: number) => halogens.has(atoms[k].el) || (atoms[k].el === "N" && near[k].some((e) => e.to !== i && atoms[e.to].el === "C" && doubles[e.to] === 2 && near[e.to].length === 2));
+    const others = on.filter((k) => !halide(k));
+    if (others.length > 2) return others.length === 4 && others.every((k) => atoms[k].el === "S" && !doubles[k] && near[k].length === 2 && own[k].length + Math.abs(charge(k)) === 2) && !others.some((p) => others.some((q) => p !== q && within(p, q, Infinity)));
+    return others.every((k) => ["N", "O", "S", "Se"].includes(atoms[k].el) || triaryl(k)) && !(others.length === 2 && others.every(pnictide) && within(others[0], others[1], BITE_RING));
+  };
+
   const boundTo = (i: number) => bound.filter((b) => b.metal === i);
   /** The bonds round an atom, a ring or chain bound through all its atoms one of them. */
   const sites = (i: number) => near[i].length - boundTo(i).reduce((s, b) => s + (b.star < 0 ? b.atoms.length - 1 : 0), 0);
@@ -193,7 +238,7 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   const metalType = (i: number): UffType => {
     const { el } = atoms[i];
     const n = sites(i);
-    const lies: Lie = n <= 2 ? "1" : n <= 4 ? (squares.get(i) === "square planar" ? "4" : "3") : "6";
+    const lies: Lie = n <= 2 ? "1" : n <= 4 ? (squares.get(i) === "square planar" && !(el === "Ni" && weakDonors(i)) ? "4" : "3") : "6";
     const group = groupOf(el);
     const d = group === null ? null : dElectrons(held, holds, i);
     const at = group === null ? (count[i] + charge(i) || null) : d === null ? null : group - d;
@@ -284,8 +329,18 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
     if (donors.length !== 4 || donors.some((p) => pairs.filter((pair) => pair.includes(p)).length > 2)) return false;
     return pairs.length === 4 || (pairs.length === 3 && donors.every((p) => types[p].lies === "R" || types[p].lies === "2"));
   };
-  /** Four bonds at a metal of `d` electrons (null where they cannot be counted): a square at d8, and where the element's only type is one, but at d10. */
-  const fourAt = (i: number, d: number | null): Round => (d === SQUARE_PLANAR_D || (types[i].lies === "4" && d !== TETRAHEDRAL_D) ? "square" : "tetrahedron");
+  /** Four bonds at a metal of `d` electrons (null where they cannot be counted): a square at d8, nickel's by its donors, and where the element's only type is one, but at d10. */
+  const fourAt = (i: number, d: number | null): Round => {
+    if (d === SQUARE_PLANAR_D && atoms[i].el === "Ni") {
+      const weak = weakDonors(i);
+      told.add(`Ni(II) with four bonds is a square or a tetrahedron by how strong its donors are: here it is taken as a ${weak ? "tetrahedron, its donors weak ones" : "square"}.`);
+      return weak ? "tetrahedron" : "square";
+    }
+    return d === SQUARE_PLANAR_D || (types[i].lies === "4" && d !== TETRAHEDRAL_D) ? "square" : "tetrahedron";
+  };
+  /** An atom's covalent radius (A), and by how much its single ligands `on` are smaller, in the mean. */
+  const radius = (i: number) => SIZED.get(atoms[i].el)?.radius ?? (elementOf(atoms[i].el)?.radii?.[0] ?? 0) / 100;
+  const smaller = (i: number, on: readonly number[]) => (on.length ? radius(i) - on.reduce((s, k) => s + radius(k), 0) / on.length : 0);
   const bonded = (p: number, q: number) => near[p].some((e) => e.to === q);
   /** The pairs of electrons a main-group atom below the second period keeps to itself; none beside a metal, which it lends them to, nor in a cluster, whose atoms bonded to one another share theirs. */
   const pairsOf = (i: number): number => {
@@ -305,7 +360,8 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
     if (n === 2) return "line";
     if (all === 5) return n === 4 ? "seesaw" : "T";
     if (all === 6) return n === 5 ? "pyramid" : n === 4 ? "square" : "T";
-    return n === 6 ? "octahedron" : "apart";
+    if (n === 6 && pairs === 1) return !doubles[i] && smaller(i, near[i].map((e) => e.to)) > ROOM_FOR_PAIR ? "opened" : "octahedron";
+    return n === 6 ? "octahedron" : n === 5 && pairs === 2 ? "pentagon" : "apart";
   };
   /** How the bonds round `i` lie, where that is not its type's to say; undefined where it is, as for an atom of the first row and of its valence. */
   const roundOf = (i: number): Round | undefined => {
@@ -344,19 +400,31 @@ export function uffTypes({ atoms, bonds }: FieldMolecule): Typed | Refused {
   }));
   for (const [i, way] of round) if (way === "apart" && !boundTo(i).length) told.add(`${atoms[i].el} has ${near[i].length} bonds here, for which UFF has no shape: they are held as far apart as they can be.`);
   const pull = (i: number) => (halogens.has(atoms[i].el) && atoms[i].el !== "F" ? SIZED.get("Cl") : SIZED.get(atoms[i].el))?.pull ?? 0;
-  const apartAt = (i: number, way: Round): (readonly [number, number])[] => {
+  /** How many atoms round `i` lie across from another where not all can, and those that do before the rest: the most electronegative of the single bonds'. */
+  const endsAt = (i: number, way: Round): { ends: number; first: readonly number[] } => {
     const ends = way === "pyramid" ? 4 : way === "seesaw" || way === "T" || (way === "apart" && near[i].length === 5) ? 2 : 0;
     const single = near[i].filter((e) => e.order <= 1).map((e) => e.to);
-    if (!ends || columnOf(atoms[i].el) < 14 || !single.length) return [];
+    if (!ends || columnOf(atoms[i].el) < 14 || !single.length) return { ends, first: [] };
     const most = Math.max(...single.map(pull));
     const first = single.filter((k) => most - pull(k) < CLEAR);
-    if (ends === 2 && first.length === 2 && inSmallRing(i, first[0], first[1])) return [];
+    return { ends, first: ends === 2 && first.length === 2 && inSmallRing(i, first[0], first[1]) ? [] : first };
+  };
+  const apartAt = (i: number, way: Round): (readonly [number, number])[] => {
+    const { ends, first } = endsAt(i, way);
+    if (!first.length) return [];
     const others = ends - first.length;
     const all = near[i].map((e) => e.to);
     const across = (p: number, q: number) => others > 1 || (others > 0 ? first.includes(p) || first.includes(q) : first.includes(p) && first.includes(q));
     return all.flatMap((p, k) => all.slice(k + 1).flatMap((q) => (across(p, q) ? [] : [[p, q] as const])));
   };
   const notAcross = new Map([...round].map(([i, way]) => [i, apartAt(i, way)] as const).filter(([, pairs]) => pairs.length));
+  const besidePairs = new Map([...round].flatMap(([i, way]) => {
+    if (way !== "pyramid" && way !== "seesaw" && way !== "T") return [];
+    const all = near[i].map((e) => e.to);
+    const { ends, first } = endsAt(i, way);
+    const lean = doubles[i] ? 0 : Math.max(0, LEAN * smaller(i, first.length ? first : all));
+    return [[i, { lean, ends: first.length <= ends ? first : [], others: first.length >= ends ? all.filter((k) => !first.includes(k)) : [] }] as const];
+  }));
   const wide = new Set(atoms.flatMap((_, i) => (types[i].angle === 120 && !round.has(i) && (inBound.has(i) || (types[i].el === "C" && !charge(i) && letter(i) === "3" && flatCarbon(i))) ? [i] : [])));
-  return { types, orders, told: [...told], round, wide, notAcross, bound };
+  return { types, orders, told: [...told], round, wide, notAcross, besidePairs, bound };
 }

@@ -25,7 +25,8 @@ import { addStep as stepAdded } from "../workflow/model";
 import { partsBounds } from "../workflow/parts";
 import { inScope, nameRead, NOT_A_NAME, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
 import { readSmiles, SmilesError, smilesErrorSaid } from "../../../../lib/chem/smiles";
-import { NOT_LAID_OUT, ownSmilesPlaced } from "../chem/fromSmiles";
+import { NOT_LAID_OUT, ownSmilesPlaced, smilesByPlugin, type SmilesLaidOut } from "../chem/fromSmiles";
+import { asCameSaid, withoutStereoOpen } from "../chem/openSaid";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { freeOrbitals } from "../../../../lib/chem/relation";
@@ -335,7 +336,8 @@ const str = (args: Record<string, unknown>, k: string) => (typeof args[k] === "s
 // ---- put: a thing that is not there, put down inside the frame ----
 
 /**
- * A structure drawn from a SMILES (`put`, "structure"), read by Meno's own reader and placed as a SMILES typed is - laid out once, through
+ * A structure drawn from a SMILES (`put`, "structure"), by the plugin chosen for it where there is one, its refusal in its words
+ * (chem/fromSmiles `smilesByPlugin`), else read by Meno's own reader and placed as a SMILES typed is - laid out once, through
  * the one door, every group drawn out, its sugars as the page's style draws them (chem/fromSmiles `ownSmilesPlaced`); refused, "It could
  * not be laid out", where Meno's layout cannot make it: where it goes, after the scheme's last piece, on its line - a product after its
  * arrow - where that lies inside the frame; else where there is room; else refused. It waits on the layout, made off the drawing's thread:
@@ -343,20 +345,33 @@ const str = (args: Record<string, unknown>, k: string) => (typeof args[k] === "s
  */
 export async function planStructure(page: WorkspaceDocument, scope: Scope, smiles: string): Promise<Planned<Model>> {
   let notShown: string[];
-  try {
-    // (a SMILES Meno does not read, said as the person is told, with the place: "... joins no atom. (character 2)")
-    const read = readSmiles(smiles);
-    if (!read.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
-    notShown = read.notShown.map((n) => n.said);
-  } catch (e) {
-    return { ok: false, why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
-  }
   let drawn: Model;
+  let by: SmilesLaidOut | null;
   try {
-    drawn = await ownSmilesPlaced(smiles, styleOf(page.style));
+    by = await smilesByPlugin(smiles, styleOf(page.style));
   } catch (e) {
-    console.warn("Meno's engine could not lay the SMILES out", e);
-    return { ok: false, why: NOT_LAID_OUT.replace(/\.$/, "") };
+    return { ok: false, why: (e instanceof Error ? e.message : String(e)).replace(/\.$/, "") };
+  }
+  if (by) {
+    if (!by.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
+    const came = asCameSaid(by);
+    notShown = came ? [came.replace(/\.$/, "").replace(/^D/, "d")] : [];
+    drawn = withoutStereoOpen(by);
+  } else {
+    try {
+      // (a SMILES Meno does not read, said as the person is told, with the place: "... joins no atom. (character 2)")
+      const read = readSmiles(smiles);
+      if (!read.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
+      notShown = read.notShown.map((n) => n.said);
+    } catch (e) {
+      return { ok: false, why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
+    }
+    try {
+      drawn = await ownSmilesPlaced(smiles, styleOf(page.style));
+    } catch (e) {
+      console.warn("Meno's engine could not lay the SMILES out", e);
+      return { ok: false, why: NOT_LAID_OUT.replace(/\.$/, "") };
+    }
   }
   // (its box as drawn, labels and all - and where its middle lies in it, as a paste centres it on its atoms)
   const box = inkBox(drawn, styleOf(page.style));

@@ -232,8 +232,8 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   const whollySingle = fits(read, charges);
   const open = parts.map((p, k) => single && !ionsIn.parts.has(k) && !(p.every(complete) && p.every(whollySingle)));
   if (kept.length && open.some(Boolean)) {
-    /** The orders its shape gives, with its hydrogens' word (`hydrogens`; `neutral`, none of its atoms charged; `ions`, an ion's that no neutral compound has among them) or by its heavy atoms alone; `off`, the molecules of it that is no reading of. */
-    const estimated = (how: "hydrogens" | "neutral" | "ions" | "heavy", of: (p: number) => boolean) => {
+    /** The orders its shape gives, with its hydrogens' word (`hydrogens`; `neutral`, none of its atoms charged; `ions`, an ion's that no neutral compound has among them; `oxonium`, an oxygen of three bonds, one of them double, too) or by its heavy atoms alone; `off`, the molecules of it that is no reading of. */
+    const estimated = (how: "hydrogens" | "neutral" | "ions" | "oxonium" | "heavy", of: (p: number) => boolean) => {
       const among = all.flatMap((_, i) => (!open[part[i]] || !of(part[i]) || (how === "heavy" && plainH(i)) || inCarbonyl.has(i) ? [] : [i]));
       const at = new Map(among.map((i, k) => [i, k]));
       const on = kept.flatMap((b, k) => (at.has(b.a1) && at.has(b.a2) ? [k] : []));
@@ -243,7 +243,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
         [...among.map((i) => atoms[i]), ...held.map((h) => ({ ...atoms[h.metal], el: "F", charge: 0 }))],
         [...on.map((k) => ({ a1: at.get(kept[k].a1)!, a2: at.get(kept[k].a2)! })), ...held.map((h, k) => ({ a1: h.a1, a2: among.length + k }))],
         // (read by its heavy atoms and held to its hydrogens after: they say what its groups are, not the groups)
-        { hydrogens: how !== "heavy", bare: false, ions: how === "ions", neutral: how === "neutral", most: MOST_NODES },
+        { hydrogens: how !== "heavy", bare: false, ions: how === "ions" || how === "oxonium", oxonium: how === "oxonium", neutral: how === "neutral", most: MOST_NODES },
       );
       const orders = [...orderOf];
       on.forEach((k, j) => { if (kept[k].order === 1) orders[k] = est.orders[j]; });
@@ -292,6 +292,10 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
       for (const p of left()) take(p, (e) => !net(e, p));
       // (beside a salt's anion, one of the charge that goes with it: a dye's cation is of the same atoms as the anion two electrons on)
       for (const p of left()) take(p, (e) => net(e, p) * besides < 0 && !parts[p].some(isMetal));
+      for (const p of left()) take(p, () => true);
+      if (!left().length) return;
+      // (none of these: a ketone with a proton or a methyl on its oxygen, a pyrylium - asked last, so that no ion that has its charge on an N is read with it on an O)
+      by.push(estimated("oxonium", (p) => of.has(p) && !chosen[p] && !tired.has(p)));
       for (const p of left()) take(p, () => true);
     };
     const lacking = parts.flatMap((p, k) => (p.some((i) => polar[i]) ? [k] : []));

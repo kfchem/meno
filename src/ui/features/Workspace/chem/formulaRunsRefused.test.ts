@@ -47,7 +47,7 @@ function triene(cis: boolean) {
   return { id: 1, at: { x: 0, y: 0 }, atoms, bonds, wholeWithoutH: false };
 }
 
-describe("a molecule in 3D drawn as a formula that cannot be laid out, kept as the plugin drew it", () => {
+describe("a molecule in 3D drawn as a formula that cannot be laid out, kept as the plugin chosen for it drew it", () => {
   it("states no odd cumulene's cis or trans other than its places': the picture's other one marked unsaid, the same one kept", async () => {
     const { formulaOf } = await import("./make3d");
     const chem = { request: async () => ({ molblock: PICTURE, perceived: true }) } as unknown as ChemClient;
