@@ -4,7 +4,7 @@
  * (docs/ARCHITECTURE.md, *A structure edited in any page*). Each is a thread of its own either way. The app reads its files off the disk,
  * where a second copy costs nothing and a worker sooner there is all there is to gain: its build has no part in this.
  */
-import type { Plugin } from "vite";
+import type { Plugin, Rolldown } from "vite";
 
 /** How a module writes the address of a worker: the one way there is. A build takes that, left as it is, for a worker to be bundled whole, by itself. */
 const WORKER_WRITTEN = /new URL\("(\.[\w./-]*?(\w+)Worker\.ts)", import\.meta\.url\)/g;
@@ -100,6 +100,57 @@ export const workersOfThesePages = (apart: readonly string[] = []): Plugin => ({
           for (const imported of next.imports) taken.add(imported);
         }
       }
+    }
+  },
+});
+
+/** Each worker of a build that makes all of them whole is in one of the two lists, so that a new one is decided on there too. */
+export const workersNamed: Plugin = {
+  name: "meno:workers-named",
+  enforce: "pre",
+  transform: {
+    filter: { id: { include: /\.tsx?$/, exclude: /\/node_modules\// }, code: /Worker\.ts/ },
+    handler(code) {
+      for (const [, , name] of code.matchAll(WORKER_WRITTEN)) if (!SHARING.includes(name) && !(name in WHOLE)) this.error(`${name}Worker is not named in vite.workers.ts`);
+    },
+  },
+};
+
+const scriptOf = (file: Rolldown.OutputAsset | Rolldown.OutputChunk): string => (file.type === "chunk" ? file.code : typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source));
+
+/** An address as Vite writes it in what it builds: of a file beside the module, and of a worker, which it wraps once more. */
+const PLAIN = /new URL\(([`"'])([\w./-]+)\1,\s*import\.meta\.url\)/.source;
+const ADDRESS = new RegExp(`new URL\\((?:\`\`\\s*\\+\\s*)?${PLAIN}\\.href(?:,\\s*\`\`\\s*\\+\\s*import\\.meta\\.url)?\\)|${PLAIN.replace("\\1", "\\3")}`, "g");
+
+/** Every address in the one form that the builds of other sites know: `new URL("x.js", import.meta.url)`. */
+export const addressesWritten: Plugin = {
+  name: "meno:addresses-written",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!file.fileName.endsWith(".js")) continue;
+      const code = scriptOf(file).replace(ADDRESS, (_, _q, wrapped?: string, _r?: string, plain?: string) => `new URL("${wrapped ?? plain}",import.meta.url)`);
+      if (file.type === "chunk") file.code = code;
+      else file.source = code;
+    }
+  },
+};
+
+/** `Worker` in a file that starts one: from another site than the page's, a browser starts none, so there it is a line made in the page that imports it (src/lib/work/workerWays.ts). */
+const FROM_ANYWHERE =
+  "const Worker=globalThis.Worker&&class extends globalThis.Worker{constructor(u,o){const{href,origin}=new URL(u);super(origin===self.origin?u:URL.createObjectURL(new Blob([`import ${JSON.stringify(href)}`],{type:`text/javascript`})),o)}};\n";
+
+/** The workers of these pages started wherever their files stand, another site than the page's too (docs/ARCHITECTURE.md, *A structure shown in any page*). Only the element's build has this, and not in the folder `bundled`, whose files another build takes: one knows a worker by the browser's own `Worker`. */
+export const workersFromAnywhere = (bundled: string): Plugin => ({
+  name: "meno:workers-from-anywhere",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!file.fileName.endsWith(".js") || file.fileName.startsWith(`${bundled}/`)) continue;
+      const code = scriptOf(file);
+      if (!code.includes("new Worker(new URL(")) continue;
+      if (file.type === "chunk") file.code = FROM_ANYWHERE + code;
+      else file.source = FROM_ANYWHERE + code;
     }
   },
 });

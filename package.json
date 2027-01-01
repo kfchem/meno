@@ -35,6 +35,7 @@
     "browser-element": "tsx scripts/browser/element.ts",
     "browser-ground": "tsx scripts/browser/ground.ts",
     "browser-looked": "tsx scripts/browser/looked.ts",
+    "browser-package": "tsx scripts/browser/package.ts",
     "web-sizes": "tsx scripts/web/sizes.ts",
     "page-rest": "tsx scripts/page/rest.ts",
     "site-structures": "vitest run --config scripts/site/structures.config.ts",
