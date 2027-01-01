@@ -47,7 +47,7 @@ const onAtom = (atom: string, status: Row["status"] = "preferred"): More => ({ l
 
 /** Substituents with a charge of their own: of an ion that has a senior one (P-72.6, P-73.6), and of a zwitterion (P-74.2). */
 export const CHARGED_PREFIXES: Row[] = [
-  charged("azaniumyl", "*[NH3+]", "P-73.6", onAtom("N")),
+  charged("azaniumyl", "*[NH3+]", "P-73.6", { ...onAtom("N"), apart: true }),
   charged("ammonio", "*[NH3+]", "P-73.6", onAtom("N", "general")),
   charged("azaniumylidene", "*=[NH2+]", "P-73.6", onAtom("N")),
   charged("iminio", "*=[NH2+]", "P-73.6", onAtom("N", "general")),
