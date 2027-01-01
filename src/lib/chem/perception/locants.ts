@@ -109,6 +109,8 @@ type Unit = { kind: "ring" | "chain" | "atom" | "assembly"; atoms: number[]; rin
 
 type Ctx = {
   input: LocantsInput;
+  /** Fused systems without a row are laid out to be numbered: for names, not for the numbers on the page. */
+  laid?: boolean;
   heavy: boolean[];
   around: number[][];
   bondIndex: (a: number, b: number) => number;
@@ -1223,6 +1225,8 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   }
   const spiro = spiroCandidates(c, sys);
   if (spiro && spiro.length) return { cands: heteroFirst(spiro), mancude: false, indicated: 0, ownAll: null };
+  const own = c.laid ? laidOut(c, sys) : null;
+  if (own) return { cands: own, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null };
   // (a system of another kind - fused rings past the table, a spiro system with a fused or bridged part: not built)
   return { cands: inOrder(), mancude: false, indicated: 0, ownAll: "not built" };
 }
@@ -1230,10 +1234,10 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
 /**
  * The numberings of a fused ring system given alone, by the table or by the rules for two rings, whatever double bonds it has: each its
  * atoms in the order of their locants. The one place that says them, for the page's numbers and for names (lib/chem/names). Null where
- * Meno does not number such a system.
+ * Meno does not number such a system. `laid`: one without a row too, by its orientation, for names alone.
  */
-export function fusedNumberings(input: LocantsInput): { atoms: number[]; locants: string[] }[] | null {
-  const c = contextOf(input);
+export function fusedNumberings(input: LocantsInput, laid = false): { atoms: number[]; locants: string[] }[] | null {
+  const c: Ctx = { ...contextOf(input), laid };
   if (c.systems.length !== 1 || c.systems[0].rings.length < 2 || c.systems[0].atoms.length !== input.atoms.length) return null;
   const n = systemNumbering(c, 0);
   return n.ownAll || !n.mancude ? null : n.cands.map((cd) => ({ atoms: cd.atoms, locants: cd.locants.map(written) }));
@@ -1537,7 +1541,7 @@ export type Naming = {
  * of citation, P-14.4 (g), P-45.2.3; the order of names, P-45.5), or why there are none.
  */
 export function namingOf(input: LocantsInput): Naming | { stopped: Group | "charge" | OwnWhy } {
-  const c = contextOf(input);
+  const c: Ctx = { ...contextOf(input), laid: true };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
   if (stop) return { stopped: stop };

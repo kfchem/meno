@@ -158,6 +158,13 @@ const less = (a: readonly number[], b: readonly number[]) => {
   return k >= 0 && a[k] < b[k];
 };
 
+/** How many rings stand in a horizontal row as a system is laid out (P-25.3.2.3.3 (a)); 0 where it cannot be. */
+export function longestRow(rings: readonly (readonly number[])[]): number {
+  const way = oriented(rings);
+  const all = way && way.every((r) => r.length < 9) ? layouts(way, SHAPES) : null;
+  return Math.max(0, ...(all ?? []).map((laid) => -counts(laid)[0]));
+}
+
 export type Numbered = { atoms: number[]; locants: { base: string; sup?: string }[] };
 
 /**

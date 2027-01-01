@@ -16,6 +16,7 @@ import { fusedNumberings } from "../perception/locants";
 import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord } from "./rings";
 import { fragmentOf, structuresOf, type Kind, type Row } from "./table";
 import { cageWord } from "./cages";
+import { fusionWord } from "./writeFusion";
 import { KEPT_PARENTS, KEPT_PREFIXES, type Kept } from "./table/kept";
 import { TABLE } from "./table/index";
 
@@ -473,7 +474,8 @@ class Writer {
   private fusedOf(w: Way, held: ReadonlySet<number>): { word: string; before: string; added: string[] | null; sure: boolean } {
     const els = w.atoms.map((a) => this.m.atoms[a].el);
     const bonds = this.inside(w);
-    const name = fusedWords().get(fusedKey(els, bonds));
+    const parts = fusedWords().has(fusedKey(els, bonds)) ? null : fusionWord(els, bonds, (e, b) => fusedWords().get(fusedKey(e, b)), numeral);
+    const name = parts?.word ?? fusedWords().get(fusedKey(els, bonds));
     const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
     const able = w.atoms.flatMap((a, i) => (bondsOf(els[i]) > own(a).length ? [i] : []));
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
@@ -481,7 +483,7 @@ class Writer {
     const made = name && usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true }) : null;
     // (an atom inside, its place a superscript: not built)
     if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
-    return made;
+    return parts ? { ...made, sure: made.sure && parts.sure } : made;
   }
 
   private unsaturated(w: Way): { order: number; locant: string }[] {
@@ -673,7 +675,7 @@ class Writer {
     const n = w.atoms.length;
     const on = groups.map((g) => w.atoms.indexOf(g.at));
     if (this.fused(w)) {
-      const ways = fusedNumberings({ atoms: w.atoms.map((a) => ({ el: this.m.atoms[a].el })), bonds: this.inside(w).map((b) => ({ ...b, order: 1 })) }) ?? [];
+      const ways = fusedNumberings({ atoms: w.atoms.map((a) => ({ el: this.m.atoms[a].el })), bonds: this.inside(w).map((b) => ({ ...b, order: 1 })) }, true) ?? [];
       const places = (way: readonly number[]) => on.map((i) => way.indexOf(i)).sort((a, b) => a - b);
       return ways.some((way) => compare(places(way.atoms), places(w.atoms.map((_, i) => i))) < 0);
     }

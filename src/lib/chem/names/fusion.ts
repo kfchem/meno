@@ -33,7 +33,10 @@ const prefixes: { word: string; row?: Row; size?: number }[] = [
   ...TABLE.filter((r) => r.kind === "parent" && r.mancude && !r.attached).flatMap((row) => {
     const whole = row.word.replace(/[()]/g, "");
     const own = CONTRACTED[whole];
-    return [{ word: whole.replace(/e$/, "") + "o", row }, ...(own ? own.map((word) => ({ word, row })) : [])];
+    // (the ring beside benzene is shortened too: "[1]benzofuro", P-25.3.5.4)
+    const beside = /^benzo(.+)$/.exec(whole);
+    const short = [...(own ?? []), ...((beside && CONTRACTED[beside[1]]) ?? []).map((word) => `benzo${word}`)];
+    return [{ word: whole.replace(/e$/, "") + "o", row }, ...short.map((word) => ({ word, row }))];
   }),
 ];
 const starting = new Map<string, typeof prefixes>();
