@@ -17,6 +17,7 @@ Meno reads the name of an organic compound, and writes one, by the 2013 recommen
 - `ringNumbers.ts`: ring numbers of lines put together from parts.
 - `inositols.ts`, `sphingoids.ts`, with `onPlaces.ts` for what stands before both, `table/cyclitols.ts`, `table/sphingoids.ts`: inositols, sphingoids and ceramides.
 - `writeSugars.ts`, `table/sugarEnds.ts`: the names of sugars written.
+- `writeInositols.ts`: the names of inositols written.
 - `table/amino.ts`: the amino acids by their own names, each drawn in its L form.
 - `ions.ts`: an ion or a zwitterion by its name alone.
 - `glycerides.ts`, `table/lipids.ts`: glycerol numbered in space, and the groups on its oxygens.

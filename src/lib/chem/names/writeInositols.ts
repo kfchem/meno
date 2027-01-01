@@ -7,6 +7,7 @@
  */
 import type { IdentityInput } from "../identity";
 import { threeFirst } from "../perception/classLocants";
+import { smallestRings } from "../perception/rings";
 import { AS_ESTERS, INOSITOL, INOSITOLS, PLAIN_INOSITOL } from "./table/cyclitols";
 import { WITHOUT_O } from "./table/sugars";
 import { nearOf, partWith } from "./writeNucleosides";
@@ -23,7 +24,7 @@ const KINDS = Object.entries(INOSITOLS);
 /** The name an inositol can go out with, or null where the structure is none that is named so here. */
 export function inositolDrafted(m: IdentityInput, groups: (m: IdentityInput) => Groups): { names: string[] } | null {
   const near = nearOf(m);
-  const rings = ringsOf(m, near);
+  const rings = inositolRings(m, near);
   if (rings.length !== 1) return null;
   // (the groups are named without the phosphates, which are said after the name)
   const ester = (o: number, p: number) => m.atoms[p].el === "P" && near[o].some((n) => rings[0].includes(n.to)) && !!esterOf(m, near, p, o);
@@ -37,18 +38,10 @@ export function inositolDrafted(m: IdentityInput, groups: (m: IdentityInput) => 
   return { names: [named(one, meso, say)] };
 }
 
-/** The rings of six carbon atoms, all bonds single, each atom with an atom of another element on it and nothing else but carbon. */
-function ringsOf(m: IdentityInput, near: Near): number[][] {
-  const fits = m.atoms.map((a, i) => a.el === "C" && !a.charge && near[i].every((n) => n.order === 1) && near[i].some((n) => m.atoms[n.to].el !== "C"));
-  const found: number[][] = [];
-  const walk = (row: number[]) => {
-    for (const { to } of near[row[row.length - 1]]) {
-      if (row.length === 6 && to === row[0] && row[1] < row[5]) found.push(row);
-      if (row.length < 6 && fits[to] && to > row[0] && !row.includes(to)) walk([...row, to]);
-    }
-  };
-  fits.forEach((ok, i) => ok && walk([i]));
-  return found;
+/** The rings of six carbon atoms, all bonds single, each atom with an atom of another element on it. */
+function inositolRings(m: IdentityInput, near: Near): number[][] {
+  const fits = (i: number) => m.atoms[i].el === "C" && !m.atoms[i].charge && near[i].every((n) => n.order === 1) && near[i].some((n) => m.atoms[n.to].el !== "C");
+  return smallestRings(m.atoms.length, m.bonds.map((b) => [b.a, b.b] as const)).filter((ring) => ring.length === 6 && ring.every(fits));
 }
 
 const before = (p: readonly (string | number)[], q: readonly (string | number)[]) => {
