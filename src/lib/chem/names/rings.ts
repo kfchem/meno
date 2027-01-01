@@ -154,15 +154,23 @@ function nameOf(ring: readonly string[], saturated: boolean, many: (n: number) =
   const size = ring.length;
   const kept = RINGS.find((r) => r.status === "preferred" && !r.attached && !r.mancude === saturated && r.kind === "parent" && sameAtoms(r, ring));
   if (kept) return kept.word;
+  const word = builtWord(ring, saturated, many);
+  if (!word) return null;
+  const places = atomWords(ring, many).flatMap((k) => k.at);
+  // (no places where the atoms can stand in one way only: P-22.2.2.1.4)
+  const only = arrangements(size, places.map((i) => ring[i])).length === 1;
+  return (only ? "" : `${places.map((i) => i + 1).join(",")}-`) + word;
+}
+
+/** The word of table 2.5 for a ring by its size and its atoms, wherever they stand, without places. */
+function builtWord(ring: readonly string[], saturated: boolean, many: (n: number) => string): string | null {
+  const size = ring.length;
   const kinds = atomWords(ring, many);
   const els = kinds.map((k) => ring[k.at[0]]);
   const nitrogen = (n: Row["nitrogen"]) => !n || (n === "some" ? els.includes("N") : n === "none" ? !els.includes("N") : (els.length === 1 && els[0] === "N") === (n === "alone"));
   const ending = STEMS.find((r) => r.value === size && !!r.full === saturated && nitrogen(r.nitrogen) && (!r.last || r.last.includes(els[els.length - 1])));
   if (!ending) return null;
-  const places = kinds.flatMap((k) => k.at);
-  // (no places where the atoms can stand in one way only: P-22.2.2.1.4)
-  const only = arrangements(size, places.map((i) => ring[i])).length === 1;
-  return (only ? "" : `${places.map((i) => i + 1).join(",")}-`) + together([...kinds.flatMap((k) => k.words), ending.word]);
+  return together([...kinds.flatMap((k) => k.words), ending.word]);
 }
 
 /** A ring's word with as many double bonds as it can have, its places before it; null where its atoms do not stand in the order of its locants. */
@@ -174,6 +182,11 @@ export function benzoWord(side: readonly string[], many: (n: number) => string):
   const turns = ring.flatMap((_, t) => [ring.map((_, i) => ring[(t + i) % ring.length]), ring.map((_, i) => ring[(t - i + ring.length) % ring.length])]);
   const own = turns.find((r) => numberedByRule(r));
   const word = own && nameOf(own, false, many)?.replace(/^[\d,]+-/, "");
+  return word ? together(["benz(o)", word]) : null;
+}
+/** The same for a ring that has no kept name: where its atoms stand makes no difference to the word. */
+export function benzoBuiltWord(side: readonly string[], many: (n: number) => string): string | null {
+  const word = builtWord([...side, "C", "C"], false, many);
   return word ? together(["benz(o)", word]) : null;
 }
 /** The places of a ring's atoms that are not carbon, in the order the name cites them: "3,1" in 3,1-benzoxazine. */
