@@ -218,6 +218,17 @@ const onNitrogen = ({ locants }: Item): boolean => !!locants?.some((l) => /^N/.t
 const isNitrogen = ({ core: { base, end } }: Pick<Group, "core">): boolean => "row" in base && !end && /^\*?NN?$/.test(base.row.structure ?? "");
 const isUrea = ({ core: { base, end } }: Pick<Group, "core">): boolean => "row" in base && !end && /^NC\(=(O|S|\[Se\])\)N$/.test(base.row.structure ?? "");
 const isNitroso = ({ group }: Item): boolean => group !== "acid hydrogen" && "row" in group.core.base && group.core.base.row.structure === "*N=O";
+/**
+ * Groups before "phenyl", none with a place, are on the parent with it where that has one atom and so needs no places (P-14.3.4.2, P-16.5.1.1):
+ * always on silicon, germanium and tin; on carbon two alkyl groups, which with phenyl fill it ("dimethylphenylmethanol"), as one alkyl group or
+ * the halogens of a benzyl alcohol are as often the ring's.
+ */
+const onOneAtom = ({ core }: Group, [item, more]: readonly Item[]): boolean => {
+  if (!item || item.locants || item.group === "acid hydrogen" || more?.locants) return false;
+  if ("row" in core.base) return /^\*?\[(?:Si|Ge|Sn)H\d\]$/.test(core.base.row.structure ?? "") && !item.group.items.length;
+  return core.base.size === 1 && !core.base.ring && !core.base.atoms.length && !!core.end?.row.structure && core.end.row.kind !== "valence" && !core.end.locants && item.n === 2 && isAlkylItem(item) && !item.group.items.length;
+};
+
 const isAlkylItem = (item: Item | undefined): boolean => !!item && item.group !== "acid hydrogen" && isAlkyl(item.group.core);
 const isHalogen = ({ base }: Group["core"]): boolean => "row" in base && /^\*(F|Cl|Br|I)$/.test(base.row.structure ?? "");
 const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
@@ -463,7 +474,7 @@ export class Builder {
     const chained = g.items.some((i) => i.group !== "acid hydrogen" && i.group.loose && i.group.items.length > 0 && this.name[i.to - 1] !== ")" && this.sideBySide(g, i.group.items[0], i.locants, i.group));
     // (of two places said one after the other before "phenyl", one on the parent and one on the ring)
     const split = g.items.slice(1).some(({ group, locants, held }, i) => !held && !locants && group !== "acid hydrogen" && rowOnPhenyl(group) && group.items.length > 0 && group.items.every(onRing) && onRing(g.items[i]) && this.name[g.items[i].to] === "-");
-    if (chained || split || (THIOPHENYL === this.name.slice(g.core.from, g.core.to).toLowerCase() && g.loose && isAlkylItem(g.items[0]))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "strung") }));
+    if (chained || split || (THIOPHENYL === this.name.slice(g.core.from, g.core.to).toLowerCase() && isAlkylItem(g.items[0]))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "strung") }));
     // (an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3: "2-methylthioacetamide" is (methylthio)acetamide)
     if ("row" in g.core.base && g.core.base.row.structure === "NC(=S)C" && g.items.some((i) => isAlkylItem(i) && !onNitrogen(i))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "longer") }));
     // (two alkyl groups in brackets and one more are an amine's three: "bis(2-hydroxyethyl)dodecylamine" has none of them on the chain)
@@ -482,9 +493,10 @@ export class Builder {
     if (strung) {
       // (a substituted amino group on the nitrogen of "amine" would be a hydrazine, which has that name, P-68.3.1.2)
       const hydrazine = amine && g.items.some((i) => i.group !== "acid hydrogen" && isAmino(i.group.core) && i.group.items.length > 0);
-      out = out.map((p) => (lone && !p.atoms[0].h ? p : { ...p, faults: withFault(p.faults, hydrazine ? "parted" : "strung") }));
+      out = out.map((p) => (lone && !p.atoms[0].h ? p : onOneAtom(g, g.items) ? { ...p, faults: new Set([...p.faults].filter((f) => f !== "longer")) } : { ...p, faults: withFault(p.faults, hydrazine ? "parted" : "strung") }));
     }
     // (and the other way about where the two fill all the places there are)
+    else if (g.items.length === 1 && g.items[0].group !== "acid hydrogen" && g.items[0].group.loose === "row" && rowOnPhenyl(g.items[0].group) && onOneAtom(g, g.items[0].group.items)) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "strung") }));
     else if (lone && g.items.some((i) => i.group !== "acid hydrogen" && i.group.loose === "row")) out = out.map((p) => (p.atoms[0].h === 1 ? { ...p, faults: withFault(p.faults, "strung") } : p));
     if (g.isotopes) out = out.map((p) => ({ ...this.marked(p, g.isotopes, g.core), faults: withFault(p.faults, "spread") }));
     const sides = g.stereo.flatMap((s) => ("label" in s && /[\u03b1\u03b2\u03be]/.test(s.label) ? [s] : []));

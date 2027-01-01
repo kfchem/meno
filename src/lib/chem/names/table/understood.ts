@@ -31,10 +31,35 @@ const ON_OXYGEN: Understood[] = ([
  */
 const ACYL = "(?:oyl|acetyl|formyl|propionyl|butyryl|valeryl|glycyl|alanyl|valyl|leucyl|seryl|prolyl|tyrosyl|tryptophyl|histidyl|lysyl|arginyl|aspartyl|glutamyl|asparaginyl|glutaminyl|threonyl|methionyl|cysteinyl)";
 const ELSEWHERE = "(?:n\\(?\\d|n-(?=[a-z]+yl-?aden|[a-z]+yl-?cyt)|o-|\\d+'|[258]-(?:acetyl|formyl|benzoyl|(?:prop|but|pent|hex)anoyl)|(?:bis|di|tri|tetra)[a-z(])";
-const ACTIVATED: Understood[] = ([["adenosine", "(?:amp$|adenylate)"], ["cytidine", "(?:cmp$|cytidylate)"], ["guanosine", "(?:gmp$|guanylate)"], ["uridine", "(?:ump$|uridylate)"]] as const).map(([nucleoside, short]) => ({
-  at: new RegExp(`^(?!${ELSEWHERE})(.*${ACYL})[- ]?(?:${nucleoside}[- ](?:5'-)?(?:mono)?phosphate|${short})$`, "i"),
-  as: [`5'-O-[($1oxy)(hydroxy)phosphoryl]${nucleoside}`],
-}));
+const ACTIVATED: Understood[] = ([["adenosine", "(?:amp|adenylate)"], ["cytidine", "(?:cmp|cytidylate)"], ["guanosine", "(?:gmp|guanylate)"], ["uridine", "(?:ump|uridylate)"]] as const).flatMap(([nucleoside, short]) =>
+  ([["", "hydroxy"], ["\\(1-\\)", "oxido"]] as const).map(([charge, left]) => ({
+    at: new RegExp(`^(?!${ELSEWHERE})(.*${ACYL})[- ]?(?:${nucleoside}[- ](?:5'-)?(?:mono)?phosphate|${short})${charge}$`, "i"),
+    as: [`5'-O-[($1oxy)(${left})phosphoryl]${nucleoside}`],
+  })));
+
+/**
+ * An acyl group without a place, before an acid whose hydroxy group has one, is the ester of that group (P-65.6.3.3.1; by the letter O,
+ * P-102.5.6.1.1): on carbon it would have a number, as in "2-acetyl-3-hydroxybutanoic acid".
+ */
+const CHAIN = "(?:eth|prop|but|pent|hex|hept|oct|non|dec|undec|dodec|tridec|tetradec|pentadec|hexadec|heptadec|octadec)an";
+const ESTERS_OF_HYDROXY: Understood[] = [
+  { at: new RegExp(`^((?:\\([RS]\\)-)?(?:\\d+-(?:hydroxy|oxo|methyl))?(?:${CHAIN}oyl|acetyl|benzoyl))-(\\d+)-hydroxy(${CHAIN}o(?:ic acid|ate))`, "i"), as: ["$2-($1oxy)$3"], others: true },
+];
+
+/** Three fluorine atoms without a place on an amino acid are its methyl group's: on nitrogen or beside it none would stand. */
+const TRIFLUORO: Understood[] = ([["alanine", "3,3,3-trifluoro-", ""], ["valine", "4,4,4-trifluoro-", ""], ["leucine", "5,5,5-trifluoro-", ""], ["threonine", "4,4,4-trifluoro-", ""], ["methionine", "S-(trifluoromethyl)-", "homocysteine"]] as const)
+  .map(([acid, as, other]) => ({ at: new RegExp(`^trifluoro-?((?:[dl]|dl)-)?${acid}$`, "i"), as: [`${as}$1${other || acid}`] }));
+
+/**
+ * A ketose's group before the nitrogen of an amino acid: in general use what the sugar and the amine become, the 1-amino-1-deoxyketose
+ * ("fructosyllysine"). The glycosyl group at place 2 that the word is by the rules comes after it.
+ */
+const KETOSE = (sugar: string, as: string): Understood => ({ at: new RegExp(`^(?:n-?\\(?(?:6|epsilon|\u03b5)\\)?-)?\\(?(?:d-)?${sugar}osyl\\)?-?((?:[dl]|dl)-)?lysine$`, "i"), as: [`N6-[${as}]-$1lysine`], others: true });
+const KETOSYLS: Understood[] = [
+  KETOSE("fruct", "(3S,4R,5R)-3,4,5,6-tetrahydroxy-2-oxohexyl"),
+  KETOSE("ribul", "(3R,4R)-3,4,5-trihydroxy-2-oxopentyl"),
+  KETOSE("3-O-phospho-D-ribul", "(3R,4R)-4,5-dihydroxy-3-(phosphonooxy)-2-oxopentyl"),
+];
 
 /** Riboflavin with each of its four hydroxy groups an ester; the medicine called "riboflavin butyrate" is this one of butyric acid. */
 const RIBOFLAVIN = ["10-[(2S,3S,4R)-2,3,4,5-tetrakis($1", "oxy)pentyl]-7,8-dimethylbenzo[g]pteridine-2,4(3H,10H)-dione"];
@@ -85,6 +110,17 @@ export const UNDERSTOOD: readonly Understood[] = [
   ...ON_OXYGEN,
   ...ACTIVATED,
   ...ESTERS_OF_RIBOFLAVIN,
+  ...ESTERS_OF_HYDROXY,
+  ...TRIFLUORO,
+  ...KETOSYLS,
+  // (the diterpene, linalool's own chain made longer at its end by the geranyl group)
+  { at: /^(?:\((?:6?E,(?:10)?E)\)-)?geranyllinalool$/i, as: ["(6E,10E)-3,7,11,15-tetramethylhexadeca-1,6,10,14-tetraen-3-ol"] },
+  // (the ring made from toluene's kin: the methyl group is on it, and on nitrogen "N" is said)
+  { at: /^methylhippur(ic acid|ate)$/i, as: ["2", "3", "4"].map((place) => `${place}-methylhippur$1`), others: true },
+  // (one word, P-66.1.6.1.3, though a hyphen stands in it)
+  { at: /thio-(?=urea)/i, as: ["thio"] },
+  // (the ring's own number, as in "2-pyridylacetic acid"; 1 and 2 are nitrogen's)
+  { at: /^([125])-tetrazolyl(?=acet(?:ic acid|ate|amide|onitrile))/i, as: ["(tetrazol-$1-yl)"], others: true },
   ...PURINES,
   // (P-65.6.3.3.7.2.1 asks an ester for the letter: with none both are meant, and where the space is left out too the group is on nitrogen first)
   { at: /^([a-z]+yl)((?:di)?)thiocarbamate$/i, as: ["N-$1$2thiocarbamate", "O-$1 $2thiocarbamate", "S-$1 $2thiocarbamate"] },

@@ -7,7 +7,8 @@
 import { ketalsAt, placedEstersAt, type Ketals } from "./ketals";
 import { steroidSaid } from "./steroidNames";
 import { STEROIDS_ONLY } from "./table/stereoparents";
-import { ACIDS_SAID, ALCOHOLS_ACIDS, GAMMA_LACTONE, ON_ALCOHOL } from "./table/ketals";
+import { alkaloidSaid } from "./alkaloids";
+import { ACIDS_SAID, ALCOHOLS_ACIDS, ALKYL_CARBONATE, GAMMA_LACTONE, ON_ALCOHOL } from "./table/ketals";
 import { cipLabels } from "../cip";
 import { identity, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
@@ -341,6 +342,13 @@ export function esterified(m: IdentityInput, acid: IdentityInput, n: number): Id
  * where there is a nitrogen without "=O" beside it, as the name can be that of a salt ("2-aminoethanol sulfate").
  */
 function onAlcohol(name: string, read: (text: string) => Read): Read | null {
+  const half = ALKYL_CARBONATE.exec(name);
+  if (half) {
+    // (an alkaloid's name is read by what it stands for)
+    const [of, acid] = [read(alkaloidSaid(half[1]) ?? half[1]), read(`${half[2]} hydrogen carbonate`)];
+    const ways = "stopped" in of || "stopped" in acid ? [] : of.ways.flatMap((m) => esterified(m, acid.ways[0], 1) ?? []);
+    return ways.length ? { ways } : null;
+  }
   const m = ON_ALCOHOL.exec(name);
   if (!m) return null;
   const [of, acid] = [read(m[1]), read(ALCOHOLS_ACIDS[m[3].toLowerCase()])];

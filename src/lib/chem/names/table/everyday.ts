@@ -270,6 +270,8 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
   methylthioadenosine: "5'-S-methyl-5'-thioadenosine", ribosylthymidine: "5-methyluridine",
   methyllysine: "N6-methyllysine", dimethyllysine: "N6,N6-dimethyllysine", acetyllysine: "N6-acetyllysine", nitroarginine: "Nomega-nitroarginine", farnesylcysteine: "S-farnesylcysteine", geranylgeranylcysteine: "S-geranylgeranylcysteine",
   trimethylglycine: "betaine", trifluoromethionine: "S-(trifluoromethyl)homocysteine", methyldibromoglutaronitrile: "2-bromo-2-(bromomethyl)pentanedinitrile",
+  // (made from resorcinol's ring, on which the halogens go; "4,5,6,7-" is said of the other one)
+  tetrabromofluorescein: "2',4',5',7'-tetrabromofluorescein", tetraiodofluorescein: "2',4',5',7'-tetraiodofluorescein", dibromofluorescein: "4',5'-dibromofluorescein", diiodofluorescein: "4',5'-diiodofluorescein", dichlorofluorescein: "2',7'-dichlorofluorescein",
   "4-hydroxyphenylethanolamine": "4-(2-amino-1-hydroxyethyl)phenol", "p-hydroxyphenylethanolamine": "4-(2-amino-1-hydroxyethyl)phenol",
   "2-methyl-4-chlorophenoxyacetic acid": "(4-chloro-2-methylphenoxy)acetic acid",
   phenylethanolamine: "2-amino-1-phenylethan-1-ol", "n-methylphenylethanolamine": "2-(methylamino)-1-phenylethan-1-ol", chloroethylcyclohexylnitrosourea: "lomustine", phenylmethylpyrazolone: "5-methyl-2-phenyl-2,4-dihydro-3H-pyrazol-3-one", "octyl methoxycinnamate": "2-ethylhexyl 4-methoxycinnamate",

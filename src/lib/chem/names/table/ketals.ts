@@ -12,6 +12,8 @@ export const ON_DIOLS: Readonly<Record<string, readonly number[]>> = { acetone: 
 export const ON_ALCOHOL = /^(.*ol) (?:(mono|bis|tris|di|tri)?\(?(?:di)?(?:hydrogen )?(sulfate|sulphate|phosphate|acetate|formate|propionate|butyrate|benzoate))\)?$/i;
 /** How many of them a word before the acid's says. */
 export const ACIDS_SAID: Readonly<Record<string, number>> = { mono: 1, di: 2, bis: 2, tri: 3, tris: 3 };
+/** "quinine methyl carbonate": the half ester of carbonic acid, which has no salts to be met, on a compound's one hydroxy group (P-65.6.3.3.1). */
+export const ALKYL_CARBONATE = /^(\S.*) ((?:meth|eth|prop|isoprop|but|isobut|benz|phen)yl) carbonate$/i;
 export const ALCOHOLS_ACIDS: Readonly<Record<string, string>> = { sulfate: "sulfuric acid", sulphate: "sulfuric acid", phosphate: "phosphoric acid", acetate: "acetic acid", formate: "formic acid", propionate: "propionic acid", butyrate: "butyric acid", benzoate: "benzoic acid" };
 /** Acids on hydroxy groups of the places said, after the whole name: "17,21-dipropionate", "17-(2-furoate)". */
 export const PLACED_ESTERS = "(\\d+(?:,\\d+)*)-(di|tri)?(?:\\(([\\da-z,-]+)ate\\)|([a-z]+)ate)";
