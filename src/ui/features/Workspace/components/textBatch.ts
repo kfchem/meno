@@ -29,7 +29,25 @@ export const BOLD = `${(100 * THICKENED).toFixed(1)}%`;
 export const BATCH_MOST = 8192;
 
 /** A label as it is held: its members, and - while any of theirs is still being set - those it had, `standing`, drawn as they were till then. */
-type Held = { item: object; members: Text[]; standing?: Text[]; chunk: PageBatch };
+type Held = { item: object; members: Text[]; standing?: Text[]; chunk: PageBatch; weighs?: Weighing };
+
+/** Letters that are drawn on the way to another weight, and how they stand at rest: where, and how far their ink is made to stand out past their own (a bold of no file of its own), in ems. */
+type Stood = { t: Text; x: number; y: number; out: number };
+/** About how tall capitals are, in ems: what letters are drawn taller or lower about the middle of. */
+const CAPITALS = 0.7;
+/** A label on its way to another weight (`TextBatch.weigh`): the letters it had, and those it has - set as `runs`; `bold`, how far it is there - 0 regular, 1 bold -, `to` which; `level`, as opaque as it is; `by`, how far it was carried since. */
+type Weighing = { from: Stood[]; runs: readonly BatchRun[]; bold: number; to: 0 | 1; level: number; by: { x: number; y: number } };
+
+/**
+ * How letters are drawn on the way from one weight to the other, `bold` of it gone (0 regular, 1 bold). `out`: how far the ink of the regular
+ * ones stands out past their own, and that of the bold ones falls short of theirs, in ems - so that both are as thick as each other in every
+ * frame. `strength`: one of the two is whole all the while, so that no letter is ever fainter on its way; where the label itself is drawn
+ * fainter than that (`level`), the one takes the other's place half way, or the two together would be darker than either.
+ */
+export function weighedAt(heavy: boolean, bold: number, level = 1): { out: number; strength: number } {
+  const near = heavy ? bold : 1 - bold;
+  return { out: heavy ? (bold - 1) * THICKENED : bold * THICKENED, strength: level < 1 ? +(heavy ? near >= 0.5 : near > 0.5) : Math.min(1, 2 * near) };
+}
 
 /** Whether a member's letters are set, none asked for since. */
 const isSet = (t: Text) => !t._needsSync && !t._isSyncing;
@@ -206,6 +224,7 @@ export class TextBatch {
     const drawn = new Set<Text>();
     for (const [key, h] of this.held) {
       if (h.chunk !== c) continue;
+      for (const { t } of h.weighs?.from ?? []) drawn.add(t);
       if (h.members.every(isSet)) {
         this.letGo(h, h.standing);
         h.standing = undefined;
@@ -265,10 +284,18 @@ export class TextBatch {
    * The label `key` drawn as `runs` (from `item`), as opaque as `opacity`.
    * With letters set before - nearly always (./setLetters) - it is so in the
    * next frame drawn; with any other, what was drawn there stands as it
-   * was, where it was, till all of them are set.
+   * was, where it was, till all of them are set. Told to by `weighs`, one that is the same but for its weight goes over to it, by
+   * `weigh`: true then, and while it does.
    */
-  set(key: string, item: object, runs: readonly BatchRun[], opacity: number): void {
+  set(key: string, item: object, runs: readonly BatchRun[], opacity: number, weighs = false): boolean {
     const was = this.held.get(key);
+    if (was && (weighs || was.weighs) && this.setWeighing(key, was, item as TextItem, runs, opacity)) return true;
+    if (was) this.endWeighing(was);
+    this.setAtOnce(key, was, item, runs, opacity);
+    return false;
+  }
+
+  private setAtOnce(key: string, was: Held | undefined, item: object, runs: readonly BatchRun[], opacity: number): void {
     const whole = was?.members.every(isSet);
     const atHand = runs.every((r, i) => {
       const [font, t] = [r.font ?? this.font, whole ? was!.members[i] : undefined];
@@ -287,19 +314,7 @@ export class TextBatch {
     const chunk = was && (this.count.get(was.chunk) ?? 0) + runs.length <= BATCH_MOST ? was.chunk : this.chunkFor(runs.length);
     // (in another chunk, what stood in the one it was in goes: a chunk full to its last text)
     const held: Held = { item, members: [], chunk, standing: was?.chunk === chunk ? stays : undefined };
-    held.members = runs.map((run) => {
-      const t = new RunText();
-      t.anchorX = "left";
-      t.anchorY = "top-baseline";
-      dress(t, run, opacity, this.font);
-      t.addEventListener("synccomplete" as never, this.heard);
-      chunk.addText(t);
-      this.of.set(t, held);
-      // (its letters set now, not only as its chunk is drawn: a batch not shown - WholeTexts2D's next set, waiting to be shown once set - would never set them, and never be shown)
-      this.setLetters(t);
-      return t;
-    });
-    this.count.set(chunk, (this.count.get(chunk) ?? 0) + runs.length);
+    held.members = this.made(held, runs, opacity);
     if (was) {
       if (was.members !== held.standing) this.letGo(was, was.members);
       if (was.standing !== held.standing) this.letGo(was, was.standing);
@@ -314,6 +329,136 @@ export class TextBatch {
     if (ready) this.packSoon(chunk);
   }
 
+  /** Members of the label `h`, in its chunk, one for each of `runs`. */
+  private made(h: Held, runs: readonly BatchRun[], opacity: number): Text[] {
+    this.count.set(h.chunk, (this.count.get(h.chunk) ?? 0) + runs.length);
+    return runs.map((run) => {
+      const t = new RunText();
+      t.anchorX = "left";
+      t.anchorY = "top-baseline";
+      dress(t, run, opacity, this.font);
+      t.addEventListener("synccomplete" as never, this.heard);
+      h.chunk.addText(t);
+      this.of.set(t, h);
+      // (its letters set now, not only as its chunk is drawn: a batch not shown - WholeTexts2D's next set, waiting to be shown once set - would never set them, and never be shown)
+      this.setLetters(t);
+      return t;
+    });
+  }
+
+  /** The labels on their way to another weight. */
+  private readonly weighing = new Set<Held>();
+
+  /** `set`, of a label on its way to another weight, or that is to begin one. False where it is neither, and nothing done. */
+  private setWeighing(key: string, was: Held, item: TextItem, runs: readonly BatchRun[], opacity: number): boolean {
+    const w = was.weighs;
+    // (the same again, on its way - its bonds on theirs, the file of its bold letters read: on from where it is)
+    if (w && was.members.length === runs.length && setTheSame(was.item as TextItem, item)) {
+      runs.forEach((run, i) => dress(was.members[i], run, opacity, this.font));
+      for (const t of was.members) this.setLetters(t);
+      was.weighs = { ...w, from: carried(w), runs, level: opacity, by: { x: 0, y: 0 } };
+      was.item = item;
+      this.paint(was);
+      if (was.members.every(isSet)) this.packSoon(was.chunk);
+      return true;
+    }
+    const to = weightAlone(was.item as TextItem, item);
+    if (to === null || was.standing || !was.members.every(isSet) || runs.some((r) => r.scale != null) || was.members.some((t) => t.matrixAutoUpdate && !w && t.scale.x !== 1)) return false;
+    if ((this.count.get(was.chunk) ?? 0) + runs.length > BATCH_MOST) return false;
+    // (turned round on its way: the letters that were coming go, from as far as they are)
+    const from = w ? w.runs.map((run, i) => ({ t: was.members[i], x: run.x + w.by.x, y: run.y + w.by.y, out: run.bold ? THICKENED : 0 })) : was.members.map(stood);
+    const held: Held = { item, members: [], chunk: was.chunk };
+    held.members = this.made(held, runs, opacity);
+    held.weighs = { from, runs, bold: w ? w.bold : 1 - to, to, level: opacity, by: { x: 0, y: 0 } };
+    this.endWeighing(was);
+    for (const { t } of from) this.of.set(t, held);
+    this.held.set(key, held);
+    this.weighing.add(held);
+    this.paint(held);
+    if (held.members.every(isSet)) this.packSoon(held.chunk);
+    return true;
+  }
+
+  /**
+   * Every label on its way to another weight taken `share` of it further, once its new letters are set; true while any is on its way. The
+   * strokes of its letters grow thicker, or thinner, by as much in every frame: the regular ones made thicker and the bold ones thinner,
+   * till both are alike and the one takes the other's place (`weighedAt`), each where the other stands and as wide. At the end of it, it is
+   * its new letters as they are.
+   */
+  weigh(share: number): boolean {
+    for (const h of [...this.weighing]) {
+      const w = h.weighs!;
+      if (!h.members.every(isSet)) continue;
+      w.bold = w.to ? Math.min(1, w.bold + share) : Math.max(0, w.bold - share);
+      if (w.bold !== w.to) {
+        this.paint(h);
+        continue;
+      }
+      this.endWeighing(h);
+      this.packSoon(h.chunk);
+    }
+    return this.weighing.size > 0;
+  }
+
+  /** Those on their way to another weight as opaque as `level`. */
+  weighAs(level: number): void {
+    for (const h of this.weighing) {
+      h.weighs!.level = level;
+      this.paint(h);
+    }
+  }
+
+  /** `h` no longer on its way: the letters it had before its weight changed gone, those it has as they are at rest. */
+  private endWeighing(h: Held): void {
+    const w = h.weighs;
+    if (!w) return;
+    h.members.forEach((t, i) => dress(t, { ...w.runs[i], x: w.runs[i].x + w.by.x, y: w.runs[i].y + w.by.y }, w.level, this.font));
+    this.letGo(
+      h,
+      w.from.map(({ t }) => t),
+    );
+    h.weighs = undefined;
+    this.weighing.delete(h);
+  }
+
+  /** The letters of `h`, those it had and those it has, drawn as far as it is on its way to its weight: by their outline alone, which can be drawn in as well as out. */
+  private paint(h: Held): void {
+    const w = h.weighs!;
+    const now = w.runs.map((run, i): Stood => ({ t: h.members[i], x: run.x + w.by.x, y: run.y + w.by.y, out: run.bold ? THICKENED : 0 }));
+    const alike = now.length === w.from.length && now.every(({ t }, i) => t.text === w.from[i].t.text);
+    const put = ({ t, x, y, out }: Stood, other: Stood | undefined, heavy: boolean) => {
+      const at = weighedAt(heavy, w.bold, w.level);
+      // (how near it is to where the other stands, and how wide that is)
+      const over = heavy ? 1 - w.bold : w.bold;
+      const k = other && wide(t) > 0 && wide(other.t) > 0 ? 1 + (wide(other.t) / wide(t) - 1) * over : 1;
+      // (what stands out past letters all round makes them no taller and no broader: drawn as much smaller, or larger, about their middle.
+      //  A bold that is the same letters made thicker stands out so at rest: nothing of that)
+      const own = out > 0 || other?.out ? 0 : 2 * at.out * t.fontSize;
+      const [w0, h0] = [k * wide(t), CAPITALS * t.fontSize];
+      const [kx, ky] = w0 > 0 ? [w0 / (w0 + own), h0 / (h0 + own)] : [1, 1];
+      t.fillOpacity = 0;
+      // (by naught, it would be no outline at all)
+      t.outlineWidth = (out + at.out || 1e-6) * t.fontSize;
+      t.outlineColor = t.color;
+      t.outlineOpacity = w.level * at.strength;
+      const px = x + (other ? other.x - x : 0) * over + ((1 - kx) * w0) / 2;
+      const py = y + (other ? other.y - y : 0) * over + ((1 - ky) * h0) / 2;
+      if (t.matrixAutoUpdate) {
+        t.position.set(px, py, 0);
+        t.scale.set(k * kx, ky, 1);
+        t.updateMatrix();
+      } else {
+        t.matrix.elements[0] = k * kx;
+        t.matrix.elements[5] = ky;
+        t.matrix.elements[12] = px;
+        t.matrix.elements[13] = py;
+      }
+    };
+    const from = carried(w);
+    from.forEach((s, i) => put(s, alike ? now[i] : undefined, !w.to));
+    now.forEach((s, i) => put(s, alike ? from[i] : undefined, !!w.to));
+  }
+
   /**
    * The label `key`, drawn from an item set the same (`setTheSame`) at its whole size, now where `item` is: its members taken along, none
    * of them set again. False where it is not one, and nothing done.
@@ -321,7 +466,14 @@ export class TextBatch {
   carry(key: string, item: TextItem): boolean {
     const h = this.held.get(key);
     const was = h?.item as TextItem | undefined;
-    if (!h || !was || !setTheSame(was, item) || h.members.some((t) => (t.matrixAutoUpdate ? t.scale.x : t.matrix.elements[0]) !== 1)) return false;
+    if (!h || !was || !setTheSame(was, item)) return false;
+    if (h.weighs) {
+      h.weighs.by = { x: h.weighs.by.x + item.x - was.x, y: h.weighs.by.y + item.y - was.y };
+      h.item = item;
+      this.paint(h);
+      return true;
+    }
+    if (h.members.some((t) => (t.matrixAutoUpdate ? t.scale.x : t.matrix.elements[0]) !== 1)) return false;
     const [dx, dy] = [item.x - was.x, item.y - was.y];
     for (const t of [...h.members, ...(h.standing ?? [])]) {
       if (t.matrixAutoUpdate) t.position.set(t.position.x + dx, t.position.y + dy, 0);
@@ -339,6 +491,7 @@ export class TextBatch {
   drop(key: string): void {
     const h = this.held.get(key);
     if (!h) return;
+    this.endWeighing(h);
     this.letGo(h, h.members);
     this.letGo(h, h.standing);
     this.held.delete(key);
@@ -360,7 +513,10 @@ export class TextBatch {
   /** The label `key` as opaque as `level`, its members' letters (a fade out, label by label). */
   fadeKey(key: string, level: number): void {
     const h = this.held.get(key);
-    if (h) for (const t of [...h.members, ...(h.standing ?? [])]) fadeLetters(t, level);
+    if (h?.weighs) {
+      h.weighs.level = level;
+      this.paint(h);
+    } else if (h) for (const t of [...h.members, ...(h.standing ?? [])]) fadeLetters(t, level);
   }
 
   /** Every member, those standing for others too, for a fade to go over. */
@@ -368,6 +524,7 @@ export class TextBatch {
     for (const h of this.held.values()) {
       yield* h.members;
       if (h.standing) yield* h.standing;
+      for (const { t } of h.weighs?.from ?? []) yield t;
     }
   }
 
@@ -451,6 +608,27 @@ export function setTheSame(a: TextItem, b: TextItem): boolean {
   return true;
 }
 
+/** The weight `b` has where it is `a` but for that: 1 bold, 0 regular. Null where it is another label, or of the same weight. */
+export function weightAlone(a: TextItem, b: TextItem): 0 | 1 | null {
+  const [p, q] = [a, b].map((t) => t.runs ?? [{ text: t.text }]);
+  const to = +!!q.find((r) => !r.mark)?.bold as 0 | 1;
+  const but = (t: TextItem, runs: typeof p) => ({ ...t, runs: runs.map(({ bold: _, ...r }) => r) });
+  return p.length === q.length && p.every((r, i) => r.mark || (!!r.bold === !to && !!q[i].bold === !!to)) && setTheSame(but(a, p), but(b, q)) ? to : null;
+}
+
+/** How a member drawn as it is at rest stands. */
+const stood = (t: Text): Stood => ({
+  t,
+  ...(t.matrixAutoUpdate ? { x: t.position.x, y: t.position.y } : { x: t.matrix.elements[12], y: t.matrix.elements[13] }),
+  out: t.outlineWidth ? THICKENED : 0,
+});
+
+/** The letters a label had, where it has been carried to. */
+const carried = (w: Weighing): Stood[] => w.from.map((s) => ({ ...s, x: s.x + w.by.x, y: s.y + w.by.y }));
+
+/** How wide a member's letters are set; 0 while they are not. */
+const wide = (t: Text): number => (t.textRenderInfo ? t.textRenderInfo.blockBounds[2] - t.textRenderInfo.blockBounds[0] : 0);
+
 /**
  * The size a run laid out `size` large at `k` of its structure's size is set at: its size whole, kept to nine figures, so that it is
  * the same number at every `k` and its letters are not set again (components/textBatch: only the transform changes).
@@ -469,10 +647,9 @@ function dress(t: Text, run: BatchRun, opacity: number, font: string): void {
   // (no stroke: its opacity set, not left unset - packed as NaN)
   t.strokeOpacity = 1;
   t.outlineWidth = run.bold ? BOLD : 0;
-  if (run.bold) {
-    t.outlineColor = run.color;
-    t.outlineOpacity = opacity;
-  }
+  // (one with none at no strength: where any of a batch has one, troika draws every member's, and the edges of all of them were darker for it)
+  t.outlineColor = run.color;
+  t.outlineOpacity = run.bold ? opacity : 0;
   // (drawn smaller than set by its transform alone: troika sets its letters again, off the page's thread, only as its size changes)
   const k = run.scale ?? 1;
   if (run.italic) {

@@ -962,12 +962,13 @@ export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan, i
       // (of a bond on its way in already: its own, however far it has come)
       const least = hangs(its[0].of) || (typeof name === "string" && kind === "circles") ? Infinity : LEAP;
       // (a sign is one: all of it goes to where it is, a little further on, or it goes as it was and comes as it is - no piece of the one
-      //  goes over into the nearest of the other)
+      //  goes over into the nearest of the other. Made bold with its label it is the same sign, its strokes a little broader)
       const signs = name === signOf(its[0].of.a) ? (starts.get(name) ?? []) : null;
       if (signs) {
         const on = signs.length === its.length ? signs.map((s, k) => (alike(kind, s.mark, its[k].mark, wider) ? apart(s, its[k].points, LEAP) : null)) : [];
         const by = (k: number, j: number) => { const { first, way } = on[k]!; const n = its[k].points.length; const i = nth(n, { first, way }, j); return [its[k].points[j].x - signs[k].gx[i], its[k].points[j].y - signs[k].gy[i]]; };
-        const whole = on.length > 0 && on.every((m, k) => m && its[k].points.every((_, j) => Math.hypot(by(k, j)[0] - by(0, 0)[0], by(k, j)[1] - by(0, 0)[1]) < 1e-3));
+        const broader = Math.max(1e-3, 0.5 * lineHalf(end.layout));
+        const whole = on.length > 0 && on.every((m, k) => m && its[k].points.every((_, j) => Math.hypot(by(k, j)[0] - by(0, 0)[0], by(k, j)[1] - by(0, 0)[1]) < broader));
         if (whole) on.forEach((m, k) => { signs[k].taken = true; met.set(its[k], { s: signs[k], first: m!.first, way: m!.way }); });
         continue;
       }

@@ -695,6 +695,26 @@ describe("a structure that atoms come to, or go from", () => {
     for (const [from_, to] of [[a, b], [b, a]]) for (const e of [0.2, 0.5, 0.8]) expect(places(layoutOnWay(from(from_, to), e)).filter((p) => !known.has(p))).toEqual([]);
   });
 
+  it("has a charge's sign made bold with its label be the one sign all the while, its strokes growing broader, never fainter", () => {
+    const { atoms, bonds } = laid([[1, 0, 0], [2, 1.3, 0.75, "N", 1], [3, 2.6, 0]], [[1, 2], [2, 3]]);
+    const made = (weight?: "bold"): LaidDrawing => {
+      const as = atoms.map((x) => (x.id === 2 && weight ? { ...x, weight } : x));
+      return { atoms: as, bonds, layout: layoutByStructure(as, [...bonds], opts, 40, structureLayouts(), [], false, new Map()) };
+    };
+    const [a, b] = [made(), made("bold")];
+    // (its circle, in pieces)
+    const broad = (l: Layout) => l.polys.map((p) => Math.hypot(p.points[0].x - p.points[1].x, p.points[0].y - p.points[1].y));
+    expect([a.layout.polys.length, b.layout.polys.length]).toEqual([40, 40]);
+    expect(broad(b.layout)[0]).toBeGreaterThan(broad(a.layout)[0] * 1.2);
+    for (const [from_, to] of [[a, b], [b, a]])
+      for (const e of [0.2, 0.5, 0.8]) {
+        const l = layoutOnWay(from(from_, to), e);
+        expect(l.faint?.polys ?? []).toEqual([]);
+        expect(l.polys).toHaveLength(40);
+        broad(l).forEach((w, k) => expect(w).toBeCloseTo(broad(from_.layout)[k] + (broad(to.layout)[k] - broad(from_.layout)[k]) * e, 4));
+      }
+  });
+
   it("asks no letters to go sooner where no bond is to run through them, and leaves what stays as the end has it", () => {
     const [nh2, nh] = [laid([[1, 0, 0], [2, 1.5, 0, "NH2"]], [[1, 2]]), laid([[1, 0, 0], [2, 1.5, 0, "NH"]], [[1, 2]])];
     const way = from(nh2, nh);

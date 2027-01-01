@@ -208,6 +208,8 @@ function LevelLabels() {
   useLayoutEffect(() => {
     were.current = { names: new Set(names), atoms, page: pageKey };
   });
+  // (one made bold, or regular again: gone over to where it stands, but on a page or a tab first shown - components/textBatch `weigh`)
+  const weighs = were.current?.page === pageKey;
   const came = useMemo(() => [...labelsGoing].flatMap(([base, g]) => [...g.came].map((run) => `${base}/${run}`)), [labelsGoing]);
   const arriving = useMemo(() => {
     const typed = ended && ended.how !== "kept" ? [`atom-${ended.atomId}`, `mark-${ended.atomId}`] : [];
@@ -313,6 +315,7 @@ function LevelLabels() {
       scale={scale}
       waiting={waiting}
       away={(t, _, ink) => ink.gone(ink.owners.texts.get(whole.current.get(t) ?? t))}
+      weighs={weighs}
       onDrawn={waited ? () => store.getState().labelShown() : undefined}
     />
   );
@@ -366,6 +369,8 @@ type TextsProps = {
   waiting?: (texts: readonly TextItem[]) => void;
   /** Which of them are not there in a talk, given what of the drawing's ink is not (./inkAway): drawn at no strength. Where they are drawn as a batch. */
   away?: (t: TextItem, key: string, ink: InkAway) => boolean;
+  /** Whether a text that is the same but for its weight - a label made bold - goes over to it, its strokes growing. Where they are drawn as a batch. */
+  weighs?: boolean;
   /** How opaque all of them are, read at each frame: a label being written as it comes and goes (LabelTyping2D). */
   opacity?: { readonly current: number };
   /** The typeface they are set in, where it is not the labels': words on the page given one of their own (Captions2D). */
@@ -576,7 +581,7 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, sooner, arriving, fades, opacity, strength, scale, waiting, away, family: own, seenAs, behind }: TextsProps) {
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, sooner, arriving, fades, opacity, strength, scale, waiting, away, weighs, family: own, seenAs, behind }: TextsProps) {
   const { opts, growing, held: holding } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map(lettersOf)), [items]);
@@ -613,6 +618,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const inward = useRef(new Set<string>());
   // (what each label drawn was set by: one set by the same, now elsewhere, is taken along)
   const setBy = useRef(new Map<string, object>());
+  // (whether any is on its way to another weight; and that it has begun)
+  const weighing = useRef(false);
+  const weighed = useRef(false);
   const by = useMemo(() => ({ opts, own, labelZoom, labelColor, batch, font, runFonts, cuts }), [opts, own, labelZoom, labelColor, batch, font, runFonts, cuts]);
   // (the labels not drawn at all yet, for want of a file still being read; and those `arriving` told of, till they are begun: told once,
   // maybe before there is a file to set any by, which is how a mark shown the first time was there at once)
@@ -690,7 +698,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
             color: run.color ?? t.color ?? labelColor,
           })),
         );
-      b.set(key, t, runs, strongNow);
+      if (b.set(key, t, runs, strongNow, weighs && fade && k === 1 && pageSeen())) weighing.current = true;
     });
     b.keepOnly(keep);
     for (const key of [...toCome.current]) if (!keep.has(key)) toCome.current.delete(key);
@@ -749,6 +757,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     // (evenly, as each of them comes: `comingOpacity`)
     s.level = pageSeen() ? Math.min(1, s.level + frameStep(dt) / DURATION.base) : 1;
     for (const t of b.members()) fadeLetters(t, s.level);
+    if (weighing.current) b.weighAs(s.level);
     tellSeen(seenAs, s.level);
     invalidate();
   });
@@ -761,6 +770,14 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     if (l === told.current) return;
     told.current = l;
     for (const t of b.members()) fadeLetters(t, l);
+    if (weighing.current) b.weighAs(l);
+    invalidate();
+  });
+  // (those on their way to another weight, evenly and all together, in the time their bonds take to their ends)
+  useFrame((_, dt) => {
+    if (!weighing.current || !batch) return;
+    weighing.current = batch.weigh(frameStep(dt, !weighed.current) / DURATION.move);
+    weighed.current = weighing.current;
     invalidate();
   });
   // the labels gone, faded out - each to naught in DURATION.quick, then let go by what holds them; one back

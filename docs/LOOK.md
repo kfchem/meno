@@ -289,6 +289,14 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   own blue does, so that no part of a selection is further than another. No
   part of the page follows such a strength by itself
   (`components/lightsSetOut.test.tsx`).
+- **A label made bold, or regular again**, by the menu, Undo or Redo, grows
+  into it where it stands, over `move`: its strokes by as much in every
+  frame, each letter as wide and as tall on the way as between the two, and
+  none fainter (`components/textBatch` `weigh`, `weighedAt`: the regular
+  letters made thicker, the bold ones thinner, one of them whole all the
+  while). A charge's sign is the one sign, its strokes growing with it, and
+  the bonds' ends go back from it meanwhile. Turned round on the way, it goes
+  back from where it is.
 - **Words changed by no hand go over letter by letter** (`components/wordsAnew`,
   by the rule words of a talk do, `presenting/wordsBetween`): by an undo, a
   redo, a conversation, a menu or a compound numbered again; over an arrow,
