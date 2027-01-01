@@ -515,6 +515,7 @@ export class Builder {
     else if (e.n === 1 && (e.row.at === "end" || ring || (valence && !core.onWhole && p.atoms[p.open[0]].h >= need))) ways = [[p.open[0]]];
     else if (e.row.at === "end") ways = e.n === 2 && p.open.length > 1 ? [[p.open[0], p.open[p.open.length - 1]]] : [];
     else ways = this.few(choices(p.open.map((a) => Math.floor(p.atoms[a].h / need)), e.n)).map((w) => w.map((k) => p.open[k]));
+    if (e.row.onRing) ways = ways.filter((w) => w.every((a) => ringBound(p, a)));
     if (!ways.length) this.stop(say.nowhere(e.row.word, on), core);
     return ways.map((way) => {
       const out = copy(p);
@@ -575,6 +576,16 @@ function lettered(p: Piece, items: readonly Item[]): Piece {
   (["o", "m", "p"] as const).forEach((l, i) => out.places.set(l, ring[(k + i + 1) % 6]));
   if (alone) out.first = ring[0];
   return out;
+}
+
+/** Whether an atom is in a ring: one of its neighbours is reached from another without it. */
+function ringBound(p: Piece, atom: number): boolean {
+  const near = (i: number) => p.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+  return near(atom).some((first) => {
+    const seen = new Set([atom, first]);
+    for (const i of seen) if (i !== atom) near(i).forEach((n) => seen.add(n));
+    return near(atom).some((n) => n !== first && seen.has(n));
+  });
 }
 
 /** Whether a group is one that protects nitrogen: held by C=O with carbon or an O that has carbon on it, by SO2 with carbon on it, or by a carbon with three benzene rings. */

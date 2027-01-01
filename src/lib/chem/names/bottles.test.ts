@@ -32,4 +32,32 @@ describe("names on bottles that leave out what everyone knows", () => {
   ] as [string, string[]][])("a group that protects nitrogen is on the nitrogens of an amino acid only: %s", (name, structures) => {
     expect(read(name)).toEqual(structures.map(key));
   });
+
+  it.each([
+    ["3-pyridinemethanol", ["OCc1cccnc1"]],
+    ["pyridine-3-methanol", ["OCc1cccnc1"]],
+    ["2-thiopheneacetic acid", ["OC(=O)Cc1cccs1"]],
+    ["4-thiazoleethanol", ["OCCc1cscn1"]],
+    ["cyclohexanemethanol", ["OCC1CCCCC1"]],
+    ["1H-indole-3-acetic acid", ["OC(=O)Cc1c[nH]c2ccccc12"]],
+    ["naphthalene-2-propanol", ["OCCCc1ccc2ccccc2c1"]],
+    ["1,3-thiazole-2-acetic acid", ["OC(=O)Cc1nccs1"]],
+    ["5,6-dimethyl-2H-isoindole-2-acetic acid", ["OC(=O)Cn1cc2cc(C)c(C)cc2c1"]],
+    ["naphthalene-2,3-diacetic acid", ["OC(=O)Cc1cc2ccccc2cc1CC(=O)O"]],
+    ["1,4-benzenedimethanol", ["OCc1ccc(CO)cc1"]],
+    ["4-methylbenzeneacetic acid", ["OC(=O)Cc1ccc(C)cc1"]],
+    ["ethyl 2-thiopheneacetate", ["CCOC(=O)Cc1cccs1"]],
+    ["2-furanmethanethiol", ["SCc1ccco1"]],
+    ["4-morpholineethanesulfonic acid", ["OS(=O)(=O)CCN1CCOCC1"]],
+    ["4-morpholineethanol", ["OCCN1CCOCC1"]],
+    ["2-thiopheneethylamine", ["NCCc1cccs1"]],
+    ["3-pyridineacetonitrile", ["N#CCc1cccnc1"]],
+    ["N,N-dimethylbenzenemethanamine", ["CN(C)Cc1ccccc1"]],
+    ["2-oxo-1-pyrrolidineacetamide", ["NC(=O)CN1CCCC1=O"]],
+    ["benzene-1,3,5-triacetic acid", ["OC(=O)Cc1cc(CC(=O)O)cc(CC(=O)O)c1"]],
+    ["pyridinemethanol", ["OCc1ccccn1", "OCc1cccnc1", "OCc1ccncc1"]],
+    ["ethanemethanol", []],
+  ] as [string, string[]][])("a ring and a chain with its group, each by its own name (P-15.6.1): %s", (name, structures) => {
+    expect(read(name)).toEqual(structures.map(key));
+  });
 });

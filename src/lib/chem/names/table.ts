@@ -115,6 +115,8 @@ export type Row = {
   apart?: true;
   /** A suffix that stands at the end of a chain only, or never there where the name leaves its place out (a ketone: P-64.1.1). */
   at?: "end" | "within";
+  /** A suffix that is a chain with its group, put on a ring only (P-15.6). */
+  onRing?: true;
   /** A numerical term that stands only inside a longer one, or never begins one (P-14.2.1.1.1). */
   joined?: "only" | "never";
   /** How many groups it has to have on it, its free valence not counted: "phosphoryl" two, "tin hydride" three. */
