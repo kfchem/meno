@@ -1,0 +1,43 @@
+/** Why a name was not read: each sentence once. */
+const quoted = (s: string) => `"${s}"`;
+const ELEMENT: Record<string, string> = { C: "Carbon", N: "Nitrogen", O: "Oxygen", S: "Sulfur" };
+
+export const notAWord = (before: string, rest: string) => (before ? `Not read after ${quoted(before)}: ${quoted(rest)} is no part of a name Meno knows.` : `${quoted(rest)} is no part of a name Meno knows.`);
+export const endsEarly = (before: string) => `The name is not whole: something has to follow ${quoted(before)}.`;
+export const openBracket = (from: string) => `A bracket opened at ${quoted(from)} is not closed.`;
+export const strayBracket = (c: string) => `The bracket ${quoted(c)} closes nothing.`;
+export const noPlace = (locant: string, on: string) => `Locant ${locant} is not on ${quoted(on)}.`;
+export const noRoom = (el: string, locant: string) => `${ELEMENT[el] ?? el}${locant && locant !== el ? ` ${locant}` : ""} would have too many bonds.`;
+export const nowhere = (what: string, on: string) => `There is no place for ${quoted(what)} on ${quoted(on)}.`;
+export const ringTooSmall = (n: number) => `A ring has three atoms or more, not ${n}.`;
+export const groupsForPlaces = (groups: number, places: number, on: string) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${places} ${places === 1 ? "place" : "places"} on ${quoted(on)}.`;
+export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
+export const manyCentres = (label: string) => `${label} is given without a place, and it could stand at several.`;
+export const cisUnclear = (word: string) => `${quoted(word)} does not say which two groups it is about here.`;
+export const hydrogenUnfit = (on: string) => `The hydrogen given does not fit the double bonds of ${quoted(on)}.`;
+export const manyPlaces = (on: string) => `${quoted(on)} is attached at more than one place, which Meno does not read yet.`;
+export const overBudget = "The name can be read in more ways than Meno tries.";
+export const nothing = "There is no name to read.";
+
+/** Why a structure has no name: each sentence once. */
+const CLASSES: Record<string, string> = {
+  "peroxy acid": "peroxy acids", anhydride: "anhydrides", "acid halide": "acid halides", hydrazide: "hydrazides", carbonic: "carbonates, carbamates and ureas", cyanate: "cyanates and cyanamides",
+  thio: "thio acids and their kin", thioester: "thio acids and their kin", thioketone: "thioketones", amidine: "amidines", "sulfur acid": "acids of sulfur and their kin", "sulfur oxoacid": "acids of sulfur and their kin",
+  oxoacid: "acids of phosphorus, boron and arsenic", pseudoester: "esters of other acids than carboxylic ones and alcohols of carbon", hydroperoxide: "peroxides", hydroxylamine: "hydroxylamines", "N-halo amine": "amines with a halogen on nitrogen",
+  "hydroxy on a heteroatom": "OH groups on other atoms than carbon", ester: "esters whose acids are not one parent",
+};
+const no = (what: string) => `Meno does not name ${what} yet.`;
+export const noClass = (name: string) => no(CLASSES[name] ?? `this kind of ${name}`);
+export const noIons = no("ions");
+export const noRadicals = no("radicals and atoms of an unusual valence");
+export const noOpen = no("structures with open places or groups only named");
+export const noIsotopes = no("structures with isotopes");
+export const noSeveral = no("salts and structures of several parts");
+export const noRepeats = no("repeating units without a count");
+export const noRing = no("this ring system");
+export const noGroupOn = (el: string) => no(`groups joined through ${(ELEMENT[el] ?? el).toLowerCase() === el.toLowerCase() ? el : ELEMENT[el].toLowerCase()} in this way`);
+export const noParent = (el: string) => no(`compounds built on ${el === "C" ? "this carbon skeleton" : (ELEMENT[el]?.toLowerCase() ?? el)}`);
+export const noConfiguration = "The configuration is one that Meno cannot say in a name yet.";
+export const tooLarge = "The structure is too large to be numbered for a name.";
+export const noStructure = "There is no structure to name.";
+export const noName = "Meno has no name for this structure.";

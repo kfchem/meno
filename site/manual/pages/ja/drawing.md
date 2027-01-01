@@ -43,7 +43,11 @@ Menoの辞書にある化合物の正式な名前（toluene、acetic acidなど�
 
 ## 化合物名から構造式を挿入する {#by-name}
 
-化合物名は、名前を検索するプラグインを通じて、オンラインのデータベースで検索されます。このプラグインは、設定の「Plugins」か、後述の「Look it up as a name…」から追加します。追加すると、「SMILES」アイコンの名前が「SMILES or name」に変わります。各プラグインは、受け付ける名前の種類（英語名、日本語名など）を示しています。入力した名前は、その名前を受け付けるすべてのプラグインで同時に検索されます。
+IUPACの規則に沿った名前（`2-methylpentan-3-ol` や `(2R)-2-chlorobutan-1-ol` など）は、プラグインがなくてもMenoだけで読み取れます。名前はどこにも送信されません。入力欄の下に、構造式が名前と分子式とともに表示されるので、Enterを押すと描かれます。aniline、toluene、benzoic acidのように、規則で認められている慣用名も読み取れます。`dichlorobenzene` のように複数の化合物に当てはまる名前では、化合物ごとに1行ずつ表示されるので、その中から選びます。最後まで読み取れない名前では、どこまで読み取れたかが入力欄の下に表示されます。
+
+名前をキャンバスに貼り付けても、構造式が描かれます。1行に1つずつ書いた複数の名前を貼り付けると、カードに一覧が表示されるので、描くものを選びます。
+
+縮合環、イオン、塩の名前は、まだ読み取れません。これらの名前や、quinineのような名前は、検索用のプラグインを通じて、オンラインのデータベースで検索されます。このプラグインは、設定の「Plugins」か、後述の「Look it up as a name…」から追加します。追加すると、「SMILES」アイコンの名前が「SMILES or name」に変わります。各プラグインは、受け付ける名前の種類（英語名、日本語名など）を示しています。入力した名前は、その名前を受け付けるすべてのプラグインで同時に検索されます。
 
 化合物名の辞書をコンピューターに置くプラグインもあります。このプラグインを追加すると、名前はまずこの辞書で検索されます。辞書に見つかった場合、名前はどこにも送信されません。オフラインでも検索できます。オンラインのデータベースで検索されるのは、辞書にない名前だけです。
 
@@ -147,7 +151,7 @@ Menoの辞書にある化合物の正式な名前（toluene、acetic acidなど�
 - 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Label weight」（ラベルがある場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
 - 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Quadruple bond」「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。「Quadruple bond」（四重結合）は、[Re2Cl8]2-のようなdブロックの金属どうしの結合に使います。ほかの結合では灰色になり、選べません。「Dative bond」（配位結合）は、結合を描いた向きの矢印になるので、電子対を与える原子から結合を伸ばしておきます。電子対を与える原子の水素は減りません。たとえば白金に結合したNは、配位結合ではNH3、実線結合ではNH2になります。H3N-BF3のようなホウ素やアルミニウムの付加物と、N-ヘテロ環状カルベンから遷移金属への結合では、実線結合も配位結合として読み取られます。くさび形結合など、単結合の描き方を変えても水素は減りません。化学式やSMILESから置いた錯体のNH3は、くさび形結合にしてもNH3のままで、「Single bond」で実線に戻してもNH3です。矢印の「Dative bond」に「Single bond」を選ぶと、通常の単結合になり、NH2に変わります。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
 - 環の内側：「Colour…」、環の原子にラベルがある場合は「Label weight」、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
-- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Label weight」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Brackets around this」（[括弧](#brackets)）「Save as abbreviation…」「Save as template…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
+- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Label weight」「Copy as SMILES」「Copy as name」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Brackets around this」（[括弧](#brackets)）「Save as abbreviation…」「Save as template…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
 
 ### ラベルを太字にする {#bold-labels}
 

@@ -365,9 +365,9 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed();
     const after = /<form [^>]*><input [^>]*\/>(.*)<\/form>/.exec(html)?.[1] ?? "";
     const lines = [...after.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div><\/div>/g)];
-    // (the chips - a group typed among them, as the dictionary's molecules are - a group refused, the compounds found, what is
-    //  being laid out, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
-    expect(lines).toHaveLength(10);
+    // (the compounds a name is of, the chips - a group typed among them, as the dictionary's molecules are - a group refused, the compounds found, what is
+    //  being laid out, where a name stopped being read, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
+    expect(lines).toHaveLength(12);
     expect(lines.map((m) => m[0]).join("")).toBe(after);
   });
 

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { rowsFor } from "../../../lib/chem/cleanUpOptions";
+import type { NamesOfDrawn } from "./chem/namesOfDrawn";
 import PartMenu, { type MenuTarget } from "./PartMenu";
 import WordsFont from "./WordsFont";
 import { EditorProvider } from "./store";
@@ -154,5 +155,24 @@ describe("a menu's rows that open in place", () => {
       await pressed(row(at, name));
       expect([name, broken(at)]).toEqual([name, []]);
     }
+  });
+});
+
+describe("Copy as name, on the menu of whole structures", () => {
+  const whole = target({ selection: "here", drawing: true });
+  const clipboard = (found: NamesOfDrawn) => ({ onCut: none, onCopy: none, onCopySmiles: none, onPaste: none, onSelectAll: none, onCopyName: none, nameOf: async () => found });
+  const under = (at: FakeNode) => row(at, "Copy as name").nextSibling?.textContent ?? "";
+
+  it("says under it why there is no name, and is not to be pressed then", async () => {
+    const { at } = await mounted(whole, { clipboard: clipboard({ why: "Meno does not name this yet." }) });
+    expect(under(at)).toBe("No name: Meno does not name this yet.");
+    expect(row(at, "Copy as name").hasAttribute("disabled")).toBe(true);
+    expect(broken(at)).toEqual([]);
+  });
+
+  it("says under it where the name may not be the preferred one, and nothing where it is", async () => {
+    const said = "A right name, though it may not be the preferred one.";
+    expect(under((await mounted(whole, { clipboard: clipboard({ text: "ethanol", said }) })).at)).toBe(said);
+    expect(under((await mounted(whole, { clipboard: clipboard({ text: "ethanol" }) })).at)).toBe("");
   });
 });
