@@ -2,7 +2,7 @@ import type { Row, Status } from "../table";
 
 const row = (word: string, kind: Row["kind"], structure: string, rule: string, status: Status, locants?: readonly string[], more: Partial<Row> = {}): Row => ({ word, kind, structure, rule, status, source: "read", ...(locants ? { locants } : {}), ...more });
 /** The hydrides that names are written with too: the others are only read. */
-const written = (el: string): Status => (/^(Si|Ge|Sn|P|B)$/.test(el) ? "preferred" : "general");
+const written = (el: string): Status => (/^(Si|Ge|Sn|Pb|P|As|Sb|B)$/.test(el) ? "preferred" : "general");
 
 /** Hydrides of one atom that is not carbon (P-21.1.1.1), and the word of each one's group where it is not made by the rule (P-29.3.1). */
 const HYDRIDES: Row[] = [

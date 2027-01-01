@@ -1043,7 +1043,12 @@ function parentOf(c: Ctx, atoms: readonly number[]): ParentPick {
   const el = (a: number) => c.input.atoms[a].el;
   const ringSystems = [...new Set(atoms.filter((a) => c.inRing[a]).map((a) => c.systemOf[a]))];
   // step 0: the senior element in a place that counts
-  const counts = (a: number) => c.inRing[a] || ACYCLIC_PARENT.has(el(a)) || (el(a) === "N" && c.around[a].some((b) => el(b) === "N" && !c.inRing[b]));
+  // (the three N of an azide are a group alone, P-61.7; for a name)
+  const azide = new Set(!c.laid ? [] : atoms.flatMap((a) => {
+    const on = c.around[a].filter((b) => el(b) === "N" && !c.inRing[b]);
+    return el(a) === "N" && c.input.atoms[a].charge === 1 && on.length === 2 && on.some((b) => c.input.atoms[b].charge === -1) ? [a, ...on] : [];
+  }));
+  const counts = (a: number) => c.inRing[a] || ACYCLIC_PARENT.has(el(a)) || (el(a) === "N" && !azide.has(a) && c.around[a].some((b) => el(b) === "N" && !c.inRing[b]));
   const present = atoms.filter(counts).map(el);
   const senior = PARENT_ELEMENTS.find((e) => present.includes(e)) ?? "C";
   const inARing = atoms.some((a) => c.inRing[a] && el(a) === senior);
