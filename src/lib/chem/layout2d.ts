@@ -1208,7 +1208,7 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
 }
 
 /** The heaviest a charge's circle and its sign are drawn, of the circle's radius: a style of heavy lines would fill it. */
-const MARK_LINE_MOST = 0.38;
+const MARK_LINE_MOST = 0.4;
 
 /**
  * The marks of the labels, drawn: a charge of one as its sign in a circle,

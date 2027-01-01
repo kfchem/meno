@@ -151,7 +151,7 @@ const corner = object({ along: number(-100, 100), across: at });
 export const DRAWING_FIELDS = {
   atoms: object(
     { id: { is: "id" }, x: at, y: at, el: text(200) },
-    { ...ATOM_CHEMISTRY, abbrev: ABBREVIATION, labelSide: oneOf(LABEL_SIDES), color: colour, weight: oneOf(["bold"]), chargeAt: markAt, stereoAt: markAt },
+    { ...ATOM_CHEMISTRY, abbrev: ABBREVIATION, labelSide: oneOf(LABEL_SIDES), color: colour, weight: oneOf(["bold", "regular"]), chargeAt: markAt, stereoAt: markAt },
   ),
   bonds: object(
     { id: { is: "id" }, a: { is: "atom" }, b: { is: "atom" }, order: oneOf([1, 2, 3, AROMATIC_BOND]) },

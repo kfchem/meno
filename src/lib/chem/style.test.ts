@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IBM_PLEX_SANS } from "./fonts/ibmPlexSans";
-import { automaticBaseline } from "./layout2d";
+import { automaticBaseline, layoutMolecule } from "./layout2d";
 import {
   ACS_1996,
   bondFraction,
@@ -79,8 +79,8 @@ describe("drawing style", () => {
 });
 
 describe("style presets", () => {
-  it("offers Meno's own, ACS 1996, RSC, Wiley and Nature, each by its own numbers", () => {
-    expect(STYLE_PRESETS.map((p) => p.id)).toEqual(["meno", "acs1996", "rsc", "wiley", "nature"]);
+  it("offers Meno's own, ACS 1996, RSC, Wiley, Nature and Slides, each by its own numbers", () => {
+    expect(STYLE_PRESETS.map((p) => p.id)).toEqual(["meno", "acs1996", "rsc", "wiley", "nature", "slides"]);
     const rsc = presetById("rsc").style;
     expect(rsc.bondLengthPt).toBe(12.2);
     expect(rsc.lineThickness).toEqual(pt(0.45));
@@ -122,10 +122,10 @@ describe("style presets", () => {
 
   it("writes R and S bare, as IUPAC's recommendations for diagrams do, but for ACS 1996's parentheses", () => {
     const written = Object.fromEntries(STYLE_PRESETS.map((p) => [p.id, p.style.stereoDescriptors]));
-    expect(written).toEqual({ meno: "plain", acs1996: "parentheses", rsc: "plain", wiley: "plain", nature: "plain" });
+    expect(written).toEqual({ meno: "plain", acs1996: "parentheses", rsc: "plain", wiley: "plain", nature: "plain", slides: "parentheses" });
     // (bare or in parentheses, about half a capital's height off their atom, as IUPAC's GR-11.1 has them, in every shipped style)
     const gaps = Object.fromEntries(STYLE_PRESETS.map((p) => [p.id, p.style.stereoDescriptorGap]));
-    expect(gaps).toEqual({ meno: 0.35, acs1996: 0.35, rsc: 0.35, wiley: 0.35, nature: 0.35 });
+    expect(gaps).toEqual({ meno: 0.35, acs1996: 0.35, rsc: 0.35, wiley: 0.35, nature: 0.35, slides: 0.35 });
   });
 
   it("sets a capital on its atom as ACS 1996 sets Arial's, whatever the typeface", () => {
@@ -193,5 +193,50 @@ describe("style presets", () => {
     expect(o.aromaticCircleSize).toBe(0.6);
     expect(o.tripleOffsetPx).toBeCloseTo(0.12 * 1.8, 12);
     expect(o.hashFirstGapPx).toBeCloseTo((1 / 14.4) * 1.8, 12);
+  });
+});
+
+describe("Slides, for talks", () => {
+  const slides = presetById("slides").style;
+  const acs = presetById("acs1996").style;
+  const share = (l: Parameters<typeof inPoints>[0]) => inPoints(l, slides) / slides.bondLengthPt;
+
+  it("keeps ACS 1996's bond length, typeface, colour and square ends, its lines and labels heavier", () => {
+    for (const k of ["bondLengthPt", "fontFamily", "bondColor", "labelColor", "ends"] as const) expect(slides[k]).toBe(acs[k]);
+    // (of the bond: a line 0.076, a double bond's lines 0.22 apart, a wedge 0.21 wide, hashes 0.21 apart, labels 0.59)
+    expect(share(slides.lineThickness)).toBeCloseTo(0.0764, 4);
+    expect(share(slides.doubleGap)).toBeCloseTo(0.22, 6);
+    expect(share(wedgeBroadEndOf(slides))).toBeCloseTo(0.2083, 4);
+    expect(share(slides.hashInterval)).toBeCloseTo(0.2083, 4);
+    expect(share(slides.fontSize)).toBeCloseTo(0.5903, 4);
+    expect([slides.labelWeight, acs.labelWeight]).toEqual(["bold", undefined]);
+  });
+
+  it("sets every label bold, and no other preset does; an atom's own weight stands over the style's", () => {
+    const laid = (id: string, weight?: "regular" | "bold") =>
+      layoutMolecule([{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: 1, y: 0, el: "O", ...(weight ? { weight } : {}) }], [{ a1: 0, a2: 1, order: 1 }], layoutOptionsFor(presetById(id).style, 1, { minLinePx: 0 }), 200);
+    const bold = (id: string, weight?: "regular" | "bold") => laid(id, weight).texts.flatMap((t) => t.runs ?? []).every((r) => !!r.bold);
+    expect(STYLE_PRESETS.filter((p) => bold(p.id)).map((p) => p.id)).toEqual(["slides"]);
+    expect([bold("slides", "regular"), bold("acs1996", "bold")]).toEqual([false, true]);
+  });
+
+  it("draws a charge in its circle with room round the sign: no heavier than 0.4 of the circle's radius", () => {
+    const sign = (id: string) => {
+      const o = layoutOptionsFor(presetById(id).style, 1, { minLinePx: 0 });
+      const l = layoutMolecule([{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: 1, y: 0, el: "O", charge: -1, weight: "bold" }], [{ a1: 0, a2: 1, order: 1 }], o, 200);
+      const s = l.lines.filter((x) => Math.min(x.x1, x.x2) > 0.9)[0];
+      return { ofLine: s.widthPx / 200 / o.lineWidthPx, ofRadius: s.widthPx / 200 / (Math.abs(s.x2 - s.x1) / 2 / 0.58) };
+    };
+    expect(sign("slides").ofRadius).toBeCloseTo(0.4, 4);
+    // (in every style before it, as it was: a bond's line)
+    for (const p of STYLE_PRESETS.filter((q) => q.id !== "slides")) expect(sign(p.id).ofLine, p.id).toBeCloseTo(1, 6);
+  });
+
+  it("has nothing thinner than a pixel on a slide of 1920 x 1080, a formula of six bonds a quarter of its width", () => {
+    const pxPerPt = 1920 / 4 / (6 * slides.bondLengthPt);
+    // (a line, and the clear space between a double bond's two, two hashes, two dashes, and a label and its bond)
+    const line = inPoints(slides.lineThickness, slides);
+    const clear = [line, inPoints(slides.doubleGap, slides) - line, inPoints(slides.hashInterval, slides) - line, inPoints(slides.dashGap, slides), inPoints(slides.labelClearance, slides)];
+    expect(Math.min(...clear) * pxPerPt).toBeGreaterThan(6);
   });
 });

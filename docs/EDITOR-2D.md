@@ -699,7 +699,9 @@ and 3 set its kind, and a key pressed again goes on round:
   label, of a part and of whole structures, eases open to *Regular* and
   *Bold* - *Mixed* where the labels chosen differ. An atom drawn without a
   label has no such row. One undo step; saved with the atom (`Atom.weight`,
-  `"bold"`; regular is none, so that a file without any opens as it did),
+  `"bold"` or `"regular"`; none where it is as the style sets labels,
+  `DrawingStyle.labelWeight`: regular in every style but Slides, so that a
+  file without any opens as it did),
   and anything else found there is left out as a file is opened or a
   drawing pasted. It is kept through moves, turning, copy and paste, a
   label typed over it, a label drawn out as its group or a group written as
@@ -3732,7 +3734,8 @@ Both go together, because both touch every layer.
 - **Where it is set.** Settings holds the application's style, and
   *Styles…* (a right-click on empty space) gives a
   document one of its own. Either is
-  a preset - ACS 1996, RSC, Wiley or Nature - and what was changed from it;
+  a preset - ACS 1996, RSC, Wiley, Nature or Slides (ACS 1996 heavier, its
+  labels bold, for talks) - and what was changed from it;
   every setting has its name, description, unit and range in
   `styleFields.ts`, and the preview is drawn by the same layout as the
   canvas. The application's style is kept in `settings.json` in the app's

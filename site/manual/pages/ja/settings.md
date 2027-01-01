@@ -22,7 +22,7 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 
 ## Drawing {#drawing}
 
-「Drawing style」：新規ワークスペースで使う構造式のスタイルです。「Meno」「ACS 1996」「RSC」「Wiley」「Nature」、またはこれらをもとに「Save as style…」で作成した独自のスタイルから選びます。「Bond length」や「Line thickness」からラベルや矢印まで、すべての項目を変更できます。「Find a setting」で設定項目を検索でき、変更した項目はそれぞれ元に戻せます。「Preview」には、現在のスタイルが表示されます。
+「Drawing style」：新規ワークスペースで使う構造式のスタイルです。「Meno」「ACS 1996」「RSC」「Wiley」「Nature」「Slides」（ACS 1996より線を太くし、原子のラベルを太字にした発表スライド用のスタイル）、またはこれらをもとに「Save as style…」で作成した独自のスタイルから選びます。「Bond length」や「Line thickness」からラベルや矢印まで、すべての項目を変更できます。「Find a setting」で設定項目を検索でき、変更した項目はそれぞれ元に戻せます。「Preview」には、現在のスタイルが表示されます。
 
 ## 3D {#3d}
 
