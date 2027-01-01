@@ -42,7 +42,44 @@ const PROSTANOIDS: Readonly<Record<string, string>> = {
   "thromboxane b2": "(5Z,13E,15S)-9alpha,11,15-trihydroxythromboxa-5,13-dien-1-oic acid",
 };
 
+/** Carotenoids by their semisystematic names (carotenoid nomenclature, rules approved 1974: Car-10 to Car-12 give bixin, capsorubin and phytoene themselves), the chain all trans unless a row says cis. */
+const IONONE_OXIDE = (rest: string, more: string) => `(3S,5R,6S,${rest})-${more}-beta,beta-carotene-3,3'-diol`;
+const TRANS_CAROTENOIDS: Readonly<Record<string, string>> = {
+  neurosporene: "7,8-dihydro-psi,psi-carotene", torulene: "(3'E)-3',4'-didehydro-beta,psi-carotene", isorenieratene: "phi,phi-carotene",
+  "beta-cryptoxanthin": "(3R)-beta,beta-caroten-3-ol", zeaxanthin: "(3R,3'R)-beta,beta-carotene-3,3'-diol", lutein: "(3R,3'R,6'R)-beta,epsilon-carotene-3,3'-diol", rubixanthin: "(3R)-beta,psi-caroten-3-ol",
+  echinenone: "beta,beta-caroten-4-one", canthaxanthin: "beta,beta-carotene-4,4'-dione", astaxanthin: "(3S,3'S)-3,3'-dihydroxy-beta,beta-carotene-4,4'-dione",
+  antheraxanthin: IONONE_OXIDE("3'R", "5,6-epoxy-5,6-dihydro"), violaxanthin: IONONE_OXIDE("3'S,5'R,6'S", "5,6:5',6'-diepoxy-5,6,5',6'-tetrahydro"),
+  capsanthin: "(3R,3'S,5'R)-3,3'-dihydroxy-beta,kappa-caroten-6'-one", capsorubin: "(3S,5R,3'S,5'R)-3,3'-dihydroxy-kappa,kappa-carotene-6,6'-dione",
+  crocetin: "(9E,9'E)-8,8'-diapocarotene-8,8'-dioic acid", "beta-apo-8'-carotenal": "(9'E)-8'-apo-beta-caroten-8'-al",
+};
+const HYDRO_15 = "7,8,11,12,7',8',11',12'-octahydro-psi,psi-carotene", HYDRO_12 = "7,8,11,12,7',8'-hexahydro-psi,psi-carotene";
+const CIS_CAROTENOIDS: Readonly<Record<string, string>> = {
+  phytoene: `(15Z)-${HYDRO_15}`, "all-trans-phytoene": HYDRO_15,
+  // (phytofluene and norbixin alone are not here: each name is in use for the cis compound of nature and for the trans one; Car-12.3 settles phytoene and bixin)
+  "15-cis-phytofluene": `(15Z)-${HYDRO_12}`, "all-trans-phytofluene": HYDRO_12,
+  "cis-norbixin": "(9Z)-6,6'-diapocarotene-6,6'-dioic acid", "trans-norbixin": "6,6'-diapocarotene-6,6'-dioic acid",
+  // (the cis bond is the one by the ester)
+  bixin: "(2E,4E,6E,8E,10E,12E,14E,16Z,18E)-20-methoxy-4,8,13,17-tetramethyl-20-oxoicosa-2,4,6,8,10,12,14,16,18-nonaenoic acid",
+  "trans-bixin": "(2E,4E,6E,8E,10E,12E,14E,16E,18E)-20-methoxy-4,8,13,17-tetramethyl-20-oxoicosa-2,4,6,8,10,12,14,16,18-nonaenoic acid",
+};
+/** Lignans by their semisystematic names (lignan nomenclature 2000, LG-5 for podophyllotoxin, guaiaretic acid and enterolactone). A name without a sign is the hand sold by it. */
+const furofuran = (hands: string, groups: string, ending = "") => `(${hands})-${groups}-7,9':7',9-diepoxylignane${ending}`;
+const [PLUS, MINUS] = ["7S,7'S,8R,8'R", "7R,7'R,8S,8'S"];
+const GUAIACYLS = "4,4'-dihydroxy-3,3'-dimethoxy", PIPERONYLS = "3,4:3',4'-bis(methylenedioxy)";
+const LIGNANS: Readonly<Record<string, string>> = {
+  podophyllotoxin: "(7R,7'R,8R,8'R)-7-hydroxy-3',4',5'-trimethoxy-4,5-methylenedioxy-2,7'-cyclolignano-9',9-lactone",
+  pinoresinol: furofuran(PLUS, "3,3'-dimethoxy", "-4,4'-diol"), "(-)-pinoresinol": furofuran(MINUS, "3,3'-dimethoxy", "-4,4'-diol"),
+  sesamin: furofuran(PLUS, PIPERONYLS), "(-)-sesamin": furofuran(MINUS, PIPERONYLS),
+  "(+)-syringaresinol": furofuran(PLUS, "3,3',5,5'-tetramethoxy", "-4,4'-diol"), "(-)-syringaresinol": furofuran(MINUS, "3,3',5,5'-tetramethoxy", "-4,4'-diol"),
+  matairesinol: `(8R,8'R)-${GUAIACYLS}lignano-9,9'-lactone`, "(+)-matairesinol": `(8S,8'S)-${GUAIACYLS}lignano-9,9'-lactone`,
+  arctigenin: "(8R,8'R)-4-hydroxy-3,3',4'-trimethoxylignano-9,9'-lactone", "(+)-arctigenin": "(8S,8'S)-4-hydroxy-3,3',4'-trimethoxylignano-9,9'-lactone",
+  secoisolariciresinol: `(8R,8'R)-${GUAIACYLS}lignane-9,9'-diol`, "(+)-secoisolariciresinol": `(8S,8'S)-${GUAIACYLS}lignane-9,9'-diol`,
+  "(-)-guaiaretic acid": "(7E,8'R)-3,3'-dimethoxylign-7-ene-4,4'-diol", "nordihydroguaiaretic acid": "lignane-3,3',4,4'-tetrol", masoprocol: "(8R,8'S)-lignane-3,3',4,4'-tetrol", enterolactone: "rac-(8R,8'R)-3,3'-dihydroxylignano-9,9'-lactone",
+  magnolol: "3,3'-neoligna-8,8'-diene-4,4'-diol", honokiol: "3',5-di(prop-2-en-1-yl)[1,1'-biphenyl]-2,4'-diol",
+};
+
 export const KNOWN_NAMES: Readonly<Record<string, string>> = {
+  ...TRANS_CAROTENOIDS, ...CIS_CAROTENOIDS, ...LIGNANS,
   ethinylestradiol: "19-nor-17alpha-pregna-1,3,5(10)-trien-20-yne-3,17-diol",
   methyltestosterone: "17beta-hydroxy-17alpha-methylandrost-4-en-3-one",
   norethisterone: "17-hydroxy-19-nor-17alpha-pregn-4-en-20-yn-3-one",
@@ -185,8 +222,13 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
 };
 /** The phosphate is on the CH2OH at C5, whose place is said with a prime or without. */
 const PHOSPHATES_OF_B6 = Object.fromEntries(["pyridoxal", "pyridoxine", "pyridoxamine"].flatMap((w) => ["5'-", "5-"].map((at) => [`${w} ${at}phosphate`, `${w} phosphate`])));
+/** The sign of a lignan whose name alone is that hand. */
+const SIGNED = Object.fromEntries(Object.entries({ podophyllotoxin: "-", pinoresinol: "+", sesamin: "+", matairesinol: "-", arctigenin: "-", secoisolariciresinol: "-" }).map(([word, sign]) => [`(${sign})-${word}`, word]));
+const ALL_TRANS = Object.fromEntries(["lycopene", ...Object.keys(TRANS_CAROTENOIDS)].flatMap((word) => ["all-trans-", "trans-"].map((lead) => [lead + word, word])));
 /** Other names of one and the same compound. */
 export const KNOWN_TOO: Readonly<Record<string, string>> = {
+  ...SIGNED, ...ALL_TRANS, cryptoxanthin: "beta-cryptoxanthin", "all-trans-cryptoxanthin": "beta-cryptoxanthin", "15-cis-phytoene": "phytoene", "trans-phytoene": "all-trans-phytoene", "trans-phytofluene": "all-trans-phytofluene",
+  "cis-bixin": "bixin", "all-trans-bixin": "trans-bixin", "all-trans-norbixin": "trans-norbixin",
   "epicatechin 3-gallate": "epicatechin gallate",
   "epicatechin 3-o-gallate": "epicatechin gallate",
   "epigallocatechin 3-gallate": "epigallocatechin gallate",

@@ -10,7 +10,57 @@ const BILE: Readonly<Record<string, string>> = {
   lithocholic: "CC[C@H]3[C@H]2CC[C@H]4[C@@]3(CC[C@H](C4)O)C",
 };
 const bile = Object.entries(BILE).flatMap(([acid, rings]) => ([["", "O"], ["glyco", "NCC(=O)O"], ["tauro", "NCCS(=O)(=O)O"]] as const).map(([lead, tail]) => [`${lead}${acid} acid`, `C[C@H](CCC(=O)${tail})[C@H]1CC[C@@H]2[C@@]1(${rings})C`] as const));
+/** The chain of a carotenoid from 7 to 7', all trans, and its ends. */
+const POLYENE = "/C=C/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)/C=C/";
+const BETA = "CC1=C(C(C)(C)CCC1)", BETA_3R = "CC1=C(C(C)(C)C[C@H](O)C1)", OXIDE = "C[C@@]12C[C@@H](O)CC(C)(C)[C@@]1(O2)";
+const PSI_END = "C=C(\\C)CCC=C(C)C", HYDRO_PSI = "CC(C)=CCC/C(C)=C/CC/C(C)=C";
+const CAROTENOIDS_AND_LIGNANS: readonly (readonly [string, string])[] = [
+  ["neurosporene", HYDRO_PSI + "/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)/C=C/" + PSI_END],
+  ["torulene", BETA + POLYENE + "C=C(C)/C=C/C=C(C)C"],
+  ["isorenieratene", "Cc1ccc(C)c(c1C)" + POLYENE + "c2c(C)ccc(C)c2C"],
+  ["beta-cryptoxanthin", BETA_3R + POLYENE + "C2=C(C)CCCC2(C)C"],
+  ["zeaxanthin", BETA_3R + POLYENE + "C2=C(C)C[C@@H](O)CC2(C)C"],
+  ["lutein", BETA_3R + POLYENE + "[C@H]2C(C)=C[C@H](O)CC2(C)C"],
+  ["rubixanthin", BETA_3R + POLYENE + PSI_END],
+  ["echinenone", "CC1=C(C(C)(C)CCC1=O)" + POLYENE + "C2=C(C)CCCC2(C)C"],
+  ["canthaxanthin", "CC1=C(C(C)(C)CCC1=O)" + POLYENE + "C2=C(C)C(=O)CCC2(C)C"],
+  ["astaxanthin", "CC1=C(C(C)(C)C[C@H](O)C1=O)" + POLYENE + "C2=C(C)C(=O)[C@@H](O)CC2(C)C"],
+  ["antheraxanthin", OXIDE + POLYENE + "C3=C(C)C[C@@H](O)CC3(C)C"],
+  ["violaxanthin", OXIDE + POLYENE + "[C@@]34O[C@]3(C)C[C@@H](O)CC4(C)C"],
+  ["capsanthin", BETA_3R + POLYENE + "C(=O)[C@]2(C)C[C@@H](O)CC2(C)C"],
+  ["capsorubin", "C[C@]1(C[C@@H](O)CC1(C)C)C(=O)" + POLYENE + "C(=O)[C@]2(C)C[C@@H](O)CC2(C)C"],
+  ["crocetin", "OC(=O)/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(\\C)C(=O)O"],
+  ["beta-apo-8'-carotenal", BETA + "/C=C/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(\\C)C=O"],
+  ["phytoene", HYDRO_PSI + "/CC/C(C)=C/C=C\\C=C(/C)CC/C=C(\\C)CC/" + PSI_END],
+  ["all-trans-phytoene", HYDRO_PSI + "/CC/C(C)=C/C=C/C=C(\\C)CC/C=C(\\C)CC/" + PSI_END],
+  ["15-cis-phytofluene", HYDRO_PSI + "/CC/C(C)=C/C=C\\C=C(/C)\\C=C\\C=C(/C)CC/" + PSI_END],
+  ["all-trans-phytofluene", HYDRO_PSI + "/CC/C(C)=C/C=C/C=C(\\C)/C=C/C=C(\\C)CC/" + PSI_END],
+  ["cis-norbixin", "OC(=O)/C=C/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)\\C=C\\C(=O)O"],
+  ["trans-norbixin", "OC(=O)" + POLYENE + "C(=O)O"],
+  ["bixin", "OC(=O)/C=C/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)\\C=C\\C(=O)OC"],
+  ["trans-bixin", "OC(=O)" + POLYENE + "C(=O)OC"],
+  ["podophyllotoxin", "COC1=CC(=CC(=C1OC)OC)[C@H]2[C@@H]3[C@@H]([C@H](C4=CC5=C(C=C24)OCO5)O)COC3=O"],
+  ["pinoresinol", "COc1cc(ccc1O)[C@@H]2[C@H]3CO[C@@H]([C@H]3CO2)c4ccc(O)c(OC)c4"],
+  ["(-)-pinoresinol", "COc1cc(ccc1O)[C@H]2[C@@H]3CO[C@H]([C@@H]3CO2)c4ccc(O)c(OC)c4"],
+  ["sesamin", "C1Oc2ccc(cc2O1)[C@@H]3[C@H]4CO[C@@H]([C@H]4CO3)c5ccc6OCOc6c5"],
+  ["(-)-sesamin", "C1Oc2ccc(cc2O1)[C@H]3[C@@H]4CO[C@H]([C@@H]4CO3)c5ccc6OCOc6c5"],
+  ["(+)-syringaresinol", "COc1cc(cc(OC)c1O)[C@@H]2[C@H]3CO[C@@H]([C@H]3CO2)c4cc(OC)c(O)c(OC)c4"],
+  ["(-)-syringaresinol", "COc1cc(cc(OC)c1O)[C@H]2[C@@H]3CO[C@H]([C@@H]3CO2)c4cc(OC)c(O)c(OC)c4"],
+  ["matairesinol", "O=C1OC[C@H](Cc2ccc(O)c(OC)c2)[C@H]1Cc1ccc(O)c(OC)c1"],
+  ["(+)-matairesinol", "O=C1OC[C@@H](Cc2ccc(O)c(OC)c2)[C@@H]1Cc1ccc(O)c(OC)c1"],
+  ["arctigenin", "O=C1OC[C@H](Cc2ccc(OC)c(OC)c2)[C@H]1Cc1ccc(O)c(OC)c1"],
+  ["(+)-arctigenin", "O=C1OC[C@@H](Cc2ccc(OC)c(OC)c2)[C@@H]1Cc1ccc(O)c(OC)c1"],
+  ["secoisolariciresinol", "OC[C@H](Cc1ccc(O)c(OC)c1)[C@H](CO)Cc1ccc(O)c(OC)c1"],
+  ["(+)-secoisolariciresinol", "OC[C@@H](Cc1ccc(O)c(OC)c1)[C@@H](CO)Cc1ccc(O)c(OC)c1"],
+  ["(-)-guaiaretic acid", "COc1cc(ccc1O)/C=C(C)/[C@H](C)Cc2ccc(O)c(OC)c2"],
+  ["nordihydroguaiaretic acid", "CC(Cc1ccc(O)c(O)c1)C(C)Cc1ccc(O)c(O)c1"],
+  ["masoprocol", "C[C@H](Cc1ccc(O)c(O)c1)[C@@H](C)Cc1ccc(O)c(O)c1"],
+  ["magnolol", "C=CCc1ccc(O)c(c1)-c1cc(CC=C)ccc1O"],
+  ["honokiol", "C=CCc1ccc(O)c(c1)-c1ccc(O)c(CC=C)c1"],
+];
+
 export const KNOWN_STRUCTURES: readonly (readonly [string, string])[] = [
+  ...CAROTENOIDS_AND_LIGNANS,
   ["humulene", "C/C/1=C\\CC(/C=C/C/C(=C/CC1)/C)(C)C"],
   ["caryophyllene", "C/C/1=C\\CCC(=C)[C@H]2CC([C@@H]2CC1)(C)C"],
   ["caryophyllene oxide", "C[C@@]12CC[C@@H]3[C@H](CC3(C)C)C(=C)CC[C@H]1O2"],
