@@ -52,12 +52,12 @@
   },
   {
    "name": "(S)-alanine",
-   "molfile": "1c4ffc6acc9772d954364589fb5b7c6f39353eb599c70e3cdbe00e32acd1d941",
+   "molfile": "acfb8d544b5f8798a9d490e0015dac765491fb781f96a3f86336f8f190f74a72",
    "smiles": "C[C@H](N)C(=O)O"
   },
   {
    "name": "(R)-alanine",
-   "molfile": "1851bcf5f2487545574b0e0ee44d0210e1920d74ccdb2a834038a528a8d49f90",
+   "molfile": "10fca66c9d14e6c11d52903a3453c9fb7e39968188f6d3ca5fbc37ad62af2ece",
    "smiles": "C[C@@H](N)C(=O)O"
   },
   {
