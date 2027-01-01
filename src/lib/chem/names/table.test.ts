@@ -39,8 +39,8 @@ function shown(row: Row): [string, string] | null {
   if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [`${row.amino && row.structure.includes("@") ? "L-" : ""}${whole(row)}`, row.marks ? withMark(row) : row.structure];
   return null;
 }
-/** The structure of a word that says a configuration itself: both groups of its double bond on one side (Z) or not. */
-const withMark = (row: Row) => row.structure!.replace(/C=C(.)/, (_, next) => (row.marks!.endsWith("E") ? `/C=C/${next}` : `/C=C\\${next}`));
+/** The structure of a word that says a configuration itself: both groups of its double bond on one side (Z) or not, and of each where it has several. */
+const withMark = (row: Row) => row.structure!.replace(row.marks!.includes(",") ? /C=C(.)/g : /C=C(.)/, (_, next) => (row.marks!.endsWith("E") ? `/C=C/${next}` : `/C=C\\${next}`));
 
 const read = (name: string) => {
   const r = readName(name);
