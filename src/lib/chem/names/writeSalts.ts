@@ -185,10 +185,13 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string) =
 /** An ion alone, or a zwitterion, by a name that is read back as it. */
 export function ionWritten(m: IdentityInput, draft: Draft, times: (n: number) => string): { name: string; sure: boolean } | { none: string } {
   if (m.groups?.length) return { none: say.noConfiguration };
+  // (a charge beside another that it does not cancel, as on a metal and what it holds, or in a peroxide: no one atom has it)
+  const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [m.atoms[b.b].charge ?? 0] : b.b === i ? [m.atoms[b.a].charge ?? 0] : [])));
+  if (m.atoms.some((a, i) => a.charge && !near[i].includes(-a.charge) && near[i].some((c) => c !== 0))) return { none: say.noIons };
   const key = identity(m).text;
   const same = (word: string) => { const r = readName(word); return "readings" in r && r.readings.length === 1 && r.readings[0].identity === key; };
   const charge = chargeOf(m);
-  const signs = new Set(m.atoms.map((a, i) => (m.bonds.some((b) => (b.a === i && m.atoms[b.b].charge) || (b.b === i && m.atoms[b.a].charge)) ? 0 : Math.sign(a.charge ?? 0))));
+  const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
   // (the word for an ester's anion is a part of many names: the charge is said behind it, P-65.6.2.3.2)
   const number = charge && `(${Math.abs(charge)}${charge < 0 ? "-" : "+"})`;
   const reads = (word: string) => same(word) || (charge < 0 && same(word + number));
