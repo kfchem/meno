@@ -49,5 +49,16 @@ export const ACYL_ENDS = /(?:o?yl)$/;
 export const ESTER_ENDS = { whole: "ate", between: " hydrogen " } as const;
 /** "3-ketooctanoyl", as acyl groups on coenzyme A are said for oxo. */
 export const OLDER_OXO = { said: /keto/gi, is: "oxo" } as const;
+/** Two acyl groups' words one after another before the one thiol are one group, the first on the second: "benzoyl acetyl-CoA". */
+export const ON_NEXT = /(?<=[a-z]yl)[- ](?=(?:acet|form)yl$)/i;
+/**
+ * Acyl groups whose word alone does not say by which carboxyl group or as what the group is on the thiol, by what they are there: the 4-carboxyl group of
+ * citramalic acid and one of the two alike of citric acid.
+ */
+export const MEANT_ON_THIOL: Readonly<Record<string, string>> = {
+  citryl: "3,4-dicarboxy-3-hydroxybutanoyl", citramalyl: "3-carboxy-3-hydroxybutanoyl",
+  benzoylformyl: "oxo(phenyl)acetyl", "2-furylformyl": "furan-2-carbonyl", salicyloyl: "2-hydroxybenzoyl", salicoyl: "2-hydroxybenzoyl",
+  biotinyl: "5-[(3aS,4S,6aR)-2-oxohexahydro-1H-thieno[3,4-d]imidazol-4-yl]pentanoyl",
+};
 /** What a group with a sugar in it is read on, as the compound of an element that the sugars' reader does not take for itself there. */
 export const BESIDE_SUGAR = { word: "plumbane", el: "Pb" } as const;
