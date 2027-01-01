@@ -261,18 +261,21 @@ export class Builder {
     });
     // (three alike and more are not meant for the middle of such a word: "trifluoroacetylacetone" is CF3's)
     else if ("row" in g.core.base && g.core.base.row.begins && g.items.length && !g.items.some((i) => !i.locants && i.n > 2)) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "word") }));
+    const sides = g.stereo.flatMap((s) => ("label" in s && /[\u03b1\u03b2\u03be]/.test(s.label) ? [s] : []));
+    for (const s of sides) out = out.flatMap((p) => {
+      const atom = p.steroids?.[0]?.own && p.places.get(s.locant);
+      if (atom == null) return this.stop(say.noPlace(s.locant + s.label, this.said(g.core.from, g.core.to)), g.core);
+      // (where the parent has a chain the letter is the chain's, in front of the name as before the parent, P-101.2.6.1.1: "(17alpha)-17-hydroxypregn-4-en-20-yn-3-one")
+      const own = p.steroids![0];
+      const beside = (bonds: readonly { a: number; b: number }[]) => bonds.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : []));
+      const chain = beside(own.bonds).filter((n) => !own.rings.some((r) => r.includes(n)) && !own.open?.includes(n));
+      const next = own.rings.some((r) => r.includes(atom)) && chain.length === 1 && p.atoms[chain[0]].el === "C" ? chain[0] : null;
+      // (in print it is as often said of a group there, and the name does not tell which; only an "-20-yn-" is always written with the chain's)
+      const group = next == null || p.bonds.some((b) => b.order === 3 && (b.a === next || b.b === next)) ? [] : beside(p.bonds).filter((n) => !beside(own.bonds).includes(n));
+      return [next, ...group].map((of) => ({ ...p, steroids: sided(p.steroids!, { atom, next: of, side: s.label, locant: s.locant }) }));
+    });
     return out.map((p) => {
       const scope = { from: 0, to: p.atoms.length };
-      const sides = g.stereo.flatMap((s) => ("label" in s && /[\u03b1\u03b2\u03be]/.test(s.label) ? [s] : []));
-      for (const s of sides) {
-        const atom = p.steroids?.[0]?.own && p.places.get(s.locant);
-        if (atom == null) this.stop(say.noPlace(s.locant + s.label, this.said(g.core.from, g.core.to)), g.core);
-        // (where the parent has a chain the letter is the chain's, in front of the name as before the parent, P-101.2.6.1.1: "(17alpha)-17-hydroxypregn-4-en-20-yn-3-one")
-        const own = p.steroids![0];
-        const chain = own.bonds.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : [])).filter((n) => !own.rings.some((r) => r.includes(n)) && !own.open?.includes(n));
-        const next = own.rings.some((r) => r.includes(atom!)) && chain.length === 1 && p.atoms[chain[0]].el === "C" ? chain[0] : null;
-        p = { ...p, steroids: sided(p.steroids!, { atom: atom!, next, side: s.label, locant: s.locant }) };
-      }
       const marks = g.stereo.filter((s) => !(sides as unknown[]).includes(s)).map((s): Mark => {
         if ("word" in s) return { label: s.word, locant: "", ...scope };
         const atom = s.locant ? p.places.get(s.locant) : undefined;
