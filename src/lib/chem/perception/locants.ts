@@ -1089,6 +1089,12 @@ function parentOf2(c: Ctx, atoms: readonly number[]): ParentPick {
     return principal.filter((g) => (g.carbon != null && !hanging && !c.inRing[g.at] && c.input.atoms[g.at].el === "C" && !set.has(g.carbon) ? false : heldIn(c, g, set) != null));
   };
   const holds = (unit: readonly number[]) => heldBy(unit).length;
+  // (a group on the N of a hydrazine: that is the parent, its two N numbered 1 and 2, P-68.3.1.2.1; for a name alone, and where it holds them all)
+  const on = principal[0]?.at;
+  if (c.laid && principal.length && principal.every((g) => g.carbon != null && el(g.at) === "N" && !c.inRing[g.at])) {
+    const far = c.around[on].find((a) => el(a) === "N" && !c.inRing[a]);
+    if (far != null && principal.every((g) => g.at === on || g.at === far)) return { unit: { kind: "chain", atoms: [on, far] }, own: null };
+  }
   // (the carboxy and cyano carbons that are not principal: never in a chain)
   const notChain = new Set((c.groups ?? []).filter((g) => g.carbon != null && !principal.includes(g) && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile)).map((g) => g.carbon!));
   const ringSystems = [...new Set(atoms.filter((a) => c.inRing[a]).map((a) => c.systemOf[a]))];

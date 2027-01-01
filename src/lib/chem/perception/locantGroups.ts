@@ -278,7 +278,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         // (guanidine, a parent of its own: P-66.4.1.2.1.1)
         else if (!inRing[c] && amid.length === 2 && both.every((x) => el(x) === "N" && !inRing[x] && !atoms[x].charge && singles(x).every((y) => /^[CHO]$/.test(el(y)))))
           add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, carbon: c, atoms: [c, ...both] });
-        else if (amid.length) add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
+        // (on hydrazine the amidine of that, hydrazinecarboximidamide: P-68.3.1.2.4, P-66.4.1.1)
+        else if (!inRing[c] && !atoms[imino].charge && singles(imino).every((y) => /^[CH]$/.test(el(y))) && onHydrazine(c, hetero)) {
+          const { at, beside } = onHydrazine(c, hetero)!;
+          add({ rank: CLASS.amidine, name: "amidine", built: false, at, carbon: c, atoms: [c, imino, beside] });
+        } else if (amid.length) add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
         else if (!onN) add({ rank: CLASS.imine, name: "imine", built: true, at: c, atoms: [c, imino] });
         continue;
       }
