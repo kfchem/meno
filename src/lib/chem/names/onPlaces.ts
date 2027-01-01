@@ -2,6 +2,7 @@
  * What stands before a natural parent that is given by its places (an inositol, a sphingoid): each prefix with its places, how often it is said, what
  * it is on, and the lines of its group. Groups are read as a sugar's are (./sugars).
  */
+import { MOST_PIECES } from "./build";
 import { fault, group, split, type Of } from "./sugars";
 import * as say from "./refusals";
 import { TIMES } from "./table/sugars";
@@ -34,8 +35,11 @@ export function prefixes(front: string, name: string): Prefix[] {
 /** The lines of a prefix's group, or a fault that says which is not read. */
 export const linesOf = (word: string, of: Of, name: string): string[] => group(word, 1, of) ?? fault(say.groupOn(word, name));
 
-/** Every choice of one from each. */
-export const choices = <T>(sets: readonly (readonly T[])[]): T[][] => sets.reduce<T[][]>((all, set) => all.flatMap((a) => set.map((x) => [...a, x])), [[]]);
+/** Every choice of one from each; a name that leaves more of them open than the reader tries elsewhere is refused. */
+export function choices<T>(sets: readonly (readonly T[])[]): T[][] {
+  if (sets.reduce((n, set) => n * set.length, 1) > MOST_PIECES) return fault(say.overBudget);
+  return sets.reduce<T[][]>((all, set) => all.flatMap((a) => set.map((x) => [...a, x])), [[]]);
+}
 
 /** A table's line with the acids' OH as they are in the compound, or in its anion. */
 export const acidic = (line: string, anion: boolean): string => line.replace(/~/g, anion ? "[O-]" : "O");

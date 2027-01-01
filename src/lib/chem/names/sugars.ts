@@ -390,7 +390,10 @@ function onAglycone(text: string, of: Of, holders: readonly Holder[] = HOLDERS):
   const read = more ? { ways: more.map(readOf) } : of(standing);
   if (!read || "stopped" in read) return null;
   const leaf = `[${holder.el}H3]`;
-  const found = read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => HOLDERS.every((h) => a.el !== h.el)))).filter((l) => l.split(leaf).length === places.length + 1);
+  // (a word right after the stand-in's can take it as a part of its own, "...methyl", "...oxy": then it is not on the oxygen of its place)
+  const near = (w: IdentityInput, i: number) => w.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+  const onPlace = (w: IdentityInput) => link === "C" || w.atoms.every((a, i) => a.el !== holder.el || near(w, i).every((o) => w.atoms[o].el === "O" && near(w, o).every((x) => x === i || w.atoms[x].el !== "O")));
+  const found = read.ways.filter(onPlace).map((w) => lineFrom(w, w.atoms.findIndex((a) => HOLDERS.every((h) => a.el !== h.el)))).filter((l) => l.split(leaf).length === places.length + 1);
   return found.length ? found.flatMap((w) => lines.map((l) => w.split(leaf).join(l))) : null;
 }
 

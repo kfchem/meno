@@ -64,6 +64,11 @@ export const ETHER_CHAINS: Readonly<Record<string, string>> = {
   lauryl: "dodecyl", myristyl: "tetradecyl", palmityl: "hexadecyl", stearyl: "octadecyl", arachidyl: "icosyl", behenyl: "docosyl", lignoceryl: "tetracosyl",
   palmitoleyl: "(9Z)-hexadec-9-en-1-yl", oleyl: "(9Z)-octadec-9-en-1-yl", linoleyl: "(9Z,12Z)-octadeca-9,12-dien-1-yl",
 };
+/** The same words where a phosphatidyl compound has no other chains: it is an ester of two fatty acids by its own word (Lip-2.3), and "dioleyl" on it is meant as their acyl groups. */
+export const ACYL_MEANT: Readonly<Record<string, string>> = {
+  lauryl: "lauroyl", myristyl: "myristoyl", palmityl: "palmitoyl", stearyl: "stearoyl", arachidyl: "icosanoyl", behenyl: "docosanoyl", lignoceryl: "tetracosanoyl",
+  palmitoleyl: "palmitoleoyl", oleyl: "oleoyl", linoleyl: "linoleoyl",
+};
 /** An acid whose kind is understood where none is said (the lipid document's list of acids). */
 export const ACID_UNDERSTOOD: Readonly<Record<string, string>> = { linolenoyl: "alpha-linolenoyl" };
 /** An alkyl group on "glycerol" is on an oxygen though no "O" says so (Lip-1.12) where it is as long as a fatty acid's chain (Lip-1.1); a shorter one is as often meant on carbon. */
