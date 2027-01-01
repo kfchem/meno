@@ -1640,7 +1640,9 @@ function lead(c: Ctx, naming = false): Group | "charge" | null {
   const endsChain = (g: Group) => c.input.atoms[end(g)].el === "C" && !c.inRing[end(g)] && c.around[end(g)].filter((b) => c.input.atoms[b].el === "C").length === 1;
   // (a name can be built on urea and its kin, whose atoms have no numbers of their own, P-66.1.6.1.1, and on hydrazides and amidines)
   const named = (g: Group) => g.built || (naming && g.carbon != null);
-  const below = top.find((g) => !named(g)) ?? groups.find((g) => !g.built && g.rank > first && endsChain(g));
+  // (below another class these are groups with names of their own, "hydrazinecarbonyl", "carbamimidoyl", P-66.3.2.1, P-66.4.1.3.1, or an end of a chain)
+  const asGroup = (g: Group) => naming && g.carbon != null && (g.rank === CLASS.hydrazide || g.rank === CLASS.amidine);
+  const below = top.find((g) => !named(g)) ?? groups.find((g) => !g.built && g.rank > first && endsChain(g) && !asGroup(g));
   // (B7: a cation or an anion that is not of the principal class - the aminium beside an ester - stands above it: not built)
   if (c.input.atoms.some((a, i) => (a.charge ?? 0) !== 0 && !groups.some((g) => g.rank === first && (g.atoms.includes(i) || g.at === i)) && !neutralInside(c, i))) return "charge";
   if (below) return below;

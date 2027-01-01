@@ -362,7 +362,11 @@ class Writer {
         const held = at.filter((a, i) => /^\d/.test(row.locants?.[i] ?? "")).map((a) => ({ hs: this.m.atoms[a].hs ?? 0, on: this.near[a].filter((n) => !inside.has(n.to)) }));
         const open = placedWord(row);
         const placed = !!open && held.some((h) => h.on.some((n) => n.order === 1)) && held.filter((h) => h.hs || h.on.length).length > 1;
-        const named = this.named(at.flatMap((a, i) => (row.locants?.[i] ? [{ atom: a, locant: numbered || amide || placed ? row.locants[i] : "" }] : [])), inside, placed ? open : full(row.word), (l) => l !== "", way, from, true);
+        // (the two N of "carbamimidoyl" are N and N', said but where every hydrogen of both is the same group: P-66.4.1.3.1, P-14.3.4.5)
+        const ns = at.flatMap((a, i) => (/^N'*$/.test(row.locants?.[i] ?? "") ? [a] : []));
+        const onNs = ns.flatMap((a) => this.near[a].filter((n) => !inside.has(n.to)).map((n) => ({ a, to: n.to })));
+        const lettered = ns.length > 1 && (ns.some((a) => this.m.atoms[a].hs) || new Set(onNs.map((o) => this.part(o.to, o.a).text)).size > 1);
+        const named = this.named(at.flatMap((a, i) => (row.locants?.[i] ? [{ atom: a, locant: numbered || amide || placed || lettered ? row.locants[i] : "" }] : [])), inside, placed ? open : full(row.word), (l) => l !== "", way, from, true);
         if (!best || best.size < at.length) best = { size: at.length, named: [] };
         best.named.push({ ...named, apart: row.apart });
       }
@@ -947,6 +951,7 @@ class Writer {
   private unsettled(groups: readonly Group[], count: number): boolean {
     const ns = groups.flatMap((g) => g.atoms.filter((x) => this.m.atoms[x].el === "N"));
     const rank = groups[0]?.rank;
+    const free = (g: Group) => g.atoms.slice(1).filter((x) => this.near[x].length > 1).length <= g.atoms.length - 3;
     return (
       (rank === CLASS.nitrile && groups.some((g) => this.near[g.carbon!].some((n) => n.order === 1 && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")))) ||
       ns.some((x) => this.acyls(x).length > 1) ||
@@ -956,8 +961,9 @@ class Writer {
       (rank === CLASS.hydrazide && groups.some((g) => this.acyls(g.atoms[3]).length > 0)) ||
       // (a double bond drawn to the N with a group, where hydrogen could have it the other way: P-66.4.1.2.1.2, P-66.4.1.4.1)
       (rank === CLASS.amidine && groups.some((g) => this.near[g.atoms[1]].length > 1 && g.atoms.slice(2).some((x) => (this.m.atoms[x].hs ?? 0) > (g.atoms.length > 3 ? 0 : 1)))) ||
-      // (as groups of a larger compound these have words of their own that are not written: P-66.3.2.3, P-66.4.1.3.5)
-      this.everyGroup.some((g) => !groups.some((h) => h.carbon === g.carbon) && !g.built && g.carbon != null && (g.rank === CLASS.hydrazide || g.rank === CLASS.amidine))
+      // (as groups of a larger compound these have words of their own that are not written: P-66.3.2.3, P-66.4.1.3.5; but not an amidine with
+      // nothing on its N, nor a guanidine held by one N, "carbamimidoyl", "carbamimidoylamino", P-66.4.1.3.1, P-66.4.1.2.1.3)
+      this.everyGroup.some((g) => !groups.some((h) => h.carbon === g.carbon) && !g.built && g.carbon != null && (g.rank === CLASS.hydrazide || (g.rank === CLASS.amidine && !free(g))))
     );
   }
 
