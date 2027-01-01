@@ -4,8 +4,8 @@ const RING = "C1=CC=CC=C1";
 const SIX = ["1", "2", "3", "4", "5", "6"];
 type More = Partial<Row>;
 /** Words of the older rules and of everyday use: read, and never written. */
-const old = (word: string, kind: Row["kind"], structure: string, rule: string, locants?: readonly string[], more: More = {}): Row => ({ word, kind, structure, rule, status: "read", source: "calculated", ...(locants ? { locants } : {}), ...more });
-const none = { substitution: "none" } as const;
+export const old = (word: string, kind: Row["kind"], structure: string, rule: string, locants?: readonly string[], more: More = {}): Row => ({ word, kind, structure, rule, status: "read", source: "calculated", ...(locants ? { locants } : {}), ...more });
+export const none = { substitution: "none" } as const;
 
 const HYDROCARBONS: Row[] = [
   old("ethylen(e)", "functional", "C=C", "P-31.1.2.1", undefined, none),
@@ -23,6 +23,22 @@ const HYDROCARBONS: Row[] = [
   old("carbon tetrabromide", "functional", "C(Br)(Br)(Br)Br", "P-61.3.1", undefined, none),
 ];
 
+const AROUND = (...first: string[]) => (...last: string[]) => [...first, "5", "6", "7", "8", "8a", ...last];
+const FIVE = (...first: string[]) => (...last: string[]) => [...first, "3a", "4", "5", "6", "7", "7a", ...last];
+/** Rings with some of their hydrogen in the name: the fused names with hydro prefixes are the preferred ones. */
+const PART: Row[] = [
+  old("tetralin", "parent", "C1CCC2=CC=CC=C2C1", "P-31.2.3", AROUND("2", "3", "4", "4a")("1")),
+  old("decalin", "parent", "C1CCC2CCCCC2C1", "P-31.2.3", AROUND("2", "3", "4", "4a")("1")),
+  old("indan(e)", "parent", "C1CC2=CC=CC=C2C1", "P-31.2.3.3.1", FIVE("2", "3")("1")),
+  old("indolin(e)", "parent", "C1CC2=CC=CC=C2N1", "P-31.2.3.3.1", FIVE("2", "3")("1")),
+  old("isoindolin(e)", "parent", "C1C2=CC=CC=C2CN1", "P-31.2.3.3.1", FIVE("1")("3", "2")),
+  old("chroman(e)", "parent", "C1CC2=CC=CC=C2OC1", "P-31.2.3.3.1", AROUND("3", "4", "4a")("1", "2")),
+  old("isochroman(e)", "parent", "C1CC2=CC=CC=C2CO1", "P-31.2.3.3.1", AROUND("3", "4", "4a")("1", "2")),
+  old("1-tetralone", "functional", "O=C1CCCC2=CC=CC=C12", "P-14.7.2", AROUND("", "1", "2", "3", "4", "4a")()),
+  old("2-tetralone", "functional", "O=C1CCC2=CC=CC=C2C1", "P-14.7.2", AROUND("", "2", "3", "4", "4a")("1")),
+  old("1-indanone", "functional", "O=C1CCC2=CC=CC=C12", "P-14.7.2", FIVE("", "1", "2", "3")()),
+  old("2-indanone", "functional", "O=C1CC2=CC=CC=C2C1", "P-14.7.2", FIVE("", "2", "3")("1")),
+];
 /** Two toluenes joined: the places of the join and of the methyl groups are the same two, whichever ring carbon is 1. */
 const BITOLYL: Row = { word: "bitolyl", kind: "functional", isomers: { "2,2'": "CC1=C(C=CC=C1)C1=C(C)C=CC=C1", "3,3'": "CC1=CC(=CC=C1)C1=CC(C)=CC=C1", "4,4'": "CC1=CC=C(C=C1)C1=CC=C(C)C=C1" }, ...none, rule: "P-28.2.1", status: "read", source: "calculated" };
 
@@ -136,13 +152,10 @@ const ACIDS: Row[] = (
 const OTHER_ACIDS: Row[] = [
   ...["peroxybenzoic acid", "perbenzoic acid"].map((w) => old(w, "functional", `OOC(=O)${RING}`, "P-65.1.4", ["", "", "", "", ...SIX])),
   ...["peroxyacetic acid", "peracetic acid"].map((w) => old(w, "functional", "OOC(=O)C", "P-65.1.4", ["", "", "", "", "2"])),
-  old("boronic acid", "functional", "OBO", "P-68.1.4.1", ["", "B", ""]),
 ];
 
 /** Parents whose atom is not carbon (P-21.1.1), and the metal a group is on (P-69.3). */
 const OTHER_PARENTS: Row[] = [
-  old("silan(e)", "functional", "[SiH4]", "P-21.1.1.1", ["Si"]),
-  ...["phosphin(e)", "phosphan(e)"].map((w) => old(w, "functional", "P", "P-21.1.1.1", ["P"])),
   old("phosphoramid(e)", "functional", "NP(=O)(N)N", "P-67.1.2.6", ["N", "", "", "N'", "N''"]),
   old("lithium", "functional", "[LiH]", "P-69.3", ["*"], { needs: "a group" }),
 ];
@@ -151,8 +164,6 @@ const GROUPS: Row[] = [
   old("vinyl", "prefix", "*C=C", "P-32.3", ["1", "2"]),
   old("allyl", "prefix", "*CC=C", "P-32.3", ["1", "2", "3"]),
   old("propargyl", "prefix", "*CC#C", "P-32.3", undefined, none),
-  old("silyl", "prefix", "*[SiH3]", "P-29.3.1", ["Si"]),
-  ...["phosphino", "phosphanyl"].map((w) => old(w, "prefix", "*P", "P-68.3.2.3.2.2", ["P"])),
   old("hydrazino", "prefix", "*NN", "P-68.3.1.2.1", ["1", "2"]),
   old("diazo", "prefix", "*=[N+]=[N-]", "P-61.4"),
   old("carbohydrazide", "suffix", "*C(=O)NN", "P-66.3.1.1"),
@@ -165,14 +176,15 @@ const CLASSES: Row[] = [
   old("hydrazid(e)", "class", "*NN", "P-66.3.1.1"),
   old("hydroperoxid(e)", "class", "*OO", "P-63.4.1"),
   old("sulfat(e)", "class", "*OS(=O)(=O)O*", "P-67.1.3.2"),
-  old("phosphat(e)", "class", "*OP(=O)(O*)O*", "P-67.1.3.2"),
-  old("phosphit(e)", "class", "*OP(O*)O*", "P-67.1.3.2"),
+  old("phosphat(e)", "class", "*OP(=O)(O*)O*", "P-67.1.3.2", undefined, { fewer: ["*OP(=O)(O)O*"] }),
+  // (two groups on it: the compound with its hydrogen on phosphorus, and the one with an OH: the name does not say which)
+  old("phosphit(e)", "class", "*OP(O*)O*", "P-67.1.3.2", undefined, { fewer: ["*O[PH](=O)O*", "*OP(O)O*"] }),
   old("orthoformat(e)", "class", "*OC(O*)O*", "P-15.2"),
   old("orthoacetat(e)", "class", "*OC(C)(O*)O*", "P-15.2"),
 ];
 
 const IONS: Row[] = [
-  ...["hydrogencarbonat(e)", "hydrogen carbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
+  ...["hydrogencarbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
   old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("dodecyl sulfat(e)", "salt", "[O-]S(=O)(=O)OCCCCCCCCCCCC", "P-77.1.1", undefined, { ion: "anion" }),
   old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion" }),
@@ -190,6 +202,15 @@ const IONS: Row[] = [
 /** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea). */
 export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine"]);
 
+/** What an acid and an alcohol, or an aldehyde or a ketone and two of an alcohol, give, the alcohol's group before the word. */
+export const ESTER = old("ester", "derivative", "*O*", "P-65.6.3.3.1");
+const ACETALS = ["acetal", "ketal"].map((w) => old(w, "derivative", "*O*", "P-66.6.5.1.1"));
+export const isAcetal = (r: Row) => ACETALS.includes(r);
+/** The word after an alcohol's group that makes it a compound of its own. */
+export const ALCOHOL = "alcohol";
+/** Water beside a compound, as often as the number before the word says. */
+export const HYDRATE = old("hydrate", "derivative", "O", "P-14.8.2");
+export const MONOHYDRATE = old("monohydrate", "derivative", "O", "P-14.8.2");
 export const OXIDE = old("oxide", "derivative", "*=O", "P-63.5");
 export const N_OXIDE = old("n-oxide", "derivative", "*[O-]", "P-62.5");
 export const ANHYDRIDE = old("anhydride", "derivative", "*O*", "P-65.7.1");
@@ -201,6 +222,10 @@ export const DERIVATIVES: Row[] = [
   OXIDE,
   N_OXIDE,
   ANHYDRIDE,
+  ESTER,
+  ...ACETALS,
+  HYDRATE,
+  MONOHYDRATE,
 ];
 
-export const EVERYDAY: Row[] = [...HYDROCARBONS, BITOLYL, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];
+export const EVERYDAY: Row[] = [...HYDROCARBONS, BITOLYL, ...PART, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];

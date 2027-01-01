@@ -1,0 +1,92 @@
+/**
+ * Names as they stand on bottles and in experimental parts, where no rule makes them from their words or the rule's name has gone out of use:
+ * read, and never written.
+ */
+import type { Row } from "../table";
+import { none, old } from "./everyday";
+
+const RING = "C1=CC=CC=C1";
+const whole = (word: string, structure: string, rule: string, locants?: readonly string[], more: Partial<Row> = {}): Row => old(word, "functional", structure, rule, locants, locants ? more : { ...none, ...more });
+const HALOGENS = [["fluorid(e)", "F"], ["chlorid(e)", "Cl"], ["bromid(e)", "Br"], ["iodid(e)", "I"]] as const;
+/** A word with the letter of an older numbering before it, spelled out and as it is. */
+const greek = (letter: string, sign: string, word: string, ...rest: [structure: string, rule: string, locants?: readonly string[], more?: Partial<Row>]) => [`${letter}-`, `${sign}-`].map((l) => whole(l + word, ...rest));
+
+/** Halides of an atom that is not carbon, each a compound by itself. */
+const HALIDES: Row[] = [
+  ...HALOGENS.map(([w, x]) => whole(`phosphorus tri${w}`, `P(${x})(${x})${x}`, "P-68.3.2.2")),
+  ...HALOGENS.slice(0, 3).map(([w, x]) => whole(`phosphorus penta${w}`, `P(${x})(${x})(${x})(${x})${x}`, "P-68.3.2.2")),
+  ...HALOGENS.map(([w, x]) => whole(`boron tri${w}`, `B(${x})(${x})${x}`, "P-68.1.2")),
+  ...["boron trifluoride diethyl etherate", "boron trifluoride etherate"].map((w) => whole(w, "F[B-](F)(F)[O+](CC)CC", "P-68.1.2")),
+  ...HALOGENS.slice(1, 3).map(([w, x]) => whole(`thionyl ${w}`, `O=S(${x})${x}`, "P-67.1.2.5")),
+];
+
+const SILICON_BORON: Row[] = [
+  whole("hexamethyldisilazan(e)", "C[Si](C)(C)N[Si](C)(C)C", "P-68.2.2"),
+  whole("bis(pinacolato)diboron", "CC1(C)OB(OC1(C)C)B1OC(C)(C)C(C)(C)O1", "P-68.1.4.1"),
+  whole("pinacolboran(e)", "CC1(C)OBOC1(C)C", "P-68.1.4.1"),
+];
+
+const AROUND = ["3", "3a", "4", "5", "6", "7", "7a"];
+/** Rings by a word of their own. */
+const RINGS: Row[] = [
+  whole("oxindol(e)", "O=C1CC2=CC=CC=C2N1", "P-64.3.1", ["", "2", ...AROUND, "1"]),
+  whole("isatin", "O=C1C(=O)C2=CC=CC=C2N1", "P-64.3.1", ["", "2", "3", "", ...AROUND.slice(1), "1"]),
+  whole("coumarin", "O=C1C=CC2=CC=CC=C2O1", "P-65.6.3.5.1", ["", "2", "3", "4", "4a", "5", "6", "7", "8", "8a", "1"]),
+  ...greek("alpha", "\u03b1", "tetralon(e)", "O=C1CCCC2=CC=CC=C12", "P-64.3.1"),
+  ...greek("beta", "\u03b2", "tetralon(e)", "O=C1CCC2=CC=CC=C2C1", "P-64.3.1"),
+  ...greek("beta", "\u03b2", "propiolacton(e)", "O=C1CCO1", "P-65.6.3.5.1"),
+  ...greek("gamma", "\u03b3", "butyrolacton(e)", "O=C1CCCO1", "P-65.6.3.5.1"),
+  ...greek("gamma", "\u03b3", "valerolacton(e)", "O=C1CCC(C)O1", "P-65.6.3.5.1"),
+  ...greek("delta", "\u03b4", "valerolacton(e)", "O=C1CCCCO1", "P-65.6.3.5.1"),
+  ...greek("epsilon", "\u03b5", "caprolacton(e)", "O=C1CCCCCO1", "P-65.6.3.5.1"),
+  ...greek("epsilon", "\u03b5", "caprolactam", "O=C1NCCCCC1", "P-66.1.5.1"),
+  // (two rings on one bond: both hydrogens of it on one side, or not)
+  ...([["cis", "s"], ["trans", "r"]] as const).map(([w, l]) =>
+    old(`${w}-decalin`, "parent", "C1CCC2CCCCC2C1", "P-31.2.3", ["2", "3", "4", "4a", "5", "6", "7", "8", "8a", "1"], { marks: `4a${l},8a${l}` }),
+  ),
+  ...([["1", "NC1=CC=CC2=CC=CC=C12", ["N", "1", "2", "3", "4", "4a", "5", "6", "7", "8", "8a"]], ["2", "NC1=CC2=CC=CC=C2C=C1", ["N", "2", "1", "8a", "8", "7", "6", "5", "4a", "4", "3"]]] as const).map(([l, s, on]) =>
+    whole(`${l}-naphthylamin(e)`, s, "P-62.2.1.1.2", on),
+  ),
+  // (the acid of a side chain on a ring, both by their own names: P-15.6.1)
+  ...([["acet", "C"], ["propion", "CC"], ["butyr", "CCC"]] as const).map(([w, chain]) =>
+    whole(`indole-3-${w}ic acid`, `OC(=O)${chain}C1=CNC2=CC=CC=C12`, "P-15.6.1", ["", "", "", ...Array<string>(chain.length).fill(""), "3", "2", "1", "7a", "7", "6", "5", "4", "3a"]),
+  ),
+  whole("indole-3-acetonitril(e)", "N#CCC1=CNC2=CC=CC=C12", "P-15.6.1", ["", "", "", "3", "2", "1", "7a", "7", "6", "5", "4", "3a"]),
+];
+
+const OTHERS: Row[] = [
+  whole("phosphonoacetic acid", "OC(=O)CP(=O)(O)O", "P-65.1.2.4"),
+  whole("phosphonoacetat(e)", "OC(=O)CP(=O)(O)O", "P-65.6.3.3.2", undefined, { ester: true }),
+  // (on a bottle the ester of diphenyl phosphate; by its words, two phenyl groups on phosphorus: both are read)
+  whole("diphenylphosphoryl azid(e)", `O=P(N=[N+]=[N-])(O${RING})O${RING.replace(/1/g, "2")}`, "P-67.1.2.5"),
+  whole("diphenylphosphoryl chlorid(e)", `O=P(Cl)(O${RING})O${RING.replace(/1/g, "2")}`, "P-67.1.2.5"),
+  ...["n-phenylbis(trifluoromethanesulfonimid(e))", "n-phenyltriflimid(e)"].map((w) => whole(w.replace("(e)", "e"), `N(${RING})(S(=O)(=O)C(F)(F)F)S(=O)(=O)C(F)(F)F`, "P-66.1.1.1.2.1")),
+  ...["", "2,2'-"].map((l) => whole(`${l}azobisisobutyronitril(e)`, "N#CC(C)(C)N=NC(C)(C)C#N", "P-66.5.1.2.1")),
+];
+
+const GROUPS: Row[] = [
+  old("mesyl", "prefix", "*S(=O)(=O)C", "P-65.3.2.2.2", undefined, none),
+  old("9-fluorenylmethyl", "prefix", "*CC1C2=CC=CC=C2C2=CC=CC=C12", "P-29.6.3", undefined, none),
+  // (protecting groups by their letters)
+  old("boc", "prefix", "*C(=O)OC(C)(C)C", "P-65.6.3.2.3", undefined, none),
+  old("cbz", "prefix", `*C(=O)OC${RING}`, "P-65.6.3.2.3", undefined, none),
+  old("fmoc", "prefix", "*C(=O)OCC1C2=CC=CC=C2C2=CC=CC=C12", "P-65.6.3.2.3", undefined, none),
+];
+
+/** Esters and salts of sulfonic acids by the short words of their acyl groups. */
+const SULFONATES: Row[] = ([["triflat(e)", "S(=O)(=O)C(F)(F)F"], ["mesylat(e)", "S(=O)(=O)C"], ["tosylat(e)", "S(=O)(=O)C1=CC=C(C)C=C1"]] as const).flatMap(([w, s]) => [
+  old(w, "class", `*O${s}`, "P-65.6.3.3.1", undefined, none),
+  old(w, "salt", `[O-]${s}`, "P-77.1.1", undefined, { ion: "anion", apart: true }),
+]);
+
+const IONS: Row[] = [
+  ...([["silver", "[Ag+]"], ["copper(i)", "[Cu+]"], ["copper(ii)", "[Cu+2]"], ["iron(ii)", "[Fe+2]"], ["iron(iii)", "[Fe+3]"], ["cobalt(ii)", "[Co+2]"], ["nickel(ii)", "[Ni+2]"], ["manganese(ii)", "[Mn+2]"], ["tin(ii)", "[Sn+2]"], ["cerium(iii)", "[Ce+3]"]] as const).map(([w, s]) =>
+    old(w, "salt", s, "P-77.1.1", undefined, { ion: "cation" }),
+  ),
+  old("thiosulfat(e)", "salt", "[O-]S(=O)(=S)[O-]", "P-77.1.1", undefined, { ion: "anion", apart: true }),
+  old("phosphat(e)", "salt", "[O-]P(=O)([O-])[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
+  old("hydrogen phosphat(e)", "salt", "OP(=O)([O-])[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
+  old("dihydrogen phosphat(e)", "salt", "OP(=O)(O)[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
+];
+
+export const REAGENTS: Row[] = [...HALIDES, ...SILICON_BORON, ...RINGS, ...OTHERS, ...GROUPS, ...SULFONATES, ...IONS];

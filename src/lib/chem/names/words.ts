@@ -2,13 +2,14 @@
  * A name's text and the words found in it: every word of the table at every place, its left out vowels restored (P-16.7), numerical
  * terms put together (P-14.2.1.2), locants (P-14.3) and the letters of a configuration (P-91.2.1.1). Nothing is chosen here.
  */
+import { skeletonsOf, type Cage } from "./cages";
 import { finderOf, type Found, type Kind } from "./table";
 import { TABLE } from "./table/index";
 
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
 export type Text = { as: string; low: string };
 
-const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
+const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u2074": "4", "\u2075": "5", "\u2076": "6", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
 
 export function textOf(typed: string): Text {
   const as = Array.from({ length: typed.length }, (_, i) => {
@@ -101,6 +102,14 @@ export class Words {
     return m ? { pairs: m[0].slice(0, -1).split(":").map((p) => p.split(",") as [string, string]), end: place + m[0].length } : null;
   }
 
+  /** A bridged or spiro skeleton by its descriptor (P-23.2, P-24.2): "bicyclo[2.2.1]", "spiro[4.5]", each way it can be read. */
+  cages(place: number): { cage: Cage; end: number }[] {
+    return this.at(place, "cage").flatMap((f) => {
+      const m = /^\(((?:[\d.,^]|\(\d+(?:,\d+)?\))+)\)/.exec(this.text.low.slice(f.end));
+      return m ? skeletonsOf(f.row, m[1]).map((cage) => ({ cage, end: f.end + m[0].length })) : [];
+    });
+  }
+
   /** Indicated hydrogen before a ring's name (P-14.7.1): "2H-", "1H,3H-", "1H,1'H-". */
   hydrogens(place: number): { locants: string[]; end: number } | null {
     const list = /\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*-/y;
@@ -119,8 +128,8 @@ export class Words {
 
   /** The hand of an amino acid (P-103.1.3.1), a capital: a small l or d is the sense light is turned in. */
   hand(place: number): { hand: Hand; end: number } | null {
-    const m = /^(DL|L|D)-/.exec(this.text.as.slice(place, place + 3));
-    return m ? { hand: m[1] as Hand, end: place + m[0].length } : null;
+    const m = /^(DL|D,L|L|D)-/.exec(this.text.as.slice(place, place + 4));
+    return m ? { hand: m[1].replace(",", "") as Hand, end: place + m[0].length } : null;
   }
 
   /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */

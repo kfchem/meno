@@ -103,6 +103,8 @@ describe("a name read by the rules", () => {
   it.each([
     ["2-methylbutann", 'Not read after "2-methylbut": "ann" is no part of a name Meno knows.', 11, 14],
     ["8-chlorohexane", 'Locant 8 is not on "hexane".', 0, 8],
+    // (place 1 of such a ring is its atom that is no carbon, P-22.2.2.1.1: the 3 is not the oxygen's)
+    ["4-chloro-3-oxepane", 'Locant 3 is not on "3-oxepane".', 9, 18],
     ["2,2,2-trichlorobutane", "Carbon 2 would have too many bonds.", 0, 15],
     ["(2-chlorobutane", 'A bracket opened at "(2-chlorobut" is not closed.', 0, 1],
     ["2-chloro]butane", 'The bracket "]" closes nothing.', 8, 9],

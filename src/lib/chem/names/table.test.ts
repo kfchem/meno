@@ -26,8 +26,10 @@ function shown(row: Row): [string, string] | null {
   if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];
   if (row.kind === "functional" && row.ester) return null;
-  if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d)(=?)C/, "$1$2$3C(C3CCCC3)")];
+  if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d+)(=?)C/, "$1$2$3C(C9CCCC9)")];
   if (row.kind === "functional" && row.needs) return [`methyl${row.word}`, row.structure!.replace(/^\[(\w+)H\]/, "C[$1]")];
+  // (two compounds have this name, or its word says how two hydrogens stand: reagents.test.ts)
+  if (/^diphenylphosphoryl /.test(row.word) || row.marks?.includes(",")) return null;
   if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [`${row.amino && row.structure.includes("@") ? "L-" : ""}${whole(row)}`, row.marks ? withMark(row) : row.structure];
   return null;
 }
@@ -49,8 +51,8 @@ describe("the one table of nomenclature", () => {
     expect(seen.filter((w, i) => seen.indexOf(w) !== i)).toEqual([]);
   });
 
-  // (an ion is read in a salt only: salts.test.ts)
-  it.each(TABLE.flatMap((r) => (!r.ion && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
+  // (an ion is read in a salt only: salts.test.ts; one that asks for groups of its own, with them: others.test.ts)
+  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
     const r = readName(name);
     // (a pyran without its hydrogen said is 2H or 4H)
     const other = /pyran$/.test(name) ? [key(smiles.replace("CC=CC=C1", "C=CCC=C1"))] : [];
@@ -65,14 +67,14 @@ describe("the one table of nomenclature", () => {
   });
 
   it("gives each isomer by what stands before the word, and all of them without it", () => {
-    for (const r of TABLE.filter((x) => x.isomers && !x.fused && x.kind !== "prefix")) {
+    for (const r of TABLE.filter((x) => x.isomers && !x.fused && x.kind !== "prefix" && x.kind !== "centre")) {
       for (const [which, structure] of Object.entries(r.isomers!)) expect(read(`${which}-${whole(r)}`), r.word).toEqual([key(structure)]);
       expect(read(whole(r)).sort(), r.word).toEqual([...new Set(Object.values(r.isomers!).map(key))].sort());
     }
   });
 
-  it("gives the ester of each kept acid its groups (P-65.6.3.2.1)", () => {
-    for (const r of TABLE.filter((x) => x.ester && !x.amino)) {
+  it("gives the ester of each kept acid of carbon its groups (P-65.6.3.2.1)", () => {
+    for (const r of TABLE.filter((x) => x.ester && !x.amino && x.rule !== "P-67.1.3.2")) {
       // (the first acid group is written from its oxygen, every other ends in one)
       const acids = 1 + (r.structure!.match(/C\(=O\)O(?!C)/g) ?? []).length;
       const methylated = `C${(r.marks ? withMark(r) : r.structure!).replace(/C\(=O\)O(?=\)|$)/g, "C(=O)OC")}`;
@@ -81,7 +83,8 @@ describe("the one table of nomenclature", () => {
   });
 
   it("is the only place a word of nomenclature is written", () => {
-    const words = new Set(TABLE.filter((r) => whole(r).length > 2).map(whole));
+    // (a word that is also the name of a kind of row, "ester", is written as that)
+    const words = new Set(TABLE.filter((r) => whole(r).length > 2 && !TABLE.some((k) => k.kind === r.word)).map(whole));
     for (const f of readdirSync(__dirname).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
       const code = readFileSync(join(__dirname, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
       const literals = [...code.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]);

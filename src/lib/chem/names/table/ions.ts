@@ -23,6 +23,9 @@ export const SIMPLE_IONS: Row[] = [
   // ("disulfate" is another ion)
   simple("sulfate", "[O-]S(=O)(=O)[O-]", { apart: true }),
   simple("hydrogen sulfate", "OS(=O)(=O)[O-]", { apart: true }),
+  // (and "dicarbonate" another)
+  simple("carbonate", "[O-]C(=O)[O-]", { rule: "P-65.6.2.1", apart: true }),
+  simple("hydrogen carbonate", "OC(=O)[O-]", { rule: "P-65.6.2.3.2", apart: true }),
   simple("nitrate", "[O-][N+](=O)[O-]"),
   simple("perchlorate", "[O-]Cl(=O)(=O)=O", { apart: true }),
   simple("tetrafluoroborate", "F[B-](F)(F)F", { apart: true, status: "general" }),
@@ -36,6 +39,7 @@ export const HYDROHALIDES: Row[] = ([["hydrofluoride", "F"], ["hydrochloride", "
 export const IONS: Row[] = [
   ion("ium", "cation", "ion", "", "P-73.1.1.2", { structure: undefined, value: 1 }),
   ion("aminium", "cation", "ion", "*[NH3+]", "P-73.1.2.1"),
+  ion("aminide", "anion", "ion", "*[NH-]", "P-72.2.2.2.3"),
   ion("olate", "anion", "ion", "*[O-]", "P-72.2.2.2.2"),
   ion("thiolate", "anion", "ion", "*[S-]", "P-72.2.2.2.2"),
   ion("ammonium", "cation", "functional", "[NH4+]", "P-73.1.1.1", { locants: ["N"] }),

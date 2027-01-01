@@ -4,13 +4,15 @@
  */
 import { fragmentOf, type Row } from "./table";
 import { FREE_VALENCES } from "./table/parents";
+import type { Cage } from "./cages";
+import { Fusions } from "./fusion";
 import type { Hand, Words } from "./words";
 
 /** An ending and where it is: `locants` null where none are given. */
 export type Ending = { row: Row; n: number; locants: string[] | null; /** Hydrogen added with it (P-14.7.2). */ added?: string[] };
 /** A chain or ring by its size, with the atoms in it that are not carbon, or a row with a structure. `ending`: a ring named by table 2.5. */
 export type Base = One | { rings: number; /** Null where every place of the ring is alike: "biphenyl". */ junctions: [string, string][] | null; of: One; hydrogens?: string[] };
-type One = { size: number; ring: boolean; atoms: Ending[]; ending?: Row } | { row: Row; isomer?: string };
+type One = { size: number; ring: boolean; atoms: Ending[]; ending?: Row; /** The bonds of a bridged ring. */ cage?: Cage } | { row: Row; isomer?: string };
 export type Core = {
   from: number;
   to: number;
@@ -32,7 +34,10 @@ export type Hydro = { from: number; to: number; locants: string[] | null; n: num
 export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket"; hydro?: Hydro[] };
 /** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
-export type Whole = { groups: Item[]; name: Group; free?: true };
+/** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
+export type Centre = { from: number; to: number; of: Group | { row: Row; isomer?: string }; arms?: { row: Row; n: number } };
+/** `many`: `name` is there as often as the centre asks, joined to it at `locants`, or, of an ester, by its acid's oxygen. */
+export type Whole = { groups: Item[]; name: Group; free?: true; many?: { centre: Centre; n: number; locants: string[] | null; ester?: true } };
 
 /** What ends a core makes of it: something attached to another, an acid that needs its groups named, or a compound. */
 export const roleOf = (c: Core): "substituent" | "ester" | "compound" | "cation" | "anion" => {
@@ -53,6 +58,8 @@ export class Grammar {
   /** The farthest place any reading has come to. */
   far = 0;
   private steps = 0;
+  /** Rings fused by name, and why one that is begun is not read. */
+  readonly fusions = new Fusions(() => this.words, (at) => this.atoms(at), fitsRing);
   private readonly groupsAt = new Map<number, At<{ group: Group }>[]>();
   private readonly itemsAt = new Map<number, At<{ item: Item }>[]>();
   constructor(private readonly words: Words) {}
@@ -69,7 +76,46 @@ export class Grammar {
   whole(): Whole[] {
     const end = this.low.length;
     const named = this.group(0).filter((g) => g.end === end && roleOf(g.group.core) === "compound");
-    return [...named.map((g) => ({ groups: [], name: g.group })), ...this.esters(0, [])];
+    const out = [...named.map((g) => ({ groups: [], name: g.group })), ...this.esters(0, [])];
+    return out.length ? out : this.multiplied();
+  }
+
+  /** Like parents, or like ester groups, about one centre (P-15.3.2.1, P-65.6.3): "4,4'-oxydianiline", "ethane-1,2-diyl diacetate". */
+  private multiplied(): Whole[] {
+    const list = this.words.locants(0);
+    return [...(list ? [{ locants: list.locants, from: list.end }] : []), { locants: null, from: 0 }].flatMap(({ locants, from }) =>
+      this.centres(from).flatMap(({ centre, end }) => {
+        const ester = this.low[end] === " ";
+        if (ester && locants) return [];
+        return this.words.times(ester ? end + 1 : end).flatMap((t) => {
+          const open = this.low[t.end] === "(" ? 1 : 0;
+          this.reach(t.end + open);
+          return this.group(t.end + open).flatMap((g): Whole[] => {
+            if (roleOf(g.group.core) !== (ester ? "ester" : "compound") || (open && this.low[g.end] !== ")") || g.end + open !== this.low.length) return [];
+            this.reach(g.end + open);
+            return [{ groups: [], name: g.group, many: { centre, n: t.n, locants, ...(ester ? { ester: true as const } : {}) } }];
+          });
+        });
+      }),
+    );
+  }
+
+  private centres(at: number): At<{ centre: Centre }>[] {
+    if (this.low[at] === "(") return this.centres(at + 1).flatMap((c) => (this.low[c.end] === ")" ? [{ ...c, end: c.end + 1 }] : []));
+    const which = this.words.isomer(at);
+    const out: At<{ centre: Centre }>[] = [
+      ...this.words.at(at, "centre").flatMap((f) => (f.row.isomers ? [] : [{ end: f.end, centre: { from: at, to: f.end, of: { row: f.row } } }])),
+      ...(which ? this.words.at(which.end, "centre").flatMap((f) => (f.row.isomers?.[which.key] ? [{ end: f.end, centre: { from: at, to: f.end, of: { row: f.row, isomer: which.key } } }] : [])) : []),
+      ...this.group(at).flatMap((g) => (severalFree(g.group.core) ? [{ end: g.end, centre: { from: at, to: g.end, of: g.group } }] : [])),
+    ];
+    return out.flatMap((c) => {
+      this.reach(c.end);
+      const arms = this.words.times(c.end).flatMap((t) => {
+        const open = this.low[t.end] === "(" ? 1 : 0;
+        return this.words.at(t.end + open, "centre").flatMap((f) => (f.row.isomers || (open && this.low[f.end] !== ")") ? [] : [{ end: f.end + open, centre: { ...c.centre, to: f.end + open, arms: { row: f.row, n: t.n } } }]));
+      });
+      return [c, ...arms];
+    });
   }
 
   /** An ion of a salt (P-65.6.2, P-73, P-77.1): the whole text is its name. */
@@ -227,7 +273,7 @@ export class Grammar {
         if (f.row.fused) out.push(...this.ended(core, f.end, !f.elided));
         else if (!f.elided) out.push({ end: f.end, core });
       }
-    if (before) for (const c of this.cores(before.end, false)) out.push(...led(c, before.locants, at));
+    if (before) for (const c of this.cores(before.end, false)) out.push(...led(c, before, at));
     for (const f of this.words.at(at, "prefix")) {
       this.reach(f.end);
       out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
@@ -246,6 +292,12 @@ export class Grammar {
       const core: Core = { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null };
       if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
       out.push(...this.ended(core, f.end, !f.elided));
+    }
+    for (const { row, end, whole } of this.fusions.at(at)) {
+      this.reach(end);
+      const core: Core = { from: at, to: end, base: { row }, unsaturated: [], end: null };
+      if (!whole && this.low[end] === ")") out.push({ end, core: { ...core, cut: true } });
+      out.push(...this.ended(core, end, whole));
     }
     const mixed = this.atoms(at);
     for (const { atoms, end } of mixed)
@@ -284,7 +336,7 @@ export class Grammar {
       const closes = this.low[many.end] === "(" ? 1 : 0;
       return this.cores(inner, false).flatMap(({ core, end }) => {
         const { base } = core;
-        const ring = !("rings" in base) && ("row" in base ? (base.row.kind === "parent" || base.row.kind === "prefix") && ringed(base.row, base.isomer) : base.ring);
+        const ring = !("rings" in base) && ("row" in base ? (base.row.kind === "parent" || base.row.kind === "prefix") && ringed(base.row, base.isomer) : base.ring && !base.cage);
         const group = core.end && core.end.row.kind === "valence" && !core.end.row.structure && core.end.n === 1 && !core.end.locants;
         if (!ring || core.unsaturated.length || core.hydrogens || (core.end && !group) || (closes && this.low[end] !== ")")) return [];
         // (without places only where there is one way: the six of benzene are alike)
@@ -302,15 +354,21 @@ export class Grammar {
     const out: At<{ core: Core }>[] = [];
     const ring = this.words.at(start, "ring")[0];
     if (ring) this.reach(ring.end);
-    for (const s of this.words.stems(ring ? ring.end : start)) {
+    for (const f of this.words.at(start, "cage")) this.reach(f.end);
+    const shapes: { end: number; cage?: Cage }[] = [{ end: ring ? ring.end : start }, ...this.words.cages(start)];
+    for (const { s, cage } of shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage })))) {
       this.reach(s.end);
-      const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring, atoms }, unsaturated: [], end: null };
+      // (the descriptor's numbers and the chain's name say one number of atoms, P-23.2.6.1.4)
+      if (cage && cage.size !== s.size) continue;
+      const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring || !!cage, atoms, ...(cage ? { cage } : {}) }, unsaturated: [], end: null, ...(cage ? { onWhole: true as const } : {}) };
       for (const v of this.words.at(s.end, "valence")) {
         // (only the four smallest chains are contracted with oxygen, P-63.2.2.2)
-        if (v.row.structure && (ring || atoms.length || s.size > 4)) continue;
+        if (v.row.structure && (ring || cage || atoms.length || s.size > 4)) continue;
         this.reach(v.end);
         out.push({ end: v.end, core: { ...core, to: v.end, end: { row: v.row, n: 1, locants: null } } });
       }
+      // ("bicyclo[2.2.1]hept-2-yl", the group's older form; only read)
+      for (const e of cage ? this.ending(s.end, "valence") : []) if (e.ending.locants && !e.ending.row.structure) out.push({ end: e.end, core: { ...core, to: e.end, end: e.ending } });
       for (const a of this.words.at(s.end, "saturated")) {
         this.reach(a.end);
         // ("[1,1'-bi(cyclohexan)]-1-ol": the vowel left out is the ending's beyond the bracket)
@@ -369,16 +427,18 @@ function fitsRing(ending: Row, atoms: Ending[]): boolean {
   return !(ending.value === 6 && !ending.full && atoms.length === 1 && atoms[0].n === 1 && /^[NO]$/.test(els[0]));
 }
 
+/** Two or more free valences, each for a single bond: "ethane-1,2-diyl". */
+const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence" && c.end.row.value === 1 && !c.end.row.structure && c.end.n > 1;
 const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
 const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
 
-/** Locants before the parent belong to the first of its endings that has none. */
-function led({ core, end }: At<{ core: Core }>, locants: string[], from: number): At<{ core: Core }>[] {
+/** Locants before the parent belong to the first of its endings that has none, and the hydrogen added beside them: "2(1H)-quinolinone". */
+function led({ core, end }: At<{ core: Core }>, { locants, added }: { locants: string[]; added: string[] }, from: number): At<{ core: Core }>[] {
   const fits = (e: Ending) => !e.locants && e.n === locants.length;
   const k = core.unsaturated.findIndex((e) => !e.locants);
   if (k >= 0) {
     if (!fits(core.unsaturated[k])) return [];
     return [{ end, core: { ...core, from, unsaturated: core.unsaturated.map((e, i) => (i === k ? { ...e, locants } : e)) } }];
   }
-  return core.end && fits(core.end) ? [{ end, core: { ...core, from, end: { ...core.end, locants } } }] : [];
+  return core.end && fits(core.end) ? [{ end, core: { ...core, from, end: { ...core.end, locants, ...(added.length ? { added } : {}) } } }] : [];
 }

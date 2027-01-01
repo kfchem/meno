@@ -118,6 +118,9 @@ function nameOf(ring: readonly string[], saturated: boolean, many: (n: number) =
   return (only ? "" : `${places.map((i) => i + 1).join(",")}-`) + together([...kinds.flatMap((k) => k.words), ending.word]);
 }
 
+/** A ring's word with as many double bonds as it can have, its places before it; null where its atoms do not stand in the order of its locants. */
+export const monocycleWord = (ring: readonly string[], many: (n: number) => string): string | null => (numberedByRule([...ring]) ? nameOf(ring, false, many) : null);
+
 /** A ring fused to benzene (P-25.2.2.4): "benzo" and the ring's word without its places; `side`: its atoms between the two it shares. */
 export function benzoWord(side: readonly string[], many: (n: number) => string): string | null {
   const ring = [...side, "C", "C"];

@@ -21,9 +21,9 @@ describe("the names of what is drawn", () => {
     expect(await namesOfDrawn(drawn)).toEqual({ text: "propan-1-ol\nbutane" });
   });
   it("are none where one has none, and why is said", async () => {
-    const one = await namesOfDrawn(chains(["C", "Si", "C"]));
+    const one = await namesOfDrawn(chains(["C", "Fe", "C"]));
     expect("why" in one && one.why).toMatch(/^Meno /);
-    const two = await namesOfDrawn(chains(["C", "C"], ["C", "Si", "C"]));
+    const two = await namesOfDrawn(chains(["C", "C"], ["C", "Fe", "C"]));
     expect("why" in two && two.why).toMatch(/^1 of 2 structures: Meno /);
     expect(await namesOfDrawn({ atoms: [], bonds: [] })).toEqual({ why: "There is no structure to name." });
   });

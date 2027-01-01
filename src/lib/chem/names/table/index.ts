@@ -1,13 +1,17 @@
 import { AMINO_ACIDS } from "./amino";
+import { CAGES } from "./cages";
+import { JOINING } from "./centres";
 import { EVERYDAY } from "./everyday";
 import { FUSED } from "./fused";
 import { PREFIXES, SUFFIXES } from "./groups";
 import { HYDROHALIDES, IONS, SIMPLE_IONS } from "./ions";
+import { OTHERS } from "./others";
 import { NUMBERS } from "./numbers";
 import { PARENTS, FREE_VALENCES } from "./parents";
+import { REAGENTS } from "./reagents";
 import { CLASSES, KEPT, KEPT_ACIDS, KEPT_PREFIXES, NITRIC_ESTERS } from "./retained";
 import { ATOMS, RINGS, STEMS } from "./rings";
 import { STEREO } from "./stereo";
 
 /** Every word of nomenclature Meno knows. */
-export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...STEREO, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY];
+export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...STEREO, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...CAGES, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY, ...REAGENTS, ...OTHERS, ...JOINING];

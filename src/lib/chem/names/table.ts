@@ -19,6 +19,8 @@ export type Kind =
   | "stem"
   /** What closes a chain's stem into a ring. */
   | "ring"
+  /** What says a bridged skeleton, its descriptor after it: `value` rings (P-23.2). */
+  | "cage"
   /** The vowel put between a stem and a multiplied ending (P-16.8.2). */
   | "joiner"
   /** The ending of a saturated parent. */
@@ -47,6 +49,8 @@ export type Kind =
   | "acid hydrogen"
   /** A substituent with a name of its own. */
   | "prefix"
+  /** What joins like parents, its free valences two or more (P-15.3.1.2). */
+  | "centre"
   /** The principal characteristic group. */
   | "suffix"
   /** An acid whose hydrogen a group named before it takes: the functional class name of an ester. */
@@ -82,7 +86,11 @@ export type Row = {
   hydrogen?: string;
   /** It is a group, attached by the place that stands before it: "2-pyridyl". */
   attached?: true;
+  /** A word for rings that share single atoms only (P-24.2). */
+  spiro?: true;
   ester?: true;
+  /** What the class name of an ester means with fewer groups than its acid has places for, where it is used so. */
+  fewer?: readonly string[];
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
   /** It is, or makes of its parent, an ion: read in a salt only. */
@@ -109,6 +117,8 @@ export type Row = {
   at?: "end" | "within";
   /** A numerical term that stands only inside a longer one, or never begins one (P-14.2.1.1.1). */
   joined?: "only" | "never";
+  /** How many groups it has to have on it, its free valence not counted: "phosphoryl" two, "tin hydride" three. */
+  filled?: number;
   rule: string;
   status: Status;
   /** `read`: from a list or an example of the rule; `calculated`: from what the rule says. */
@@ -124,7 +134,7 @@ export type Fragment = {
   centres?: ({ atom: number } & Configuration)[];
 };
 
-const made = new Map<Row, Map<string, Fragment>>();
+const made = new WeakMap<Row, Map<string, Fragment>>();
 
 export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment {
   if (!made.has(row)) made.set(row, new Map());
@@ -149,6 +159,13 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
   return f;
 }
 
+/** A row for rings fused together by a name that says of what (./fusion): `word` is that name, and the skeleton is given. */
+export function rowOfFusion(word: string, skeleton: Fragment): Row {
+  const row: Row = { word, kind: "parent", mancude: true, fused: true, structure: word, rule: "P-25.3.1.3", status: "general", source: "calculated" };
+  made.set(row, new Map([[word, skeleton]]));
+  return row;
+}
+
 /** A fused system's skeleton with its atoms in the order of their locants. */
 function fusedFragment(row: Row, structure: string): Fragment {
   const entry = LOCANT_PARENTS.find((e) => e.name === (row.skeleton ?? structure));
@@ -166,8 +183,9 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^(\d-)?[a-z\u03b2]/.test(row.word)) return "a word not in lower case";
-  if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "heteroring"].includes(row.kind) && !row.value) return "no value";
+  if (row.word !== row.word.toLowerCase() || !/^((\d,\d'|\d)-)?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
+  if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
+  if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
   if (!whole) return null;
   const all = structuresOf(row);
@@ -198,7 +216,7 @@ function beforeVowel(text: string, at: number): boolean {
 /** The finder: every row whose word stands in `text` at `at`. */
 export function finderOf(rows: readonly Row[]): (text: string, at: number) => Found[] {
   const root: Node = { next: new Map(), rows: [] };
-  for (const row of rows)
+  for (const row of rows.flatMap((r) => [r, ...(r.fewer ?? []).map((structure): Row => ({ ...r, structure, fewer: undefined }))]))
     for (const { text, elided } of formsOf(row)) {
       let n = root;
       for (const c of text) {

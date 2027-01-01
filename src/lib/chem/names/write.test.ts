@@ -213,8 +213,8 @@ describe("the name written", () => {
   });
   it("is refused in words", () => {
     const none = (s: string) => { const w = written(s); return "none" in w ? w.none : w.name; };
-    expect(none("C1CC2CC1CC2")).toBe("Meno does not name this ring system yet.");
-    expect(none("C12C3C1C1C2C31")).toBe("Meno does not name this ring system yet.");
+    expect(none("C1CC2C(C1)C3CCC2C3")).toBe("Meno does not name this ring system yet.");
+    expect(none("C1CCC2(CC1)OC1CCCCC1O2")).toBe("Meno does not name this ring system yet.");
     expect(none("CC(=O)[O-]")).toBe("Meno does not name ions yet.");
     expect(none("CC(=O)OC(C)=O")).toBe("Meno does not name anhydrides yet.");
     expect(none("C[CH2]")).toBe("Meno does not name radicals and atoms of an unusual valence yet.");
@@ -232,4 +232,22 @@ describe("centres that hang on one another", () => {
     const r = readName("(1R,2R,3r,4S,5S,6s)-cyclohexane-1,2,3,4,5,6-hexol");
     expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(fromSmiles(smiles)).text]);
   });
+});
+
+// (a ring of three with one kind of hydrogen has one place as a group too; of a larger one the text does not say, so its name is not said preferred)
+it.each([
+  ["C1OC1CO[Si](C)(C)C(C)(C)C", "tert-butyldi(methyl)(oxiranylmethoxy)silane", true],
+  ["C1OC1CO", "oxiranylmethanol", true],
+  ["C1NC1CCO", "2-(aziridin-2-yl)ethan-1-ol", true],
+  ["CC1OC1CO", "(3-methyloxiran-2-yl)methanol", true],
+  ["OCCc1cnccn1", "2-(pyrazin-2-yl)ethan-1-ol", false],
+  ["OCCc1ccncn1", "2-(pyrimidin-4-yl)ethan-1-ol", true],
+])("the one place of a ring as a group: %s", (s, name, preferred) => {
+  expect(writeName(fromSmiles(s) as never)).toEqual({ name, preferred });
+});
+
+it("a group of oxirane is read with its place and without", () => {
+  const ids = ["oxiranylmethanol", "(oxiran-2-yl)methanol"].map((n) => { const r = readName(n); return "readings" in r ? r.readings.map((x) => x.identity) : []; });
+  expect(ids[0]).toHaveLength(1);
+  expect(ids[0]).toEqual(ids[1]);
 });
