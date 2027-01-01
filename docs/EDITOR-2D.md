@@ -1405,6 +1405,34 @@ point, over a shape too, and in Quick Add double-clicked open all go where
 that was. An arrow that lies in the middle of the view, the pointer not over
 it, is kept clear of likewise: no step is put in there.
 
+**A pattern typed in the field.** A SMARTS (FILE-IO.md, *SMARTS*) typed in
+Quick Add's field selects what it matches on the page. Its row says how much,
+"Select what matches: 3 places in 2 structures", and Enter selects those
+atoms and the bonds between them that the pattern has, in the place of what
+was selected, as a selection by hand does; the view goes to them where they
+are not seen whole. It is no edit: there is nothing to undo, and Esc or a
+click on empty page lets go (quickAddPattern.ts, utils/patternTyped).
+
+- A text that is a SMILES too (CCO) is that first: its row stays the first
+  and the one chosen, and the pattern's comes after it, only where something
+  matches. A name of the dictionary, a template or a part of an entry is that
+  and no pattern.
+- Nothing matching is said in the row, quietly, where the text is nothing but
+  a pattern. One that is plainly meant as a pattern - with a sign, a number or
+  a pattern inside that only a SMARTS has in its brackets - and cannot be read
+  says why, in the reader's words.
+- A structure is looked through as the compound it is: a place in a label
+  (OMe, Ph) selects the label. A hydrogen not drawn is counted, not selected.
+- Molecules in 3D have a row of their own after the drawings', as the page has
+  one selection (WORKSPACE.md, *Selecting*): where one holds the pattern, its
+  atoms; where several do, those molecules whole, "Select what holds it in
+  3D: 5 molecules". A pattern that asks for a configuration is not looked for
+  there, nor is a molecule of more than 3000 atoms looked through: said as not
+  searched to the end, as a search stopped at its limit is ("at least").
+- It is looked for once the keys have rested 120 ms, in a worker
+  (chem/patternWorker), which keeps what it made of the page for the next
+  text. Enter pressed before it is found selects as soon as it is.
+
 **A ring by its size** (the maintainer). A group is typed by its
 abbreviation; a ring's size has none, so it is typed as a number. In
 Quick Add's field, a whole number alone from 3 to 20 (`RING_LEAST`,

@@ -301,6 +301,7 @@ import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
 import { partTyped } from "./utils/entryTyped";
 import { openedOver, wordsTyped } from "./utils/wordsTyped";
+import { patternTyped } from "./utils/patternTyped";
 import { groupTyped, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -2914,6 +2915,8 @@ function WorkspaceContent({
             onPart={partTyped(store, quickAdd)}
             // (words: over the arrow it was opened for, or - a text that is plainly no structure - where it is aimed: utils/wordsTyped)
             onWords={wordsTyped(store, quickAdd)}
+            // (a pattern, a SMARTS: what it matches on the page selected - utils/patternTyped)
+            onPattern={patternTyped(store, quickAdd)}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;

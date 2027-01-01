@@ -41,6 +41,7 @@ export const WHOLE: Readonly<Record<string, "little" | "page" | "column" | "late
   minimise: "own",
   occlusion: "little",
   pageConformers: "little",
+  pattern: "late",
   picture: "late",
   productsMap: "little",
   rounds: "little",

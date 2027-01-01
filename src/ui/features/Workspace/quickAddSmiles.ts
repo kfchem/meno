@@ -1,4 +1,5 @@
 /** A SMILES read from Quick Add's field (./QuickAdd), plain, to be tested without a page. */
+import { patternSaid, type PatternReading } from "./quickAddPattern";
 import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/setUpCard";
@@ -115,8 +116,9 @@ export type PartTyped = { read: (text: string) => { readings: PartReading[]; fir
  * TNT are names to nearly all who type them.
  */
 export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number; first: number } {
-  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "peptide" || r.as === "template" || r.as === "part" || r.as === "words") || lookable ? readings : [];
-  const named = lookable && offered.every((r) => r.as === "peptide" && r.letters);
+  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "peptide" || r.as === "template" || r.as === "part" || r.as === "words" || r.as === "pattern") || lookable ? readings : [];
+  const letters = offered.filter((r) => r.as === "peptide" && r.letters).length;
+  const named = lookable && offered.every((r) => r.as === "pattern" || (r.as === "peptide" && r.letters)) && (letters > 0 || !offered.length);
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0), first: named ? offered.length : 0 };
 }
 
@@ -136,8 +138,8 @@ export type OrbitalReading = { typed: string; as: "orbital"; form: OrbitalForm }
 /** What the field's text reads as that goes where the field is aimed: a structure, by the one reader of them (chem/resolve), or an orbital. */
 export type GroupReading = Reading | OrbitalReading;
 
-/** What the field's text reads as: one of those; or a template, which is put down as it was laid; or a part of an entry, which is selected; or words, set as they are. */
-export type FieldReading = GroupReading | TemplateReading | PartReading | WordsReading;
+/** What the field's text reads as: one of those; or a template, which is put down as it was laid; or a part of an entry, which is selected; or words, set as they are; or a pattern, which selects what it matches (./quickAddPattern). */
+export type FieldReading = GroupReading | TemplateReading | PartReading | WordsReading | PatternReading;
 
 /** A group typed that cannot be put where the field is aimed: what it is, as its chip names it (`head`, a label in a formula's type where it is one), and why not (`why`). */
 export type Refused = { head: string; headIsFormula: boolean; why: string };
@@ -184,7 +186,7 @@ function structuresOrParts(text: string, named: boolean, typed?: GroupTyped, tem
 }
 
 /** What the field's text reads as, the first what Enter does; the group among them; why it cannot go there; and why a ring's second reading is not offered. */
-type FieldRead = { readings: readonly FieldReading[]; group: GroupReading | null; refused: Refused | null; beside?: Refused };
+export type FieldRead = { readings: readonly FieldReading[]; group: GroupReading | null; refused: Refused | null; beside?: Refused };
 
 /** `fieldReadings` of what the text would put on the page: structures, an orbital, and a template. */
 function drawnReadings(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped): FieldRead {
@@ -235,8 +237,8 @@ function refusedAs(r: GroupReading, typed: GroupTyped): Refused | null {
   return { head, headIsFormula, why };
 }
 
-/** What Enter does in the field: draws the group typed, or another the text may be there (`beside`: Cys by its C=O), or the ring offered beside it with the atom in it (`spiro`), puts a template down, selects a part of an entry, sets the text as words, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "peptide" | "group" | "beside" | "spiro" | "template" | "part" | "words" | "found" | "look up" | "named" | "smiles";
+/** What Enter does in the field: draws the group typed, or another the text may be there (`beside`: Cys by its C=O), or the ring offered beside it with the atom in it (`spiro`), puts a template down, selects a part of an entry or what a pattern matches, sets the text as words, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+export type EnterDoes = "peptide" | "group" | "beside" | "spiro" | "template" | "part" | "words" | "pattern" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
@@ -250,7 +252,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
   const r = rows.offered[at];
-  if (r?.as === "words") return "words";
+  if (r?.as === "words" || r?.as === "pattern") return r.as;
   if (r?.as === "ring" && r !== group) return "spiro";
   if (r?.as === "peptide") return "peptide";
   // (a group beside the first, joined where that would be; a molecule is attached by none of its atoms)
@@ -290,6 +292,7 @@ const LINE_SHOWN = 24;
 export function readingParts(r: FieldReading): { head: string; headIsFormula: boolean; formula: string | null } {
   if (r.as === "words") return { head: r.over ? "Text over the arrow" : "Text", headIsFormula: false, formula: null };
   if (r.as === "part") return { head: r.name, headIsFormula: false, formula: null };
+  if (r.as === "pattern") return { head: patternSaid(r), headIsFormula: false, formula: null };
   if (r.as === "template") return { head: r.name, headIsFormula: false, formula: r.formula || null };
   if (r.as === "orbital") return { head: orbitalName(r.form), headIsFormula: false, formula: null };
   // (the line with the ends it was read with; a long one, which would push its formula out of the chip, by its length)
