@@ -6,11 +6,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { identity, type IdentityInput } from "../identity";
 import { smilesInput } from "../../layout/smilesInput";
+import { inputOf } from "./letters";
 import { readName } from "./read";
 import { formsOf, rowFault, type Row } from "./table";
 import { TABLE } from "./table/index";
 
-const key = (smiles: string) => identity(smilesInput(smiles) as IdentityInput).text;
+// (smilesInput leaves mass numbers out)
+const key = (smiles: string) => identity(/\[\d/.test(smiles) ? inputOf(smiles) : (smilesInput(smiles) as IdentityInput)).text;
 const whole = (row: Row) => formsOf(row)[0].text;
 /** A name with the row's word in it, and the SMILES it is by the row: on a ring of five, whose every place is alike. */
 function shown(row: Row): [string, string] | null {

@@ -33,7 +33,7 @@ export function lineFrom(w: Lettered, at: number): string {
   const groups = w.groups ?? [];
   groups.forEach((g, n) => g.atoms.forEach((a) => cls.set(a, (cls.get(a) ?? 0) + LETTERS * groupCode(KINDS.indexOf(g.kind), n, false, false))));
   const line = writeSmiles(
-    w.atoms.map((a, i) => ({ el: a.el, hs: a.hs ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(cls.has(i) ? { cls: cls.get(i)! } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
+    w.atoms.map((a, i) => ({ el: a.el, hs: a.hs ?? 0, ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}), ...(cls.has(i) ? { cls: cls.get(i)! } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
     w.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: { refs: [b.stereo.refs[0], b.stereo.refs[1]] as [number, number], cis: b.stereo.cis } } : {}) })),
     at,
   );
@@ -70,7 +70,7 @@ export function inputOf(line: string): Lettered {
     if (code & 4) open.splice(on, 1);
   });
   return {
-    atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: a.tetra } : {}) })),
+    atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i], ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: a.tetra } : {}) })),
     bonds: s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.cisTrans ? { stereo: { refs: b.cisTrans.refs, cis: b.cisTrans.cis } } : {}) })) as IdentityInput["bonds"],
     ...(groups.length ? { groups } : {}),
     ...(letters.length ? { letters } : {}),

@@ -20,6 +20,7 @@ import * as say from "./refusals";
 import { chargeOf, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
 import { steroidSaid } from "./steroidNames";
+import { isotopesAt, onWhole, saidOfWhole } from "./isotopes";
 import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
@@ -44,10 +45,33 @@ export type NameRead = { readings: Reading[] } | { stopped: Stopped };
 const KEPT = [...Object.keys(ALKALOIDS), ...Object.keys(STEROID_NAMES)].sort((a, b) => b.length - a.length);
 
 export function readName(typed: string): NameRead {
-  const read = readWhole(typed);
+  const read = withIsotopes(typed);
   return "stopped" in read ? read : { readings: read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r)) };
 }
 const sayingGroups = (input: IdentityInput) => ({ input, smiles: smilesOf(input) });
+
+/** A name that is not read and says isotopes of the whole is that compound's without them, and they are put on it. */
+function withIsotopes(typed: string): NameRead {
+  const read = readWhole(typed);
+  if (!("stopped" in read)) return read;
+  const text = typed.trim();
+  // ("succinic acid-2,2,3,3-d4": the places are those before the name)
+  const behind = /^(.*[a-z)])-((?:\d+,)*\d+)-d(\d*)$/i.exec(text);
+  if (behind) {
+    const r = readWhole(`(${behind[2]}-2H${behind[3]})-${behind[1]}`);
+    return "stopped" in r ? read : r;
+  }
+  const words = new Words(textOf(text));
+  const many = [{ n: 1, end: 0 }, ...words.times(0)].find((t) => DEUTERIO.test(words.text.low.slice(t.end)));
+  const said: ReturnType<typeof saidOfWhole> = many
+    ? { from: many.end + DEUTERIO.exec(words.text.low.slice(many.end))![0].length, to: text.length, each: [[{ el: "H", mass: 2, n: many.n, locants: [] }]] }
+    : saidOfWhole(words.text.as);
+  const of = said ? readWhole(text.slice(said.from, said.to)) : read;
+  if (!said || "stopped" in of) return read;
+  const made = said.each.flatMap((isotopes) => of.readings.map((r) => onWhole(r.input, isotopes)));
+  return made.every((m) => m) && made.length ? { readings: eachOnce(made.flatMap((m) => m!)) } : read;
+}
+const DEUTERIO = /^deuteri?o(?=[a-z])/;
 
 /** Every reading, and before them what the name is in general use for, where the table says that. */
 function readWhole(typed: string): NameRead {
@@ -171,10 +195,19 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
   if (THIO_EITHER_WAY.test(words.text.low)) return stopped(say.unclear(name), 0, name.length);
-  const grammar = new Grammar(words);
+  let grammar = new Grammar(words);
   let trees: Whole[];
   try {
-    trees = role === "compound" ? grammar.whole() : grammar.ion(role);
+    const grown = () => (role === "compound" ? grammar.whole() : grammar.ion(role));
+    trees = grown();
+    // (asked only of a name that is none without them: "(2H)" and "(3H)" are hydrogen of a ring too, P-14.7)
+    if (!trees.length && Array.from(words.text.as, (c, i) => (c === "(" ? isotopesAt(words.text.as, i) : null)).some((i) => i)) {
+      words.isotopic = true;
+      const first = grammar;
+      grammar = new Grammar(words);
+      trees = grown();
+      if (!trees.length && first.far > grammar.far) grammar = first;
+    }
     if (plain) trees = trees.filter((t) => !t.groups.length && !t.name.items.length);
   } catch (e) {
     if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
@@ -205,7 +238,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
   };
   let pieces: Piece[];
   try {
-    const made = trees.map((t) => tried(() => builder.whole(t)));
+    const made = trees.map((t) => tried(() => builder.whole(t)).flatMap((p) => tried(() => builder.labelled(p))));
     pieces = made.flatMap((all) => settled(all, trees.length > 1));
   } catch (e) {
     if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
@@ -238,7 +271,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
 /** A tree whose left out places all give one compound leaves nothing open (P-14.3.4.4): asked only where there is another tree to set it beside. */
 function settled(pieces: Piece[], asked: boolean): Piece[] {
   if (!asked || !pieces.some((p) => p.faults.has("place"))) return pieces;
-  const one = (p: Piece) => identity({ atoms: p.atoms.map((a) => ({ el: a.el, hs: a.h, ...(a.charge ? { charge: a.charge } : {}) })), bonds: p.bonds }).text;
+  const one = (p: Piece) => identity({ atoms: p.atoms.map((a) => ({ el: a.el, hs: a.h, ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}) })), bonds: p.bonds }).text;
   const first = one(pieces[0]);
   return pieces.every((p) => one(p) === first) ? [{ ...pieces[0], faults: new Set([...pieces[0].faults].filter((f) => f !== "place")) }] : pieces;
 }
@@ -249,7 +282,7 @@ function byTheRules(pieces: Piece[]): Piece[] {
     const kept = all.filter((p) => !faults.some((f) => p.faults.has(f)));
     return kept.length ? kept : all;
   };
-  const kept = without(without(without(pieces, "longer"), "terminal"), "parted");
+  const kept = without(without(without(without(pieces, "spread"), "longer"), "terminal"), "parted");
   const narrowed = (all: Piece[]) => {
     const single = all.filter((p) => !(p.faults.has("place") && p.faults.has("bracket")));
     return without(single.length ? single : all, "place", "bracket");
@@ -278,7 +311,7 @@ function bracketFault(text: string, name: string): { said: string; at: number; t
 /** The structure as a line; a racemate, or one hand or the other, by the block after it, without which it would be the one hand written. */
 function smilesOf(input: IdentityInput): string {
   const { text, order } = smilesWritten(
-    input.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
+    input.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
     input.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: { refs: [b.stereo.refs[0], b.stereo.refs[1]], cis: b.stereo.cis } } : {}) })),
   );
   const place = new Map(order.map((a, i) => [a, i]));
@@ -288,7 +321,7 @@ function smilesOf(input: IdentityInput): string {
 
 const OTHER: Readonly<Record<string, string>> = { R: "S", S: "R", r: "s", s: "r", E: "Z", Z: "E" };
 
-type Draft = { atoms: { el: string; charge: number; h: number; volume?: 1 | -1 }[]; bonds: { a: number; b: number; order: number; cis?: boolean }[] };
+type Draft = { atoms: { el: string; charge: number; h: number; isotope?: number; volume?: 1 | -1 }[]; bonds: { a: number; b: number; order: number; cis?: boolean }[] };
 
 /** How the atoms of a word stand, by its own structure: `meso` where that is its own mirror image, so that the word says no hand. */
 type OwnHands = { centres: { atom: number; neighbours: number[]; volume: 1 | -1 }[]; doubles: { a: number; b: number; refs: [number, number]; cis: boolean }[]; meso: boolean };
@@ -325,6 +358,7 @@ function configured(p: Piece, name: string): Lettered {
     atoms: draft.atoms.map((a, i) => ({
       el: a.el,
       hs: a.h,
+      ...(a.isotope ? { isotope: a.isotope } : {}),
       ...(a.charge ? { charge: a.charge } : {}),
       ...(a.volume ? { tetra: { neighbours: [...near[i], ...(a.h ? [-1] : [])], volume: (turned ? -a.volume : a.volume) as 1 | -1 } } : {}),
     })),

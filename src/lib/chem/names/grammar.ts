@@ -8,6 +8,7 @@ import { fragmentOf, type Row } from "./table";
 import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
 import { FREE_VALENCES } from "./table/parents";
 import type { Cage } from "./cages";
+import type { Isotope } from "./isotopes";
 import { beforeParent, stereoparentOf, withSides } from "./stereoparents";
 import { Fusions } from "./fusion";
 import { Spiros } from "./spiroFused";
@@ -33,6 +34,8 @@ export type Core = {
   ium?: Ending;
   /** Its suffix, its free valence, or neither: a parent as it is. */
   end: Ending | null;
+  /** The isotopes said right before it: its own atoms' (P-82.2.1). */
+  isotopes?: Isotope[];
   /** Its last vowel is left out before a bracket: "[1,1'-bi(cyclohexan)]-1-ol". */
   cut?: true;
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
@@ -44,7 +47,7 @@ const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) 
 export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
-export type Group = { stereo: Stereo[]; items: Item[]; core: Core; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
+export type Group = { stereo: Stereo[]; items: Item[]; core: Core; /** Said before its groups, of them and of the parent. */ isotopes?: Isotope[]; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
 /** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
 /** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
 export type Centre = { from: number; to: number; of: Group | { row: Row; isomer?: string }; arms?: { row: Row; n: number } };
@@ -182,6 +185,8 @@ export class Grammar {
       this.reach(w.end);
       for (const g of this.group(w.end)) out.push({ end: g.end, group: { ...g.group, stereo: [{ word: w.row.word.slice(0, -1) }, ...g.group.stereo] } });
     }
+    const heavy = this.words.isotopes(at);
+    if (heavy) for (const g of this.group(heavy.end)) if (g.group.items.length && !g.group.isotopes && !g.group.stereo.length) out.push({ end: g.end, group: { ...g.group, isotopes: heavy.isotopes } });
     for (const { hydro, end } of this.hydro(at))
       for (const g of this.group(this.low[end] === "-" ? end + 1 : end)) if (!g.group.stereo.length) out.push({ end: g.end, group: { ...g.group, hydro: [hydro, ...(g.group.hydro ?? [])] } });
     for (const c of this.cores(at, true)) if (!needsGroup(c.core)) out.push({ end: c.end, group: { stereo: [], items: [], core: c.core } });
@@ -308,7 +313,7 @@ export class Grammar {
   }
 
   private body(at: number): At<{ group: Group }>[] {
-    if (this.low[at] === "(") {
+    if (this.low[at] === "(" && !this.words.isotopes(at)) {
       this.reach(at + 1);
       return this.group(at + 1).flatMap((g) => {
         if (this.low[g.end] !== ")" || roleOf(g.group.core) !== "substituent") return [];
@@ -322,6 +327,12 @@ export class Grammar {
   /** A parent with its endings; `lead`: locants may stand before it (the place they had in 1979). */
   private cores(at: number, lead: boolean): At<{ core: Core }>[] {
     const out: At<{ core: Core }>[] = [];
+    const heavy = this.words.isotopes(at);
+    if (heavy) {
+      this.reach(heavy.end);
+      for (const c of this.cores(heavy.end, lead)) if (!c.core.isotopes) out.push({ end: c.end, core: { ...c.core, from: at, isotopes: heavy.isotopes } });
+      return out;
+    }
     const before = lead ? this.words.locants(at) : null;
     const indicated = this.words.hydrogens(at);
     if (indicated) {
@@ -335,8 +346,10 @@ export class Grammar {
     const hand = this.words.hand(at);
     if (hand) {
       this.reach(hand.end);
-      for (const f of this.words.at(hand.end, "functional"))
-        if (f.row.amino && !f.elided && f.row.structure!.includes("@")) out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, hand: hand.hand, unsaturated: [], end: null } });
+      // ("L-(2-2H)alanine": behind the hand, as in biochemical use, P-82.4.2)
+      const own = this.words.isotopes(hand.end);
+      for (const f of this.words.at(own ? own.end : hand.end, "functional"))
+        if (f.row.amino && !f.elided && f.row.structure!.includes("@")) out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, hand: hand.hand, ...(own ? { isotopes: own.isotopes } : {}), unsaturated: [], end: null } });
     }
     out.push(...this.assemblies(at));
     const which = this.words.isomer(at);

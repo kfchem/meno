@@ -177,7 +177,7 @@ export type Row = {
 
 /** A row's structure as atoms, without the parent's atom: where it is joined to it, and by what order. */
 export type Fragment = {
-  atoms: { el: string; charge: number; h: number; locant: string }[];
+  atoms: { el: string; charge: number; h: number; isotope?: number; locant: string }[];
   bonds: { a: number; b: number; order: number }[];
   joins: { atom: number; order: number }[];
   /** The centres of an amino acid in its L form, or of a word whose hands are kept in space. */
@@ -200,7 +200,7 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
   s.atoms.forEach((a, i) => a.el !== "*" && place.set(i, place.size));
   const inside = s.bonds.map((b, i) => ({ a: place.get(b.a1), b: place.get(b.a2), order: s.orders[i] }));
   const f: Fragment = {
-    atoms: [...place.keys()].map((i, k) => ({ el: s.atoms[i].el, charge: s.atoms[i].charge ?? 0, h: s.hydrogens[i], locant: row.locants?.[k] ?? "" })),
+    atoms: [...place.keys()].map((i, k) => ({ el: s.atoms[i].el, charge: s.atoms[i].charge ?? 0, h: s.hydrogens[i], ...(s.atoms[i].isotope ? { isotope: s.atoms[i].isotope } : {}), locant: row.locants?.[k] ?? "" })),
     bonds: inside.flatMap((b) => (b.a != null && b.b != null ? [{ a: b.a, b: b.b, order: b.order }] : [])),
     joins: inside.flatMap((b) => (b.a == null || b.b == null ? [{ atom: (b.a ?? b.b)!, order: b.order }] : [])),
     ...(row.amino || row.spatial ? { centres: s.atoms.flatMap((a, i) => (a.tetra ? [{ atom: i, ...a.tetra }] : [])) } : {}),

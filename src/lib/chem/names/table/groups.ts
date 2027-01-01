@@ -10,6 +10,10 @@ export const PREFIXES: Row[] = [
   prefix("bromo", "*Br", "P-35.2.1"),
   prefix("iodo", "*I", "P-35.2.1"),
   prefix("nitro", "*[N+](=O)[O-]", "P-61.5.1"),
+  // (isotopes of hydrogen as groups, as they are in print beside the nuclide symbols of P-82.2.1)
+  prefix("deuterio", "*[2H]", "P-82.2.1", "read"),
+  prefix("deutero", "*[2H]", "P-82.2.1", "read"),
+  prefix("tritio", "*[3H]", "P-82.2.1", "read"),
   prefix("nitroso", "*N=O", "P-61.5.1"),
   prefix("azido", "*N=[N+]=[N-]", "P-35.2.1"),
   prefix("hydroxy", "*O", "P-35.2.1"),

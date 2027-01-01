@@ -237,6 +237,7 @@ const TRIHALO = ["fluoro", "chloro", "bromo"].map((w) => [`tri${w}ethanol`, `2,2
  */
 export const MEANT_FIRST: Readonly<Record<string, string>> = {
   ...Object.fromEntries([...ETHANOLS, ...TRIHALO]),
+  "deuterium oxide": "(2H2)oxidane", "tritium oxide": "(3H2)oxidane",
   ethanediol: "ethane-1,2-diol", ethanedithiol: "ethane-1,2-dithiol", ethanediamine: "ethane-1,2-diamine", dimethoxyethane: "1,2-dimethoxyethane", dichloroethane: "1,2-dichloroethane", dibromoethane: "1,2-dibromoethane", tetrachloroethane: "1,1,2,2-tetrachloroethane",
   butanediol: "butane-1,4-diol", hexanediol: "hexane-1,6-diol", methylpentanediol: "2-methylpentane-2,4-diol", butanediamine: "butane-1,4-diamine", diaminobutane: "butane-1,4-diamine", hexanediamine: "hexane-1,6-diamine", diaminohexane: "hexane-1,6-diamine",
   methoxypropanol: "1-methoxypropan-2-ol", dimethoxypropane: "2,2-dimethoxypropane", dihydroxyacetone: "1,3-dihydroxyacetone", trimethylpentane: "2,2,4-trimethylpentane", methylbutadiene: "2-methylbuta-1,3-diene",
