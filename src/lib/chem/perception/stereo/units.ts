@@ -8,7 +8,7 @@ import { AROMATIC } from "../aromatic";
 import { elementOf, endsAsDrawn } from "../chalcogenEnds";
 import { arrangedCentre, cagesCorner, drawnRoundMetal, shapedCentre } from "../elements";
 import { acrossIn, arrangementsIn, donorsOf, leastTurned, mirrored, type Polyhedral } from "../polyhedral";
-import { canonicalSearched, canonicalWritten, piLinks, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
+import { canonicalSearched, canonicalWritten, oneQuestion, piLinks, ranOut, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
 import { CENTRE_ELEMENTS, inSmallRing } from "./candidates";
 import { lonePairCentres, trigonalEnd } from "./lonePairs";
 import { runsOf } from "./runs";
@@ -345,7 +345,15 @@ function unconfigured(g: SymmetryInput): SymmetryInput {
  * structure, whether the search finished or not; where it ran out of steps
  * and wrote two, that place is left as it is, and `complete` says so.
  */
-export function filledIn(asGiven: SymmetryInput): { input: SymmetryInput; complete: boolean; text?: string; searches: number; settledMetals: number[] } {
+export function filledIn(asGiven: SymmetryInput): Filled {
+  return oneQuestion(() => {
+    const found = filledNow(asGiven);
+    return ranOut() ? { ...found, complete: false, text: undefined } : found;
+  });
+}
+type Filled = { input: SymmetryInput; complete: boolean; text?: string; searches: number; settledMetals: number[] };
+
+function filledNow(asGiven: SymmetryInput): Filled {
   const input = shapesRead(asGiven);
   // (a cis or trans or an allene's sense given where it sets nothing, the rest as given - a cyclohexylidene's with its ring's
   //  C4 left open - taken off: perception/symmetry `settingCisTrans`, as every canonical reading takes it)
@@ -431,8 +439,11 @@ export function filledIn(asGiven: SymmetryInput): { input: SymmetryInput; comple
   const leftNone = new Set<string>();
   const noneKey = (b: Blank) =>
     b.kind === "bond" ? `b${b.at}` : b.kind === "cumulated" || b.kind === "axis" ? `${b.kind[0]}${b.ends.join(",")}` : b.kind === "metal" && b.mainGroup ? `m${b.at}` : null;
-  // (the places left: those not settled so)
-  const open = (b: Blank) => !settledHere(b) && !(b.kind === "metal" && plainMetal.has(b.at)) && !leftNone.has(noneKey(b) ?? "");
+  // (the places left: those not settled so; and none at a centre whose donors are given whole. Which of them are across from each other is
+  //  part of what was given there and was found above to set something: asked again by itself it can have but the one way - a porphyrin's
+  //  four N and its two others - and, taken off as setting nothing, would come back with the shape, the same question without end)
+  const shapedHere = new Set(shapedAt);
+  const open = (b: Blank) => !settledHere(b) && !(b.kind === "metal" && (plainMetal.has(b.at) || shapedHere.has(b.at))) && !leftNone.has(noneKey(b) ?? "");
   // (an axis or a cumulene of alike end atoms: filled, as before)
   for (const b of blanksOf(g)) if ((b.kind === "axis" || b.kind === "cumulated") && b.sides.some((side) => ends(side))) g = given(g, b, true);
   // (the classes of the constitution alone, coarser than every orbit of the structure with any configuration given)
@@ -443,7 +454,8 @@ export function filledIn(asGiven: SymmetryInput): { input: SymmetryInput; comple
   for (let round = 0; ; round++) {
     const blanks = blanksOf(g).filter(open);
     if (!blanks.length) return { input: g, complete, text, searches, settledMetals };
-    if (round > most) return { input: g, complete: false, text: undefined, searches, settledMetals };
+    // (the question's steps are gone: what is filled so far, said incomplete)
+    if (round > most || ranOut()) return { input: g, complete: false, text: undefined, searches, settledMetals };
     classes ??= symmetryClasses(unconfigured(input));
     const cs = classes;
     const tried = blanks.filter((b) => b.sides.some((side) => new Set(side.map((m) => cs[m])).size < side.length));

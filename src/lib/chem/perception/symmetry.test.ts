@@ -3,7 +3,7 @@ import { canonicalRanks, canonicalWritten, classesWritten, symmetryClasses, symm
 import { symmetryOrbits as aromaticOrbits } from "../identity";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { shuffled, tiedCages } from "../../layout/testdata/shuffled";
-import { CAGES_IN_A_ROW } from "../testdata/likeArms";
+import { cagesOnTwoSilicons } from "../testdata/likeArms";
 
 // What perception/symmetry's header promises a caller, by known answers (the chemistry check's, measured on the code as it stood before the move):
 // orbit sizes of the carbons, as drawn; classes coarser only in rare cages; the canonical text one for one structure and another for
@@ -199,8 +199,8 @@ describe("symmetry: a double bond with an end of two alike groups", () => {
 });
 
 describe("symmetry: a search that runs out of steps", () => {
-  it("says so - seven cages each of whose alike atoms are of three kinds - and its orbits are still never joined across classes", () => {
-    const g = fromSmiles(CAGES_IN_A_ROW);
+  it("says so - seven cages each of whose alike atoms are of three kinds, all on two silicons - and its orbits are still never joined across classes", () => {
+    const g = cagesOnTwoSilicons();
     expect(canonicalWritten(g).complete).toBe(false);
     const found = symmetryOrbits(g);
     expect(found.complete).toBe(false);

@@ -20,7 +20,7 @@
     "layout": 46000,
     "layoutShared": 47150,
     "writer": 26250,
-    "engine": 200500,
+    "engine": 203500,
     "layoutWorker": 520,
     "complexesKept": 70000
   },
@@ -39,7 +39,7 @@
     "a structure read out of a picture": 2770000
   },
   "files": {
-    "editing": 143,
+    "editing": 144,
     "copying": 2
   }
 }
