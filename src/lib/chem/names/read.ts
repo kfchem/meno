@@ -29,6 +29,7 @@ import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
 import { handAtWord } from "./table/amino";
+import { spaceLeftOut } from "./spaces";
 import { textOf, Words } from "./words";
 
 export type Reading = { smiles: string; input: IdentityInput; identity: string };
@@ -104,6 +105,14 @@ function readGiven(typed: string): NameRead {
   }
   const made = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
   const read = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
+  const ions = "stopped" in read ? [] : read.readings.map((r) => r.input);
+  if (ions.every((m) => chargeOf(m) < 0)) {
+    const ester = spaceLeftOut(name, ions, (text, anion) => {
+      const r = anion ? handedPart(text, "anion") : readGiven(text);
+      return "stopped" in r ? [] : r.readings.map((x) => x.input);
+    });
+    if (ester) return { readings: eachOnce(ester) };
+  }
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
 
