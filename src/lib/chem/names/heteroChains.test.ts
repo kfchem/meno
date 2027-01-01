@@ -40,6 +40,10 @@ const NAMES: [string, string, string][] = [
   // bonding numbers
   ["P-21.1.2.1", "pentaphenyl-\u03bb5-phosphane", "c1ccccc1P(c1ccccc1)(c1ccccc1)(c1ccccc1)c1ccccc1"],
   ["P-21.1.2.1", "trimethyl-lambda(5)-phosphanone", "CP(C)(C)=O"],
+  // (an oxide's phosphorus keeps its hydrogen: no aldehyde, as the C=O at a chain's end is)
+  ["P-74.2.1.4", "diphenyl-\u03bb5-phosphanone", "O=[PH](c1ccccc1)c1ccccc1"],
+  ["P-74.2.1.4", "diphenylphosphine oxide", "O=[PH](c1ccccc1)c1ccccc1"],
+  ["P-68.3.2.3.1", "phenylphosphanone", "O=Pc1ccccc1"],
   ["P-21.1.2.1", "dichloro(phenyl)-lambda^3-iodane", "ClI(Cl)c1ccccc1"],
   ["P-21.1.2.1", "hexafluoro-lambda6-sulfane", "FS(F)(F)(F)(F)F"],
   ["P-14.1.3", "3-[methyl(oxo)-\u03bb4-sulfanyl]propanoic acid", "CS(=O)CCC(=O)O"],
