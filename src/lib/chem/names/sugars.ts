@@ -50,6 +50,9 @@ const IN_USE: readonly (readonly [RegExp, string | ((...found: string[]) => stri
   [/osyl uronate(?=\)?-)/g, "osyluronate"],
   [new RegExp(`(-(?:${oneOf(CHAINS)}))${OSULOSE}$`), "$1os-2-ulose"],
   [/\((\d)-> (?=\d\))/g, "($1->"],
+  // (a link without its hyphens: "-(1->4)2-acetamido-", "pyranosyl(1->6)-")
+  [/(yl)?(-?)(\(\d(?:->|\u2192)\d\))(?=[\da-z(])/g, (link, yl, _, arrow) => (yl ? `yl-${arrow}-` : `${link}-`)],
+  [/yl(?=\(\d(?:->|\u2192)\d\)-)/g, "yl-"],
   // ("L-xylo-2-hexulose", "5-desoxy-", "O(6)-methyl-", "6-O-acetyl beta-D-glucose")
   [new RegExp(`((?:${oneOf(PREFIXES)})-)(\\d)-(${oneOf(CHAINS)})ul(?=os|opyran|ofuran)`, "g"), "$1$3-$2-ul"],
   [/desoxy/g, WITHOUT_O],
@@ -411,7 +414,7 @@ function within(text: string, plain: Of, of: Of, holders: readonly Holder[] = HO
   const [holder, ...others] = holders;
   let why: NoSugar | null = null;
   // (before a space it is an ester's group: "beta-D-glucopyranosyl benzoate")
-  for (const m of text.matchAll(/osyl(?! |$)|osyl(?= [^ ]+ate$)/g)) {
+  for (const m of text.matchAll(/osyl(?:-\d-ulose(?=\)))?(?! |$|-\d-ulose\))|osyl(?= [^ ]+ate$)/g)) {
     const end = m.index + m[0].length;
     // (the groups are taken from the left, each set once)
     if (end <= after) continue;
