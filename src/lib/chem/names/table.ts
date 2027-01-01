@@ -95,6 +95,8 @@ export type Row = {
   amino?: true;
   /** A group held by its carbon, right before the word, is on the oxygens of its phosphorus acid first: "diethylphosphonoacetate". */
   onAcid?: true;
+  /** One group wherever its word stands, never the two its parts would name: "chloroformyl". */
+  united?: true;
   /** Read with "L-" or "D-" before it only. */
   handed?: true;
   /** It is, or makes of its parent, an ion: read in a salt only. */

@@ -51,3 +51,14 @@ describe("what is made of acetylsalicylic acid", () => {
     ["methyl 5-acetylsalicylate", "COC(=O)c1cc(C(C)=O)ccc1O"],
   ]);
 });
+
+describe("chloroformyl is one group (P-65.2.1.5)", () => {
+  alone([
+    ["chloroformylbenzene", "ClC(=O)c1ccccc1"],
+    ["methyl 4-chloroformylbenzoate", "COC(=O)c1ccc(C(=O)Cl)cc1"],
+    ["1-chloroformylpiperidine", "ClC(=O)N1CCCCC1"],
+    ["ethyl chloroformylacetate", "CCOC(=O)CC(=O)Cl"],
+    ["ethyl chloroformate", "CCOC(=O)Cl"],
+    ["3-chloro-4-formylpyridine", "O=Cc1ccncc1Cl"],
+  ]);
+});

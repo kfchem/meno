@@ -168,12 +168,18 @@ export class Grammar {
           // (the configuration stands before the whole of a name, P-91.2.1.1, never between its groups and its parent)
           if (g.group.stereo.length) continue;
           const [first, ...rest] = g.group.items;
+          if (next === end && first?.from === end && item.n === 1 && this.united(item, first.to)) continue;
           const close = next === end && first?.from === end && this.low[end] !== "(" && first.group !== "acid hydrogen" && acylWord(first.group.core);
           out.push({ end: g.end, group: { ...g.group, items: close ? [item, { ...first, close: { ordered: this.letters(item) <= this.letters(first) } }, ...rest] : [item, ...g.group.items] } });
           if (out.length > MOST_TREES) throw new OverBudget();
         }
       }
     return out;
+  }
+
+  /** Whether a group and the one right after it, which ends at `to`, are one word of the table. */
+  private united({ group }: Item, to: number): boolean {
+    return group !== "acid hydrogen" && this.words.at(group.core.from, "prefix").some((w) => w.row.united && w.end === to);
   }
 
   /** What a group is put in order by: its name from the first letter that counts (P-14.5.1, P-14.5.2). */
