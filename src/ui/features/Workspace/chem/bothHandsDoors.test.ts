@@ -61,7 +61,7 @@ describe.each(NAMES)("%s", (name, drawn, smiles, copied) => {
     expect(await readSmiles(smiles, async (s) => void (put = await smilesArriving(s, style, "refuse")), "a plugin")).toBeNull();
     expect(groups(put)).toBe(drawn);
     // (the row's picture says it in words, as the page does)
-    const words = (await seenDrawingSvg(put!, { aromaticEnabled: false, aromaticRings: [] }, style)).replace(/<[^>]*>/g, "");
+    const words = (await seenDrawingSvg(put!, { aromaticEnabled: false, aromaticRings: {} }, style)).replace(/<[^>]*>/g, "");
     expect(words).toContain(drawn.startsWith("and") ? "and enantiomer" : "or enantiomer");
   });
 

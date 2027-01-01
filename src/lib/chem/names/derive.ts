@@ -152,6 +152,7 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   }
   const ketals = ketalsAt(name);
   const steroid = ketals && steroidSaid(ketals.of);
+  if (steroid && typeof steroid !== "string") return { stopped: { said: say.hydroxyThere(steroid.taken, steroid.of), at: 0, to: name.length } };
   if (ketals && (steroid || A_STEROID.test(ketals.of))) return placed(steroid && steroid !== "unclear" ? steroid : ketals.of, ketals.ketals);
   const esters = ketals ? null : placedEstersAt(name);
   if (esters && A_STEROID.test(esters.of)) {

@@ -459,7 +459,7 @@ function configured(p: Piece, name: string): Lettered {
     if (!set.some((s) => atoms.includes(s.atom!))) groups.push({ kind: "or", atoms });
   }
   // (relative: one hand or the other, not known which; racemic: both. At the front of a name it is said of the whole, further in of what it stands before, the innermost first)
-  const kinds = p.marks.flatMap((m) => (/^(rac|\(\u00b1\))$/.test(m.label) ? [{ m, kind: "and" as const }] : m.label === "rel" ? [{ m, kind: "or" as const }] : [])).sort((x, y) => x.m.to - x.m.from - (y.m.to - y.m.from));
+  const kinds = p.marks.flatMap((m): { m: Mark; kind: "and" | "or" }[] => (/^(rac|\(\u00b1\))$/.test(m.label) ? [{ m, kind: "and" }] : m.label === "rel" ? [{ m, kind: "or" }] : [])).sort((x, y) => x.m.to - x.m.from - (y.m.to - y.m.from));
   const ofWhole = kinds.length === 1 && OF_WHOLE.test(name);
   const taken = new Set<number>();
   const said = [...kinds.map(({ m, kind }) => ({ kind, atoms: draft.atoms.flatMap((_, i) => (ofWhole || inside(m, i) ? [i] : [])) })), ...groups].flatMap((g) => {
