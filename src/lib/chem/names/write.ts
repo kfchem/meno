@@ -31,6 +31,7 @@ import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord } from "./rings
 import { fragmentOf, structuresOf, type Kind, type Row } from "./table";
 import { cageWord } from "./cages";
 import { fusionWord } from "./writeFusion";
+import { benzoFurtherWord } from "./table/fused";
 import { KEPT_PARENTS, KEPT_PREFIXES, type Kept } from "./table/kept";
 import { TABLE } from "./table/index";
 
@@ -79,13 +80,15 @@ function fusedWords(): ReadonlyMap<string, string> {
   if (fusedNames) return fusedNames;
   fusedNames = new Map();
   for (const row of ROWS)
-    if (row.fused && !row.tautomers)
+    if (row.fused && !row.tautomers && !row.late)
       for (const [places, structure] of row.isomers ? Object.entries(row.isomers) : [["", row.structure ?? ""]]) {
         const f = fragmentOf(row, structure);
         fusedNames.set(fusedKey(f.atoms.map((a) => a.el), f.bonds), (places ? `${places}-` : "") + row.word);
       }
   return fusedNames;
 }
+
+const fusedWordOf = (els: readonly string[], bonds: readonly { a: number; b: number }[]): string | undefined => fusedWords().get(fusedKey(els, bonds)) ?? benzoFurtherWord(els, bonds) ?? undefined;
 
 /** How many there are of a group (P-14.2, P-16.3): of one with groups on it, the other terms. */
 function times(n: number, grouped: boolean): string {
@@ -536,8 +539,9 @@ class Writer {
   private fusedOf(w: Way, held: ReadonlySet<number>): { word: string; before: string; added: string[] | null; sure: boolean } {
     const els = w.atoms.map((a) => this.m.atoms[a].el);
     const bonds = this.inside(w);
-    const parts = fusedWords().has(fusedKey(els, bonds)) ? null : fusionWord(els, bonds, (e, b) => fusedWords().get(fusedKey(e, b)), numeral);
-    const name = parts?.word ?? fusedWords().get(fusedKey(els, bonds));
+    const whole = fusedWordOf(els, bonds);
+    const parts = whole ? null : fusionWord(els, bonds, fusedWordOf, numeral);
+    const name = parts?.word ?? whole;
     const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
     const able = w.atoms.flatMap((a, i) => (bondsOf(els[i]) > own(a).length ? [i] : []));
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
@@ -568,8 +572,8 @@ class Writer {
         const kept = carbon && TABLE.find((r) => r.rule === "P-23.7" && r.status === "preferred" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === cage);
         return cage ? said(kept ? kept.word : cage + stem(atoms.length) + word("saturated"), false, true) : null;
       }
-      const own = fusedWords().get(fusedKey(els, bonds));
-      const parts = own ? null : fusionWord(els, bonds, (e, b) => fusedWords().get(fusedKey(e, b)), numeral);
+      const own = fusedWordOf(els, bonds);
+      const parts = own ? null : fusionWord(els, bonds, fusedWordOf, numeral);
       return own || parts ? said(own ?? parts!.word, true, parts?.sure ?? true) : null;
     }
     if (carbon) return said(CYCLO + stem(atoms.length) + word("saturated"), false, true);
@@ -678,7 +682,7 @@ class Writer {
     // (a parent with a word of its own, its principal groups in it or not)
     let own: Own | null = null;
     for (const row of mixed && !(cage && !hetero) ? [] : ROWS) {
-      if (!(row.kind === "parent" || (row.kind === "functional" && !end)) || (row.kind === "functional" && !!row.ester !== (groups[0]?.away != null))) continue;
+      if (row.late || !(row.kind === "parent" || (row.kind === "functional" && !end)) || (row.kind === "functional" && !!row.ester !== (groups[0]?.away != null))) continue;
       for (const structure of structuresOf(row)) {
         const f = fragmentOf(row, structure);
         for (const seed of places(row) ? [undefined] : f.atoms.map((_, i) => i)) {

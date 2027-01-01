@@ -83,6 +83,8 @@ export type Row = {
   structure?: string;
   /** Structures by what stands before the word: "1,2-" or "o-". */
   isomers?: Readonly<Record<string, string>>;
+  /** `isomers` are very many, and worked out when they are first asked for: no list is made of them all. */
+  late?: true;
   /** A ring with as many double bonds as it can have: they are set anew for the hydrogen its name gives (P-14.7, P-31.2.2). */
   mancude?: true;
   /**
@@ -237,6 +239,8 @@ export function rowFault(row: Row): string | null {
   if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
   if (!whole) return null;
+  // (made by one rule, each from its word: read and written in largeStructures.test.ts)
+  if (row.late) return null;
   const all = structuresOf(row);
   if (!all.length) return "no structure";
   for (const f of all.map((s) => fragmentOf(row, s))) {

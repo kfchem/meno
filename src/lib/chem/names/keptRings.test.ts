@@ -38,7 +38,8 @@ describe("every kept name of a fused ring system (tables 2.7, 2.8 and 2.9)", () 
   });
 
   it("each has a numbering, no two atoms with one locant", () => {
-    for (const row of FUSED) for (const s of structuresOf(row)) {
+    // (the late rows are systematic words, no kept ones: fused.test.ts numbers them)
+    for (const row of FUSED.filter((r) => !r.late)) for (const s of structuresOf(row)) {
       const locants = fragmentOf(row, s).atoms.map((a) => a.locant);
       expect(new Set(locants).size, row.word).toBe(locants.length);
     }
