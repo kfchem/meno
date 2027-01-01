@@ -91,6 +91,8 @@ export type Row = {
   skeleton?: string;
   /** Where its hydrogen is when the name does not say (P-14.7.1). */
   hydrogen?: string;
+  /** The hydrogen its word says by itself, beyond what a ring's double bonds ask for: that on two nitrogens of porphyrin. What a name states of nitrogen goes before it. */
+  holds?: readonly string[];
   /** It is a group, attached by the place that stands before it: "2-pyridyl". */
   attached?: true;
   /** A word for rings that share single atoms only (P-24.2). */
@@ -194,6 +196,7 @@ function fusedFragment(row: Row, structure: string): Fragment {
   const entry = LOCANT_PARENTS.find((e) => e.name === (row.skeleton ?? structure));
   const read = entry ? null : readSmiles(structure);
   const { els, bonds } = entry ? skeletonOf(entry) : { els: read!.atoms.map((a) => a.el), bonds: read!.bonds.map((b) => ({ a: b.a1, b: b.a2 })) };
+  if (row.locants) return { atoms: els.map((el, i) => ({ el, charge: 0, h: 0, locant: row.locants![i] })), bonds: bonds.map((b) => ({ ...b, order: 1 })), joins: [] };
   const way = fusedNumberings({ atoms: els.map((el) => ({ el })), bonds: bonds.map((b) => ({ ...b, order: 1 })) }, true)?.[0];
   if (!way) throw new Error(`${row.word}: a fused system without a numbering`);
   const at = (i: number) => way.atoms.indexOf(i);
@@ -206,7 +209,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^((\d,\d'|\d)-)?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^((\d,\d'|\d)-|\(\d(\.\d)*\)|\d+-(?=crown))?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
   if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
