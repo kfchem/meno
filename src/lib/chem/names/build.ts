@@ -17,7 +17,7 @@ import { letterIsOf, placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
 import { isAlkyl, onParent, onRing, OverBudget, rowOnPhenyl } from "./grammar";
 import { HYDRONATED, recharged, YLIUM } from "./ions";
-import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
+import type { Centre, Ending, Group, Hydro, Item, Joint, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
 import { meantPlace } from "./meantPlaces";
 import type { Meant } from "./meantPlaces";
@@ -319,22 +319,24 @@ export class Builder {
   }
 
   private centre({ from, to, of, arms }: Centre): Piece[] {
-    const ofCentre = (row: Row, isomer?: string): Piece => {
-      const p = this.ofRow(row, isomer ? row.isomers![isomer] : row.structure);
-      return { ...p, arms: p.esters.map((e) => e.atom), esters: [] };
+    const made = (joint: Joint): Piece[] => {
+      if (!("row" in joint)) return this.group(joint);
+      const p = this.ofRow(joint.row, joint.isomer ? joint.row.isomers![joint.isomer] : joint.row.structure);
+      return [{ ...p, arms: p.esters.map((e) => e.atom), esters: [] }];
     };
-    const all = "row" in of ? [ofCentre(of.row, of.isomer)] : this.group(of);
-    if (!arms) return all;
-    return all.map((c) => {
-      if (c.arms!.length !== arms.n) this.stop(say.groupsForPlaces(arms.n, c.arms!.length, this.said(from, to)), { from, to });
-      const arm = ofCentre(arms.row);
+    const where = { from, to };
+    const on = (c: Piece, arm: Piece): Piece => {
       const left: number[] = [];
       const out = c.arms!.reduce((p, a) => {
         left.push(...arm.arms!.slice(1).map((x) => x + p.atoms.length));
-        return this.joined(p, this.held(arm, arm.arms![0], { from, to }), [a], { from, to }, []);
+        return this.joined(p, this.held(arm, arm.arms![0], where), [a], where, []);
       }, c);
       return { ...out, arms: left };
-    });
+    };
+    return (arms ?? []).reduce((all, { of: strand, n }) => {
+      for (const c of all) if (c.arms!.length !== n) this.stop(say.groupsForPlaces(n, c.arms!.length, this.said(from, to)), where);
+      return strand.reduce((some, joint) => some.flatMap((c) => made(joint).map((arm) => on(c, arm))), all);
+    }, made(of));
   }
 
   /** Isotopes said before a part, each at its place; they are put there where the whole is made (`labelled`). */
