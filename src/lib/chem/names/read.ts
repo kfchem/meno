@@ -10,6 +10,7 @@ import { smilesWritten } from "../smiles";
 import { blockWritten } from "../smilesBlock";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
+import { estersOfWhole } from "./wholeSugars";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import { onOxygens, onlyEsters } from "./glycerides";
 import { numbered, oneGroupOnly, orIon } from "./ions";
@@ -176,7 +177,7 @@ function readGiven(typed: string, signed = true): NameRead {
     const r = handedPart(text, role, whole, oxygens);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
-  const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+  const derived = (text: string) => estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
   const compound = (text: string): ReturnType<typeof sugarNamed> => {
     const r = readWhole(text);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };

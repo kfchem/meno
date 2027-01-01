@@ -73,5 +73,5 @@ export const GLYCEROL_BY_USE: Readonly<Record<string, string>> = { nitroglycerin
 /** Said of a glycerol whose hand is both (Lip-1.13). */
 export const BOTH_HANDS = "rac-";
 /** An ester by its acid whose group has another stem: a trinitrate has three nitro groups on oxygen. */
-export const NITRIC = { stem: "nitr", group: "nitro" } as const;
+export const NITRIC = { stem: "nitr", group: "nitro", acid: "O[N+](=O)[O-]" } as const;
 export const PHOSPHATE = "phosphate";
