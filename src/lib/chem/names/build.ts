@@ -63,6 +63,9 @@ const round = (size: number, ring: boolean) => Array.from({ length: ring ? size 
 const pieceOf = ({ atoms, bonds, locants }: Bare, more: Partial<Piece> = {}): Piece => ({ atoms: atoms.map((a) => ({ ...a })), bonds: bonds.slice(), places: new Map(locants.flatMap((l, i) => (l ? [[l, i] as [string, number]] : []))), open: locants.flatMap((l, i) => (l ? [i] : [])), join: null, tail: 0, chain: 0, even: false, faults: new Set(), marks: [], esters: [], ketones: [], ...more });
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
 
+/** The row, and the row by the other numbering its word is used with. */
+const numberings = (row: Row): Row[] => (row.otherLocants ? [row, { ...row, locants: row.otherLocants, also: undefined }] : [row]);
+
 /** Every way `n` alike go on places that hold `room` of them each, in order. */
 function choices(room: number[], n: number, from = 0): number[][] {
   if (n === 0) return [[]];
@@ -187,6 +190,8 @@ export class Builder {
     at.forEach((a, k) => {
       const from = out.atoms.length;
       const { atom, order } = q.join!;
+      // ("diazo" is a group of carbon only, P-61.4: "diazoamino" is another word, for three nitrogens in a row)
+      if (order === 2 && q.atoms[atom].charge && out.atoms[a].el !== "C") this.stop(say.onlyOnCarbon(this.said(where.from, where.to)), where);
       this.take(out, a, order, where, locants[k] ?? "");
       out.atoms.push(...q.atoms.map((x) => ({ ...x })));
       out.bonds.push(...q.bonds.map((b) => ({ a: b.a + from, b: b.b + from, order: b.order })), { a, b: atom + from, order });
@@ -213,7 +218,7 @@ export class Builder {
       const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
       return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : []));
     }
-    if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).map((s) => this.ofRow(base.row, s, core.hand));
+    if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row).map((row) => this.ofRow(row, s, core.hand)));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
     else {
       const { size, ring } = base;

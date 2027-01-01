@@ -27,7 +27,11 @@ const ALCOHOLS: Row[] = [
   old("catechol", "functional", "OC1=C(O)C=CC=C1", "P-63.1.1.2", undefined, none),
   old("1-naphthol", "functional", "OC1=CC=CC2=CC=CC=C12", "P-63.1.1.2", ["", "1", "2", "3", "4", "", "5", "6", "7", "8", ""]),
   old("2-naphthol", "functional", "OC1=CC2=CC=CC=C2C=C1", "P-63.1.1.2", ["", "2", "1", "", "8", "7", "6", "5", "", "4", "3"]),
-  old("thiophenol", "functional", `S${RING}`, "P-63.1.5", ["", ...SIX]),
+  // (with their anions: not the rings of thiophene and selenophene with an "ol" or "olate" at a place left out)
+  ...([["thio", "S"], ["seleno", "Se"], ["telluro", "Te"]] as const).flatMap(([word, el]) => [
+    old(`${word}phenol`, "functional", `${el === "S" ? el : `[${el}H]`}${RING}`, "P-63.1.5", ["", ...SIX]),
+    ...["olate", "oxide"].map((end) => old(`${word}phen${end}`, "functional", `[${el}-]${RING}`, "P-72.2.2.2.2", ["", ...SIX], { ion: "anion" })),
+  ]),
 ];
 
 /** Amines and the bases made of them; a group on nitrogen has the letter. */
@@ -72,7 +76,12 @@ const CARBONYL: Row[] = [
   old("acetanilid(e)", "functional", `N(${RING})C(=O)C`, "P-66.1.1.3.4", ["N", ...SIX.map((l) => `${l}'`), "", "", "2"]),
   old("succinimid(e)", "functional", "O=C1NC(=O)CC1", "P-66.2.1", ["", "2", "1", "5", "", "4", "3"], { also: { N: "1" } }),
   old("maleimid(e)", "functional", "O=C1NC(=O)C=C1", "P-66.2.1", ["", "2", "1", "5", "", "4", "3"], { also: { N: "1" } }),
-  old("phthalimid(e)", "functional", "O=C1NC(=O)C2=CC=CC=C21", "P-66.2.1", ["", "1", "2", "3", "", "", "4", "5", "6", "7", ""], { also: { N: "2" } }),
+  old("phthalimid(e)", "functional", "O=C1NC(=O)C2=CC=CC=C21", "P-66.2.1", ["", "1", "2", "3", "", "", "4", "5", "6", "7", ""], {
+    also: { N: "2" },
+    // (the places of phthalic acid, as its anhydride has them, P-65.7.7.1: the rules show this word with a group on nitrogen only, so both are read)
+    otherLocants: ["", "", "N", "", "", "", "3", "4", "5", "6", ""],
+  }),
+  old("diazoaminobenzen(e)", "functional", `N(${RING})N=N${RING}`, "P-68.3.1.4.2", ["N", ...Array<string>(14).fill("")]),
   old("acrylonitril(e)", "functional", "N#CC=C", "P-66.5.1.2.1", ["", "", "2", "3"]),
   old("propionitril(e)", "functional", "N#CCC", "P-66.5.1.2.1", ["", "", "2", "3"]),
   old("malononitril(e)", "functional", "N#CCC#N", "P-66.5.1.2.1", ["", "", "2", "", ""]),

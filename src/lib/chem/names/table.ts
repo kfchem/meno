@@ -89,6 +89,8 @@ export type Row = {
   ion?: "cation" | "anion";
   /** Other locants an atom is given: each with the one it stands for. */
   also?: Readonly<Record<string, string>>;
+  /** Another numbering the same word is used with: a name is read by both. */
+  otherLocants?: readonly string[];
   /** The configuration the word itself says: "2E". */
   marks?: string;
   /** What the rules let be put on it: nothing, or the groups of P-15.1.8.2.2 only. Read all the same where its atoms have locants; for writing. */
