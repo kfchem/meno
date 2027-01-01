@@ -1,5 +1,5 @@
 /**
- * Flavonoids, coumarins and other natural products of aromatic rings by the names they are known by: read, and never written. A class's own name
+ * Flavonoids, coumarins, phenethylamines and other compounds of aromatic rings by the names they are known by: read, and never written. A class's own name
  * (flavone, xanthone) takes groups at the places in general use, and its phenols (quercetin) are that parent with their groups on it, so that
  * both are numbered alike. Chalcone alone is a name the rules keep (P-64.2.1.1): E, and primed on the benzoyl ring. A hand is there as in ./naturalNames.
  */
@@ -93,4 +93,18 @@ const OTHERS: Row[] = [
   ...thujone("\u03b2", "beta", "1S,4S,5R", "+"),
 ];
 
-export const AROMATIC_NAMES: readonly Row[] = [...CLASSES, ...PHENOLS, ...OTHERS];
+const ON_RING = "1 2 3 4 5 6";
+const TRYPTAMINE = "\u03b1 \u03b2 3 2 1 7a 7 6 5 4";
+/** Amines of a phenyl or indolyl group two carbons away: \u03b1 is the carbon that holds the nitrogen, and the numbers are the ring's. */
+const AMINES: Row[] = [
+  whole("phenethylamin(e)", parent(`NCC${PHENYL}`, `N \u03b1 \u03b2 ${ON_RING}`)),
+  whole("amphetamin(e)", parent(`NC(C)C${PHENYL}`, `N \u03b1 - \u03b2 ${ON_RING}`), signs("\u03b1S")),
+  whole("methamphetamin(e)", parent(`N(C)C(C)C${PHENYL}`, `N - \u03b1 - \u03b2 ${ON_RING}`), signs("\u03b1S")),
+  whole("mescalin(e)", bearing(parent(`NCC${PHENYL}`, `N \u03b1 \u03b2 ${ON_RING}`), "", "3 4 5")),
+  whole("tyramin(e)", bearing(parent(`NCC${PHENYL}`, `N \u03b1 \u03b2 ${ON_RING}`), "4")),
+  whole("synephrin(e)", bearing(parent(`N(C)CC${PHENYL}`, `N - \u03b1 \u03b2 ${ON_RING}`), "\u03b2 4"), signs("\u03b2S")),
+  whole("psilocin", parent("N(C)(C)CCC1=CNC2=CC=CC(O)=C12", `N - - ${TRYPTAMINE} O4 -`)),
+  whole("psilocybin", parent("N(C)(C)CCC1=CNC2=CC=CC(OP(=O)(O)O)=C12", `N - - ${TRYPTAMINE} - - - - - -`)),
+];
+
+export const AROMATIC_NAMES: readonly Row[] = [...CLASSES, ...PHENOLS, ...OTHERS, ...AMINES];

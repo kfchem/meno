@@ -107,6 +107,22 @@ const SAME: [known: string, systematic: string][] = [
   ["(S)-naringenin 7-O-\u03b2-D-glucopyranoside", "(2S)-7-(\u03b2-D-glucopyranosyloxy)-5-hydroxy-2-(4-hydroxyphenyl)-2,3-dihydro-4H-chromen-4-one"],
   ["luteolin 4'-O-\u03b2-D-glucopyranoside", "2-[4-(\u03b2-D-glucopyranosyloxy)-3-hydroxyphenyl]-5,7-dihydroxy-4H-chromen-4-one"],
   ["(+)-catechin 5-O-\u03b2-D-glucopyranoside", "(2R,3S)-5-(\u03b2-D-glucopyranosyloxy)-2-(3,4-dihydroxyphenyl)-3,4-dihydro-2H-chromene-3,7-diol"],
+  ["amphetamine", "1-phenylpropan-2-amine"],
+  ["(S)-amphetamine", "(2S)-1-phenylpropan-2-amine"],
+  ["(+)-amphetamine", "(2S)-1-phenylpropan-2-amine"],
+  ["4-fluoroamphetamine", "1-(4-fluorophenyl)propan-2-amine"],
+  ["methamphetamine", "N-methyl-1-phenylpropan-2-amine"],
+  ["(+)-methamphetamine", "(2S)-N-methyl-1-phenylpropan-2-amine"],
+  ["mescaline", "2-(3,4,5-trimethoxyphenyl)ethan-1-amine"],
+  ["tyramine", "4-(2-aminoethyl)phenol"],
+  ["3-methoxytyramine", "4-(2-aminoethyl)-2-methoxyphenol"],
+  ["N-methyltyramine", "4-[2-(methylamino)ethyl]phenol"],
+  ["phenethylamine", "2-phenylethan-1-amine"],
+  ["3,4-dimethoxyphenethylamine", "2-(3,4-dimethoxyphenyl)ethan-1-amine"],
+  ["synephrine", "4-[1-hydroxy-2-(methylamino)ethyl]phenol"],
+  ["(-)-synephrine", "4-[(1R)-1-hydroxy-2-(methylamino)ethyl]phenol"],
+  ["psilocin", "3-[2-(dimethylamino)ethyl]-1H-indol-4-ol"],
+  ["psilocybin", "3-[2-(dimethylamino)ethyl]-1H-indol-4-yl dihydrogen phosphate"],
 ];
 
 describe("aromatic natural products by the names they are known by (P-64.2.1.1, P-101.1)", () => {
@@ -119,7 +135,7 @@ describe("aromatic natural products by the names they are known by (P-64.2.1.1, 
 
   it("joins a sugar by the place after the phenol's name, with a hyphen for the space too", () => {
     expect(read("quercetin-3-O-\u03b2-D-glucopyranoside")).toEqual(read("quercetin 3-O-\u03b2-D-glucopyranoside"));
-    expect(read("quercetin-3-O-glucoside")).toEqual(read("quercetin 3-O-D-glucoside").concat(read("quercetin 3-O-L-glucoside")));
+    expect(read("quercetin-3-O-glucoside")).toEqual([read("quercetin 3-O-D-glucoside"), read("quercetin 3-O-L-glucoside")].flat());
     for (const name of ["chrysin 3-O-\u03b2-D-glucopyranoside", "flavone 7-O-\u03b2-D-glucopyranoside"]) expect(typeof read(name), name).toBe("string");
   });
 
