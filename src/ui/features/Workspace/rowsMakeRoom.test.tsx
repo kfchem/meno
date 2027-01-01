@@ -5,6 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { WRITERS } from "../../../lib/io/writers";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../lib/chem/style";
 import AbbreviationSettings from "../SettingsPanel/AbbreviationSettings";
+import ColourSettings from "../SettingsPanel/ColourSettings";
+import { useAppSettings } from "../../../lib/settings/appSettings";
 import StyleEditor from "../StyleEditor";
 import ExportCard from "./ExportCard";
 import { RowEasing } from "./MenuChoice";
@@ -146,6 +148,25 @@ describe("the Dictionary", () => {
     await act(async () => props(button(at, "Cancel")!).onClick({}));
     expect(eased(button(at, "Cancel"))).not.toBeNull();
     expect(drawn).toEqual([]);
+  });
+});
+
+describe("Colours", () => {
+  it("a set of one's own, made or chosen, has its colours' room open, and shut as another is chosen", async () => {
+    const was = useAppSettings.getState().colours;
+    const own = { id: "own-1", name: "My colours", colours: ["#112233"] };
+    useAppSettings.setState({ colours: { use: "meno", sets: [own] } });
+    const { at } = await mounted(<ColourSettings />);
+    const row = () => button(at, "Add a colour");
+    expect(row()).toBeUndefined();
+    await act(async () => useAppSettings.setState({ colours: { use: own.id, sets: [own] } }));
+    expect(JSON.parse(eased(row())!.getAttribute("data-exit")!)).toEqual({ height: 0, opacity: 0 });
+    await act(async () => useAppSettings.setState({ colours: { use: "meno", sets: [own] } }));
+    // (still there, its room shutting, till that is over)
+    expect(row()).toBeDefined();
+    await act(async () => over.forEach((f) => f()));
+    expect(row()).toBeUndefined();
+    useAppSettings.setState({ colours: was });
   });
 });
 

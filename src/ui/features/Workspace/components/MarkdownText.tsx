@@ -19,7 +19,7 @@ import type { WorkspaceText } from "../store/types";
 import { columnText, markdownReaderOf } from "../../TextEditor/columnText";
 import { BAND_PX } from "../../TextEditor/linePictures";
 import { forgetRowPictures, rowPicture } from "../../TextEditor/markdownPictures";
-import { markdownTypeReady, measureText } from "../../TextEditor/markdownType";
+import { markdownTypeHad, markdownTypeReady, measureText } from "../../TextEditor/markdownType";
 import { codeColoursFor } from "../../TextEditor/markdownCode";
 import type { Row } from "../../TextEditor/markdownLayout";
 import { findInText, firstFrom } from "../../../../lib/text/find";
@@ -42,15 +42,17 @@ export default function MarkdownText({ text, hidden = false }: { text: Workspace
   const dpr = useThree((s) => s.viewport.dpr);
   const at = (x: number, top: number, w: number, h: number): [number, number, number] => [Math.round(x * dpr) / dpr + w / 2, -(Math.round(top * dpr) / dpr + h / 2), 0];
   const [, setTick] = useState(0);
-  const [typeIn, setTypeIn] = useState(false);
+  // (there from its first frame, once the type has come for any text)
+  const [typeIn, setTypeIn] = useState(markdownTypeHad);
   useEffect(() => {
+    if (typeIn) return;
     void markdownTypeReady().then(() => {
       // (its rows drawn again in the type come)
       forgetRowPictures();
       reader.relay();
       setTypeIn(true);
     });
-  }, [reader]);
+  }, [reader, typeIn]);
   useEffect(() => {
     let due = false;
     entry.redraw = () => {
