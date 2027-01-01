@@ -9,20 +9,20 @@ const on = (word: string, structure: string, kind: Row["kind"] = "suffix"): Row 
 /** Groups on the last carbon of a saturated chain. */
 const CHAINS = [["methan", "meth", "C"], ["ethan", "eth", "CC"], ["propan", "prop", "CCC"], ["butan", "but", "CCCC"]] as const;
 /** Acids, whose carbon is one of the chain: the stem of the acid, those of its amide and its nitrile. */
-const ACIDS = [["acet", "acet", "acet", "C"], ["propion", "propion", "propion", "CC"], ["propano", "propan", "propane", "CC"], ["butyr", "butyr", "butyr", "CCC"], ["butano", "butan", "butane", "CCC"]] as const;
+const ACIDS = [["acet", "acet", "aceto", "C"], ["propion", "propion", "propio", "CC"], ["propano", "propan", "propane", "CC"], ["butyr", "butyr", "butyro", "CCC"], ["butano", "butan", "butane", "CCC"]] as const;
 
 export const CONJUNCTIVE: Row[] = [
   ...CHAINS.flatMap(([stem, group, chain]) => [
     on(`${stem}ol`, `${chain}O`),
-    on(`${stem}amin(e)`, `${chain}N`),
-    on(`${group}ylamin(e)`, `${chain}N`),
+    on(`${stem}amine`, `${chain}N`),
+    on(`${group}ylamine`, `${chain}N`),
     on(`${stem}ethiol`, `${chain}S`),
     on(`${stem}esulfonic acid`, `${chain}S(=O)(=O)O`),
   ]),
   ...ACIDS.flatMap(([acid, amide, nitrile, chain]) => [
     on(`${acid}ic acid`, `${chain}C(=O)O`),
-    on(`${acid}at(e)`, `${chain}C(=O)O`, "ester"),
-    on(`${amide}amid(e)`, `${chain}C(=O)N`),
-    on(nitrile.endsWith("e") ? `${nitrile}nitril(e)` : `${nitrile}onitril(e)`, `${chain}C#N`),
+    on(`${acid}ate`, `${chain}C(=O)O`, "ester"),
+    on(`${amide}amide`, `${chain}C(=O)N`),
+    on(`${nitrile}nitrile`, `${chain}C#N`),
   ]),
 ];
