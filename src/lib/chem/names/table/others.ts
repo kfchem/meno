@@ -104,6 +104,9 @@ const THIO_ESTERS: Row[] = ([
   return row(w, "functional", first.structure, w.includes("carb") ? "P-65.6.3.3.7.2.1" : "P-67.1.3.2", /^(?:di)?thio/.test(w) ? "read" : w.startsWith("carb") ? "preferred" : "general", first.locants, { ester: true, ...(rest.length ? { swapped: rest } : {}) });
 });
 
+/** The acid of carbamic acid with both its oxygens sulfur (P-65.2.1.2): on which of them the hydrogen is needs no letter. */
+const CARBAMODITHIOIC: Row = row("carbamodithioic acid", "functional", "SC(=S)N", "P-65.2.1.2", "preferred", ["", "", "", "N"]);
+
 /** Their halides (P-67.1.2.5) and amides (P-67.1.2.6), and the acids as groups (P-67.1.4.1.1). */
 const DERIVED: Row[] = [
   row("phosphinic chlorid(e)", "functional", "O=[PH2]Cl", "P-67.1.2.5", "general", ["", "P", ""]),
@@ -132,7 +135,7 @@ const DERIVED: Row[] = [
 /** The elements of hydrogen's isotopes (P-82.2.1). */
 const HEAVY_HYDROGEN: Row[] = [["deuterium", "[2H][2H]"], ["tritium", "[3H][3H]"]].map(([word, structure]) => row(word, "functional", structure, "P-82.2.1", "read", undefined, { substitution: "none" }));
 
-export const OTHERS: Row[] = [...HYDRIDES, ...HEAVY_HYDROGEN, ...CHAINED, ...PHOSPHAZENES, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, ...DERIVED];
+export const OTHERS: Row[] = [...HYDRIDES, ...HEAVY_HYDROGEN, ...CHAINED, ...PHOSPHAZENES, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, CARBAMODITHIOIC, ...DERIVED];
 
 /** The words a name of one such atom is written with, by the atom, its =O, its -O-, its N and its Cl: the acid, and its esters' (P-67.1.1, P-67.1.2.4, P-67.1.3.2, P-68.1.4.1). */
 export const ATOM_ACIDS: Record<string, readonly [string, string]> = {

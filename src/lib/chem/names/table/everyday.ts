@@ -177,7 +177,8 @@ const ACIDS: Row[] = (
     ["azodicarboxyl", "C(=O)N=NC(=O)O", "P-65.2.1.3", null],
   ] as [string, string, string, string | null, string[]?][]
 ).flatMap(([stem, rest, rule, acyl, locants]) => {
-  const more = locants ? byLetter(locants) : none;
+  // (dicarbonic acid is the name it has: P-65.2.3)
+  const more = { ...(locants ? byLetter(locants) : none), ...(stem === "dicarbon" ? { status: "preferred" as const } : {}) };
   const on = locants && ["", ...locants];
   return [old(`${stem}ic acid`, "functional", `O${rest}`, rule, on, more), old(`${stem}at(e)`, "functional", `O${rest}`, rule, on, { ...more, ester: true }), ...(acyl ? [old(acyl, "prefix", `*${rest}`, rule, locants, more)] : []), ...(locants && stem !== "carbaz" ? namedAfter(stem.replace(/o$/, ""), rest, locants, {}, NO_MORE[stem]) : [])];
 });

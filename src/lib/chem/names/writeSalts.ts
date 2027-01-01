@@ -9,6 +9,7 @@ import { readName } from "./read";
 import * as say from "./refusals";
 import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
+import { KEPT_HYDROGEN } from "./table/others";
 import { ADDUCT, BESIDE_ORGANIC, HYDRATES } from "./table/simple";
 import { anionOf } from "./writeAcids";
 import { withoutHydrogens } from "./writeNucleosides";
@@ -255,6 +256,9 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
   if (anion && reads(anion)) return { word: anion, sure: made.sure && all };
   const phosphate = withoutHydrogens(made.name, charged.length);
   if (phosphate && reads(phosphate)) return { word: phosphate, sure: false };
+  // (an ester of carbonic acid with one group, its hydrogen gone: "ethyl carbonate" beside sodium, P-65.6.3.3.5)
+  const half = made.name.split(` ${KEPT_HYDROGEN} `);
+  if (charged.length === 1 && half.length === 2 && reads(half.join(" "))) return { word: half.join(" "), sure: false };
   // (where acids of two kinds have lost their hydrons, those on the parent are prefixes, P-72.6.1)
   for (const word of endedAsAnions(made.name, charged.length, times)) if (readsAs(m, word, true)) return { word, sure: false };
   for (const { from, to } of ENDINGS) {
