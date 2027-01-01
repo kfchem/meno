@@ -59,6 +59,7 @@ describe("groups in a row that are each on the parent", () => {
 describe("two places before phenyl, said one after the other", () => {
   it.each([
     ["3-ethoxy-4-hydroxyphenylpyruvic acid", "CCOc1cc(CC(=O)C(=O)O)ccc1O", "CCOC(c1ccc(O)cc1)C(=O)C(=O)O"],
+    ["4-chloro-3-methoxyphenylpropylamine", "NCCCc1ccc(Cl)c(OC)c1", "CCCNc1ccc(Cl)c(OC)c1"],
     ["3-fluoro-4-hydroxyphenylpropanoic acid", "CC(C(=O)O)c1ccc(O)c(F)c1", "OC(=O)CC(F)c1ccc(O)cc1"],
   ])("%s, and one on the chain after that", (name, first, later) => {
     const all = read(name);

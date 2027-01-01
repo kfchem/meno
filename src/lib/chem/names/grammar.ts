@@ -305,6 +305,14 @@ export class Grammar {
     for (let i = 0; i < out.length; i++) {
       const { item, end } = out[i];
       if (item.bridge) continue;
+      // (two places said one after the other before "phenyl" are both the ring's: "3-methoxy-4-hydroxyphenylpyruvic acid")
+      if (onRing(item) && this.low[end] === "-")
+        for (const next of this.item(end + 1)) {
+          const { group } = next.item;
+          if (next.item.held || next.item.locants || group === "acid hydrogen" || group.loose !== "row" || !isPhenyl(group.core) || !group.items.length || !group.items.every(onRing)) continue;
+          if (group.items.some((x) => x.locants!.some((l) => item.locants!.includes(l)))) continue;
+          out.push({ end: next.end, item: { from: at, to: next.end, locants: null, n: 1, group: { ...group, items: [item, ...group.items] } } });
+        }
       for (const c of this.cores(end, false)) {
         if (roleOf(c.core) !== "substituent") continue;
         // ("phenylthiourea" is phenyl on thiourea; only an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3)
@@ -317,17 +325,6 @@ export class Grammar {
         if (!item.locants || !needsGroup(c.core)) on(item, null);
         // (but an alkyl group, or one in brackets of its own, said to be on nitrogen is not meant for the group after it: "N-methylphenylacetamide")
         if (item.locants) on({ ...item, locants: null, ...(item.group !== "acid hydrogen" && (isAlkyl(item.group.core) || this.low[item.to - 1] === ")") && item.locants.some((l) => /^N/.test(l)) ? { apart: true } : {}) }, item.locants);
-        if (out.length > MOST_TREES) throw new OverBudget();
-      }
-    }
-    // (two places said one after the other before "phenyl" are both the ring's: "3-methoxy-4-hydroxyphenylpyruvic acid")
-    for (const { item, end } of out.slice()) {
-      if (!onRing(item) || this.low[end] !== "-") continue;
-      for (const next of this.item(end + 1)) {
-        const { group } = next.item;
-        if (next.item.held || next.item.locants || group === "acid hydrogen" || group.loose !== "row" || !isPhenyl(group.core) || !group.items.length || !group.items.every(onRing)) continue;
-        if (group.items.some((i) => i.locants!.some((l) => item.locants!.includes(l)))) continue;
-        out.push({ end: next.end, item: { from: at, to: next.end, locants: null, n: 1, group: { ...group, items: [item, ...group.items] } } });
         if (out.length > MOST_TREES) throw new OverBudget();
       }
     }
