@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { IdentityInput } from "./identity";
 import { readSmiles } from "./smiles";
-import { readSmarts, smartsFound, smartsTarget } from "./smarts";
+import { readSmarts, smartsFound, smartsSearch, smartsTarget } from "./smarts";
 import { aromaticIn } from "./aromaticity";
 import { smallestRings } from "./perception/rings";
 
@@ -48,6 +48,10 @@ const NORBORNANE = "C1CC2CCC1C2";
 const SPIRO = "C1CCC2(CC1)CCCC2";
 const ACENAPHTHYLENE = "C1=Cc2cccc3cccc1c23";
 const CORONENE = "c1cc2ccc3ccc4ccc5ccc6ccc1c7c2c3c4c5c67";
+const PINENE = "CC1=CCC2CC1C2(C)C";
+const TYROSINE_IN_RING = "O=C1CNC(=O)C(N)Cc2ccc(cc2)OCCCCN1";
+const PORPHINE = "C1=CC2=CC3=CC=C(N3)C=C4C=CC(=N4)C=C5C=CC(=CC1=N2)N5";
+const C60 = "c12c3c4c5c1c1c6c7c2c2c8c3c3c9c4c4c%10c5c5c1c1c6c6c%11c7c2c2c7c8c3c3c8c9c4c4c9c%10c5c5c1c1c6c6c%11c2c2c7c3c3c8c4c4c9c5c1c1c6c2c3c41";
 const ALANINE = "C[C@H](N)C(=O)O";
 
 known("the elements, and whether an atom is aromatic", [
@@ -109,11 +113,26 @@ known("ring atoms: R any ring's, r its smallest ring, x its ring bonds", [
   ["[R]!@[R]", "c1ccccc1-c1ccccc1", 1], ["[R]@[R]", "c1ccccc1-c1ccccc1", 12], ["[r3]", "C1CC1CC", 3], ["[R3]", INDOLE, 0], ["[r12]", "C1CCCCCCCCCCC1", 12], ["[x3;R2]", ACENAPHTHYLENE, 3], ["[R3]", ACENAPHTHYLENE, 1],
 ]);
 
+/** A macrocycle of `n` para-phenylenes, a CH2 between one and the next, and a chain of six more. */
+const paras = (n: number) => `C1CCCC${"Cc2ccc(cc2)".repeat(n)}C1`;
+known("Meno's own: a macrocycle is one ring, whichever way it takes round the smaller rings in it", [
+  // (each para ring's six atoms are in it and in the macrocycle; the n + 6 others in the macrocycle alone)
+  ...Array.from({ length: 12 }, (_, i) => i + 1).flatMap((n): Known[] => [["[R2]", paras(n), 6 * n], ["[R1]", paras(n), n + 6], ["[!R1;!R2]", paras(n), 0], ["[r6]", paras(n), 6 * n]]),
+  // (a peptide closed through the ring of its tyrosine)
+  ["[R2]", TYROSINE_IN_RING, 6], ["[R1]", TYROSINE_IN_RING, 12], ["[R0]", TYROSINE_IN_RING, 3], ["[N;R1]", TYROSINE_IN_RING, 2],
+  // (naphthalene held at 2 and 6: three shortest ways through it, which between them take all ten of its atoms)
+  ["[R3]", "C1CCCCCc2ccc3cc1ccc3c2", 2], ["[R2]", "C1CCCCCc2ccc3cc1ccc3c2", 8], ["[R1]", "C1CCCCCc2ccc3cc1ccc3c2", 6],
+  // (porphine: the ring of sixteen goes by the four nitrogens, the one shortest way)
+  ["[R2]", PORPHINE, 12], ["[R1]", PORPHINE, 12], ["[#7;R2]", PORPHINE, 4], ["[r5]", PORPHINE, 20],
+]);
 known("Meno's own: where more than one smallest set of rings can be, every ring that could be of one is counted", [
   // (cubane: a smallest set holds five of its six faces; bicyclo[2.2.2]octane's, two of its three six-rings; adamantane's, three of its four)
   ["[R3]", CUBANE, 8], ["[R2]", CUBANE, 0], ["[r4]", CUBANE, 8], ["[x3]", CUBANE, 8], ["[R3]", BICYCLOOCTANE, 2], ["[R2]", BICYCLOOCTANE, 6], ["[R3]", ADAMANTANE, 4], ["[R2]", ADAMANTANE, 6],
   // (norbornane: its two five-rings, one set; the six-ring round them is their sum)
   ["[R2]", NORBORNANE, 3], ["[R1]", NORBORNANE, 4], ["[r5]", NORBORNANE, 7],
+  // (alpha-pinene's four-ring and its two six-rings; bicyclo[3.2.2]nonane's six-ring and its two seven-rings: none is a macrocycle)
+  ["[R3]", PINENE, 2], ["[R2]", PINENE, 5], ["[R3]", "C1CC2CCC(C1)CC2", 2], ["[R2]", "C1CC2CCC(C1)CC2", 7],
+  ["[R3]", C60, 60], ["[r5]", C60, 60], ["[x3]", C60, 60],
 ]);
 
 known("Meno's own: what is aromatic", [
@@ -287,5 +306,46 @@ describe("a search has a limit, and says when it stops there", () => {
   it("a long pattern has no depth to run out of", () => {
     const { found, finished } = smartsFound(readSmarts("C".repeat(5000)), structure("C".repeat(5000)), "first");
     expect([found.length, finished]).toEqual([1, true]);
+  });
+});
+
+describe("a pattern of several parts", () => {
+  const target = (smiles: string) => smartsTarget(structure(smiles));
+  it("each part is begun from an atom of its own, whichever atom elsewhere is asked the same", () => {
+    expect(smartsFound(readSmarts("C.NC"), target("CNNNC"), "all").found).toHaveLength(2);
+    expect(smartsFound(readSmarts("[$(C.NC)]"), target("CNNNC")).found).toHaveLength(2);
+  });
+  it("inside `$(...)` counts its steps against the same limit, and is gone through once for the structure", () => {
+    const long = target(`${"NC(C)C(=O)".repeat(180)}O`);
+    const asked = (text: string, most: number) => smartsFound(readSmarts(text), long, "first", most);
+    // (no uranium: told by going through the structure once for each kind of atom asked)
+    expect(asked(`[$(${"C.".repeat(200)}[U])]`, 10_000)).toEqual({ found: [], finished: true });
+    expect(asked(`[$(${"C.".repeat(3000)}C)]`, 10_000).finished).toBe(false);
+  });
+  it("stops for a breath, and finds the same", () => {
+    const t = target(`${"NC(C)C(=O)".repeat(60)}O`);
+    const search = smartsSearch(readSmarts("[NX3][CX4][CX3](=O)"), t, "unique", 1_000_000);
+    let breaths = 0;
+    for (;;) {
+      const at = search.next();
+      if (at.done) {
+        expect(at.value.found).toHaveLength(60);
+        break;
+      }
+      breaths++;
+    }
+    expect(breaths).toBeGreaterThan(0);
+  });
+  it("one atom asked of a pattern inside is stopped past what a stretch may take", () => {
+    const t = target("C12C3C4C1C5C2C3C45");
+    const last = (hold?: number) => {
+      const search = smartsSearch(readSmarts(`[$(${"*~".repeat(7)}[#92])]`), t, "first", 1_000_000, hold);
+      for (;;) {
+        const at = search.next();
+        if (at.done) return at.value;
+      }
+    };
+    expect(last()).toEqual({ found: [], finished: true });
+    expect(last(100)).toEqual({ found: [], finished: false });
   });
 });

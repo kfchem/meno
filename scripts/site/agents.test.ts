@@ -41,7 +41,7 @@ describe("the page for agents", () => {
       { name: "leave", properties: ["key"], required: ["key"] },
       { name: "list", properties: ["key"], required: ["key"] },
       { name: "read", properties: ["id", "as", "key"], required: ["id", "key"] },
-      { name: "search", properties: ["smiles", "how", "key"], required: ["smiles", "how", "key"] },
+      { name: "search", properties: ["smiles", "smarts", "how", "key"], required: ["how", "key"] },
       { name: "look", properties: ["names", "id", "question", "choice", "key"], required: ["key"] },
       { name: "ask", properties: ["id", "question", "key"], required: ["id", "question", "key"] },
       { name: "put", properties: ["what", "smiles", "name", "text", "kind", "by", "from", "to", "port", "head", "orbital", "on", "at", "way", "size", "swapped", "over", "under", "of", "stereoisomers", "numbers", "key"], required: ["what", "key"] },

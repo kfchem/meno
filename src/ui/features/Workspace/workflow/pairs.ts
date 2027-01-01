@@ -17,6 +17,7 @@ import { matchedOn } from "../../../../lib/nodes/match";
 import { compoundLetter, entryOfSet, type SetEntry } from "./entries";
 import type { OptionValues } from "../../../../lib/options";
 import type { LeftAsked, MatchAsks, MatchedNow } from "./matchAsked";
+import { nameAmong } from "./namesRead";
 
 export type Pairing = "order" | "each" | "property";
 
@@ -99,7 +100,7 @@ export const sideUnlike =
   };
 
 /** Which of the second each of the first is paired with, by their places - a list each, empty where it is paired with none, with why - or why none can be. Of a step that asks: which wait for an answer, each by its question's key, who chose one answered, which were set aside by their answer, and what was asked. */
-export type Matches = { ends: number[][]; why: (string | undefined)[]; waits?: (string | undefined)[]; chosen?: (string | undefined)[]; aside?: boolean[]; left?: LeftAsked } | { why: string };
+export type Matches = { /** The property they were matched on, as their entries hold it. */ on?: string; ends: number[][]; why: (string | undefined)[]; waits?: (string | undefined)[]; chosen?: (string | undefined)[]; aside?: boolean[]; left?: LeftAsked } | { why: string };
 
 /** Each of the first matched with the second as `pairing` says (`property`, the name matched on): by their places. `asks`: how a step that asks which of several is meant matches them (workflow/matchAsked). */
 export function matchesOf(starts: readonly SetEntry[], ends: readonly SetEntry[], pairing: Pairing, property: string, as: PairAs, most = MOST_PAIRS, asks?: MatchAsks): Matches {
@@ -114,8 +115,11 @@ export function matchesOf(starts: readonly SetEntry[], ends: readonly SetEntry[]
       return { why: `${as.first} holds ${starts.length} and ${as.second} ${ends.length}: each with each makes ${starts.length * ends.length} pairs, and it makes at most ${most} - match them on a property instead, or raise At most` };
     return { ends: starts.map(() => ends.map((_, j) => j)), why: starts.map(() => undefined) };
   }
-  const name = property.trim();
-  if (!name) return { why: "Name the property to pair them on" };
+  if (!property.trim()) return { why: "Name the property to pair them on" };
+  // (as either's entries hold it, whatever way it was typed)
+  const on = nameAmong(property, starts, ends);
+  if ("why" in on) return on;
+  const { name } = on;
   const found = matchedOn(
     starts.map((e, i) => entryOfSet(e, String(i))),
     ends.map((e, i) => entryOfSet(e, String(i))),
@@ -124,6 +128,7 @@ export function matchesOf(starts: readonly SetEntry[], ends: readonly SetEntry[]
   );
   const { matched, left }: { matched: MatchedNow[]; left?: LeftAsked } = asks?.(found, starts, ends) ?? { matched: found };
   return {
+    on: name,
     ends: matched.map((m) => ("index" in m ? [m.index] : [])),
     why: matched.map((m, k) => ("why" in m ? `${named(starts[k])} is paired with no ${as.other}: ${m.why}` : undefined)),
     ...(left ? { waits: matched.map((m) => ("waits" in m ? m.waits : undefined)), chosen: matched.map((m) => ("index" in m ? m.chosen : undefined)), aside: matched.map((m) => "why" in m && !!m.aside), left } : {}),
@@ -134,10 +139,10 @@ export function matchesOf(starts: readonly SetEntry[], ends: readonly SetEntry[]
 export function pairEntries(starts: readonly SetEntry[], ends: readonly SetEntry[], pairing: Pairing, property = "", as: PairAs = PATH_PAIR, most = MOST_PAIRS, asks?: MatchAsks): Paired {
   const m = matchesOf(starts, ends, pairing, property, as, most, asks);
   if (!("ends" in m)) return m;
-  const { ends: to, why: none, waits, chosen, aside, left } = m;
+  const { on = property.trim(), ends: to, why: none, waits, chosen, aside, left } = m;
   // (how each was paired, kept with it: in order is by place alone - of two conformer sets, never a match of which is which)
   const how = (start: SetEntry, end: SetEntry, by?: string) =>
-    by ? `matched on ${property.trim()}: ${as.one} ${named(start)} with ${as.other} ${named(end)}, ${by}` : pairing === "order" ? `in order, by place: ${as.one} ${named(start)} with ${as.other} ${named(end)}` : pairing === "each" ? "each with each" : `matched on ${property.trim()}`;
+    by ? `matched on ${on}: ${as.one} ${named(start)} with ${as.other} ${named(end)}, ${by}` : pairing === "order" ? `in order, by place: ${as.one} ${named(start)} with ${as.other} ${named(end)}` : pairing === "each" ? "each with each" : `matched on ${on}`;
   const entries: SetEntry[] = [];
   const refused: { entry: number; why: string; aside?: true }[] = [];
   starts.forEach((start, k) => {

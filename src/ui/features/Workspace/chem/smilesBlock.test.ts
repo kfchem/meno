@@ -5,6 +5,7 @@ import type { Model } from "../store/types";
 import { enterDoes, fieldReadings, fieldRows } from "../quickAddSmiles";
 import { looksLikeSmiles } from "../utils/looksLikeSmiles";
 import { smilesListIn } from "../utils/smilesList";
+import { labelTextOf } from "../utils/labelTyping";
 import { drawnWritten, smilesToCopy } from "./drawnSmiles";
 import { drawnText } from "./drawnText";
 import { structureFromSmiles } from "./fromSmiles";
@@ -48,7 +49,10 @@ describe("a SMILES with a block between bars, put on the page", () => {
   });
 
   it("R1 and R2 are two, and what is not held is said", async () => {
-    expect((await put("*CC* |$_R1;;;_R2$|")).atoms.map((a) => a.el)).toEqual(["R1", "C", "C", "R2"]);
+    // (each as one typed on the page or read from a file is, so that its number is raised: a lowered one is read as a count)
+    const { atoms } = await put("*CC* |$_R1;;;_R2$|");
+    expect(atoms.map((a) => [a.el, a.rgroups])).toEqual([["R#", [1]], ["C", undefined], ["C", undefined], ["R#", [2]]]);
+    expect(labelTextOf(atoms[0])).toBe("R1");
     expect((await put("CCO |(0,0,;1,0,;2,0,),Sg:n:1:3:ht|", "ignore")).unshown).toEqual(["Not drawn, of what the text says between its bars: the layout and the repeat units' brackets."]);
   });
 
@@ -87,6 +91,13 @@ describe("a structure copied as SMILES", () => {
     const drawn = await put(text);
     expect(smilesToCopy(drawn).smiles).toBe(drawnWritten(drawn).smiles);
     expect(smilesToCopy(drawn).smiles).not.toContain("|");
+  });
+
+  it("an R given its number on the page, or by a file, copies with it; one that is either of two as an open atom", async () => {
+    const plain = await put("*CC*");
+    const as = (rgroups: number[]) => ({ ...plain, atoms: plain.atoms.map((a, i) => (i ? a : { ...a, el: "R#", rgroups })) });
+    expect(smilesToCopy(as([3])).smiles).toBe("*CC* |$_R3;;;$|");
+    expect(smilesToCopy(as([1, 2])).smiles).toBe("*CC*");
   });
 
   it("what compares or keeps a structure by its SMILES has the text without a block, the group said to be left", async () => {

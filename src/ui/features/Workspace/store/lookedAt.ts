@@ -33,7 +33,7 @@ const KEPT = [
   // the view, the column, a talk
   "setCover", "setShownMarks", "setColumnWidth", "setColumnFilled", "setPdfColumnWidth", "readSetTable", "showSetTable", "stopReadingSetTable",
   "showPdf", "showText", "readPdf", "readText", "setPdfReading", "stopReadingPdf", "stopReadingText", "readConversation", "stopReadingConversation", "closeTexts", "endTextFlight", "endPdfFlight", "setPdfFlash", "setPdfFind", "setTextFind", "captionShown",
-  "setWorkflowView", "requestShow", "requestPan", "requestPanBack", "requestFit", "keepFit", "viewWithStep", "beginAutoFitSuspend", "endAutoFitSuspend",
+  "setWorkflowView", "requestShow", "requestPan", "requestPanBack", "requestFit", "keepFit", "fitAsOpened", "viewWithStep", "beginAutoFitSuspend", "endAutoFitSuspend",
   "showStepList", "showStepFiles", "setSlideSeen", "present", "presentAt", "presentOn", "presentBack", "presentCome", "endPresenting", "writeTalkStroke",
   "eraseTalkStrokes", "switchTalkLook3d", "endTalkLooks",
   // molecules in 3D looked at: turned, their frames, stacks and results gone through, their other look, measured

@@ -10,13 +10,16 @@ import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
 import { EditorProvider, storeOf, connectStoreToDocument } from "../store";
 import { addMolecule3d, changeMolecule3d, createWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
-import { DEFAULT_STYLE_3D_CHOICE, style3dOf } from "../../../../lib/chem/style3d";
+import { DEFAULT_STYLE_3D_CHOICE, style3dOf, type Style3D } from "../../../../lib/chem/style3d";
 import Molecules3D from "./Molecules3D";
 import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 vi.mock("./WarmShaders3D", () => ({ default: () => null }));
 vi.mock("../utils/occlusions", async (actual) => ({ ...(await actual<object>()), askOcclusion: () => new Promise(() => undefined) }));
+/** Whether a pointer's button is held down, as a slider is drawn along. */
+const hand = vi.hoisted(() => ({ held: false }));
+vi.mock("./buttonHeld", async (actual) => ({ ...(await actual<object>()), buttonHeld: () => hand.held }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
 
@@ -51,16 +54,16 @@ const bent: Omit<Molecule3D, "id"> = {
 const mounted: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
+  hand.held = false;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 /** The molecule on a page of its own, at rest: its frames, and what is drawn in the last of them. */
-async function page(body: Omit<Molecule3D, "id"> = bent) {
+async function page(body: Omit<Molecule3D, "id"> = bent, style = style3dOf(DEFAULT_STYLE_3D_CHOICE)) {
   vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, setTimeout, clearTimeout, devicePixelRatio: 2 });
   vi.stubGlobal("requestAnimationFrame", () => 0);
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
-  const style = style3dOf(DEFAULT_STYLE_3D_CHOICE);
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
@@ -69,13 +72,15 @@ async function page(body: Omit<Molecule3D, "id"> = bent) {
   const look = { now: () => undefined as void };
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
-  await act(async () => {
-    await root.configure({ gl: nothingDrawn(2, () => look.now()) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 40 } });
+  const draw = (by: Style3D) =>
     root.render(
       <EditorProvider tabId="t" document={doc}>
-        <Molecules3D style={style} />
+        <Molecules3D style={by} />
       </EditorProvider>,
     );
+  await act(async () => {
+    await root.configure({ gl: nothingDrawn(2, () => look.now()) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 40 } });
+    draw(style);
   });
   mounted.push(() => act(async () => void root.unmount()));
   const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(canvas)!.store.getState();
@@ -115,7 +120,8 @@ async function page(body: Omit<Molecule3D, "id"> = bent) {
   /** Where on its ball each atom's number is drawn. */
   const numbers = () => Array.from((meshes("balls").geometry.getAttribute("ballNumberPlace") as THREE.InstancedBufferAttribute).array, (v) => Math.round(v * 1e4) / 1e4);
   await frames(120);
-  return { numbers, doc, store, id, frames, seen, edit: (change: () => void) => act(async () => change()) };
+  const styled = (by: Style3D) => act(async () => draw(by));
+  return { styled, numbers, doc, store, id, frames, seen, edit: (change: () => void) => act(async () => change()) };
 }
 const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -194,4 +200,51 @@ describe("a molecule in 3D whose atoms change", () => {
     await frames(120);
     expect(numbers()).toEqual(were);
   }, measured(1_000));
+});
+
+/** A page's styles in 3D with `id` its primary, changed by `look`. */
+const styleOf = (id: string, look: object = {}) => style3dOf({ ...DEFAULT_STYLE_3D_CHOICE, primary: id, secondary: id === "space" ? "balls" : "space", looks: { [id]: look } });
+
+describe("a molecule in 3D whose style is chosen", () => {
+  it("has its balls and its sticks go over to the style's together, none of it in one frame; and another chosen on the way, on from there", async () => {
+    const { styled, frames, seen } = await page();
+    const [balls, sticks] = [seen("balls"), seen("sticks")];
+    await styled(styleOf("space"));
+    const larger = [balls[0].r];
+    const thinner = [sticks[0].r];
+    for (let f = 0; f < 60; f++) {
+      await frames(1);
+      larger.push(seen("balls")[0].r);
+      thinner.push(seen("sticks")[0]?.r ?? 0);
+    }
+    const whole = larger[60] - larger[0];
+    expect(whole).toBeGreaterThan(2 * larger[0]);
+    expect(thinner[60]).toBeLessThan(1e-6);
+    for (let f = 1; f <= 60; f++) {
+      expect(larger[f], `the ball in frame ${f}`).toBeGreaterThanOrEqual(larger[f - 1]);
+      expect((larger[f] - larger[f - 1]) / whole, `the ball in frame ${f}`).toBeLessThan(0.25);
+      expect(thinner[f], `the stick in frame ${f}`).toBeLessThanOrEqual(thinner[f - 1]);
+      expect((thinner[f - 1] - thinner[f]) / thinner[0], `the stick in frame ${f}`).toBeLessThan(0.25);
+    }
+    // (at rest as a drawing made in that style has it)
+    expect(seen("balls").map((b) => b.r / larger[60])).toEqual((await page(bent, styleOf("space"))).seen("balls").map((b) => expect.closeTo(b.r / larger[60], 5)));
+    await styled(styleOf("licorice"));
+    await frames(4);
+    const midway = seen("balls")[0].r;
+    expect(midway).toBeLessThan(larger[60]);
+    await styled(styleOf("space"));
+    await frames(1);
+    expect(Math.abs(seen("balls")[0].r - midway) / whole).toBeLessThan(0.25);
+  }, measured(1_500));
+
+  it("follows the hand that holds a slider of the style, whole in the next frame", async () => {
+    const { styled, frames, seen } = await page();
+    const [ball, stick] = [seen("balls")[0].r, seen("sticks")[0].r];
+    hand.held = true;
+    const { ballScale, bondRadius } = styleOf("balls").primary;
+    await styled(styleOf("balls", { ballScale: 1.5 * ballScale, bondRadius: 1.5 * bondRadius }));
+    await frames(1);
+    expect(seen("balls")[0].r / ball).toBeCloseTo(1.5, 5);
+    expect(seen("sticks")[0].r / stick).toBeCloseTo(1.5, 5);
+  });
 });

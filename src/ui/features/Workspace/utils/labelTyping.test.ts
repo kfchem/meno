@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { labelKey, labelReading, labelTextOf, mayWrite, readLabel, wordsKey } from "./labelTyping";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { ELEMENTS } from "../../../../lib/chem/elements";
+import { symbolsAsGroups } from "../../../../lib/chem/labelVariables";
 
 describe("labelKey", () => {
   it("starts a label with the letter typed", () => {
@@ -414,6 +415,44 @@ describe("an element's symbol typed in any case (the maintainer, 2026-10-18)", (
     expect(kept("PO")).toBe("PO");
     expect(readLabel(kept("Po"), (x) => ELEMENTS.some((y) => y.symbol === x))).toMatchObject({ kind: "element", el: "Po" });
   });
+
+  const element = (t: string) => {
+    const read = readLabel(kept(t), (x) => ELEMENTS.some((y) => y.symbol === x));
+    return read.kind === "element" ? read : null;
+  };
+
+  it("SR and RN are a sulfur and a nitrogen with an R, as they are typed; Sr and Rn are strontium and radon, and so are sr and rn", () => {
+    for (const t of ["SR", "RN"]) {
+      expect([live(t), kept(t)], t).toEqual([t, t]);
+      expect(element(t), t).toBeNull();
+    }
+    // (drawn as OR and NR are: the S, and the N, at the bond, the R behind it)
+    expect(symbolsAsGroups(kept("SR"), 1)?.outward).toBe("SMe");
+    expect(symbolsAsGroups(kept("RN"), 2)?.outward).toBe("NMe");
+    for (const [t, el] of [["Sr", "Sr"], ["sr", "Sr"], ["Rn", "Rn"], ["rn", "Rn"]]) expect(element(t), t).toEqual({ kind: "element", el, charge: 0 });
+  });
+
+  it("with one plus they are a sulfonium's and an ammonium's; with any other charge no S or N with an R has it, and they are the element", () => {
+    for (const t of ["SR+", "RN+"]) expect([live(t), kept(t)], t).toEqual([t, t]);
+    expect(element("SR++")).toEqual({ kind: "element", el: "Sr", charge: 2 });
+    expect(element("Sr2+")).toEqual({ kind: "element", el: "Sr", charge: 2 });
+    expect(kept("SR-")).toBe("Sr-");
+  });
+
+  it("reads each two-letter symbol of the table, typed in capitals, as is said here: the elements, and what the rest are", () => {
+    const elements = "HE LI BE NE NA MG AL SI CL AR CA SC TI CR MN FE NI CU ZN GA GE AS SE BR KR RB ZR NB MO TC RU RH PD AG SB TE XE BA LA CE PM SM EU GD TB DY ER TM YB LU TA RE IR PT AU HG TL PB BI FR RA TH PA".split(" ");
+    const others: Record<string, string> = {
+      SR: "SR", RN: "RN", PO: "PO", CS: "CS", CD: "CD", ND: "ND", CO: "CO", HF: "HF", PR: "PR", AT: "AT", AC: "AC",
+      // (turned round, as drawn on a bond's left)
+      HO: "OH", HS: "SH", SN: "NS", IN: "NI", OS: "SO", ES: "SE", DB: "BD", DS: "SD",
+    };
+    for (const e of two) {
+      const t = e.symbol.toUpperCase();
+      expect(kept(t), t).toBe(elements.includes(t) ? e.symbol : (others[t] ?? t));
+      // (none left out of the two lists but those after uranium)
+      if (e.number <= 92) expect(elements.includes(t) || t in others, t).toBe(true);
+    }
+  });
 });
 
 describe("a label turned round by its groups, and letters that are a metal's or a structure's (lib/chem/smartLabel, rules 1, 3 and 6)", () => {
@@ -464,6 +503,15 @@ describe("a label turned round by its groups, and letters that are a metal's or 
   it("a metal whose symbol a structure's letters spell is read from small letters in a formula of its own only", () => {
     for (const [typed, label] of [["cocl2", "CoCl2"], ["cs2co3", "Cs2CO3"], ["oso4", "OsO4"], ["cp2co", "Cp2Co"], ["co(oac)2", "Co(OAc)2"], ["uo2", "UO2"]]) expect(kept(typed), typed).toBe(label);
     for (const [typed, not] of [["phco", /Co/], ["hoco", /Co|Ho/], ["hocome", /Co|Ho/], ["honhme", /Ho/], ["hoso2ph", /Ho|Os/], ["tsoco2", /Co/], ["cnos", /Os/], ["mscu", /U/], ["h2po", /Po/], ["phsco", /Sc|Co/], ["tbuco2co", /Tb|U|Co/]] as const) expect(kept(typed), typed).not.toMatch(not);
+  });
+});
+
+describe("a symbol for a kind of group typed as it is written", () => {
+  it("is that symbol, none of its letters made a metal's or an atom's", () => {
+    // (AlkO was kept AlKO, an aluminium, a potassium and an oxygen)
+    for (const l of ["AlkO", "AlkOH", "AlkS", "AlkNH", "ArylO", "CO2Alk"]) expect(keptLabel(l, labelReading), l).toBe(l);
+    expect(keptLabel("KAlO2", labelReading)).toBe("KAlO2");
+    expect(keptLabel("kalo2", labelReading)).toBe("KAlO2");
   });
 });
 

@@ -103,6 +103,7 @@ export default function CornersCard({
             <button
               key={c.name}
               onClick={() => give(c.pt)}
+              aria-pressed={on}
               className={`h-7 px-2 rounded-md border text-xs transition-colors duration-150 ease-meno ${on ? "border-accel-base text-accel-base bg-accel-lightbase/40" : "border-gh-line hover:bg-gh-base"}`}
             >
               {c.name} {c.pt > 0 && <span className="text-gh-gray tabular-nums">{Math.round(c.pt * 10) / 10}</span>}

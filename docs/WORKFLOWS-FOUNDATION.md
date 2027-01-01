@@ -983,7 +983,8 @@ No reader, step or mark takes them yet: each will, in its own change.
 **The stereoisomers Meno counts** (`isomersOf`, `src/lib/chem/isomers.ts`):
 every way of giving a configuration to each candidate left open, those
 given kept, each written by Meno's identity; the distinct identities are
-the stereoisomers, each with one way that makes it. Places that depend on
+the stereoisomers, each with one way that makes it. The centres of an AND
+or OR group are turned as one place (`isomersOfGroups`). Places that depend on
 each other fall out by identity: tartaric acid has three, inositol nine,
 1,3,5-trimethylcyclohexane two, 2,6-dimethylspiro[3.3]heptane two (its
 enantiomers). A biaryl's axis is given only where the drawing states one,
@@ -1033,14 +1034,33 @@ atoms or more with another of them - and the cages are two: aconitine's
 upper and lower cages, joined only by ring B fused on a side, are a
 place each, and its six other centres free (256); so are gibberellic
 acid's two (64) and sesquinorbornene's two norbornene units (two: syn
-and anti). Where two sets are in one cage (homoadamantane), or one holds
-no cage's bridgeheads (scopolamine's epoxide beside its bridge), whether
-they are tied to each other is not decided, so no count is given, and
-that is said. A structure no ring through a bond rules out is counted
+and anti). So is a pair whose bond parts the ring system: an epoxide on
+norbornane is on either face of it, exo or endo (norbornene oxide two,
+scopine four). Any other two sets of one ring system are tried in space,
+the ring system alone with hydrogens on it, by covalent radii and a
+tetrahedron's angles (`src/lib/chem/ringTried.ts` `together`, on Meno's own
+search): each way round they can stand to each other either comes out, or
+never does though the ring system does with nothing asked of it. That way is
+left out; homoadamantane's two sets stand one way alone, so it is one
+stereoisomer. Where the tries do not tell, or the ring system is larger
+than is tried, both ways are kept, and it is said that one is not known to
+hold.
+A small ring on a bond that a cage holds is joined to it cis: a ring of
+five atoms or fewer on the two-atom bridge of a norbornane, a ring of three
+on the three-atom bridge of a pinane (`heldCis`, with the lengths it goes
+by). So norbornane-2,3-dicarboxylic anhydride is two, exo and endo, and
+dicyclopentadiene four. A ring of three joined trans to a ring of six
+elsewhere is strained and not refused; with another atom than carbon in it,
+as cyclohexene oxide's, none is known here, and it is kept and said.
+What is left out is told with the count, by the rule that leaves it out
+(`leftOut`), and what is not known to hold on the stereoisomer itself
+(`unsure`). A structure no ring through a bond rules out is counted
 however strained: aconitine with its two cages turned against each other
 is one of its 256. Past 1024 ways
-(ten open places), none is written and the count of ways is said. No
-step takes it yet: *Stereoisomers* will, in its own change.
+(ten open places), none is written and the count of ways is said. The step
+*Stereoisomers*, the page's *3D structure* and *Conformers* go by this count
+(WORKFLOWS.md, *Stereoisomers is Meno's*). `isomersKnown.test.ts` holds 53
+structures to counts worked out by hand.
 
 **Which structures are the same is judged by Meno's identity**:
 - the identity text, `identityText` (*Identity* above, and

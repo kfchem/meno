@@ -1,4 +1,6 @@
 import { motion } from "motion/react";
+import { DROP } from "../../theme/motion";
+import { useLeaving } from "../../theme/leaving";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInFront } from "../../layouts/inFront";
 import { heardAt } from "../../page";
@@ -39,6 +41,8 @@ export default function AskCard({
   at?: { left: number; top: number };
 }) {
   const host = useHost();
+  // (going, it is answered no more as it fades - theme/leaving)
+  const { leaving, held } = useLeaving();
   const box = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLButtonElement>(null);
   const plainRef = useRef<HTMLButtonElement>(null);
@@ -50,7 +54,7 @@ export default function AskCard({
   useEffect(() => mainRef.current?.focus(), []);
   // (Enter gives the highlighted answer - wherever the keys are but in a field being typed in; Escape, or a press elsewhere, lets it go - while its tab is in front)
   useEffect(() => {
-    if (!inFront) return;
+    if (!inFront || leaving) return;
     const onKey = (e: KeyboardEvent) => {
       const at = heardAt(e);
       const typing = typesInto(at) && !box.current?.contains(at as Node);
@@ -71,16 +75,14 @@ export default function AskCard({
       host.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onPress, true);
     };
-  }, [onLetGo, onPicked, picked, inFront, host]);
+  }, [onLetGo, onPicked, picked, inFront, leaving, host]);
   return (
     <motion.div
       ref={box}
       role="dialog"
       aria-labelledby={id}
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
+      {...held}
       className={`absolute ${at ? "" : "top-3 left-1/2 "}-translate-x-1/2 z-50 w-[420px] max-w-[90%] rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black`}
       style={at}
       onMouseDown={(e) => e.stopPropagation()}

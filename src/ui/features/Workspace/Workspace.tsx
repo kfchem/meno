@@ -180,6 +180,7 @@ import { ArrivingPill, LayingSaid } from "./components/LayingPill";
 import {
   chargeStep,
   clipboardIntent,
+  isBoldKey,
   isCleanUpKey,
   isDeleteKey,
   isFitKey,
@@ -214,6 +215,7 @@ import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
 import { labelSidesOf } from "./utils/labelSide";
+import { boldSelected } from "./utils/boldKey";
 import { labelWeightOf } from "./utils/labelWeight";
 import type { LabelSide } from "../../../lib/layout/names";
 import { labelSetOf } from "../../../lib/chem/layout2d";
@@ -289,7 +291,7 @@ import { formulaSaid, onlyAdded } from "./chem/formulaSaid";
 import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, likeOf, openIn, type Block, type Box, type Open } from "./chem/blocks3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
-import { asked3d, stereoAsked } from "./chem/asked3d";
+import { asked3d, makes3d, stereoAsked } from "./chem/asked3d";
 import { centredAt, clipItems } from "./utils/copyPaste";
 import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
@@ -1075,7 +1077,8 @@ function WorkspaceContent({
       // (not Meno's own chair of a sugar, in the chair it draws: a standard drawing, no conformation chosen)
       if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) sayOfWorkspace({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." }, tabId, store);
       try {
-        // (the plugin for stereoisomers asked only of a drawing that leaves a configuration open: chem/asked3d)
+        // (a structure in 3D is what is asked for: said first, where nothing here makes one - chem/asked3d)
+        await makes3d();
         const chem = stereoAsked();
         const open = await Promise.all(
           blocks.map(async (b) =>
@@ -1549,6 +1552,9 @@ function WorkspaceContent({
           askedNext();
           void whileOnItsWay(tabId, () => clip.paste(pasteTarget(), !pointed()));
         }
+      } else if (isBoldKey(e) && !busy && !st.presenting) {
+        // the words of what is selected bold, or regular again (utils/boldKey) - the key left to the browser where there are none; held down, once
+        if (e.repeat ? selected : boldSelected(store, editorLayoutOptions(styleOf(st.docStyle)))) e.preventDefault();
       } else if (isFillKey(e) && st.textsOpen && (st.pdfShown != null || st.textShown != null)) {
         // the PDF or text in the column filling the workspace, or back beside the canvas
         e.preventDefault();

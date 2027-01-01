@@ -31,18 +31,33 @@ export type SmartsFound = { found: number[][]; finished: boolean };
 
 /** Where `pattern` is found in `target`: each set of atoms once (`unique`), every way it lies (`all`), or the first way found (`first`). */
 export function smartsFound(pattern: Smarts, target: SmartsTarget | IdentityInput, want: "unique" | "all" | "first" = "unique", most = STEPS_MOST): SmartsFound {
-  const t = "around" in target ? target : smartsTarget(target);
-  const search = new Search(t, most);
+  const search = smartsSearch(pattern, "around" in target ? target : smartsTarget(target), want, most);
+  for (;;) {
+    const at = search.next();
+    if (at.done) return at.value;
+  }
+}
+
+/**
+ * The same search for who shares its thread: it stops for a breath every `PART` steps (each `next`), and what is found is what it returns. One
+ * atom asked of a pattern inside the pattern is a stretch with no breath in it: past `hold` steps of it the search stops, unfinished.
+ */
+export function* smartsSearch(pattern: Smarts, t: SmartsTarget, want: "unique" | "all" | "first", most: number, hold = Infinity): Generator<null, SmartsFound> {
+  const search = new Search(t, most, hold);
   const found: number[][] = [];
   let finished = true;
   try {
-    search.places(pattern, want, null, (map) => found.push(map));
+    for (const map of search.places(pattern, want, null)) if (map) found.push(map);
+      else yield null;
   } catch (e) {
     if (!(e instanceof Stopped)) throw e;
     finished = false;
   }
-  return { found: found.map((map) => map.map((i) => t.atoms[i].at)), finished };
+  return { found: found.map((map) => map.map((k) => t.atoms[k].at)), finished };
 }
+
+/** How many steps a search takes between two breaths: some tenths of a millisecond. */
+const PART = 1_000;
 
 /** The search has taken its steps. */
 class Stopped extends Error {}
@@ -91,7 +106,11 @@ type Prepared = {
   marked: number[];
   directed: SmartsBond[];
   doubles: [number, number][];
+  /** Whether some of its parts are asked to be of one piece. */
+  grouped: boolean;
 };
+/** The way a pattern is gone through in a structure: its atoms, each after one it is bonded to (`parents`), and each part's first with where it can be (`roots`). */
+type Plan = { order: number[]; roots: (readonly number[] | null)[]; parents: { to: number; bond: SmartsBond }[] };
 const prepared = new WeakMap<Smarts, Prepared>();
 function prepare(p: Smarts): Prepared {
   const had = prepared.get(p);
@@ -122,7 +141,7 @@ function prepare(p: Smarts): Prepared {
     if (!kindOf.has(asked)) kindOf.set(asked, i);
     return kindOf.get(asked)!;
   });
-  const made: Prepared = { near, kinds, hydrogen: p.atoms.map((a) => asksHydrogen(a.tests)), marked: p.atoms.flatMap((a, i) => (holdsTest(a.tests, (t) => t.is === "mark") ? [i] : [])), directed, doubles };
+  const made: Prepared = { near, kinds, hydrogen: p.atoms.map((a) => asksHydrogen(a.tests)), marked: p.atoms.flatMap((a, i) => (holdsTest(a.tests, (t) => t.is === "mark") ? [i] : [])), directed, doubles, grouped: p.atoms.some((a) => a.group != null) };
   prepared.set(p, made);
   return made;
 }
@@ -132,19 +151,30 @@ class Search {
   private steps = 0;
   private readonly inside = new Map<Smarts, Int8Array>();
   private readonly fitting = new Map<Smarts, Map<number, Int8Array>>();
+  /** Each pattern's way through the structure, the same wherever its first atom is asked to lie; null where some part of it lies nowhere. */
+  private readonly plans = new Map<Smarts, Plan | null>();
+  private breath = 0;
 
   constructor(
     private readonly t: SmartsTarget,
     private readonly most: number,
+    private readonly hold = Infinity,
   ) {}
 
   private step(): void {
-    if (++this.steps > this.most) throw new Stopped();
+    if (++this.steps > this.most || this.steps - this.breath > this.hold) throw new Stopped();
   }
 
-  /** Every place of `p` handed to `take` as it is found: the structure's atom for each of its own; with its first atom on `start`, where given. */
-  places(p: Smarts, want: "unique" | "all" | "first", start: number | null, take: (map: number[]) => void): void {
-    const { near, hydrogen, kinds, marked, directed } = prepare(p);
+  /** Whether a breath is due, `outer` the pattern asked for itself: one inside it has none. */
+  private due(outer: boolean): boolean {
+    if (!outer || this.steps - this.breath < PART) return false;
+    this.breath = this.steps;
+    return true;
+  }
+
+  /** Every place of `p` as it is found: the structure's atom for each of its own; with its first atom on `start`, where given; null for a breath. */
+  *places(p: Smarts, want: "unique" | "all" | "first", start: number | null): Generator<number[] | null, void> {
+    const { near, hydrogen, kinds, marked, directed, grouped } = prepare(p);
     const n = p.atoms.length;
     const size = this.t.atoms.length;
     // (what each atom of the structure is to each of the pattern's, kept for the whole search: 0 not asked, 1 no, 2 yes or not known until the rest lies)
@@ -161,18 +191,19 @@ class Search {
       return said;
     };
     // the order: each atom after one it is bonded to; each part of the pattern from the atom that fits fewest
-    const roots: (number[] | null)[] = [];
-    const parents: { to: number; bond: SmartsBond }[] = [];
-    const order: number[] = [];
-    const at = new Array<number>(n).fill(-1);
-    const candidates = (i: number): number[] => {
-      const out: number[] = [];
-      if (i === 0 && start !== null) return fits(0, start) ? [start] : out;
-      for (let x = 0; x < size; x++) if (fits(i, x)) out.push(x);
-      return out;
-    };
-    const parted = new Array<boolean>(n).fill(false);
-    for (let s = 0; s < n; s++) {
+    //  - found once for a pattern inside another, whichever atom that is asked of: its first part is from its first atom then
+    if (start !== null && !fits(0, start)) return;
+    const had = this.plans.get(p);
+    if (had === null) return;
+    const roots: Plan["roots"] = had?.roots ?? [];
+    const parents: Plan["parents"] = had?.parents ?? [];
+    const order: number[] = had?.order ?? [];
+    const at = new Array<number>(had ? 0 : n).fill(-1);
+    const lists0 = new Map<number, number[]>();
+    const outer = start === null;
+    const parted = new Array<boolean>(had ? 0 : n).fill(false);
+    this.plans.set(p, had ?? null);
+    for (let s = 0; s < n && !had; s++) {
       if (parted[s]) continue;
       const part = [s];
       parted[s] = true;
@@ -183,15 +214,23 @@ class Search {
             part.push(to);
           }
       let root = s;
-      let on = candidates(s);
-      if (!(s === 0 && start !== null))
-        for (const i of new Set(part.map((j) => kinds[j]))) {
-          if (!on.length) return;
-          if (i === kinds[s]) continue;
-          const other = candidates(i);
-          if (other.length < on.length) [root, on] = [i, other];
+      let on: number[] | null = null;
+      if (s === 0 && !outer) on = [];
+      else
+        for (const j of part) {
+          // (each kind once for the whole pattern, by the first atom of this part that is of it)
+          if (on && part.find((i) => kinds[i] === kinds[j]) !== j) continue;
+          let other = lists0.get(kinds[j]);
+          if (!other) {
+            lists0.set(kinds[j], (other = []));
+            for (let x = 0; x < size; x++) {
+              if (fits(j, x)) other.push(x);
+              if (this.due(outer)) yield null;
+            }
+          }
+          if (!other.length) return;
+          if (!on || other.length < on.length) [root, on] = [j, other];
         }
-      if (!on.length) return;
       const queue = [root];
       at[root] = order.length;
       roots[order.length] = on;
@@ -206,10 +245,12 @@ class Search {
             queue.push(e.to);
           }
     }
+    this.plans.set(p, { order, roots, parents });
+    // (a long pattern takes its time to be laid down at all)
+    for (let s = 64; s < n; s += 64) this.step();
     const map = new Array<number>(n).fill(-1);
     const used = new Set<number>();
     const seen = new Set<string>();
-    const grouped = p.atoms.some((a) => a.group != null);
     const lies = (k: number, x: number): boolean => {
       const i = order[k];
       if (used.has(x) || !fits(i, x)) return false;
@@ -227,9 +268,10 @@ class Search {
       return true;
     };
     // (its own stack: the candidates of each atom in the order, and how far each has been gone through)
-    const lists: number[][] = [roots[0]!];
+    const lists: (readonly number[])[] = [start === null ? roots[0]! : [start]];
     const gone = [0];
     while (lists.length) {
+      if (this.due(outer)) yield null;
       const k = lists.length - 1;
       const i = order[k];
       if (map[i] >= 0) {
@@ -257,7 +299,7 @@ class Search {
         if (!this.stands(p, marked, map) || !this.sided(p, directed, map)) continue;
         seen.add(key);
       } else if (!this.stands(p, marked, map) || !this.sided(p, directed, map)) continue;
-      take([...map]);
+      yield [...map];
       if (want === "first") return;
     }
   }
@@ -301,9 +343,7 @@ class Search {
         let known = this.inside.get(test.pattern);
         if (!known) this.inside.set(test.pattern, (known = new Int8Array(this.t.atoms.length)));
         if (!known[x]) {
-          let found = false;
-          this.places(test.pattern, "first", x, () => (found = true));
-          known[x] = found ? 2 : 1;
+          known[x] = this.places(test.pattern, "first", x).next().done ? 1 : 2;
         }
         return known[x] === 2;
       }

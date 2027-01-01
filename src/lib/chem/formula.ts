@@ -1,3 +1,4 @@
+import { WRITTEN_OUT_MOST } from "./countsWritten";
 import type { GroupStructure, StructureBond } from "./ligands";
 import type { SmilesAtom } from "./smiles";
 import { movedAtom, movedBond } from "./structureBonds";
@@ -72,7 +73,8 @@ export const countWithin = (text: string, i: number, group: (label: string) => b
  * read through into groups (found by `groupAt`; a group as long as an
  * element's symbol is the group; a group's in parentheses, OAc in B(OAc)3,
  * too) and the elements above. A hyphen between two parts is read past
- * (Fmoc-OSu).
+ * (Fmoc-OSu). Nor is one that counts more parts than a formula has
+ * (./countsWritten).
  */
 export function partsOf(text: string, groupAt: GroupAt, groupOf: (label: string) => GroupStructure | null): Part[] | null {
   const out: Part[] = [];
@@ -110,6 +112,7 @@ export function partsOf(text: string, groupAt: GroupAt, groupOf: (label: string)
     const count = /^\d+/.exec(text.slice(i));
     const n = count ? Number(count[0]) : 1;
     if (count) i += count[0].length;
+    if (out.length + n * found.length > WRITTEN_OUT_MOST) return null;
     for (let k = 0; k < n; k++) out.push(...found);
   }
   return out;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EASE, EASE_LEAVE, eased, easeOut } from "../../../theme/motion";
+import { EASE_LEAVE, eased, easeOut, evenly } from "../../../theme/motion";
 import { alikeLetters, CardWords, toldApart, WAIT_MOST_MS, WORDS_MS } from "./cardWords";
 import { cardLayout, clampScroll, type CardBlock } from "./conversationCard";
 
@@ -19,9 +19,9 @@ function card(blocks: CardBlock[]) {
   let offset = clampScroll(Infinity, layout.height, VIEW);
   let glide = { from: offset, to: offset, start: now };
   let set = true;
-  words.to(layout, now, { atOnce: true, target: offset, view: VIEW });
+  words.to(layout, now, { atOnce: true, target: offset, view: VIEW, said: true });
   const look = () => {
-    offset = glide.from + (glide.to - glide.from) * eased(EASE, (now - glide.start) / WORDS_MS);
+    offset = glide.from + (glide.to - glide.from) * evenly((now - glide.start) / WORDS_MS);
     const w = words.window(now, offset, VIEW);
     return { ...w, of: (text: string) => w.lines.filter((l) => l.runs.map((x) => x.text).join("") === text && l.strength > 0), words: w.lines.filter((l) => l.strength > 0).map((l) => l.runs.map((x) => x.text).join("")) };
   };
@@ -34,7 +34,7 @@ function card(blocks: CardBlock[]) {
       layout = cardLayout(next);
       const target = clampScroll(Infinity, layout.height, VIEW);
       words.step(now, STEP, () => set);
-      const empty = words.to(layout, now, { atOnce: false, target, view: VIEW });
+      const empty = words.to(layout, now, { atOnce: false, target, view: VIEW, said: true });
       glide = empty ? { from: target, to: target, start: now } : { from: offset, to: target, start: now };
       return look();
     },
@@ -47,7 +47,7 @@ function card(blocks: CardBlock[]) {
 }
 const last = <T,>(of: readonly T[]): T => of[of.length - 1];
 const frames = (c: ReturnType<typeof card>, n: number) => Array.from({ length: n }, () => c.frame());
-const at = (n: number) => eased(EASE, (n * STEP) / WORDS_MS);
+const at = (n: number) => evenly((n * STEP) / WORDS_MS);
 const going = (n: number) => 1 - eased(EASE_LEAVE, (n * STEP) / WORDS_MS);
 
 describe("what is said comes with its words, eased in", () => {

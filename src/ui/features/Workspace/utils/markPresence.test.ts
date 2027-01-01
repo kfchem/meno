@@ -25,11 +25,11 @@ describe("a mark's coming, going and changing", () => {
     expect([0, 0.25, 0.5, 1].map((u) => p.strength(1, 100 + u * BASE))).toEqual([0, easeOut(0.25), easeOut(0.5), 1]);
   });
 
-  it("one taken off goes back the way it came, as it was last drawn, and is let go of", () => {
+  it("one taken off goes evenly, the same share in every frame, as it was last drawn, and is let go of", () => {
     const p = presence([{ id: 1 }]);
     p.step([], 100, { ...HOW, last: (m) => ({ ...m, x: 7 }) });
     const at = (u: number) => p.going(100 + u * BASE).map((g) => [g.item.x, g.strength]);
-    expect([at(0), at(0.25), at(0.5)]).toEqual([[[7, 1]], [[7, easeOut(0.75)]], [[7, easeOut(0.5)]]]);
+    expect([at(0), at(0.25), at(0.5)]).toEqual([[[7, 1]], [[7, 0.75]], [[7, 0.5]]]);
     expect(p.step([], 100 + BASE, HOW)).toBe(false);
     expect(p.going(100 + BASE)).toEqual([]);
   });
@@ -42,8 +42,8 @@ describe("a mark's coming, going and changing", () => {
     expect(p.going(0.5 * BASE)[0].strength).toBeCloseTo(easeOut(0.5), 12);
     p.step([mark], 0.75 * BASE, HOW);
     expect(p.going(0.75 * BASE)).toEqual([]);
-    expect(p.strength(1, 0.75 * BASE)).toBeCloseTo(easeOut(0.25), 12);
-    expect(p.strength(1, 1.5 * BASE)).toBe(1);
+    expect(p.strength(1, 0.75 * BASE)).toBeCloseTo(easeOut(0.5) - 0.25, 12);
+    expect(p.strength(1, 1.75 * BASE)).toBe(1);
   });
 
   it("its form changed, what it was goes as what it is comes, never fainter together than 63/64", () => {
@@ -62,6 +62,59 @@ describe("a mark's coming, going and changing", () => {
     p.step([{ id: 1, color: "blue" }], 0, HOW);
     expect(p.going(QUICK / 2)[0].strength).toBeCloseTo(easeOut(0.5), 12);
     expect(p.strength(1, QUICK)).toBe(1);
+  });
+
+  describe("whose colours are told by its parts", () => {
+    type Box = { id: number; line?: string; fill?: string; kind?: string };
+    const boxes = (first: Box) => {
+      const p = new MarkPresence<Box>((m) => ({ form: m.kind ?? "", colour: `${m.line} ${m.fill}`, paints: [m.line ?? "", m.fill ?? null] }));
+      p.step([first], 0, OWN);
+      return p;
+    };
+    const OWN: MarkStep<Box> = { atOnce: false, hand: false, own: () => ["#000000"] };
+
+    it("given another colour alone it stays the one mark, whole, its colour going over evenly in `quick`", () => {
+      const p = boxes({ id: 1, line: "#ff0000" });
+      expect(p.step([{ id: 1, line: "#0000ff" }], 100, OWN)).toBe(true);
+      expect(p.going(100 + QUICK / 2)).toEqual([]);
+      expect(p.strength(1, 100 + QUICK / 2)).toBe(1);
+      expect([0, 0.25, 0.5].map((u) => p.paints(1, 100 + u * QUICK)![0])).toEqual(["#ff0000", "#bf0040", "#800080"].map((color) => ({ color, there: 1 })));
+      expect(p.paints(1, 100 + QUICK)).toBeNull();
+      expect(p.step([{ id: 1, line: "#0000ff" }], 100 + QUICK, OWN)).toBe(false);
+    });
+
+    it("from the colour it has of its own accord, and back to it", () => {
+      const p = boxes({ id: 1 });
+      p.step([{ id: 1, line: "#ff0000" }], 0, OWN);
+      expect(p.paints(1, QUICK / 2)![0].color).toBe("#800000");
+      p.step([{ id: 1 }], QUICK, OWN);
+      expect(p.paints(1, QUICK)![0].color).toBe("#ff0000");
+      expect(p.paints(1, 1.5 * QUICK)![0].color).toBe("#800000");
+    });
+
+    it("a fill given it, or taken from it, comes or goes in its own colour, its line staying", () => {
+      const p = boxes({ id: 1 });
+      p.step([{ id: 1, fill: "#ffd54a" }], 0, OWN);
+      expect(p.paints(1, QUICK / 4)).toEqual([{ color: "#000000", there: 1 }, { color: "#ffd54a", there: 0.25 }]);
+      p.step([{ id: 1 }], QUICK, OWN);
+      expect(p.paints(1, 1.25 * QUICK)).toEqual([{ color: "#000000", there: 1 }, { color: "#ffd54a", there: 0.75 }]);
+    });
+
+    it("changed again in the middle, it goes on from the colour it is drawn in; by a hand on it, it is that at once", () => {
+      const p = boxes({ id: 1, line: "#000000" });
+      p.step([{ id: 1, line: "#ff0000" }], 0, OWN);
+      p.step([{ id: 1, line: "#0000ff" }], QUICK / 2, OWN);
+      expect(p.paints(1, QUICK / 2)![0].color).toBe("#800000");
+      p.step([{ id: 1, line: "#00ff00" }], 0.75 * QUICK, { ...OWN, hand: true });
+      expect(p.paints(1, 0.75 * QUICK)).toBeNull();
+    });
+
+    it("made another thing, or taken off, in the middle, what goes goes in the colour it was drawn in", () => {
+      const p = boxes({ id: 1, line: "#000000" });
+      p.step([{ id: 1, line: "#ff0000" }], 0, OWN);
+      p.step([{ id: 1, line: "#ff0000", kind: "round" }], QUICK / 2, OWN);
+      expect(p.going(QUICK / 2)[0].paints![0].color).toBe("#800000");
+    });
   });
 
   it("changed and changed back in the middle, it turns round where it is", () => {

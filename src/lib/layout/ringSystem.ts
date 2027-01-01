@@ -43,9 +43,10 @@ import { askedWay, deepestDent, type Outlined } from "./carbonylsOut";
 import { insideRings } from "./bridgeInside";
 import { bondAngles, type OutlineCosts } from "./outline";
 import * as ownMath from "../ownMath";
+import { MACROCYCLE } from "../chem/perception/rings";
 
-/** Rings this size and over are macrocycles, drawn as a closed zigzag - all but those drawn regular (`isMacrocycle`). */
-export const MACROCYCLE = 9;
+/** Macrocycles are drawn as a closed zigzag - all but those drawn regular (`isMacrocycle`). */
+export { MACROCYCLE };
 
 const regularRings = new WeakMap<Molecule, Map<string, boolean>>();
 

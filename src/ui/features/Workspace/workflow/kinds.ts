@@ -494,8 +494,8 @@ export const KINDS: readonly KindInfo[] = [
     others: [{ id: "rest", name: "Set aside", gives: "structures", of: "rest" }],
     options: CHECK_OPTIONS,
   },
-  // (each structure drawn that leaves stereo open as each of its stereoisomers, or set aside - Meno's, on what the plugin that finds
-  //  stereoisomers perceives and makes: workflow/stereoisomers)
+  // (each structure drawn that leaves stereo open as each of its stereoisomers, or set aside - Meno's, or that of the plugin chosen in
+  //  Settings to find stereoisomers: workflow/stereoisomers)
   {
     kind: "stereoisomers",
     name: "Stereoisomers",

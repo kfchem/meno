@@ -10,12 +10,9 @@ import { blocksRead, leavesOpen } from "./menoIsomers";
 /**
  * What is asked before a structure is made in 3D, against stereoisomer counts derived by hand (standard stereochemistry,
  * each drawing as drawn, plain bonds unless said): how many stereoisomers the drawing stands for, which places are circled -
- * those where the choice changes the compound, alone or together with others - and whether it asks at all. The plugin is a
- * stand-in that makes each stereoisomer it is given; places are the SMILES' atom and bond indices.
+ * those where the choice changes the compound, alone or together with others - and whether it asks at all. Counted by
+ * Meno, no plugin asked; places are the SMILES' atom and bond indices.
  */
-const chem = {
-  request: async (_op: string, args: { configured: unknown }) => ({ isomers: [{ configured: args.configured, smiles: "x" }], free: false }),
-} as unknown as ChemClient;
 
 type Row = [name: string, smiles: string, isomers: number, atoms: number[], bonds?: number[], off?: number[]];
 
@@ -93,7 +90,7 @@ describe("what is circled and counted before a structure is made in 3D", () => {
     const drawn = drawnFromSmiles(smiles);
     const ids = new Set(off.map((k) => drawn.atoms[k].id));
     const block = blockOf({ ...drawn, bonds: drawn.bonds.map((b) => (ids.has(b.a) && (b.stereo === "up" || b.stereo === "down") ? (({ stereo: _s, ...rest }) => rest)(b) : b)) } as never);
-    const made = await isomersToMake(chem, block.molblock, undefined, "all");
+    const made = await isomersToMake(null, block.molblock, undefined, "all");
     expect(made.count).toBe(isomers);
     expect(made.open.left.atoms).toEqual(atoms);
     expect(made.open.left.bonds).toEqual(bonds);
@@ -103,13 +100,13 @@ describe("what is circled and counted before a structure is made in 3D", () => {
     const said = stereoOpenOf(made.open.left);
     expect(said?.centres ?? 0).toBe(atoms.length);
     // (and the yes or no a step asks, without the whole count, on a fresh reading)
-    expect(leavesOpen([block.molblock], blocksRead([block.molblock])!)).toBe(isomers > 1);
+    expect(await leavesOpen([block.molblock], blocksRead([block.molblock])!)).toBe(isomers > 1);
   });
 
   it("the page's own notice says nothing where the drawing stands for one compound, and only the real centre beside alike groups", async () => {
     const notice = async (smiles: string) => {
       const block = blockOf(drawnFromSmiles(smiles) as never);
-      return stereoOpenSaid(stereoOpenOf((await isomersToMake(chem, block.molblock, undefined, "all")).open.left));
+      return stereoOpenSaid(stereoOpenOf((await isomersToMake(null, block.molblock, undefined, "all")).open.left));
     };
     expect(await notice("CC1CCCCC1")).toBe(null);
     expect(await notice("CC(O)C1CCCCC1")).toBe("1 stereocentre not specified");
@@ -120,7 +117,7 @@ describe("what is circled and counted before a structure is made in 3D", () => {
   it("is told in the words of what the drawing leaves open, singular and plural right", async () => {
     const wordsOf = async (smiles: string) => {
       const block = blockOf(drawnFromSmiles(smiles) as never);
-      return askWords([openIn(block, await isomersToMake(chem, block.molblock, undefined, "all"))]);
+      return askWords([openIn(block, await isomersToMake(null, block.molblock, undefined, "all"))]);
     };
     expect(await wordsOf("CC(O)CC")).toEqual({
       title: "Which stereoisomer?",
@@ -194,27 +191,29 @@ describe("a double bond drawn as not stated, as it is asked today", () => {
     ["a crossed double bond", "0", "3", 2, [1]],
     ["a wavy bond on one end", "4", "0", 2, [1]],
   ] as const)("%s", async (_name, onEnd, onDouble, isomers, bonds) => {
-    const made = await isomersToMake(chem, block(onEnd, onDouble), undefined, "all");
+    const made = await isomersToMake(null, block(onEnd, onDouble), undefined, "all");
     expect(made.count).toBe(isomers);
     expect(made.open.left.bonds).toEqual(bonds);
   });
 });
 
-describe("the card states how many stereoisomers can be made in 3D, past 32 the most there can be, and offers all only up to 32", () => {
+describe("the card states how many stereoisomers there are, past 32 the most there can be, and offers all only up to 32", () => {
   // (each count by hand: n unlike centres on a chain whose ends differ, 2^n; n centres on a chain the same from both ends, n even,
   //  (2^n + 2^(n/2)) / 2 - the forms that read the same either way round counted once; the inositols, nine)
-  const asked = async (smiles: string, by: ChemClient = chem, which: "all" | "one" = "all") => {
+  const asked = async (smiles: string, by: ChemClient | null = null, which: "all" | "one" = "all") => {
     const block = blockOf(drawnFromSmiles(smiles) as never);
     const made = await isomersToMake(by, block.molblock, undefined, which);
     return { made, words: askWords([openIn(block, made)]) };
   };
-  /** A stand-in that cannot make in 3D the stereoisomers asked for in the places `not` gives (counted from 0), and records each asked. */
-  const making = (not: (k: number) => boolean) => {
-    const calls: unknown[] = [];
+  /** A plugin chosen to find them, scripted: asked for all of them, so many as `finds` - past 32 too many, `finds` the most there can be -, asked for one, one where `makes`; each request's `most` kept. */
+  const finding = (finds: number, makes = true) => {
+    const calls: number[] = [];
     const by = {
-      request: async (_op: string, args: { configured: unknown }) => {
-        calls.push(args.configured);
-        return { isomers: not(calls.length - 1) ? [] : [{ configured: args.configured, smiles: "x" }], free: false };
+      request: async (_op: string, args: { most: number; whole?: boolean }) => {
+        calls.push(args.most);
+        if (args.whole && finds > args.most) return { tooMany: { counted: args.most + 1, bound: finds } };
+        const n = makes ? Math.min(finds, args.most) : 0;
+        return { isomers: Array.from({ length: n }, (_, k) => ({ configured: { centres: [1, 3, 5].map((atom, i) => ({ atom, neighbours: [], sense: (k >> i) & 1 ? 1 : -1 })), doubles: [] }, smiles: `x${k}` })), free: !n };
       },
     } as unknown as ChemClient;
     return { by, calls };
@@ -239,33 +238,24 @@ describe("the card states how many stereoisomers can be made in 3D, past 32 the 
     expect(made.isomers.length).toBe(all ? isomers : 1);
     // (the ten-centre chain's 1024 ways each written: more than the default few seconds on a loaded machine)
   }, 60_000);
-  it("up to 32, states the number that can be made in 3D, and makes all of those: never Meno's count of the drawing", async () => {
-    // (hexane-2,3,4-triol, ends unlike: three unlike centres, 2^3 = 8 by the drawing; the stand-in makes every second one asked, 4 -
-    //  as a bridged ring's bridgeheads go one way only in 3D: the card says 4, Make all 4)
-    const { by, calls } = making((k) => k % 2 === 1);
+  it("states the number a plugin chosen to find them finds, and makes all of those: never Meno's count beside it", async () => {
+    // (hexane-2,3,4-triol, ends unlike: three unlike centres, 2^3 = 8 by the drawing; the plugin finds 4)
+    const { by, calls } = finding(4);
     const { made, words } = await asked("CCC(O)C(O)C(O)C", by);
-    expect(calls).toHaveLength(8);
+    expect(calls).toEqual([32]);
     expect(made.count).toBe(4);
     expect(made.upTo).toBeUndefined();
     expect(made.isomers).toHaveLength(4);
     expect(words.said).toBe("3 stereocentres are drawn without a configuration, so this structure can be any of 4 stereoisomers.");
     expect(words).toMatchObject({ isomers: 4, all: true });
   });
-  it("past 32, Make one makes the first that can be made in 3D, and fails - never made with its stereo free - where none of the 32 tried can", async () => {
-    // (six unlike centres, 64: the stand-in cannot make the first two asked - the third is made, and nothing after it asked)
-    const some = making((k) => k < 2);
+  it("past 32 of a plugin's too, says at most how many and makes one - and fails, never made with its stereo free, where it can make none", async () => {
+    const some = finding(64);
     const { made } = await asked("CCC(O)C(O)C(O)C(O)C(O)C(O)C", some.by, "one");
-    expect(some.calls).toHaveLength(3);
+    expect(some.calls).toEqual([32, 1]);
     expect(made).toMatchObject({ count: 64, upTo: true, free: false });
     expect(made.isomers).toHaveLength(1);
-    // (none it can make: 32 tried, not all 64 - so none is not said to hold none)
-    const none = making(() => true);
-    await expect(asked("CCC(O)C(O)C(O)C(O)C(O)C(O)C", none.by, "one")).rejects.toThrow("its stereoisomers could not be made");
-    expect(none.calls).toHaveLength(32);
-    // (eleven unlike centres, past the ways the count tries: the first way alone asked, and not made - the same)
-    const past = making(() => true);
-    await expect(asked("CCC(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C", past.by, "one")).rejects.toThrow("its stereoisomers could not be made");
-    expect(past.calls).toHaveLength(1);
+    await expect(asked("CCC(O)C(O)C(O)C(O)C(O)C(O)C", finding(64, false).by, "one")).rejects.toThrow("its stereoisomers could not be made");
   });
   it("past the ways the count tries, says at most how many, and makes one", async () => {
     // (tetradecane-3,...,13-undecol, ends unlike: eleven open centres, more than the 2^10 ways counted - the bound 2^11 = 2048, true
@@ -277,6 +267,6 @@ describe("the card states how many stereoisomers can be made in 3D, past 32 the 
     expect(words.all).toBe(false);
     expect(made.isomers.length).toBe(1);
     expect(made.isomers[0].centres.length).toBe(11);
-    expect((await isomersToMake(chem, blockOf(drawnFromSmiles("CCC(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C") as never).molblock, undefined, "one")).isomers.length).toBe(1);
+    expect((await isomersToMake(null, blockOf(drawnFromSmiles("CCC(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C") as never).molblock, undefined, "one")).isomers.length).toBe(1);
   });
 });
