@@ -3651,6 +3651,9 @@ is asked, at hand or not. Pure logic in
     an alkali metal one to another such metal, each held by an atom that is
     no metal: two sodiums across an alkoxide's oxygens. A bond of a metal
     to an alkyl's, an aryl's or a carbonyl's carbon is none of these.
+  - Atoms of which one that is no metal has more than twelve neighbours by
+    distance are a crowd and no molecule - a disordered ion written over all
+    its places. Their orders are not read, and stay unknown.
   - An estimate is no answer where the lengths do not settle it
     (`lib/chem/orderSettled`): where the same hydrogens fit a compound two
     electrons away - a hydroquinone's dianion and its quinone, squarate,
