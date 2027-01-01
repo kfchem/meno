@@ -24,7 +24,7 @@ import { kekuleOrders, AROMATIC_BOND } from "./kekule";
 import { LOCANT_PARENTS, type EntryLocant } from "./locantParents";
 import { aboutLarge, orientations, type Numbered } from "./locantFusion";
 import { vonBaeyer } from "./vonBaeyer";
-import { sharesThreeAtoms } from "./rings";
+import { MACROCYCLE, ringsAlike, sharesThreeAtoms } from "./rings";
 import { CLASS, groupsOf, type Group } from "./locantGroups";
 
 /** A locant as written: its base ("1", "4a", "2'") and a superscript where it has one (pyrene's 3a with a superscript 1). */
@@ -303,18 +303,23 @@ function twoRingFused(c: Ctx, sys: { atoms: number[]; rings: number[] }): Candid
  * P-44.2.2.2): numbered von Baeyer's way here and said (`bridged fused`). Null for a fused or spiro system.
  */
 function vonBaeyerKind(c: Ctx, sys: { atoms: number[]; rings: number[] }): "von Baeyer" | "bridged fused" | null {
-  const rings = sys.rings.map((k) => c.rings[k]);
-  const sharedAtoms = (r: readonly number[], s: readonly number[]) => r.filter((a) => s.includes(a)).length;
+  // (every small ring of the smallest sets there can be: which of twistane's six-membered rings are in one of them hangs on the order of its atoms)
+  const own = sys.rings.map((k) => c.rings[k]);
+  const rings = [...ringsAlike(own.filter((r) => r.length < MACROCYCLE), c.around), ...own.filter((r) => r.length >= MACROCYCLE)];
   let bridged = false;
   let fusedLarge = false;
   let sharesBond = false;
   for (let i = 0; i < rings.length; i++) {
     for (let j = i + 1; j < rings.length; j++) {
-      const n = sharedAtoms(rings[i], rings[j]);
-      if (sharesThreeAtoms(rings[i], rings[j])) bridged = true;
-      if (n === 2) {
+      const shared = rings[i].filter((a) => rings[j].includes(a));
+      // (two atoms with no bond between them: a ring over the bridgeheads of another)
+      if (sharesThreeAtoms(rings[i], rings[j]) || (shared.length === 2 && c.bondIndex(shared[0], shared[1]) < 0)) bridged = true;
+      else if (shared.length === 2) {
         sharesBond = true;
-        if (rings[i].length >= 5 && rings[j].length >= 5) fusedLarge = true;
+        // (a bridge is of atoms, P-25.4.1.2: where a bond more holds the two together, as in twistane, no fused system is left without one)
+        const both = new Set([...rings[i], ...rings[j]]);
+        const bonds = [...both].reduce((n, a) => n + c.around[a].filter((b) => b > a && both.has(b)).length, 0);
+        if (rings[i].length >= 5 && rings[j].length >= 5 && bonds === both.size + 1) fusedLarge = true;
       }
     }
   }

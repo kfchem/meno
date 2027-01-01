@@ -939,7 +939,14 @@ class Writer {
       const laid = groups.map((g, i) => this.placed(row, held[i], g));
       if (laid.some((l) => !l)) continue;
       const locants = held.map((a) => w.locants[w.atoms.indexOf(a)]);
-      const sorted = groups.map((_, i) => i).sort((p, q) => byLocant(locants[p], locants[q]));
+      // (of two on one carbon the nitrogen with more groups is N and the other N', then the one whose group is cited first, P-14.4 (f), (g))
+      const on = (i: number) => laid[i]!.filter((a) => this.m.atoms[a].el === "N").flatMap((a) => this.near[a].filter((n) => n.to !== held[i] && !groups[i].atoms.includes(n.to)).map((n) => this.part(n.to, a))).sort(byLetters);
+      const beside = (p: number, q: number) => {
+        if (held[p] !== held[q]) return 0;
+        const [x, y] = [on(p), on(q)];
+        return y.length - x.length || (x.map((part, i) => byLetters(part, y[i])).find((d) => d) ?? 0);
+      };
+      const sorted = groups.map((_, i) => i).sort((p, q) => byLocant(locants[p], locants[q]) || beside(p, q));
       const spots = sorted.flatMap((i) => f.atoms.flatMap((a, k) => (a.el === "N" && a.h > 0 ? [{ atom: laid[i]![k], locant: groups.length === 1 ? "N" : w.atoms.length > 1 ? `N${locants[i]}` : `N${"'".repeat(sorted.indexOf(i))}` }] : [])));
       return { row, n: groups.length, locants: sorted.map((i) => locants[i]), atoms: laid.flatMap((l) => l!), spots };
     }
@@ -1040,20 +1047,47 @@ class Writer {
     if (!mine.length) for (const [i, a] of this.m.atoms.entries()) if (a.el === "C" && !this.cumulated(i)) mine.push({ ...parents[0], atoms: [i] });
     const named = (mine.length ? mine : parents).map((w) => ({ w, n: this.unit(w, null, null) }));
     const best = this.best(named.map((n) => n.n));
-    const { w } = named.find((n) => n.n.text === best.text)!;
-    const esters = w.principal.filter((g) => g.away != null);
+    const ways = named.flatMap((n) => (n.n.text === best.text ? [n.w] : []));
+    const [w] = ways;
     const acids = this.naming.acids;
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
     const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
-    if (!esters.length) return { name: best.text, sure };
+    if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
-    const items = esters.map((g): Item => {
-      const held = g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.find((a) => a === g.at)!;
-      return { locant: w.locants[w.atoms.indexOf(held)], part: this.part(g.away!, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) };
+    const itemsOf = (way: Way) => way.principal.flatMap((g): Item[] => {
+      if (g.away == null) return [];
+      const held = g.carbon != null && way.atoms.includes(g.carbon) ? g.carbon : way.atoms.find((a) => a === g.at)!;
+      return [{ locant: way.locants[way.atoms.indexOf(held)], part: this.part(g.away, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) }];
     });
-    const words = apart(items, best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
-    return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure) };
+    // (an acid numbered alike from either end: the low locant goes to the group cited first, as with prefixes, P-14.4 (g); of two acids alike, the
+    // one whose group is the earlier in alphanumerical order, as of two parents, P-45.5)
+    const cited = (way: readonly Item[]) => way.slice().sort((p, q) => byLetters(p.part, q.part) || byLocant(p.locant, q.locant));
+    const each = ways.map(itemsOf).map(cited);
+    const items = each.reduce((p, q) => {
+      const by = [(i: number) => byLocant(q[i].locant, p[i].locant), (i: number) => byLetters(q[i].part, p[i].part)];
+      return (by.map((f) => p.map((_, i) => (q[i] ? f(i) : 0)).find((d) => d)).find((d) => d) ?? 0) < 0 ? q : p;
+    });
+    const unlike = each.some((way) => way.some((x, i) => x.part.text !== items[i].part.text));
+    // (two places that are alike in the acid need not be told apart: "ethyl methyl benzene-1,3-dicarboxylate", P-15.2.1.2)
+    const esters = w.principal.filter((g) => g.away != null);
+    const alike = esters.length === 2 && items[0].part.text !== items[1].part.text && this.alikeIn(w, esters);
+    const placed = (best.count > 0 || w.kind === "ring" || /\d/.test(best.text)) && alike !== true;
+    return { name: `${apart(items, placed)} ${best.text}`, sure: sure && !unlike && alike !== "open" && items.every((i) => i.part.sure) };
+  }
+
+  /** Whether two esters of an acid stand in places that are alike: the acid with one of them marked is the acid with the other marked. With centres in the acid that is not settled here. */
+  private alikeIn(w: Way, [p, q]: Way["principal"]): boolean | "open" {
+    const reached = new Set(w.atoms);
+    for (const a of reached) for (const n of this.near[a]) if (n.to !== p.away && n.to !== q.away) reached.add(n.to);
+    const kept = [...reached];
+    const marked = (on: number, other: number) => {
+      const all = [...kept, on];
+      const atoms = all.map((a): IdentityInput["atoms"][number] => (a === on ? { el: "F", charge: 0, hs: 0 } : { el: this.m.atoms[a].el, charge: this.m.atoms[a].charge, hs: (this.m.atoms[a].hs ?? 0) + this.near[a].filter((n) => !all.includes(n.to)).length }));
+      const bonds = this.m.bonds.filter((b) => all.includes(b.a) && all.includes(b.b) && !(b.a === other || b.b === other)).map((b) => ({ a: all.indexOf(b.a), b: all.indexOf(b.b), order: b.order }));
+      return identity({ atoms, bonds }).text;
+    };
+    return marked(p.away!, q.away!) === marked(q.away!, p.away!) && (!kept.some((a) => this.centres.has(a)) || "open");
   }
 
   /** The first principal group of the parent. */
@@ -1356,7 +1390,8 @@ function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass
       const plain = s.none === say.noSteroid || !("none" in other) ? other : s;
       const turned = "none" in plain && plain.none === say.mirrored && s.none === say.noSteroid;
       const own = turned ? naturalOf(mirrorOf(m)) : plain;
-      if (!("none" in own)) return { name: (turned ? MIRROR : "") + new Writer(own.m, false, undefined, true).onSteroid({ ...own.s, natural: true }), sure: false, of: "terpene or alkaloid", operations: own.s.operations };
+      // (tropinone laid on its parent the other way round is its own mirror image, and no "ent-")
+      if (!("none" in own)) return { name: (turned && identity(own.m).text !== identity(m).text ? MIRROR : "") + new Writer(own.m, false, undefined, true).onSteroid({ ...own.s, natural: true }), sure: false, of: "terpene or alkaloid", operations: own.s.operations };
       if (own.none !== say.noSteroid) return own;
       const sugar = s.none === say.noSteroid ? carbohydrateDrafted(m) : null;
       if (!sugar || "none" in sugar) return sugar ?? s;
