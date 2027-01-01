@@ -19,6 +19,22 @@ describe("places and parts a name says", () => {
     ["androstenol", "5alpha-androst-16-en-3alpha-ol"],
     ["androstadienone", "androsta-4,16-dien-3-one"],
   ])("reads %s as %s", (name, as) => expect(first(name)).toBe(first(as)));
+  // (as many places as groups, and none for the methyl: each place holds the whole group, and nothing is left out)
+  it.each([
+    ["2-methyl-3-hydroxy-4,5-dihydroxymethylpyridine", "Cc1ncc(CO)c(CO)c1O"],
+    ["2,5-dihydroxymethylfuran", "OCc1ccc(CO)o1"],
+    ["2,6-dibromomethylpyridine", "BrCc1cccc(CBr)n1"],
+    ["9,10-dichloromethylanthracene", "ClCc1c2ccccc2c(CCl)c2ccccc12"],
+    ["1,4-dihydroxymethylbenzene", "OCc1ccc(CO)cc1"],
+    ["2,4,6-trihydroxymethylphenol", "OCc1cc(CO)c(O)c(CO)c1"],
+  ])("puts the whole group on each place: %s", (name, smiles) => expect(first(name)).toBe(is(smiles)));
+  // (the methyl of a benzene ring is at 1 where no other group is said to be there; a chain takes the methyl into itself)
+  it.each([
+    ["3,4-dihydroxymethylbenzene", "Cc1ccc(O)c(O)c1"],
+    ["2,4-dichloromethylbenzene", "Cc1ccc(Cl)cc1Cl"],
+    ["1,2-dichloromethylpropane", "CC(C)(Cl)CCl"],
+    ["3,4-dihydroxy-5-methylpyridine", "Cc1cncc(O)c1O"],
+  ])("leaves the methyl by itself: %s", (name, smiles) => expect(first(name)).toBe(is(smiles)));
   it("keeps a side and a place the name says itself", () => {
     expect(first("5beta-campestan-3beta-ol")).not.toBe(first("campestanol"));
     expect(first("5alpha-campestanol")).toBe(first("campestanol"));

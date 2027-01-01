@@ -237,6 +237,15 @@ export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thio
 const ETHANOLS = ["chloro", "bromo", "fluoro", "iodo", "mercapto", "methoxy", "ethoxy", "butoxy", "phenoxy", "amino"].map((w) => [`${w}ethanol`, `2-${w}ethan-1-ol`]);
 const TRIHALO = ["fluoro", "chloro", "bromo"].map((w) => [`tri${w}ethanol`, `2,2,2-tri${w}ethan-1-ol`]);
 /**
+ * As many places as groups before "hydroxymethyl" and its like, and the methyl with none ("4,5-dihydroxymethylpyridine"): each place holds the
+ * whole group, bis(hydroxymethyl), and nothing is left out (P-14.3.4). Not "diaminomethyl" or "difluoromethyl", which are as often two groups
+ * and a methyl, or one group.
+ */
+export const WHOLE_ON_EACH = /(^|[^\d,'])(\d+'*,\d+'*-di|\d+'*,\d+'*,\d+'*-tri)((?:hydroxy|chloro|bromo|iodo)methyl)(?=-\d|(?!amino|oxy|thio(?!ph)|sulf|idene|ene|phen(?!ol))[a-z])/i;
+/** The end of a name whose methyl is at 1, where the name says nothing else to be there. */
+export const TOLUENE = /methylbenzene$/i;
+
+/**
  * Names without places that are in general use for one of the compounds they can mean (P-14.3.4): that one is given first, and the others after it. And
  * words of the rules for rings that are better known as something else: "thioxolone" is the drug first, and then the ketones of oxathiole.
  */
