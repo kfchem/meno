@@ -54,7 +54,8 @@ export function boundThrough(all: readonly { el: string; charge?: number; hs?: n
 export type FaceApart = { el: string; metal: number; atoms: number[] };
 
 /** Of each metal bound to a ring or chain through all its atoms (`bound`), on one face of it: it and those atoms, where the other face would be another molecule (`identity`, its double bonds left out: they may stand either way round) - a ferrocene of two unlike groups side by side. */
-export function facesOf(input: IdentityInput, bound: readonly Pick<Bound, "metal" | "atoms">[], places: readonly Place[]): FaceApart[] {
+/** (`untold`: called where a face's two sides write two texts and the search of one ran out of steps, so that they may be one: not given as one apart) */
+export function facesOf(input: IdentityInput, bound: readonly Pick<Bound, "metal" | "atoms">[], places: readonly Place[], untold: () => void = () => {}): FaceApart[] {
   if (!bound.length) return [];
   const around: number[][] = input.atoms.map(() => []);
   for (const b of input.bonds) { around[b.a].push(b.b); around[b.b].push(b.a); }
@@ -69,10 +70,18 @@ export function facesOf(input: IdentityInput, bound: readonly Pick<Bound, "metal
   });
   const text = (turned: number) => {
     const faces = new Map(bound.flatMap((r, k) => seen(r, k === turned ? -1 : 1)));
-    return identity({ atoms: input.atoms.map((a, i) => (faces.has(i) ? { ...a, tetra: faces.get(i)! } : a)), bonds: input.bonds.map((b) => ({ a: b.a, b: b.b, order: 1 as const })) }).text;
+    return identity({ atoms: input.atoms.map((a, i) => (faces.has(i) ? { ...a, tetra: faces.get(i)! } : a)), bonds: input.bonds.map((b) => ({ a: b.a, b: b.b, order: 1 as const })) });
   };
   const as = text(-1);
-  return bound.flatMap((r, k) => (text(k) === as ? [] : [{ el: input.atoms[r.metal].el, metal: r.metal, atoms: [...r.atoms] }]));
+  return bound.flatMap((r, k) => {
+    const turned = text(k);
+    if (turned.text === as.text) return [];
+    if (!turned.complete || !as.complete) {
+      untold();
+      return [];
+    }
+    return [{ el: input.atoms[r.metal].el, metal: r.metal, atoms: [...r.atoms] }];
+  });
 }
 
 /**

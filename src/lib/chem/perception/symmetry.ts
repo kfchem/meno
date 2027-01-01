@@ -309,7 +309,7 @@ export function symmetryClasses(input: SymmetryInput): number[] {
  * orbits split - finer, never wrongly joined.
  */
 export function symmetryOrbits(input: SymmetryInput): { orbit: number[]; automorphisms: number[][]; complete: boolean } {
-  return orbitsOf(classed(input));
+  return oneQuestion(() => orbitsOf(classed(input)));
 }
 
 /** `symmetryOrbits` of what `classed` or `classedNow` worked out. */
@@ -324,7 +324,7 @@ function orbitsOf(known: Classed): { orbit: number[]; automorphisms: number[][];
     const k = find(a);
     least.set(k, Math.min(least.get(k) ?? Infinity, found.r[a]));
   }
-  return { orbit: Array.from({ length: n }, (_, a) => least.get(find(a))!), automorphisms: found.symmetries, complete: !found.cut };
+  return { orbit: Array.from({ length: n }, (_, a) => least.get(find(a))!), automorphisms: found.symmetries, complete: !found.cut && !ranOut() };
 }
 
 /**
@@ -363,8 +363,10 @@ export function canonicalText(input: SymmetryInput): string {
  * molecule written out, so two molecules are never written the same.
  */
 export function canonicalWritten(input: SymmetryInput): { text: string; complete: boolean } {
-  const found = searched(classed(input));
-  return { text: found.text, complete: !found.cut };
+  return oneQuestion(() => {
+    const found = searched(classed(input));
+    return { text: found.text, complete: !found.cut && !ranOut() };
+  });
 }
 
 /**
@@ -375,10 +377,12 @@ export function canonicalWritten(input: SymmetryInput): { text: string; complete
  * how many times it took an atom first, of those it has (`settleBudget`).
  */
 export function canonicalSearched(input: SymmetryInput): { text: string; ranks: number[]; automorphisms: number[][]; complete: boolean; asked: number; steps: number } {
-  const known = classed(input);
-  const before = known.cost.asked;
-  const found = searched(known);
-  return { text: found.text, ranks: found.r, automorphisms: found.symmetries, complete: !found.cut, asked: known.cost.asked - before, steps: found.steps };
+  return oneQuestion(() => {
+    const known = classed(input);
+    const before = known.cost.asked;
+    const found = searched(known);
+    return { text: found.text, ranks: found.r, automorphisms: found.symmetries, complete: !found.cut && !ranOut(), asked: known.cost.asked - before, steps: found.steps };
+  });
 }
 
 /**
@@ -530,14 +534,70 @@ const unconfigured = (input: SymmetryInput): SymmetryInput => ({
 const settleBudget = (n: number, more: boolean) => 200 + 20 * n + (more ? n * n : 0);
 
 /**
+ * One question about a structure - its identity, its reading out of 3D - and all the searches it asks: each has its own limit
+ * (`settleBudget`), and together they have `QUESTION`. `left`: what is left of that; `out`: whether a search was cut for want of it;
+ * `kept`: what a search of more than `SHORT` steps found, by what was asked, for the same is asked again and again (a metal's
+ * arrangement with each of the others' in turn).
+ */
+type Question = { left: number; out: boolean; kept: Map<string, Found> };
+let question: Question | null = null;
+
+/**
+ * What all the searches of one question take together at most, counted in atoms gone through: each step goes through all of them, so
+ * the same count is the same work whatever the structure's size, and the same answer on every machine. Far more than any structure of the
+ * tests asks; a crystal's cluster of hundreds of atoms, each of its many places asked in turn, could ask for minutes.
+ */
+const QUESTION = 25_000_000;
+/** What a question keeps of its searches at most. */
+const KEPT = 256;
+
+/**
+ * `ask` as one question: every search made in it, by whatever it calls, is counted together (`QUESTION`). One asked within another is a
+ * part of that one. Where the count runs out every search left is cut at its first way, and all that says whether it is `complete` says
+ * that it is not (`ranOut`).
+ */
+export function oneQuestion<T>(ask: () => T): T {
+  if (question) return ask();
+  question = { left: QUESTION, out: false, kept: new Map() };
+  try {
+    return ask();
+  } finally {
+    question = null;
+  }
+}
+
+/** Whether the question being asked has run out of its steps (`oneQuestion`): what it found since may be finer than the truth. */
+export const ranOut = (): boolean => !!question?.out;
+
+/** A search counted to the question being asked: `steps` at most, or what is left; one cut for want of those says so there. */
+function counted(n: number, most: number, search: (most: number) => Found): Found {
+  if (!question) return search(most);
+  const left = Math.floor(question.left / Math.max(n, 1));
+  const found = search(Math.min(most, left));
+  question.left = Math.max(0, question.left - n * found.steps);
+  if (found.cut && left < most) question.out = true;
+  return found;
+}
+
+/** `searched`, what the question being asked found of the very same before taken from there. */
+function searched(known: Classed): Found {
+  const kept = question?.kept;
+  const before = kept?.size ? kept.get(JSON.stringify(known.input)) : undefined;
+  if (before) return before;
+  const found = searchedNow(known);
+  if (kept && !ranOut() && found.steps > SHORT && kept.size < KEPT) kept.set(JSON.stringify(known.input), found);
+  return found;
+}
+
+/**
  * The search of what `classed` worked out. A structure in several parts is searched with what each part's own search says of it
  * (`symmetriesOfParts`): eight like molecules, each of its own few alike atoms, are otherwise tried against each other in every
  * way there is, twice as many for each more of them. One in one part, with the symmetries its end atoms show (`endsAlike`). The order,
  * the text and the orbits are those of the plain search, where that one runs its course.
  */
-function searched({ rank, first, withStereo, input }: Classed): Found {
+function searchedNow({ rank, first, withStereo, input }: Classed): Found {
   const { ends, swaps } = endsKnown(input);
-  return search(rank, input.atoms.length, withStereo, writer(input, first), ends, symmetriesOfParts(input) ?? swaps, input.alikeByFirst);
+  return search(rank, input.atoms.length, withStereo, writer(input, first), ends, symmetriesOfParts(input) ?? swaps, () => saidTogether(input), input.alikeByFirst);
 }
 
 /** A symmetry by the atoms it moves alone, each with the one it is taken onto: every other atom stays. */
@@ -616,7 +676,7 @@ function symmetriesOfParts(input: SymmetryInput): Moved[] | null {
   for (const { atoms, own } of parts) {
     const { rank, first, withStereo } = classedNow(own);
     const { ends, swaps } = endsKnown(own);
-    const found = search(rank, atoms.length, withStereo, writer(own, first), ends, swaps, own.alikeByFirst);
+    const found = search(rank, atoms.length, withStereo, writer(own, first), ends, swaps, () => saidTogether(own), own.alikeByFirst);
     for (const g of found.symmetries) symmetries.push(g.flatMap((b, a) => (a === b ? [] : [[atoms[a], atoms[b]] as const])));
     const order = new Array<number>(atoms.length);
     found.r.forEach((p, a) => (order[p] = atoms[a]));
@@ -626,6 +686,26 @@ function symmetriesOfParts(input: SymmetryInput): Moved[] | null {
   }
   return symmetries;
 }
+
+/**
+ * The atoms whose ranks anything said of the structure reads together - a bond's two, a centre with its neighbours, a double bond's, an
+ * axis's or a run's ends with theirs, a metal with its donors, an atom with its pi system: whatever a refinement asks of an atom, and
+ * whatever is written of one, turns on the ranks within one of these alone.
+ */
+function saidTogether(input: SymmetryInput): number[][] {
+  const adj = adjacency(input);
+  const ends = (u: number, v: number, refs: readonly number[]) => [u, v, across(adj, u, v), across(adj, v, u), ...refs, ...[u, v].flatMap((x) => adj[x].map((e) => e.to))];
+  return [
+    ...input.bonds.map((b) => (b.stereo ? ends(b.a, b.b, b.stereo.refs) : [b.a, b.b])),
+    ...input.atoms.flatMap((a, i) => [...(a.tetra ? [[i, ...a.tetra.neighbours.filter((m) => m >= 0)]] : []), ...(a.pi?.length ? [[i, ...a.pi]] : [])]),
+    ...[...(input.axes ?? []), ...(input.cumulated ?? [])].map((x) => ends(x.atoms[0], x.atoms[1], x.refs)),
+    ...(input.arrangements ?? []).map((x) => [x.metal, ...x.pairs.flat()]),
+    ...(input.shaped ?? []).map((x) => [x.metal, ...x.sites]),
+  ];
+}
+
+/** The steps of a search so short that asking whether a way is gone already costs more than going it: nearly every structure's. */
+const SHORT = 50;
 
 /** What a search finds: the order that writes the molecule least, and that text; the symmetries met; whether it ran out of steps, and how many it took. */
 type Found = { r: number[]; text: string; symmetries: number[][]; cut: boolean; steps: number };
@@ -642,11 +722,19 @@ type Found = { r: number[]; text: string; symmetries: number[][]; cut: boolean; 
  * `known`: symmetries worked out beforehand - the end atoms' swaps, or those of a structure in several parts (`symmetriesOfParts`). An
  * atom one of them takes onto one tried, every rank kept, is not tried. And an atom is followed first down one way only: where that
  * writes what a way already gone wrote, a symmetry takes the one onto the other and with it every way on from there, so none of them is
- * gone again. All three leave out only orders that write what one kept writes, so the least is the same, and the first order that writes
- * it; only the steps are fewer. With `known` null none of the three is done (`atomByAtom`). `more`: more steps (`settleBudget`).
+ * gone again. All four leave out only orders that write what one kept writes, or more, so the least is the same, and the first order that writes
+ * it; only the steps are fewer. And where two ways come to ranks that differ only at atoms each alone in its class, and not at one that
+ * is said together with an atom still alike another (`together`: `saidTogether`), every way on from the one is a way on from the other,
+ * and what they write differs by the same: so the second is not gone, its least is the first's with those atoms in their places. (Rings
+ * whose two arms are alike, one after another in a chain, each choose by themselves: else each of them doubles the ways.) With `known`
+ * null none of the four is done (`atomByAtom`). `more`: more steps (`settleBudget`).
  */
-function search(start: number[], n: number, refined: Refining, writes: (r: number[]) => string, ends: readonly number[][], known: readonly Moved[] | null, more = false): Found {
-  const most = settleBudget(n, more);
+function search(start: number[], n: number, refined: Refining, writes: (r: number[]) => string, ends: readonly number[][], known: readonly Moved[] | null, together: () => number[][], more = false): Found {
+  return counted(n, settleBudget(n, more), (most) => searchOf(most, start, n, refined, writes, ends, known, together));
+}
+
+/** `search`, of `most` steps. */
+function searchOf(most: number, start: number[], n: number, refined: Refining, writes: (r: number[]) => string, ends: readonly number[][], known: readonly Moved[] | null, together: () => number[][]): Found {
   let budget = most;
   let cut = false;
   // (each text written on the ways gone from here, with the order that wrote it)
@@ -689,12 +777,45 @@ function search(start: number[], n: number, refined: Refining, writes: (r: numbe
     q.forEach((v, a) => (at[v] = a));
     return p.map((v) => at[v]);
   };
+  // (the ranks every way from which has been gone, with what was found; `keyed` by what the ways on from there turn on, once it is asked)
+  let gone: { from: number[]; leaf: Leaf }[] = [];
+  const keyed = new Map<string, { from: number[]; leaf: Leaf }>();
+  let units: number[][] | null = null;
+  const openIn = (r: readonly number[]): Uint8Array => {
+    const many = new Int32Array(n);
+    for (const v of r) many[v]++;
+    return Uint8Array.from(r, (v) => (many[v] > 1 ? 1 : 0));
+  };
+  const turnsOn = (r: readonly number[]): string => {
+    const open = openIn(r);
+    const read = open.slice();
+    for (const u of (units ??= together())) if (u.some((x) => open[x])) for (const x of u) read[x] = 1;
+    return r.map((v, x) => (read[x] ? v : "")).join();
+  };
+  const goneAlike = (r: number[]): Leaf | null => {
+    for (const g of gone) {
+      const key = turnsOn(g.from);
+      if (!keyed.has(key)) keyed.set(key, g);
+    }
+    gone = [];
+    const was = keyed.get(turnsOn(r));
+    if (!was) return null;
+    budget--;
+    const open = openIn(r);
+    const at = new Array<number>(n);
+    was.from.forEach((v, x) => (at[v] = x));
+    const order = r.map((v, x) => was.leaf.r[open[x] ? x : at[v]]);
+    const text = writes(order);
+    return { text, r: order, symmetries: [], texts: new Map([[text, order]]) };
+  };
   // (`ready`: the ranks along the first way on from here, where they are worked out already)
   const search = (r: number[], ready: readonly number[][] = []): Leaf => {
     if (classes(r) === n) {
       const text = writes(r);
       return { text, r, symmetries: [], texts: new Map([[text, r]]) };
     }
+    const met = known && most - budget > SHORT && (gone.length || keyed.size) ? goneAlike(r) : null;
+    if (met) return met;
     const cell = cellOf(r);
     // (the atoms any symmetry found here takes onto each other, as one)
     const root = r.map((_, i) => i);
@@ -737,7 +858,9 @@ function search(start: number[], n: number, refined: Refining, writes: (r: numbe
         join(g);
       }
     }
-    return { text: best!.text, r: best!.r, symmetries, texts };
+    const leaf = { text: best!.text, r: best!.r, symmetries, texts };
+    if (known && !cut) gone.push({ from: r, leaf });
+    return leaf;
   };
   const found = search(endsParted(start));
   const whole = (moved: Moved) => {
