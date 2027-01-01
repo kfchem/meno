@@ -2,7 +2,7 @@
 import { CHANGES_PARENT, ESTER_WORDS, GROUPS, INVERTED, MANY, OLDER_SPELLING, PLACED_ESTER, STEROID_ACIDS, STEROID_NAMES, STERYLS, type SteroidName } from "./table/steroidNames";
 import { TAKEN_OUT } from "./table/stereoparents";
 
-const longest = (words: Readonly<Record<string, unknown>>) => Object.keys(words).sort((a, b) => b.length - a.length).join("|");
+const longest = (words: Readonly<Record<string, unknown>>) => Object.keys(words).sort((a, b) => b.length - a.length).map((w) => w.replace(/[()]/g, "\\$&")).join("|");
 const SIDE = "(?:alpha|beta)";
 const NAMES = new RegExp(`^(\\S*?)(${longest(STEROID_NAMES)})(?: (.+))?$`);
 const ACIDS = new RegExp(`^((?:\\S+ )*?)(\\S*?)(${longest(STEROID_ACIDS)})(ic acid(?: .+)?|ate)$`);

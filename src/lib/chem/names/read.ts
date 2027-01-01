@@ -242,7 +242,7 @@ function configured(p: Piece, name: string): IdentityInput {
       if (next == null && others.length > 1) stop(say.notACentre(side, label));
       const drawn = s.hands.find((h) => h.atom === atom && h.side);
       const hand = drawn ? { ...drawn, volume: (drawn.side === side ? drawn.volume : -drawn.volume) as 1 | -1 } : handOfSide(s.rings, atom, next ?? others[0] ?? -1, side, near[atom]);
-      if (!hand) return stop(say.notACentre(side, label));
+      if (!hand) return stop(s.open?.includes(atom) ? say.openedSide(label) : say.notACentre(side, label));
       const volume = side === "\u03be" ? 0 : ofL(hand);
       if (said.has(atom) && said.get(atom) !== volume) stop(say.twoSides(String(parseInt(locant, 10))));
       said.set(atom, volume);

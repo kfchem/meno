@@ -1,14 +1,15 @@
 /** A steroid's parent as a name has it: its skeleton, numbers and hands, with atoms taken out (nor) and put in (homo) before it (P-101.3.1, P-101.3.2). */
 import { CLASS_SKELETONS } from "../perception/classSkeletons";
 import { AS_STEROIDS, DRAWN_SIDE, NATURAL_PARENTS, RINGS_OF } from "./table/naturalParents";
+import { opened, openingAt, type Closed, type Opening } from "./openedSteroids";
 import { HAND_AS, LAST_OF_RING, OLDER_NUMBERS, PUT_IN, SIDES, STEROID_RINGS, TAKEN_OUT } from "./table/stereoparents";
 
 /** Three neighbours of a centre and the sign of the volume they span; a neighbour that is not there is its hydrogen's place. */
 export type Hand3 = { atom: number; neighbours: number[]; volume: 1 | -1; /** The side it has in the parent's figure, where no ring says it. */ side?: string };
-export type Stereoparent = { els: string[]; locants: string[]; bonds: { a: number; b: number; order: number }[]; hands: Hand3[]; /** Anticlockwise, seen from the beta side. */ rings: number[][] };
+export type Stereoparent = { els: string[]; locants: string[]; bonds: { a: number; b: number; order: number }[]; hands: Hand3[]; /** Anticlockwise, seen from the beta side. */ rings: number[][]; /** The ends of a bond "cyclo" makes. */ closed?: Closed[]; /** The atoms no side is said of: an opened ring's. */ open?: number[] };
 export type Face = { locant: string; side: string };
 /** What stands before the parent's word: the sides of its own atoms, atoms taken out and put in. */
-export type Change = { out: string } | { into: string };
+export type Change = { out: string } | { into: string } | Opening;
 
 const SIDE = "(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])";
 export const sideOf = (s: string) => SIDES[s.replace("-", "")] ?? s;
@@ -21,6 +22,8 @@ export function beforeParent(low: string, at: number): { faces: Face[]; changes:
   const [faces, changes]: [Face[], Change[]] = [[], []];
   for (let end = at; ; ) {
     FACES.lastIndex = CHANGE.lastIndex = end;
+    const o = openingAt(low, end);
+    if (o) { changes.push(o.change); end = o.end; continue; }
     const f = FACES.exec(low);
     const c = f ? null : CHANGE.exec(low);
     if (f)
@@ -50,13 +53,24 @@ export function stereoparentOf(name: string, changes: readonly Change[]): Stereo
   const near = (i: number) => bonds.flatMap(({ a, b }) => (a === i ? [b] : b === i ? [a] : []));
   const instead = (centre: number, was: number, now: number) => (hands = hands.map((h) => (h.atom === centre ? { ...h, neighbours: h.neighbours.map((n) => (n === was ? now : n)) } : h)));
   const gone: number[] = [];
+  const open: number[] = [];
+  let closed: Closed[] | undefined;
   for (const c of changes) {
+    if (!("out" in c || "into" in c)) {
+      const now = opened({ els, locants, bonds, hands, rings, closed }, c, rings.length === 4 && !RINGS_OF[name]);
+      if (!now) return null;
+      ({ bonds, hands, rings, closed } = now);
+      now.locants.forEach((l, i) => (locants[i] = l));
+      gone.push(...now.gone);
+      open.push(...now.open);
+      continue;
+    }
     const said = "out" in c ? c.out : c.into;
     const lettered = /^[a-d]$/.test(said);
     const last = lettered ? LAST_OF_RING[said as "a"] : 0;
     if ("out" in c) {
       const i = locants.indexOf(lettered ? String(last === 17 && near(locants.indexOf("17")).length > 2 ? 16 : last) : said);
-      const n = i < 0 ? [] : near(i);
+      const n = i < 0 || open.includes(i) || closed ? [] : near(i);
       if (!n.length || n.length > 2 || els[i] !== "C") return null;
       bonds = bonds.filter((b) => b.a !== i && b.b !== i);
       if (n.length === 2) {
@@ -72,7 +86,7 @@ export function stereoparentOf(name: string, changes: readonly Change[]): Stereo
       const after = lettered ? String(last) : said.replace(/[a-z]$/, "");
       const i = locants.indexOf(after);
       const locant = `${after}a`;
-      if (i < 0 || locants.includes(locant) || /[b-z]$/.test(said) && !lettered) return null;
+      if (i < 0 || open.includes(i) || closed || locants.includes(locant) || /[b-z]$/.test(said) && !lettered) return null;
       const k = els.push("C") - 1;
       locants.push(locant);
       const ring = rings.find((r) => r.includes(i) && r.filter((x) => near(i).includes(x)).length === 2 && near(i).filter((x) => rings.some((q) => q.includes(x))).length === 2);
@@ -90,7 +104,7 @@ export function stereoparentOf(name: string, changes: readonly Change[]): Stereo
   }
   const kept = els.map((_, i) => i).filter((i) => !gone.includes(i));
   const to = (i: number) => kept.indexOf(i);
-  return { els: kept.map((i) => els[i]), locants: kept.map((i) => locants[i]), bonds: bonds.map((b) => ({ a: to(b.a), b: to(b.b), order: b.order })), hands: hands.map((h) => ({ ...h, atom: to(h.atom), neighbours: h.neighbours.map(to) })), rings: rings.map((r) => r.map(to)) };
+  return { els: kept.map((i) => els[i]), locants: kept.map((i) => locants[i]), bonds: bonds.map((b) => ({ a: to(b.a), b: to(b.b), order: b.order })), hands: hands.map((h) => ({ ...h, atom: to(h.atom), neighbours: h.neighbours.map(to) })), rings: rings.map((r) => r.map(to)), ...(open.length ? { open: open.map(to) } : {}), ...(closed ? { closed: closed.map((c) => ({ ...c, atom: to(c.atom), next: to(c.next) })) } : {}) };
 }
 
 /** Every way a place of the parent can be written, with the side it says: 17, "17\u03b2", "17b" where there is no atom 17b. */
@@ -111,9 +125,9 @@ export function placesOf({ locants }: Stereoparent): { places: [string, number][
 
 /** What a side makes of a ring's centre: the neighbours before and after it in its ring, then what is on that side; or null off the rings A to D. */
 export function handOfSide(rings: readonly number[][], atom: number, next: number, side: string, near: readonly number[]): Hand3 | null {
-  const ring = rings.find((r) => r.includes(atom) && !r.includes(next));
+  const beside = (r: readonly number[]) => [r[(r.indexOf(atom) + r.length - 1) % r.length], r[(r.indexOf(atom) + 1) % r.length]];
+  const ring = rings.find((r) => r.includes(atom) && !beside(r).includes(next));
   if (!ring) return null;
-  const k = ring.indexOf(atom);
-  const two = [ring[(k + ring.length - 1) % ring.length], ring[(k + 1) % ring.length]];
+  const two = beside(ring);
   return { atom, neighbours: [...two, next, near.find((n) => n !== next && !two.includes(n)) ?? -1], volume: side === SIDES.beta ? -1 : 1 };
 }
