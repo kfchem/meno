@@ -3,7 +3,7 @@
  * written again as the base with the sugar's group on it, "9-(2-deoxy-beta-D-ribofuranosyl)adenine", and the sugars' reader reads that.
  */
 import { identity, type IdentityInput } from "../identity";
-import { readSmiles } from "../smiles";
+import { inputOf } from "./letters";
 import * as say from "./refusals";
 import { sugarNamed } from "./sugars";
 import { CARBONATE, CYCLIC, HYDROGENS, NO_HYDROGEN, NUCLEOSIDES, NUCLEOTIDES, PHOSPHATE, PHOSPHATES, RIBOSYL, THIO } from "./table/nucleosides";
@@ -183,11 +183,6 @@ function sorted(front: string, sugar: string[], base: string[], bare: Set<number
     sugar[i] = s.replace(/^(\d)-S-/, "$1-O-");
     return true;
   });
-}
-
-function inputOf(line: string): IdentityInput {
-  const s = readSmiles(line);
-  return { atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i], ...(a.charge ? { charge: a.charge } : {}) })), bonds: s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) as IdentityInput["bonds"] };
 }
 
 /** The structures, each compound once. */

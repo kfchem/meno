@@ -4,7 +4,7 @@
  * order are "@" (D-glyceraldehyde, P-102.3.2, is O=C[C@H](O)CO). Groups on it are read by the names' own reader, on an atom that no sugar has.
  */
 import { identity, type IdentityInput } from "../identity";
-import { readSmiles, writeSmiles } from "../smiles";
+import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
 import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, KEPT_SUGARS, PREFIXES, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
@@ -146,14 +146,6 @@ function symmetric(text: string, of: Of): string[] | null {
   return kinds.size === 1 ? sides[0] : null;
 }
 
-function inputOf(line: string): IdentityInput {
-  const s = readSmiles(line);
-  return {
-    atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: a.tetra } : {}) })),
-    bonds: s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.cisTrans ? { stereo: { refs: b.cisTrans.refs, cis: b.cisTrans.cis } } : {}) })) as IdentityInput["bonds"],
-  };
-}
-
 /** Every line of a whole compound's name, the form first that the name is the text's word for. */
 function whole(text: string, of: Of, anion = false): string[] | null {
   const ascorbic = ASCORBIC.exec(text);
@@ -236,13 +228,6 @@ function phenol(name: string, place: string, of: Of): string[] {
   const held = `[${HOLDER.el}H3]O`;
   return !read || "stopped" in read ? [] : read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => a.el === HOLDER.el))).filter((l) => l.startsWith(held)).map((l) => l.slice(held.length));
 }
-
-const lineFrom = (w: IdentityInput, at: number) =>
-    writeSmiles(
-      w.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
-      w.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: { refs: [b.stereo.refs[0], b.stereo.refs[1]] as [number, number], cis: b.stereo.cis } } : {}) })),
-      at,
-    );
 
 /**
  * Sugars' groups within another compound's name (P-102.6.1), "4-(beta-D-glucopyranosyloxy)benzoic acid": the name is read with a stand-in for
