@@ -47,7 +47,7 @@ describe("methylenedioxy on two neighbours of an alkaloid's aromatic ring, and a
     ["dihydroberberine", "COC1=C(OC)C2=C(C=C3N(CCC4=CC5=C(OCO5)C=C34)C2)C=C1", "9,10-dimethoxy-2,3-(methylenedioxy)-13,13a-didehydroberbine"],
     ["bulbocapnine", "CN1CCC2=CC3=C(C4=C2[C@@H]1CC5=C4C(=C(C=C5)OC)O)OCO3", "10-methoxy-1,2-(methylenedioxy)aporphin-11-ol"],
     ["berberine chloride", `${BERBERINE}.[Cl-]`, "9,10-dimethoxy-2,3-(methylenedioxy)-7,8,13,13a-tetradehydroberbin-7-ium chloride"],
-    ["the cation alone", BERBERINE, "none"],
+    ["the cation alone", BERBERINE, "9,10-dimethoxy-2,3-(methylenedioxy)-7,8,13,13a-tetradehydroberbin-7-ium"],
   ])("%s", (_, smiles, name) => expect(wrote(smiles)).toBe(signs(name)));
   it("canadine's hand is read where it is said, too", () => expect(identityOfName("(13aS)-9,10-dimethoxy-2,3-(methylenedioxy)berbine")).toBe(identity(smilesInput("COC1=C(C2=C(C[C@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC")).text));
   it("berberine's older name is read", () => expect(identityOfName("7,8,13,13a-tetradehydro-9,10-dimethoxy-2,3-(methylenedioxy)berbinium chloride")).toBe(identity(smilesInput(`${BERBERINE}.[Cl-]`)).text));
