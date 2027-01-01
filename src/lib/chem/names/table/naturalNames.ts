@@ -14,6 +14,10 @@ const lettered = (letter: string, spelled: string, r: Row): Row[] => [letter, sp
 /** The two hands by the sign of (+)- and the other one. */
 const signs = (plus: string): Partial<Row> => ({ hands: { "+": plus, "-": plus.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R")) } });
 
+/** Nerolidol's two hands by a sign, before or after the word for its double bond: "(+)-trans-", "trans-(+)-". */
+const signedBefore = (word: string, marks: string) =>
+  Object.fromEntries([["+", "3S"], ["-", "3R"]].flatMap(([sign, hand]) => [`(${sign})-${word}`, `${word}(${sign})-`].map((said) => [said, `${hand},${marks}`])));
+
 const C10 = "CCC=C(C)C";
 const NEROL = ["1", "2", "3", "", "4", "5", "6", "7", "", "8"];
 const C15 = [...NEROL.slice(0, 9), "8", "9", "10", "11", "", "12"];
@@ -36,7 +40,7 @@ const CHAINS: Row[] = [
   group("linalyl", `*C(C)(C=C)${C10}`, ["3", "", "2", "1", ...NEROL.slice(4)]),
   whole("farnesol", `OCC=C(C)CCC=C(C)${C10}`, ["", ...C15], FARNESOL),
   group("farnesyl", `*CC=C(C)CCC=C(C)${C10}`, C15, FARNESOL),
-  whole("nerolidol", `OC(C)(C=C)CCC=C(C)${C10}`, ["", "3", "", "2", "1", ...C15.slice(4)], { hands: { "trans-": "6E", "cis-": "6Z" } }),
+  whole("nerolidol", `OC(C)(C=C)CCC=C(C)${C10}`, ["", "3", "", "2", "1", ...C15.slice(4)], { hands: { "trans-": "6E", "cis-": "6Z", "+": "3S", "-": "3R", ...signedBefore("trans-", "6E"), ...signedBefore("cis-", "6Z") } }),
   whole("geranylgeraniol", `OCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C20], { marks: "2E,6E,10E", begins: true }),
   group("geranylgeranyl", `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { marks: "2E,6E,10E", united: true }),
   whole("phytol", "OCC=C(C)CCCC(C)CCCC(C)CCCC(C)C", ["", ...C20], { marks: "2E,7R,11R" }),
@@ -120,7 +124,19 @@ const SCENTS: Row[] = [
   whole("piperonal", "O=CC1=CC2=C(C=C1)OCO2"),
 ];
 
-export const NATURAL_NAMES: readonly Row[] = [...CHAINS, ...POLYENES, ...RINGED, ...BRIDGED, ...BASES, ...SCENTS];
+/**
+ * The menthanes: 1 to 6 are the ring, 7 the methyl group on 1, 8 to 10 the isopropyl group. The rules held name p-menthane only; m- and o- are
+ * numbered the same way in general use. "para-", "meta-" and "ortho-" are the letters in full.
+ */
+const MENTHANES: Row[] = (
+  [
+    ["p", "para", "CC1CCC(CC1)C(C)C", ["7", "1", "2", "3", "4", "5", "6", "8", "9", "10"]],
+    ["m", "meta", "CC1CCCC(C1)C(C)C", ["7", "1", "6", "5", "4", "3", "2", "8", "9", "10"]],
+    ["o", "ortho", "CC1CCCCC1C(C)C", ["7", "1", "6", "5", "4", "3", "2", "8", "9", "10"]],
+  ] as const
+).flatMap(([letter, spelled, structure, locants]) => [letter, spelled].map((l): Row => ({ word: `${l}-menth`, kind: "skeleton", structure, locants, last: ["6"], rule: "P-101.2.7", status: "read", source: "calculated" })));
+
+export const NATURAL_NAMES: readonly Row[] = [...MENTHANES, ...CHAINS, ...POLYENES, ...RINGED, ...BRIDGED, ...BASES, ...SCENTS];
 /** Words that are several compounds until a Greek letter before them says which. */
 export const SEVERAL = ["pinene", "terpineol", "terpinene"];
 

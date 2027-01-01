@@ -10,8 +10,11 @@ export const PREFIXES: Readonly<Record<string, string>> = {
   allo: "RRRR", altro: "LRRR", gluco: "RLRR", manno: "LLRR", gulo: "RRLR", ido: "LRLR", galacto: "RLLR", talo: "LLLR",
 };
 
-/** A name that is kept (tables 10.2 and 10.3, P-102.5.3.2): its prefix, the atoms of its chain, its carbonyl group's place, and the places without OH. */
-export type KeptSugar = { prefix: string; chain: number; carbonyl: number; deoxy?: readonly number[] };
+/**
+ * A name that is kept (tables 10.2 and 10.3, P-102.5.3.2): its prefix, the atoms of its chain, its carbonyl group's place, and the places without OH.
+ * `found`: the hand it is nearly always met with, given first where a name has no D or L; D for the others.
+ */
+export type KeptSugar = { prefix: string; chain: number; carbonyl: number; deoxy?: readonly number[]; found?: "L" };
 const aldoses = (chain: number, names: Record<string, string>) => Object.entries(names).map(([stem, prefix]): [string, KeptSugar] => [stem, { prefix, chain, carbonyl: 1 }]);
 const ketoses = (chain: number, names: Record<string, string>) => Object.entries(names).map(([stem, prefix]): [string, KeptSugar] => [stem, { prefix, chain, carbonyl: 2 }]);
 const changed = (stem: string, prefix: string, chain: number, ...deoxy: number[]): [string, KeptSugar] => [stem, { prefix, chain, carbonyl: 1, deoxy }];
@@ -22,7 +25,8 @@ export const KEPT_SUGARS: Readonly<Record<string, KeptSugar>> = Object.fromEntri
   ...ketoses(4, { erythrul: "glycero" }),
   ...ketoses(5, { ribul: "erythro", xylul: "threo" }),
   ...ketoses(6, { psic: "ribo", fruct: "arabino", sorb: "xylo", tagat: "lyxo" }),
-  changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6), changed("quinov", "gluco", 6, 6), changed("deoxyrib", "ribo", 5, 2),
+  ...[changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6)].map(([stem, row]): [string, KeptSugar] => [stem, { ...row, found: "L" }]),
+  changed("quinov", "gluco", 6, 6), changed("deoxyrib", "ribo", 5, 2),
 ]);
 
 /** The chain of a systematic name (P-102.5.1, P-102.5.2.3): "hex" of hexose and hex-2-ulose. */

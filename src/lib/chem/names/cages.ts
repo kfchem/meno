@@ -4,11 +4,18 @@
  */
 import type { Face, Stereoparent } from "./stereoparents";
 import { vonBaeyer } from "../perception/vonBaeyer";
-import type { Row } from "./table";
+import { fragmentOf, type Row } from "./table";
 import { TABLE } from "./table/index";
 
+/** A skeleton that has a name and numbers of its own (kind "skeleton"). */
+export function skeletonNamed(row: Row): Cage {
+  const { atoms, bonds } = fragmentOf(row);
+  const at = (i: number) => Number(atoms[i].locant) - 1;
+  return { size: atoms.length, bonds: bonds.map((b) => ({ a: at(b.a), b: at(b.b) })), last: Number(row.last![0]) - 1 };
+}
+
 /** A skeleton with its atoms in the order of their locants. */
-export type Cage = { size: number; bonds: { a: number; b: number }[]; /** A steroid's parent, and the sides its name gives its own atoms. */ parent?: Stereoparent; faces?: Face[] };
+export type Cage = { size: number; bonds: { a: number; b: number }[]; /** A steroid's parent, and the sides its name gives its own atoms. */ parent?: Stereoparent; faces?: Face[]; /** The last atom of its ring, from 0, where a double bond said by it alone goes back to 1. */ last?: number };
 
 const key = (bonds: readonly { a: number; b: number }[]) => bonds.map((b) => `${Math.min(b.a, b.b)}-${Math.max(b.a, b.b)}`).sort().join(" ");
 

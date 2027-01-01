@@ -418,7 +418,8 @@ export class Grammar {
       const parent = stereoparentOf(f.row.stereoparent!, lead!.changes);
       return parent ? [{ s: { size: parent.els.length, end: f.end }, cage: { size: parent.els.length, bonds: parent.bonds, parent, faces: lead!.faces } as Cage, tail: f.row.tail }] : [];
     });
-    for (const { s, cage, tail } of [...steroids, ...shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage, tail: undefined })))]) {
+    const named = atoms.length ? [] : this.words.skeletons(start).map(({ cage, end }) => ({ s: { size: cage.size, end }, cage, tail: undefined }));
+    for (const { s, cage, tail } of [...steroids, ...named, ...shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage, tail: undefined })))]) {
       this.reach(s.end);
       // (the descriptor's numbers and the chain's name say one number of atoms, P-23.2.6.1.4)
       if (cage && cage.size !== s.size) continue;

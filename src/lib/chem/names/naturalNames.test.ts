@@ -32,6 +32,11 @@ const SAME: [known: string, systematic: string][] = [
   ["(E,E)-farnesol", "(2E,6E)-3,7,11-trimethyldodeca-2,6,10-trien-1-ol"],
   ["(2Z,6E)-farnesol", "(2Z,6E)-3,7,11-trimethyldodeca-2,6,10-trien-1-ol"],
   ["trans-nerolidol", "(6E)-3,7,11-trimethyldodeca-1,6,10-trien-3-ol"],
+  ["(+)-nerolidol", "(3S)-3,7,11-trimethyldodeca-1,6,10-trien-3-ol"],
+  ["(-)-nerolidol", "(3R)-3,7,11-trimethyldodeca-1,6,10-trien-3-ol"],
+  ["(+)-trans-nerolidol", "(3S,6E)-3,7,11-trimethyldodeca-1,6,10-trien-3-ol"],
+  ["trans-(-)-nerolidol", "(3R,6E)-3,7,11-trimethyldodeca-1,6,10-trien-3-ol"],
+  ["(-)-cis-nerolidol", "(3R,6Z)-3,7,11-trimethyldodeca-1,6,10-trien-3-ol"],
   ["(3S,6E)-nerolidol", "(3S,6E)-3,7,11-trimethyldodeca-1,6,10-trien-3-ol"],
   ["geranylgeraniol", "(2E,6E,10E)-3,7,11,15-tetramethylhexadeca-2,6,10,14-tetraen-1-ol"],
   ["geranylgeranyl bromide", "(2E,6E,10E)-1-bromo-3,7,11,15-tetramethylhexadeca-2,6,10,14-tetraene"],
@@ -121,6 +126,8 @@ describe("terpenes, bases and scents by the names they are known by (P-101.1)", 
 
   it("gives no hand by a sign where the name's own is not settled, and refuses two that are not one", () => {
     expect(read("(-)-citronellyl bromide")).toEqual(read("1-bromo-3,7-dimethyloct-6-ene"));
+    expect(read("(+)-2-methylbutan-1-ol")).toEqual(read("2-methylbutan-1-ol"));
+    expect(read("(+)-butan-2-ol")).toEqual(read("butan-2-ol"));
     expect(read("(\u00b1)-menthol")).toEqual(read("menthol"));
     for (const name of ["(S)-(-)-linalool", "(1S,2R,5S)-(-)-menthol", "(2Z)-geraniol"]) expect(typeof read(name), name).toBe("string");
   });

@@ -484,7 +484,7 @@ export class Builder {
       const chain = { chain: ring ? 0 : size, even: (ring || size === 2) && !cage && !base.atoms.length };
       out = cage?.parent ? [this.steroid(cage, core)] : (base.atoms.length ? this.mixed(base, core) : [bare(Array.from({ length: size }, () => "C"), cage ? cage.bonds : round(size, ring))]).map((r) => pieceOf(r, chain));
       const suffix = core.end?.row.kind === "suffix" || core.end?.row.kind === "ester";
-      for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, !!cage)));
+      for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, cage)));
     }
     if (core.high) out = out.map((p) => ({ ...p, atoms: this.bonded(p.atoms, core, (l) => p.places.get(l) ?? -1) }));
     if (core.end) out = this.each(out, (p) => this.ended(p, core.end!, core));
@@ -679,7 +679,7 @@ export class Builder {
   }
 
   /** Double or triple bonds; `first`: the one of a ring without a suffix is at 1 (P-31.1.3.1). */
-  private unsaturated(p: Piece, e: Ending, core: { from: number; to: number }, first: boolean, cage = false): Piece[] {
+  private unsaturated(p: Piece, e: Ending, core: { from: number; to: number }, first: boolean, cage?: Cage): Piece[] {
     const more = e.row.value! - 1;
     const raised = (bonds: number[], faults: Fault[]) => {
       const out = copy(p);
@@ -703,7 +703,7 @@ export class Builder {
               const k = x == null || y == null ? -1 : p.bonds.findIndex((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x));
               return k < 0 ? this.stop(say.noPlace(l, this.said(core.from, core.to)), core) : k;
             }
-            const [a, b] = m ? [Number(m[1]) - 1, m[2] ? Number(m[2]) - 1 : cage ? Number(m[1]) : Number(m[1]) % p.open.length] : [-1, -1];
+            const [a, b] = m ? [Number(m[1]) - 1, m[2] ? Number(m[2]) - 1 : cage && Number(m[1]) - 1 === cage.last ? 0 : cage ? Number(m[1]) : Number(m[1]) % p.open.length] : [-1, -1];
             const i = p.bonds.findIndex((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
             return i < 0 ? this.stop(say.noPlace(l, this.said(core.from, core.to)), core) : i;
           }),

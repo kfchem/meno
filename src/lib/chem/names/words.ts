@@ -3,7 +3,7 @@
  * terms put together (P-14.2.1.2), locants (P-14.3) and the letters of a configuration (P-91.2.1.1). Nothing is chosen here.
  */
 import { withSides } from "./stereoparents";
-import { skeletonsOf, type Cage } from "./cages";
+import { skeletonNamed, skeletonsOf, type Cage } from "./cages";
 import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
@@ -145,6 +145,11 @@ export class Words {
       const m = /^\(((?:[\d.,^]|\(\d+(?:,\d+)?\))+)\)/.exec(this.text.low.slice(f.end));
       return m ? skeletonsOf(f.row, m[1]).map((cage) => ({ cage, end: f.end + m[0].length })) : [];
     });
+  }
+
+  /** A skeleton by its own name, its ending left off: "p-menth". */
+  skeletons(place: number): { cage: Cage; end: number }[] {
+    return this.at(place, "skeleton").map((f) => ({ cage: skeletonNamed(f.row), end: f.end }));
   }
 
   /** Indicated hydrogen before a ring's name (P-14.7.1): "2H-", "1H,3H-", "1H,1'H-". */
