@@ -284,7 +284,7 @@ structure shown in any page*) into `dist-web/`, and that folder is the package
 `package.json`, with the version of the app's own, so that there is one number to
 raise; its declarations, taken from the element's source; and its README
 (`scripts/web/package/README.md`). It needs no other package.
-`src/web/package.test.ts` holds all of it to the built files and to the source.
+`scripts/browser/packaged.test.ts` holds all of it to the built files and to the source.
 
 Before it is published, at the commit of the release's tag:
 

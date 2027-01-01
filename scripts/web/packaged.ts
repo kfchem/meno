@@ -1,6 +1,6 @@
 /**
  * What makes the element's built files (vite.web.config.ts) a package, `@kfchem/meno`: its package.json, with the app's own version, and
- * its declarations, taken from the element's source, so that neither says anything of its own (src/web/package.test.ts).
+ * its declarations, taken from the element's source, so that neither says anything of its own (scripts/browser/packaged.test.ts).
  */
 import { readFileSync } from "node:fs";
 import ts from "typescript";

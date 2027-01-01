@@ -8,8 +8,8 @@ import { join, posix } from "node:path";
 import ts from "typescript";
 import { build, parseAst, type Rolldown } from "vite";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { BUNDLED, declarations, ENTRY, EVENTS, packageJson, TYPES } from "../../scripts/web/packaged";
-import { measured } from "../testing/timeouts";
+import { BUNDLED, declarations, ENTRY, EVENTS, packageJson, TYPES } from "../web/packaged";
+import { measured } from "../../src/testing/timeouts";
 
 const ROOT = join(__dirname, "../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
