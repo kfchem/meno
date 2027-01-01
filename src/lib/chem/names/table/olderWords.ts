@@ -26,8 +26,8 @@ const HAND = "((?:[dl]|dl)-)";
 
 export const OLDER_WORDS: readonly Older[] = [
   // (P-31.1.2.1: with groups on them the two are ethene and prop-1-ene, each place the same; "oxyethylene" and "polyethylene" are no such molecules)
-  [/^(?!poly)(.*(?<!(?:^|poly|di|[-\s(])oxy-?|m)[a-z\d)\]]-?)ethylene$/i, "$1ethene"],
-  [/^(?!poly)(.*(?<!(?:^|poly|di|[-\s(])oxy-?)[a-z\d)\]]-?)propylene$/i, "$1prop-1-ene"],
+  [/^(?!poly)(.*[a-z\d)\]]-?)(?<!(?:^|poly|di|[-\s(])oxy-?|m)ethylene$/i, "$1ethene"],
+  [/^(?!poly)(.*[a-z\d)\]]-?)(?<!(?:^|poly|di|[-\s(])oxy-?)propylene$/i, "$1prop-1-ene"],
   // (the letters of the three triazines and of their kin: symmetrical, asymmetrical and vicinal, P-22.2.1)
   [new RegExp(`${START}(?:s|sym)-triazin`, "i"), "$11,3,5-triazin"],
   [/([\])])-as-triazin/i, "$1[1,2,4]triazin"],

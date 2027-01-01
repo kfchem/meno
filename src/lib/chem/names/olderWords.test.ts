@@ -29,8 +29,8 @@ describe("primes on a group's own places", () => {
 
 // P-31.1.2.1: the two alkenes' older words with groups on them
 describe("ethylene and propylene with groups on them", () => {
-  only([["iodoethylene", "C=CI"], ["1,1-dichloroethylene", "C=C(Cl)Cl"], ["trans-1,2-dichloroethylene", "Cl/C=C/Cl"], ["tetracyanoethylene", "N#CC(C#N)=C(C#N)C#N"], ["methoxyethylene", "COC=C"], ["3-chloropropylene", "C=CCCl"]]);
-  refused(["polyoxyethylene", "oxyethylene", "polytetrafluoroethylene", "dioxyethylene"]);
+  only([["iodoethylene", "C=CI"], ["bromoethylene", "C=CBr"], ["1,1-dichloroethylene", "C=C(Cl)Cl"], ["trans-1,2-dichloroethylene", "Cl/C=C/Cl"], ["tetracyanoethylene", "N#CC(C#N)=C(C#N)C#N"], ["methoxyethylene", "COC=C"], ["3-chloropropylene", "C=CCCl"]]);
+  refused(["polyoxyethylene", "oxyethylene", "polytetrafluoroethylene", "dioxyethylene", "methylene", "trimethylene", "polyoxypropylene"]);
 });
 
 // P-22.2.1: symmetrical 1,3,5, asymmetrical 1,2,4
