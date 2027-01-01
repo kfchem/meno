@@ -431,8 +431,11 @@ export function filledIn(asGiven: SymmetryInput): { input: SymmetryInput; comple
   const leftNone = new Set<string>();
   const noneKey = (b: Blank) =>
     b.kind === "bond" ? `b${b.at}` : b.kind === "cumulated" || b.kind === "axis" ? `${b.kind[0]}${b.ends.join(",")}` : b.kind === "metal" && b.mainGroup ? `m${b.at}` : null;
-  // (the places left: those not settled so)
-  const open = (b: Blank) => !settledHere(b) && !(b.kind === "metal" && plainMetal.has(b.at)) && !leftNone.has(noneKey(b) ?? "");
+  // (the places left: those not settled so; and none at a centre whose donors are given whole. Which of them are across from each other is
+  //  part of what was given there and was found above to set something: asked again by itself it can have but the one way - a porphyrin's
+  //  four N and its two others - and, taken off as setting nothing, would come back with the shape, the same question without end)
+  const shapedHere = new Set(shapedAt);
+  const open = (b: Blank) => !settledHere(b) && !(b.kind === "metal" && (plainMetal.has(b.at) || shapedHere.has(b.at))) && !leftNone.has(noneKey(b) ?? "");
   // (an axis or a cumulene of alike end atoms: filled, as before)
   for (const b of blanksOf(g)) if ((b.kind === "axis" || b.kind === "cumulated") && b.sides.some((side) => ends(side))) g = given(g, b, true);
   // (the classes of the constitution alone, coarser than every orbit of the structure with any configuration given)
