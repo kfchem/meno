@@ -975,7 +975,10 @@ export class Builder {
    */
   private withHydrogen(ring: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[], items: Group["items"], row?: Row, exact = false): Piece[] {
     // (what the name states of nitrogen goes before the forms its word may have)
-    if (row?.tautomers && !core.hydrogens) return row.tautomers.flatMap((on) => this.withHydrogen(ring, core, hydro, usual, items, { ...row, tautomers: undefined, holds: [...(row.holds ?? []), ...on] }));
+    if (row?.tautomers && !core.hydrogens) {
+      const held = (on: readonly string[], only: boolean) => this.withHydrogen(ring, core, hydro, usual, items, { ...row, tautomers: undefined, holds: [...(row.holds ?? []), ...on] }, only);
+      return hydro.length ? this.ofForms(ring, core, hydro, items, row, held) : row.tautomers.flatMap((on) => held(on, exact));
+    }
     const r = { ...ring, atoms: this.bonded(ring.atoms, core, (l) => ring.locants.indexOf(l)) };
     const high = new Set((core.high ?? []).map(([l]) => r.locants.indexOf(l)));
     const on = this.said(core.from, core.to);
@@ -1067,6 +1070,32 @@ export class Builder {
     });
     if (!out.length) this.stop(say.hydrogenUnfit(on), { from: hydro[0]?.from ?? core.from, to: core.to });
     return this.few(out.flatMap(({ p, locants }) => this.finished(p, core, end && { ...end, locants })));
+  }
+
+  /**
+   * A ring whose word says which nitrogens have hydrogen, with hydro prefixes: these add what they say and no more (P-31.1.4.2.4). Where they leave
+   * no double bonds for the word's own form, as many other nitrogens have the hydrogen, as few as can be moved; where none can, it is refused.
+   */
+  private ofForms(ring: Bare, core: Group["core"], hydro: Hydro[], items: Group["items"], row: Row, held: (on: readonly string[], only: boolean) => Piece[]): Piece[] {
+    const forms = row.tautomers!;
+    const said = [...(row.holds ?? []), ...hydro.flatMap((h) => h.locants ?? [])];
+    const nitrogens = ring.locants.filter((l, i) => ring.atoms[i].el === "N" && ring.atoms[i].h > 0 && !said.includes(l));
+    const moved = choices(nitrogens.map(() => 1), forms[0].length).map((w) => w.map((i) => nitrogens[i]));
+    const kept = (on: string[]) => Math.max(...forms.map((f) => f.filter((l) => on.includes(l)).length));
+    const tries = [forms, ...Array.from({ length: forms[0].length }, (_, k) => moved.filter((on) => kept(on) === forms[0].length - 1 - k))].filter((all) => all.length);
+    let why: NotBuilt | null = null;
+    for (const all of tries) {
+      try {
+        return this.each([...all], (on) => held(on, true));
+      } catch (e) {
+        if (!(e instanceof NotBuilt)) throw e;
+        why = why ?? e;
+      }
+    }
+    // (two bonds of its groups at a place without a hydro prefix, as of an oxo group, ask for hydrogen of their own)
+    const bonds = (l: string) => items.reduce((n, { group, locants }) => n + (group === "acid hydrogen" ? 0 : (locants ?? []).filter((x) => x === l).length * bondsTaken(group)), 0);
+    if (core.end || ring.locants.some((l) => l && !said.includes(l) && bonds(l) > 1)) return forms.flatMap((on) => held(on, false));
+    throw why!;
   }
 
   /**
