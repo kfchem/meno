@@ -1379,13 +1379,15 @@ function hangingOrder(c: Ctx, cand: Candidate, unit: ReadonlySet<number>, taken:
  * whose carbon ends a chain of carbons, or a charge no principal group has - is given back, and nothing set: level 1's numbering, every atom
  * said as Meno's own.
  */
-function lead(c: Ctx): Group | "charge" | null {
+function lead(c: Ctx, naming = false): Group | "charge" | null {
   const groups = groupsOf(c.input.atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogensAt(c, i) })), c.input.bonds.map((b, k) => ({ a: b.a, b: b.b, order: c.orders[k] })), c.inRing);
   if (!groups.length) return null;
   const first = Math.min(...groups.map((g) => g.rank));
   const top = groups.filter((g) => g.rank === first);
   const endsChain = (g: Group) => c.input.atoms[g.at].el === "C" && !c.inRing[g.at] && c.around[g.at].filter((b) => c.input.atoms[b].el === "C").length === 1;
-  const below = top.find((g) => !g.built) ?? groups.find((g) => !g.built && g.rank > first && endsChain(g));
+  // (a name can be built on urea, whose atoms have no numbers of their own: P-66.1.6.1.1)
+  const named = (g: Group) => g.built || (naming && g.rank === CLASS.urea && g.carbon != null);
+  const below = top.find((g) => !named(g)) ?? groups.find((g) => !g.built && g.rank > first && endsChain(g));
   // (B7: a cation or an anion that is not of the principal class - the aminium beside an ester - stands above it: not built)
   if (c.input.atoms.some((a, i) => (a.charge ?? 0) !== 0 && !groups.some((g) => g.rank === first && (g.atoms.includes(i) || g.at === i)) && !neutralInside(c, i))) return "charge";
   if (below) return below;
@@ -1468,7 +1470,7 @@ export type Naming = {
 export function namingOf(input: LocantsInput): Naming | { stopped: Group | "charge" | OwnWhy } {
   const c = contextOf(input);
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
-  const stop = lead(c);
+  const stop = lead(c, true);
   if (stop) return { stopped: stop };
   const top = c.principal ?? [];
   const pick = top.length ? parentOf2(c, heavyAtoms) : parentOf(c, heavyAtoms);

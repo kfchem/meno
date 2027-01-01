@@ -23,7 +23,7 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-14.5", "CC(C)(C)c1ccc(C)c(Cl)c1", "4-tert-butyl-2-chloro-1-methylbenzene", true],
   ["P-16.3.6", "OC(=O)CC(S)CS", "3,4-bis(sulfanyl)butanoic acid", true],
   ["P-16.3.6", "CN(C)CCN(CCCl)CCCl", "N1,N1-bis(2-chloroethyl)-N2,N2-dimethylethane-1,2-diamine", true],
-  ["P-16.5.1", "CCN(C)c1ccc(C#N)cc1", "4-[ethyl(methyl)amino]benzene-1-carbonitrile", false],
+  ["P-16.5.1", "CCN(C)c1ccc(C#N)cc1", "4-[ethyl(methyl)amino]benzonitrile", true],
   ["P-16.5.4", "COCCOc1ccc(CCl)cc1", "1-(chloromethyl)-4-(2-methoxyethoxy)benzene", true],
   ["P-16.7.1", "OCC(O)C(O)CO", "butane-1,2,3,4-tetrol", true],
   ["P-16.8.2", "C=CC=C", "buta-1,3-diene", true],
@@ -44,8 +44,8 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-65.1.2.2.3", "OC(=O)C1CCCC1", "cyclopentanecarboxylic acid", true],
   ["P-65.6.3.3.2", "CCOC(=O)CCC(=O)OC", "ethyl methyl butanedioate", true],
   ["P-65.6.3.3.4", "COC(=O)CCC(=O)O", "4-methoxy-4-oxobutanoic acid", true],
-  ["P-66.1.1.3", "CC(Cl)C(=O)NC(C)C", "2-chloro-N-(propan-2-yl)propanamide", false],
-  ["P-66.5.1.1", "N#CCCCC#N", "pentanedinitrile", false],
+  ["P-66.1.1.3", "CC(Cl)C(=O)NC(C)C", "2-chloro-N-(propan-2-yl)propanamide", true],
+  ["P-66.5.1.1", "N#CCCCC#N", "pentanedinitrile", true],
   ["P-91.2.1.1", "C/C=C/[C@@H](C)Cl", "(2E,4R)-4-chloropent-2-ene", true],
   ["P-91.2.1.1", "CC[C@H](C)c1ccc(Br)cc1", "1-bromo-4-[(2S)-butan-2-yl]benzene", true],
   // Kept names, and what may be on them.
@@ -97,8 +97,34 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-16.5.4", "O=C1C=CC=CN1CC(=O)O", "(2-oxopyridin-1(2H)-yl)acetic acid", false],
   ["P-14.3.4.5", "Fc1nc(F)c(F)c(F)c1F", "2,3,4,5,6-pentafluoropyridine", false],
   // Chapters not read: right, and not said to be preferred.
-  ["P-62.2.1.3", "NN1CCCCC1", "1-aminopiperidine", false],
-  ["P-35.2.1", "O=CCCC(=O)O", "4-oxobutanoic acid", false],
+  ["P-62.2.1.3", "NN1CCCCC1", "piperidin-1-amine", true],
+  ["P-66.6.1.3", "O=CCCC(=O)O", "4-oxobutanoic acid", true],
+  ["P-66.1.1.1.1.2", "NC(=O)CC(C(N)=O)CC(N)=O", "propane-1,2,3-tricarboxamide", true],
+  ["P-66.1.1.1.1.3", "NC(=O)N1CCCCC1", "piperidine-1-carboxamide", true],
+  ["P-66.1.1.1.2.1", "CC(=O)Nc1ccc(O)cc1", "N-(4-hydroxyphenyl)acetamide", true],
+  ["P-66.1.1.1.2.1", "CNC(=O)C(=O)N", "N1-methyloxamide", true],
+  ["P-66.1.1.2", "CCCCNS(=O)(=O)c1ccccc1", "N-butylbenzenesulfonamide", true],
+  ["P-66.1.1.3.1.1", "CN(C)C=O", "dimethylformamide", true],
+  ["P-66.1.1.3.1.1", "CNC=O", "N-methylformamide", true],
+  ["P-66.1.1.3.1.1", "CNC(=O)CCC(=O)N", "N1-methylbutanediamide", true],
+  ["P-14.3.4.5", "NC(=O)C(F)(F)F", "2,2,2-trifluoroacetamide", true],
+  ["P-66.1.1.4.1.1", "NC(=O)CCC(=O)O", "4-amino-4-oxobutanoic acid", true],
+  ["P-66.1.1.4.2", "NS(=O)(=O)c1ccc(C(=O)O)cc1", "4-sulfamoylbenzoic acid", true],
+  ["P-66.1.1.4.3", "CC(=O)Nc1ccc(C(=O)O)cc1", "4-acetamidobenzoic acid", true],
+  ["P-66.1.1.4.3", "ClCC(=O)Nc1ccc(C(=O)O)cc1", "4-(2-chloroacetamido)benzoic acid", true],
+  ["P-66.1.1.4.3", "CCC(=O)N(C)c1ccccc1S(=O)(=O)O", "2-(N-methylpropanamido)benzene-1-sulfonic acid", true],
+  ["P-66.1.1.4.3", "CS(=O)(=O)NCCC(=O)O", "3-(methanesulfonamido)propanoic acid", true],
+  ["P-66.1.3", "CC(=O)N1CCCCC1", "1-(piperidin-1-yl)ethan-1-one", true],
+  ["P-66.1.6.1.1.2", "CNC(=O)NCC", "N-ethyl-N'-methylurea", true],
+  ["P-66.1.6.1.1.2", "CC(C)=NC(=O)N", "N-(propan-2-ylidene)urea", false],
+  ["P-66.1.6.1.1.5", "O=CNCCCNC(=O)N", "N-[3-(carbamoylamino)propyl]formamide", true],
+  ["P-66.2.1", "CCC(=O)NC(=O)C", "N-acetylpropanamide", false],
+  ["P-66.5.1.1.3", "N#CN1CCCCC1", "piperidine-1-carbonitrile", true],
+  ["P-66.5.1.2.1", "N#CCc1ccccc1", "phenylacetonitrile", true],
+  ["P-66.5.1.3.1", "CC(=O)C#N", "2-oxopropanenitrile", false],
+  ["P-66.6.1.1.3", "O=CN1CCCCC1", "piperidine-1-carbaldehyde", true],
+  ["P-66.6.1.2.1", "COc1cc(C=O)ccc1O", "4-hydroxy-3-methoxybenzaldehyde", true],
+  ["P-66.6.1.3", "O=CC1CCC(C(=O)O)CC1", "4-formylcyclohexane-1-carboxylic acid", true],
 ];
 
 describe("the name written", () => {
@@ -132,7 +158,7 @@ describe("the name written", () => {
     expect(none("C[CH2]")).toBe("Meno does not name radicals and atoms of an unusual valence yet.");
     expect(none("C[S@](=O)CC")).toBe("The configuration is one that Meno cannot say in a name yet.");
     expect(none("Cl[Pt]1(Cl)NCCN1")).toMatch(/^Meno does not name /);
-    expect(none("CS(=O)(=O)N")).toBe("Meno does not name acids of sulfur and their kin yet.");
+    expect(none("NS(=O)(=O)N1CCCC1")).toBe("Meno does not name acids of sulfur and their kin yet.");
     expect(none("CCN.Cl")).toBe("Meno does not name salts and structures of several parts yet.");
     expect(writeName({ atoms: [{ el: "C", hs: 3, isotope: 13 }, { el: "C", hs: 3 }], bonds: [{ a: 0, b: 1, order: 1 }] })).toEqual({ none: "Meno does not name structures with isotopes yet." });
   });
