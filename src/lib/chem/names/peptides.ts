@@ -28,7 +28,7 @@ const LAST = new RegExp(anyOf(AMINO_ACIDS.map((r) => r.word.replace("(e)", "e"))
 const SPELLED = Object.keys(GREEK_LETTERS).join("|");
 const LETTERS = Object.values(GREEK_LETTERS).join("");
 /** The hand and the letter of the acid group right before a residue's word, in either order. */
-const BEFORE = new RegExp(`(?:(?<![A-Za-z])(?:(DL|[DL])-)?(?:(${SPELLED}|[${LETTERS}])-)?(?:(DL|[DL])-)?)?$`);
+const BEFORE = new RegExp(`(?:(?<![A-Za-z])(?:(DL|[DL]|xi|\u03be)-)?(?:(${SPELLED}|[${LETTERS}])-)?(?:(DL|[DL]|xi|\u03be)-)?)?$`);
 const NITROGEN = `N(?:\\d|\\(\\d\\)|~\\d~|-?\\(?(?:${SPELLED}|[${LETTERS}])\\)?)?`;
 const ON_NITROGEN = new RegExp(`^${NITROGEN}-$`);
 /** A bracket as `outermost` leaves it. */
@@ -229,9 +229,14 @@ function chained(text: string, at: number, last: { at: number; word: string } | 
   };
   const residue = (u: Unit, end: boolean): Chain[] => {
     const row = rowOf(u.is.acid);
-    const hand = u.hand || (!asSaid && u.is.common && row.structure!.includes("@") ? "L" : "");
-    const own = (u.is.front ?? "") + (hand && `${hand}-`) + u.is.acid;
-    const r = read((end ? head : "") + u.front + own + (end ? text.slice(last!.at + last!.word.length) : ""));
+    // (a residue of unknown configuration is said to be one, P-103.3.4)
+    const open = /^(?:xi|\u03be)$/.test(u.hand);
+    if (open && !row.structure!.includes("@")) return fault(u);
+    const hand = open ? "" : u.hand || (!asSaid && u.is.common && row.structure!.includes("@") ? "L" : "");
+    const made = (h: string) => read((end ? head : "") + u.front + (u.is.front ?? "") + (h && `${h}-`) + u.is.acid + (end ? text.slice(last!.at + last!.word.length) : ""));
+    const first = made(hand);
+    // (two methyl groups on its carbon leave it no centre: "2-methylalanyl")
+    const r = hand && !u.hand && /(?:^|-)2-methyl$/.test(u.front) && (!first || "stopped" in first) ? made("") : first;
     if (!r || "stopped" in r) return fault(u, r ? r.stopped.said : undefined);
     const by = u.is.by ?? (u.by ? ACID_SIDES[u.is.acid]?.[u.by] ?? fault(u) : "1");
     return r.ways.map((m) => ({ m, row, bound: [], by, first: fragmentOf(row).atoms.findIndex((a) => a.el === "N") }));
