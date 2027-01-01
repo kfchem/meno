@@ -8,6 +8,7 @@ export const openBracket = (from: string) => `A bracket opened at ${quoted(from)
 export const strayBracket = (c: string) => `The bracket ${quoted(c)} closes nothing.`;
 export const aminoOnly = (word: string) => `"${word}" is read before an amino acid only.`;
 export const noPlace = (locant: string, on: string) => `Locant ${locant} is not on ${quoted(on)}.`;
+export const taken = (locant: string, on: string) => `At ${locant} of ${quoted(on)} no oxygen is left for what is named there.`;
 export const noOxide = (locant: string, on: string) => `The atom at ${locant} of ${quoted(on)} cannot take the oxygen of such an oxide.`;
 export const noRoom = (el: string, locant: string) => `${ELEMENT[el] ?? el}${locant && locant !== el ? ` ${locant}` : ""} would have too many bonds.`;
 export const nowhere = (what: string, on: string) => `There is no place for ${quoted(what)} on ${quoted(on)}.`;
