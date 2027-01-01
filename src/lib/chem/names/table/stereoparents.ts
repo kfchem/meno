@@ -54,3 +54,12 @@ export const CLOSED = "cyclo";
 export const ANGULAR = ["18", "19"];
 /** Of two parents that differ in the hand at 24 alone, the one a name is made on where that carbon has none comes first: "ergosta-5,24(28)-diene" (3S-2.4). */
 export const LATER_AT_24 = ["ergostane", "stigmastane", "campestane", "poriferastane"];
+
+/** The places general use has a steroid's ketones at, where a name says "-one" of one of them and not which: testosterone's and estrone's, progesterone's, cholestenone's. */
+export const KETONES_IN_USE: readonly { of: RegExp; at: readonly string[] }[] = [
+  { of: /androst|estr/, at: ["3", "17"] },
+  { of: /pregn/, at: ["3", "20"] },
+  { of: /cholest|campest|ergost|stigmast/, at: ["3"] },
+];
+/** The ending of a ketone, where it has no place of its own. */
+export const KETONE = "one";

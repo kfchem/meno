@@ -30,3 +30,23 @@ describe("porphyrins with hydro prefixes have the hydrogens the name says, and n
     expect(readings("5,10,12,13,20,24-hexahydroporphyrin")).toEqual([is("C1c2ccc([nH]2)Cc2ccc([nH]2)CC2=NC(CC2)=Cc2ccc1[nH]2")]));
   it("one hydro prefix alone is refused", () => expect(readings("5-hydroporphyrin")[0]).toMatch(/does not fit the double bonds/));
 });
+
+describe("a ring's ketone without its place, beside groups that have theirs", () => {
+  const androstane = (at3: string, at17: string, c5 = "C") => `C[C@]12CC${at3}C${c5}1CC[C@@H]1[C@@H]2CC[C@]2(C)${at17}CC[C@@H]12`;
+  const [dione, hydroxy] = [androstane("C(=O)", "C(=O)"), androstane("C(O)", "C(=O)")];
+  // (the other of 3 and 17, the places of the ketones of testosterone and estrone; of pregnanes 3 and 20)
+  it.each([
+    ["3-oxoandrostanone", dione],
+    ["17-oxoandrostanone", dione],
+    ["androstanedione", dione],
+    ["3-oxo-5alpha-androstanone", androstane("C(=O)", "C(=O)", "[C@@H]")],
+    ["3-hydroxyandrostanone", hydroxy],
+    ["cholestanone", "C[C@]12CCC(=O)CC1CC[C@@H]1[C@@H]2CC[C@]2(C)[C@@H]([C@H](C)CCCC(C)C)CC[C@@H]12"],
+    ["3-oxocyclohexanone", "O=C1CCCC(=O)C1"],
+  ])("%s", (name, smiles) => expect(readings(name)).toEqual([is(smiles)]));
+  it("is the same as with its place", () => {
+    for (const [without, full] of [["3-oxoandrost-4-enone", "androst-4-ene-3,17-dione"], ["3beta-hydroxy-5beta-pregnanone", "3beta-hydroxy-5beta-pregnan-20-one"], ["17beta-hydroxy-5alpha-androstanone", "17beta-hydroxy-5alpha-androstan-3-one"]])
+      expect(readings(without), without).toEqual(readings(full));
+  });
+  it.each(["androstanone", "3,17-dihydroxyandrostanone", "2-oxooxepanone", "4-oxopiperidinone"])("%s is refused: nothing says where", (name) => expect(readings(name)[0]).toMatch(/does not say where its ketone is/));
+});

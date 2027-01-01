@@ -8,7 +8,7 @@ import { valencesAt } from "../perception/hydrogens";
 import { EPOXY } from "./table/fusion";
 import { DEHYDRO } from "./table/naturalParents";
 import { placed, symbolOf, type Isotope, type IsotopeMark } from "./isotopes";
-import { BRIDGES, DIOXY } from "./table/stereoparents";
+import { BRIDGES, DIOXY, KETONE, KETONES_IN_USE } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
 import { RINGS_MEANT } from "./table/rings";
 import { THIOPHENYL } from "./table/everyday";
@@ -805,7 +805,31 @@ export class Builder {
   }
 
   /** The parent with its ending. */
-  private core({ core, hydro = [], items }: Group): Piece[] {
+  /**
+   * "3-oxoandrostanone": a ketone by its ending beside groups that have places, its own place left out. Of a steroid it is the one of the two places
+   * general use has ketones at that no group has ("androstanedione": both). Elsewhere an oxo group beside it with a place may be the same ketone said twice, and where two places are left nothing says which is meant.
+   */
+  private ketone({ core, items }: Group): { core: Group["core"]; /** What is said where more than one place is left. */ unsure?: string } {
+    const { base, end } = core;
+    if (!end || end.row.word !== KETONE || end.locants || ("size" in base ? !base.ring : !("row" in base) || base.row.mancude)) return { core };
+    const said = this.said(core.from, core.to);
+    const usual = "size" in base && base.cage?.parent ? KETONES_IN_USE.find(({ of }) => of.test(said))?.at : undefined;
+    const placed = items.filter((i) => i.locants && i.group !== "acid hydrogen");
+    if (usual) {
+      const left = usual.filter((l) => !placed.some((i) => i.locants!.some((x) => /^\d+/.exec(x)?.[0] === l)));
+      if (left.length === end.n) return { core: { ...core, end: { ...end, locants: left } } };
+    }
+    const oxo = placed.some(({ group }) => group !== "acid hydrogen" && "row" in group.core.base && group.core.base.row.structure === "*=O");
+    return { core, ...(usual || oxo ? { unsure: say.whichKetone(said) } : {}) };
+  }
+
+  private core(group: Group): Piece[] {
+    const { core, unsure } = this.ketone(group);
+    const out = this.coreAt({ ...group, core });
+    return unsure && out.length > 1 ? this.stop(unsure, core) : out;
+  }
+
+  private coreAt({ core, hydro = [], items }: Group): Piece[] {
     const { base } = core;
     let out: Piece[];
     if ("rings" in base) return this.assembly(base, core, hydro, items);
