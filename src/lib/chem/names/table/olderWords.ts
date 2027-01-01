@@ -44,6 +44,17 @@ const TWO_ENDS = `(?:dio|dicarboxyl|phthal|fumar|male|${BY_BOTH_ENDS.map(([end])
 const NO_NUMBER = "(?:(?:tert|sec)-?|iso|neo|n-)?(?:meth|eth|prop|but|pent|hex|hept|oct|non|dec|benz|all|prenyl|tr[iy]t)yl";
 
 export const OLDER_WORDS: readonly Older[] = [
+  // (groups on amino acids by words the rules no longer have: today benzyloxycarbonyl, carbamoyl, carbamimidoyl, methanimidoyl, P-65.2.1.5, P-66.4.1.3.1)
+  [/(?<![a-z])carbobenz(?:yl)?oxy-?(?=[a-z(])/i, "benzyloxycarbonyl"],
+  [/(?<![a-z])carbamyl(?=-|[a-z])/i, "carbamoyl"],
+  [/amidino(?=-|[a-z)\]])/i, "carbamimidoyl"],
+  [/(?<![a-z])guanyl(?=-?(?:L-)?glycin)/i, "carbamimidoyl"],
+  [/(?<![a-z])formimi(?:no|doyl)(?=-?(?:L-)?(?:glycin|glutam))/i, "methanimidoyl"],
+  [/(?:trans-|\(E\)-)vaccenoyl/i, "(11E)-octadec-11-enoyl"],
+  [/^O-\(2E\)-(?:2-)?butenoyl(?=-)/, "O-[(2E)-but-2-enoyl]"],
+  [/isobutanoyl/i, "isobutyryl"],
+  [/isopentanoyl/i, "isovaleryl"],
+  [/(?<![a-z])salicyloyl(?=-?glycin)/i, "(2-hydroxybenzoyl)"],
   // (the small letter of older names, where it is the D of today: of mannitol, as its bottles and its nitrate have it)
   [/^d-(?=mannitol(?: |$))/, "D-"],
   // (a space after a hyphen, as a line break leaves it, before a place, a bracket or a sugar: it says nothing; a name turned round has a comma, and keeps its own)

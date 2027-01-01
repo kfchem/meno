@@ -130,6 +130,8 @@ export type Row = {
   united?: true;
   /** Read with "L-" or "D-" before it only. */
   handed?: true;
+  /** The same compound with a hydrogen on another atom, for a group at the place that only this form has: its structure, its atoms in the row's order. */
+  moved?: { at: string; structure: string; locants: readonly string[] };
   /** It is, or makes of its parent, an ion: read in a salt only. */
   ion?: "cation" | "anion";
   /** Other locants an atom is given: each with the one it stands for. */
