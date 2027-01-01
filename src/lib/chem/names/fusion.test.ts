@@ -94,10 +94,35 @@ const DEEPER: [string, string][] = [
   ["furo[3',4':5,6]pyrazino[2,3-c]pyridazine", "c1cnnc2nc3cocc3nc12"],
 ];
 
+/** Last parts alike about one in the middle, worked out by hand in the same way; the older forms without round brackets too. */
+const ABOUT: [string, string][] = [
+  ["benzo[1,2-b:4,5-b']difuran", "c1cc2cc3occc3cc2o1"],
+  ["benzo[1,2-b:5,4-b']difuran", "c1cc2cc3ccoc3cc2o1"],
+  ["benzo[1,2-b:3,4-b']difuran", "c1cc2c(o1)ccc1ccoc12"],
+  ["benzo[1,2-b:4,5-b']dithiophene", "c1cc2cc3sccc3cc2s1"],
+  ["1,5-dihydrobenzo[1,2-d:4,5-d']diimidazole", "c1nc2cc3[nH]cnc3cc2[nH]1"],
+  ["1H,3H-benzo[1,2-c:4,5-c']difuran-1,3,5,7-tetrone", "O=C1OC(=O)c2cc3C(=O)OC(=O)c3cc12"],
+  ["2H,6H-benzo[1,2-d:4,5-d']bis([1,3]dioxole)", "C1Oc2cc3OCOc3cc2O1"],
+  ["benzo[1,2-c:3,4-c']bis([1,2,5]oxadiazole)", "c1cc2nonc2c2nonc12"],
+  ["2H,6H-benzo[1,2-d:4,5-d']bis[1,3]dioxole", "C1Oc2cc3OCOc3cc2O1"],
+  ["benzo[1,2-d:4,5-d']bisthiazole", "c1nc2cc3scnc3cc2s1"],
+  ["benzo[1,2-b:3,4-b':5,6-b'']trithiophene", "s1ccc2c1c1ccsc1c1ccsc12"],
+  ["furo[3,2-b:4,5-b']difuran", "o1c2ccoc2c2occc12"],
+  ["phenanthro[4,5-bcd:1,2-c']difuran", "c1occ2c1c1ccc3cccc4oc(c2)c1c34"],
+];
+
+/** Parts alike whose names have places of their own. */
+const ALIKE: [string, string][] = [
+  ["2H,6H-bis([1,3]dioxolo)[4,5-b:4',5'-e]pyridine", "C1Oc2cc3OCOc3nc2O1"],
+  ["2H,6H-bis[1,3]dioxolo[4,5-b:4',5'-e]pyridine", "C1Oc2cc3OCOc3nc2O1"],
+];
+
 describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
   it.each(KNOWN)("%s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
   it.each(NUMBERED)("%s: %s", (_, name, smiles) => expect(read(name)).toEqual([of(smiles)]));
   it.each(DEEPER)("one on another, P-25.3.4.1.1: %s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
+  it.each(ABOUT)("about one in the middle, P-25.3.7.1: %s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
+  it.each(ALIKE)("alike, P-25.3.6.1: %s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
   it("gives each place of hydrogen that is not said", () => expect(read("pyrrolo[2,3-d]pyrimidine")).toEqual(expect.arrayContaining([of("c1ncc2cc[nH]c2n1")])));
   it.each([
     // (a third in the row, one beside the two, two alike on the ring between)
@@ -111,6 +136,25 @@ describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
     ["pyrido[3,2:4,5]thieno[3,2-d]pyrimidine", "does not say how the rings"],
     ["pyrido[3',2':4',5']thieno[3,2-d]pyrimidine", "does not say how the rings"],
     ["pyrido[3',2':4,5]thieno[3',2'-d]pyrimidine", "does not say how the rings"],
+    // (one prime too few, one too many, primes on the middle one's places; sides and last parts not as many)
+    ["benzo[1,2-b:4,5-b]difuran", "does not say how the rings"],
+    ["benzo[1,2-b':4,5-b']difuran", "does not say how the rings"],
+    ["benzo[1,2-b:4',5'-b']difuran", "does not say how the rings"],
+    ["benzo[1,2-b:4,5-b']furan", "does not say how the rings"],
+    ["benzo[1,2-b:4,5-b':3,6-b'']difuran", "does not say how the rings"],
+    ["benzo[1,2-b:4,6-b']difuran", "does not say how the rings"],
+    ["benzo[1,2-a:4,5-b']difuran", "does not say how the rings"],
+    // (an atom of the middle one that three rings share: a name the rules have, P-25.3.7.1)
+    ["cyclopenta[1,2-b:5,1-b']bis([1,4]oxathiine)", "does not number the rings"],
+    // (one ring by its atoms, or two)
+    ["benzo[1,2-d:4,5-d']dithiazole", "needs the places of its atoms"],
+    ["benzo[1,2-b:4,5-b']dioxole", "needs the places of its atoms"],
+    ["dioxolo[4,5-b:4',5'-e]pyridine", "needs the places of its atoms"],
+    ["bis([1,3]dioxolo[4,5-b:4',5'-e]pyridine", "is not closed"],
+    // (the brackets named are those that do not fit)
+    ["benzo[5,6]cyclohepta[b]pyridine", '"b" does not say'],
+    ["benzo[3,5]imidazo[1,2-a]pyridine", '"3,5" does not say'],
+    ["benzo[4,5]imidazo[1,2-z]pyridine", '"1,2-z" does not say'],
     // (no side of the ring between; carbon on nitrogen; the side that the last ring is on)
     ["benzo[3,5]imidazo[1,2-a]pyridine", "does not say how the rings"],
     ["pyrido[2',3':1,2]imidazo[4,5-b]pyrazine", "does not say how the rings"],
