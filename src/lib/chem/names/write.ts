@@ -54,9 +54,12 @@ const word = (kind: Kind, value?: number) => ROWS.find((r) => r.kind === kind &&
 type Own = { row: Row; at: number[]; word: string };
 const CYCLO = word("ring");
 const PHENYL = TABLE.find((r) => r.kind === "prefix" && r.structure === "*C1=CC=CC=C1")!.word;
+/** The word of a group that says its own place, used where the groups on it have theirs (P-14.3.4.4): "hydrazinyl", but "2-phenylhydrazin-1-yl". */
+const placedWord = (row: Row) => TABLE.find((r) => r.kind === "prefix" && r.structure === row.structure && /-1-yl$/.test(r.word))?.word;
 const places = (row: Row | Kept) => (row.locants ?? []).some((l) => /^\d/.test(l));
 const bare = (w: string) => w.replace(/\(\w\)/, "");
 const full = (w: string) => w.replace(/\(([a-z])\)/g, "$1");
+const GUANIDINE = full(ROWS.find((r) => r.kind === "functional" && r.structure === "NC(=N)N")!.word);
 
 /** A number's term, its smaller parts first (P-14.2.1.2); its last vowel in brackets where it can go. */
 function numeral(n: number): string {
@@ -334,7 +337,11 @@ class Writer {
         // (a chain that goes on has its name by its length)
         if (places(row) && !ways.length && el0 === "C" && !this.naming.substituent(x, from).some((w) => w.atoms.every((a) => at.includes(a)))) continue;
         const inside = new Set([...at, from]);
-        const named = this.named(at.flatMap((a, i) => (row.locants?.[i] ? [{ atom: a, locant: numbered || amide ? row.locants[i] : "" }] : [])), inside, full(row.word), (l) => l !== "", way, from, true);
+        // (two atoms of it that could each hold the groups: then their places are said, but not of one group by a double bond alone, which only the last can hold)
+        const held = at.filter((a, i) => /^\d/.test(row.locants?.[i] ?? "")).map((a) => ({ hs: this.m.atoms[a].hs ?? 0, on: this.near[a].filter((n) => !inside.has(n.to)) }));
+        const open = placedWord(row);
+        const placed = !!open && held.some((h) => h.on.some((n) => n.order === 1)) && held.filter((h) => h.hs || h.on.length).length > 1;
+        const named = this.named(at.flatMap((a, i) => (row.locants?.[i] ? [{ atom: a, locant: numbered || amide || placed ? row.locants[i] : "" }] : [])), inside, placed ? open : full(row.word), (l) => l !== "", way, from, true);
         if (!best || best.size < at.length) best = { size: at.length, named: [] };
         best.named.push({ ...named, apart: row.apart });
       }
@@ -632,17 +639,24 @@ class Writer {
   private named(spots: { atom: number; locant: string }[], inside: ReadonlySet<number>, core: string, told: (l: string) => boolean, way: Way | null, from: number | null, prefix = false, ending: ReadonlySet<number> = new Set()): Named {
     const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to)).map((n): Item => ({ locant, part: this.part(n.to, atom) })));
     const { text, order } = cited(items, told);
-    const marks = (way?.atoms ?? []).flatMap((a, i) => {
-      const locant = told(way!.locants[i]) ? way!.locants[i] : "";
+    // (an N of its ending or of a word of its own stands outside the chain or ring, and holds its double bond to a group as well)
+    const size = way?.atoms.length ?? 0;
+    const at = [...(way?.atoms ?? []).map((a, i) => ({ a, locant: way!.locants[i] })), ...spots.filter((s) => !way?.atoms.includes(s.atom)).map((s) => ({ a: s.atom, locant: /^\d/.test(s.locant) ? s.locant : "" }))];
+    const marks = at.flatMap(({ a, locant: place }, i) => {
+      const locant = told(place) ? place : "";
       const own = this.centres.get(a);
       // (a double bond by its lower end, one to a group by the parent's own atom)
       const sides = this.near[a].flatMap((n) => {
         const l = this.sides.get(n.bond);
-        const to = way!.atoms.indexOf(n.to);
-        return l && n.to !== from && (to < 0 || to > i) ? [{ locant: to > i + 1 && locant ? way!.locants[to] : locant, l, out: to < 0 }] : [];
+        const to = at.findIndex((p) => p.a === n.to);
+        if (!l || n.to === from || (to >= 0 && to < i)) return [];
+        return [{ locant: to > i + 1 && to < size && locant ? at[to].locant : locant, l, out: to < 0 || to >= size }];
       });
       return [...(own ? [{ locant, l: own, out: false }] : []), ...sides];
     }).sort((p, q) => byLocant(p.locant || "1", q.locant || "1"));
+    // (a letter without a number could be taken for a double bond of the chain or ring itself: then there is no name, but for the rings that are aromatic by their word)
+    const ofItsOwn = way?.atoms.some((a) => this.near[a].some((n) => n.order === 2 && way.atoms.includes(n.to)));
+    if (size && marks.some((k) => !k.locant) && ofItsOwn && (way!.kind !== "ring" || /hydro|-en|ep|oc|on|ec/.test(core.replace(/carbo.*$/, ""))) && this.outside(at.slice(size))) throw new NoName(say.noConfiguration);
     const between = text && /^(?:[\d\u03bb]|a?s-)/.test(core) ? "-" : "";
     const own = this.heavy ? this.spotted(spots, inside, from, ending) : [];
     const needed = !!this.heavy && placesNeeded(this.heavy, own);
@@ -665,6 +679,11 @@ class Writer {
       marks: marks.map((k) => k.l).join(""),
       chain: way ? [...way.atoms].sort((p, q) => p - q).join() : "",
     };
+  }
+
+  /** Whether a double bond of stated sides is at one of these atoms. */
+  private outside(of: readonly { a: number }[]): boolean {
+    return of.some(({ a }) => this.near[a].some((n) => this.sides.has(n.bond)));
   }
 
   /** The atoms a part's own word stands for, with their places: what its isotopes are said of. */
@@ -801,7 +820,9 @@ class Writer {
     // (carbamic acid has no other place than its N, and none is given: "(2-aminoethyl)carbamate", P-65.2.1.1)
     const onlyN = !end && !!own?.row.ester && own.row.locants?.filter(Boolean).join() === "N";
     // (one numbered place beside an N is said too: P-14.4)
-    const named = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled && !onlyN : !silent), w, from, false, ending);
+    // (the one carbon of guanidine has no number that the name says)
+    const unnumbered = core === GUANIDINE;
+    const named = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled && !onlyN : !silent && !unnumbered), w, from, false, ending);
     // (the prime of a fusion atom's place is before its letter, P-14.3.1: "4'a")
     const made = w.spiro ? { ...named, text: named.text.replace(/(\d)([a-z])('+)(?=[,\-HRSrs(])/g, "$1$3$2") } : named;
     const kept = !end && KEPT_PARENTS.some((k) => {
