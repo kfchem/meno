@@ -4,6 +4,7 @@
  */
 import type { Piece } from "./build";
 import type { Ending } from "./grammar";
+import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { CHARGE_NUMBER, HYDROGEN, IONS, METAL_AMIDE } from "./table/ions";
 import * as say from "./refusals";
 
@@ -15,7 +16,7 @@ type Charges = { /** Whether the whole has a charge. */ net: boolean; /** Whethe
 const saidWhole = (name: string, { plus }: Charges): boolean => plus || (!name.toLowerCase().endsWith(METAL_AMIDE) && (!name.includes(" ") || name.toLowerCase().includes(HYDROGEN)));
 
 const lastOf = (word: string): string => word.slice(-3).toLowerCase();
-const LAST = { cation: new Set(IONS.filter((r) => r.ion === "cation").map((r) => lastOf(r.word))), anion: new Set(IONS.filter((r) => r.ion === "anion").map((r) => lastOf(r.word))) };
+const LAST = { cation: new Set([...IONS, ...AROMATIC_NAMES].filter((r) => r.ion === "cation").map((r) => lastOf(r.word))), anion: new Set(IONS.filter((r) => r.ion === "anion").map((r) => lastOf(r.word))) };
 /** Whether a name can be an ion's by its last letters: asked first, as reading a name again takes as long as reading it did. */
 const endsAs = (name: string, role: "cation" | "anion"): boolean => LAST[role].has(lastOf(name.replace(/[)\]}]+$/, "")));
 

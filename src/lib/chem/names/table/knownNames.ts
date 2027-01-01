@@ -17,6 +17,7 @@ const conjugates = Object.fromEntries(
   }),
 );
 const tocopherol = (methyls: string, many: string) => `(2R)-2,${methyls}-${many}methyl-2-[(4R,8R)-4,8,12-trimethyltridecyl]-3,4-dihydro-2H-1-benzopyran-6-ol`;
+const GALLATE = "3,4,5-trihydroxybenzoate";
 const rhamnosyl = (at: string) => `[${at}-O-(alpha-L-rhamnopyranosyl)-beta-D-glucopyranosyl]oxy`;
 const THIAMINE = "3-[(4-amino-2-methylpyrimidin-5-yl)methyl]-5-(2-hydroxyethyl)-4-methyl-1,3-thiazol-3-ium";
 const thyronine = (iodine: string) => `O-(4-hydroxy-${iodine}phenyl)-3,5-diiodo-L-tyrosine`;
@@ -81,11 +82,6 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   "prostaglandin e2": "(5Z)-7-[(1R,2R,3R)-3-hydroxy-2-[(1E,3S)-3-hydroxyoct-1-en-1-yl]-5-oxocyclopentyl]hept-5-enoic acid",
   "prostaglandin f2alpha": "(5Z)-7-[(1R,2R,3R,5S)-3,5-dihydroxy-2-[(1E,3S)-3-hydroxyoct-1-en-1-yl]cyclopentyl]hept-5-enoic acid",
   acyclovir: "2-amino-9-[(2-hydroxyethoxy)methyl]-1,9-dihydro-6H-purin-6-one",
-  fisetin: "3,3',4',7-tetrahydroxyflavone",
-  baicalein: "5,6,7-trihydroxyflavone",
-  formononetin: "7-hydroxy-4'-methoxyisoflavone",
-  "biochanin a": "5,7-dihydroxy-4'-methoxyisoflavone",
-  isorhamnetin: "3,4',5,7-tetrahydroxy-3'-methoxyflavone",
   ...conjugates,
   megestrol: "17-hydroxy-6-methylpregna-4,6-diene-3,20-dione",
   mestranol: "3-methoxy-19-nor-17alpha-pregna-1,3,5(10)-trien-20-yn-17-ol",
@@ -121,6 +117,18 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   rutin: `3-[${rhamnosyl("6")}]-3',4',5,7-tetrahydroxyflavone`,
   quercitrin: "3-(alpha-L-rhamnopyranosyloxy)-3',4',5,7-tetrahydroxyflavone",
   isoquercitrin: "3-(beta-D-glucopyranosyloxy)-3',4',5,7-tetrahydroxyflavone",
+  hyperoside: "3-(beta-D-galactopyranosyloxy)-3',4',5,7-tetrahydroxyflavone",
+  astragalin: "3-(beta-D-glucopyranosyloxy)-4',5,7-trihydroxyflavone",
+  vitexin: "8-(beta-D-glucopyranosyl)-4',5,7-trihydroxyflavone",
+  isovitexin: "6-(beta-D-glucopyranosyl)-4',5,7-trihydroxyflavone",
+  orientin: "8-(beta-D-glucopyranosyl)-3',4',5,7-tetrahydroxyflavone",
+  isoorientin: "6-(beta-D-glucopyranosyl)-3',4',5,7-tetrahydroxyflavone",
+  genistin: "7-(beta-D-glucopyranosyloxy)-4',5-dihydroxyisoflavone",
+  daidzin: "7-(beta-D-glucopyranosyloxy)-4'-hydroxyisoflavone",
+  puerarin: "8-(beta-D-glucopyranosyl)-4',7-dihydroxyisoflavone",
+  phlorizin: "2'-(beta-D-glucopyranosyloxy)-4,4',6'-trihydroxydihydrochalcone",
+  "epicatechin gallate": `(2R,3R)-3',4',5,7-tetrahydroxyflavan-3-yl ${GALLATE}`,
+  "epigallocatechin gallate": `(2R,3R)-3',4',5,5',7-pentahydroxyflavan-3-yl ${GALLATE}`,
   naringin: `(2S)-7-[${rhamnosyl("2")}]-4',5-dihydroxyflavanone`,
   hesperidin: `(2S)-7-[${rhamnosyl("6")}]-3',5-dihydroxy-4'-methoxyflavanone`,
   arbutin: "4-hydroxyphenyl beta-D-glucopyranoside",
@@ -162,6 +170,11 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
 const PHOSPHATES_OF_B6 = Object.fromEntries(["pyridoxal", "pyridoxine", "pyridoxamine"].flatMap((w) => ["5'-", "5-"].map((at) => [`${w} ${at}phosphate`, `${w} phosphate`])));
 /** Other names of one and the same compound. */
 export const KNOWN_TOO: Readonly<Record<string, string>> = {
+  "epicatechin 3-gallate": "epicatechin gallate",
+  "epicatechin 3-o-gallate": "epicatechin gallate",
+  "epigallocatechin 3-gallate": "epigallocatechin gallate",
+  "epigallocatechin 3-o-gallate": "epigallocatechin gallate",
+  egcg: "epigallocatechin gallate",
   ethynylestradiol: "ethinylestradiol", norethindrone: "norethisterone", taxol: "paclitaxel", "beta-caryophyllene": "caryophyllene", boroxin: "boroxine", taxotere: "docetaxel", aciclovir: "acyclovir", cefalexin: "cephalexin", amoxycillin: "amoxicillin", benzylpenicillin: "penicillin g", phenoxymethylpenicillin: "penicillin v", "6-apa": "6-aminopenicillanic acid",
   pge1: "prostaglandin e1", alprostadil: "prostaglandin e1", pge2: "prostaglandin e2", dinoprostone: "prostaglandin e2", pgf2alpha: "prostaglandin f2alpha", dinoprost: "prostaglandin f2alpha", "18beta-glycyrrhetinic acid": "glycyrrhetinic acid", enoxolone: "glycyrrhetinic acid",
   "ru-486": "mifepristone", artenimol: "dihydroartemisinin", hyoscine: "scopolamine", harmane: "harman", azidothymidine: "zidovudine", azt: "zidovudine", "3tc": "lamivudine", rutoside: "rutin", ursodiol: "ursodeoxycholic acid",
