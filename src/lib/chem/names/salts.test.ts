@@ -72,10 +72,12 @@ describe("salts read by their names", () => {
 
   it("reads an ion of a ring without the place of its hydron", () => expect(read("pyridinium chloride")).toEqual([identity(input("c1cc[nH+]cc1.[Cl-]")).text]));
 
+  it("reads a ring with its hydron on oxygen", () => expect(read("oxolan-1-ium chloride")).toEqual([identity(input("C1CC[OH+]C1.[Cl-]")).text]));
+
   it("says of a word that it is not the ion that stands there", () => expect(read("sodium potassium")).toMatch(/"potassium"/));
 
-  // (a number before groups is "bis", and "disulfate" is another ion: P-16.3.6; a place has one hydron, and nitrogen takes it)
-  it.each(["tetraammonium disulfate", "calcium ditrichloroacetate", "sodium methyl ketone", "pyrazine-1,1-diium chloride", "oxolan-1-ium chloride"])("refuses %s too", (name) => expect(typeof read(name)).toBe("string"));
+  // (a number before groups is "bis", and "disulfate" is another ion: P-16.3.6; a place has one hydron)
+  it.each(["tetraammonium disulfate", "calcium ditrichloroacetate", "sodium methyl ketone", "pyrazine-1,1-diium chloride"])("refuses %s too", (name) => expect(typeof read(name)).toBe("string"));
 
   it.each(["sodium diacetate", "triethylammonium sodium chloride", "calcium dichloride chloride", "gold acetate", "sodium methyl acetate", "sodium chloride sodium", "sodium ethanol", "methyl ethanolate", "sodium dimethyl sulfide", "ammonium disulfate", "sodium triethylammonium"])("refuses %s", (name) =>
     expect(typeof read(name)).toBe("string"));

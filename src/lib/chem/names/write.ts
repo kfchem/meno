@@ -15,7 +15,7 @@ import { KEPT_HYDROGEN } from "./table/others";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
-import { saltWritten } from "./writeSalts";
+import { ionWritten, saltWritten, type Charges } from "./writeSalts";
 import { sugarDrafted } from "./writeSugars";
 import { ON_OXYGEN } from "./table/sugars";
 import { glycosylDrafted, type Whole } from "./writeGlycosyls";
@@ -1146,7 +1146,7 @@ function natural(m: IdentityInput): boolean {
 }
 
 /** What a name cannot say here, told before any is sought. */
-function unsaid(m: IdentityInput, fourOnN = false): string | null {
+function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
   if (!m.atoms.length) return say.noStructure;
   const seen = new Set([0]);
   for (const x of seen) for (const b of m.bonds) if (b.a === x || b.b === x) seen.add(b.a === x ? b.b : b.a);
@@ -1155,7 +1155,7 @@ function unsaid(m: IdentityInput, fourOnN = false): string | null {
   if (m.unstated) return say.noRepeats;
   if (m.atoms.some((a) => !/^[A-Z][a-z]?$/.test(a.el) || a.el === "R")) return say.noOpen;
   // (a charge and its opposite side by side are one neutral group: nitro)
-  if (m.atoms.some((a, i) => a.charge && !m.bonds.some((b) => (b.a === i || b.b === i) && m.atoms[b.a === i ? b.b : b.a].charge === -a.charge!))) return say.noIons;
+  if (fourOnN !== "cations" && m.atoms.some((a, i) => a.charge && !m.bonds.some((b) => (b.a === i || b.b === i) && m.atoms[b.a === i ? b.b : b.a].charge === -a.charge!))) return say.noIons;
   if (!m.atoms.some((a) => a.el === "C")) return say.noParent(m.atoms[0].el);
   const bonds = m.atoms.map((a) => a.hs ?? 0);
   for (const b of m.bonds) for (const x of [b.a, b.b]) bonds[x] += b.order;
@@ -1165,12 +1165,13 @@ function unsaid(m: IdentityInput, fourOnN = false): string | null {
 }
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. */
-export function drafted(input: IdentityInput, fourOnN = false, seen?: IdentityInput, whole?: Whole): { name: string; sure: boolean } | { none: string } {
+export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: IdentityInput, whole?: Whole): { name: string; sure: boolean } | { none: string } {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
   const none = unsaid(m, fourOnN);
   if (none === say.noSeveral) return saltWritten(m, drafted, times);
+  if (none === say.noIons && !fourOnN) return ionWritten(m, drafted, (n) => times(n, false));
   if (none) return { none };
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];

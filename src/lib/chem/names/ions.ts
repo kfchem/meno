@@ -4,7 +4,7 @@
  */
 import type { Piece } from "./build";
 import type { Ending } from "./grammar";
-import { HYDROGEN, IONS, METAL_AMIDE } from "./table/ions";
+import { CHARGE_NUMBER, HYDROGEN, IONS, METAL_AMIDE } from "./table/ions";
 import * as say from "./refusals";
 
 type Read<T> = T | { stopped: { said: string; at: number; to: number } };
@@ -18,6 +18,17 @@ const lastOf = (word: string): string => word.slice(-3).toLowerCase();
 const LAST = { cation: new Set(IONS.filter((r) => r.ion === "cation").map((r) => lastOf(r.word))), anion: new Set(IONS.filter((r) => r.ion === "anion").map((r) => lastOf(r.word))) };
 /** Whether a name can be an ion's by its last letters: asked first, as reading a name again takes as long as reading it did. */
 const endsAs = (name: string, role: "cation" | "anion"): boolean => LAST[role].has(lastOf(name.replace(/[)\]}]+$/, "")));
+
+/** The ending of a cation by a hydride gone. */
+export const YLIUM = IONS.find((r) => r.value === 0)!;
+/** The atoms of a parent that take a hydron, nitrogen before the others. */
+export const HYDRONATED = [["N"], ["P", "As"], ["O", "S", "Se", "Te"]];
+
+/** The charge of the whole in brackets at a name's end (P-65.6.2.3.2): the name before it, and the charge. */
+export function numbered(name: string): { name: string; charge: number } | null {
+  const m = CHARGE_NUMBER.exec(name);
+  return m && { name: name.slice(0, m.index), charge: Number(m[1]) * (m[2] === "+" ? 1 : -1) };
+}
 
 /** What is no compound's name may be an ion's: a cation, an anion, or a zwitterion, whose name ends as that of an anion (P-74.2.2). */
 export function orIon<T extends object>(name: string, compound: Read<T>, charges: (read: T) => Charges, as: (role: "cation" | "anion") => Read<T>): Read<T> {

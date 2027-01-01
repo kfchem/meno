@@ -58,12 +58,23 @@ function acidsLeft(m: IdentityInput, left: number, amino = false): IdentityInput
   return left < acids.length && (first.length || !amino) ? sets.filter((s) => s.length === left).map((s) => hydronated(m, s)) : [];
 }
 
+/** An ion with the charge its name gives: an anion of an acid with more hydrogens keeps some, each way it can ("ethyl phosphate(1-)"). */
+export function withCharge(m: IdentityInput, charge: number): IdentityInput[] {
+  const more = charge - chargeOf(m);
+  if (more === 0) return [m];
+  const at = m.atoms.flatMap((a, i) => (a.charge === -1 && /^[OS]$/.test(a.el) ? [i] : []));
+  if (charge >= 0 || more < 0 || more > at.length) return [];
+  const sets = at.reduce<number[][]>((all, i) => [...all, ...all.map((s) => [...s, i])], [[]]);
+  return sets.filter((s) => s.length === more).map((s) => hydronated(m, s));
+}
+
 /** The acid an anion comes from: a hydrogen on as many of its oxygen or sulfur atoms as it has charges. */
 function acidOf(m: IdentityInput): IdentityInput | null {
   const at = m.atoms.flatMap((a, i) => (a.charge === -1 && /^[OS]$/.test(a.el) ? [i] : [])).slice(0, -chargeOf(m));
   return at.length && at.length === -chargeOf(m) ? hydronated(m, at) : null;
 }
 
+const ESTER_CATION = /ium.*ate$/;
 const MOST_WAYS = 64;
 const across = (parts: readonly Part[]): IdentityInput[] =>
   parts.reduce<IdentityInput[][]>((all, p) => all.flatMap((a) => p.ways.map((w) => [...a, ...Array.from({ length: p.n }, () => w)])).slice(0, MOST_WAYS), [[]]).map(beside);
@@ -107,7 +118,10 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   const cations: Part[] = [];
   let at = 0;
   for (let end = text.indexOf(" "); end >= 0; end = text.indexOf(" ", at)) {
-    const c = ionAt(at, end, "cation");
+    let c = ionAt(at, end, "cation");
+    // (an ester with a cation in its acid is of several words: "methyl 1-methylpyridin-1-ium-3-carboxylate iodide")
+    const whole = text.lastIndexOf(" ");
+    if ("stopped" in c && !cations.length && whole > end && ESTER_CATION.test(text.slice(end, whole))) c = ionAt(at, (end = whole), "cation");
     if ("stopped" in c) break;
     cations.push(c);
     at = end + 1;

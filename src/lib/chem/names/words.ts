@@ -43,7 +43,7 @@ const bothOf = (hand: string) => [hand, hand.replace(/[RS]/g, (c) => (c === "R" 
 /** A word of two mirror images as each of them; any other as it is. */
 const bothHands = (f: Found): Found[] => (f.row.related ? bothOf(f.row.related).map((marks) => ({ ...f, row: { ...f.row, marks } })) : [f]);
 /** A place with a bonding number behind it: "1\u03bb6", "1lambda^6", "1lambda(6)". */
-const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(\\d|\\(\\d\\)))?([,-])`, "y");
+const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(?:(\\d)|\\((\\d)\\)))?([,-])`, "y");
 
 /** A list of locants and the hyphen after it; the letters of a side chain may be spelled. */
 const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
@@ -141,9 +141,9 @@ export class Words {
       const m = BONDED.exec(this.text.low);
       if (!m) return null;
       locants.push(m[1]);
-      if (m[2]) high.push([m[1], Number(m[2].replace(/\D/g, ""))]);
+      if (m[2] ?? m[3]) high.push([m[1], Number(m[2] ?? m[3])]);
       end += m[0].length;
-      if (m[3] === "-") return high.length ? { locants, high, end } : null;
+      if (m[4] === "-") return high.length ? { locants, high, end } : null;
     }
   }
 
