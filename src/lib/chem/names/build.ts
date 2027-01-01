@@ -274,7 +274,11 @@ export class Builder {
     if (close !== 1 || !("row" in core.base) || core.base.row.amino || core.end || before.group === "acid hydrogen" || group === "acid hydrogen") return false;
     if (!before.locants?.every((l) => l === "N") || !(isHydrocarbon(before.group) || this.name[before.to - 1] === ")")) return false;
     const [n, [p]] = [made.places.get("N"), this.core(group)];
-    return n != null && made.atoms[n].h === 2 - before.n && p.open.filter((a) => p.atoms[a].h > 0).length > 1;
+    // (an aniline's nitrogen is no amide's: "N-methylbenzoylaniline" is the anilide of methylbenzoic acid first)
+    const [own] = this.core({ stereo: [], items: [], core });
+    const beside = (x: number) => own.bonds.flatMap(({ a, b, order }) => (a === x ? [{ atom: b, order }] : b === x ? [{ atom: a, order }] : []));
+    const amide = n != null && beside(n).some((c) => beside(c.atom).some((o) => o.order === 2 && own.atoms[o.atom].el === "O"));
+    return amide && made.atoms[n!].h === 2 - before.n && p.open.filter((a) => p.atoms[a].h > 0).length > 1;
   }
 
   /** What `make` gives for each; one that cannot be made is left out while another can. */

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { identity } from "../identity";
-import type { Molecule } from "../types";
 import { readName } from "./read";
 
-const of = (smiles: string) => identity(fromSmiles(smiles) as Molecule).text;
+const of = (smiles: string) => identity(fromSmiles(smiles)).text;
 const read = (name: string) => {
   const r = readName(name);
   return "stopped" in r ? [] : r.readings.map((x) => x.identity);
@@ -49,7 +48,10 @@ describe("what is made of acetylsalicylic acid", () => {
     ["acetylsalicyloyl chloride", "ClC(=O)c1ccccc1OC(C)=O"],
     ["acetylsalicylamide", "NC(=O)c1ccccc1OC(C)=O"],
     ["methyl 5-acetylsalicylate", "COC(=O)c1cc(C(C)=O)ccc1O"],
+    ["methyl 5-bromoacetylsalicylate", "COC(=O)c1cc(C(=O)CBr)ccc1O"],
   ]);
+  // (the bromoacetyl compound is meant, which is not read: never the bromine on the kept word)
+  it("takes no group on its amide", () => expect(read("5-bromoacetylsalicylamide")).toEqual([]));
 });
 
 describe("chloroformyl is one group (P-65.2.1.5)", () => {

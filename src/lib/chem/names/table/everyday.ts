@@ -122,9 +122,10 @@ const CARBONYL: Row[] = [
   old("acetylaceton(e)", "functional", "C(C(=O)C)C(=O)C", "P-64.2.2.1", ["3", "2", "", "1", "4", "", "5"], { begins: true }),
   old("hexafluoroacetylaceton(e)", "functional", "FC(F)(F)C(=O)CC(=O)C(F)(F)F", "P-64.2.2.1", undefined, none),
   old("acetylsalicylic acid", "functional", "OC(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.1.1.2.2", ["", "", "", "1", "2", "", "", "", "", "3", "4", "5", "6"]),
-  old("acetylsalicylat(e)", "functional", "OC(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.6.3.2.1", ["", "", "", "1", "2", "", "", "", "", "3", "4", "5", "6"], { ester: true }),
+  // (no group goes on these: "5-bromoacetylsalicylamide" is the bromoacetyl group's)
+  old("acetylsalicylat(e)", "functional", "OC(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.6.3.2.1", undefined, { ...none, ester: true }),
   old("acetylsalicyloyl", "prefix", "*C(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.1.7.3.1", ["", "", "1", "2", "", "", "", "", "3", "4", "5", "6"], { acyl: true }),
-  old("acetylsalicylamid(e)", "functional", "NC(=O)C1=C(OC(=O)C)C=CC=C1", "P-66.1.1.1.2", ["N", "", "", "1", "2", "", "", "", "", "3", "4", "5", "6"]),
+  old("acetylsalicylamid(e)", "functional", "NC(=O)C1=C(OC(=O)C)C=CC=C1", "P-66.1.1.1.2", undefined, none),
   old("acetylsalicyloyl chlorid(e)", "functional", "ClC(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.5.1", ["", "", "", "1", "2", "", "", "", "", "3", "4", "5", "6"]),
   old("sulfolan(e)", "functional", "O=S1(=O)CCCC1", "P-63.6", ["", "1", "", "2", "3", "4", "5"]),
   old("saccharin", "functional", "O=C1NS(=O)(=O)C2=CC=CC=C12", "P-66.2.1", ["", "3", "2", "1", "", "", "", "7", "6", "5", "4", ""], { also: { N: "2" } }),
