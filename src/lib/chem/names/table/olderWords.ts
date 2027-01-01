@@ -20,6 +20,16 @@ function lactone(name: string, stem: string, place: number): string {
   return `${rest ? `${place + 1}-${rest}yl` : ""}${ring}an-2-one`;
 }
 
+/** A lactone of an unbranched chain with groups on it: the acid's carbon 1 is 2 of the ring, and so each place is one higher. */
+function lactoneWithGroups(name: string, hand: string, groups: string, stem: string, place: number): string {
+  const ring = lactone(name, stem, place);
+  if (CHAINS.indexOf(stem.toLowerCase()) !== place || ring === name) return name;
+  const number = (l: string) => String((({ alpha: 2, ...LETTERS } as Record<string, number>)[l.toLowerCase()] ?? Number(l)) + 1);
+  return `${hand}${groups.replace(/(?:alpha|beta|gamma|delta|epsilon|\d)(?=[,-])/gi, number)}${ring}`;
+}
+const IN_LACTONE = "((?:\\([RS]\\)-)?)((?:PLACE(?:,PLACE)*-[a-z]+-?)+?)";
+const OF_LETTER: Readonly<Record<string, string>> = { butyro: "but", valero: "pent", capro: "hex" };
+
 /** What a word can follow: nothing, a space, a bracket or a hyphen. */
 const START = "(^|[-\\s([])";
 const HAND = "((?:[dl]|dl)-)";
@@ -83,6 +93,10 @@ export const OLDER_WORDS: readonly Older[] = [
   [new RegExp(`^(\\d+)-(${STEMS})ano(?:lide|lactone)$`, "i"), (m, place, stem) => lactone(m, stem, +place)],
   [new RegExp(`^(${STEMS})ano-(?:1,)?(\\d+)-lactone$`, "i"), (m, stem, place) => lactone(m, stem, +place)],
   [new RegExp(`^(beta|gamma|delta|epsilon)-(${STEMS})anolactone$`, "i"), (m, letter, stem) => lactone(m, stem, LETTERS[letter.toLowerCase()])],
+  [new RegExp(`^${IN_LACTONE.replace(/PLACE/g, "\\d")}(\\d+)-(${STEMS})ano(?:lide|lactone)$`, "i"), (m, hand, groups, place, stem) => lactoneWithGroups(m, hand, groups, stem, +place)],
+  [new RegExp(`^${IN_LACTONE.replace(/PLACE/g, "(?:alpha|beta|gamma|delta|epsilon)")}(beta|gamma|delta|epsilon)-(butyro|valero|capro)lactone$`, "i"), (m, hand, groups, letter, acid) => lactoneWithGroups(m, hand, groups, OF_LETTER[acid.toLowerCase()], LETTERS[letter.toLowerCase()])],
+  // (a chain of so many CH2 with a hydroxy group at each end, P-63.1.2)
+  [/^(tri|tetra|penta|hexa|hepta|octa|nona|deca)methylene glycol$/i, (_, many) => { const n = ["tri", "tetra", "penta", "hexa", "hepta", "octa", "nona", "deca"].indexOf(many.toLowerCase()) + 3; return `${CHAINS[n]}ane-1,${n}-diol`; }],
   // (an ester's alcohol by the word of its acid, "palmityl palmitate": on oxygen it is the chain)
   ...Object.entries(ETHER_CHAINS).flatMap(([word, chain]): Older[] => [
     [new RegExp(`^(.+(?:ic acid,?|ate)) ${word} ?ester$`, "i"), `$1 ${chain} ester`],

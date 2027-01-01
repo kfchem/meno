@@ -261,6 +261,8 @@ export const TOLUENE = /methylbenzene$/i;
  * words of the rules for rings that are better known as something else: "thioxolone" is the drug first, and then the ketones of oxathiole.
  */
 export const MEANT_FIRST: Readonly<Record<string, string>> = {
+  // (the drug of this name)
+  hexylresorcinol: "4-hexylresorcinol",
   ...Object.fromEntries([...ETHANOLS, ...TRIHALO]),
   "deuterium oxide": "(2H2)oxidane", "tritium oxide": "(3H2)oxidane",
   ethanediol: "ethane-1,2-diol", ethanedithiol: "ethane-1,2-dithiol", ethanediamine: "ethane-1,2-diamine", dimethoxyethane: "1,2-dimethoxyethane", dichloroethane: "1,2-dichloroethane", dibromoethane: "1,2-dibromoethane", tetrachloroethane: "1,1,2,2-tetrachloroethane",
@@ -316,6 +318,9 @@ export const ESTER = old("ester", "derivative", "*O*", "P-65.6.3.3.1");
 const ACETALS = ["acetal", "ketal"].map((w) => old(w, "derivative", "*O*", "P-66.6.5.1.1"));
 export const isAcetal = (r: Row) => ACETALS.includes(r);
 /** The word after an alcohol's group that makes it a compound of its own. */
+/** In general use the salt of the acid of grapes, L-(+)-tartaric acid, unless the name says another hand of it. */
+export const BITARTRATE = { word: /^(?:(DL|[DL])-)?(?:\((\+\/-|[+-])\)-)?bitartrate$/i, hands: { L: "L-tartrate", D: "D-tartrate", DL: "DL-tartrate" }, bySign: { "+": "L", "-": "D", "+/-": "DL" }, plain: "L" } as const;
+
 export const ALCOHOL = "alcohol";
 /** "phenyl pinacol boronate": the group's boronic acid (P-68.1.4.1) with the diol, as its name ends and as the acid's does. */
 export const PINACOL_ESTER = { ends: " pinacol boronate", acid: "boronic acid" };

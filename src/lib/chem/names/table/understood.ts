@@ -75,6 +75,8 @@ const ENDS_HELD: Understood[] = ([["ethan", 2], ["propan|propion", 3], ["butan|b
 const NUMBERED = `([1-8]-(?:${[...Object.keys(RING_ENDS), "indolyl"].join("|")}))`;
 
 export const UNDERSTOOD: readonly Understood[] = [
+  // (in general use the methyl derivatives of benzotriazole that are sold together, and no tolyl group on triazole)
+  { at: /^tolyltriazole$/i, as: ["4-methyl-1H-benzotriazole", "5-methyl-1H-benzotriazole"] },
   // (the ring is in the place of phenylalanine's, P-103.2.1, and on the carbon of acetamide: on nitrogen "N" is said)
   { at: new RegExp(`(^|[\\s([])${NUMBERED}(-(?:[dl]|dl)-)?alanine`, "i"), as: ["$13-($2)$3alanine"], others: true },
   { at: new RegExp(`(^|[\\s([])${NUMBERED}acetamide`, "i"), as: ["$12-($2)acetamide"], others: true },

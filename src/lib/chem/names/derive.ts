@@ -121,7 +121,8 @@ function withLetterOf(before: IdentityInput, at: number, m: IdentityInput): Iden
 function oxide(m: IdentityInput): IdentityInput | null {
   const open = all(m, (i) => /^(N|P|S|As|Se)$/.test(m.atoms[i].el) && !m.atoms[i].charge && near(m, i).length <= 3 && near(m, i).every((n) => n.order === 1));
   const p = only(open);
-  const rings = benzenes(m.atoms.map((a) => a.el), m.bonds as { a: number; b: number; order: number }[]);
+  // (a ring with nitrogen in it is aromatic as benzene is, and no double bond of it takes the oxygen)
+  const rings = benzenes(m.atoms.map((a) => (a.el === "N" && !a.charge ? "C" : a.el)), m.bonds as { a: number; b: number; order: number }[]);
   const double = m.bonds.flatMap((b, i) => (b.order > 1 && m.atoms[b.a].el === "C" && m.atoms[b.b].el === "C" && !rings.some((r) => r.includes(b.a) && r.includes(b.b)) ? [i] : []));
   if (p != null) {
     const { el, hs } = m.atoms[p];
@@ -137,6 +138,9 @@ function oxide(m: IdentityInput): IdentityInput | null {
   const nitrile = only(all(m, (i) => m.atoms[i].el === "N"));
   if (!open.length && !double.length && nitrile != null && near(m, nitrile).length === 1 && near(m, nitrile)[0].order === 3)
     return added({ ...m, atoms: m.atoms.map((a, i) => (i === nitrile ? { ...a, charge: 1 } : a)) }, [{ el: "O", hs: 0, charge: -1 }], [{ a: nitrile, b: m.atoms.length, order: 1 }]);
+  // (the one nitrogen of an aromatic ring: "pyridine oxide", "quinoline oxide", P-62.5)
+  const free = only(all(m, (i) => m.atoms[i].el === "N" && !m.atoms[i].charge && !near(m, i).some((n) => near(m, n.to).some((x) => x.order === 2 && m.atoms[x.to].el === "O"))));
+  if (free != null && near(m, free).length === 2 && rings.some((r) => r.includes(free))) return onNitrogen(m);
   const k = only(double);
   if (open.length || k == null || m.bonds[k].order !== 2 || m.bonds[k].stereo) return null;
   const { a, b } = m.bonds[k];

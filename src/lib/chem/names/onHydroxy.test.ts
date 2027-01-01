@@ -16,6 +16,7 @@ describe("by the places of the compound's own name", () => {
     ["morphine 3-acetate", "7,8-didehydro-4,5alpha-epoxy-6alpha-hydroxy-17-methylmorphinan-3-yl acetate"],
     ["morphine-3-acetate", "7,8-didehydro-4,5alpha-epoxy-6alpha-hydroxy-17-methylmorphinan-3-yl acetate"],
     ["morphine 6-acetate", "7,8-didehydro-4,5alpha-epoxy-3-hydroxy-17-methylmorphinan-6alpha-yl acetate"],
+    ["morphine 6-sulfate", "7,8-didehydro-4,5alpha-epoxy-3-hydroxy-17-methylmorphinan-6alpha-yl hydrogen sulfate"],
     ["morphine 3-methyl ether", "codeine"],
     ["estradiol 3,17-diacetate", "estra-1,3,5(10)-triene-3,17beta-diyl diacetate"],
     ["estradiol 3,17beta-diacetate", "estra-1,3,5(10)-triene-3,17beta-diyl diacetate"],

@@ -90,7 +90,7 @@ describe("an oxide without its place", () => {
     ["benzonitrile oxide", "[O-][N+]#Cc1ccccc1"],
     ["thiophene oxide", "O=S1C=CC=C1"],
   ]);
-  refused(["1,4-dimethylpiperazine oxide", "1,4-dithiane oxide", "allyldimethylamine oxide", "divinyl sulfide oxide", "pyridine oxide", "diethylamine oxide"]);
+  refused(["1,4-dimethylpiperazine oxide", "1,4-dithiane oxide", "allyldimethylamine oxide", "divinyl sulfide oxide", "diethylamine oxide"]);
 });
 
 // P-15.3.1.2.1
