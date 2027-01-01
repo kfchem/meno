@@ -294,7 +294,7 @@ npm run browser-package
 
 packs it, which sends nothing, unpacks it, and works in the README's examples in a
 browser: with the folder beside the page, with it on another site, and in a site
-that is built. *Right:* `all held`.
+that imports it, built by Vite and as it is being written. *Right:* `all held`.
 
 **The first time**, by hand, by the maintainer, as no workflow can be trusted
 with a package that is not there yet. With npm 11.15 or later, signed in to npm

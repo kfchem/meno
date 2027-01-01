@@ -8,7 +8,7 @@ import { join, posix } from "node:path";
 import ts from "typescript";
 import { build, parseAst, type Rolldown } from "vite";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { declarations, ENTRY, EVENTS, packageJson, TYPES } from "../../scripts/web/packaged";
+import { BUNDLED, declarations, ENTRY, EVENTS, packageJson, TYPES } from "../../scripts/web/packaged";
 import { measured } from "../testing/timeouts";
 
 const ROOT = join(__dirname, "../..");
@@ -50,10 +50,25 @@ describe("the package's files", () => {
   });
 
   it("start each worker from wherever they stand, another site than the page's too", () => {
-    const starting = [...files].filter(([name, text]) => name.endsWith(".js") && text.includes("new Worker(new URL("));
+    const starting = [...files].filter(([name, text]) => name.endsWith(".js") && !name.startsWith(`${BUNDLED}/`) && text.includes("new Worker(new URL("));
     expect(starting.length).toBeGreaterThan(0);
     for (const [name, text] of starting) expect(text.split("\n")[1], name).toMatch(/^const Worker=globalThis\.Worker&&class extends /);
   });
+
+  it("are, for a site's own build, a set in which each worker is whole and each address one such a build follows", () => {
+    expect(made().exports["."]).toMatchObject({ default: `./${BUNDLED}/${ENTRY}` });
+    const set = [...files].filter(([name]) => name.startsWith(`${BUNDLED}/`));
+    const workers = set.filter(([name]) => /Worker(Whole)?-[\w-]{8}\.js$/.test(name));
+    expect(workers.length).toBeGreaterThan(20);
+    for (const [name, text] of workers) expect(/\bimport\(["'`]\.\.?\//.test(text) || parseAst(text).body.some((said) => "source" in said && !!said.source), name).toBe(false);
+    for (const [name, text] of set) {
+      expect(name.endsWith(".js") && !text.includes("self.location"), name).toBe(true);
+      const followed = [...text.matchAll(/new URL\("([^"]+)",import\.meta\.url\)/g)].map(([, path]) => posix.join(BUNDLED, path));
+      for (const file of followed) expect([...files.keys()], `${name} asks for ${file}`).toContain(file);
+      // (none is written another way)
+      expect(text.match(/new URL\((?:new |["'`])[^)]{0,80}import\.meta\.url/g)?.length ?? 0, name).toBe(followed.length);
+    }
+  }, measured(1_500));
 
   it("ask for no other package, and hold no path of the machine they were built on", () => {
     for (const [name, text] of files) {
@@ -61,7 +76,7 @@ describe("the package's files", () => {
       if (!name.endsWith(".js")) continue;
       for (const said of parseAst(text).body) if ("source" in said && said.source) expect(said.source.value, name).toMatch(/^\.\.?\//);
     }
-  });
+  }, measured(1_500));
 });
 
 describe("the package's declarations", () => {

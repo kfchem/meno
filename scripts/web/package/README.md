@@ -5,10 +5,33 @@ look at or to edit. It is the page of [Meno](https://kfchem.github.io/meno/),
 a desktop workspace for chemists, as one custom element, `<meno-workspace>`:
 what it draws is what the app draws.
 
-## The least to write
+## In a site that is built
 
-Put the package's folder on your site, here under the name `meno`, and write
-one script and one element:
+```sh
+npm install @kfchem/meno
+```
+
+```js
+import "@kfchem/meno";
+```
+
+in a script of your site makes the element known, and `<meno-workspace>` can
+then be written in any page that has the script:
+
+```
+<meno-workspace smiles="CC(=O)Oc1ccccc1C(=O)O"></meno-workspace>
+```
+
+The build has to follow addresses written `new URL("…", import.meta.url)`, as
+Vite does: the typefaces and the workers, in which the longer work is done, are
+files of their own. The built files have to stand on the same site as the page,
+as a browser starts a worker from nowhere else. Where either is not so, use the
+package's folder as it is:
+
+## In a page without a build
+
+Put the package's folder, `node_modules/@kfchem/meno` once it is installed, on
+your site, here under the name `meno`, and write one script and one element:
 
 ```html
 <!doctype html>
@@ -24,12 +47,6 @@ by a double click. The files may also stand on another site than the page, if
 that site lets other sites load them. Write the whole address of
 `meno-workspace.js` then, with the version in it, as the other files are found
 from there.
-
-In a site that is built, install the package and copy its folder,
-`node_modules/@kfchem/meno`, among the files the site serves as they are
-(`public/meno` in many), then write the script as above. Do not import it into
-a script that is bundled: a bundler takes its files apart, and molecules in 3D
-and some of the editing then do not start.
 
 ## What to show
 

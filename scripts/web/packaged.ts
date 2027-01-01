@@ -11,6 +11,8 @@ export const PACKAGE = "@kfchem/meno";
 /** The element's own file, and what declares it. */
 export const ENTRY = "meno-workspace.js";
 export const TYPES = "meno-workspace.d.ts";
+/** The folder of what a site's own build takes the element from: every worker in it is whole (vite.web.config.ts). */
+export const BUNDLED = "bundled";
 
 /** The package's package.json. It needs no other package: each that the files hold is built into them. */
 export function packageJson(): Record<string, unknown> {
@@ -25,9 +27,9 @@ export function packageJson(): Record<string, unknown> {
     bugs: "https://github.com/kfchem/Meno/issues",
     license: "Apache-2.0",
     type: "module",
-    // (the file's own name too, as a page without a bundler writes it; package.json for a build that looks for the folder to copy)
+    // (a build takes the first; the file's own name is what a page without one writes; package.json for a build that looks for the folder to copy)
     exports: {
-      ".": { types: `./${TYPES}`, default: `./${ENTRY}` },
+      ".": { types: `./${TYPES}`, default: `./${BUNDLED}/${ENTRY}` },
       [`./${ENTRY}`]: { types: `./${TYPES}`, default: `./${ENTRY}` },
       "./package.json": "./package.json",
     },
@@ -36,7 +38,7 @@ export function packageJson(): Record<string, unknown> {
     unpkg: `./${ENTRY}`,
     // (to import it is to make the element known)
     sideEffects: true,
-    files: [ENTRY, TYPES, "parts", "editing", "copying", "fonts", "*.txt"],
+    files: [ENTRY, TYPES, BUNDLED, "parts", "editing", "copying", "fonts", "*.txt"],
     publishConfig: { access: "public" },
   };
 }

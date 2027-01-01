@@ -2,15 +2,41 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { build, defineConfig, type Plugin, type Rolldown } from "vite";
-import { packageFiles } from "./scripts/web/packaged.ts";
+import { build, defineConfig, type Plugin, type PluginOption, type Rolldown } from "vite";
+import { BUNDLED, packageFiles } from "./scripts/web/packaged.ts";
 import { sharedFirst } from "./vite.shared.ts";
-import { wholeFile, workersFromAnywhere, workersOfThesePages } from "./vite.workers.ts";
+import { addressesWritten, wholeFile, workersFromAnywhere, workersNamed, workersOfThesePages } from "./vite.workers.ts";
 
 /** The parts built apart from those that show: how `element.ts` asks for each, its file, and the folder it is built into. */
 const APART = [
   { written: 'import("./copying")', name: "copying", from: "src/web/workspace/copying.ts", folder: "copying" },
 ];
+
+/** Where what is no script is put: one file for all that ask for it. */
+const assetsNamed = (file: { names: string[] }) => (/\.(woff2|ttf)$/.test(file.names[0] ?? "") ? "fonts/[name][extname]" : "editing/[name]-[hash][extname]");
+
+/** What `input` names, built by itself into `folder`, every address in it read from where its files are put. `own`: its first file under its own name, its typefaces those of the first set, its workers modules. */
+async function builtInto(folder: string, input: Record<string, string>, plugins: PluginOption[], own = false): Promise<Rolldown.RolldownOutput["output"]> {
+  const names = { entryFileNames: `${folder}/[name]${own ? "" : "-[hash]"}.js`, chunkFileNames: `${folder}/[name]-[hash].js`, assetFileNames: own ? assetsNamed : `${folder}/[name]-[hash][extname]` };
+  const { output } = (await build({
+    configFile: false,
+    root: fileURLToPath(new URL(".", import.meta.url)),
+    base: "./",
+    publicDir: false,
+    logLevel: "error",
+    plugins: [react(), tailwindcss(), ...plugins],
+    worker: { format: own ? "es" : "iife", rolldownOptions: { output: { ...names, entryFileNames: wholeFile(folder), codeSplitting: false } } },
+    build: {
+      write: false,
+      assetsInlineLimit: 0,
+      modulePreload: false,
+      reportCompressedSize: false,
+      chunkSizeWarningLimit: 100_000,
+      rolldownOptions: { input, preserveEntrySignatures: "exports-only", output: names },
+    },
+  })) as Rolldown.RolldownOutput;
+  return output;
+}
 
 /**
  * The part that copies what is only looked at, built by itself into a folder of its own and fetched by the element from there: few ever
@@ -31,24 +57,7 @@ const builtApart: Plugin = {
     async handler(code) {
       for (const { written, name, from, folder } of APART) {
         if (!code.includes(written)) this.error(`element.ts no longer asks for a part built apart as ${written}`);
-        const names = { entryFileNames: `${folder}/[name]-[hash].js`, chunkFileNames: `${folder}/[name]-[hash].js`, assetFileNames: `${folder}/[name]-[hash][extname]` };
-        const { output } = (await build({
-          configFile: false,
-          root: fileURLToPath(new URL(".", import.meta.url)),
-          base: "./",
-          publicDir: false,
-          logLevel: "error",
-          plugins: [react(), tailwindcss(), workersOfThesePages(), ...addedApart.flatMap((added) => added(folder))],
-          worker: { rolldownOptions: { output: { ...names, entryFileNames: wholeFile(folder) } } },
-          build: {
-            write: false,
-            assetsInlineLimit: 0,
-            modulePreload: false,
-            reportCompressedSize: false,
-            chunkSizeWarningLimit: 100_000,
-            rolldownOptions: { input: { [name]: from }, preserveEntrySignatures: "exports-only", output: names },
-          },
-        })) as Rolldown.RolldownOutput;
+        const output = await builtInto(folder, { [name]: from }, [workersOfThesePages(), ...addedApart.flatMap((added) => added(folder))]);
         for (const file of output) this.emitFile({ type: "asset", fileName: file.fileName, source: file.type === "chunk" ? file.code : file.source });
         // (the element's own file is in `parts/`; the workers are entries of the same build)
         const asked = output.find((file) => file.type === "chunk" && file.isEntry && file.name === name)!;
@@ -56,6 +65,19 @@ const builtApart: Plugin = {
       }
       return { code, map: null };
     },
+  },
+};
+
+/**
+ * The element once more, for a site whose own build takes it in (`import "@kfchem/meno"`; docs/ARCHITECTURE.md, *A structure shown in any
+ * page*). Such a build cuts the modules anew, and takes a worker by its address for one file that stands by itself: so here each is whole.
+ * The typefaces are those of the files a page asks for by a `<script>`. It holds the same modules as they do, which its notices are read off.
+ */
+const forBundlers: Plugin = {
+  name: "meno:for-bundlers",
+  async buildStart() {
+    const output = await builtInto(BUNDLED, { "meno-workspace": "src/web/workspace/meno-workspace.ts" }, [workersNamed, addressesWritten], true);
+    for (const file of output) if (file.fileName.startsWith(`${BUNDLED}/`)) this.emitFile({ type: "asset", fileName: file.fileName, source: file.type === "chunk" ? file.code : file.source });
   },
 };
 
@@ -124,7 +146,7 @@ const packageBeside: Plugin = {
 export default defineConfig({
   base: "./",
   publicDir: false,
-  plugins: [picturesShared, react(), tailwindcss(), workersOfThesePages(APART.map(({ folder }) => folder)), builtApart, workersFromAnywhere, licencesBeside, packageBeside],
+  plugins: [picturesShared, react(), tailwindcss(), workersOfThesePages([...APART.map(({ folder }) => folder), BUNDLED]), builtApart, forBundlers, workersFromAnywhere(BUNDLED), licencesBeside, packageBeside],
   worker: { rolldownOptions: { output: { entryFileNames: wholeFile("editing"), chunkFileNames: "editing/[name]-[hash].js", assetFileNames: "editing/[name]-[hash][extname]" } } },
   build: {
     outDir: "dist-web",
@@ -144,7 +166,7 @@ export default defineConfig({
           ],
         },
         chunkFileNames: fileOf,
-        assetFileNames: (file) => (/\.(woff2|ttf)$/.test(file.names[0] ?? "") ? "fonts/[name][extname]" : "editing/[name]-[hash][extname]"),
+        assetFileNames: assetsNamed,
       },
     },
   },

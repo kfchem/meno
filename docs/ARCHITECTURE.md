@@ -397,9 +397,18 @@ said. The app does not look:
 it starts its workers as it always did. The workers of what edits are not asked:
 where the files stand on another site than the page, which a browser can tell
 beforehand, the build has each started from a line made in the page
-(`workersFromAnywhere`, vite.workers.ts). A bundler that takes the built files apart
-copies a worker without what it imports, so a site that is built serves the folder
-as it is.
+(`workersFromAnywhere`, vite.workers.ts).
+
+A site that is built imports the package in a script of its own, and its build takes
+the files apart: it takes a worker by its address for one file, and copies it without
+what it imports. So the package holds the element twice. What a page asks for by a
+`<script>` is the set told here; what a build takes by the package's `exports` is in
+`bundled/` (`forBundlers`, vite.web.config.ts), of the same modules, with every
+worker whole, a module, and every address written `new URL("x.js", import.meta.url)`
+(`addressesWritten`). A worker that may start another names it in the same way.
+The typefaces and the licences are there once, for both. A worker in `bundled/` is
+not started from a line made in the page: a build knows one by `new Worker` of the
+browser's own, so its files have to stand on the page's own site.
 
 The app's build bundles each worker whole, by itself. Here the worker is one more
 entry of the same modules (`vite.web.config.ts`): a module worker imports as a page

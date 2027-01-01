@@ -2,8 +2,9 @@
  * The package for web pages (docs/RELEASING.md, *The package for web pages*) tried as a stranger to Meno has it: built, packed by
  * `npm pack`, which sends nothing, unpacked, and the README's own examples opened in a browser without a window - with the package's folder
  * beside the page, with it on another site than the page's, and in a site built by Vite that has the package installed from the file
- * and its folder copied among the files it serves as they are, as the README says. In
- * each a structure is drawn, edited and laid out anew and a molecule in 3D is turned. Ends with status 0 only where all of it held and no
+ * and imports it in a script of its own, as the README says: built, and as it is being written. In
+ * each a structure is drawn, edited and laid out anew, a molecule in 3D is turned and a workspace opened; in the site built, every worker
+ * there is (workers.ts) is asked besides, from the file the site's build made of it. Ends with status 0 only where all of it held and no
  * console had an error.
  *
  *   npm run browser-package                # in a folder of its own, deleted afterwards
@@ -15,14 +16,17 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, createServer, type InlineConfig } from "vite";
+import { build, createServer, runnerImport, type InlineConfig } from "vite";
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
-import { ENTRY, PACKAGE } from "../web/packaged";
+import { ENTRY } from "../web/packaged";
+import { wholeFiles } from "./filesHere";
 import { handsOn, OF_TEXT } from "./hands";
 import { came, errorsHeard, served } from "./served";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const METHANE = "5\nmethane\nC 0 0 0\nH 0.63 0.63 0.63\nH -0.63 -0.63 0.63\nH -0.63 0.63 -0.63\nH 0.63 -0.63 -0.63\n";
+
+type Asked = typeof import("./workers");
 
 let failed = 0;
 const held = (what: string, is: boolean) => {
@@ -36,11 +40,11 @@ function pageOf(readme: string, script: string): string {
   if (examples.length !== 2 || !examples[0].includes(`src="meno/${ENTRY}"`)) throw new Error("the README's examples are others than this check knows");
   const [least, edited] = [examples[0].replace(`<script type="module" src="meno/${ENTRY}"></script>`, script), examples[1]];
   const told = `<script>window.faults = []; addEventListener("error", (e) => e.detail?.said && faults.push(e.detail.said), true);</script>`;
-  return `${least.replace("<title>", `<link rel="icon" href="data:,">${told}\n<title>`).replace("<meno-workspace ", '<meno-workspace id="least" ')}\n${edited}\n<meno-workspace id="solid" src="files/methane.xyz" style="width: 300px; height: 240px"></meno-workspace>\n`;
+  return `${least.replace("<title>", `<link rel="icon" href="data:,">${told}\n<title>`).replace("<meno-workspace ", '<meno-workspace id="least" ')}\n${edited}\n<meno-workspace id="solid" src="files/methane.xyz" style="width: 300px; height: 240px"></meno-workspace>\n<meno-workspace id="kept" src="files/steps.meno" style="width: 480px; height: 320px"></meno-workspace>\n`;
 }
 
-/** What is held of the examples, opened at `url`. */
-async function worked(browser: string, where: string, url: string): Promise<void> {
+/** What is held of the examples, opened at `url`; and of the workers a site's build put in `built`, asked there. */
+async function worked(browser: string, where: string, url: string, built?: { dir: string; asked: Asked }): Promise<void> {
   console.log(`\n${where}: ${url}`);
   const errors: string[] = [];
   await withBrowserPage(browser, "about:blank", "true", async (page: Page) => {
@@ -52,6 +56,7 @@ async function worked(browser: string, where: string, url: string): Promise<void
     const seen = (id: string) => page.evaluate<object>(`(({ x, y, width, height }) => ({ x: x + 2, y: y + 2, width: width - 4, height: height - 4, scale: 1 }))(document.getElementById("${id}").getBoundingClientRect())`).then((clip) => page.send<{ data: string }>("Page.captureScreenshot", { clip })).then(({ data }) => data);
     await is("the least to write draws its SMILES", `/<path|<line|<text/.test(await document.getElementById("least").get("svg"))`);
     await is("the structure is given as text", `/^[A-Za-z0-9()=]+$/.test(await document.getElementById("least").get("smiles"))`);
+    await is("its page is there to work in", `drawn.shadowRoot.querySelector(".page")`, 60_000);
     try {
       await enter("drawn");
       await key("a", OF_TEXT, "selectAll");
@@ -75,6 +80,14 @@ async function worked(browser: string, where: string, url: string): Promise<void
     } catch (e) {
       held(`${where}: a visitor can work in it (${e instanceof Error ? e.message : String(e)})`, false);
     }
+    await is("a workspace is opened", `await kept.ready, !kept.empty`);
+    const made = built ? (readdirSync(built.dir, { recursive: true }) as string[]).map((f) => f.replace(/\\/g, "/")) : [];
+    for (const [name, ask] of Object.entries(built?.asked.WORKERS ?? {})) {
+      const file = made.find((f) => f.split("/").pop()!.startsWith(`${name}Worker`) && f.endsWith(".js"));
+      const asked = ask();
+      const { same, said } = file && built ? built.asked.answeredRight(await page.evaluate<string>(built.asked.askedInPage(new URL(file, url).href, asked)), asked) : { same: false, said: "no file" };
+      held(`${where}: the worker ${name} answers${same ? "" : `: ${said.slice(0, 300)}`}`, same);
+    }
     const faults = await page.evaluate<string[]>("window.faults");
     held(`${where}: no element says a fault${faults.length ? `: ${faults.join(" ")}` : ""}`, faults.length === 0);
     const ways = await page.evaluate<string[]>(`[...new Set(performance.getEntriesByType("resource").map((r) => new URL(r.name).origin))]`);
@@ -91,8 +104,8 @@ if (existsSync(out) && readdirSync(out).length) throw new Error(`${out} is not e
 const servers: Server[] = [];
 const npm = (args: string[], cwd: string) => execFileSync("npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
 try {
-  const [built, packed, beside, apart, site] = ["built", "packed", "beside", "apart", "site"].map((name) => join(out, name));
-  for (const dir of [packed, beside, apart, site]) mkdirSync(dir, { recursive: true });
+  const [built, packed, made, beside, apart, site] = ["built", "packed", "made", "beside", "apart", "site"].map((name) => join(out, name));
+  for (const dir of [packed, made, beside, apart, site]) mkdirSync(dir, { recursive: true });
   await build({ configFile: join(ROOT, "vite.web.config.ts"), root: ROOT, logLevel: "error", build: { outDir: built } });
   const [{ filename, size, unpackedSize, entryCount }] = JSON.parse(npm(["pack", "--json", "--ignore-scripts", "--pack-destination", packed], built)) as { filename: string; size: number; unpackedSize: number; entryCount: number }[];
   const file = join(packed, filename);
@@ -105,8 +118,16 @@ try {
   held(`no source map, nothing of the tests and no path of a computer is in it${odd.length ? `: ${odd.join(", ")}` : ""}`, odd.length === 0);
 
   const readme = readFileSync(join(unpacked, "README.md"), "utf8");
-  const methaneIn = (dir: string) => {
+  // (each by Vite as it serves, which says that this is development: not so of what is built after them)
+  const { NODE_ENV } = process.env;
+  await wholeFiles(ROOT, made);
+  const asked = (await runnerImport<Asked>(join(ROOT, "scripts/browser/workers.ts"), { configFile: false, root: ROOT, logLevel: "error" })).module;
+  if (NODE_ENV === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = NODE_ENV;
+  const steps = readFileSync(join(made, "steps.meno"));
+  const filesIn = (dir: string) => {
     mkdirSync(join(dir, "files"), { recursive: true });
+    writeFileSync(join(dir, "files/steps.meno"), steps);
     writeFileSync(join(dir, "files/methane.xyz"), METHANE);
   };
   const serve = async (dir: string, headers: Record<string, string> = {}) => {
@@ -116,23 +137,25 @@ try {
   };
 
   cpSync(unpacked, join(beside, "meno"), { recursive: true });
-  methaneIn(beside);
+  filesIn(beside);
   writeFileSync(join(beside, "index.html"), pageOf(readme, `<script type="module" src="meno/${ENTRY}"></script>`));
   await worked(browser, "beside the page", await serve(beside));
 
   const elsewhere = await serve(packed, { "access-control-allow-origin": "*" });
-  methaneIn(apart);
+  filesIn(apart);
   writeFileSync(join(apart, "index.html"), pageOf(readme, `<script type="module" src="${elsewhere}package/${ENTRY}"></script>`));
   await worked(browser, "on another site", await serve(apart));
 
   writeFileSync(join(site, "package.json"), `${JSON.stringify({ name: "a-site", private: true, type: "module" })}\n`);
   npm(["install", file, "--ignore-scripts", "--no-audit", "--no-fund", "--offline"], site);
-  methaneIn(join(site, "public"));
-  cpSync(join(site, "node_modules", PACKAGE), join(site, "public/meno"), { recursive: true });
-  writeFileSync(join(site, "index.html"), pageOf(readme, `<script type="module" src="/meno/${ENTRY}"></script>`));
+  filesIn(join(site, "public"));
+  const imported = /^```js\n(import "@kfchem\/meno";\n)```$/m.exec(readme)?.[1];
+  if (!imported) throw new Error("the README no longer says how the package is imported");
+  writeFileSync(join(site, "main.js"), imported);
+  writeFileSync(join(site, "index.html"), pageOf(readme, `<script type="module" src="/main.js"></script>`));
   const config: InlineConfig = { configFile: false, root: site, logLevel: "error" };
   await build({ ...config, build: { outDir: "dist" } });
-  await worked(browser, "in a site built", await serve(join(site, "dist")));
+  await worked(browser, "in a site built", await serve(join(site, "dist")), { dir: join(site, "dist"), asked });
 
   const dev = await createServer({ ...config, server: { host: "127.0.0.1", port: 0 } });
   try {
