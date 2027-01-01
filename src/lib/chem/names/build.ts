@@ -127,7 +127,10 @@ function longerBy(p: Piece, tail: number, k: number): Fault | null {
   return p.join && p.tail && !k ? "branched" : "longer";
 }
 /** Whether an atom is an aldehyde's carbon, its hydrogen still on it. */
-const aldehydic = (p: Piece, at: number) => p.atoms[at].el === "C" && p.atoms[at].h === 1 && p.bonds.some((b) => b.order === 2 && (b.a === at || b.b === at) && p.atoms[b.a === at ? b.b : b.a].el === "O");
+const aldehydic = (p: Piece, at: number) => p.atoms[at].el === "C" && p.atoms[at].h === 1 && !p.ketones.includes(at)
+  && p.bonds.some((b) => b.order === 2 && (b.a === at || b.b === at) && p.atoms[b.a === at ? b.b : b.a].el === "O")
+  // (on nitrogen it is an amide's: "(phenylformamido)")
+  && p.bonds.every((b) => (b.a !== at && b.b !== at) || p.atoms[b.a === at ? b.b : b.a].el !== "N");
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
 
 /** A chain whose double bonds have no places of their own but hands with places: each is the lower place of its double bond (P-31.1.4.3.4), "(9Z)-octadecenoic acid". */
