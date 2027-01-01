@@ -1249,7 +1249,7 @@ export function fusedNumberings(input: LocantsInput, laid = false): { atoms: num
 
 /**
  * The numbering of a fused system that is named from its parts (P-25.3.1.3), its atoms in the order of their locants: by the rule, or the
- * table's where its entry has the very `name`. "own": it has a name whose numbers go against the rule (carbazole, purine), so that
+ * table's where its entry has the very `name`, its final e there or dropped before a vowel ("...phenanthren-3-ol"). "own": it has a name whose numbers go against the rule (carbazole, purine), so that
  * a locant beside the name from its parts could be either's. Null where it is not numbered.
  */
 export function fusionNumbering(input: LocantsInput, name: string): { atoms: number[]; locants: string[] } | "own" | null {
@@ -1257,7 +1257,7 @@ export function fusionNumbering(input: LocantsInput, name: string): { atoms: num
   if (c.systems.length !== 1 || c.systems[0].rings.length < 2 || c.systems[0].atoms.length !== input.atoms.length) return null;
   const table = tableCandidates(c, c.systems[0].atoms)[0];
   const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
-  if (table && LOCANT_PARENTS.some((e) => e.name === name && e.atoms.length === input.atoms.length)) return by(table);
+  if (table && LOCANT_PARENTS.some((e) => (e.name === name || e.name === `${name}e`) && e.atoms.length === input.atoms.length)) return by(table);
   const own = laidOut(c, c.systems[0])?.cands;
   if (!own) return null;
   if (!table) return by(own[0]);
@@ -1467,6 +1467,31 @@ function hangingOrder(c: Ctx, cand: Candidate, unit: ReadonlySet<number>, taken:
     }
   }
   return out;
+}
+
+/**
+ * The locants of one connected molecule whose parent's numbers are given (`given`, by atom; null for an atom of the parent that has none):
+ * a class's own (./classLocants). The order is made as `locants` makes it: the plain numbers, then the lettered, primed and superscript
+ * ones, then the parent's atoms with no number - whose order is Meno's own - then each group hanging from the parent.
+ */
+export function locantsGiven(input: LocantsInput, given: ReadonlyMap<number, Locant | null>): Locants {
+  const c = contextOf(input);
+  const own: { atom: number; why: OwnWhy }[] = [];
+  const keyOf = (l: Locant): number[] => [l.sup || !/^\d+$/.test(l.base) ? 1 : 0, (l.base.match(/'/g) ?? []).length, parseInt(l.base, 10), l.sup ? parseInt(l.sup, 10) : 0, l.base.replace(/[\d']/g, "").charCodeAt(0) || 0];
+  const before = (p: number[], q: number[]) => p.reduce((d, x, i) => d || x - q[i], 0);
+  const atoms = [...given.keys()].sort((a, b) => {
+    const [p, q] = [given.get(a), given.get(b)];
+    return p && q ? before(keyOf(p), keyOf(q)) : p ? -1 : q ? 1 : a - b;
+  });
+  for (const a of atoms) if (!given.get(a)) own.push({ atom: a, why: "needs the name" });
+  const unit = new Set(atoms);
+  const order = [...atoms, ...hangingOrder(c, { atoms, keys: [], locants: [] }, unit, new Set(unit), own)];
+  const had = new Set(order);
+  input.atoms.forEach((_, a) => c.heavy[a] && !had.has(a) && order.push(a));
+  const place = new Map(order.map((a, k) => [a, k + 1]));
+  const locant = input.atoms.map((_, i) => given.get(i) ?? null);
+  const said = new Set<number>();
+  return { order, locant, shown: input.atoms.map((_, i) => locant[i] ?? { base: String(place.get(i) ?? 0) }), own: own.filter((o) => !said.has(o.atom) && !!said.add(o.atom)) };
 }
 
 // ---------------------------------------------------------------- the whole

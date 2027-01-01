@@ -12,6 +12,7 @@ import { levelOf } from "../../../lib/doc/level";
 import type { DrawingStyle } from "../../../lib/chem/style";
 import type { Drawn } from "./store/types";
 import { layoutWith, type PictureState, type SolidsLaid } from "./flatLayout";
+import { namesSaid } from "./utils/nameKeys";
 import { notePictureMarks, pictureMarks, stereoPictureSpots3d, stereoShownOf } from "./utils/molecule3d";
 import { measurePictureMarks, picturedValues } from "./utils/measure3d";
 import { valueChipReach } from "./pageGl/valueChip";
@@ -41,8 +42,14 @@ export function drawingLayout(
   // (the pictures on the page, where an SVG is to hold them: utils/pictureShown)
   pictures: readonly PictureLaid[] = [],
 ): { layout: PictureLayout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
-  return layoutWith(model, aromatic, style, pictures, solidsLaid);
+  return layoutWith(namesOut(model), aromatic, style, pictures, solidsLaid);
 }
+
+/** `part` without the names of structures that are empty, or not their own as they are now (utils/nameKeys). */
+const namesOut = (part: Drawn): Drawn => {
+  const { captions } = namesSaid({ captions: part.captions, model: { atoms: part.atoms, bonds: part.bonds } });
+  return captions === part.captions ? part : { ...part, captions };
+};
 
 /** A drawing's molecules in 3D laid out in its picture, over the drawing (./flatLayout `layoutWith`), with how far each reaches. */
 const solidsLaid: SolidsLaid<ReturnType<typeof solidReach>> = (model, aromatic, { layout, opts, parts, take }) => {

@@ -1,4 +1,5 @@
 import type { NamesOfDrawn } from "./chem/namesOfDrawn";
+import type { NameRows } from "./nameRows";
 import { useNameOfDrawn } from "./useNameOfDrawn";
 import type { TableLines } from "../../../lib/chem/tableWords";
 import { ofPart, useOffered, usePageUse, type OfPart, type PagePart } from "./pageParts";
@@ -439,6 +440,7 @@ export default function PartMenu({
   onArrowStyle,
   onEditText,
   onAddText,
+  nameRows,
   onFreeText,
   asLabel,
   onDrawWords,
@@ -572,6 +574,8 @@ export default function PartMenu({
   onEditText: () => void;
   /** Text put under the structure right-clicked - a drawing or a molecule in 3D - belonging to it, the caret in it (docs/EDITOR-2D.md, *Text*); none where it has its text already. */
   onAddText?: () => void;
+  /** The names of the structures right-clicked put under them, or taken off (./nameRows); none where it is of no drawing. */
+  nameRows?: NameRows;
   /** The words right-clicked, belonging to a structure, made free of it: free text where they are. */
   onFreeText?: () => void;
   /** The words right-clicked made one atom carrying them as its label, where they read as one (chem/wordsAsLabel): to do it, or why it is not offered. */
@@ -1051,6 +1055,14 @@ export default function PartMenu({
   //  thing's own reaching the selected of its kind: docs/EDITOR-2D.md, *Selecting*)
   const keys = target.selection !== "elsewhere";
   const drawing = target.drawing !== false;
+  const toName = useNameOfDrawn(nameRows?.of);
+  const nameItems: Item[] = nameRows
+    ? [
+        nameRows.add
+          ? { name: "Add name", keys: "", run: nameRows.add, disabled: !!toName && "why" in toName, after: <NoteComing said={toName && ("why" in toName ? `No name: ${toName.why}` : toName.said)} /> }
+          : { name: "Remove name", keys: "", run: () => nameRows.remove?.(), after: <NoteComing said={toName && "why" in toName ? `No name: ${toName.why}` : null} /> },
+      ]
+    : [];
   const named = useNameOfDrawn(drawing && target.selection === "here" ? clipboard.nameOf : undefined);
   const del = (name: string, withKey = true): Item => ({ name, keys: withKey ? deleteKey : "", run: onDelete, icon: MENU_ICONS.delete, del: true });
   // (an electron-pushing arrow from the atom or bond right-clicked: a pair's, or one electron's)
@@ -1386,6 +1398,7 @@ export default function PartMenu({
     ...colour,
     del(oneStructure ? "Delete structure" : "Delete"),
     ...(oneStructure && onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
+    ...nameItems,
     ...magnifyItems,
     ...labelWeightItems({ divider: !magnify }),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
@@ -1827,6 +1840,7 @@ export default function PartMenu({
           ...partsItems,
           ...pageMapItems,
           ...(onAddText && !wholeSel ? [{ name: "Add text", keys: "", run: onAddText }] : []),
+          ...(wholeSel ? [] : nameItems),
           ...(figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
           ...labelItems,
           ...nearlyItem(!figure && !labels),
@@ -1890,6 +1904,8 @@ export default function PartMenu({
         ...(fromPage && !structures && drawing ? withOptions : []),
         ...(structures ? [] : partsItems),
         ...(structures ? [] : pageMapItems),
+        // (the names of the structures selected, put under them - of those right-clicked, among their own)
+        ...(drawing && !structures ? nameItems : []),
         ...(drawing ? [{ name: "Copy as SMILES", changes: false, keys: "", run: clipboard.onCopySmiles }] : []),
         // (its words under it come once they are known, eased in: `NoteComing`)
         ...(drawing && clipboard.onCopyName

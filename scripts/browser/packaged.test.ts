@@ -16,6 +16,9 @@ const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const SOURCE = read("src/web/workspace/element.ts");
 const README = read("scripts/web/package/README.md");
 
+/** The letters of an `import` or an `export … from` of what is no file beside the one that asks. */
+const ASKS_ELSEWHERE = /\b(?:import|from)\s*(["'`])(?!\.\.?\/)/;
+
 describe("the package's files", () => {
   let files: Map<string, string>;
   beforeAll(async () => {
@@ -73,7 +76,8 @@ describe("the package's files", () => {
   it("ask for no other package, and hold no path of the machine they were built on", () => {
     for (const [name, text] of files) {
       expect(text.includes(ROOT), name).toBe(false);
-      if (!name.endsWith(".js")) continue;
+      // (read as a program only where its letters could ask for one: all of them read so take half a minute)
+      if (!name.endsWith(".js") || !ASKS_ELSEWHERE.test(text)) continue;
       for (const said of parseAst(text).body) if ("source" in said && said.source) expect(said.source.value, name).toMatch(/^\.\.?\//);
     }
   }, measured(1_500));

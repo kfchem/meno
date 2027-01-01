@@ -2653,7 +2653,8 @@ as R and S are, cannot be told from its neighbours'.
   along all the maps of a scheme (*Along a scheme* there). *Locants*
   shows each atom's locant in the parent of its molecule's name - 4a, 1',
   3a with a superscript 1 - and none on an atom of no parent
-  (docs/ATOM-MAPPING.md, *IUPAC numbering*). The menu offers the kinds a
+  (docs/ATOM-MAPPING.md, *IUPAC numbering*); a natural product's show the
+  numbers of its class (*A natural product's own numbers* there). The menu offers the kinds a
   group has on one row, *Numbers*, which says the one shown. No element is
   joined to a number shown as a number of a kind.
 - **One kind to a group** (the maintainer's ruling, 2026-12-16). A group is

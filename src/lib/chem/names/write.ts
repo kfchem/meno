@@ -13,6 +13,7 @@ import { PHOSPHORUS_GROUPS } from "./table/others";
 import { atomParent, type AtomParent } from "./writeAcids";
 import { KEPT_HYDROGEN } from "./table/others";
 import { hydrideUnsettled } from "./writeHydrides";
+import { peptideWritten, type Groups } from "./writePeptides";
 import { saltWritten } from "./writeSalts";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
@@ -988,11 +989,35 @@ export function drafted(input: IdentityInput, fourOnN = false, seen?: IdentityIn
   }
 }
 
+/** A peptide's name, before it is read back; null where the structure is none, or a group on it has no name. */
+function peptideDrafted(input: IdentityInput): string | null {
+  const folded = hydrogensFolded(input);
+  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
+  const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+  if (unsaid(m)) return null;
+  let writer: Writer;
+  const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : writer.part(x, from) })), () => true).text;
+  try {
+    writer = new Writer(m);
+    return peptideWritten(m, { name: (x, from) => writer.part(x, from).text, cited: placed });
+  } catch (e) {
+    if (e instanceof NoName) return null;
+    throw e;
+  }
+}
+
+const readsBack = (name: string, input: IdentityInput): boolean => {
+  const read = readName(name);
+  return !("stopped" in read) && read.readings.length === 1 && read.readings[0].identity === identity(input).text;
+};
+
 /** The name of a structure, or why there is none. */
 export function writeName(input: IdentityInput): NameWritten {
+  // (a peptide by its residues, P-103.3: no name of the chapter on natural products is said to be the preferred one, P-100)
+  const chain = peptideDrafted(input);
+  if (chain && readsBack(chain, input)) return { name: chain, preferred: false };
   const made = drafted(input);
   if ("none" in made) return made;
-  const read = readName(made.name);
-  if ("stopped" in read || read.readings.length !== 1 || read.readings[0].identity !== identity(input).text) return { none: say.noName };
+  if (!readsBack(made.name, input)) return { none: say.noName };
   return { name: made.name, preferred: made.sure && !natural(input) && !FLAVONOID.test(made.name) };
 }

@@ -71,6 +71,7 @@ import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layou
 import { withTheirHydrogens } from "./utils/selection";
 import { withDoubleHydrogens } from "./configuration/doubleHydrogens";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
+import { nameInLines, namesJoined } from "./utils/nameFollows";
 import { mentionsSettled } from "./utils/mentions";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
 import { bracketsSettled, unitRound } from "./utils/bracketsRound";
@@ -326,8 +327,9 @@ export function createWorkspaceDocument(
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
       const drawn = writtenHsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before);
       // (and compounds' numbers in words, tied to them, as those compounds are numbered now: utils/mentions)
+      // (and one name of a structure joined of two that each had one: utils/nameFollows)
       // (and brackets round what they are round, where the edit leaves it: utils/bracketsRound)
-      const settled = bracketsSettled(mentionsSettled(tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before), before), before);
+      const settled = bracketsSettled(mentionsSettled(namesJoined(tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before), before), before), before);
       // (and each slide's steps on what is still there, last: those on what a step gave, run again, on what it now gives - workflow/inPlace -
       //  and what the edit and its settling took away leaves them - presenting/slideSteps)
       // (and each column as high as what the edit leaves in it: presenting/columnFrame)
@@ -2747,13 +2749,13 @@ export function updateCaption(
   const face = font === undefined ? was.font : font || undefined;
   const spaced = lines === undefined ? was.lines : lines != null && lines > 0 && lines !== 1 ? lines : undefined;
   const marked = marks === undefined ? was.marks : marks.length ? marks : undefined;
-  const { arrow: _was, of: _of, number: _number, branch: _by, width: _wide, align: _lie, size: _size, font: _font, lines: _lines, marks: _marks, stands: _stands, ...kept } = was;
+  const { arrow: _was, of: _of, number: _number, name: _name, branch: _by, width: _wide, align: _lie, size: _size, font: _font, lines: _lines, marks: _marks, stands: _stands, ...kept } = was;
   // (put over an arrow or by a cycle's, given a width or cells, they are laid by that - given a width where they are, about the middle
   //  they had; else they stand as they stood)
   const stands = !was.stands || arrow != null || branch || (width != null && width > 0) || rest.grid ? undefined : standsWritten(was.stands, was.text, rest.text ?? was.text);
   const middle = was.stands && !stands && link == null && wide != null && rest.x == null ? was.stands.parts : [];
   const off = (k: "x" | "y") => middle.reduce((sum, p) => sum + p[k] / middle.length, 0);
-  const next: Caption = {
+  const given: Caption = {
     ...kept,
     ...(middle.length ? { x: was.x + off("x"), y: was.y + off("y") } : {}),
     ...rest,
@@ -2761,6 +2763,8 @@ export function updateCaption(
     ...(link != null ? { arrow: link } : owner ? { of: owner } : by ? { branch: by } : {}),
     // (a compound's number while it belongs to a drawing's structure, unless said: free, words only)
     ...((number ?? was.number) && link == null && owner && "atom" in owner ? { number: true as const } : {}),
+    // (its name while it says what it said: typed over, words - utils/nameFollows)
+    ...(was.name && link == null && owner && "atom" in owner && (rest.text ?? was.text) === was.text ? { name: width === undefined ? was.name : { of: was.name.of, ...(wide != null ? { wide: true as const } : {}) } } : {}),
     ...(wide != null ? { width: wide } : {}),
     ...(lie ? { align: lie } : {}),
     ...(sized != null ? { size: sized } : {}),
@@ -2768,6 +2772,8 @@ export function updateCaption(
     ...(spaced != null ? { lines: spaced } : {}),
     ...(marked ? { marks: marked } : {}),
   };
+  // (a name given no width any more, or another size: as wide as a name is by itself)
+  const next = given.name && (width === null || size !== undefined || font !== undefined) ? nameInLines(doc, given) : given;
   const sameMarks = JSON.stringify(next.marks ?? []) === JSON.stringify(was.marks ?? []);
   if (next.text === was.text && next.x === was.x && next.y === was.y && next.arrow === was.arrow && next.of === was.of && next.number === was.number && next.branch === was.branch && next.width === was.width && next.align === was.align && next.size === was.size && next.font === was.font && next.lines === was.lines && JSON.stringify(next.grid) === JSON.stringify(was.grid) && next.stands === was.stands && sameMarks) return doc;
   const out = captions.slice();

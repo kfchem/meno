@@ -50,8 +50,8 @@ describe("what is made of acetylsalicylic acid", () => {
     ["methyl 5-acetylsalicylate", "COC(=O)c1cc(C(C)=O)ccc1O"],
     ["methyl 5-bromoacetylsalicylate", "COC(=O)c1cc(C(=O)CBr)ccc1O"],
   ]);
-  // (the bromoacetyl compound is meant, which is not read: never the bromine on the kept word)
-  it("takes no group on its amide", () => expect(read("5-bromoacetylsalicylamide")).toEqual([]));
+  // (the bromoacetyl compound is meant, by salicylamide's own word: never the bromine on the kept word)
+  it("takes no group on its amide", () => expect(read("5-bromoacetylsalicylamide")).toEqual([of("NC(=O)c1cc(C(=O)CBr)ccc1O")]));
 });
 
 describe("chloroformyl is one group (P-65.2.1.5)", () => {

@@ -1,4 +1,4 @@
-import { CAPTION_LINE, captionPlaces, stylesOf, wordsLabelSet, wordsLineEms, type CaptionPlaces } from "../../../../lib/chem/captions";
+import { breaksOf, CAPTION_LINE, captionPlaces, stylesOf, wordsLabelSet, wordsLineEms, type CaptionPlaces } from "../../../../lib/chem/captions";
 import { mentionsIn, type Mention } from "../../../../lib/chem/compoundMentions";
 import type { LabelSet } from "../../../../lib/chem/layout2d";
 import { tablePlaces } from "../../../../lib/chem/tableWords";
@@ -148,7 +148,7 @@ type Words = Pick<Caption, "text" | "marks" | "width" | "align" | "lines" | "gri
 
 /** Where each letter of words set about their middle stands from it: a table's in its cells, its half size `half`. */
 export const placesAbout = (c: Words, fs: number, set: LabelSet, half: { w: number; h: number }): CaptionPlaces =>
-  c.grid ? tablePlaces({ ...c, grid: c.grid }, fs, wordsLabelSet(c, set), { x: -half.w, y: half.h }) : captionPlaces(c.text, 0, 0, fs, wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart);
+  c.grid ? tablePlaces({ ...c, grid: c.grid }, fs, wordsLabelSet(c, set), { x: -half.w, y: half.h }) : captionPlaces(c.text, 0, 0, fs, wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), breaksOf(c), c.apart);
 
 /** How far from its letters a number in words is pointed at still, in ems. */
 const NEAR = 0.25;

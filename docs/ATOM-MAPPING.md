@@ -1127,6 +1127,49 @@ before a chain, the larger first - each numbered from its point of
 attachment (P-29.2), after a ring's indicated hydrogen (P-14.4:
 1H-pyrazol-5-yl). The export carries these numbers.
 
+**A natural product's own numbers** (lib/chem/perception/classLocants,
+`moleculeLocants`: the one place *Locants*, *Renumber atoms* and an atom's
+name in what is said of its configuration ask). Chemists number a taxane,
+a steroid or a morphinan by its class, and the recommendations keep those
+numbers for the class's parent structures (P-101). So where a molecule has
+such a parent's skeleton, its atoms take the class's numbers - taxol's 1
+to 20, quinine's 1 to 11 and 1' to 10', a steroid's with 18, 19 and the
+side chain - and not those of its systematic parent. Names are not
+touched: they are made with the systematic numbers (./locants).
+
+- The table (lib/chem/perception/classSkeletons): 60 parents, from
+  Nomenclature of Organic Chemistry, IUPAC Recommendations and Preferred
+  Names 2013, Appendix 3, *Structures for alkaloids, steroids, terpenoids
+  and similar compounds*, each read twice and written by
+  scripts/chem/class-skeletons.mts where both readings agree. An atom the
+  source gives no number has the one it can only have where it stands
+  between two that leave one out (lanostane's 15, between 14 and 16),
+  and shows none elsewhere (spirostan's two O). Labdane's two CH3 on C8 and C10 show none either: the source numbers
+  them the other way round from its other diterpenes. Menthane, one ring
+  and its chains, is left to the systematic numbers, and so is fenchane,
+  whose numbers in the source would make fenchone's C=O 6, not the 2 of
+  its name.
+- Found by the graph alone: the whole skeleton, by element, its bonds of
+  any order. It lies in the molecule's largest ring system and covers it,
+  or two thirds of it and more, the rest being bridges of one O, N or S
+  (taxol's oxetane, morphine's ether), rings fused on one bond, or rings
+  on one atom. A bond between two of its atoms that it has not is taken
+  only in a ring of three (a 9,19-cyclo). The largest skeleton is taken. A
+  molecule that has it twice, apart, keeps the systematic numbers.
+- Which way round: as most of the skeleton's centres stand, or as most of
+  its mirror image's do, so that an enantiomer, or a compound with the
+  other hand at a few centres (quinine at C8), has the same numbers; then
+  the lowest numbers for the atoms that bear a heteroatom, for the double
+  bonds, and for the atoms that bear anything. An isopropyl's two ends at the end of a chain
+  are told by the double bond, which takes the lower (lup-20(29)-ene),
+  then by a heteroatom.
+- What cannot be told shows no number: the two methyls on a ring carbon
+  whose configuration is not drawn (C23 and C24 of betulin, C16 and C17 of
+  taxol), or a side chain's two like methyls (C26 and C27 of cholesterol).
+  The rest keep theirs. Bornane, pinane, carane and thujane are
+  drawn with no configuration in the source, so their two methyls on one
+  carbon are never told apart.
+
 **Not built, and said** (the menu's line names the atoms whose numbers are
 Meno's own): what needs the name - the alphabet of prefixes (P-14.4 (g),
 P-45.2.3) - added hydrogen, nonstandard valence, the orientation of fused
