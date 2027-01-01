@@ -68,6 +68,15 @@ describe("salts read by their names", () => {
     expect(read("sodium butanedioate")).toEqual(read("disodium butanedioate"));
   });
 
+  it("puts a hydron without a place on the nitrogen that has no hydrogen", () => expect(read("imidazolium chloride")).toEqual([identity(input("C1=C[NH+]=CN1.[Cl-]")).text]));
+
+  it("reads an ion of a ring without the place of its hydron", () => expect(read("pyridinium chloride")).toEqual([identity(input("c1cc[nH+]cc1.[Cl-]")).text]));
+
+  it("says of a word that it is not the ion that stands there", () => expect(read("sodium potassium")).toMatch(/"potassium"/));
+
+  // (a number before groups is "bis", and "disulfate" is another ion: P-16.3.6; a place has one hydron, and nitrogen takes it)
+  it.each(["tetraammonium disulfate", "calcium ditrichloroacetate", "sodium methyl ketone", "pyrazine-1,1-diium chloride", "oxolan-1-ium chloride"])("refuses %s too", (name) => expect(typeof read(name)).toBe("string"));
+
   it.each(["sodium diacetate", "triethylammonium sodium chloride", "calcium dichloride chloride", "butyllithium", "silver acetate", "sodium methyl acetate", "sodium chloride sodium", "sodium ethanol", "methyl ethanolate", "sodium dimethyl sulfide", "ammonium disulfate", "sodium triethylammonium", "triethylammonium"])("refuses %s", (name) =>
     expect(typeof read(name)).toBe("string"));
 });
@@ -84,6 +93,12 @@ describe("salts written", () => {
     ["CCCC[N+](CCCC)(CCCC)CCCC.[F-]", "N,N,N-tributylbutan-1-aminium fluoride", false],
     ["CC(C)[O-].[Na+]", "sodium propan-2-olate", false],
   ])("%s", (smiles, name, preferred) => expect(writeName(input(smiles))).toEqual({ name, preferred }));
+
+  it("does not call a multiplied organic ion's name the preferred one", () => expect(writeName(input("CCC(=O)[O-].CCC(=O)[O-].[Ca+2]"))).toMatchObject({ preferred: false }));
+
+  it("has no name for a salt of which part is racemic", () => expect(writeName({ ...input("CC(=O)[O-].[Na+]"), groups: [{ kind: "and", atoms: [0] }] })).toHaveProperty("none"));
+
+  it.each(["CCO.Cl", "CCN.CCN.Cl", "[Na+].[Na+].[Cl-].CC(=O)[O-]"])("has no name for %s either", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 
   it.each(["OC(=O)CCC(=O)[O-].[K+]", "[Na+].[Cl-]", "CCO.O", "CC(=O)[O-].[Ca+2]", "NCCC(=O)[O-].[Ag+]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 });

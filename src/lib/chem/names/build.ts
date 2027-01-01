@@ -287,7 +287,8 @@ export class Builder {
     const said = [...(core.hydrogens ?? []), ...(end?.added ?? [])];
     // (each place the suffix may be at, where its own is left out)
     const forced = (ls: string[]) => ls.filter((l) => r.atoms[at(l)].h - 1 < need * ls.filter((x) => x === l).length);
-    const all = !end ? [null] : end.locants ? [end.locants] : choices(r.atoms.map((a, i) => (r.locants[i] ? Math.floor(a.h / need) : 0)), end.n).map((w) => w.map((i) => r.locants[i]));
+    // (a hydron asks for no hydrogen of the ring: its place is sought when the double bonds are set)
+    const all = !end || (!need && !end.locants) ? [null] : end.locants ? [end.locants] : choices(r.atoms.map((a, i) => (r.locants[i] ? Math.floor(a.h / need) : 0)), end.n).map((w) => w.map((i) => r.locants[i]));
     // (a place that needs no more hydrogen goes before one that does: a pyridinecarbonitrile is not on nitrogen)
     const least = Math.min(...all.map((ls) => (ls ? forced(ls).length : 0)));
     const places = all.filter((ls) => !ls || forced(ls).length === least);
