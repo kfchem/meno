@@ -12,6 +12,7 @@ import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
 import { atomParent, type AtomParent } from "./writeAcids";
 import { KEPT_HYDROGEN } from "./table/others";
+import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { peptideWritten, type Groups } from "./writePeptides";
 import { saltWritten } from "./writeSalts";
@@ -899,14 +900,18 @@ class Writer {
     const held = all.filter((g) => on.has(g.carbon ?? g.at) || on.has(g.at));
     const senior = (gs: readonly Group[]) => Math.min(Infinity, ...gs.map((g) => g.rank));
     // (an acid's ester of the steroid's own hydroxy group: the steroid is the word before the acid's, 3S-4.3; in a lactone it is a group)
-    const esters = s.tail === "olide" ? [] : all.filter((g) => g.away != null && on.has(g.away) && !held.includes(g) && g.rank < senior(held));
+    const every = s.tail === "olide" ? [] : all.filter((g) => g.away != null && on.has(g.away) && !held.includes(g) && g.rank < senior(held));
+    const link = (g: Group) => g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!;
+    const acids = every.map((g) => this.acidOf(link(g), g.away!));
+    const esters = ofSeniorAcid(this.m, inRings, every, acids);
+    if (!esters) throw new NoName(say.severalAcids);
     const rank = senior(held);
     const principal = esters.length || s.tail === "olide" ? [] : held.filter((g) => g.rank === rank);
     const rest = all.filter((g) => !held.includes(g) && !esters.includes(g));
     if (esters.length ? senior(rest) < senior(esters) : s.tail === "olide" ? senior(all) < CLASS.carboxylicEster : senior(rest) < rank) throw new NoName(say.offSteroid);
 
     const inside = new Set(s.atoms);
-    const linked = esters.map((g) => g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!);
+    const linked = esters.map(link);
     const first = (g: Group) => this.near[g.at].find((n) => g.atoms.includes(n.to) && !on.has(n.to))?.to;
     const places = s.atoms.map((a, i) => {
       const g = principal.find((p) => (p.carbon ?? p.at) === a || p.at === a);
@@ -950,9 +955,7 @@ class Writer {
     const core = s.before + joined(s.word, endings, true);
     const name = (marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "") + text + (text && /^\d/.test(core) ? "-" : "") + core;
     if (esters.length) {
-      const acids = new Set(esters.map((g, i) => this.acidOf(linked[i], g.away!)));
-      if (acids.size > 1) throw new NoName(say.severalAcids);
-      const acid = [...acids][0];
+      const acid = acids[every.indexOf(esters[0])];
       const grouped = !/^[a-z]+$/.test(acid);
       return `${name} ${times(esters.length, grouped)}${esters.length > 1 && grouped ? bracketed(acid) : acid}`;
     }
