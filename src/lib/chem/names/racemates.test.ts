@@ -47,6 +47,10 @@ describe("a racemate of a name with a hand of its own", () => {
     expect(read(`${word}2-bromopropane`)).toBe(read("2-bromopropane"));
     expect(read(`${word}hexane-2,4-diol`)).toBe(read("hexane-2,4-diol"));
   });
+  it.each(["(+/-)-", "rac-"])("%s counts the sulfur of a sulfoxide among the open centres (P-93.2.4)", (word) => {
+    expect(read(`${word}2-(methylsulfinyl)butane`)).toBe(read("2-(methylsulfinyl)butane"));
+    expect(read(`${word}(methylsulfinyl)benzene`)).toBe(read("rac-(R)-(methylsulfinyl)benzene"));
+  });
   it("leaves the hand where no such word stands", () => {
     expect(read("epinephrine")).toBe(identity(smilesInput("CNC[C@H](O)c1ccc(O)c(O)c1") as unknown as IdentityInput).text);
   });

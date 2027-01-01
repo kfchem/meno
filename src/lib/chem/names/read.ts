@@ -780,7 +780,7 @@ function configured(p: Piece, name: string): Lettered {
           draft.atoms[b].volume = ofL({ atom: b, neighbours: [...tb], volume: ofL({ atom: a, neighbours: [...ta], volume: 1 }) === draft.atoms[a].volume ? -1 : 1 });
   // ("rac-" or "(+-)-" before a whole whose one centre has no letter: both hands of it, P-93.1.3)
   if (p.marks.filter((m) => BOTH_HANDS.test(m.label)).length === 1 && OF_WHOLE.test(name) && draft.atoms.every((a) => !a.volume)) {
-    const [only, ...more] = draft.atoms.flatMap((_, i) => (centre(i) && says({ atom: i }) ? [i] : []));
+    const [only, ...more] = draft.atoms.flatMap((_, i) => ((centre(i) || lonePaired(i)) && says({ atom: i }) ? [i] : []));
     if (only != null && !more.length) draft.atoms[only].volume = 1;
   }
   const letters = set.map(({ m, atom, bond }) => ({ label: m.label, ...(atom != null ? { atom } : { bond }) }));
