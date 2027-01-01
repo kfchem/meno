@@ -1175,3 +1175,19 @@ export function writeName(input: IdentityInput): NameWritten {
   if (!readsBack(made.name, input)) return { none: say.noName };
   return { name: made.name, preferred: made.sure && !natural(input) && !FLAVONOID.test(made.name) };
 }
+
+/** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */
+export type NameKind = "systematic" | "class";
+/** All the names Meno writes for a structure, the one to be given first at the head, no name twice; or why there is none. */
+export type NamesWritten = { names: readonly { name: string; preferred: boolean; kind: NameKind }[] } | { none: string };
+
+/** The names of a structure: that of its class first where there is one, then the systematic one. */
+export function writeNames(input: IdentityInput): NamesWritten {
+  const byClass = writeClassName(input);
+  const made = writeName(input);
+  const names = [
+    ...("name" in byClass ? [{ name: byClass.name, preferred: false, kind: "class" as const }] : []),
+    ...("name" in made && !("name" in byClass && byClass.name === made.name) ? [{ ...made, kind: "systematic" as const }] : []),
+  ];
+  return names.length ? { names } : { none: (made as { none: string }).none };
+}
