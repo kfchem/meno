@@ -61,7 +61,7 @@ export function recharged(p: Piece, { row, n, locants }: Ending, stop: (said: st
   const charge = row.value === -1 ? -1 : 1;
   const room = p.open.filter((a) => p.atoms[a].h > 0 && !p.atoms[a].charge);
   const at = locants ? locants.map((l) => p.places.get(l) ?? stop(say.noPlace(l, on))) : n === 1 && (room.length === 1 || p.even) ? [room[0]] : [];
-  if (!at.length || new Set(at).size < at.length || at.some((a) => !room.includes(a))) return stop(say.nowhere(row.word, on));
+  if (!at.length || new Set(at).size < at.length || at.some((a) => !room.includes(a))) return stop(say.nowhere(row.word.replace(/[()]/g, ""), on));
   const next = { ...p, atoms: p.atoms.map((a, i) => (at.includes(i) ? { ...a, charge, h: a.h - 1 } : { ...a })) };
   return [{ ...next, open: p.open.filter((a) => next.atoms[a].h > 0) }];
 }
