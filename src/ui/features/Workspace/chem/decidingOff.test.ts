@@ -71,6 +71,22 @@ describe("which open places decide, worked out off the page within a time", () =
     expect(made).toHaveLength(2);
   });
 
+  it("told on the page's thread, asks the worker where a ring system would be tried in space, and there alone", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    const { decidingHere } = await import("./decidingOff");
+    const pause = async () => {};
+    for (const smiles of ["CC(O)CC", "CC1CCC(C)CC1", "C1CC2CCC1C2"]) expect(await decidingHere(smilesInput(smiles), pause), smiles).toEqual(decidingOf(smilesInput(smiles)));
+    expect(made).toHaveLength(0);
+    // (homoadamantane: whether its two pairs of bridgeheads can stand both ways to each other)
+    const asked = decidingHere(smilesInput("C1CC2CC3CC1CC(C2)C3"), pause);
+    await vi.waitFor(() => expect(made).toHaveLength(1));
+    made[0].answer(0, { ok: true, deciding: { atoms: [], bonds: [], runs: [] } });
+    expect(await asked).toEqual({ atoms: [], bonds: [], runs: [] });
+    // (given up by who asked, it is neither told nor asked)
+    await expect(decidingHere(smilesInput(`${"C".repeat(110)}O`), () => Promise.reject(new Error("gone")))).rejects.toThrow("gone");
+    expect(made).toHaveLength(1);
+  });
+
   it("is worked out here where there are no workers, as the page's own reading is", async () => {
     const { decidingOff } = await import("./decidingOff");
     for (const smiles of ["CC(O)CC", "CC1CCC(C)CC1", "CC1CCCCC1"]) expect(await decidingOff(smilesInput(smiles), 3000), smiles).toEqual(decidingOf(smilesInput(smiles)));

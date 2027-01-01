@@ -10,9 +10,18 @@ const GAP_PX = 4;
  * The room a tab takes, at once: its width, the least it narrows to and the
  * gap after it. A tab coming in has it from the first frame - nothing in it
  * is laid out again as the tab rises, the page it opens mounting meanwhile -
- * and one chosen or left changes to it as the bar fills.
+ * and it keeps it, chosen or left since. The least width says its px:
+ * motion gives them to a width and a margin by itself, not to that, and a
+ * bare number is none the browser takes.
  */
-export const tabRoom = (selected: boolean) => ({ width: TAB_PX, minWidth: selected ? LEAST_PX.chosen : LEAST_PX.other, marginRight: GAP_PX });
+export const tabRoom = (selected: boolean) => ({ width: TAB_PX, minWidth: `${selected ? LEAST_PX.chosen : LEAST_PX.other}px`, marginRight: GAP_PX });
+
+/**
+ * The room of a tab closed, none: the two lines at its sides, which it has
+ * at no width too, taken back by the margin, so that nothing after it moves
+ * as it is taken out of the bar.
+ */
+export const TAB_SHUT = { width: 0, minWidth: "0px", marginRight: -2 } as const;
 
 /** What a tab is as it comes in: its room already, and nothing else (it rises by `useRises`). */
 export const tabInitial = tabRoom;

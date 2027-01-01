@@ -252,6 +252,18 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
 }
 
+/* What is chosen of several, or turned on, goes over evenly (docs/LOOK.md, *Motion*): a segment, a radio's dot, a switch and its knob, a
+   row of a list, a colour's ring - whatever says to a reader that it is, or `data-chosen` where nothing is said of it, and the mark in it.
+   One under the pointer and not chosen, and one pressed, answer the hand on Meno's own curve. */
+:is([aria-checked], [aria-pressed], [aria-selected], [data-chosen]),
+:is([role="radio"], [role="switch"], [role="checkbox"]) :is(span, svg, rect, circle, path) {
+  transition-timing-function: var(--ease-meno-leave);
+}
+:is([aria-checked="false"], [aria-pressed="false"], [aria-selected="false"]):not([role="switch"], [role="checkbox"]):hover,
+:is([aria-checked], [aria-pressed], [aria-selected]):active {
+  transition-timing-function: var(--ease-meno);
+}
+
 /* A button of icons - a right-click menu's, Quick Add's - gives under the press: darker than it is hovered, a little smaller,
    eased in as it is pressed and out as it is let go. Not one that cannot be pressed. */
 .meno-press {

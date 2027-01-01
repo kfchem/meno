@@ -1,4 +1,5 @@
 import { evenly } from "../../../theme/motion";
+import { YIELDS } from "../utils/layoutOnWay";
 /**
  * A label's letters, as the labels fade in (Labels2D): drawn as opaque as
  * the fade has come - and a bold run's thickening with them, the outline
@@ -27,6 +28,14 @@ export function fadingOut(level: number, dt: number, seconds: number): number {
 export function fadedOpacity(level: number): number {
   const gone = 1 - level;
   return 1 - gone * gone;
+}
+
+/**
+ * The same of letters where a bond is to run (utils/layoutOnWay `yields`): gone sooner than others (`YIELDS`), by the same share of them in each frame,
+ * so that the bond, which is never drawn through them, is there no later for it.
+ */
+export function yielding(level: number, dt: number): number {
+  return 1 - Math.sqrt(1 - Math.max(0, fadedOpacity(level) - dt / YIELDS));
 }
 
 /** How opaque a label coming in is drawn at `level` (0 as it begins, 1 there): the same share in every frame, over `DURATION.base`. */

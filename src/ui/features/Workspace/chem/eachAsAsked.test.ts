@@ -1,7 +1,7 @@
 /**
- * Each stereoisomer asked for is the one given, from a plugin that keeps its answers by the block alone and takes a wavy bond over what is
- * given (./testdata/keepingPlugin): what *Stereoisomers* makes and offers to choose from, what a 3D structure is made of, and what a
- * search of conformers is asked - each against stereoisomers written by hand as SMILES, compared by Meno's identity.
+ * Each stereoisomer asked for is the one given: what *Stereoisomers* makes, as Meno counts it, draws and offers to choose from, and what a
+ * 3D structure is made of; and what a search of conformers is asked of a plugin that keeps its answers by the block alone and takes a wavy
+ * bond over what is given (./testdata/keepingPlugin) - each against stereoisomers written by hand as SMILES, compared by Meno's identity.
  */
 import { describe, expect, it } from "vitest";
 import { identityKey } from "../../../../lib/chem/identity";
@@ -12,6 +12,7 @@ import { ASK } from "../workflow/asked";
 import { optionsOf } from "../workflow/kinds";
 import { stereoisomersAnswer } from "../workflow/stereoisomers";
 import { STEREO_OPTIONS } from "../workflow/stereoOptions";
+import { madeDrawn } from "./fromSmiles";
 import { searchedFor } from "./make3d";
 import { blocksRead } from "./menoIsomers";
 import { isomersToMake, openStereo, stereoisomersOf } from "./openStereo";
@@ -60,29 +61,28 @@ const ROWS: [name: string, smiles: string, marks: [number, number][], each: stri
 const EVERY = optionsOf(STEREO_OPTIONS, {});
 const sorted = (keys: readonly string[]) => [...keys].sort();
 
-describe("each stereoisomer asked for, of a plugin that keeps its answers by the block alone", () => {
+describe("each stereoisomer asked for", () => {
   for (const [name, smiles, marks, each] of ROWS) {
     const block = drawn(smiles, marks);
     const byHand = sorted(each.map(keyOf));
 
     it(`${name}: each of its ${each.length} once from Stereoisomers, the same to choose from, whichever was asked first`, async () => {
       expect(new Set(byHand).size).toBe(each.length);
-      const { chem } = keepingPlugin();
       for (const options of [EVERY, { ...EVERY, open: ASK }, EVERY]) {
-        const got = await stereoisomersAnswer(chem, [block], options, "Sketchkit");
+        const got = await stereoisomersAnswer([block], options);
         const every = "ask" in got ? got.made : got;
         if (!("made" in every)) throw new Error(JSON.stringify(got));
         expect(sorted(every.configurations!.map((c) => madeKey(block, c!)))).toEqual(byHand);
-        // (each a drawing of its own, named as the drawing asked about is)
-        expect(new Set(every.made).size).toBe(each.length);
-        expect(every.made.map((b) => b.split("\n")[0])).toEqual(every.made.map(() => block.split("\n")[0]));
+        // (each drawn as itself, and written so)
+        expect(sorted((await madeDrawn(every)).map((m) => identityKey(blocksRead([chemMolblock(m)])!.input)))).toEqual(byHand);
+        expect(sorted(every.smiles!.map(keyOf))).toEqual(byHand);
         if ("ask" in got) expect(new Set((got.ask as { choices: string[] }).choices).size).toBe(each.length);
       }
     });
 
     it(`${name}: a 3D structure of each, its conformers asked for as that one`, async () => {
       const { chem } = keepingPlugin();
-      const to = await isomersToMake(chem, block, undefined, "all");
+      const to = await isomersToMake(null, block, undefined, "all");
       expect(sorted(to.isomers.map((c) => madeKey(block, c)))).toEqual(byHand);
       for (const isomers of [to.isomers, ...to.isomers.map((c) => [c])]) {
         const { isomers: got } = (await chem.request("conformers", searchedFor(block, isomers))) as unknown as { isomers: { taken: IsomerConfiguration }[] };
@@ -91,44 +91,33 @@ describe("each stereoisomer asked for, of a plugin that keeps its answers by the
     });
   }
 
-  it("cycloheptene: Z alone, and nothing asked of the plugin", async () => {
-    const { chem, asked } = keepingPlugin();
-    expect(await stereoisomersAnswer(chem, [drawn("C1CCC=CCC1")], EVERY, "Sketchkit")).toEqual({ as: "drawn" });
-    expect(asked).toEqual([]);
+  it("cycloheptene: Z alone", async () => {
+    expect(await stereoisomersAnswer([drawn("C1CCC=CCC1")], EVERY)).toEqual({ as: "drawn" });
   });
 
   for (const [name, block] of [["", drawn("CC=CC=CC(=O)O")], [", a wavy bond between them", drawn("C/C=C/C=C/C(=O)O", [[2, 3]])], [", its COOH on a wavy bond", drawn("C/C=C/C=C/C(=O)O", [[1, 2], [4, 5]])]] as const) {
     it(`one of two double bonds given by a 3D structure made before, the other left open${name}: both of the other, with the one given`, async () => {
-      const { chem } = keepingPlugin();
       const open = await openStereo(null, [block]);
       for (const cis of [true, false, true]) {
         const configured = { centres: [], doubles: [{ bond: 1, ends: [0, 3] as [number, number], cis }], groups: [] };
-        const made = await stereoisomersOf(chem, [block], { ...open, configured }, { most: 32, drawings: true });
+        const made = await stereoisomersOf(null, [block], { ...open, configured }, { most: 32 });
         if (!("isomers" in made)) throw new Error(JSON.stringify(made));
         expect(sorted(made.isomers.map((i) => madeKey(block, i.configured)))).toEqual(sorted((cis ? SORBIC.slice(2) : SORBIC.slice(0, 2)).map(keyOf)));
-        expect(made.isomers.map((i) => i.molblock!.split("\n")[0])).toEqual(["", ""]);
       }
     });
   }
 
-  it("gives none of them, and says so, where one still comes back as another or with its stereo left open", async () => {
-    const block = drawn("CC=CC");
-    const { chem } = keepingPlugin();
-    const answering = (turn: (c: IsomerConfiguration) => IsomerConfiguration) =>
-      ({
-        request: async (op: "stereoisomers", args: never) => {
-          const got = (await chem.request(op, args)) as { isomers: { configured: IsomerConfiguration }[] };
-          return { ...got, isomers: got.isomers.map((i) => ({ ...i, configured: turn(i.configured) })) };
-        },
-      }) as unknown as typeof chem;
-    const allZ = answering((c) => ({ ...c, doubles: c.doubles.map((d) => ({ ...d, cis: true })) }));
-    const said = (n: number) => ({ aside: `${n} of its 2 stereoisomers came back as another one, or still open`, kind: "another stereoisomer" });
-    expect(await stereoisomersAnswer(allZ, [block], EVERY, "Sketchkit")).toEqual(said(1));
-    expect(await stereoisomersAnswer(answering(() => ({ centres: [], doubles: [] })), [block], EVERY, "Sketchkit")).toEqual(said(2));
-    // (a 3D structure takes from it only that each can be made: which each is, is Meno's)
-    expect((await isomersToMake(allZ, block, undefined, "all")).isomers.map((c) => c.doubles.map((d) => d.cis)).sort()).toEqual([[false], [true]]);
-    // (and one that turns what a 3D structure made before gives is not taken)
+  it("gives none of them, and says so, where a plugin chosen to find them turns what is given", async () => {
+    // (hexa-2,4-dienoic acid, its first double bond trans by a 3D structure made before: the plugin gives it cis)
     const diene = drawn("CC=CC=CC(=O)O");
+    const { chem } = keepingPlugin();
+    const allZ = {
+      request: async (op: "stereoisomers", args: never) => {
+        const got = (await chem.request(op, args)) as { isomers: { configured: IsomerConfiguration }[] };
+        const turned = { centres: [], doubles: [{ bond: 1, ends: [0, 3], cis: true }] };
+        return { ...got, isomers: got.isomers.map((i) => ({ ...i, configured: { ...i.configured, doubles: [...turned.doubles, ...i.configured.doubles.filter((d) => d.bond !== 1)] } })) };
+      },
+    } as unknown as typeof chem;
     const open = await openStereo(null, [diene]);
     const configured = { centres: [], doubles: [{ bond: 1, ends: [0, 3] as [number, number], cis: false }], groups: [] };
     expect(await stereoisomersOf(allZ, [diene], { ...open, configured }, { most: 32 })).toEqual({ another: 2, of: 2 });

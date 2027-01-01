@@ -95,6 +95,11 @@ describe("a scroll glided", () => {
     expect(glideAt({ from: 600, to: 100, start: 0 }, SCROLL_MS / 2)).toBeLessThan(350);
   });
 
+  it("by what was said or taken back goes the same share in every frame", () => {
+    const g = { from: 100, to: 600, start: 0, said: true };
+    expect([0, 0.1, 0.5, 0.9, 1, 2].map((u) => glideAt(g, u * SCROLL_MS))).toEqual([100, 150, 350, 550, 600, 600]);
+  });
+
   it("is under way till its time is up, and not at all where it goes nowhere", () => {
     expect([gliding({ from: 0, to: 10, start: 0 }, SCROLL_MS - 1), gliding({ from: 0, to: 10, start: 0 }, SCROLL_MS), gliding({ from: 5, to: 5, start: 0 }, 1)]).toEqual([true, false, false]);
   });

@@ -382,8 +382,9 @@ export function PdfPagesCard({ pdf, at, onMade, onClose }: { pdf: PdfItem; at: P
               press.current = { page: k.page, x: e.clientX, y: e.clientY, shift: e.shiftKey, toggle: addsToSelection(e), moved: false };
             }}
             className={clsx(
-              "rounded-md p-1 flex flex-col items-center cursor-grab transition-colors duration-150 ease-meno",
-              chosen.has(k.page) ? "bg-accel-lightbase/60 ring-1 ring-accel-base" : "hover:bg-white",
+              // (its ground and its ring go over together, evenly, as a card's chosen of several do: controls/cardLook)
+              "rounded-md p-1 flex flex-col items-center cursor-grab transition-[background-color,box-shadow] duration-150 ease-meno-leave",
+              chosen.has(k.page) ? "bg-accel-lightbase/60 ring-1 ring-accel-base" : "hover:bg-white hover:ease-meno",
               dragging === k.page && "opacity-60 cursor-grabbing",
             )}
           >

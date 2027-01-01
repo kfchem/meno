@@ -37,6 +37,12 @@ describe("a style that comes for the one a canvas draws", () => {
     expect(styleGoesOver(other, STYLE_3D, false)).toBe("at once");
   });
 
+  it("is taken at once where its light is the same: its molecules go over to the looks by themselves, not one made anew in each frame", () => {
+    const looks = { ...STYLE_3D, primary: { ...STYLE_3D.primary, bondRadius: 0.3 } };
+    expect(styleGoesOver(looks, STYLE_3D, true)).toBe("at once");
+    expect(styleGoesOver({ ...looks, keyLight: other.keyLight }, STYLE_3D, true)).toBe("eased");
+  });
+
   it("changes nothing where it is the same", () => {
     expect(styleGoesOver(STYLE_3D, STYLE_3D, true)).toBe("same");
     expect(styleGoesOver(STYLE_3D, STYLE_3D, false)).toBe("same");

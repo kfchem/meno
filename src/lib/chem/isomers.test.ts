@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { smilesInput } from "../layout/smilesInput";
 import type { IdentityInput } from "./identity";
 import { cipInput } from "./cip/testdata/cipFrom";
-import { isomersOf, NOT_COUNTED_JOINED, NOT_COUNTED_TIED } from "./isomers";
+import { isomersOf, NOT_COUNTED_TIED } from "./isomers";
 
 const count = (smiles: string) => {
   const r = isomersOf(smilesInput(smiles) as unknown as IdentityInput);
@@ -141,8 +141,9 @@ describe("the stereoisomers counted by Meno, against the known counts", () => {
 });
 
 describe("two sets of tied bridgeheads in one ring system", () => {
-  it("in one cage are not counted, said: homoadamantane - never one structure too few, nor a form no ring system takes", () => {
-    expect(isomersOf(smilesInput("C1CC2CC3CC1CC(C2)C3") as unknown as IdentityInput)).toEqual({ notCounted: NOT_COUNTED_JOINED });
+  it("in one cage stand as its ring system lets them: homoadamantane one, the form with two bridgeheads turned against the others left out", () => {
+    const found = isomersOf(smilesInput("C1CC2CC3CC1CC(C2)C3") as unknown as IdentityInput);
+    expect("isomers" in found && [found.isomers.length, found.leftOut]).toEqual([1, ["a bridgehead turned into its cage", "bridgeheads turned against each other, which their ring system does not take in space"]]);
   });
 
   it("in two cages joined only on a side are a place each: sesquinorbornene, its syn and anti forms, two", () => {
