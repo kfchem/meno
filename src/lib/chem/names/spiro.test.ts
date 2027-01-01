@@ -48,16 +48,15 @@ describe("spiro names (P-24)", () => {
   it.each([
     ["spiro[5.4]decane", /after "spiro"/],
     ["spiro[4.5]undecane", /undec/],
-    ["spiro[cyclohexane-1,1'-indene]", /after "spiro"/],
     ["spiro[4.5]dec-5-ene", /Carbon 5 would have too many bonds/],
     ["5-azaspiro[4.5]decane", /Nitrogen 5 would have too many bonds/],
     ["1-oxabicyclo[2.2.1]heptane", /Oxygen 1 would have too many bonds/],
   ])("does not read %s", (name, why) => {
     expect(read(name)).toMatch(why);
   });
-  it("does not name branched rows or a ring system of more rings as a spiro one", () => {
+  it("does not name branched rows or a ring system with two spiro atoms", () => {
     expect(writeName(of("C1CC12CCC1(CC1)CCC1(CC1)CC2"))).toEqual({ none: expect.any(String) });
-    expect(writeName(of("C1CCC2(CC1)OC1CCCCC1O2"))).toEqual({ none: expect.any(String) });
+    expect(writeName(of("C1COC2(O1)c1ccccc1C1(OCCO1)c1ccccc12"))).toEqual({ none: expect.any(String) });
   });
 });
 

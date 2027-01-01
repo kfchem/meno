@@ -1,4 +1,5 @@
 import type { Row } from "../table";
+import { SEVERAL } from "./naturalNames";
 
 const RING = "C1=CC=CC=C1";
 const SIX = ["1", "2", "3", "4", "5", "6"];
@@ -6,6 +7,13 @@ type More = Partial<Row>;
 /** Words of the older rules and of everyday use: read, and never written. */
 export const old = (word: string, kind: Row["kind"], structure: string, rule: string, locants?: readonly string[], more: More = {}): Row => ({ word, kind, structure, rule, status: "read", source: "calculated", ...(locants ? { locants } : {}), ...more });
 export const none = { substitution: "none" } as const;
+
+/** Drugs that are a base on a sugar, the sugar's places primed: the base's places take no group here. */
+const ON_SUGAR: Row[] = [
+  old("cytarabin(e)", "functional", "NC1=NC(=O)N(C=C1)C1OC(CO)C(O)C1O", "P-101.1", ["", "", "", "", "", "", "", "", "1'", "", "4'", "5'", "", "3'", "", "2'", ""], { marks: "1'R,2'S,3'S,4'R", ...none }),
+  old("gemcitabin(e)", "functional", "NC1=NC(=O)N(C=C1)C1OC(CO)C(O)C1(F)F", "P-101.1", ["", "", "", "", "", "", "", "", "1'", "", "4'", "5'", "", "3'", "", "2'", "", ""], { marks: "1'R,3'R,4'R", ...none }),
+  old("ribavirin", "functional", "NC(=O)C1=NN(C=N1)C1OC(CO)C(O)C1O", "P-101.1", ["", "", "", "", "", "", "", "", "1'", "", "4'", "5'", "", "3'", "", "2'", ""], { marks: "1'R,2'R,3'S,4'R", ...none }),
+];
 
 const HYDROCARBONS: Row[] = [
   old("ethylen(e)", "functional", "C=C", "P-31.1.2.1", undefined, none),
@@ -139,6 +147,7 @@ const ACIDS: Row[] = (
     ["pival", "C(=O)C(C)(C)C", "P-65.1.1.2.2", "pivaloyl"],
     ["isobutyr", "C(=O)C(C)C", "P-65.1.1.2.2", "isobutyryl"],
     ["salicyl", "C(=O)C1=C(O)C=CC=C1", "P-65.1.1.2.3", null, ["", "", "1", "2", "", "3", "4", "5", "6"]],
+    ["2-furo", "C(=O)C1=CC=CO1", "P-65.1.1.2.1", "2-furoyl", ["", "", "2", "3", "4", "5", "1"]],
     ["1-naphtho", "C(=O)C1=CC=CC2=CC=CC=C12", "P-65.1.1.2.2", "1-naphthoyl", ["", "", "1", "2", "3", "4", "", "5", "6", "7", "8", ""]],
     ["2-naphtho", "C(=O)C1=CC2=CC=CC=C2C=C1", "P-65.1.1.2.2", "2-naphthoyl", ["", "", "2", "1", "", "8", "7", "6", "5", "", "4", "3"]],
     ["o-tolu", "C(=O)C1=C(C)C=CC=C1", "P-65.1.1.2.2", null],
@@ -211,7 +220,7 @@ const IONS: Row[] = [
 ];
 
 /** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea). */
-export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine"]);
+export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine", ...SEVERAL]);
 
 /** What an acid and an alcohol, or an aldehyde or a ketone and two of an alcohol, give, the alcohol's group before the word. */
 export const ESTER = old("ester", "derivative", "*O*", "P-65.6.3.3.1");
@@ -241,4 +250,4 @@ export const DERIVATIVES: Row[] = [
   MONOHYDRATE,
 ];
 
-export const EVERYDAY: Row[] = [...HYDROCARBONS, BITOLYL, ...PART, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];
+export const EVERYDAY: Row[] = [...ON_SUGAR, ...HYDROCARBONS, BITOLYL, ...PART, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];

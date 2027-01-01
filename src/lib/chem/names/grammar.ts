@@ -2,10 +2,14 @@
  * How the words of a name stand together (P-16, P-29, P-31.1, P-33, P-65.6.3): every way the kinds of its words allow, as trees. The places of
  * locants are those of 2013 - before the part they belong to - and the older one, before the parent's name, which is only read.
  */
+import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
+import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { FREE_VALENCES } from "./table/parents";
 import type { Cage } from "./cages";
+import { beforeParent, stereoparentOf, withSides } from "./stereoparents";
 import { Fusions } from "./fusion";
+import { Spiros } from "./spiroFused";
 import type { Hand, Words } from "./words";
 
 /** An ending and where it is: `locants` null where none are given. */
@@ -31,7 +35,10 @@ export type Core = {
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
   onWhole?: true;
 };
-export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean } };
+const PLACE = "\\d+[a-z]?(?:-?(?:alpha|beta)|[\u03b1\u03b2])?";
+const PAIRS = new RegExp(`(${PLACE},${PLACE}:${PLACE},${PLACE})-(?:bis|di)`, "y");
+const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) => r.word).join("|"));
+export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket" | "acyl"; hydro?: Hydro[] };
@@ -64,6 +71,7 @@ export class Grammar {
   private steps = 0;
   /** Rings fused by name, and why one that is begun is not read. */
   readonly fusions = new Fusions(() => this.words, (at) => this.atoms(at), fitsRing);
+  readonly spiros = new Spiros(() => this.words, (at) => this.cores(at, false));
   private readonly groupsAt = new Map<number, At<{ group: Group }>[]>();
   private readonly itemsAt = new Map<number, At<{ item: Item }>[]>();
   constructor(private readonly words: Words) {}
@@ -138,7 +146,7 @@ export class Grammar {
         if (this.low[h.end] === " ") out.push(...this.esters(h.end + 1, [...groups, { from: at, to: h.end, locants: null, n: t.n, group: "acid hydrogen" }], free));
     for (const { item, end } of this.item(at)) if (this.low[end] === " ") out.push(...this.esters(end + 1, [...groups, item], free));
     for (const { group, end } of this.group(at))
-      if (this.low[end] === " " && roleOf(group.core) === "substituent" && (group.items.length || group.stereo.length || this.words.locants(at)))
+      if (this.low[end] === " " && roleOf(group.core) === "substituent" && (group.items.length || group.stereo.length || this.words.locants(at) || this.words.said(at).length))
         out.push(...this.esters(end + 1, [...groups, { from: at, to: end, locants: null, n: 1, group }], free));
     return out;
   }
@@ -154,7 +162,8 @@ export class Grammar {
       this.reach(marks.end);
       for (const g of this.group(marks.end)) out.push({ end: g.end, group: { ...g.group, stereo: [...marks.marks, ...g.group.stereo] } });
     }
-    for (const w of this.words.at(at, "stereo")) {
+    // (a sign that says the hand of the name after it is that name's: ./cores)
+    for (const w of this.words.said(at).length ? [] : this.words.at(at, "stereo")) {
       this.reach(w.end);
       for (const g of this.group(w.end)) out.push({ end: g.end, group: { ...g.group, stereo: [{ word: w.row.word.slice(0, -1) }, ...g.group.stereo] } });
     }
@@ -227,10 +236,30 @@ export class Grammar {
     const out: At<{ item: Item }>[] = [];
     this.itemsAt.set(at, out);
     const list = this.words.locants(at);
+    // ("3,3:17,17-bis(ethylenedioxy)", "6beta,7beta:15beta,16beta-dimethylene": one after the other)
+    PAIRS.lastIndex = at;
+    const pairs = PAIRS.exec(this.low);
+    if (pairs) {
+      const word = Object.keys(BRIDGES).find((w) => this.low.startsWith(w, PAIRS.lastIndex));
+      const from = PAIRS.lastIndex + (word?.length ?? 0);
+      if (word && STEROID_AFTER.test(this.low.slice(from))) {
+        const end = from + (this.low[from] === "-" ? 1 : 0);
+        this.reach(end);
+        out.push({ end, item: { from: at, to: end, locants: pairs[1].split(/[,:]/).map(withSides), n: 2, bridge: word, group: "acid hydrogen" } });
+      }
+    }
     // ("n-butyl" is a group too, not only a place on nitrogen; and some words begin with a place of their own: "2-naphthoyl")
     const unbranched = this.words.text.as.startsWith("n-", at) || (!!list && this.words.at(at, "prefix").length > 0);
     for (const { locants, from } of [...(list ? [{ locants: list.locants, from: list.end }] : []), ...(!list || unbranched ? [{ locants: null, from: at }] : [])]) {
       this.reach(from);
+      // ("5,6alpha-epoxy", "9,19-cyclo": of a steroid's own atoms only)
+      if (locants && STEROID_AFTER.test(this.low.slice(from)))
+        for (const word of [...Object.keys(BRIDGES), ...Object.keys(DEHYDRO)]) {
+          if (locants.length !== (DEHYDRO[word] ?? 2) || !this.low.startsWith(word, from)) continue;
+          const end = from + word.length + (this.low[from + word.length] === "-" ? 1 : 0);
+          this.reach(end);
+          out.push({ end, item: { from: at, to: end, locants, n: 2, bridge: word, group: "acid hydrogen" } });
+        }
       for (const t of [{ n: 1, end: from }, ...this.words.times(from)]) {
         if (t.end > from) this.reach(t.end);
         // (a hyphen parts the number from a word that begins in italics: "di-tert-butyl")
@@ -242,6 +271,7 @@ export class Grammar {
     // how the name is used, "chloroacetyl", and no fault of it)
     for (let i = 0; i < out.length; i++) {
       const { item, end } = out[i];
+      if (item.bridge) continue;
       for (const c of this.cores(end, false)) {
         if (roleOf(c.core) !== "substituent") continue;
         const on = (inner: Item, locants: string[] | null) =>
@@ -275,6 +305,10 @@ export class Grammar {
       this.reach(indicated.end);
       for (const c of this.cores(indicated.end, lead)) if (canHaveHydro(c.core.base) && !c.core.hydrogens) out.push({ end: c.end, core: { ...c.core, from: at, hydrogens: indicated.locants } });
     }
+    for (const f of this.words.said(at)) {
+      this.reach(f.end);
+      out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
+    }
     const hand = this.words.hand(at);
     if (hand) {
       this.reach(hand.end);
@@ -291,7 +325,9 @@ export class Grammar {
         if (f.row.fused) out.push(...this.ended(core, f.end, !f.elided));
         else if (!f.elided) out.push({ end: f.end, core });
       }
-    if (before) for (const c of this.cores(before.end, false)) out.push(...led(c, before, at));
+    // (a side before a steroid's parent is its own atom's, never its ending's: "5alpha-pregnanol" does not have its OH on 5)
+    const sided = before?.locants.some((l) => /[\u03b1\u03b2\u03be]$/.test(l));
+    if (before) for (const c of this.cores(before.end, false)) if (!(sided && "cage" in c.core.base && c.core.base.cage?.parent)) out.push(...led(c, before, at));
     for (const f of this.words.at(at, "prefix")) {
       this.reach(f.end);
       out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
@@ -312,11 +348,13 @@ export class Grammar {
       if (f.elided && this.low[f.end] === ")") out.push({ end: f.end, core: { ...core, cut: true } });
       out.push(...this.ended(core, f.end, !f.elided));
     }
-    for (const { row, end, whole } of this.fusions.at(at)) {
+    for (const { row, end, whole } of [...this.fusions.at(at), ...this.spiros.at(at)]) {
       this.reach(end);
       const core: Core = { from: at, to: end, base: { row }, unsaturated: [], end: null };
       if (!whole && this.low[end] === ")") out.push({ end, core: { ...core, cut: true } });
       out.push(...this.ended(core, end, whole));
+      // (a double bond of a part that is named without any: "spirobi[bicyclo[2.2.1]heptan]-5-ene", P-31.2.3.3.3)
+      if (row.rule === "P-24.5.1" && row.holds?.length) for (const f of this.ending(end, "unsaturated")) out.push(...this.ended({ ...core, to: f.end, unsaturated: [f.ending] }, f.end, this.low[f.end - 1] === "e"));
     }
     const high = this.words.bonding(at);
     // ("1\u03bb6-thiolane": a word that has no need of places has those of such atoms only)
@@ -379,12 +417,27 @@ export class Grammar {
     if (ring) this.reach(ring.end);
     for (const f of this.words.at(start, "cage")) this.reach(f.end);
     const shapes: { end: number; cage?: Cage }[] = [{ end: ring ? ring.end : start }, ...this.words.cages(start)];
-    for (const { s, cage } of shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage })))) {
+    const lead = atoms.length ? null : beforeParent(this.low, start);
+    const steroids = (lead ? this.words.at(lead.end, "stereoparent") : []).flatMap((f) => {
+      const parent = stereoparentOf(f.row.stereoparent!, lead!.changes);
+      return parent ? [{ s: { size: parent.els.length, end: f.end }, cage: { size: parent.els.length, bonds: parent.bonds, parent, faces: lead!.faces } as Cage, tail: f.row.tail }] : [];
+    });
+    const named = atoms.length ? [] : this.words.skeletons(start).map(({ cage, end }) => ({ s: { size: cage.size, end }, cage, tail: undefined }));
+    for (const { s, cage, tail } of [...steroids, ...named, ...shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage, tail: undefined })))]) {
       this.reach(s.end);
       // (the descriptor's numbers and the chain's name say one number of atoms, P-23.2.6.1.4)
       if (cage && cage.size !== s.size) continue;
       const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring || !!cage, atoms, ...(cage ? { cage } : {}) }, unsaturated: [], end: null, ...(cage ? { onWhole: true as const } : {}) };
-      for (const v of this.words.at(s.end, "valence")) {
+      // ("cardanolide", "bufa-20,22-dienolide": the lactone's word is after the ending; "spirostan" has no last e)
+      const ended = (c: Core, end: number, whole: boolean) => {
+        if (!tail) return this.ended(c, end, whole);
+        return this.low.startsWith(tail, end) ? [{ end: end + tail.length, core: { ...c, to: end + tail.length } }] : [];
+      };
+      // ("ergoline-8-carboxylic acid", "strychnidin-10-one"; "morphinan" has no e to lose, before "ol" and "diol" alike)
+      if (tail === "e") out.push(...(this.low[s.end] === "e" ? this.ended({ ...core, to: s.end + 1, onWhole: true }, s.end + 1, true) : this.ended({ ...core, onWhole: true }, s.end, false)));
+      if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) for (const whole of [true, false]) out.push(...this.ended({ ...core, to: s.end + 2, onWhole: true }, s.end + 2, whole));
+      if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) out.push({ end: s.end + 2, core: { ...core, to: s.end + 2, onWhole: true } });
+      for (const v of cage?.parent ? [] : this.words.at(s.end, "valence")) {
         // (only the four smallest chains are contracted with oxygen, P-63.2.2.2)
         if (v.row.structure && (ring || cage || atoms.length || s.size > 4)) continue;
         this.reach(v.end);
@@ -396,12 +449,12 @@ export class Grammar {
         this.reach(a.end);
         // ("[1,1'-bi(cyclohexan)]-1-ol": the vowel left out is the ending's beyond the bracket)
         if (a.elided && this.low[a.end] === ")") out.push({ end: a.end, core: { ...core, to: a.end, cut: true } });
-        out.push(...this.ended({ ...core, to: a.end, onWhole: true }, a.end, !a.elided));
+        out.push(...ended({ ...core, to: a.end, onWhole: true }, a.end, !a.elided));
       }
       const from = [s.end, ...this.words.at(s.end, "joiner").map((j) => j.end)];
       for (const first of from.flatMap((p) => this.ending(p, "unsaturated"))) {
         const one = { ...core, to: first.end, unsaturated: [first.ending] };
-        out.push(...this.ended(one, first.end, this.low[first.end - 1] === "e"));
+        out.push(...ended(one, first.end, this.low[first.end - 1] === "e"));
         if (first.ending.row.value !== 2) continue;
         for (const second of this.ending(first.end, "unsaturated"))
           if (second.ending.row.value === 3) out.push(...this.ended({ ...one, to: second.end, unsaturated: [first.ending, second.ending] }, second.end, this.low[second.end - 1] === "e"));

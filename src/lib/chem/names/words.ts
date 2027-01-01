@@ -2,12 +2,14 @@
  * A name's text and the words found in it: every word of the table at every place, its left out vowels restored (P-16.7), numerical
  * terms put together (P-14.2.1.2), locants (P-14.3) and the letters of a configuration (P-91.2.1.1). Nothing is chosen here.
  */
-import { skeletonsOf, type Cage } from "./cages";
-import { finderOf, type Found, type Kind } from "./table";
+import { withSides } from "./stereoparents";
+import { skeletonNamed, skeletonsOf, type Cage } from "./cages";
+import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
 import { GREEK } from "./table/conjunctive";
 import { LAMBDAS } from "./table/rings";
+import { SIGNS } from "./table/naturalNames";
 
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
 export type Text = { as: string; low: string };
@@ -15,7 +17,7 @@ export type Text = { as: string; low: string };
 const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u2074": "4", "\u2075": "5", "\u2076": "6", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
 
 export function textOf(typed: string): Text {
-  const as = Array.from({ length: typed.length }, (_, i) => {
+  const plain = Array.from({ length: typed.length }, (_, i) => {
     let c = typed[i];
     const code = c.charCodeAt(0);
     if (code >= 0xff01 && code <= 0xff5e) c = String.fromCharCode(code - 0xfee0);
@@ -24,10 +26,20 @@ export function textOf(typed: string): Text {
     return SAME[c] ?? c;
   }).join("");
   // (a letter whose lower case is two characters would move every place after it)
+  // (the prime of a fusion atom's place stands before its letter or after it, P-14.3.1: "4'a" is read as "4a'", as long as it)
+  const as = plain.replace(/(\d)('+)([a-g])(?=[,\-HRS)])/g, "$1$3$2");
   return { as, low: Array.from({ length: as.length }, (_, i) => (as[i].toLowerCase().length === 1 ? as[i].toLowerCase() : as[i])).join("") };
 }
 
 const finder = finderOf(TABLE);
+
+/** By a word that says a known compound's configuration, the rows it may stand before, each with the configuration it says there. */
+const SAID = new Map<string, Map<Row, Row>>();
+for (const row of TABLE)
+  for (const [key, marks] of Object.entries(row.hands ?? {}))
+    for (const word of SIGNS[key] ?? [key.toLowerCase()]) SAID.set(word, (SAID.get(word) ?? new Map<Row, Row>()).set(row, { ...row, marks }));
+/** The configuration and its mirror image. */
+const bothOf = (hand: string) => [hand, hand.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R"))];
 /** A place with a bonding number behind it: "1\u03bb6", "1lambda^6". */
 const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(\\d))?([,-])`, "y");
 
@@ -37,8 +49,12 @@ const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
 const LETTER = `(?:${Object.keys(NITROGEN_LETTERS).join("|")}|[\u03b1-\u03c9])`;
 const ON_NITROGEN = new RegExp(`^N[\\^(-]*(${LETTER})\\)?$`);
 const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N${NITROGEN_LETTERS[letter] ?? letter}`);
-const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
+const ON_OXYGEN = /(\d+'*(?:,\d+'*)*)-O-/y;
+const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
 
+/** R, S, E and Z with their places, and the sides of a steroid: "(3beta,20R)-". */
+const MARK = "(?:(?:\\d+[a-z]?)?[RSrsEZ]|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
+const MARKS = new RegExp(`\\(${MARK}(?:, ?${MARK})*\\)-?`, "y");
 /** The words found in one text, each place asked once; `far` is how far any word of it has reached. */
 export class Words {
   private readonly known = new Map<number, Found[]>();
@@ -46,6 +62,11 @@ export class Words {
   constructor(readonly text: Text) {}
 
   at(place: number, ...kinds: Kind[]): Found[] {
+    return this.found(place, kinds).flatMap((f) => (f.row.related ? bothOf(f.row.related).map((marks) => ({ ...f, row: { ...f.row, marks } })) : [f]));
+  }
+
+  /** ... as the table has them: a word of two mirror images is one row. */
+  private found(place: number, kinds: readonly Kind[]): Found[] {
     let all = this.known.get(place);
     if (!all) this.known.set(place, (all = finder(this.text.low, place)));
     return all.filter((f) => kinds.includes(f.row.kind));
@@ -97,13 +118,17 @@ export class Words {
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
   locants(place: number): { locants: string[]; added: string[]; end: number } | null {
+    // (the oxygens at those places, "3-O-": as "O3-")
+    ON_OXYGEN.lastIndex = place;
+    const held = ON_OXYGEN.exec(this.text.as);
+    if (held) return { added: [], locants: held[1].split(",").map((l) => `O${l}`), end: place + held[0].length };
     LOCANTS.lastIndex = place;
     const m = LOCANTS.exec(this.text.as);
     if (!m || /,-$/.test(m[0])) return null;
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
     const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map(nitrogen).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
+    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
   }
 
   /** Places of a ring's atoms of which one at least has a bonding number that is not the usual one (P-14.1.3): "1\u03bb6,2-". */
@@ -136,6 +161,11 @@ export class Words {
     });
   }
 
+  /** A skeleton by its own name, its ending left off: "p-menth". */
+  skeletons(place: number): { cage: Cage; end: number }[] {
+    return this.at(place, "skeleton").map((f) => ({ cage: skeletonNamed(f.row), end: f.end }));
+  }
+
   /** Indicated hydrogen before a ring's name (P-14.7.1): "2H-", "1H,3H-", "1H,1'H-". */
   hydrogens(place: number): { locants: string[]; end: number } | null {
     const list = /\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*-/y;
@@ -152,6 +182,13 @@ export class Words {
     return m ? { key: m[1], end: place + m[0].length } : null;
   }
 
+  /** A known compound or its group with a word before it that says its configuration: "(-)-menthol", "l-menthyl", "9-cis-retinal". */
+  said(place: number): Found[] {
+    return [...SAID].flatMap(([word, rows]) =>
+      this.text.low.startsWith(word, place) ? this.found(place + word.length, ["functional", "prefix"]).flatMap((f) => (rows.has(f.row) && !f.elided ? [{ ...f, row: rows.get(f.row)! }] : [])) : [],
+    );
+  }
+
   /** The hand of an amino acid (P-103.1.3.1), a capital: a small l or d is the sense light is turned in. */
   hand(place: number): { hand: Hand; end: number } | null {
     const m = /^(DL|D,L|L|D)-/.exec(this.text.as.slice(place, place + 4));
@@ -160,11 +197,11 @@ export class Words {
 
   /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */
   marks(place: number): { marks: { label: string; locant: string }[]; end: number } | null {
-    const list = /\((?:\d+[a-z]?)?[RSrsEZ](?:, ?(?:\d+[a-z]?)?[RSrsEZ])*\)-?/y;
+    const list = MARKS;
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     if (!m) return null;
-    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map((d) => ({ label: d.slice(-1), locant: d.slice(0, -1) })), end: place + m[0].length };
+    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map(withSides).map((d) => ({ label: d.slice(-1), locant: d.slice(0, -1) })), end: place + m[0].length };
   }
 }
 

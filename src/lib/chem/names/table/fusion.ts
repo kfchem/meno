@@ -30,3 +30,6 @@ export const CONTRACTED_ELSE: ReadonlySet<string> = new Set(["quinoline", "isoqu
 
 /** A ring of carbon that others are fused to, its size in brackets before it (P-25.3.2.1.1). */
 export const ANNULENE = "annulene";
+
+/** What two ring systems alike that share an atom are called before their name (P-24.3.1). */
+export const SPIROBI = "spirobi";

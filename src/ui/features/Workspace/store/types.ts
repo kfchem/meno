@@ -10,6 +10,7 @@ import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
 import type { Numbered } from "../utils/compoundNumbers";
 import type { NumberLeft } from "../utils/mentions";
+import type { NameKind } from "../../../../lib/chem/names/write";
 import type { NamedHere } from "../utils/nameFollows";
 import type { NumberInWords } from "../utils/numbersLit";
 import type { CompoundRow } from "../utils/compoundSet";
@@ -407,10 +408,11 @@ export type Caption = Levelled & {
   number?: true;
   /**
    * Belonging to a drawing's structure, they are its name, and follow it (docs/EDITOR-2D.md, *Text*): `of`, the key of the structure
-   * `text` is the name of (utils/nameFollows `keyOf`) - empty where that has none; `wide`, its width is one a hand gave it. Typed over or
-   * free, they are words only.
+   * `text` is the name of (utils/nameFollows `keyOf`) - empty where that has none; `wide`, its width is one a hand gave it;
+   * `kind`, which of its names it is, where it is not the one given first (lib/chem/names/write `writeNames`): the structure edited, it goes on being
+   * that one where there is one. Typed over or free, they are words only.
    */
-  name?: { of: string; wide?: true };
+  name?: { of: string; wide?: true; kind?: NameKind };
   /** What the PDF its structure was put down from numbers the compound by, however it is numbered here (docs/EDITOR-2D.md, *Numbers in words read as compounds'*): by it, words from that PDF name it. */
   paper?: PaperNumber;
   /**

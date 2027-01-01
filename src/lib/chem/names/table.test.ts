@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { AROMATIC_NAMES } from "./table/aromaticNames";
+import { NATURAL_NAMES } from "./table/naturalNames";
 import { UNCLEAR } from "./table/everyday";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,6 +16,10 @@ const whole = (row: Row) => formsOf(row)[0].text;
 function shown(row: Row): [string, string] | null {
   // (a skeleton is no compound: ./fused.test.ts has these, each by a structure of its own)
   if (row.fused || UNCLEAR.has(row.word)) return null;
+  // (those with a configuration of their own: ./naturalNames.test.ts and ./aromaticNames.test.ts, each by its systematic name)
+  if ((NATURAL_NAMES.includes(row) || AROMATIC_NAMES.includes(row)) && row.marks) return null;
+  // (a word of two hands: ./naturalNames.test.ts, each of them by its systematic name)
+  if (row.related) return null;
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;
   if (row.kind === "prefix" && row.isomers) return null;
   if (row.kind === "prefix" && row.needs) {
@@ -21,7 +27,7 @@ function shown(row: Row): [string, string] | null {
     return [`[(1-chloroethyl)${row.word}]cyclopentane`, `C1(CCCC1)${atom.replace("H]", "]")}(C(C)Cl)${rest}`];
   }
   if (row.kind === "prefix" && row.structure?.startsWith("*#")) return [`${row.word}methane`, row.structure.replace("*", "C")];
-  if (row.kind === "prefix") return [`${row.word}cyclopentane`, row.structure!.replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
+  if (row.kind === "prefix") return [`${row.word}cyclopentane`, (row.marks ? withMark(row) : row.structure!).replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
   if (row.kind === "suffix") return row.at === "end" ? [`pentane${row.word}`, `CCCC${row.structure!.slice(1).replace(/^/, "C")}`] : [`cyclopentane${row.word}`, row.structure!.replace("*", "C1(CCCC1)")];
   if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];
@@ -51,8 +57,8 @@ describe("the one table of nomenclature", () => {
     expect(seen.filter((w, i) => seen.indexOf(w) !== i)).toEqual([]);
   });
 
-  // (an ion is read in a salt only: salts.test.ts; the letters of a group before an amino acid only: bottles.test.ts; one that asks for groups of its own, with them: others.test.ts)
-  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && !r.onAmino && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
+  // (an ion is read in a salt only: salts.test.ts; the letters of a group before an amino acid only: bottles.test.ts; a word of two compounds, and indigo with its E: dyes.test.ts; one that asks for groups of its own, with them: others.test.ts)
+  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && !r.onAmino && !r.other && r.word !== "indigo" && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
     const r = readName(name);
     // (a pyran without its hydrogen said is 2H or 4H)
     const other = /pyran$/.test(name) ? [key(smiles.replace("CC=CC=C1", "C=CCC=C1"))] : [];
@@ -74,7 +80,7 @@ describe("the one table of nomenclature", () => {
   });
 
   it("gives the ester of each kept acid of carbon its groups (P-65.6.3.2.1)", () => {
-    for (const r of TABLE.filter((x) => x.ester && !x.amino && x.rule !== "P-67.1.3.2")) {
+    for (const r of TABLE.filter((x) => x.ester && !x.amino && x.rule !== "P-67.1.3.2" && !NATURAL_NAMES.includes(x))) {
       // (the first acid group is written from its oxygen, every other ends in one)
       const acids = 1 + (r.structure!.match(/C\(=O\)O(?!C)/g) ?? []).length;
       const methylated = `C${(r.marks ? withMark(r) : r.structure!).replace(/C\(=O\)O(?=\)|$)/g, "C(=O)OC")}`;

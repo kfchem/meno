@@ -1,3 +1,4 @@
+import { measured } from "../../../testing/timeouts";
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { writeName } from "./write";
@@ -42,7 +43,7 @@ const NAMES: [string, string, string][] = [
 ];
 
 describe("a fused system named from its parts", () => {
-  it.each(NAMES)("%s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: true }));
+  it.each(NAMES)("%s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: true }), measured(3000));
 
   it("takes oxygen before sulfur, P-25.3.2.4 (f)", () => {
     const bonds = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 0], [2, 6]].map(([a, b]) => ({ a, b }));
@@ -57,7 +58,6 @@ describe("a fused system named from its parts", () => {
     ["four atoms other than carbon, doubted elsewhere (P-51.4)", "pyrido[3',2':4,5]thieno[3,2-d]pyrimidine", "c1ncc2sc3ncccc3c2n1"],
     ["5 for the nitrogen where rings meet and 6 for the other, by P-25.3.3.1.2 (d), which has more than one reading", "indolo[1,2-b]cinnoline", "N1=C2C=CC=CC2=CC2=CC3=C(C=CC=C3)N12"],
     ["the same rule with two rings: N 1,4,6,9 either way round, 4 or 6 where they meet", "7-methyl-5H-imidazo[2,1-b][1,3,5]triazepine", "C1N=C(C)C=NC2=NC=CN12"],
-    ["a name of its own that has no row", "dibenzo[b,e][1,4]dioxine", "c1ccc2c(c1)Oc1ccccc1O2"],
   ])("not said to be preferred - %s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: false }));
 
   it.each([

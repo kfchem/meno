@@ -1,0 +1,81 @@
+/** Names of terpenes and alkaloids, and the structure each is known to be (by hand, before the reader was asked). */
+export const NATURAL_ANSWERS: readonly (readonly [name: string, smiles: string])[] = [
+  ["7,8-didehydro-4,5alpha-epoxy-17-methylmorphinan-3,6alpha-diol", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O"],
+  ["7,8-didehydro-4,5alpha-epoxy-3-methoxy-17-methylmorphinan-6alpha-ol", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)OC)O[C@H]3[C@H](C=C4)O"],
+  ["4,5alpha-epoxy-3-methoxy-17-methylmorphinan-6-one", "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)OC)O[C@H]3C(=O)CC4"],
+  ["4,5alpha-epoxy-14-hydroxy-3-methoxy-17-methylmorphinan-6-one", "CN1CC[C@]23[C@@H]4C(=O)CC[C@]2([C@H]1CC5=C3C(=C(C=C5)OC)O4)O"],
+  ["(8alpha,9R)-6'-methoxycinchonan-9-ol", "COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O"],
+  ["(9S)-6'-methoxycinchonan-9-ol", "COC1=CC2=C(C=CN=C2C=C1)[C@@H]([C@H]3C[C@@H]4CCN3C[C@@H]4C=C)O"],
+  ["(8alpha,9R)-cinchonan-9-ol", "C=C[C@H]1CN2CC[C@H]1C[C@H]2[C@@H](C3=CC=NC4=CC=CC=C34)O"],
+  ["(9S)-cinchonan-9-ol", "C=C[C@H]1CN2CC[C@H]1C[C@@H]2[C@H](C3=CC=NC4=CC=CC=C34)O"],
+  ["methyl 3beta-(benzoyloxy)tropane-2beta-carboxylate", "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC"],
+  ["methyl 17alpha-hydroxyyohimban-16alpha-carboxylate", "COC(=O)[C@H]1[C@H](CC[C@@H]2[C@@H]1C[C@H]3C4=C(CCN3C2)C5=CC=CC=C5N4)O"],
+  ["strychnidin-10-one", "C1CN2CC3=CCO[C@H]4CC(=O)N5[C@H]6[C@H]4[C@H]3C[C@H]2[C@@]61C7=CC=CC=C75"],
+  ["2,3-dimethoxystrychnidin-10-one", "COC1=C(C=C2C(=C1)[C@]34CCN5[C@H]3C[C@@H]6[C@@H]7[C@@H]4N2C(=O)C[C@@H]7OCC=C6C5)OC"],
+  ["9,10-didehydro-6-methylergoline-8beta-carboxylic acid", "CN1C[C@@H](C=C2[C@H]1CC3=CNC4=CC=CC2=C34)C(=O)O"],
+  ["(6aR)-aporphine-10,11-diol", "CN1CCC2=C3[C@H]1CC4=C(C3=CC=C2)C(=C(C=C4)O)O"],
+  ["6abeta-aporphine-10,11-diol", "CN1CCC2=C3[C@H]1CC4=C(C3=CC=C2)C(=C(C=C4)O)O"],
+  ["(1R,4R)-bornan-2-one", "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2"],
+  ["(1S,4S)-bornan-2-one", "CC1(C)[C@H]2CC[C@]1(C)C(=O)C2"],
+  ["(1R,2S,4R)-bornan-2-ol", "C[C@@]12CC[C@@H](C1(C)C)C[C@@H]2O"],
+  ["(1R,5R)-pin-2-ene", "CC1=CC[C@@H]2C[C@H]1C2(C)C"],
+  ["(1S,5S)-pin-2-ene", "CC1=CC[C@H]2C[C@@H]1C2(C)C"],
+  ["(1S,5S)-pin-2(10)-ene", "C=C1CC[C@H]2C[C@@H]1C2(C)C"],
+  ["(1S,6R)-car-3-ene", "CC1=CC[C@@H]2[C@H](C1)C2(C)C"],
+  ["lup-20(29)-en-3beta-ol", "CC(=C)[C@@H]1CC[C@]2([C@H]1[C@H]3CC[C@@H]4[C@]5(CC[C@@H](C([C@@H]5CC[C@]4([C@@]3(CC2)C)C)(C)C)O)C)C"],
+  ["lup-20(29)-ene-3beta,28-diol", "CC(=C)[C@@H]1CC[C@]2([C@H]1[C@H]3CC[C@@H]4[C@]5(CC[C@@H](C([C@@H]5CC[C@]4([C@@]3(CC2)C)C)(C)C)O)C)CO"],
+  ["3beta-hydroxylup-20(29)-en-28-oic acid", "CC(=C)[C@@H]1CC[C@]2([C@H]1[C@H]3CC[C@@H]4[C@]5(CC[C@@H](C([C@@H]5CC[C@]4([C@@]3(CC2)C)C)(C)C)O)C)C(=O)O"],
+  ["3beta-hydroxyolean-12-en-28-oic acid", "C[C@]12CC[C@@H](C([C@@H]1CC[C@@]3([C@@H]2CC=C4[C@]3(CC[C@@]5([C@H]4CC(CC5)(C)C)C(=O)O)C)C)(C)C)O"],
+  ["olean-12-en-3beta-ol", "C[C@]12CC[C@@H](C([C@@H]1CC[C@@]3([C@@H]2CC=C4[C@]3(CC[C@@]5([C@H]4CC(CC5)(C)C)C)C)C)(C)C)O"],
+  ["3beta-hydroxyurs-12-en-28-oic acid", "C[C@@H]1CC[C@@]2(CC[C@@]3(C(=CC[C@H]4[C@]3(CC[C@@H]5[C@@]4(CC[C@@H](C5(C)C)O)C)C)[C@@H]2[C@H]1C)C)C(=O)O"],
+  ["lanosta-8,24-dien-3beta-ol", "C[C@H](CCC=C(C)C)[C@H]1CC[C@@]2([C@@]1(CCC3=C2CC[C@@H]4[C@@]3(CC[C@@H](C4(C)C)O)C)C)C"],
+  ["abieta-7,13-dien-18-oic acid", "CC(C)C1=CC2=CC[C@@H]3[C@@]([C@H]2CC1)(CCC[C@@]3(C)C(=O)O)C"],
+  ["abieta-8,11,13-trien-18-oic acid", "CC(C)C1=CC2=C(C=C1)[C@]3(CCC[C@@]([C@@H]3CC2)(C)C(=O)O)C"],
+  ["ent-13-hydroxykaur-16-en-19-oic acid", "C[C@@]12CCC[C@@]([C@H]1CC[C@]34[C@H]2CC[C@](C3)(C(=C)C4)O)(C)C(=O)O"],
+  ["13-hydroxy-ent-kaur-16-en-19-oic acid", "C[C@@]12CCC[C@@]([C@H]1CC[C@]34[C@H]2CC[C@](C3)(C(=C)C4)O)(C)C(=O)O"],
+  ["ent-kaur-16-en-19-oic acid", "C[C@@]12CCC[C@@]([C@H]1CC[C@]34[C@H]2CC[C@H](C3)C(=C)C4)(C)C(=O)O"],
+  ["4,10beta-diacetoxy-2alpha-(benzoyloxy)-5beta,20-epoxy-1,7beta,13alpha-trihydroxytax-11-en-9-one", "CC1=C2[C@H](C(=O)[C@@]3([C@H](C[C@@H]4[C@]([C@H]3[C@@H]([C@@](C2(C)C)(C[C@@H]1O)O)OC(=O)C5=CC=CC=C5)(CO4)OC(=O)C)O)C)OC(=O)C"],
+];
+/** What joins two places where no side is to be said: two atoms of an aromatic ring, or a methyl and a centre whose hand the parent has. Read only. */
+export const JOINED_WITHOUT_SIDE: readonly (readonly [name: string, smiles: string])[] = [
+  ["(13aS)-9,10-dimethoxy-2,3-(methylenedioxy)berbine", "COC1=C(C2=C(C[C@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC"],
+  ["13,13a-didehydro-9,10-dimethoxy-2,3-(methylenedioxy)berbine", "COc1ccc2C=C3c4cc5OCOc5cc4CCN3Cc2c1OC"],
+  ["10-methoxy-1,2-(methylenedioxy)-6aalpha-aporphin-11-ol", "CN1CCC2=CC3=C(C4=C2[C@@H]1CC5=C4C(=C(C=C5)OC)O)OCO3"],
+  ["12,13-epoxytrichothec-9-ene", "CC1=C[C@@H]2[C@](CC1)([C@]3(CC[C@H]([C@@]34CO4)O2)C)C"],
+];
+/** One known compound or more of each further parent, the same way. */
+export const MORE_NATURAL_ANSWERS: readonly (readonly [name: string, smiles: string])[] = [
+  ["eudesm-4(14)-en-11-ol", "C[C@]12CCCC(=C)[C@@H]1C[C@@H](CC2)C(C)(C)O"],
+  ["cadina-1(10),4-diene", "CC1=C[C@H]2[C@@H](CCC(=C2CC1)C)C(C)C"],
+  ["cedr-8-ene", "C[C@@H]1CC[C@@H]2[C@]13CC=C([C@H](C3)C2(C)C)C"],
+  ["guai-1(5)-en-11-ol", "C[C@H]1CC[C@H](CC2=C1CC[C@@H]2C)C(C)(C)O"],
+  ["(1E,5E)-germacra-1(10),4(14),5-triene", "C/C/1=C\\CCC(=C)/C=C/[C@@H](CC1)C(C)C"],
+  ["(1S,4R,5R)-thujan-3-one", "C[C@@H]1[C@H]2C[C@]2(CC1=O)C(C)C"],
+  ["(20S)-dammar-24-ene-3beta,12beta,20-triol", "CC(=CCC[C@@](C)([C@H]1CC[C@@]2([C@@H]1[C@@H](C[C@H]3[C@]2(CC[C@@H]4[C@@]3(CC[C@@H](C4(C)C)O)C)C)O)C)O)C"],
+  ["solanid-5-en-3beta-ol", "C[C@H]1CC[C@@H]2[C@H]([C@H]3[C@@H](N2C1)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C"],
+  ["(22R,25R)-spirosol-5-en-3beta-ol", "C[C@@H]1CC[C@@]2([C@H]([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C)NC1"],
+  ["sparteine", "C1CCN2C[C@@H]3C[C@H]([C@H]2C1)CN4[C@H]3CCCC4"],
+  ["matridin-15-one", "C1C[C@@H]2[C@H]3CCCN4[C@H]3[C@@H](CCC4)CN2C(=O)C1"],
+  ["(15Z)-12-hydroxysenecionan-11,16-dione", "C/C=C\\1/C[C@H]([C@@](C(=O)OCC2=CCN3[C@H]2[C@@H](CC3)OC1=O)(C)O)C"],
+  ["2,3,9,10-tetramethoxyberbine", "COC1=C(C2=C(C[C@H]3C4=CC(=C(C=C4CCN3C2)OC)OC)C=C1)OC"],
+  ["6',7',10,11-tetramethoxyemetan", "CC[C@H]1CN2CCC3=CC(=C(C=C3[C@@H]2C[C@@H]1C[C@@H]4C5=CC(=C(C=C5CCN4)OC)OC)OC)OC"],
+  ["methyl (16E,20S)-9,17-dimethoxy-16,17-didehydrocorynan-16-carboxylate", "CC[C@@H]1CN2CCC3=C([C@@H]2C[C@@H]1/C(=C\\OC)/C(=O)OC)NC4=C3C(=CC=C4)OC"],
+  ["methyl (19E)-2,16,19,20-tetradehydrocuran-17-oate", "C/C=C\\1/CN2CC[C@@]34[C@@H]2C[C@@H]1C(=C3NC5=CC=CC=C45)C(=O)OC"],
+  ["(3E,8S,9R)-caryophylla-3,7(15)-diene", "C/C/1=C\\CCC(=C)[C@H]2CC([C@@H]2CC1)(C)C"],
+  ["(1E,4E,8E)-humula-1(11),4,8-triene", "C/C/1=C\\CC(/C=C/C/C(=C/CC1)/C)(C)C"],
+];
+/** A methyl less than the parent: each structure is the triterpene's own with a hydrogen, or an oxygen, where the methyl was. Read and written. */
+export const WITHOUT_A_METHYL: readonly (readonly [name: string, smiles: string])[] = [
+  ["28-norolean-12-en-3\u03b2-ol", "C[C@]12CC[C@@H](C([C@@H]1CC[C@@]3([C@@H]2CC=C4[C@]3(CC[C@@]5([C@H]4CC(CC5)(C)C)[H])C)C)(C)C)O"],
+  ["3\u03b2-hydroxy-30-norlupan-20-one", "CC(=O)[C@@H]1CC[C@]2([C@H]1[C@H]3CC[C@@H]4[C@]5(CC[C@@H](C([C@@H]5CC[C@]4([C@@]3(CC2)C)C)(C)C)O)C)C"],
+  ["3\u03b2-hydroxy-20-oxo-30-norlupan-28-oic acid", "CC(=O)[C@@H]1CC[C@]2([C@H]1[C@H]3CC[C@@H]4[C@]5(CC[C@@H](C([C@@H]5CC[C@]4([C@@]3(CC2)C)C)(C)C)O)C)C(=O)O"],
+];
+/** The same, known by the systematic name. */
+export const NATURAL_BY_SYSTEMATIC: readonly (readonly [name: string, systematic: string])[] = [
+  ["(13R)-labd-14-ene-8alpha,13-diol", "(1R,2R,4aS,8aS)-1-[(3R)-3-hydroxy-3-methylpent-4-en-1-yl]-2,5,5,8a-tetramethyldecahydronaphthalen-2-ol"],
+  ["pimara-8(14),15-dien-18-oic acid", "(1R,4aR,4bS,7S,10aR)-7-ethenyl-1,4a,7-trimethyl-1,2,3,4,4a,4b,5,6,7,9,10,10a-dodecahydrophenanthrene-1-carboxylic acid"],
+  ["24-norlup-20(29)-en-3beta-ol", "(1R,3aR,5aR,5bR,7aS,8S,9S,11aS,11bR,13aR,13bR)-3a,5a,5b,8,11a-pentamethyl-1-(prop-1-en-2-yl)icosahydro-1H-cyclopenta[a]chrysen-9-ol"],
+  ["28-norlup-20(29)-en-3beta-ol", "(1R,3aR,5aR,5bR,7aR,9S,11aR,11bR,13aR,13bR)-5a,5b,8,8,11a-pentamethyl-1-(prop-1-en-2-yl)icosahydro-1H-cyclopenta[a]chrysen-9-ol"],
+  ["3beta-hydroxy-30-norlupan-20-one", "1-[(1R,3aR,5aR,5bR,7aR,9S,11aR,11bR,13aR,13bS)-9-hydroxy-3a,5a,5b,8,8,11a-hexamethylicosahydro-1H-cyclopenta[a]chrysen-1-yl]ethan-1-one"],
+  ["hop-22(29)-ene", "(3S,3aS,5aR,5bR,7aS,11aS,11bR,13aR,13bS)-5a,5b,8,8,11a,13b-hexamethyl-3-(prop-1-en-2-yl)icosahydro-1H-cyclopenta[a]chrysene"],
+];

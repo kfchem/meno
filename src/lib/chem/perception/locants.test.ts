@@ -535,12 +535,12 @@ describe("tied parents past the budget", () => {
 });
 
 describe("the table of parents numbered by hand", () => {
-  it("says how each is known: 21 read from IUPAC's tables, five calculated from their rules, one inferred", () => {
+  it("says how each is known: 22 read from IUPAC's tables, eight calculated from their rules, one inferred", () => {
     const counts = new Map<string, string[]>();
     for (const p of LOCANT_PARENTS) counts.set(p.known, [...(counts.get(p.known) ?? []), p.name]);
-    expect(LOCANT_PARENTS).toHaveLength(27);
-    expect(counts.get("read")).toHaveLength(21);
-    expect(counts.get("calculated")).toEqual(["1,10-phenanthroline", "tetracene", "triphenylene", "acenaphthylene", "9H-pyrido[3,4-b]indole"]);
+    expect(LOCANT_PARENTS).toHaveLength(31);
+    expect(counts.get("read")).toHaveLength(22);
+    expect(counts.get("calculated")).toEqual(["1,10-phenanthroline", "tetracene", "triphenylene", "pleiadene", "heptahelicene", "tetraphenylene", "acenaphthylene", "9H-pyrido[3,4-b]indole"]);
     expect(counts.get("inferred")).toEqual(["dibenzo[b,d]thiophene"]);
   });
 });

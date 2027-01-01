@@ -238,7 +238,8 @@ function numbered({ way, spots }: Laid, carbon: (a: number) => boolean): Numbere
     let reached = [inner];
     for (let far = 1; ; far++) {
       reached = reached.flatMap((a) => near.get(a)!);
-      const at = atoms.findIndex((a) => reached.includes(a));
+      // (the nearest at the edge: an atom inside that has its locant already is none)
+      const at = atoms.findIndex((a, i) => i < n && reached.includes(a));
       if (at < 0) continue;
       atoms.push(inner);
       locants.push({ base: locants[at].base, sup: String(far) });

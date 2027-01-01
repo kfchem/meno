@@ -1,23 +1,44 @@
 /**
  * The name of a chain of amino acids written (P-103.3): each residue as the acyl group of its amino acid, from the N end, with its hand, and the last
  * as the acid, its ester or its amide. Null where a part is no amino acid of the table, a centre is not stated, or the chain closes on itself.
+ * One amino acid alone is written by the same residues (P-103.1, P-103.2): `aminoAcidWritten`.
  *
  * The hand is said of every residue, L too, as the rule's own example has it in full (P-103.3.4), and the acid group that acylates where it is not the first.
  */
 import type { IdentityInput } from "../identity";
 import { fragmentOf, type Row } from "./table";
-import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS } from "./table/amino";
+import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, BOTH_HANDS } from "./table/amino";
 
-/** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places. */
-export type Groups = { name: (x: number, from: number) => string; cited: (items: { locant: string; x: number; from: number; text?: string }[]) => string };
-type Named = { text: string; residues: number };
+/** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places; the R or S of a centre, and the word for so many alike. */
+export type Groups = {
+  name: (x: number, from: number) => string;
+  cited: (items: { locant: string; x: number; from: number; text?: string }[]) => string;
+  centre: (x: number) => string | undefined;
+  times: (n: number) => string;
+};
+type Named = { text: string; residues: number; size?: number };
 type Item = { locant: string; x: number; from: number; text?: string };
 
-export function peptideWritten(m: IdentityInput, groups: Groups): string | null {
+export const peptideWritten = (m: IdentityInput, groups: Groups): string | null => (m.groups?.length ? null : chainWritten(m, groups, false));
+/** An amino acid that is no part of a peptide, or its ester, its amide, or any of them with groups on it (P-103.2.3, P-103.2.6, P-103.2.7). */
+export const aminoAcidWritten = (m: IdentityInput, groups: Groups): string | null => chainWritten(m, groups, true);
+
+function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string | null {
   const near = m.atoms.map((): { to: number; order: number }[] => []);
   for (const b of m.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) near[p].push({ to: q, order: b.order });
   const carboxyl = (i: number) => m.atoms[i].el === "C" && near[i].some((n) => n.order === 2 && m.atoms[n.to].el === "O");
-  if (!m.atoms.some((a, i) => a.el === "N" && near[i].some((n) => carboxyl(n.to))) || m.groups?.length) return null;
+  if (!alone && !m.atoms.some((a, i) => a.el === "N" && near[i].some((n) => carboxyl(n.to)))) return null;
+  const mixed = m.groups?.[0];
+  if (mixed && (mixed.kind !== "and" || m.groups!.length > 1 || m.atoms.some((a, i) => a.tetra && !mixed.atoms.includes(i)))) return null;
+
+  /** What hangs on an amino acid by `to`. */
+  const hanging = (to: number, own: ReadonlySet<number>): Set<number> => {
+    const seen = new Set([to]);
+    for (const a of seen) for (const n of near[a]) if (!own.has(n.to)) seen.add(n.to);
+    return seen;
+  };
+  /** Whether a group has an acid, or beside an ester or an amide an ester, on carbon: the amino acid is then not the one the name ends in. */
+  const senior = (inside: ReadonlySet<number>, acid: boolean) => [...inside].some((a) => near[a].some((n) => n.order === 2 && m.atoms[n.to].el === "O") && near[a].some((n) => n.order === 1 && m.atoms[n.to].el === "O" && (near[n.to].length === 1 || (!acid && carboxyl(a)))) && near[a].some((n) => m.atoms[n.to].el === "C") && (carboxyl(a) || !acid));
 
   /** Every way `row`'s atoms but `but` lie on the structure, its atom `at` on `on`. */
   const laid = (row: Row, at: number, on: number, but: number): Map<number, number>[] => {
@@ -45,6 +66,9 @@ export function peptideWritten(m: IdentityInput, groups: Groups): string | null 
       const now = is.neighbours.map((n) => mine.indexOf(mine.includes(n) ? n : -1));
       return now.reduce((v, a, i) => now.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), is.volume * c.volume);
     });
+    // (alone, an amino acid whose hands are all left open is said without one)
+    if (alone && hands.every((h) => h === 0)) return "";
+    if (mixed && hands.every((h) => h === hands[0])) return BOTH_HANDS;
     return !hands.length ? "" : hands.every((h) => h === 1) ? "L-" : hands.every((h) => h === -1) ? "D-" : null;
   };
 
@@ -82,6 +106,9 @@ export function peptideWritten(m: IdentityInput, groups: Groups): string | null 
     if (hand == null) return null;
     const seen = new Set([...above, ...own]);
     const items: Item[] = [];
+    // (the esters of an acid with two carboxyl groups, by the number of each, P-103.2.6)
+    const sides = alone ? Object.values(ACID_SIDES[row.word] ?? ACID_SIDES[AMINO_ACIDS.find((a) => a.amino && row.ester && a.word === row.word.replace("at(e)", "ic acid"))?.word ?? ""] ?? {}) : [];
+    const heads: { side: string; text: string }[] = [];
     const end = atoms.length - 1;
     const alpha = atoms.findIndex((a) => a.el === "N");
     let before = "";
@@ -90,8 +117,20 @@ export function peptideWritten(m: IdentityInput, groups: Groups): string | null 
     for (const [i, x] of way) for (const { to, order } of near[x]) {
       if (own.has(to) || to === from) continue;
       if (order !== 1 || above.has(to)) return null;
+      if (alone) {
+        if (senior(hanging(to, own), !row.ester && atoms[end].el === "O")) return null;
+        // (lidocaine is no more than an acetamide: without a hand only the plain amide goes by the amino acid)
+        if (i === end && atoms[i].el === "N" && !fragmentOf(row).centres?.length) return null;
+      }
       if (from == null && i === end && row.ester) {
         head = `${groups.name(to, x)} `;
+        heads.push({ side: "1", text: groups.name(to, x) });
+        continue;
+      }
+      const side = sides.find((l) => atoms[i].locant === `O${l}`);
+      if (side) {
+        if (!row.ester) return null;
+        heads.push({ side, text: groups.name(to, x) });
         continue;
       }
       if (from == null && i === end && atoms[i].el === "O") return null;
@@ -101,17 +140,28 @@ export function peptideWritten(m: IdentityInput, groups: Groups): string | null 
       else if (!atoms[i].locant) return null;
       else items.push({ locant: atoms[i].locant, x: to, from: x, ...(acyl ? { text: acyl.text } : {}) });
     }
-    if (from == null && row.ester && !head) return null;
+    if (from == null && row.ester && !head && !heads.length) return null;
+    if (sides.length && heads.length) {
+      const same = heads.length > 1 && heads[0].text === heads[1].text;
+      const letters = (t: string) => t.replace(/[^a-z]/g, "");
+      head = same ? `${groups.times(2)}${/^[a-z]+$/.test(heads[0].text) ? heads[0].text : `(${heads[0].text})`} ` : `${heads.sort((p, q) => (letters(p.text) < letters(q.text) ? -1 : 1)).map((h) => `${h.side}-${/^[a-z]+$/.test(h.text) ? h.text : `(${h.text})`}`).join(" ")} `;
+    }
     // (a group on the chain of a row that has no centre makes one that no hand would say)
     if (!fragmentOf(row).centres?.length && items.some((i) => /^\d/.test(i.locant) && atoms.some((a) => a.locant === i.locant && a.el === "C"))) return null;
-    const text = groups.cited(items);
+    const centres = new Set((fragmentOf(row).centres ?? []).map((c) => c.atom));
+    const marks = alone ? [...way].flatMap(([i, x]) => (m.atoms[x].tetra && !centres.has(i) && groups.centre(x) ? [`${atoms[i].locant}${groups.centre(x)}`] : [])).sort() : [];
+    const text = (marks.length ? `(${marks.join()})-` : "") + groups.cited(items);
     const letter = by === "1" ? "" : `${Object.entries(ACID_SIDES[row.word]).find(([, l]) => l === by)![0]}-`;
     const word = from == null ? row.word.replace("(e)", "e") : AMINO_ACYLS.find((a) => a.acid === row.word && !a.front && !a.by)!.word;
-    const whole = `${text}${text && /^(?:[LD]-|beta)/.test(hand + word) ? "-" : ""}${hand}${letter}${word}`;
+    const whole = `${text}${text && /^(?:[LD]+-|beta)/.test(hand + word) ? "-" : ""}${hand}${letter}${word}`;
     const rank = (AMINO_ACYLS.some((a) => a.common && a.acid === row.word) ? "" : "~") + items.map((i) => i.locant).sort().join(" ");
     return { text: `${head}${before}${before && /^(?:[A-Z\d]|beta)/.test(whole) ? "-" : ""}${whole}`, residues, rank };
   };
 
+  if (alone) {
+    const all = m.atoms.flatMap((_, c) => { const r = carboxyl(c) ? residue(c, null, new Set()) : null; return r && r.residues === 1 ? [r] : []; });
+    return all.sort((p, q) => q.size! - p.size! || p.text.length - q.text.length || (p.text < q.text ? -1 : 1))[0]?.text ?? null;
+  }
   let most: Named | null = null;
   m.atoms.forEach((_, c) => {
     const named = carboxyl(c) ? residue(c, null, new Set()) : null;

@@ -61,11 +61,11 @@ describe("fused rings with a name of their own", () => {
     ["isobenzofuran", "c1ccc2cocc2c1"],
   ])("reads the older %s", (name, smiles) => expect(read(name)).toEqual([identity(input(smiles)).text]));
 
-  it("numbers every row as the page does, its places those its name says", () => {
+  it("numbers every row as the rule or its entry does, its places those its name says", () => {
     for (const row of FUSED)
       for (const [places, structure] of row.isomers ? Object.entries(row.isomers) : [["", row.structure ?? ""]]) {
         const f = fragmentOf(row, structure);
-        const ways = fusedNumberings({ atoms: f.atoms.map(({ el }) => ({ el })), bonds: f.bonds })!;
+        const ways = fusedNumberings({ atoms: f.atoms.map(({ el }) => ({ el })), bonds: f.bonds }, true)!;
         expect(ways.some((w) => w.locants.every((l, i) => f.atoms[w.atoms[i]].locant === l)), formsOf(row)[0].text).toBe(true);
         const hetero = f.atoms.filter((a) => a.el !== "C").map((a) => a.locant);
         if (places) expect(places.split(",").sort(), row.word).toEqual(hetero.sort());

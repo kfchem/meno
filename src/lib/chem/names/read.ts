@@ -2,16 +2,26 @@
  * A name read: every structure it can be the name of, none chosen, or what stopped the reading and where. The one entry for reading.
  * Two readings that are one compound (`identity`) are one reading.
  */
-import { cipLabels } from "../cip";
+import { alkaloidSaid } from "./alkaloids";
+import { cipLabels, impossibleCentres } from "../cip";
 import { identity, type IdentityGroup, type IdentityInput } from "../identity";
 import { smilesWritten } from "../smiles";
-import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
+import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
+import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
+import { steroidSaid } from "./steroidNames";
+import { ketalized, type Ketals } from "./ketals";
+import { sugarNamed } from "./sugars";
+import { ALKALOIDS } from "./table/alkaloids";
 import { UNCLEAR } from "./table/everyday";
+import { STEROID_NAMES } from "./table/steroidNames";
+import { HANDS_OF_ACIDS, SIGN_OF_D } from "./table/sugars";
+import { handOfSide } from "./stereoparents";
+import { MIRROR } from "./table/naturalParents";
 import { handAtWord } from "./table/amino";
 import { textOf, Words } from "./words";
 
@@ -20,6 +30,12 @@ export type Reading = { smiles: string; input: IdentityInput; identity: string }
 export type Stopped = { said: string; at: number; to: number };
 export type NameRead = { readings: Reading[] } | { stopped: Stopped };
 
+/** Names with a reader of their own, the longest first: said where one stops among its letters because of what stands beside it. */
+const KEPT = [...Object.keys(ALKALOIDS), ...Object.keys(STEROID_NAMES)].sort((a, b) => b.length - a.length);
+
+/** "L-(+)-lactic acid": a hand and the sign after it, as labels have them. */
+const SIGNED = /(^|-)([DL])-\(([+\-\u2212])\)-(?=(.+)$)/;
+
 export function readName(typed: string): NameRead {
   const lead = typed.length - typed.trimStart().length;
   const name = typed.trim();
@@ -27,19 +43,38 @@ export function readName(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
-  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens): ReturnType<typeof saltRead> & {} => {
+  const signed = SIGNED.exec(name);
+  if (signed) {
+    // (the hand says the compound; the sign is held against it where it is known)
+    const [all, front, hand, sign, rest] = signed;
+    const known = SIGN_OF_D[rest.toLowerCase()];
+    const right = known && (hand === "D" ? known : known === "+" ? "-" : "+");
+    if (right && right !== sign.replace("\u2212", "-")) return stopped(say.signAgainstHand(hand, rest, right), signed.index, name.length);
+    const r = readName(name.slice(0, signed.index) + front + hand + "-" + rest);
+    const from = signed.index + all.length;
+    const moved = (i: number) => (i + 4 >= from ? i + 4 : i);
+    return "stopped" in r ? stopped(r.stopped.said, moved(r.stopped.at), moved(r.stopped.to)) : r;
+  }
+  const steroid = steroidSaid(name) ?? alkaloidSaid(name);
+  if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
+  if (steroid) {
+    const of = readName(steroid);
+    return "stopped" in of ? stopped(of.stopped.said, 0, name.length) : of;
+  }
+  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens | Ketals): ReturnType<typeof saltRead> & {} => {
     const chain = role === "compound" && !whole && !oxygens ? peptide(text) : null;
     if (chain) return chain;
     const r = handedPart(text, role, whole, oxygens);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+  const sugar = (text: string, anion?: true) => nucleosideNamed(text, (of) => part(of, "compound"), anion) ?? sugarNamed(text, (of) => part(of, "compound"), anion);
   /** What a name of several words is of, or null where it is no such name. */
-  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" && derived(of)) || part(of, role, plain));
+  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? part(of, role, plain));
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
-  const made = peptide(name) ?? several(name);
+  const made = sugar(name) ?? peptide(name) ?? several(name);
   const read = !made ? handedPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
@@ -54,8 +89,24 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
   return [...readings.values()];
 }
 
+/** Every hand of it the other way. */
+const mirrored = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
+
+/** "L-tartaric acid", "D-lactate": the hand and the acid's stem. */
+const HANDED_ACID = new RegExp(`^([DL])-(?=(${Object.keys(HANDS_OF_ACIDS).join("|")})(?:ic acid|ate)$)`);
+
 /** ... and where it is not read, with the hand of an amino acid moved past the groups it stands before. */
 function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
+  const acid = HANDED_ACID.exec(name);
+  if (acid) return readPart(`${HANDS_OF_ACIDS[acid[2]][acid[1] as "D" | "L"]}-${name.slice(2)}`, ...more);
+  const other = name.toLowerCase().indexOf(MIRROR);
+  if (other >= 0 && (!other || /[- ]/.test(name[other - 1]))) {
+    // (it stands at the front of the whole name, P-101.8.1; further in, what is said before it may be meant either way)
+    if (/alpha|beta|[\u03b1\u03b2]|[RS]\)/i.test(name.slice(0, other))) return { stopped: { said: say.entAfterHands, at: other, to: other + MIRROR.length } };
+    const r = handedPart(name.slice(0, other) + name.slice(other + MIRROR.length), ...more);
+    if ("stopped" in r) return { stopped: { ...r.stopped, at: r.stopped.at + (r.stopped.at >= other ? MIRROR.length : 0), to: r.stopped.to + (r.stopped.to > other ? MIRROR.length : 0) } };
+    return { readings: eachOnce(r.readings.map(({ input }) => mirrored(input))) };
+  }
   const read = readPart(name, ...more);
   const moved = "stopped" in read ? handAtWord(name) : null;
   const again = moved ? readPart(moved, ...more) : read;
@@ -63,7 +114,7 @@ function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
 }
 
 /** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets; `oxygens`: put on it. */
-function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens): NameRead {
+function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
@@ -77,11 +128,15 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens): N
     throw e;
   }
   if (!trees.length) {
-    const fused = grammar.fusions.why;
+    const fused = grammar.spiros.why ?? grammar.fusions.why;
     if (fused) return stopped(fused.said, fused.at, fused.to);
     const at = grammar.far;
     if (at >= name.length) return stopped(say.endsEarly(name), at, at);
     const to = at + Math.max(1, /^[^\s()[\]{}-]*/.exec(name.slice(at))![0].length);
+    const word = name.slice(at, to);
+    const own = KEPT.find((w) => words.text.low.lastIndexOf(w, at - 1) >= 0 && words.text.low.lastIndexOf(w, at - 1) + w.length >= at);
+    if (own && own.length < name.length) return stopped(say.notBeside(own), words.text.low.lastIndexOf(own, at - 1), words.text.low.lastIndexOf(own, at - 1) + own.length);
+    if (word.length < name.length && word.length > 3 && !("stopped" in readName(word))) return stopped(say.notBeside(word), at, to);
     return stopped(say.notAWord(name.slice(0, at), name.slice(at, to)), at, to);
   }
   const builder = new Builder(name);
@@ -103,7 +158,7 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens): N
     if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
     throw e;
   }
-  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(oxygens ? oxidized(p, oxygens, name) : p, name)])));
+  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(!oxygens ? p : "n" in oxygens ? ketalized(p, oxygens, name) : oxidized(p, oxygens, name), name)])));
   if (readings.length) return { readings };
   const e = why! as NotBuilt;
   return stopped(e.message, e.at, e.to);
@@ -151,10 +206,36 @@ function smilesOf(input: IdentityInput): string {
   ).text;
 }
 
+const OTHER: Readonly<Record<string, string>> = { R: "S", S: "R", r: "s", s: "r", E: "Z", Z: "E" };
+
 /** Descriptors of one name whose arrangements are all tried where turning the wrong ones does not settle them. */
 const MOST_TURNED = 8;
 
 type Draft = { atoms: { el: string; charge: number; h: number; volume?: 1 | -1 }[]; bonds: { a: number; b: number; order: number; cis?: boolean }[] };
+
+/** How the atoms of a word stand, by its own structure: `meso` where that is its own mirror image, so that the word says no hand. */
+type OwnHands = { centres: { atom: number; neighbours: number[]; volume: 1 | -1 }[]; doubles: { a: number; b: number; refs: [number, number]; cis: boolean }[]; meso: boolean };
+const ownHands = new Map<string, OwnHands>();
+/** The place of what a group is attached to, among the neighbours of a word's atom. */
+const ATTACHED = -2;
+
+/** The letters a word implies are those of its own compound, a group's those of its hydroxy compound: read there once, and carried over by neighbours. */
+function ownHandsOf({ f, marks, key }: WordHands, name: string): OwnHands {
+  const known = ownHands.get(key);
+  if (known) return known;
+  const own = f.atoms.length;
+  const atoms = [...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })), ...f.joins.map((j) => ({ el: "O", charge: 0, h: 2 - j.order }))];
+  const bonds = [...f.bonds, ...f.joins.map((j, i) => ({ a: j.atom, b: own + i, order: j.order }))];
+  const made = configured({ atoms, bonds, places: new Map(), open: [], join: null, tail: 0, chain: 0, even: false, faults: new Set(), marks: marks.map((m) => ({ ...m, to: own })), esters: [], ketones: [] }, name);
+  const at = (i: number) => (i >= own ? ATTACHED : i);
+  const hands: OwnHands = {
+    centres: made.atoms.flatMap((a, atom) => (a.tetra ? [{ atom, neighbours: a.tetra.neighbours.map(at), volume: a.tetra.volume }] : [])),
+    doubles: made.bonds.flatMap(({ a, b, stereo }) => (stereo ? [{ a, b, refs: [at(stereo.refs[0]), at(stereo.refs[1])] as [number, number], cis: stereo.cis }] : [])),
+    meso: made.atoms.some((a) => a.tetra) && identity(made).text === identity(mirrored(made)).text,
+  };
+  ownHands.set(key, hands);
+  return hands;
+}
 
 /** A structure with the configuration its name says: each descriptor set, then worked out again from the structure and compared. */
 function configured(p: Piece, name: string): IdentityInput {
@@ -177,15 +258,23 @@ function configured(p: Piece, name: string): IdentityInput {
   const double = (i: number) => draft.bonds[i].order === 2 && near[draft.bonds[i].a].length > 1 && near[draft.bonds[i].b].length > 1;
   /** Whether a place has a descriptor at all, by itself. */
   const says = (k: { atom: number } | { bond: number }): boolean => {
-    const held = "atom" in k ? draft.atoms[k.atom].volume : undefined;
-    if ("atom" in k) draft.atoms[k.atom].volume = 1;
-    else draft.bonds[k.bond].cis = true;
-    const l = cipLabels(input(), "atom" in k ? { centres: [k.atom], bonds: [] } : { centres: [], bonds: [k.bond] });
-    const r = "atom" in k ? l.centres.get(k.atom) : l.bonds.get(k.bond);
-    if ("atom" in k && held) draft.atoms[k.atom].volume = held;
-    else if ("atom" in k) delete draft.atoms[k.atom].volume;
-    else delete draft.bonds[k.bond].cis;
-    return !!r && "label" in r;
+    if ("bond" in k) {
+      draft.bonds[k.bond].cis = true;
+      const r = cipLabels(input(), { centres: [], bonds: [k.bond] }).bonds.get(k.bond);
+      delete draft.bonds[k.bond].cis;
+      return !!r && "label" in r;
+    }
+    const a = draft.atoms[k.atom];
+    const held = a.volume;
+    // (either hand: of the two ends of a small cage's bridge the one leaves the other only one)
+    const any = ([1, -1] as const).some((v) => {
+      a.volume = v;
+      const r = cipLabels(input(), { centres: [k.atom], bonds: [] }).centres.get(k.atom);
+      return !!r && "label" in r;
+    });
+    if (held) a.volume = held;
+    else delete a.volume;
+    return any;
   };
   // (the hand of an amino acid is how its groups stand in space, whatever R or S that is: P-103.1.3.1)
   const ofL = (c: { atom: number; neighbours: number[]; volume: 1 | -1 }): 1 | -1 => {
@@ -195,10 +284,57 @@ function configured(p: Piece, name: string): IdentityInput {
   const fixed = new Map<number, string>();
   for (const { hand, centres } of p.acids ?? [])
     for (const c of hand ? centres : []) {
-      if (!centre(c.atom) || !says({ atom: c.atom }) || (hand === "DL" && p.marks.length)) stop(say.handUnfit(hand!));
+      if (!centre(c.atom) || !says({ atom: c.atom }) || (hand === "DL" && (p.marks.length || p.words?.length))) stop(say.handUnfit(hand!));
       fixed.set(c.atom, hand!);
     }
   for (const { hand, centres } of p.acids ?? []) if (hand) for (const c of centres) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
+  // (a steroid's name implies the hands of its parent; what it says of a side goes before them, P-101.2.6)
+  const implied: number[] = [];
+  const sidesSaid = new Map<number, { side: string; locant: string; volume: 1 | -1 | 0 }>();
+  for (const s of p.steroids ?? []) {
+    for (const h of s.hands) if (centre(h.atom)) { draft.atoms[h.atom].volume = ofL(h); implied.push(h.atom); }
+    const said = new Map<number, 1 | -1 | 0>();
+    for (const { atom, next, side, locant } of s.sides) {
+      const label = `${/^\d*/.exec(locant)![0]}${side}`;
+      if (!centre(atom)) stop(say.notACentre(side, label));
+      const all = near[atom].filter((n) => !s.bonds.some((b) => (b.a === atom && b.b === n) || (b.b === atom && b.a === n)));
+      // (of two groups, the one no other letter is said of: "17beta-hydroxy...-17alpha-yl")
+      const others = all.length > 1 ? all.filter((n) => !s.sides.some((x) => x.atom === atom && x.next === n)) : all;
+      if (next == null && others.length > 1) stop(say.notACentre(side, label));
+      const drawn = s.hands.find((h) => h.atom === atom && h.side);
+      const hand = drawn ? { ...drawn, volume: (drawn.side === side ? drawn.volume : -drawn.volume) as 1 | -1 } : handOfSide(s.rings, atom, next ?? others[0] ?? -1, side, near[atom]);
+      if (!hand) return stop(s.open?.includes(atom) ? say.openedSide(label) : !s.rings.some((r) => r.includes(atom)) ? say.noSide(label) : say.notACentre(side, label));
+      const volume = side === "\u03be" ? 0 : ofL(hand);
+      if (said.has(atom) && said.get(atom) !== volume) stop(say.twoSides(String(parseInt(locant, 10))));
+      said.set(atom, volume);
+      sidesSaid.set(atom, { side, locant: locant.replace(/[^\da-z'].*$/, ""), volume });
+      if (volume) draft.atoms[atom].volume = volume;
+      else delete draft.atoms[atom].volume;
+    }
+  }
+  // (what a word implies is how its own atoms stand, whatever letters the groups on it make of that)
+  const ofWords: { atom?: number; bond?: number; way: number; related: boolean; meso: boolean; word: number }[] = [];
+  (p.words ?? []).forEach((w, word) => {
+    const own = ownHandsOf(w, name);
+    const here = (n: number) => (n === ATTACHED ? w.on ?? n : n < 0 ? n : n + w.from);
+    for (const c of own.centres) {
+      const atom = c.atom + w.from;
+      if (!centre(atom)) continue;
+      const way = ofL({ atom, neighbours: c.neighbours.map(here), volume: c.volume });
+      draft.atoms[atom].volume = way;
+      ofWords.push({ atom, way, related: w.related, meso: own.meso, word });
+    }
+    for (const d of own.doubles) {
+      const [a, b] = [here(d.a), here(d.b)];
+      const bond = draft.bonds.findIndex((x, i) => double(i) && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+      if (bond < 0) continue;
+      // (said of the first neighbour at each end, which may be another one than the word's)
+      const first = (x: number, other: number) => near[x].find((n) => n !== other);
+      const cis = (first(a, b) === here(d.refs[0])) === (first(b, a) === here(d.refs[1])) ? d.cis : !d.cis;
+      draft.bonds[bond].cis = cis;
+      ofWords.push({ bond, way: cis ? 1 : -1, related: w.related, meso: false, word });
+    }
+  });
   const set: { m: Mark; atom?: number; bond?: number }[] = [];
   const marks = p.marks.filter((m) => /^[RSrsEZ]$/.test(m.label));
   for (const m of marks) {
@@ -216,11 +352,13 @@ function configured(p: Piece, name: string): IdentityInput {
       found = all[0];
     }
     if (!found) return stop(say.notACentre(m.label, m.locant));
+    const twice = set.find((s) => s.atom === found!.atom && s.bond === found!.bond && s.m.label !== m.label);
+    if (twice) stop(say.twoHands(m.locant, twice.m.label, m.label));
     set.push(found);
   }
   for (const s of set) {
     if (s.atom != null) draft.atoms[s.atom].volume = draft.atoms[s.atom].volume ?? 1;
-    else draft.bonds[s.bond!].cis = true;
+    else draft.bonds[s.bond!].cis = draft.bonds[s.bond!].cis ?? true;
   }
   // (a descriptor can hang on another's, r and s above all: each turned that is not as said, until all are)
   const wrongNow = () => {
@@ -246,11 +384,38 @@ function configured(p: Piece, name: string): IdentityInput {
         found = !wrongNow().length;
       }
       const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
-      if (!found) stop(hand ? say.handUnfit(hand) : say.notACentre(wrong[0].m.label, wrong[0].m.locant));
+      if (!found) {
+        const empty = set.find((s) => !says(s.atom != null ? { atom: s.atom } : { bond: s.bond! }));
+        stop(hand ? say.handUnfit(hand) : empty ? say.notACentre(empty.m.label, empty.m.locant) : say.cannotStand(wrong.map((s) => s.m.locant).filter((l) => l)));
+      }
       break;
     }
     for (const s of wrong) turn(s);
   }
+  // (a side is said of what stands there, a hand of the same: two that differ are of two compounds, and neither goes before the other)
+  for (const s of set) {
+    const side = s.atom != null && sidesSaid.get(s.atom);
+    if (side && side.volume !== draft.atoms[s.atom!].volume) stop(say.twoHands(side.locant, s.m.label, side.side));
+  }
+  const saidOf = (w: (typeof ofWords)[number]) => set.find((x) => x.atom === w.atom && x.bond === w.bond);
+  const asWord = (w: (typeof ofWords)[number]) => (w.atom != null ? draft.atoms[w.atom].volume : draft.bonds[w.bond!].cis ? 1 : -1) === w.way;
+  for (const w of ofWords) {
+    const s = saidOf(w);
+    // (a word that is its own mirror image, "trans-decalin", says neither of the two ways its centres can stand once a group tells them apart)
+    const all = w.meso ? ofWords.filter((x) => x.word === w.word && x.atom != null) : [];
+    if (all.length && set.some((x) => x.atom != null) && !all.every(saidOf)) stop(say.onlyRelative(set.find((x) => x.atom != null)!.m.locant));
+    if (s && !asWord(w) && (!all.length || all.some(asWord))) stop(say.twoHands(s.m.locant, OTHER[s.m.label], s.m.label));
+  }
+  // (a place of the parent that its groups have made two alike is no centre any more: 20 of a pregnane with a methyl on 20)
+  for (const i of implied) if (draft.atoms[i].volume && !says({ atom: i })) delete draft.atoms[i].volume;
+  for (const w of ofWords) {
+    if (w.atom != null && draft.atoms[w.atom].volume && !says({ atom: w.atom })) delete draft.atoms[w.atom].volume;
+    if (w.bond == null) continue;
+    const { cis } = draft.bonds[w.bond];
+    if (says({ bond: w.bond })) draft.bonds[w.bond].cis = cis;
+  }
+  // (of a word that says only how its centres stand to each other, one that is left says nothing)
+  for (const w of ofWords) if (w.related && w.atom != null && !ofWords.some((x) => x !== w && x.word === w.word && x.atom != null && draft.atoms[x.atom].volume) && !set.some((s) => s.atom === w.atom)) delete draft.atoms[w.atom].volume;
   // (without a hand the one centre is not stated; of two the word still says how they stand to each other, P-103.1.1.1)
   const groups: IdentityGroup[] = [];
   for (const { hand, centres } of p.acids ?? []) {
@@ -276,8 +441,14 @@ function configured(p: Piece, name: string): IdentityInput {
     }
   }
   const made = input();
+  // (asked only where there are two rings or more)
+  const cannot = made.bonds.length > made.atoms.length ? impossibleCentres(made) : null;
+  if (cannot?.size) {
+    const own = new Map([...p.places].reverse().map(([l, a]) => [a, l]));
+    stop(say.cannotStand([...cannot].flatMap((a) => own.get(a) ?? set.find((s) => s.atom === a)?.m.locant ?? [])));
+  }
   // (relative: one hand or the other, not known which; racemic: both. A structure that is its own mirror image is neither)
-  const kind = p.marks.some((m) => /^(rac|\(\u00b1\))$/.test(m.label)) ? "and" : p.marks.some((m) => m.label === "rel") || (sides.length && !fixed.size) ? "or" : null;
+  const kind = p.marks.some((m) => /^(rac|\(\u00b1\))$/.test(m.label)) ? "and" : p.marks.some((m) => m.label === "rel") || ((sides.length || (ofWords.some((w) => w.meso) && !set.length)) && !fixed.size) ? "or" : null;
   const atoms = draft.atoms.flatMap((a, i) => (a.volume ? [i] : []));
   if (!kind && groups.length) return { ...made, groups };
   return kind && atoms.length && identity(made).text !== identity(input(true)).text ? { ...made, groups: [{ kind, atoms }] } : made;

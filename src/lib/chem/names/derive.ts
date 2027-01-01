@@ -4,6 +4,10 @@
  * after its alcohol ("ethane-1,2-diol diacetate"), the ring a boronic acid makes with a diol ("phenylboronic acid pinacol ester"), an acetal (P-66.6.5.1.1), a hydrate (P-14.8.2). The compound is read by its own name, then changed; where
  * it has no one place for the change, the reading stops.
  */
+import { ketalsAt, placedEstersAt, type Ketals } from "./ketals";
+import { steroidSaid } from "./steroidNames";
+import { STEROIDS_ONLY } from "./table/stereoparents";
+import { GAMMA_LACTONE } from "./table/ketals";
 import { identity, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
@@ -105,6 +109,20 @@ function condensed(m: IdentityInput, [kept, lost]: number[]): IdentityInput {
   };
 }
 
+/** The lactone of its one carboxylic acid with the one hydroxy group on the third carbon from it, or null. */
+function gammaLactone(m: IdentityInput): IdentityInput | null {
+  const [acid, more] = acidic(m);
+  if (acid == null || more != null) return null;
+  const next = (from: number[], not: number[]) => from.flatMap((i) => near(m, i).filter((n) => m.atoms[n.to].el === "C" && !not.includes(n.to)).map((n) => n.to));
+  const own = near(m, acid).map((n) => n.to);
+  const first = next(own, own);
+  const second = next(first, [...own, ...first]);
+  const third = next(second, [...first, ...second]);
+  const on = [...new Set(third.flatMap((i) => near(m, i).filter((n) => m.atoms[n.to].el === "O" && m.atoms[n.to].hs === 1).map((n) => n.to)))];
+  return m.atoms[own[0]].el === "C" && on.length === 1 ? condensed(m, [on[0], acid]) : null;
+}
+const OF_ACID = new RegExp(`^(.+ acid),? ${GAMMA_LACTONE}$`, "i");
+
 /** An anhydride within one acid of two: a ring of five or six, its double bond with both groups on one side. */
 function within(m: IdentityInput): IdentityInput | null {
   const [p, q, more] = acidic(m);
@@ -122,8 +140,26 @@ function within(m: IdentityInput): IdentityInput | null {
 
 const once = (ways: IdentityInput[]) => [...new Map(ways.map((w) => [identity(w).text, w])).values()];
 
+const A_STEROID = new RegExp(STEROIDS_ONLY, "i");
 /** What a name of two such words is of, or null where the last word is no such word. `read`: the name of a compound, with its structures; `placed`: with oxygens on places of its parent. */
-export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens) => Read): Read | null {
+export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens | Ketals) => Read): Read | null {
+  const lactoneOf = OF_ACID.exec(name)?.[1];
+  if (lactoneOf && A_STEROID.test(lactoneOf)) {
+    const of = read(lactoneOf);
+    if ("stopped" in of) return of;
+    const ways = of.ways.map(gammaLactone);
+    return ways.every((w) => w) ? { ways: once(ways as IdentityInput[]) } : { stopped: { said: say.noLactone(name), at: lactoneOf.length, to: name.length } };
+  }
+  const ketals = ketalsAt(name);
+  const steroid = ketals && steroidSaid(ketals.of);
+  if (ketals && (steroid || A_STEROID.test(ketals.of))) return placed(steroid && steroid !== "unclear" ? steroid : ketals.of, ketals.ketals);
+  const esters = ketals ? null : placedEstersAt(name);
+  if (esters && A_STEROID.test(esters.of)) {
+    const acid = read(esters.acid);
+    const [way, other] = "stopped" in acid ? [] : acid.ways;
+    const lost = way && !other && !way.atoms.some((a) => a.tetra) ? only(acidic(way)) : null;
+    if (lost != null) return placed(esters.of, { places: esters.places, n: esters.places.length, acid: way, lost, at: esters.at, to: name.length });
+  }
   const text = textOf(name);
   const last = text.as.lastIndexOf(" ") + 1;
   // (a word of the table that has two words itself is that: "Boc anhydride")

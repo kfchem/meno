@@ -11,6 +11,8 @@ import { readSmiles, type Configuration } from "../smiles";
 export type Status = "preferred" | "general" | "read";
 
 export type Kind =
+  /** The word of a steroid's parent, before its ending (P-101.2). */
+  | "stereoparent"
   /** A basic numerical term (P-14.2.1): `value`. */
   | "numeral"
   /** What makes a numerical term one for compound groups (P-14.2.2), or such a term whole (`value`). */
@@ -21,6 +23,8 @@ export type Kind =
   | "ring"
   /** What says a bridged skeleton, its descriptor after it: `value` rings (P-23.2). */
   | "cage"
+  /** A bridged or branched skeleton with a name of its own and its own numbers, without its ending: `structure`, its `locants` from 1 on. */
+  | "skeleton"
   /** The vowel put between a stem and a multiplied ending (P-16.8.2). */
   | "joiner"
   /** The ending of a saturated parent. */
@@ -70,6 +74,9 @@ export type Row = {
   word: string;
   kind: Kind;
   value?: number;
+  /** The entry of perception/classSkeletons a stereoparent is, and what its name has after the ending: "olide". */
+  stereoparent?: string;
+  tail?: string;
   /** A SMILES, its rings with single and double bonds; `*` is the parent's atom it is on. */
   structure?: string;
   /** Structures by what stands before the word: "1,2-" or "o-". */
@@ -84,6 +91,10 @@ export type Row = {
   skeleton?: string;
   /** Where its hydrogen is when the name does not say (P-14.7.1). */
   hydrogen?: string;
+  /** The hydrogen its word says by itself, beyond what a ring's double bonds ask for: that of the two carbons of chlorin. */
+  holds?: readonly string[];
+  /** The nitrogens that hold hydrogen where the name does not say, each way there is, the one meant first before the others. */
+  tautomers?: readonly (readonly string[])[];
   /** It is a group, attached by the place that stands before it: "2-pyridyl". */
   attached?: true;
   /** A word for rings that share single atoms only (P-24.2). */
@@ -91,6 +102,10 @@ export type Row = {
   ester?: true;
   /** What the class name of an ester means with fewer groups than its acid has places for, where it is used so. */
   fewer?: readonly string[];
+  /** Another compound the same word is used for, without places: read after the first. */
+  other?: string;
+  /** Two rings that face each other, each by the places a turn about its own axis puts on one another in reverse: groups on both make two compounds. */
+  facing?: readonly (readonly string[])[];
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
   /** A group held by its carbon, right before the word, is on the oxygens of its phosphorus acid first: "diethylphosphonoacetate". */
@@ -105,11 +120,20 @@ export type Row = {
   also?: Readonly<Record<string, string>>;
   /** Another numbering the same word is used with: a name is read by both. */
   otherLocants?: readonly string[];
+  /** ... and what `also` is there. */
+  otherAlso?: Readonly<Record<string, string>>;
   /** The configuration the word itself says: "2E". */
   marks?: string;
+  /** The configuration by a word right before its own, where it is settled which that is: by the sign of "(-)-" and "l-" (./table/naturalNames SIGNS), or by the word itself, "9-cis-". */
+  hands?: Readonly<Record<string, string>>;
+  /**
+   * The configuration within the molecule belongs to the word, and the hand does not: "epicatechin" is cis and "catechin" trans, of two mirror images
+   * each. The one that is met in nature is given; the word alone is that one and then the other.
+   */
+  related?: string;
   /** What the rules let be put on it: nothing, or the groups of P-15.1.8.2.2 only. Read all the same where its atoms have locants; for writing. */
   substitution?: "none" | "listed";
-  /** Of a ring's ending: saturated; the nitrogen it asks for; the atoms one of which is named last. */
+  /** Of a ring's ending: saturated; the nitrogen it asks for; the atoms one of which is named last. Of a skeleton: the last atom of its ring, whose double bond goes back to 1. */
   full?: true;
   nitrogen?: "alone" | "not alone" | "none" | "some";
   last?: readonly string[];
@@ -173,9 +197,9 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
   return f;
 }
 
-/** A row for rings fused together by a name that says of what (./fusion): `word` is that name, and the skeleton is given. */
-export function rowOfFusion(word: string, skeleton: Fragment): Row {
-  const row: Row = { word, kind: "parent", mancude: true, fused: true, structure: word, rule: "P-25.3.1.3", status: "general", source: "calculated" };
+/** A row for rings put together by a name that says of what (./fusion, ./spiroFused): `word` is that name, and the skeleton is given. */
+export function rowOfFusion(word: string, skeleton: Fragment, more: Partial<Row> = {}): Row {
+  const row: Row = { word, kind: "parent", mancude: true, fused: true, structure: word, rule: "P-25.3.1.3", status: "general", source: "calculated", ...more };
   made.set(row, new Map([[word, skeleton]]));
   return row;
 }
@@ -185,7 +209,8 @@ function fusedFragment(row: Row, structure: string): Fragment {
   const entry = LOCANT_PARENTS.find((e) => e.name === (row.skeleton ?? structure));
   const read = entry ? null : readSmiles(structure);
   const { els, bonds } = entry ? skeletonOf(entry) : { els: read!.atoms.map((a) => a.el), bonds: read!.bonds.map((b) => ({ a: b.a1, b: b.a2 })) };
-  const way = fusedNumberings({ atoms: els.map((el) => ({ el })), bonds: bonds.map((b) => ({ ...b, order: 1 })) })?.[0];
+  if (row.locants) return { atoms: els.map((el, i) => ({ el, charge: 0, h: 0, locant: row.locants![i] })), bonds: bonds.map((b) => ({ ...b, order: 1 })), joins: [] };
+  const way = fusedNumberings({ atoms: els.map((el) => ({ el })), bonds: bonds.map((b) => ({ ...b, order: 1 })) }, true)?.[0];
   if (!way) throw new Error(`${row.word}: a fused system without a numbering`);
   const at = (i: number) => way.atoms.indexOf(i);
   return { atoms: way.atoms.map((i, k) => ({ el: els[i], charge: 0, h: 0, locant: way.locants[k] })), bonds: bonds.map((b) => ({ a: at(b.a), b: at(b.b), order: 1 })), joins: [] };
@@ -197,7 +222,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^((\d,\d'|\d)-)?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^((\d+,)*\d+'?-|\(\d(\.\d)*\))?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
   if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
@@ -222,7 +247,7 @@ export type Found = { row: Row; end: number; elided: boolean };
 
 /** Whether a vowel comes next in the name, its locants and the brackets of joined rings passed over: "butan-2-ol" (P-16.7.1 (a)), "[1,1'-bi(cyclohexan)]-1-ol". */
 function beforeVowel(text: string, at: number): boolean {
-  const next = /\)*(?:-\d[\d,'^ ()a-h]*-)?[aeiouy]/y;
+  const next = /\)*(?:-\d(?:[\d,'^ ()a-h\u03b1\u03b2\u03be]|-?(?:alpha|beta|xi))*-)?[aeiouy]/y;
   next.lastIndex = at;
   return next.test(text);
 }
@@ -230,7 +255,7 @@ function beforeVowel(text: string, at: number): boolean {
 /** The finder: every row whose word stands in `text` at `at`. */
 export function finderOf(rows: readonly Row[]): (text: string, at: number) => Found[] {
   const root: Node = { next: new Map(), rows: [] };
-  for (const row of rows.flatMap((r) => [r, ...(r.fewer ?? []).map((structure): Row => ({ ...r, structure, fewer: undefined }))]))
+  for (const row of rows.flatMap((r) => [r, ...(r.fewer ?? []).map((structure): Row => ({ ...r, structure, fewer: undefined })), ...(r.other ? [{ ...r, structure: r.other, other: undefined, locants: undefined }] : [])]))
     for (const { text, elided } of formsOf(row)) {
       let n = root;
       for (const c of text) {

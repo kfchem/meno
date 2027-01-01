@@ -23,3 +23,6 @@ export const NUMBERS: Row[] = [
   { word: "tris", kind: "times", value: 3, rule: "P-14.2.2", status: "preferred", source: "read" },
   { word: "kis", kind: "times", rule: "P-14.2.2", status: "preferred", source: "read" },
 ];
+
+/** One and no more, before the ions of a salt and the acids on a base: "monosodium", "monohydrochloride" (P-14.2.1). */
+export const MONO = "mono";

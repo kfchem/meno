@@ -610,13 +610,14 @@ export function useClipboardActions(
 
   /** The names Copy as name would write, or why there are none: asked as its menu opens, and let go of with it (`signal`). */
   const nameOf = useCallback(async (signal: AbortSignal) => namesOfDrawn(part()?.part ?? { atoms: [], bonds: [] }, signal), [part]);
+  /** They are copied - or `name`, the one picked of those a structure has. */
   const copyName = useCallback(
-    () =>
+    (name?: string) =>
       copying(async () => {
         const p = part()?.part;
         if (!p?.atoms.length) return;
         try {
-          const written = await namesOfDrawn(p);
+          const written = name ? { text: name } : await namesOfDrawn(p);
           if ("why" in written) onError(`Copy as name: ${written.why}`);
           else await putNow([{ flavor: "text", text: written.text }]);
         } catch (e) {

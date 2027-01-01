@@ -1,3 +1,4 @@
+import { measured } from "../../../testing/timeouts";
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { identity } from "../identity";
@@ -205,7 +206,7 @@ describe("the name written", () => {
       const r = readName("name" in w ? w.name : "");
       expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(fromSmiles(smiles)).text]);
     }
-  });
+  }, measured(2200));
   it("says racemic and relative (P-93.1.2.1, P-93.1.3)", () => {
     const m = fromSmiles("C[C@H](O)CC");
     expect(writeName({ ...m, groups: [{ kind: "and", atoms: [1] }] })).toEqual({ name: "rac-(2R)-butan-2-ol", preferred: true });
@@ -214,7 +215,7 @@ describe("the name written", () => {
   it("is refused in words", () => {
     const none = (s: string) => { const w = written(s); return "none" in w ? w.none : w.name; };
     expect(none("C1CC2C(C1)C3CCC2C3")).toBe("Meno does not name this ring system yet.");
-    expect(none("C1CCC2(CC1)OC1CCCCC1O2")).toBe("Meno does not name this ring system yet.");
+    expect(none("C1COC2(O1)c1ccccc1C1(OCCO1)c1ccccc12")).toBe("Meno does not name this ring system yet.");
     expect(none("CC(=O)[O-]")).toBe("Meno does not name ions yet.");
     expect(none("CC(=O)OC(C)=O")).toBe("Meno does not name anhydrides yet.");
     expect(none("C[CH2]")).toBe("Meno does not name radicals and atoms of an unusual valence yet.");
