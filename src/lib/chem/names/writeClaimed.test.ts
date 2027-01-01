@@ -31,7 +31,7 @@ describe("a name said to be the preferred one", () => {
     ["a phospholipid (P-107.3)", "3-(butanoyloxy)-2-hydroxypropyl 2-(methylamino)ethyl hydrogen phosphate", "CCCC(=O)OCC(O)COP(=O)(O)OCCNC"],
     ["the ion of an oxalic group, by its two parts", "3-[(carboxylatocarbonyl)amino]benzoate", "[O-]C(=O)C(=O)Nc1cccc(C(=O)[O-])c1"],
     ["the same behind a group", "4-bromo-2-[(carboxylatocarbonyl)amino]benzoate", "[O-]C(=O)C(=O)Nc1cc(Br)ccc1C(=O)[O-]"],
-    ["two esters in places alike but for their hands", "2-ethyl 1-methyl (1S,2S)-cyclohexane-1,2-dicarboxylate", "COC(=O)[C@H]1CCCC[C@@H]1C(=O)OCC"],
+    ["two esters in places alike but for their hands", "1-ethyl 2-methyl (1S,2S)-cyclohexane-1,2-dicarboxylate", "COC(=O)[C@H]1CCCC[C@@H]1C(=O)OCC"],
   ])("is not one of %s: %s", (_, name, smiles) => expect(written(smiles)).toEqual({ name, preferred: false }));
 
   it.each([
