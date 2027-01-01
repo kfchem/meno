@@ -38,8 +38,8 @@ export const BRIDGES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)", "((1-methylethylidene)bis(oxy))"].map((w) => [w, "*OC(C)(C)O*"])),
   ...Object.fromEntries(["(ethylenedioxy)", "ethylenedioxy", "(ethane-1,2-diyldioxy)"].map((w) => [w, "*OCCO*"])),
 };
-/** An atom in place of a carbon of the parent, which keeps its number (P-101.4.2). */
-export const IN_PLACE: Readonly<Record<string, string>> = { aza: "N", oxa: "O", thia: "S" };
+/** An atom in place of another of the parent, which keeps its number (P-101.4.2 to P-101.4.4). */
+export const IN_PLACE: Readonly<Record<string, string>> = { aza: "N", oxa: "O", thia: "S", carba: "C" };
 export const TAKEN_OUT = "nor";
 export const PUT_IN = "homo";
 /** A ring opened (3S-8.1), a ring at the end taken off (3S-7.2), and one more bond (3S-2.10). */

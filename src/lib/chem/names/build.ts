@@ -596,6 +596,14 @@ export class Builder {
     const made = item.group === "acid hydrogen" ? [] : this.group(item.group);
     const short = item.group !== "acid hydrogen" && "row" in item.group.core.base && item.group.core.base.row.onAmino;
     if (short && !("row" in g.core.base && g.core.base.row.amino)) this.stop(say.aminoOnly(this.said(item.from, item.to)), item);
+    // ("1,1-dioxidopenam": the charge on oxygen is the older way to write S=O, P-65.6.3.5.2)
+    const sulfurs = p.steroids && item.locants?.length === item.n && made.length === 1 && made[0].atoms.length === 1 && made[0].atoms[0].el === "O" && made[0].atoms[0].charge === -1 ? item.locants.map((l) => p.places.get(l) ?? -1) : [];
+    if (sulfurs.length && sulfurs.every((a) => p.atoms[a]?.el === "S" && p.atoms[a].h === 0 && sulfurs.filter((x) => x === a).length < 3)) {
+      const room = copy(p);
+      for (const a of sulfurs) room.atoms[a].h += 2;
+      const [oxo] = made;
+      return [this.joined(room, { ...oxo, atoms: [{ ...oxo.atoms[0], charge: 0 }], join: { ...oxo.join!, order: 2 } }, sulfurs, item, [], item.locants!)];
+    }
     const pieces = onChain(item, g) ? made.map((q) => ({ ...q, faults: new Set([...q.faults].filter((f) => f !== "place" && f !== "bracket")) })) : isAmine(g) && onNitrogen(item) && item.group !== "acid hydrogen" && item.group.loose === "row" ? made.map((q) => ({ ...q, faults: withFault(q.faults, "bracket") })) : made;
     if (pieces.some((q) => !q.join)) this.stop(say.manyPlaces(this.said(item.from, item.to)), item);
     if (p.first != null && (item.locants ? item.locants.length === 1 && /^[omp]$/.test(item.locants[0]) : item.n === 1)) {
@@ -669,6 +677,8 @@ export class Builder {
     // (in front of the whole name too: "(11beta,16alpha)-...-16,17-[(1-methylethylidene)bis(oxy)]pregna...")
     const said = item.locants!.map((l) => own.get(l) ?? [front.get(l)].find((s) => s && /[\u03b1\u03b2]/.test(s)));
     const side = said.find((s) => s);
+    // (R or S said at both ends says it too: "(9S,11R)-9,11-epidioxyprostane")
+    if (!side && item.locants!.every((l) => /^[RS]$/.test(front.get(l) ?? ""))) return out;
     if (!side) {
       // (two atoms of double bonds lie in one plane; where one end is a methyl of the parent and the other has its hand from the parent, there is one place left)
       const inParent = (x: number) => p.bonds.filter((i) => (i.a === x || i.b === x) && p.steroids![0].bonds.some((j) => (j.a === i.a && j.b === i.b) || (j.a === i.b && j.b === i.a)));
