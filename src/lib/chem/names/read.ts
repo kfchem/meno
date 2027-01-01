@@ -24,8 +24,10 @@ import { isotopesAt, onWhole, saidOfWhole } from "./isotopes";
 import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
+import { inRow, lettersMeant } from "./lettersInFront";
 import { inositolNamed } from "./inositols";
 import { phospholipidNamed } from "./phospholipids";
+import { invertedRead } from "./inverted";
 import { sphingoidNamed } from "./sphingoids";
 import { sugarNamed } from "./sugars";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
@@ -51,8 +53,14 @@ export type NameRead = { readings: Reading[] } | { stopped: Stopped };
 const KEPT = [...Object.keys(ALKALOIDS), ...Object.keys(STEROID_NAMES)].sort((a, b) => b.length - a.length);
 
 export function readName(typed: string): NameRead {
-  const read = withIsotopes(typed);
+  const typedSo = lettered(typed);
+  const read = ("stopped" in typedSo ? invertedRead(typed.trim(), lettered) : null) ?? typedSo;
   return "stopped" in read ? read : { readings: read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r)) };
+}
+/** The name as it stands, or with the letters in front of it as they are meant. */
+function lettered(typed: string): NameRead {
+  const read = withIsotopes(typed);
+  return ("stopped" in read ? lettersMeant(typed, read.stopped.said, withIsotopes) : null) ?? read;
 }
 const sayingGroups = (input: IdentityInput) => ({ input, smiles: smilesOf(input) });
 
@@ -513,13 +521,16 @@ function configured(p: Piece, name: string): Lettered {
       const bond = onBond ? (between >= 0 ? between : draft.bonds.findIndex((b, i) => double(i) && (b.a === m.atom || b.b === m.atom))) : -1;
       if (onBond ? bond >= 0 : centre(m.atom)) found = onBond ? { m, bond } : { m, atom: m.atom };
     } else {
-      const all = onBond
+      const all: { m: Mark; atom?: number; bond?: number }[] = onBond
         ? draft.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && says({ bond: i }) ? [{ m, bond: i }] : []))
         : draft.atoms.flatMap((_, i) => (inside(m, i) && centre(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
       // (a part in brackets that says its own, P-91.2.1.1, leaves the sign before the whole to what is not said yet)
       const open = all.length > 1 ? all.filter((f) => !saidWithin(m, f)) : all;
-      if (open.length > 1) throw new NotBuilt(say.manyCentres(m.label), 0, name.length, true);
-      found = open[0];
+      const row = marks.filter((x) => x.atom == null && x.from === m.from && x.to === m.to && (x.label === "E" || x.label === "Z") === onBond);
+      const each = open.length > 1 ? inRow(row.map((x) => x.label), open.map((f) => ({ m, ...f, atoms: f.bond != null ? [draft.bonds[f.bond].a, draft.bonds[f.bond].b] : [f.atom!] })), p.places) : open;
+      if (!each) throw new NotBuilt(say.manyCentres(m.label), 0, name.length, true);
+      const at = open.length > 1 ? each[row.indexOf(m)] : each[0];
+      found = at && { m, ...(at.bond != null ? { bond: at.bond } : { atom: at.atom }) };
     }
     if (!found) return stop(say.notACentre(m.label, m.locant));
     const twice = set.find((s) => s.atom === found!.atom && s.bond === found!.bond && s.m.label !== m.label);
@@ -579,9 +590,12 @@ function configured(p: Piece, name: string): Lettered {
     if (!said.length) groups.push({ kind: "or", atoms });
   }
   const sides = p.marks.filter((m) => m.label === "cis" || m.label === "trans");
+  const along = sides.length > 1 && sides.every((m) => m.from === sides[0].from && m.to === sides[0].to) ? draft.bonds.flatMap((b, i) => (ofChain(draft, near, double, i) && inside(sides[0], b.a) && inside(sides[0], b.b) ? [{ bond: i, atoms: [b.a, b.b] }] : [])) : [];
+  // (said of every double bond of a chain, one word for each: a ring or a double bond with more groups leaves open which are meant)
+  const each = along.length && draft.bonds.every((b, i) => !double(i) || along.some((x) => x.bond === i)) ? inRow(sides.map((m) => m.label), along, p.places) : null;
   for (const m of sides) {
-    const way = acrossOf(m, draft, near, double, inside);
-    if (!way || sides.length > 1) return stop(say.cisUnclear(m.label));
+    const way = each ? each[sides.indexOf(m)] : acrossOf(m, draft, near, double, inside);
+    if (!way || (sides.length > 1 && !each)) return stop(say.cisUnclear(m.label));
     const letter = (at: { atom: number } | { bond: number }) => set.find((s) => ("atom" in at ? s.atom === at.atom : s.bond === at.bond))?.m;
     const against = (by: Mark | undefined) => stop(by ? say.twoHands(by.locant, by.label, m.label) : say.cisUnclear(m.label));
     if ("bond" in way) {
@@ -630,19 +644,27 @@ function configured(p: Piece, name: string): Lettered {
   return said.length ? { ...made, groups: said } : made;
 }
 
+/** The ring a bond is in, a smallest one. */
+function inRing(near: number[][], a: number, b: number): number[] | null {
+  // (the way from b back to a without their bond)
+  const from = new Map<number, number>([[b, -1]]);
+  for (const at of from.keys()) for (const to of near[at]) if (!from.has(to) && !(at === b && to === a)) from.set(to, at);
+  if (!from.has(a)) return null;
+  const ring: number[] = [];
+  for (let x = a; x !== -1; x = from.get(x)!) ring.push(x);
+  return ring;
+}
+
+/** A double bond with one group at each end and in no ring: the two groups "cis" or "trans" is said of. */
+const ofChain = (d: Draft, near: number[][], double: (i: number) => boolean, i: number): boolean => {
+  const { a, b } = d.bonds[i];
+  return double(i) && near[a].length === 2 && near[b].length === 2 && !inRing(near, a, b);
+};
+
 /** The two places "cis" or "trans" speaks of (P-91.2.1.2.1), where there is only one such pair: a double bond with one group at each end, or two centres of one ring. */
 function acrossOf(m: Mark, d: Draft, near: number[][], double: (i: number) => boolean, inside: (m: Mark, i: number) => boolean): { bond: number } | { ring: { atom: number; volume: 1 | -1 }[] } | null {
-  const inRing = (a: number, b: number): number[] | null => {
-    // (the way from b back to a without their bond)
-    const from = new Map<number, number>([[b, -1]]);
-    for (const at of from.keys()) for (const to of near[at]) if (!from.has(to) && !(at === b && to === a)) from.set(to, at);
-    if (!from.has(a)) return null;
-    const ring: number[] = [];
-    for (let x = a; x !== -1; x = from.get(x)!) ring.push(x);
-    return ring;
-  };
-  const bonds = d.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && near[b.a].length === 2 && near[b.b].length === 2 && !inRing(b.a, b.b) ? [i] : []));
-  const rings = d.bonds.flatMap((b) => (inside(m, b.a) && inside(m, b.b) ? [inRing(b.a, b.b)] : [])).filter((r): r is number[] => !!r);
+  const bonds = d.bonds.flatMap((b, i) => (inside(m, b.a) && inside(m, b.b) && ofChain(d, near, double, i) ? [i] : []));
+  const rings = d.bonds.flatMap((b) => (inside(m, b.a) && inside(m, b.b) ? [inRing(near, b.a, b.b)] : [])).filter((r): r is number[] => !!r);
   const ring = rings[0];
   const same = ring && rings.every((r) => r.length === ring.length && r.every((a) => ring.includes(a)));
   const held = same ? ring.flatMap((a, k) => (d.atoms[a].h === 1 && near[a].length === 3 ? [{ a, before: ring[(k + ring.length - 1) % ring.length], after: ring[(k + 1) % ring.length] }] : [])) : [];

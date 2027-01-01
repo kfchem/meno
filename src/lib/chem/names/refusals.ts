@@ -120,3 +120,5 @@ export const mesoNone = (name: string) => `${quoted(name)} has no arrangement wi
 export const mesoSeveral = (name: string, n: number) => `${quoted(name)} can be meso in ${n} ways, and "meso" does not say which: R and S at the places do.`;
 export const mesoTooMany = (name: string) => `${quoted(name)} has too many centres to say which of their arrangements "meso" is: R and S at the places do.`;
 export const signAgainstHand = (name: string, sign: string) => `Hand and sign do not go together: ${quoted(name)} is the (${sign}) one.`;
+export const twoWaysBack = (one: string, other: string) => `Put back in front of its parent, the name is ${quoted(one)} or ${quoted(other)}, which are two compounds.`;
+export const notPutBack = (name: string) => `${quoted(name)} is a name turned round, and its parts do not go back to one name here.`;
