@@ -1136,7 +1136,9 @@ function steroidDrafted(input: IdentityInput): { name: string; sure: boolean } |
   const s = steroidOf(m);
   try {
     if ("none" in s) {
-      const plain = s.none === say.noSteroid ? naturalOf(m) : s;
+      // (a norlupane has the four rings of a steroid as well)
+      const other = naturalOf(m);
+      const plain = s.none === say.noSteroid || !("none" in other) ? other : s;
       const turned = "none" in plain && plain.none === say.mirrored && s.none === say.noSteroid;
       const own = turned ? naturalOf(mirrorOf(m)) : plain;
       if (!("none" in own)) return { name: (turned ? MIRROR : "") + new Writer(own.m, false, undefined, true).onSteroid({ ...own.s, natural: true }), sure: false };

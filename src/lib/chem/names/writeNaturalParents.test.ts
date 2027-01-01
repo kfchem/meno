@@ -1,7 +1,7 @@
 /** Names of terpenes and alkaloids written: of each known compound a name on its parent that reads back to it. */
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
-import { MORE_NATURAL_ANSWERS, NATURAL_ANSWERS } from "./naturalAnswers.fixtures";
+import { MORE_NATURAL_ANSWERS, NATURAL_ANSWERS, WITHOUT_A_METHYL } from "./naturalAnswers.fixtures";
 import { writeClassName } from "./write";
 
 const wrote = (smiles: string) => { const w = writeClassName(smilesInput(smiles)); return "name" in w ? w.name : "none"; };
@@ -19,7 +19,7 @@ const WRITTEN_SO: Readonly<Record<string, string>> = {
   "(20S)-dammar-24-ene-3beta,12beta,20-triol": "dammar-24-ene-3beta,12beta,20-triol",
 };
 describe("a terpene's or an alkaloid's name on its parent", () => {
-  it.each([...NATURAL_ANSWERS, ...MORE_NATURAL_ANSWERS])("%s", (name, smiles) => expect(wrote(smiles)).toBe(signs(WRITTEN_SO[name] ?? name)));
+  it.each([...NATURAL_ANSWERS, ...MORE_NATURAL_ANSWERS, ...WITHOUT_A_METHYL])("%s", (name, smiles) => expect(wrote(smiles)).toBe(signs(WRITTEN_SO[name] ?? name)));
 });
 
 const TAXANE = (ten: string, side: string) => `CC1=C2[C@H](C(=O)[C@@]3([C@H](C[C@@H]4[C@]([C@H]3[C@@H]([C@@](C2(C)C)(C[C@@H]1O${side})O)OC(=O)C5=CC=CC=C5)(CO4)OC(=O)C)O)C)O${ten}`;

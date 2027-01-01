@@ -32,7 +32,7 @@ export type Steroid = {
   natural?: true;
 };
 
-type Laid = { row: (typeof STEREOPARENTS)[number]; parent: Stereoparent; atoms: number[]; out: string[]; unlike: number };
+export type Laid = { row: (typeof STEREOPARENTS)[number]; parent: Stereoparent; atoms: number[]; out: string[]; unlike: number };
 
 const around = (bonds: readonly { a: number; b: number }[], i: number) => bonds.flatMap(({ a, b }) => (a === i ? [b] : b === i ? [a] : []));
 const without = (locants: readonly string[]) => [...locants].sort((p, q) => Number(p) - Number(q));
@@ -46,8 +46,8 @@ function stands(m: IdentityInput, hand: { atom: number; neighbours: readonly num
 }
 const handsOn = ({ parent, atoms }: Pick<Laid, "parent" | "atoms">) => parent.hands.map((h) => ({ ...h, atom: atoms[h.atom], neighbours: h.neighbours.map((n) => (n < 0 ? -1 : atoms[n])) }));
 
-/** The parents whose places are those numbered, each with its atoms; `put`: methyls that are not there, by their locants. */
-export function laidOn(m: IdentityInput, put: readonly { on: number; locant: string }[], rows: typeof STEREOPARENTS = STEREOPARENTS): Laid[] {
+/** The parents whose places are those numbered, each with its atoms; `put`: methyls that are not there, by their locants where these are known. */
+export function laidOn(m: IdentityInput, put: readonly { on: number; locant?: string }[], rows: typeof STEREOPARENTS = STEREOPARENTS): Laid[] {
   const size = m.atoms.length;
   const atoms = [...m.atoms, ...put.map(() => ({ el: "C", hs: 3 }))];
   const bonds = [...m.bonds, ...put.map((p, i) => ({ a: p.on, b: size + i, order: 1 }))];
@@ -57,7 +57,6 @@ export function laidOn(m: IdentityInput, put: readonly { on: number; locant: str
   const at = new Map<string, number>();
   const open: number[] = [];
   for (const [a, l] of numbers) if (l) at.set(l.base + (l.sup ? `^${l.sup}` : ""), a); else open.push(a);
-  const out = without(put.map((p) => p.locant));
   return rows.filter((r) => r.status !== "read").flatMap((row) => {
     const whole = stereoparentOf(row.stereoparent!, [])!;
     if (whole.els.length !== numbers.size || [...at.keys()].some((l) => !whole.locants.includes(l))) return [];
@@ -74,7 +73,9 @@ export function laidOn(m: IdentityInput, put: readonly { on: number; locant: str
       }
       return false;
     };
-    if (!lay(0, open) || whole.bonds.some((b) => !around(bonds, image[b.a]).includes(image[b.b])) || put.some((p, i) => at.get(p.locant) !== size + i)) return [];
+    if (!lay(0, open) || whole.bonds.some((b) => !around(bonds, image[b.a]).includes(image[b.b])) || put.some((p, i) => !image.includes(size + i) || (p.locant && at.get(p.locant) !== size + i))) return [];
+    const out = without(put.map((_, i) => whole.locants[image.indexOf(size + i)]));
+    if (out.includes("")) return [];
     const parent = out.length ? stereoparentOf(row.stereoparent!, out.map((l) => ({ out: l })))! : whole;
     const own = image.filter((a) => a < size);
     return [{ row, parent, atoms: own, out, unlike: handsOn({ parent, atoms: own }).filter((h) => stands(m, h) === false).length }];
@@ -134,7 +135,7 @@ export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { no
     tail: row.tail,
     atoms,
     locants: [...parent.locants],
-    before: (out.length ? `${out.join(",")}-${out.length > 1 ? "di" : ""}${TAKEN_OUT}-` : "") + (faces.length ? `${faces.join(",")}-` : ""),
+    before: (out.length ? `${out.join(",")}-${out.length > 1 ? "di" : ""}${TAKEN_OUT}${faces.length ? "-" : ""}` : "") + (faces.length ? `${faces.join(",")}-` : ""),
     place: (a, to) => locant(a) + (ringed(a) && !implied.has(a) && own(a).length < 3 ? sideAt(a, to) : ""),
     spoken: atoms.filter((a) => !ringed(a) && m.atoms[a].tetra && !(implied.has(a) && stands(m, implied.get(a)!))),
   };

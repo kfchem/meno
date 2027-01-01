@@ -64,9 +64,18 @@ export const MORE_NATURAL_ANSWERS: readonly (readonly [name: string, smiles: str
   ["(3E,8S,9R)-caryophylla-3,7(15)-diene", "C/C/1=C\\CCC(=C)[C@H]2CC([C@@H]2CC1)(C)C"],
   ["(1E,4E,8E)-humula-1(11),4,8-triene", "C/C/1=C\\CC(/C=C/C/C(=C/CC1)/C)(C)C"],
 ];
+/** A methyl less than the parent: each structure is the triterpene's own with a hydrogen, or an oxygen, where the methyl was. Read and written. */
+export const WITHOUT_A_METHYL: readonly (readonly [name: string, smiles: string])[] = [
+  ["28-norolean-12-en-3\u03b2-ol", "C[C@]12CC[C@@H](C([C@@H]1CC[C@@]3([C@@H]2CC=C4[C@]3(CC[C@@]5([C@H]4CC(CC5)(C)C)[H])C)C)(C)C)O"],
+  ["3\u03b2-hydroxy-30-norlupan-20-one", "CC(=O)[C@@H]1CC[C@]2([C@H]1[C@H]3CC[C@@H]4[C@]5(CC[C@@H](C([C@@H]5CC[C@]4([C@@]3(CC2)C)C)(C)C)O)C)C"],
+  ["3\u03b2-hydroxy-20-oxo-30-norlupan-28-oic acid", "CC(=O)[C@@H]1CC[C@]2([C@H]1[C@H]3CC[C@@H]4[C@]5(CC[C@@H](C([C@@H]5CC[C@]4([C@@]3(CC2)C)C)(C)C)O)C)C(=O)O"],
+];
 /** The same, known by the systematic name. */
 export const NATURAL_BY_SYSTEMATIC: readonly (readonly [name: string, systematic: string])[] = [
   ["(13R)-labd-14-ene-8alpha,13-diol", "(1R,2R,4aS,8aS)-1-[(3R)-3-hydroxy-3-methylpent-4-en-1-yl]-2,5,5,8a-tetramethyldecahydronaphthalen-2-ol"],
   ["pimara-8(14),15-dien-18-oic acid", "(1R,4aR,4bS,7S,10aR)-7-ethenyl-1,4a,7-trimethyl-1,2,3,4,4a,4b,5,6,7,9,10,10a-dodecahydrophenanthrene-1-carboxylic acid"],
+  ["24-norlup-20(29)-en-3beta-ol", "(1R,3aR,5aR,5bR,7aS,8S,9S,11aS,11bR,13aR,13bR)-3a,5a,5b,8,11a-pentamethyl-1-(prop-1-en-2-yl)icosahydro-1H-cyclopenta[a]chrysen-9-ol"],
+  ["28-norlup-20(29)-en-3beta-ol", "(1R,3aR,5aR,5bR,7aR,9S,11aR,11bR,13aR,13bR)-5a,5b,8,8,11a-pentamethyl-1-(prop-1-en-2-yl)icosahydro-1H-cyclopenta[a]chrysen-9-ol"],
+  ["3beta-hydroxy-30-norlupan-20-one", "1-[(1R,3aR,5aR,5bR,7aR,9S,11aR,11bR,13aR,13bS)-9-hydroxy-3a,5a,5b,8,8,11a-hexamethylicosahydro-1H-cyclopenta[a]chrysen-1-yl]ethan-1-one"],
   ["hop-22(29)-ene", "(3S,3aS,5aR,5bR,7aS,11aS,11bR,13aR,13bS)-5a,5b,8,8,11a,13b-hexamethyl-3-(prop-1-en-2-yl)icosahydro-1H-cyclopenta[a]chrysene"],
 ];

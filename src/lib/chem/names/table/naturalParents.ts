@@ -26,6 +26,8 @@ export const RINGS_OF: Readonly<Record<string, Readonly<Record<string, readonly 
   aporphine: { b: ["?2", "11b", "11a", "?3", 7, "6a"], c: ["?2", "6a", 6, 5, 4, "?1"] },
   ergoline: { d: [5, 6, 7, 8, 9, 10], c: [4, 5, 10, 11, 16, 3] },
 };
+/** The parents written with "nor" too. */
+export const TRITERPENES = ["oleanane", "ursane", "lupane", "hopane"];
 /** The parents whose rings are numbered and stand as the steroids' do. */
 export const AS_STEROIDS = ["abietane", "pimarane", "kaurane", "labdane", "eudesmane", "lanostane", "dammarane", "solanidane", "spirosolane"];
 /** A centre off those rings whose side is said all the same, and the side it has in the figure. */
