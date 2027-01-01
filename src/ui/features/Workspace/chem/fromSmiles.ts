@@ -231,7 +231,7 @@ export async function madeDrawn(
 ): Promise<(Model & { asCame?: string; notShown?: NotShown })[]> {
   const { made, configurations } = answer;
   const marks = from ? arrangedIn(from) : [];
-  const laid = async (k: number) => {
+  const laid = async (k: number): Promise<Model & { asCame?: string; notShown?: NotShown }> => {
     const given = givenOf(undefined, configurations?.[k]);
     if (!marks.length || !given) return drawingOf(made[k], style, given);
     const model = editorModelOf((await processFileContent("drawing.mol", made[k])).model);

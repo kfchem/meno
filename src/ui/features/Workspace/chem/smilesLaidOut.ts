@@ -2,7 +2,7 @@
 import { atomSaid } from "../../../../lib/chem/smilesStereo";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
-import { laidOut } from "./cleanUp";
+import { laidOut, type OpenDoubles } from "./cleanUp";
 import { fragmentsOf } from "./pieces";
 import { partOf } from "./structuresIn";
 import type { Given } from "./givenConfiguration";
