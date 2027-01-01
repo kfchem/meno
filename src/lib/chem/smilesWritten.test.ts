@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readSmiles, smilesWritten, writeSmiles, type Smiles, type SmilesAtomOut } from "./smiles";
 import { markStating } from "./smilesStereo";
 import { implicitHydrogens } from "./molecule";
+import { smallestRings } from "./perception/rings";
 import { identityText } from "./identity";
 import { cipInput, cipSaid } from "./cip/testdata/cipFrom";
 
@@ -95,6 +96,55 @@ describe("a double bond's cis or trans written with / and \\ (OpenSMILES)", () =
     const back = readSmiles(w.text);
     expect(back.bonds.find((b) => b.a1 === 3 && b.a2 === 4)?.cisTrans).toBeUndefined();
     expect(w.unwritten.bonds).toEqual([bonds.findIndex((b) => b.a1 === 5 && b.a2 === 6)]);
+  });
+});
+
+describe("double bonds beside a small ring's own (P-93.5.1.4.1: in a ring of seven atoms or fewer it has no cis or trans to give)", () => {
+  // Each from every start: nothing left unwritten, and the text read back the structure given. The two groups on a ring's double bond are
+  // cis to each other, as its two ring bonds are, and marks at both its ends may say only that.
+  const BESIDE: [string, string][] = [
+    ["1-[(1E)-prop-1-enyl]-2-[(1Z)-prop-1-enyl]benzene", "C/C=C/C1=C(C=CC=C1)\\C=C/C"],
+    ["3-[(1E)-prop-1-enyl]-4-[(1Z)-prop-1-enyl]-1H-pyrrole-2,5-dione", "C/C=C/C1=C(\\C=C/C)C(=O)NC1=O"],
+    ["3,4-bis[(1E)-prop-1-enyl]cyclobut-3-ene-1,2-dione", "C/C=C/C1=C(\\C=C\\C)C(=O)C1=O"],
+    ["2,3-bis[(1E)-prop-1-enyl]cyclopent-2-en-1-one", "C/C=C/C1=C(\\C=C\\C)CCC1=O"],
+    ["2,3-bis[(1Z)-prop-1-enyl]cyclohex-2-en-1-one", "C/C=C\\C1=C(/C=C\\C)CCCC1=O"],
+  ];
+  for (const [name, smiles] of BESIDE)
+    it(name, () => {
+      const s = readSmiles(smiles);
+      // (the ring's own bond given nothing, as a structure built from its name or drawn has it)
+      const inRing = smallestRings(s.atoms.length, s.bonds.map((b) => [b.a1, b.a2] as const));
+      const bonds = s.bonds.map((b) => (inRing.some((r) => r.includes(b.a1) && r.includes(b.a2)) ? { ...b, cisTrans: undefined } : b));
+      for (let start = 0; start < s.atoms.length; start++) {
+        const w = smilesWritten(out(s), bonds, start);
+        expect(w.unwritten, w.text).toEqual({ centres: [], bonds: [] });
+        expect(same(w.text, smiles), w.text).toBe(true);
+        expect((w.text.match(/[\\/]/g) ?? []).length, w.text).toBe(4);
+        // (and whatever the text says of the ring's own bond, it says its two ring neighbours cis)
+        const back = readSmiles(w.text);
+        const rings = smallestRings(back.atoms.length, back.bonds.map((b) => [b.a1, b.a2] as const));
+        for (const b of back.bonds) {
+          const ring = rings.find((r) => r.includes(b.a1) && r.includes(b.a2));
+          if (ring && b.cisTrans) expect(b.cisTrans.cis, w.text).toBe(ring.includes(b.cisTrans.refs[0]) === ring.includes(b.cisTrans.refs[1]));
+        }
+      }
+    });
+  it("writes no mark for a small ring's double bond alone, and leaves none as unwritten; a ring of eight keeps its own", () => {
+    const ring = (smiles: string) => smilesWritten(out(readSmiles(smiles)), readSmiles(smiles).bonds, 0);
+    expect(ring("C1C/C=C\\CC1")).toMatchObject({ text: "C1CC=CCC1", unwritten: { bonds: [] } });
+    expect(ring("C1CC/C=C\\CC1")).toMatchObject({ text: "C1CCC=CCC1", unwritten: { bonds: [] } });
+    expect(ring("C1CCC/C=C\\CC1").text).toBe("C1CCC/C=C\\CC1");
+  });
+});
+
+describe("a double bond that cannot be stated costs the others as little as it can", () => {
+  it("marks the bond that is at no open double bond's end, where an end has two", () => {
+    // ((2E)-3-methylocta-2,4,6-triene, its C4=C5 open and its C6=C7 E: a mark on C3-C4 and one on C5-C6 would state C4=C5; on the methyl none does)
+    const s = readSmiles("C/C=C(C)/C=C/C=C/C");
+    const bonds = s.bonds.map((b) => (b.a1 === 4 && b.a2 === 5 ? { ...b, cisTrans: undefined } : b));
+    const w = smilesWritten(out(s), bonds, 0);
+    expect(w.unwritten.bonds).toEqual([]);
+    expect(readSmiles(w.text).bonds.filter((b) => b.cisTrans).map((b) => [w.order[b.a1], w.order[b.a2]])).toEqual([[1, 2], [6, 7]]);
   });
 });
 
