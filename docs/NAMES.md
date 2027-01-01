@@ -13,6 +13,7 @@ Meno reads the name of an organic compound, and writes one, by the 2013 recommen
 - `write.ts`: `writeName(structure)` gives `{ name, preferred }`, or `{ none }`: one sentence why there is no name.
 - `table/kept.ts`: the few structures whose preferred name is a retained word that no row has.
 - `sugars.ts`, `table/sugars.ts`: sugars, from the configurational prefixes and the chain.
+- `writeSugars.ts`, `table/sugarEnds.ts`: the names of sugars written.
 - `table/amino.ts`: the amino acids by their own names, each drawn in its L form.
 - `salts.ts`, `writeSalts.ts`, `table/ions.ts`: salts read and written, and their ions.
 - `table/everyday.ts`: older and everyday words, read and never written. `derive.ts`: names whose last word says what is made from a compound.
@@ -171,6 +172,10 @@ A salt is written from its ions, each named as its neutral compound with the end
 A hand the parent implies is not said; 5 always is, and each that differs; a group on a ring carbon has its alpha or beta, and a chain's centre R or S where it is not the implied one (P-101.2.6.1). Of two ways to draw an aromatic ring the one with single numbers for its double bonds is named (3S-2.5): estra-1,3,5,7,9-pentaene. An ester of the steroid's hydroxy group has the steroid as the word before the acid's (3S-4.3); beside an acid or a lactone it is a group.
 
 None is given, and a sentence says so, for a mirror image (ent-, 3S-5.1), a centre left open whose hand the parent implies, a racemic or relative group, a senior group that is not on the steroid, and esters of several acids. Of changed skeletons only 18-nor and 19-nor have their prefix; for homo, seco, cyclo and other nor the nearest parent and its groups are used if that reads back, and "18-methyl" stands where the document has "18a-homo". A diester named "-diyl" is not read, so it is not given.
+
+Where there is no steroid, `writeClassName` gives the name of a carbohydrate (names/writeSugars.ts, P-102): aldoses and 2-ketoses of three to eight carbon atoms as chain, pyranose or furanose, alpha, beta or open there, with deoxy, amino and other groups in place of OH, O-groups, thio, anhydro and the acetals of formaldehyde, acetaldehyde, acetone and benzaldehydes; glycosides, glycosyl halides and azides; 1-enitols; alditols, aldonic acids, their esters, amides and 1,4- and 1,5-lactones; uronic acids, their esters, amides and glycosides; unbranched rows of sugars (P-102.7). The stem is a kept one where every centre of it is there, and otherwise the prefix of the centres that remain (P-102.5.3.4); fucose, rhamnose and quinovose keep their names. Of an alditol's two directions, and of two sugars joined at their anomeric atoms, P-102.4 chooses. Esters are said as O-acyl groups, which the rules allow beside the preferred "acetate" (P-102.5.6.1.1).
+
+No such name is given, and a sentence says why, where another centre than the anomeric one is open (it says which), where an acetal's own carbon has a configuration, for N-glycosides, for branched rows, and where the sugar is on a larger compound or on one with C=O, C=N, C=S or a nitrile (P-102.6.1.2). Not written: aldaric and ulosonic acids, 3-uloses, glycerol, S-groups elsewhere than at the anomeric atom, and salts of a sugar's acid.
 
 ## What is not read yet
 

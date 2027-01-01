@@ -15,6 +15,7 @@ import { KEPT_HYDROGEN } from "./table/others";
 import { hydrideUnsettled } from "./writeHydrides";
 import { peptideWritten, type Groups } from "./writePeptides";
 import { saltWritten } from "./writeSalts";
+import { sugarDrafted } from "./writeSugars";
 import { placedDoubleBonds, steroidOf, type Steroid } from "./writeStereoparents";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
@@ -1093,7 +1094,13 @@ const readsBack = (name: string, input: IdentityInput): boolean => {
   return !("stopped" in read) && read.readings.length === 1 && read.readings[0].identity === identity(input).text;
 };
 
-/** A steroid's name before it is read back. */
+/** The names of a carbohydrate before they are read back, or null where there is no sugar. */
+const carbohydrateDrafted = (m: IdentityInput) => sugarDrafted(m, () => {
+  const w = new Writer(m, false, undefined, true);
+  return { part: (x, from) => w.part(x, from), times, bracketed, letters: (p) => letters({ ...p, sure: false }) };
+});
+
+/** A steroid's name before it is read back, or a sugar's. */
 function steroidDrafted(input: IdentityInput): { name: string; sure: boolean } | { none: string } {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
@@ -1112,8 +1119,12 @@ function steroidDrafted(input: IdentityInput): { name: string; sure: boolean } |
   if (none) return { none };
   if (m.groups?.length) return { none: say.noConfiguration };
   const s = steroidOf(m);
-  if ("none" in s) return s;
   try {
+    if ("none" in s) {
+      const sugar = s.none === say.noSteroid ? carbohydrateDrafted(m) : null;
+      if (!sugar || "none" in sugar) return sugar ?? s;
+      return { name: sugar.names.find((n) => readsBack(n, input)) ?? sugar.names[0], sure: false };
+    }
     return { name: new Writer(placedDoubleBonds(m, s), false, undefined, true).onSteroid(s), sure: false };
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
@@ -1121,7 +1132,7 @@ function steroidDrafted(input: IdentityInput): { name: string; sure: boolean } |
   }
 }
 
-/** The semisystematic name of a steroid, beside the systematic one of `writeName`, or why there is none; no such name is said to be the preferred one (P-100). */
+/** The semisystematic name of a steroid, or the name of a carbohydrate, beside the systematic one of `writeName`, or why there is none; no such name is said to be the preferred one (P-100). */
 export function writeClassName(input: IdentityInput): { name: string } | { none: string } {
   const made = steroidDrafted(input);
   if ("none" in made) return made;

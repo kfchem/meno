@@ -71,3 +71,9 @@ export const openCentre = (locant: string) => `A steroid's name states the confi
 export const mirrored = "This is the mirror image of a steroid, whose name (ent-) Meno does not write.";
 export const offSteroid = "The senior group of this structure is not on the steroid, and its name is the systematic one.";
 export const severalAcids = "Esters of several acids on one steroid have no name here.";
+export const openSugar = (locant: number) => `A sugar's name states the configuration at ${locant}, and the structure does not.`;
+export const onAglycone = "The sugar is a group on a larger compound or on one with a senior group: Meno writes no name of a sugar for it yet.";
+export const nitrogenOnSugar = "Nucleosides and other N-glycosides have no name of a sugar here yet.";
+export const sugarBranched = "Meno writes the names of sugars in one unbranched row only.";
+export const sugarAcetal = "The configuration of an acetal's own carbon has no place in the sugar's name yet.";
+export const sugarGroup = "A group on this sugar has no place in a sugar's name here.";
