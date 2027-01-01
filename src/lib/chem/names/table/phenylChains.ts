@@ -47,5 +47,7 @@ export const PHENYL_CHAINS: Row[] = [
   lettered("benzylamin(e)", "functional", "NC", "N \u03b1", "P-62.2.1.1.1"),
   // ("beta-methylphenylethylamine": the letter is the chain's)
   lettered("phenylethylamin(e)", "functional", "NCC", "N \u03b1 \u03b2", "P-62.2.1.1.1"),
+  // (the phenyl group on the propyl chain's end, as the word is used: 1-phenylpropan-2-amine; the one on nitrogen is "N-phenylisopropylamine")
+  ...["phenyl", "beta-phenyl", "\u03b2-phenyl"].map((ring) => lettered(`${ring}isopropylamin(e)`, "functional", "NC(C)C", "N \u03b1 - \u03b2", "P-62.2.1.2")),
   lettered("phenetol(e)", "functional", "CCO", "\u03b2 \u03b1 -", "P-63.2.2.2"),
 ];

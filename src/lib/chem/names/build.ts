@@ -400,6 +400,9 @@ export class Builder {
     });
     // (three alike and more are not meant for the middle of such a word: "trifluoroacetylacetone" is CF3's)
     else if ("row" in g.core.base && g.core.base.row.begins && g.items.length && !g.items.some((i) => !i.locants && i.n > 2)) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "word") }));
+    // (a plain chain or ring has its free valence at the lowest number there is, P-31.1.4: "2-propyl", not "2-ethyl", "3-butyl" or "3-cyclohexyl")
+    const { base, end, unsaturated } = g.core;
+    if (!g.items.length && "size" in base && !base.cage && !base.atoms.length && !unsaturated.length && end?.row.kind === "valence" && !end.row.structure && end.n === 1 && end.locants?.some((l) => +l > (base.ring ? 1 : base.size + 1 - +l))) this.stop(say.noPlace(end.locants[0], this.said(g.core.from, g.core.to)), g.core);
     // (a group meant for the next one is there first, and both on the parent come after that; where general use has both on the parent, the other way about)
     const amine = isAmine(g);
     const foremosts = g.items.slice(1).map((item, i) => ({ item, first: g.items[i], on: foremost(item) }));
@@ -1242,7 +1245,7 @@ function lettered(p: Piece, items: readonly Item[]): Piece {
 }
 
 /** Whether an atom is in a ring: one of its neighbours is reached from another without it. */
-function ringBound(p: Piece, atom: number): boolean {
+function ringBound(p: Pick<Piece, "bonds">, atom: number): boolean {
   const near = (i: number) => p.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
   return near(atom).some((first) => {
     const seen = new Set([atom, first]);
@@ -1274,14 +1277,18 @@ function eitherWay(p: Piece, atom: number): boolean {
   return els.size > 1;
 }
 
-/** The hydroxy groups of an acid, of carbon or of another atom (P-67.1.1), that take an ester's groups, with the locant of the ring atom the acid group is on. */
+/**
+ * The hydroxy groups of an acid, of carbon or of another atom (P-67.1.1), that take an ester's groups, with the locant of the ring atom the acid group is on.
+ * (The number beside an acid group at a chain's end is the chain's next atom's, and no place of the ester: "acetate" has none.)
+ */
 function acidOxygens(f: Fragment): Piece["esters"] {
   const near = (i: number) => f.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
   return f.atoms.flatMap((a, i) => {
     const letter = a.locant === "O" || a.locant === "S" ? a.locant : null;
     if ((a.el !== "O" && !letter) || !a.h) return [];
     const on = near(i)[0].to;
-    if (f.atoms[on].el === "C" && !near(on).some((n) => n.order === 2 && (f.atoms[n.to].el === "O" || (letter && f.atoms[n.to].el === "S")))) return [];
-    return [{ atom: i, locant: letter ?? near(on).map((n) => f.atoms[n.to].locant).find((l) => /^\d/.test(l)) ?? "" }];
+    const carbon = f.atoms[on].el === "C";
+    if (carbon && !near(on).some((n) => n.order === 2 && (f.atoms[n.to].el === "O" || (letter && f.atoms[n.to].el === "S")))) return [];
+    return [{ atom: i, locant: letter ?? near(on).filter((n) => !carbon || ringBound(f, n.to)).map((n) => f.atoms[n.to].locant).find((l) => /^\d/.test(l)) ?? "" }];
   });
 }
