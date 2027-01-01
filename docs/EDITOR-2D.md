@@ -3292,6 +3292,11 @@ V, as everywhere, and the same from the menus.
   mistyped, and what is wrong with it said -; else, and where it is names in
   letters with an arrow between them (`I->II`), it is words, as a line of code
   is (utils/looksLikeSmiles).
+- **A reaction SMILES** pasted, or typed in the field, is the reaction drawn,
+  its middle where one structure's would be (docs/FILE-IO.md, *A reaction
+  SMILES*). It is no name, so it is never offered to be looked up; and over
+  a reaction arrow it is a scheme of its own, not that arrow's words. Broken
+  over two lines by a `>`, it is joined, whatever the lines are alone.
 - **A list of SMILES pasted** on the page, one to a line, is shown on a card
   before anything is put down, as coordinates are (docs/FILE-IO.md,
   *Coordinates in a text*; `SmilesListCard`, its parts and the coordinates'
@@ -3322,6 +3327,11 @@ V, as everywhere, and the same from the menus.
     specified". As many lines are
     taken as there are, as every record of a file is; of a long list, the card
     draws the rows in view.
+  - *With a reaction SMILES among them* (docs/FILE-IO.md, *A reaction
+    SMILES*), its formula on the card its two sides', what is placed is no
+    set, which holds no arrow: each line is a row, one under another two
+    bonds apart, their left ends in line, a name as words before its row at
+    its arrow's height; all selected, and one step to undo.
   - *What is a list* (`utils/smilesList`, pure): at least two lines read as a
     SMILES, and every line does but a heading before them - at one place on
     each: its first word, its last word, or one column of a table with tabs,

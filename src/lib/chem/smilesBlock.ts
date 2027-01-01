@@ -18,8 +18,8 @@ export type BlockPlace = { at: number; end: number };
  */
 export type BlockRadical = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
-/** What a block says: each atom's group, radical and label, by its place in the SMILES; whether it says its configuration is relative (`r`); and what Meno does not hold of it, each named in a few words, once. */
-export type SmilesBlock = { groups: Map<number, StereoGroup>; radicals: Map<number, BlockRadical>; labels: Map<number, string>; relative: boolean; unheld: string[] };
+/** What a block says: each atom's group, radical and label, by its place in the SMILES; whether it says its configuration is relative (`r`); which parts, by their places among those between the dots, are one compound (`f:`, of a reaction alone: `readBlock`'s `parts`); and what Meno does not hold of it, each named in a few words, once. */
+export type SmilesBlock = { groups: Map<number, StereoGroup>; radicals: Map<number, BlockRadical>; labels: Map<number, string>; relative: boolean; compounds: number[][]; unheld: string[] };
 
 /** What a feature starts with: labels, coordinates, a radical, a stereo group, or its own letters and a colon; an "r" may stand alone. */
 const FEATURE = /^(?:\$|\(|\^\d|[&o]\d*:|[A-Za-z@]+:|LOG=|r[,|])/;
@@ -99,9 +99,11 @@ function featureEnd(text: string, from: number, end: number): number {
 /**
  * What the block of `text` at `place` says of the atoms of its SMILES, `atoms` of them; `open`, whether an atom is a `*`, which alone
  * takes a label, and `ringsCis`, whether every double bond of a ring is in one of seven atoms or fewer, where it can only be cis.
+ * `parts`: of a reaction, how many parts it has between its dots, which `f:0.1,2.3` puts together as compounds (*Fragment grouping*),
+ * counted from 0 through the whole text as the atoms are; of a structure alone none, and what `f:` says is named as not held.
  */
-export function readBlock(text: string, place: BlockPlace, atoms: number, open: (atom: number) => boolean, ringsCis: () => boolean): SmilesBlock {
-  const out: SmilesBlock = { groups: new Map(), radicals: new Map(), labels: new Map(), relative: false, unheld: [] };
+export function readBlock(text: string, place: BlockPlace, atoms: number, open: (atom: number) => boolean, ringsCis: () => boolean, parts?: number): SmilesBlock {
+  const out: SmilesBlock = { groups: new Map(), radicals: new Map(), labels: new Map(), relative: false, compounds: [], unheld: [] };
   const fault = (why: string, at: number, length: number) => new SmilesError("block", why, { at, length });
   if (place.end > text.length) throw fault(`the | at ${character(place.at)} is not closed by another`, place.at, 1);
   const counted = `${atoms} atom${atoms === 1 ? "" : "s"}`;
@@ -154,6 +156,19 @@ export function readBlock(text: string, place: BlockPlace, atoms: number, open: 
       for (const atom of listed(i + group[0].length, to)) {
         if (out.groups.has(atom)) throw fault(`between its bars it puts atom ${atom}, counted from 0, in two stereo groups`, i, to - i);
         out.groups.set(atom, group[1] ? { kind: group[1] === "&" ? "and" : "or", n: Number(group[2] || 1) } : { kind: "abs" });
+      }
+    } else if (letters === "f" && parts != null) {
+      const from = i + 2;
+      if (!/^\d+(\.\d+)*(,\d+(\.\d+)*)*,?$/.test(text.slice(from, to))) throw fault(`between its bars, at ${character(from)}, the parts of one compound are listed with dots between them: f:0.1,2.3`, from, Math.max(1, to - from));
+      const had = new Set<number>(out.compounds.flat());
+      for (const together of text.slice(from, to).split(",").filter(Boolean)) {
+        const of = together.split(".").map(Number);
+        for (const part of of) {
+          if (part >= parts) throw fault(`between its bars it names part ${part}, counted from 0, and it has ${parts}`, i, to - i);
+          if (had.has(part)) throw fault(`between its bars it puts part ${part}, counted from 0, in two compounds`, i, to - i);
+          had.add(part);
+        }
+        out.compounds.push(of);
       }
     } else if (letters === "c" || letters === "t" || letters === "ctu") {
       // (a double bond in a ring of up to seven is cis however it is written)

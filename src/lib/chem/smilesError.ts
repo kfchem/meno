@@ -46,6 +46,7 @@ export const SMILES_ERROR_CODES = [
   "aromatic-no-ring",
   "charge-range",
   "too-long",
+  "reaction",
 ] as const;
 
 export type SmilesErrorCode = (typeof SMILES_ERROR_CODES)[number];
