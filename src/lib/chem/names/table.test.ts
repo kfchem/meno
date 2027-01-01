@@ -26,7 +26,7 @@ function shown(row: Row): [string, string] | null {
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];
   if (row.kind === "functional" && row.ester) return null;
   if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d)(=?)C/, "$1$2$3C(C3CCCC3)")];
-  if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [whole(row), row.marks ? withMark(row) : row.structure];
+  if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [`${row.amino && row.structure.includes("@") ? "L-" : ""}${whole(row)}`, row.marks ? withMark(row) : row.structure];
   return null;
 }
 /** The structure of a word that says a configuration itself: both groups of its double bond on one side (Z) or not. */
@@ -69,7 +69,7 @@ describe("the one table of nomenclature", () => {
   });
 
   it("gives the ester of each kept acid its groups (P-65.6.3.2.1)", () => {
-    for (const r of TABLE.filter((x) => x.ester)) {
+    for (const r of TABLE.filter((x) => x.ester && !x.amino)) {
       // (the first acid group is written from its oxygen, every other ends in one)
       const acids = 1 + (r.structure!.match(/C\(=O\)O(?!C)/g) ?? []).length;
       const methylated = `C${(r.marks ? withMark(r) : r.structure!).replace(/C\(=O\)O(?=\)|$)/g, "C(=O)OC")}`;

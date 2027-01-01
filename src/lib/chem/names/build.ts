@@ -3,6 +3,7 @@
  * then double and triple bonds, suffix or free valence (P-31.1.4), then the groups on it.
  */
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
+import type { Hand } from "./words";
 import type { Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, bondsOf, paired } from "./rings";
 import * as say from "./refusals";
@@ -36,6 +37,8 @@ export type Piece = {
   esters: { atom: number; locant: string }[];
   /** A ketone's carbon whose place was not given. */
   ketones: number[];
+  /** The amino acids in it by their own names: the centres of the L form, and the hand that was said. */
+  acids?: { hand: Hand | null; centres: NonNullable<Fragment["centres"]> }[];
 };
 
 export const MOST_PIECES = 256;
@@ -174,6 +177,7 @@ export class Builder {
       out.atoms.push(...q.atoms.map((x) => ({ ...x })));
       out.bonds.push(...q.bonds.map((b) => ({ a: b.a + from, b: b.b + from, order: b.order })), { a, b: atom + from, order });
       out.marks.push(...q.marks.map((m) => ({ ...m, from: m.from + from, to: m.to + from, ...(m.atom != null ? { atom: m.atom + from } : {}), ...(m.next != null ? { next: m.next + from } : {}) })));
+      if (q.acids) out.acids = [...(out.acids ?? []), ...q.acids.map((x) => ({ ...x, centres: x.centres.map((c) => ({ ...c, atom: c.atom + from, neighbours: c.neighbours.map((n) => (n < 0 ? n : n + from)) })) }))];
     });
     return { ...out, faults: withFault(withFault(p.faults, ...q.faults), ...faults) };
   }
@@ -195,7 +199,7 @@ export class Builder {
       const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
       return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : []));
     }
-    if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).map((s) => this.ofRow(base.row, s));
+    if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).map((s) => this.ofRow(base.row, s, core.hand));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
     else {
       const { size, ring } = base;
@@ -316,15 +320,16 @@ export class Builder {
     return this.few(out.flatMap(({ p, locants }) => (end ? this.ended(p, { ...end, locants }, core) : [p])));
   }
 
-  private ofRow(row: Row, structure?: string): Piece {
+  private ofRow(row: Row, structure?: string, hand: Hand | null = null): Piece {
     const f = fragmentOf(row, structure);
     const places = new Map<string, number>();
     f.atoms.forEach((a, i) => a.locant && a.locant !== "*" && places.set(a.locant, i));
+    for (const [l, as] of Object.entries(row.also ?? {})) places.set(l, places.get(as)!);
     // (a letter locant beside numbers is never left out: "chloroaniline" has its chlorine on carbon)
-    const numbered = f.atoms.some((a) => /^\d/.test(a.locant));
+    const numbered = !row.amino && f.atoms.some((a) => /^\d/.test(a.locant));
     const open = f.atoms.flatMap((a, i) => (a.locant && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
     const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
-    const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [] };
+    const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
     const marks = row.marks ? [{ label: row.marks.slice(-1), locant: row.marks.slice(0, -1), from: 0, to: atoms.length, atom: places.get(row.marks.slice(0, -1)), next: places.get(String(Number(row.marks.slice(0, -1)) + 1)) }] : [];
     if (row.ester) made.esters = acidOxygens(f);
     if (row.kind !== "class") return { ...made, marks };

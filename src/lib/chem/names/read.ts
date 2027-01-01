@@ -129,6 +129,18 @@ function configured(p: Piece, name: string): IdentityInput {
     else delete draft.bonds[k.bond].cis;
     return !!r && "label" in r;
   };
+  // (the hand of an amino acid is how its groups stand in space, whatever R or S that is: P-103.1.3.1)
+  const ofL = (c: { atom: number; neighbours: number[]; volume: 1 | -1 }): 1 | -1 => {
+    const now = [...near[c.atom], ...(draft.atoms[c.atom].h ? [-1] : [])].map((n) => c.neighbours.indexOf(c.neighbours.includes(n) ? n : -1));
+    return now.reduce((v, a, i) => now.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), c.volume as number) as 1 | -1;
+  };
+  const fixed = new Set<number>();
+  for (const { hand, centres } of p.acids ?? [])
+    for (const c of hand ? centres : []) {
+      if (!centre(c.atom) || !says({ atom: c.atom }) || (hand === "DL" && p.marks.length)) stop(say.handUnfit(hand!));
+      fixed.add(c.atom);
+    }
+  for (const { hand, centres } of p.acids ?? []) if (hand) for (const c of centres) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
   const set: { m: Mark; atom?: number; bond?: number }[] = [];
   const marks = p.marks.filter((m) => /^[RSrsEZ]$/.test(m.label));
   for (const m of marks) {
@@ -149,7 +161,7 @@ function configured(p: Piece, name: string): IdentityInput {
     set.push(found);
   }
   for (const s of set) {
-    if (s.atom != null) draft.atoms[s.atom].volume = 1;
+    if (s.atom != null) draft.atoms[s.atom].volume = draft.atoms[s.atom].volume ?? 1;
     else draft.bonds[s.bond!].cis = true;
   }
   // (a descriptor can hang on another's, r and s above all: each turned that is not as said, until all are)
@@ -161,6 +173,7 @@ function configured(p: Piece, name: string): IdentityInput {
     });
   };
   const turn = (s: (typeof set)[number]) => {
+    if (s.atom != null && fixed.has(s.atom)) return;
     if (s.atom != null) draft.atoms[s.atom].volume = -draft.atoms[s.atom].volume! as 1 | -1;
     else draft.bonds[s.bond!].cis = !draft.bonds[s.bond!].cis;
   };
@@ -179,17 +192,35 @@ function configured(p: Piece, name: string): IdentityInput {
     }
     for (const s of wrong) turn(s);
   }
+  // (without a hand the one centre is not stated; of two the word still says how they stand to each other, P-103.1.1.1)
+  const groups: NonNullable<IdentityInput["groups"]> = [];
+  for (const { hand, centres } of p.acids ?? []) {
+    const atoms = centres.map((c) => c.atom);
+    if (hand === "DL") groups.push({ kind: "and", atoms });
+    if (hand || centres.length < 2 || !centres.every((c) => centre(c.atom))) continue;
+    const said = centres.filter((c) => draft.atoms[c.atom].volume);
+    const way = said.length && draft.atoms[said[0].atom].volume !== ofL(said[0]) ? -1 : 1;
+    if (said.some((c) => draft.atoms[c.atom].volume !== way * ofL(c))) stop(say.threeUnfit);
+    for (const c of centres) draft.atoms[c.atom].volume = (way * ofL(c)) as 1 | -1;
+    if (!said.length) groups.push({ kind: "or", atoms });
+  }
   const sides = p.marks.filter((m) => m.label === "cis" || m.label === "trans");
   for (const m of sides) {
     const way = acrossOf(m, draft, near, double, inside);
     if (!way || sides.length > 1) return stop(say.cisUnclear(m.label));
     if ("bond" in way) draft.bonds[way.bond].cis = m.label === "cis";
-    else way.ring.forEach(({ atom, volume }, i) => (draft.atoms[atom].volume = i && m.label === "trans" ? (-volume as 1 | -1) : volume));
+    else {
+      const set = way.ring.map(({ atom, volume }, i) => ({ atom, volume: i && m.label === "trans" ? -volume : volume }));
+      const held = set.find((s) => fixed.has(s.atom));
+      const turned = held && draft.atoms[held.atom].volume !== held.volume ? -1 : 1;
+      for (const s of set) draft.atoms[s.atom].volume = (s.volume * turned) as 1 | -1;
+    }
   }
   const made = input();
   // (relative: one hand or the other, not known which; racemic: both. A structure that is its own mirror image is neither)
-  const kind = p.marks.some((m) => m.label === "rac") ? "and" : p.marks.some((m) => m.label === "rel") || sides.length ? "or" : null;
+  const kind = p.marks.some((m) => m.label === "rac") ? "and" : p.marks.some((m) => m.label === "rel") || (sides.length && !fixed.size) ? "or" : null;
   const atoms = draft.atoms.flatMap((a, i) => (a.volume ? [i] : []));
+  if (!kind && groups.length) return { ...made, groups };
   return kind && atoms.length && identity(made).text !== identity(input(true)).text ? { ...made, groups: [{ kind, atoms }] } : made;
 }
 

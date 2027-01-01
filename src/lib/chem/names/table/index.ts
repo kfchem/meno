@@ -1,3 +1,4 @@
+import { AMINO_ACIDS } from "./amino";
 import { FUSED } from "./fused";
 import { PREFIXES, SUFFIXES } from "./groups";
 import { NUMBERS } from "./numbers";
@@ -7,4 +8,4 @@ import { ATOMS, RINGS, STEMS } from "./rings";
 import { STEREO } from "./stereo";
 
 /** Every word of nomenclature Meno knows. */
-export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...STEREO, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...KEPT_PREFIXES, ...CLASSES];
+export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...STEREO, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES];

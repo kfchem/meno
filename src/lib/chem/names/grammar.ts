@@ -4,7 +4,7 @@
  */
 import { fragmentOf, type Row } from "./table";
 import { FREE_VALENCES } from "./table/parents";
-import type { Words } from "./words";
+import type { Hand, Words } from "./words";
 
 /** An ending and where it is: `locants` null where none are given. */
 export type Ending = { row: Row; n: number; locants: string[] | null; /** Hydrogen added with it (P-14.7.2). */ added?: string[] };
@@ -15,6 +15,8 @@ export type Core = {
   from: number;
   to: number;
   base: Base;
+  /** L, D or both, of an amino acid (P-103.1.3.1). */
+  hand?: Hand;
   /** Indicated hydrogen (P-14.7.1). */
   hydrogens?: string[];
   unsaturated: Ending[];
@@ -197,6 +199,12 @@ export class Grammar {
     if (indicated) {
       this.reach(indicated.end);
       for (const c of this.cores(indicated.end, lead)) if (canHaveHydro(c.core.base) && !c.core.hydrogens) out.push({ end: c.end, core: { ...c.core, from: at, hydrogens: indicated.locants } });
+    }
+    const hand = this.words.hand(at);
+    if (hand) {
+      this.reach(hand.end);
+      for (const f of this.words.at(hand.end, "functional"))
+        if (f.row.amino && !f.elided && f.row.structure!.includes("@")) out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, hand: hand.hand, unsaturated: [], end: null } });
     }
     out.push(...this.assemblies(at));
     const which = this.words.isomer(at);

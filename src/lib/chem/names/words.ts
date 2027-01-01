@@ -83,7 +83,7 @@ export class Words {
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
   locants(place: number): { locants: string[]; added: string[]; end: number } | null {
-    const list = /(?:(?:[NOSPn](?:\^?\d+)?'*|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/y;
+    const list = /(?:(?:[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?'*|[\u03b1\u03b2]|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/y;
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     if (!m || /,-$/.test(m[0])) return null;
@@ -117,6 +117,12 @@ export class Words {
     return m ? { key: m[1], end: place + m[0].length } : null;
   }
 
+  /** The hand of an amino acid (P-103.1.3.1), a capital: a small l or d is the sense light is turned in. */
+  hand(place: number): { hand: Hand; end: number } | null {
+    const m = /^(DL|L|D)-/.exec(this.text.as.slice(place, place + 3));
+    return m ? { hand: m[1] as Hand, end: place + m[0].length } : null;
+  }
+
   /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */
   marks(place: number): { marks: { label: string; locant: string }[]; end: number } | null {
     const list = /\((?:\d+[a-z]?)?[RSrsEZ](?:, ?(?:\d+[a-z]?)?[RSrsEZ])*\)-?/y;
@@ -127,6 +133,7 @@ export class Words {
   }
 }
 
+export type Hand = "L" | "D" | "DL";
 export type Numeral = { value: number; end: number; whole: boolean };
 
 /** Whether a term may stand there inside a longer one: "cosa" is "icosa" after a vowel, and "icosa" stands after none (P-14.2.1.2). */

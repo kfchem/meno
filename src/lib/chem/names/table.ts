@@ -5,7 +5,7 @@
  */
 import { fusedNumberings } from "../perception/locants";
 import { LOCANT_PARENTS, skeletonOf } from "../perception/locantParents";
-import { readSmiles } from "../smiles";
+import { readSmiles, type Configuration } from "../smiles";
 
 /** `preferred`: used in preferred names. `general`: allowed beside them. `read`: older forms, read and never written. */
 export type Status = "preferred" | "general" | "read";
@@ -76,6 +76,10 @@ export type Row = {
   /** It is a group, attached by the place that stands before it: "2-pyridyl". */
   attached?: true;
   ester?: true;
+  /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
+  amino?: true;
+  /** Other locants an atom is given: each with the one it stands for. */
+  also?: Readonly<Record<string, string>>;
   /** The configuration the word itself says: "2E". */
   marks?: string;
   /** What the rules let be put on it: nothing, or the groups of P-15.1.8.2.2 only. Read all the same where its atoms have locants; for writing. */
@@ -105,6 +109,8 @@ export type Fragment = {
   atoms: { el: string; charge: number; h: number; locant: string }[];
   bonds: { a: number; b: number; order: number }[];
   joins: { atom: number; order: number }[];
+  /** The centres of an amino acid in its L form. */
+  centres?: ({ atom: number } & Configuration)[];
 };
 
 const made = new Map<Row, Map<string, Fragment>>();
@@ -126,6 +132,7 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
     atoms: [...place.keys()].map((i, k) => ({ el: s.atoms[i].el, charge: s.atoms[i].charge ?? 0, h: s.hydrogens[i], locant: row.locants?.[k] ?? "" })),
     bonds: inside.flatMap((b) => (b.a != null && b.b != null ? [{ a: b.a, b: b.b, order: b.order }] : [])),
     joins: inside.flatMap((b) => (b.a == null || b.b == null ? [{ atom: (b.a ?? b.b)!, order: b.order }] : [])),
+    ...(row.amino ? { centres: s.atoms.flatMap((a, i) => (a.tetra ? [{ atom: i, ...a.tetra }] : [])) } : {}),
   };
   made.get(row)!.set(structure, f);
   return f;
@@ -148,7 +155,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^[a-z]/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^[a-z\u03b2]/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "heteroring"].includes(row.kind) && !row.value) return "no value";
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
   if (!whole) return null;
