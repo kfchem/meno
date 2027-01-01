@@ -201,23 +201,24 @@ describe("Slides, for talks", () => {
   const acs = presetById("acs1996").style;
   const share = (l: Parameters<typeof inPoints>[0]) => inPoints(l, slides) / slides.bondLengthPt;
 
-  it("keeps ACS 1996's bond length, typeface, colour and square ends, its lines and labels heavier", () => {
-    for (const k of ["bondLengthPt", "fontFamily", "bondColor", "labelColor", "ends"] as const) expect(slides[k]).toBe(acs[k]);
-    // (of the bond: a line 0.076, a double bond's lines 0.22 apart, a wedge 0.21 wide, hashes 0.21 apart, labels 0.59)
+  it("keeps ACS 1996's bond length, colour and size of labels, its lines heavier, its ends and typeface Meno's", () => {
+    for (const k of ["bondLengthPt", "bondColor", "labelColor", "fontSize", "labelClearance"] as const) expect(slides[k]).toEqual(acs[k]);
+    for (const k of ["fontFamily", "ends", "shortHashes", "fontSize"] as const) expect(slides[k]).toEqual(presetById("meno").style[k]);
+    // (of the bond: a line 0.076, a double bond's lines 0.22 apart, a wedge 0.21 wide, hashes 0.21 apart, labels 0.69)
     expect(share(slides.lineThickness)).toBeCloseTo(0.0764, 4);
     expect(share(slides.doubleGap)).toBeCloseTo(0.22, 6);
     expect(share(wedgeBroadEndOf(slides))).toBeCloseTo(0.2083, 4);
     expect(share(slides.hashInterval)).toBeCloseTo(0.2083, 4);
-    expect(share(slides.fontSize)).toBeCloseTo(0.5903, 4);
-    expect([slides.labelWeight, acs.labelWeight]).toEqual(["bold", undefined]);
+    expect(share(slides.fontSize)).toBeCloseTo(0.6944, 4);
   });
 
-  it("sets every label bold, and no other preset does; an atom's own weight stands over the style's", () => {
-    const laid = (id: string, weight?: "regular" | "bold") =>
-      layoutMolecule([{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: 1, y: 0, el: "O", ...(weight ? { weight } : {}) }], [{ a1: 0, a2: 1, order: 1 }], layoutOptionsFor(presetById(id).style, 1, { minLinePx: 0 }), 200);
-    const bold = (id: string, weight?: "regular" | "bold") => laid(id, weight).texts.flatMap((t) => t.runs ?? []).every((r) => !!r.bold);
-    expect(STYLE_PRESETS.filter((p) => bold(p.id)).map((p) => p.id)).toEqual(["slides"]);
-    expect([bold("slides", "regular"), bold("acs1996", "bold")]).toEqual([false, true]);
+  it("sets its labels regular, as every preset does, so that one set bold stands out; a style may say bold, and an atom's own weight stands over it", () => {
+    const heavy = { ...slides, labelWeight: "bold" as const };
+    const laid = (style: typeof slides, weight?: "regular" | "bold") =>
+      layoutMolecule([{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: 1, y: 0, el: "O", ...(weight ? { weight } : {}) }], [{ a1: 0, a2: 1, order: 1 }], layoutOptionsFor(style, 1, { minLinePx: 0 }), 200);
+    const bold = (style: typeof slides, weight?: "regular" | "bold") => laid(style, weight).texts.flatMap((t) => t.runs ?? []).every((r) => !!r.bold);
+    expect(STYLE_PRESETS.filter((p) => bold(p.style)).map((p) => p.id)).toEqual([]);
+    expect([bold(slides, "bold"), bold(heavy), bold(heavy, "regular")]).toEqual([true, true, false]);
   });
 
   it("draws a charge in its circle with room round the sign: no heavier than 0.4 of the circle's radius", () => {

@@ -186,20 +186,20 @@ describe("a bold label is no chemistry", () => {
 });
 
 describe("in a style that sets labels bold", () => {
-  const doc = (preset: string) => ({ ...createWorkspaceDocument().getState(), style: { preset, changes: {} }, model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }, { id: 2, x: 1, y: 0, r: 0.9, el: "O" }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }] } as Model });
+  const doc = () => ({ ...createWorkspaceDocument().getState(), style: { preset: "slides", changes: { labelWeight: "bold" as const } }, model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }, { id: 2, x: 1, y: 0, r: 0.9, el: "O" }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }] } as Model });
   const said = (d: ReturnType<typeof doc>) => labelWeightOf(d.model, new Set([2]), editorLayoutOptions(styleOf(d.style)));
 
   it("a label reads as bold, is set regular by a weight of its own, and bold again by none", () => {
-    const slides = doc("slides");
-    expect(said(slides)).toEqual({ bold: true });
-    expect(setLabelWeight(slides, [2], "bold")).toBe(slides);
-    const plain = setLabelWeight(slides, [2], null);
-    expect([plain.model.atoms[1].weight, said(plain as typeof slides)]).toEqual(["regular", { bold: false }]);
+    const heavy = doc();
+    expect(said(heavy)).toEqual({ bold: true });
+    expect(setLabelWeight(heavy, [2], "bold")).toBe(heavy);
+    const plain = setLabelWeight(heavy, [2], null);
+    expect([plain.model.atoms[1].weight, said(plain as typeof heavy)]).toEqual(["regular", { bold: false }]);
     expect("weight" in setLabelWeight(plain, [2], "bold").model.atoms[1]).toBe(false);
   });
 
   it("a label set regular there is kept so as its file is opened or it is pasted", () => {
-    const plain = setLabelWeight(doc("slides"), [2], null);
+    const plain = setLabelWeight(doc(), [2], null);
     expect(readDrawn(JSON.parse(JSON.stringify(plain.model)))?.atoms[1].weight).toBe("regular");
   });
 });

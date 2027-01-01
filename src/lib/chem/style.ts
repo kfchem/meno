@@ -408,10 +408,12 @@ export const MENO: DrawingStyle = {
 
 /**
  * For talks: ACS 1996 drawn heavier, so that it reads from the back of a
- * room. Its bond length is kept, so a structure drawn in the one takes the
- * same room in the other; lines are 1.1 pt and labels 8.5 pt Arial bold,
- * and what ACS 1996 has in the measure of its thinner line - hashes,
- * dashes, waves and arrowheads - grows with the line.
+ * room, with round ends and labels in IBM Plex Sans, as Meno's own style.
+ * Its bond length and its labels' size are kept, so a structure drawn in the
+ * one takes the same room in the other; lines are 1.1 pt, and what ACS 1996
+ * has in the measure of its thinner line - hashes, dashes, waves and
+ * arrowheads - grows with the line. Its labels are regular: a label set bold
+ * is one meant to stand out.
  */
 export const SLIDES: DrawingStyle = {
   ...ACS_1996,
@@ -434,9 +436,9 @@ export const SLIDES: DrawingStyle = {
   // (half circles, as ACS 1996's)
   waveAmplitude: pt(1.5),
   wavelength: pt(6.0),
-  fontSize: pt(8.5),
-  labelWeight: "bold",
-  labelClearance: pt(1.1),
+  ends: "round",
+  fontFamily: "IBM Plex Sans",
+  labelClearance: pt(1.6),
 };
 
 /** A style that can be picked by name. */
@@ -482,7 +484,7 @@ export const STYLE_PRESETS: StylePreset[] = [
   {
     id: "slides",
     name: "Slides",
-    description: "ACS 1996, heavier, with bold labels, for talks.",
+    description: "ACS 1996, heavier, round ends, IBM Plex Sans, for talks.",
     style: SLIDES,
   },
 ];

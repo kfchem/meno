@@ -700,8 +700,8 @@ and 3 set its kind, and a key pressed again goes on round:
   *Bold* - *Mixed* where the labels chosen differ. An atom drawn without a
   label has no such row. One undo step; saved with the atom (`Atom.weight`,
   `"bold"` or `"regular"`; none where it is as the style sets labels,
-  `DrawingStyle.labelWeight`: regular in every style but Slides, so that a
-  file without any opens as it did),
+  `DrawingStyle.labelWeight`: regular in every preset, so that a label set
+  bold stands out and a file without any opens as it did),
   and anything else found there is left out as a file is opened or a
   drawing pasted. It is kept through moves, turning, copy and paste, a
   label typed over it, a label drawn out as its group or a group written as
