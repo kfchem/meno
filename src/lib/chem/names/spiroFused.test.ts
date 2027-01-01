@@ -46,6 +46,24 @@ const READ: [rule: string, name: string, smiles: string][] = [
   ["P-24.6", "dispiro[[1,3]dioxolane-2,9'-anthracene-10',2''-[1,3]dioxolane]", "C1COC2(O1)c1ccccc1C1(OCCO1)c1ccccc12"],
 ];
 
+/** Rings on a fused system that is itself named from its parts: thieno[3,2-b]thiophene is S1, C2, C3, C3a, S4, C5, C6, C6a, so that b is C2-C3 and f C5-C6. */
+const ON_FUSED: [name: string, smiles: string][] = [
+  ["dinaphtho[2,3-b:2',3'-f]thieno[3,2-b]thiophene", "c1ccc2cc3c(cc2c1)sc1c3sc2cc3ccccc3cc12"],
+  ["dibenzo[b,f]thieno[3,2-b]thiophene", "c1ccc2c(c1)sc1c2sc2ccccc12"],
+  ["[1]benzothieno[3,2-b][1]benzothiophene", "c1ccc2c(c1)sc1c2sc2ccccc12"],
+  ["benzo[b]thieno[3,2-b]thiophene", "c1ccc2c(c1)sc1ccsc12"],
+  // (both on the one thiophene where their letters can be: its C4 is the other thiophene's C2, or its C3)
+  ["benzo[b]thieno[2,3-d]thiophene", "c1ccc2c(c1)sc1ccsc12"],
+  ["furo[3,2-b]thieno[2,3-e]pyridine", "n1c2ccoc2cc2sccc12"],
+  ["benzo[b]thieno[3,2-d]thiophene", "c1ccc2c(c1)sc1sccc12"],
+];
+
+describe("a fused name as the last part of another (P-25.3.1.3)", () => {
+  it.each(ON_FUSED)("reads %s", (name, smiles) => {
+    expect(read(name)).toEqual([identity(of(smiles)).text]);
+  });
+});
+
 describe("spiro names of ring systems (P-24.3 to P-24.7)", () => {
   it.each(READ)("%s: reads %s", (_, name, smiles) => {
     expect(read(name)).toEqual([identity(of(smiles)).text]);
