@@ -213,7 +213,7 @@ describe("the name written", () => {
   });
   it("is refused in words", () => {
     const none = (s: string) => { const w = written(s); return "none" in w ? w.none : w.name; };
-    expect(none("C1CC2C(C1)C3CCC2C3")).toBe("tricyclo[5.2.1.0^2,6]decane");
+    expect(none("C1CC2C(C1)C3CCC2C3")).toBe("octahydro-1H-4,7-methanoindene");
     expect(none("C1COC2(O1)c1ccccc1C1(OCCO1)c1ccccc12")).toBe("Meno does not name this ring system yet.");
     expect(none("C[Se+](C)C")).toBe("Meno does not name ions yet.");
     expect(none("CC(=O)OC(C)=O")).toBe("Meno does not name anhydrides yet.");

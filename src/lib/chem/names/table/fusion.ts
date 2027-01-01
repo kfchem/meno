@@ -59,33 +59,34 @@ export const EPOXY = "epoxy";
 
 /**
  * Bridges between two places of a fused system (P-25.4.2): `els` from the first place on, `free`: its atoms may hold a double bond ("etheno",
- * and "metheno", -CH=, whose second place has it), `inside`: the word is of a bridge in brackets only, where "epi" is left out (P-25.4.2.3.1).
+ * and "metheno", -CH=, whose second place has it), `inside`: the word is of a bridge in brackets only, where "epi" is left out (P-25.4.2.3.1),
+ * `general`: another word is the preferred one (P-25.4.2.1.4), so that this is read and not written.
  */
-export const FUSED_BRIDGES: readonly { word: string; els: readonly string[]; free?: true; inside?: true }[] = [
+export const FUSED_BRIDGES: readonly { word: string; els: readonly string[]; free?: true; inside?: true; general?: true }[] = [
   { word: "methano", els: ["C"] },
   { word: "ethano", els: ["C", "C"] },
   { word: "propano", els: ["C", "C", "C"] },
   { word: "butano", els: ["C", "C", "C", "C"] },
   { word: "etheno", els: ["C", "C"], free: true },
   { word: "metheno", els: ["C"], free: true },
-  { word: "epimethanylylidene", els: ["C"], free: true },
-  { word: "methanylylidene", els: ["C"], free: true, inside: true },
+  { word: "epimethanylylidene", els: ["C"], free: true, general: true },
+  { word: "methanylylidene", els: ["C"], free: true, inside: true, general: true },
   { word: EPOXY, els: ["O"] },
   { word: "epidioxy", els: ["O", "O"] },
-  { word: "epithio", els: ["S"] },
+  { word: "epithio", els: ["S"], general: true },
   { word: "sulfano", els: ["S"] },
-  { word: "epidithio", els: ["S", "S"] },
+  { word: "epidithio", els: ["S", "S"], general: true },
   { word: "disulfano", els: ["S", "S"] },
-  { word: "episeleno", els: ["Se"] },
+  { word: "episeleno", els: ["Se"], general: true },
   { word: "selano", els: ["Se"] },
-  { word: "epimino", els: ["N"] },
+  { word: "epimino", els: ["N"], general: true },
   { word: "azano", els: ["N"] },
   { word: "diazano", els: ["N", "N"] },
   { word: "diazeno", els: ["N", "N"], free: true },
   { word: "silano", els: ["Si"] },
   { word: "oxy", els: ["O"], inside: true },
-  { word: "thio", els: ["S"], inside: true },
-  { word: "imino", els: ["N"], inside: true },
+  { word: "thio", els: ["S"], inside: true, general: true },
+  { word: "imino", els: ["N"], inside: true, general: true },
 ];
 /** The bridge that is a ring of benzene, the places it is held by in brackets before it: "[1,2]benzeno" (P-25.4.2.1.2). */
 export const BENZENO = "benzeno";
