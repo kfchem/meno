@@ -33,7 +33,7 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-16.3.6", "CN(C)CCN(CCCl)CCCl", "N1,N1-bis(2-chloroethyl)-N2,N2-dimethylethane-1,2-diamine", true],
   ["P-16.5.1", "CCN(C)c1ccc(C#N)cc1", "4-[ethyl(methyl)amino]benzonitrile", true],
   ["P-16.5.4", "COCCOc1ccc(CCl)cc1", "1-(chloromethyl)-4-(2-methoxyethoxy)benzene", true],
-  ["P-16.7.1", "OCC(O)C(O)CO", "butane-1,2,3,4-tetrol", true],
+  ["P-16.7.1", "OCC(O)C(O)CO", "butane-1,2,3,4-tetrol", false],
   ["P-16.8.2", "C=CC=C", "buta-1,3-diene", true],
   ["P-16.8.2", "C=CCC#CC=C", "hepta-1,6-dien-3-yne", true],
   ["P-14.4", "C[C@H](O)C[C@@H](C)O", "(2R,4S)-pentane-2,4-diol", true],

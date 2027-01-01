@@ -2,6 +2,7 @@
  * The name of a salt (P-65.6.2, P-77.1). An organic ion is named as the neutral compound it comes from, its ending changed for the ion's
  * (the rows of ./table/ions), and that name stands only where it is read back as the ion.
  */
+import { OXALIC_GROUP } from "./table/ions";
 import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { readName } from "./read";
@@ -40,8 +41,14 @@ const inorganic = () => (known ??= new Map(BESIDE_ORGANIC.flatMap((word) => { co
 const PREFIXES = TABLE.filter((r) => r.kind === "prefix" && r.status === "preferred" && r.structure !== "*[O-]" && /\[[OS]-\]/.test(r.structure ?? "")).flatMap((to) =>
   TABLE.filter((from) => from.kind === "prefix" && from.status === "preferred" && from.structure === neutral(to.structure)).map((from) => ({ at: new RegExp(`${from.apart ? "(^|[-([{])" : "()"}${from.word}(?!${to.word.startsWith(from.word) ? `${to.word[from.word.length]}|` : ""}idene)`, "g"), as: `$1${to.word}` })),
 );
+/** What is left of oxalic acid has no word for its ion in the rules: it is said by its two parts, in brackets, "2-[(carboxylatocarbonyl)amino]benzoate". Left as it is, and so without a name, behind a group that would then stand after it. */
+const OXALO = {
+  at: new RegExp(`\\(${OXALIC_GROUP.acid}([a-z]+)\\)|${OXALIC_GROUP.acid}`, "g"),
+  as: (all: string, more: string | undefined, at: number, name: string) =>
+    /[a-z]{3}/.test(name.slice(0, at)) && !/^[^a-z]*[ab]/.test(name) ? all : more ? `[(${OXALIC_GROUP.ion})${more}]` : `(${OXALIC_GROUP.ion})`,
+};
 /** A name with every acid's group on the parent said as its anion: "3-sulfopropanoate" as "3-sulfonatopropanoate". */
-const withAnions = (name: string) => PREFIXES.reduce((w, { at, as }) => w.replace(at, as), name);
+const withAnions = (name: string) => PREFIXES.reduce((w, { at, as }) => w.replace(at, as), name.replace(OXALO.at, OXALO.as));
 
 /** The parts of a structure that hang together, each with its atoms numbered anew. */
 export function partsOf(m: IdentityInput): IdentityInput[] {
