@@ -6,7 +6,7 @@ import { cipLabels } from "../cip";
 import { identity, type IdentityGroup, type IdentityInput } from "../identity";
 import { smilesWritten } from "../smiles";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
-import { derivedRead } from "./derive";
+import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
@@ -25,12 +25,13 @@ export function readName(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
-  const part = (text: string, role: Role, whole?: true) => {
-    const r = readPart(text, role, whole);
+  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens) => {
+    const r = readPart(text, role, whole, oxygens);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
+  const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
   /** What a name of several words is of, or null where it is no such name. */
-  const several = (text: string): ReturnType<typeof derivedRead> => derivedRead(text, whole) ?? saltRead(text, (of, role, plain) => (role === "compound" && derivedRead(of, whole)) || part(of, role, plain));
+  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" && derived(of)) || part(of, role, plain));
   const whole = (text: string) => several(text) ?? part(text, "compound");
   const made = several(name);
   const read = !made ? readPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
@@ -47,8 +48,8 @@ function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
   return [...readings.values()];
 }
 
-/** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets. */
-function readPart(name: string, role: Role, plain = false): NameRead {
+/** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets; `oxygens`: put on it. */
+function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
@@ -88,7 +89,7 @@ function readPart(name: string, role: Role, plain = false): NameRead {
     if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
     throw e;
   }
-  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(p, name)])));
+  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(oxygens ? oxidized(p, oxygens, name) : p, name)])));
   if (readings.length) return { readings };
   const e = why! as NotBuilt;
   return stopped(e.message, e.at, e.to);

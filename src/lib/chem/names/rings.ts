@@ -109,7 +109,8 @@ function bonded(word: string, ring: readonly string[], high: ReadonlyMap<number,
   const said = (i: number) => `${i + 1}${high.has(i) ? LAMBDA + high.get(i) : ""}`;
   const places = /^([\d,]+)-/.exec(word);
   if (places) return `${places[1].split(",").map((l) => said(Number(l) - 1)).join(",")}-${word.slice(places[0].length)}`;
-  return ring.filter((el) => el !== "C").length === 1 ? `${[...high.keys()].map(said).join(",")}-${word}` : null;
+  // (a kept word has one numbering, so that its places need not be said: "1\u03bb6-thiomorpholine")
+  return ring.filter((el) => el !== "C").length === 1 || RINGS.some((r) => r.word === word && r.status === "preferred") ? `${[...high.keys()].map(said).join(",")}-${word}` : null;
 }
 
 /** A single ring's word, its double bonds as many as it can have or (`saturated`) none: a kept one, or one of table 2.5. */

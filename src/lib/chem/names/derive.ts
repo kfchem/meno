@@ -1,10 +1,11 @@
 /**
  * Names of two words, the second saying what is made from the compound of the first: the oxime and the hydrazones of a ketone or an aldehyde
- * (P-68.3.1), an oxide (P-62.5, P-63.5), the anhydride of an acid or of two (P-65.7), an ester after its acid ("acetic acid ethyl ester") or
+ * (P-68.3.1), an oxide (P-62.5, P-63.5), its places given or not ("thiane 1,1-dioxide"), the anhydride of an acid or of two (P-65.7), an ester after its acid ("acetic acid ethyl ester") or
  * after its alcohol ("ethane-1,2-diol diacetate"), an acetal (P-66.6.5.1.1), a hydrate (P-14.8.2). The compound is read by its own name, then changed; where
  * it has no one place for the change, the reading stops.
  */
 import { identity, type IdentityInput } from "../identity";
+import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
 import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
@@ -55,6 +56,40 @@ function onNitrogen(m: IdentityInput): IdentityInput | null {
   return added({ ...m, atoms: m.atoms.map((a, i) => (i === n ? { ...a, charge: 1 } : a)) }, [{ el: "O", hs: 0, charge: -1 }], [{ a: n, b: m.atoms.length, order: 1 }]);
 }
 
+/** The oxygens of an oxide by the places before the word, and where that stands in the name. */
+export type Oxygens = { locants: string[]; at: number; to: number };
+
+/** "1,1-dioxide", the last word of a name. */
+function oxygensAt(words: Words, at: number, before: string): Oxygens | { stopped: Stop } | null {
+  const [places, to] = [words.locants(at), words.text.low.length];
+  if (!places || places.added.length || !places.locants.every((l) => /^\d/.test(l))) return null;
+  const n = [{ n: 1, end: places.end }, ...words.times(places.end)].find((t) => words.at(t.end, "derivative").some((f) => f.row === OXIDE && f.end === to))?.n;
+  if (!n) return null;
+  return n === places.locants.length ? { locants: places.locants, at, to } : { stopped: { said: say.groupsForPlaces(n, places.locants.length, before), at, to } };
+}
+
+/**
+ * The oxygens on the places given: one or two on sulfur or selenium with two bonds (P-63.6), one on phosphorus with three, one on a nitrogen without
+ * hydrogen that has three bonds and is no amide's (P-62.5). Any other place cannot take it.
+ */
+export function oxidized(p: Piece, { locants, at, to }: Oxygens, name: string): Piece {
+  const [atoms, bonds] = [p.atoms.map((a) => ({ ...a })), p.bonds.slice()];
+  const of = (i: number) => p.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
+  for (const l of new Set(locants)) {
+    const i = p.places.get(l);
+    if (i == null) throw new NotBuilt(say.noPlace(l, name), at, to);
+    const [n, atom, on] = [locants.filter((x) => x === l).length, atoms[i], of(i)];
+    const single = on.every((b) => b.order === 1);
+    const chalcogen = /^(S|Se)$/.test(atom.el) && n <= 2 && on.length === 2 && single;
+    const phosphorus = atom.el === "P" && n === 1 && on.length === 3 && single;
+    const nitrogen = atom.el === "N" && n === 1 && on.reduce((sum, b) => sum + b.order, 0) === 3 && on.every((b) => b.order < 3) && (!single || !on.some((b) => of(b.to).some((x) => x.order === 2 && p.atoms[x.to].el !== "C")));
+    if (atom.h || atom.charge || !(chalcogen || phosphorus || nitrogen)) throw new NotBuilt(say.noOxide(l, name), at, to);
+    if (nitrogen) atom.charge = 1;
+    for (let k = 0; k < n; k++) bonds.push({ a: i, b: atoms.push({ el: "O", h: 0, charge: nitrogen ? -1 : 0 }) - 1, order: nitrogen ? 1 : 2 });
+  }
+  return { ...p, atoms, bonds };
+}
+
 /** The hydroxy groups of the carboxylic and sulfonic acids in it. */
 const acidic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => /^[CS]$/.test(m.atoms[n.to].el) && near(m, n.to).some((x) => x.order === 2 && m.atoms[x.to].el === "O")));
 
@@ -86,14 +121,16 @@ function within(m: IdentityInput): IdentityInput | null {
 
 const once = (ways: IdentityInput[]) => [...new Map(ways.map((w) => [identity(w).text, w])).values()];
 
-/** What a name of two such words is of, or null where the last word is no such word. `read`: the name of a compound, with its structures. */
-export function derivedRead(name: string, read: (text: string) => Read): Read | null {
+/** What a name of two such words is of, or null where the last word is no such word. `read`: the name of a compound, with its structures; `placed`: with oxygens on places of its parent. */
+export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens) => Read): Read | null {
   const text = textOf(name);
   const last = text.as.lastIndexOf(" ") + 1;
   if (!last) return null;
   const words = new Words(text);
   const row = words.at(last, "derivative").find((f) => f.end === name.length)?.row;
   const before = name.slice(0, last - 1);
+  const oxygens = row ? null : oxygensAt(words, last, before);
+  if (oxygens) return "stopped" in oxygens ? oxygens : placed(before, oxygens);
   if (!row || row === HYDRATE) return numbered(words, last, before, read);
   if (row === MONOHYDRATE) return hydrated(read(before), 1);
   const stopped = (r: { stopped: Stop }, from = 0): Read => ({ stopped: { said: r.stopped.said, at: Math.min(r.stopped.at + from, last - 1), to: Math.min(r.stopped.to + from, last - 1) } });
