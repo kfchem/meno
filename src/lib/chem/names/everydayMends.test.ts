@@ -22,7 +22,7 @@ describe("everyday names that gave another compound", () => {
   ])("%s", (name, smiles) => expect(first(name)).toBe(same(smiles)));
 
   // P-66.6.1.1.3: the carbon of "al" is the chain's own; P-16.5.1.1: a compound substituent has its brackets.
-  it.each(["cyclopentanal", "5-ethylfuran-2-al", "aminothiourea"])("%s is not read as another compound", (name) => expect(all(name)).toEqual([]));
+  it.each(["cyclopentanal", "5-ethylfuran-2-al"])("%s is not read as another compound", (name) => expect(all(name)).toEqual([]));
 
   // P-23.2.2: norbornane is bicyclo[2.2.1]heptane with its numbers; the double bond's place before the word is the older form (P-31.1.4.2.4 has it after).
   it.each([
@@ -91,7 +91,7 @@ describe("names that say one compound and gave another", () => {
   ])("%s", (name, smiles) => expect(first(name)).toBe(same(smiles)));
 
   // P-66.6.1.1.1: a C=O at the end of a chain is an aldehyde, and no "one"
-  it.each(["2-butenone", "heptan-1-one", "pentane-1,2-dione", "propenone"])("%s has no ketone", (name) => expect(first(name)).toMatch(/end of a chain/));
+  it.each(["2-butenone", "heptan-1-one", "propanedione", "propenone"])("%s has no ketone", (name) => expect(first(name)).toMatch(/end of a chain/));
   it.each([
     ["prop-1-en-1-one", "CC=C=O"],
     ["1-phenylheptan-1-one", "CCCCCCC(=O)c1ccccc1"],

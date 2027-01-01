@@ -123,6 +123,12 @@ const CARBONYL: Row[] = [
   old("succinonitril(e)", "functional", "N#CCCC#N", "P-66.5.1.2.1", ["", "", "2", "3", "", ""]),
   old("acrylamid(e)", "functional", "NC(=O)C=C", "P-66.1.1.1.2.1", ["N", "", "", "2", "3"]),
   old("caprolactam", "functional", "O=C1NCCCCC1", "P-66.1.5.1", ["", "", "N", "", "", "", "", ""]),
+  old("selenourea", "functional", "NC(=[Se])N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
+  old("thioformamide", "functional", "NC=S", "P-66.1.4.1.2", ["N", "", ""]),
+  old("thioacetamide", "functional", "NC(=S)C", "P-66.1.4.1.2", ["N", "", "", "2"]),
+  old("thiobenzamide", "functional", "NC(=S)c1ccccc1", "P-66.1.4.1.2", ["N", "", "", "1", "2", "3", "4", "5", "6"]),
+  old("semicarbazide", "functional", "NNC(=O)N", "P-68.3.1.2.4", ["1", "2", "3", "", "4"]),
+  old("thiosemicarbazide", "functional", "NNC(=S)N", "P-68.3.1.2.4", ["1", "2", "3", "", "4"]),
   old("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   old("oxalyl chlorid(e)", "functional", "ClC(=O)C(=O)Cl", "P-65.5.1", undefined, none),
   old("tosyl chlorid(e)", "functional", "ClS(=O)(=O)C1=CC=C(C)C=C1", "P-65.5.1", undefined, none),
@@ -239,10 +245,17 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
   methylthioadenosine: "5'-S-methyl-5'-thioadenosine", ribosylthymidine: "5-methyluridine",
   methyllysine: "N6-methyllysine", dimethyllysine: "N6,N6-dimethyllysine", acetyllysine: "N6-acetyllysine", nitroarginine: "Nomega-nitroarginine", farnesylcysteine: "S-farnesylcysteine", geranylgeranylcysteine: "S-geranylgeranylcysteine",
   phenylethanolamine: "2-amino-1-phenylethan-1-ol", "n-methylphenylethanolamine": "2-(methylamino)-1-phenylethan-1-ol", chloroethylcyclohexylnitrosourea: "lomustine", phenylmethylpyrazolone: "5-methyl-2-phenyl-2,4-dihydro-3H-pyrazol-3-one", "octyl methoxycinnamate": "2-ethylhexyl 4-methoxycinnamate",
+  diethylthiourea: "1,3-diethylthiourea", dibutylthiourea: "1,3-dibutylthiourea", diphenylthiourea: "1,3-diphenylthiourea",
   trioxazine: "trimetozine", thioxolone: "tioxolone", dithianone: "dithianon",
 };
 /** A group and "thio" with no bracket, before a name whose oxygen "thio" changes too: "propylthiouracil" is propyl on thiouracil, and could be propylthio on uracil (P-16.5.1.1). */
-export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thio(?:uracil|urea|formamide|acetamide|benzamide)/;
+export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thiouracil/;
+/** Names of their own that begin with "thio" (P-66.1.4.1.2, P-66.1.6.1.3): a group before one is on it, as another on its "thio" would have brackets (P-16.5.1.1). */
+export const THIO_WORDS = /^(?:thio|seleno)(?:urea|formamide|acetamide|benzamide|semicarbazide|barbituric)/;
+/** The one of them that is a chain an alkyl group would make longer. */
+export const THIO_CHAIN = /acetamide$/;
+/** A ring's group without the place it is held by, where "thio" and phenyl say a whole compound: "4-methylthiophenyl" is 4-(methylthio)phenyl. */
+export const THIOPHENYL = "thiophenyl";
 
 /** What an acid and an alcohol, or an aldehyde or a ketone and two of an alcohol, give, the alcohol's group before the word. */
 export const ESTER = old("ester", "derivative", "*O*", "P-65.6.3.3.1");
