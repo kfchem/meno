@@ -24,6 +24,8 @@ function shown(row: Row): [string, string] | null {
   if (row.kind === "prefix" && row.isomers) return null;
   if (row.kind === "prefix" && row.needs) {
     const [, atom, rest] = /^\*(\[\w+\]|[A-Z])(.*)$/.exec(row.structure!)!;
+    // (the group is on the second of two oxygens in a row)
+    if (row.locants![1] === "*") return [`[(1-chloroethyl)${row.word}]cyclopentane`, `C1(CCCC1)${atom}${rest}C(C)Cl`];
     return [`[(1-chloroethyl)${row.word}]cyclopentane`, `C1(CCCC1)${atom.replace("H]", "]")}(C(C)Cl)${rest}`];
   }
   if (row.kind === "prefix" && row.structure?.startsWith("*#")) return [`${row.word}methane`, row.structure.replace("*", "C")];

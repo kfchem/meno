@@ -370,6 +370,14 @@ function configured(p: Piece, name: string): Lettered {
   });
   const set: { m: Mark; atom?: number; bond?: number }[] = [];
   const marks = p.marks.filter((m) => /^[RSrsEZ]$/.test(m.label));
+  /** Whether a sign of a smaller part, one without a place that has only this to stand on or one with its place, is on it. */
+  const saidWithin = (whole: Mark, f: { atom?: number; bond?: number }): boolean =>
+    marks.some((m) => {
+      if (m === whole || (m.label === "E" || m.label === "Z") !== (f.bond != null)) return false;
+      const ends = f.bond != null ? [draft.bonds[f.bond].a, draft.bonds[f.bond].b] : [f.atom!];
+      if (m.atom != null) return ends.includes(m.atom) && (m.next == null || ends.includes(m.next));
+      return m.to - m.from < whole.to - whole.from && ends.every((a) => inside(m, a));
+    });
   for (const m of marks) {
     const onBond = m.label === "E" || m.label === "Z";
     let found: { m: Mark; atom?: number; bond?: number } | undefined;
@@ -381,8 +389,10 @@ function configured(p: Piece, name: string): Lettered {
       const all = onBond
         ? draft.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && says({ bond: i }) ? [{ m, bond: i }] : []))
         : draft.atoms.flatMap((_, i) => (inside(m, i) && centre(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
-      if (all.length > 1) stop(say.manyCentres(m.label));
-      found = all[0];
+      // (a part in brackets that says its own, P-91.2.1.1, leaves the sign before the whole to what is not said yet)
+      const open = all.length > 1 ? all.filter((f) => !saidWithin(m, f)) : all;
+      if (open.length > 1) stop(say.manyCentres(m.label));
+      found = open[0];
     }
     if (!found) return stop(say.notACentre(m.label, m.locant));
     const twice = set.find((s) => s.atom === found!.atom && s.bond === found!.bond && s.m.label !== m.label);

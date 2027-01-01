@@ -42,8 +42,8 @@ for (const row of TABLE)
 const bothOf = (hand: string) => [hand, hand.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R"))];
 /** A word of two mirror images as each of them; any other as it is. */
 const bothHands = (f: Found): Found[] => (f.row.related ? bothOf(f.row.related).map((marks) => ({ ...f, row: { ...f.row, marks } })) : [f]);
-/** A place with a bonding number behind it: "1\u03bb6", "1lambda^6". */
-const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(\\d))?([,-])`, "y");
+/** A place with a bonding number behind it: "1\u03bb6", "1lambda^6", "1lambda(6)". */
+const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(\\d|\\(\\d\\)))?([,-])`, "y");
 
 /** A list of locants and the hyphen after it; the letters of a side chain may be spelled. */
 const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
@@ -52,7 +52,7 @@ const LETTER = `(?:${Object.keys(NITROGEN_LETTERS).join("|")}|[\u03b1-\u03c9])`;
 const ON_NITROGEN = new RegExp(`^N[\\^(-]*(${LETTER})\\)?$`);
 const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N${NITROGEN_LETTERS[letter] ?? letter}`);
 const ON_OXYGEN = /(\d+'*(?:,\d+'*)*)-O-/y;
-const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
+const LOCANTS = new RegExp(/(?:(?:[NOSP]\(\d+\)(?=[,-])|[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
 
 /** R, S, E and Z with their places, and the sides of a steroid: "(3beta,20R)-". */
 const MARK = "(?:(?:\\d+[a-z]?'*)?[RSrsEZ]|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
@@ -130,7 +130,7 @@ export class Words {
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
     const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
+    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^([NOSP])\((\d+)\)$/, "$1$2")).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
   }
 
   /** Places of a ring's atoms of which one at least has a bonding number that is not the usual one (P-14.1.3): "1\u03bb6,2-". */
@@ -141,7 +141,7 @@ export class Words {
       const m = BONDED.exec(this.text.low);
       if (!m) return null;
       locants.push(m[1]);
-      if (m[2]) high.push([m[1], Number(m[2])]);
+      if (m[2]) high.push([m[1], Number(m[2].replace(/\D/g, ""))]);
       end += m[0].length;
       if (m[3] === "-") return high.length ? { locants, high, end } : null;
     }
