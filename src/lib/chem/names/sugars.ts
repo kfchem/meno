@@ -20,11 +20,11 @@ const oneOf = (words: Readonly<Record<string, unknown>>) => Object.keys(words).s
 const ANOMER = "(?:(alpha|beta|[\u03b1\u03b2ab])[- ]?|(?:alpha|\u03b1),(?:beta|\u03b2)-)?";
 const HANDED = `[DL][- ]?(?:${oneOf(PREFIXES)})-`;
 /** An alditol's end (P-102.5.6.5), and those of the acids (P-102.5.6.6) with their salts, esters, amides and lactones; "ic_acid" is one word here. */
-const ACID_ENDS = "osyl(?:ur)?on(?:ic_acid|ate)|(?:os)?(?:ur)?onosyl|itol|(?:osid)?uron(?:ic_acid|ate|amide)|uronide|(?:os(?:id)?)?on(?:ic_acid|ate|amide)|ono-1,\\d-lactone|ar(?:ic_acid|ate)";
+const ACID_ENDS = "osyl(?:ur)?on(?:ic_acid|ate|amide)|(?:os)?(?:ur)?onosyl|itol|(?:osid)?uron(?:ic_acid|ate|amide)|uronide|(?:os(?:id)?)?on(?:ic_acid|ate|amide)|ono-1,\\d-lactone|ar(?:ic_acid|ate)";
 const ENDS = `(?:o(${oneOf(SUGAR_RINGS)}))?(os(?:e|ide|yl(?:amine)?)|osamin(?:e|ide|yl)|${ACID_ENDS})`;
 const END = `${ENDS}$`;
 /** An acid's group, by the name of the rule and by the shorter one (the acids: P-102.5.6.6.3, P-102.5.6.6.4): "glucopyranosyluronic acid" and "glucopyranuronosyl". */
-const ACID_GROUP = /^(?:osyl(?:ur)?on(?:ic_acid|ate)|(?:os)?(?:ur)?onosyl)$/;
+const ACID_GROUP = /^(?:osyl(?:ur)?on(?:ic_acid|ate|amide)|(?:os)?(?:ur)?onosyl)$/;
 const KEPT = new RegExp(`(?:^|[- ])${ANOMER}([DL])[- ]?(${oneOf(KEPT_SUGARS)})${END}`);
 const MADE = new RegExp(`(?:^|[- ])((?:${HANDED})*?)${ANOMER}((?:${HANDED})+)(${oneOf(CHAINS)})(?:-(\\d)-en)?(?:-(\\d)-ul|(ul))?${END}`);
 const ESTERS: Readonly<Record<string, string>> = { ...SUGAR_ESTERS, ...INORGANIC };
@@ -168,7 +168,7 @@ const some = (lines: string[]) => (lines.length ? lines : null);
 export function sugarNamed(typed: string, of: Of, anion = false, plain: Of = of): Read | null {
   // (a name as it begins a line, "D-Glucose", "Sucrose": D, L, O and N stay as they are)
   let text = sialic(textOf(typed).as.replace(/^\(([DL])\)-/, "$1-").replace(CAPITAL, (_, before: string, c: string) => before + c.toLowerCase()).replace(/ic acid(?=$|\)?-\(\d->|\)?-\(\d\u2192)|(?<=osyluron)ic acid(?=\))/g, "ic_acid").replace(new RegExp(`-?(?:([DL])-)?${GLUCITOL}$`), (_, hand: string | undefined, at: number) => `${at ? "-" : ""}${hand ?? "D"}-glucitol`));
-  text = IN_USE.reduce((t, [as, is]) => t.replace(as, is as string), text);
+  text = esterGroups(IN_USE.reduce((t, [as, is]) => t.replace(as, is as string), text));
   many = (text.match(UNRINGED) ?? []).length >= MANY_SUGARS;
   try {
     const meso = text.startsWith("meso-") ? text.slice(5) : null;
@@ -309,7 +309,10 @@ function amines(s: Sugar, of: Of): string[] | null {
  * glycoside's, and the ester's group where it is not; both where the glycoside is in brackets, "ethyl (methyl ...pyranosid)uronate" (P-102.5.6.6.4.3).
  */
 function acids(text: string, of: Of, anion: boolean): string[] | null {
-  const held = /^(?:(.+) )?\((.+osid)\)((?:ur)?on(?:ate|amide))$/.exec(text);
+  // (the ester's group is the first word; the glycoside's own, and those of a row, stand in the brackets)
+  const alone = /^(\(.+osid\))((?:ur)?on(?:ate|amide))$/.exec(text);
+  const inside = alone && unwrapped(alone[1]);
+  const held = inside && inside !== alone[1] ? [text, undefined, inside, alone[2]] : /^(.+?) \((.+osid)\)((?:ur)?on(?:ate|amide))$/.exec(text);
   const s = parent(held ? held[2] + held[3] : text);
   if (!s || !(s.acids.length || s.lactone) || ACID_GROUP.test(s.end)) return null;
   const word = s.front.lastIndexOf(" ");
@@ -328,6 +331,37 @@ function acids(text: string, of: Of, anion: boolean): string[] | null {
   return some(aglycones.flatMap((g) => acyls.flatMap((acyl) => forms(s, n.rest, of, { acyl, ...(g === undefined ? {} : { group: g }) }) ?? [])));
 }
 
+/** The ester's word of an acid that is a group in a row, one word with it: "(methyl beta-D-glucopyranosyluronate)-(1->4)-" (2-Carb-22.2, 2-Carb-37.2). */
+function esterGroups(text: string): string {
+  let made = text;
+  for (const m of text.matchAll(/osyl(?:ur)?onate\)(?=-\(\d(?:->|\u2192)\d\))/g)) {
+    let depth = 1;
+    for (let i = m.index - 1; i >= 0 && depth; i--) {
+      depth += made[i] === ")" ? 1 : made[i] === "(" ? -1 : 0;
+      if (made[i] === " " && depth === 1) made = `${made.slice(0, i)}_${made.slice(i + 1)}`;
+    }
+  }
+  return made;
+}
+
+/** A row whose last sugar is an acid in brackets, with these opened, "(...)-(1->4)-(methyl ...osyluronate)" (2-Carb-37.2), and the group of that acid's ester. */
+function opened(text: string): { text: string; ester: string } {
+  const plain = unwrapped(text);
+  let from = 0;
+  if (plain.endsWith(")")) {
+    let depth = 0;
+    for (from = plain.length; from > 0;) {
+      from--;
+      depth += plain[from] === ")" ? 1 : plain[from] === "(" ? -1 : 0;
+      if (!depth) break;
+    }
+    if (!plain.slice(0, from).endsWith(")-")) return { text: plain, ester: "" };
+  }
+  const own = from ? plain.slice(from + 1, -1) : plain;
+  const word = /^([^_]+)_(.+onate)$/.exec(own);
+  return { text: plain.slice(0, from) + (word ? word[2] : own), ester: word ? word[1] : "" };
+}
+
 /** A text without the brackets that hold all of it. */
 function unwrapped(text: string): string {
   let depth = 0;
@@ -343,8 +377,12 @@ const fromHolder = (ways: readonly IdentityInput[], holder: Holder) => some(ways
 /** A group's line from the atom that is joined, `bonds` of it free: a sugar without its OH, or any other by the names' reader. */
 export function group(text: string, bonds: 1 | 2, of: Of): string[] | null {
   const plain = unwrapped(text);
-  const s = bonds === 1 ? parent(plain) : null;
-  if (s && isGroup(s)) return forms(s, s.front, of, { exo: "" });
+  const row = opened(text);
+  const s = bonds === 1 ? parent(row.text) : null;
+  if (s && isGroup(s)) {
+    const acyls = row.ester ? group(row.ester, 1, of)?.map((l) => `O${branch(l)}`) : /amide$/.test(s.end) ? ["N"] : null;
+    return row.ester && !acyls ? null : acyls ? some(acyls.flatMap((acyl) => forms(s, s.front, of, { exo: "", acyl }) ?? [])) : forms(s, s.front, of, { exo: "" });
+  }
   const base = bonds === 1 ? BASE_GROUP.exec(plain) : null;
   if (base) {
     const word = BASES.some((b) => b.word === `${base[1]}(e)`) ? `${base[1]}e` : base[1];
@@ -611,7 +649,7 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   };
   const items: RegExpExecArray[] = [];
   const joined = (donor: string, from: string, to: string): boolean => {
-    const own = parent(donor.replace(/^\((.*)\)$/, "$1"));
+    const own = parent(opened(donor).text);
     const lines = own && own.carbonyl === +from ? group(donor, 1, of) : null;
     if (lines) each(lines, (w, l) => onOxygen(s, w, +to, l));
     return !!lines;

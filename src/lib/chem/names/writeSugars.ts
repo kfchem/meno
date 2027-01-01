@@ -53,7 +53,7 @@ export function sugarDrafted(m: IdentityInput, groups: () => Groups): { names: s
     }
   };
   const made = drafted(units);
-  // (two acids in brackets one after the other are not read back: the acids of ketoses are then groups on the other sugars)
+  // (where a row has no name with the acids of ketoses in it, or one that does not read back, these are groups on the other sugars)
   const others = units.filter(([u]) => !u.ulosonic);
   const second = others.length && others.length < units.length ? drafted(others) : made;
   if (second === made || "none" in second) return made;
@@ -337,12 +337,15 @@ class Sugars {
     }).join("");
   }
 
-  /** A sugar as a group, without those on it: an acid has the word of its acid after the group's, the whole in brackets (2-Carb-37.2). */
+  /** A sugar as a group, without those on it: an acid has the word of its acid after the group's, with its ester's group before, the whole in brackets (2-Carb-22.2, 2-Carb-37.2). */
   private residue(u: Unit): string {
     if (u.kind !== "ose" || u.exo === null) none(say.sugarGroup);
     if (!u.uronic && !u.ulosonic) return this.own(u, END.osyl);
     const { amide, ester } = this.acid(u);
-    if (amide || ester) none(say.sugarGroup);
+    if (amide || ester) {
+      const end = u.uronic ? (amide ? END.osyluronamide : END.osyluronate) : amide ? END.osylonamide : END.osylonate;
+      return `(${ester && `${ester} `}${this.own(u, end)})`;
+    }
     return this.neuraminic(u, NEU5AC.group) ?? `(${this.own(u, u.uronic ? END.osyluronicAcid : END.osylonicAcid)})`;
   }
 
@@ -417,13 +420,19 @@ class Sugars {
     return [`${aglycone} ${this.core(u, amide ? END.osiduronamide : END.osiduronicAcid)}`];
   }
 
-  /** The group a glycoside is named with: no larger than the sugars, and without a class senior to a hydroxy compound (P-102.6.1.2). */
+  /**
+   * The group a glycoside is named with: no larger than the sugars, and without a class senior to a hydroxy compound (P-102.6.1.2). A uronic
+   * acid is senior itself to all but another acid, and a group of any size stands before its name (2-Carb-22.1, P-41).
+   */
   private aglycone(r: number, u: Unit): string {
     const held = [r];
     for (const x of held) for (const y of this.near[x]) if (y.to !== u.exo && !held.includes(y.to)) held.push(y.to);
-    const senior = (x: number) => this.m.atoms[x].el === "C" && this.near[x].some((y) => y.order > 1 && /^[ONS]$/.test(this.m.atoms[y.to].el));
+    const { amide, ester } = this.acid(u);
+    const acid = (u.uronic || u.ulosonic) && !amide && !ester;
+    const to = (x: number, multiple: boolean) => this.near[x].some((y) => y.order > 1 === multiple && /^[ONS]$/.test(this.m.atoms[y.to].el) && (multiple || !this.beyond(y.to, x).length));
+    const senior = (x: number) => (acid ? to(x, true) && to(x, false) && this.m.atoms[x].el !== "N" : this.m.atoms[x].el === "C" && to(x, true));
     const size = 2 * this.units.reduce((k, w) => k + w[0].at.length - 1, 0);
-    if (held.length > size || held.some((x) => senior(x) || this.unitAt(x))) none(say.onAglycone);
+    if ((held.length > size && !acid) || held.some((x) => senior(x) || this.unitAt(x))) none(say.onAglycone);
     return this.say.part(r, u.exo!).text;
   }
 }

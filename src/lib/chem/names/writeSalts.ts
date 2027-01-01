@@ -11,6 +11,7 @@ import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
 import { KEPT_HYDROGEN } from "./table/others";
 import { ADDUCT, BESIDE_ORGANIC, HYDRATES } from "./table/simple";
+import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
 import { withoutHydrogens } from "./writeNucleosides";
 import type { Row } from "./table";
@@ -20,7 +21,7 @@ export type Charges = boolean | "cations";
 /** A structure as the choice of a parent sees it: `within`, the ring that is the parent whatever the others are; `prefixed`, every group of it said before the parent, for a class that stands before them all. */
 export type Likeness = IdentityInput & { within?: readonly number[]; prefixed?: boolean };
 type Times = (n: number, grouped?: boolean) => string;
-type Draft = (input: IdentityInput, fourOnN?: Charges, seen?: Likeness) => { name: string; sure: boolean } | { none: string };
+type Draft = (input: IdentityInput, fourOnN?: Charges, seen?: Likeness) => { name: string; sure: boolean; of?: string } | { none: string };
 type Named = { word: string; row?: Row; sure: boolean };
 
 const full = (w: string) => w.replace(/\((\w)\)/g, "$1");
@@ -51,6 +52,8 @@ const OXALO = {
   as: (all: string, more: string | undefined, at: number, name: string) =>
     /[a-z]{3}/.test(name.slice(0, at)) && !/^[^a-z]*[ab]/.test(name) ? all : more ? `[(${OXALIC_GROUP.ion})${more}]` : `(${OXALIC_GROUP.ion})`,
 };
+const NEU5AC_GROUP = new RegExp(`${NEU5AC.before}(${Object.values(ANOMERS).join("|")})${NEU5AC.group}`, "g");
+const ACIDS_IN_ROW = /osyl(ur|)onic acid\)/g;
 /** A name with every acid's group on the parent said as its anion: "3-sulfopropanoate" as "3-sulfonatopropanoate". */
 const withAnions = (name: string) => PREFIXES.reduce((w, { at, as }) => w.replace(at, as), name.replace(OXALO.at, OXALO.as));
 
@@ -138,6 +141,15 @@ function endedAsAnions(name: string, charges: number, times: Times): string[] {
   const ends = ENDINGS.flatMap(({ from, to }) => (name.endsWith(from) && to.ion !== "cation" ? [name.slice(0, -from.length) + full(to.word)] : []));
   for (let k = charges - 1; k > 0; k--) for (const word of [anionOf(name, k, times), withoutHydrogens(name, k)]) if (word) ends.push(word);
   return ends.map(withAnions);
+}
+
+/** The acids of a sugar's name as their anions: the groups on its oxygens and nitrogen (2-Carb-24.2, 2-Carb-24.3), the acids in its row (2-Carb-37.2) and the one at its end, all of a kind or none. */
+function sugarAnions(name: string): string[] {
+  const inRow = name.replace(NEU5AC_GROUP, (_, anomer: string) => `(${NEU5AC.rule(anomer)}${SUGAR_ENDS.osylonate.replace("%", NEU5AC.ring)})`).replace(ACIDS_IN_ROW, (_, w: string) => (w === "ur" ? SUGAR_ENDS.osyluronate : SUGAR_ENDS.osylonate).replace("%", "") + ")");
+  // (a glycoside's in brackets, "(methyl ...osid)uronate", 2-Carb-22.2)
+  const ended = (w: string) => [w.replace(/^(.+osid)uronic acid$/, `($1)${SUGAR_ENDS.uronateAfter}`).replace(/onic acid$/, SUGAR_ENDS.onate)];
+  const made = [inRow, name].flatMap((w) => [...ended(w), w]);
+  return [...new Set([...made.map(withAnions), ...made])].filter((w) => w !== name);
 }
 
 /** The atoms of the ring system that `at` is in, or null. */
@@ -261,6 +273,7 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
   if (charged.length === 1 && half.length === 2 && reads(half.join(" "))) return { word: half.join(" "), sure: false };
   // (where acids of two kinds have lost their hydrons, those on the parent are prefixes, P-72.6.1)
   for (const word of endedAsAnions(made.name, charged.length, times)) if (readsAs(m, word, true)) return { word, sure: false };
+  if (made.of === "sugar") for (const word of sugarAnions(made.name)) if (readsAs(m, word, true)) return { word, sure: false };
   for (const { from, to } of ENDINGS) {
     if (!made.name.endsWith(from)) continue;
     const stem = made.name.slice(0, -from.length);

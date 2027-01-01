@@ -5,7 +5,7 @@ export const SUGAR_ENDS = {
   uronicAcid: "%uronic acid", uronate: "%uronate", uronamide: "%uronamide",
   osiduronicAcid: "%osiduronic acid", osid: "%osid", uronateAfter: "uronate", osiduronamide: "%osiduronamide",
   // (the groups of the acids, 2-Carb-22.2, and the acids of ketoses, 2-Carb-21)
-  osyluronicAcid: "%osyluronic acid", osylonicAcid: "%osylonic acid",
+  osyluronicAcid: "%osyluronic acid", osylonicAcid: "%osylonic acid", osyluronate: "%osyluronate", osylonate: "%osylonate", osyluronamide: "%osyluronamide", osylonamide: "%osylonamide",
   osonicAcid: "%osonic acid", osonate: "%osonate", osonamide: "%osonamide", osidonicAcid: "%osidonic acid", osidonamide: "%osidonamide",
   open: ["aldehydo-", "keto-"],
 } as const;
@@ -16,4 +16,4 @@ export const KEPT_ALDITOLS = ["fuc", "rhamn"];
 export const ANOMERS = { alpha: "\u03b1-", beta: "\u03b2-" };
 export const ARROW = "\u2192";
 /** N-Acetylneuraminic acid: the name made by the rule up to its end, and the kept one (2-Carb-14.2). */
-export const NEU5AC = { rule: (anomer: string) => `5-acetamido-3,5-dideoxy-D-glycero-${anomer}D-galacto-non-2-ul`, before: "N-acetyl-", group: "neuraminyl", acid: "neuraminic acid" };
+export const NEU5AC = { rule: (anomer: string) => `5-acetamido-3,5-dideoxy-D-glycero-${anomer}D-galacto-non-2-ul`, before: "N-acetyl-", ring: "opyran", group: "neuraminyl", acid: "neuraminic acid" };
