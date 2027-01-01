@@ -59,6 +59,8 @@ const CYCLO = word("ring");
 const PHENYL = TABLE.find((r) => r.kind === "prefix" && r.structure === "*C1=CC=CC=C1")!.word;
 /** The word of a group that says its own place, used where the groups on it have theirs (P-14.3.4.4): "hydrazinyl", but "2-phenylhydrazin-1-yl". */
 const placedWord = (row: Row) => TABLE.find((r) => r.kind === "prefix" && r.structure === row.structure && /-1-yl$/.test(r.word))?.word;
+/** Hydrazine, a parent numbered 1 and 2 (P-68.3.1.2.1). */
+const HYDRAZINE = TABLE.find((r) => r.structure === "NN" && r.rule === "P-68.3.1.2.1")!.word;
 const places = (row: Row | Kept) => (row.locants ?? []).some((l) => /^\d/.test(l));
 const bare = (w: string) => w.replace(/\(\w\)/, "");
 const full = (w: string) => w.replace(/\(([a-z])\)/g, "$1");
@@ -789,7 +791,8 @@ class Writer {
         }
       }
     }
-    if (!own && !mixed && (w.kind === "atom" || w.atoms.some((a) => this.m.atoms[a].el !== "C") || w.locants.some((l, i) => l !== String(i + 1)) || (w.kind === "ring" && w.atoms.some((a, i) => !this.near[a].some((n) => n.to === w.atoms[(i + 1) % size]) || this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2))))
+    const hydrazine = from == null && this.hydrazine(w);
+    if (!own && !mixed && !hydrazine && (w.kind === "atom" || w.atoms.some((a) => this.m.atoms[a].el !== "C") || w.locants.some((l, i) => l !== String(i + 1)) || (w.kind === "ring" && w.atoms.some((a, i) => !this.near[a].some((n) => n.to === w.atoms[(i + 1) % size]) || this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2))))
       throw new NoName(w.kind === "ring" ? say.noRing : say.noParent(this.m.atoms[w.atoms[0]].el));
     for (const a of own?.at ?? []) inside.add(a);
     // (urea, guanidine and oxamide the other way round, where that gives the groups on their two N the lower places, then the first cited: P-14.4 (f), (g))
@@ -837,6 +840,8 @@ class Writer {
     const openN = groups[0]?.carbon != null && spots.some((s) => s.locant.startsWith("N") && left(s.atom) > 0);
     // (where no place can be mistaken none is given: P-14.3.4.2, .4, .5, .6)
     const silent = !needed && (
+      // (both N held by a double bond: no group can be elsewhere, "(butan-2-ylidene)(cyclohexylidene)hydrazine", P-68.3.1.2.3.2)
+      (hydrazine && on.length === 2 && on.every((o) => this.near[o.atom].some((n) => n.to === o.to && n.order === 2))) ||
       (own?.row.kind === "functional" && own.row.substitution == null && free.length === 1 && !own.row.locants?.some((l) => /^[A-Z]/.test(l))) ||
       // (a chain of three with one double or triple bond has it at 1)
       (size === 3 && w.kind === "chain" && unsaturated.length === 1 && all === 1 && on.length === 0 && !suffix) ||
@@ -856,12 +861,12 @@ class Writer {
       if (these.length) endings.push({ word: word("unsaturated", order), n: these.length, locants: silent || (size === 2 && !needed) || (all === 1 && even) ? null : these.map((u) => u.locant) });
     }
     const contracted = end && !acyl && !own && !ring?.word && !endings.length && first === "1";
-    if (!endings.length && !own && !contracted && !(ring && !ring.unsaturated)) endings.push({ word: word("saturated"), n: 1, locants: null });
+    if (!endings.length && !own && !hydrazine && !contracted && !(ring && !ring.unsaturated)) endings.push({ word: word("saturated"), n: 1, locants: null });
     if (suffix) endings.push({ word: suffix.row.word, n: suffix.n, locants: atEnd || size === 1 || silent || (all === 1 && even) ? null : suffix.locants, added: ring?.added, ...this.endingIsotopes(ending, suffix.n) });
     if (end) endings.push({ word: end.word, n: 1, locants: contracted || size === 1 || silent || (acyl && (end.at === "end" || (all === 1 && even))) ? null : [first!], added: ring?.added });
-    const stem = own ? own.word : ring ? ring.before + ring.word : (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
+    const stem = own ? own.word : hydrazine ? HYDRAZINE : ring ? ring.before + ring.word : (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
     // (a free valence or a group of its own on a whole stem needs no vowel put in)
-    const core = contracted ? stem + end!.word : w.spiro && endings.length ? this.inBrackets(ring!, endings) : w.rings && endings.length ? this.enclosed(ring!, endings) : joined(stem, endings, !own && (!ring || ring.unsaturated));
+    const core = contracted ? stem + end!.word : w.spiro && endings.length ? this.inBrackets(ring!, endings) : w.rings && endings.length ? this.enclosed(ring!, endings) : joined(stem, endings, !own && !hydrazine && (!ring || ring.unsaturated));
     const spotsOn = spots.filter((s) => !end || s.atom !== from || s.locant === "N");
     // (every hydrogen there is to replace has the same group: dimethylformamide, P-66.1.1.3.1.1)
     const filled = !end && own?.row.kind === "functional" && !!own.row.locants?.some(Boolean) && own.row.locants.every((l) => !l || l.startsWith("N")) && on.length > 1 && spots.every((s) => !s.locant.startsWith("N") || !left(s.atom)) && new Set(on.map((o) => this.part(o.to, o.atom).text)).size === 1;
@@ -886,6 +891,11 @@ class Writer {
     const doubt = lone || dial || (!!end && !!ring && !fused && !w.rings && !cage && size > 3 && all === 1 && this.oneKind(w)) || (cage && !!own && size === 8 && all === 1) || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
     const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (groups.length > 0 || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
     return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+  }
+
+  /** Whether the unit is the two N of a hydrazine with carbon and hydrogen alone on them: with a nitroso or a sulfonyl group the compound has another name. */
+  private hydrazine(w: Way): boolean {
+    return w.kind === "chain" && w.atoms.length === 2 && w.atoms.every((a) => this.m.atoms[a].el === "N" && !this.m.atoms[a].charge && !this.four(a) && this.near[a].every((n) => (w.atoms.includes(n.to) ? n.order === 1 : this.m.atoms[n.to].el === "C")));
   }
 
   /** The symbols before an ending, where each of its groups has the same isotopes (P-82.2.2.2). */
