@@ -215,8 +215,8 @@ describe("a structure's two names, on Copy as name and on Add name", () => {
       await pressed(b);
       expect([took.mock.calls.length, onClose.mock.calls.length, b.getAttribute("aria-expanded")]).toEqual([0, 0, "true"]);
       const rows = at.all("button").filter((x) => [first, other].includes(x.textContent ?? ""));
-      // (the first on top, each cut short in its line and whole in its tip)
-      expect(rows.map((x) => [x.textContent, x.getAttribute("data-tip"), /truncate/.test(x.all("span")[0].getAttribute("class") ?? "")])).toEqual([[first, first, true], [other, other, true]]);
+      // (the first on top, each in two lines at most and whole in its tip)
+      expect(rows.map((x) => [x.textContent, x.getAttribute("data-tip"), /line-clamp-2/.test(x.all("span")[0].getAttribute("class") ?? "")])).toEqual([[first, first, true], [other, other, true]]);
       expect(rows.map((x) => x.nextSibling?.textContent ?? "")).toEqual(["", "Said of it."]);
       expect(broken(at)).toEqual([]);
       await pressed(rows[1]);

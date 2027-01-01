@@ -43,7 +43,7 @@ export default function NamesRow({ name, of, take, done }: { name: string; of: N
         <ChevronDownIcon aria-hidden className={`h-3.5 w-3.5 text-gh-gray transition-[transform,opacity] duration-150 ease-meno ${each ? "opacity-100" : "opacity-0"} ${each && open ? "rotate-180" : ""}`} />
       </button>
       <NoteComing said={none != null ? `No name: ${none}` : of && "said" in of ? of.said : null} />
-      {/* (as wide as the menu, never widening it: a long name is cut short, and whole in its tip) */}
+      {/* (as wide as the menu, never widening it: a name takes two lines at most, and is whole in its tip) */}
       <ChoicesEasing open={!!each && open} name={name} intoView className="w-0 min-w-full">
         {each?.map((o) => (
           <div key={o.name}>
@@ -51,9 +51,9 @@ export default function NamesRow({ name, of, take, done }: { name: string; of: N
               role="menuitem"
               data-tip={o.name}
               onClick={() => taken(o.name, o.kind)}
-              className="w-full h-8 pl-6 pr-3 flex items-center text-left whitespace-nowrap text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none"
+              className="w-full min-h-8 py-1.5 pl-6 pr-3 flex items-center text-left whitespace-normal text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none"
             >
-              <span className="min-w-0 truncate">{o.name}</span>
+              <span className="min-w-0 line-clamp-2 leading-5 [overflow-wrap:anywhere]">{o.name}</span>
             </button>
             {o.said && <div className="pl-6 pr-3 pb-1.5 -mt-1 text-[11px] leading-4 text-gh-gray whitespace-normal">{o.said}</div>}
           </div>
