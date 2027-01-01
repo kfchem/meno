@@ -55,3 +55,18 @@ describe("a fused system laid out and numbered (P-25.3.2.3, P-25.3.3.1)", () => 
     expect(byRule(els, bonds)).not.toBe(bonds.map((b) => [b.a, b.b].map((i) => els[i].replace("C", "") + own[i]).sort().join("-")).sort().join(" "));
   });
 });
+
+describe("a ring of eight as it is drawn for this, its slanting sides those of a ring of six (P-25.3.2.3.1)", () => {
+  const pairs = (said: string) => said.split(" ").map((p) => p.split("-").map(Number)).map(([a, b]) => ({ a, b }));
+  const beside = (said: string | undefined, el: string) => said?.split(" ").filter((b) => b.includes(el)).sort();
+  it("numbers 12H-dibenzo[d,g][1,3,2]dioxaphosphocine: O 5, P 6, O 7, and the carbon between the benzenes 12", () => {
+    const said = byRule([..."CCCCCCOPOCCCCCCC"], pairs("0-1 1-2 2-3 3-4 4-5 5-0 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-9 14-15 15-4"));
+    expect(beside(said, "O")).toEqual(["4a-O5", "7a-O7", "O5-P6", "O7-P6"]);
+    expect(said?.split(" ").filter((b) => b.split("-").includes("12")).sort()).toEqual(["11a-12", "12-12a"]);
+  });
+  // (three in a row would need a ring of six on its side; no ring is out of shape with two in a row, and that goes first, P-25.3.2.3.2)
+  it("numbers indolo[1,2-e][1,5]benzoxazocine from the indole's benzene: N 5, O 9", () => {
+    const said = byRule([..."CCCOCCCCCCCCCCCCCCN"], pairs("0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-4 9-10 10-11 11-12 12-13 13-14 14-15 15-16 16-17 17-12 17-18 18-10 18-0"));
+    expect([...beside(said, "N")!, ...beside(said, "O")!]).toEqual(["13b-N5", "4a-N5", "6-N5", "8-O9", "9a-O9"]);
+  });
+});
