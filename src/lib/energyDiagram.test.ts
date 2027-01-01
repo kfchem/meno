@@ -497,6 +497,8 @@ describe("an energy diagram: levels by a property, joined by properties, columns
     expect(levelNamer(T)(T.rows[0])).toBe("");
     expect(levelNamer(T, ["species", "path"])(T.rows[0])).toBe("a");
     expect(diagramOf(T, { levelsBy: "colour" })).toEqual({ why: 'Levels by names "colour", which no entry carries' });
+    // (a property named in other capitals than the entries' is that one: lib/nodes/names)
+    expect(diagramOf(T, { ...by, levelsBy: "Species\nPATH" })).toEqual(diagramOf(T, by));
   });
 
   it("joins each level to the levels a property names - the first names what comes before it, the rest what comes after - and puts the levels in columns from the reference, the direction kept", () => {
