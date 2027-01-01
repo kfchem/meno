@@ -11,13 +11,14 @@ import { act, useLayoutEffect } from "react";
 import { _roots, createRoot, extend } from "@react-three/fiber";
 import { Part, PointerPage } from "../../../../test/pointerPage";
 import { currentForm, RECORD } from "../../../../lib/fileForms";
-import { createWorkspaceDocument } from "../document";
+import { createWorkspaceDocument, nothingOnPage } from "../document";
 import { connectStoreToDocument, documentOf, EditorProvider, storeOf, useEditor } from "../store";
 import { flatMolfile } from "../chem/testdata/flatSeed";
 import { readRecord } from "../utils/copyPaste";
 import { processFileContent } from "../utils/io";
 import { putPointed } from "../utils/arrivalView";
-import { openGiven, openRecorded, putOpened, putSeveral, putStructure } from "../utils/readEach";
+import { workspaceText } from "../utils/workspace";
+import { openGiven, openRecorded, openSaved, openStructure, putAnswered, putOpened, putSeveral, putStructure } from "../utils/readEach";
 import type { Drawn } from "../store/types";
 import FitToContent2D from "./FitToContent2D";
 import { PanZoom2D } from "./PanZoom2D";
@@ -52,11 +53,12 @@ function nothingDrawn(domElement: object): object {
   return new Proxy({ render: none, getPixelRatio: () => 1, domElement, xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none } }, handler);
 }
 
-/** An empty page, 800 by 600 px at 20 px to a unit, its middle at 0, 0. */
-async function page() {
+/** An empty page, 800 by 600 px at 20 px to a unit, its middle at 0, 0 - or one `first` has put something on before its canvas is there. */
+async function page(first?: (store: Store) => Promise<unknown> | void) {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
+  await first?.(store);
   const root = async () => {
     const box = Object.assign(win.part(), { querySelectorAll: () => [] });
     const part = Object.assign(win.part(box), { width: 800, height: 600 });
@@ -274,17 +276,18 @@ describe("a file dropped on an empty page", () => {
       await done(() => store.getState().requestFit(true));
       await done(() => (store.getState().selectAll(), store.getState().deleteSelection()));
     }
+    const was = seen();
     await act(async () => void (await put(store, at)));
     const first = seen();
     await rest();
-    return { store, first, view: seen(), atoms: store.getState().model.atoms };
+    return { store, was, first, view: seen(), atoms: store.getState().model.atoms };
   }
 
-  it.each([["never drawn on", false], ["drawn on and emptied", true]])("one %s: a drawing's is fitted as a structure's of the same size is, one alone or among several", async (_, used) => {
+  it.each([["never drawn on", false], ["drawn on and emptied", true]])("one %s: a drawing's is seen as a structure's of the same size is, one alone or among several", async (_, used) => {
     const at = { x: 8, y: 5 };
     const structures = await dropped(DROPPED[0][1], at, used);
-    // (as near as a fit goes)
-    expect(structures.view.zoom).toBeGreaterThan(40);
+    // (no nearer than the view was: at the zoom it opened at, or that of the structure as large as the view, fitted)
+    expect(structures.view.zoom).toBeCloseTo(used ? structures.was.zoom : 20, 6);
     for (const [name, put] of [DROPPED[1], ...AMONG]) {
       const { first, view, atoms } = await dropped(put, at, used);
       expect([(atoms[0].x + atoms[1].x) / 2, atoms[0].y]).toEqual([expect.closeTo(8, 6), expect.closeTo(5, 6)]);
@@ -351,7 +354,10 @@ describe("undone, a file opened takes the view back with it", () => {
     expect(mid(seen())).toEqual(near(mid(there)));
   });
 
-  it.each(OPENED)("%s, onto an empty page: undone, the view as the empty page had it", async (_, open) => {
+  it.each([
+    ["a structure's", async (store, at) => putStructure(store.getState(), await processFileContent("one.mol", flatMolfile("C".repeat(40)), { id: "mol" } as never), at, "opened")],
+    ["a drawing's", (store, at) => putOpened(store, drawing, at, true)],
+  ] as [string, Put][])("%s larger than the view, onto an empty page: undone, the view as the empty page had it", async (_, open) => {
     const { store, put, seen, rest } = await page();
     const was = seen();
     await act(async () => void (await open(store, { x: 0, y: 0 })));
@@ -474,5 +480,118 @@ describe("a file brought onto a page that holds something", () => {
   it("a record of Meno's own, and a paste, by the view's edge: the view as it was", async () => {
     const { was, view } = await brought(false, (s) => putPointed(s, framed, { x: 19, y: 0 }));
     expect(view).toEqual(was);
+  });
+});
+
+const ETHANOL = readRecord(
+  JSON.stringify({
+    format: "meno-structure",
+    version: currentForm(RECORD),
+    bondPt: 28.8,
+    labelPt: 20,
+    atoms: [{ id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: 1.56, y: 0.9, el: "C" }, { id: 3, x: 3.12, y: 0, el: "O" }],
+    bonds: [{ id: 1, a: 1, b: 2, order: 1 }, { id: 2, a: 2, b: 3, order: 1 }],
+  }),
+) as Drawn;
+/** Ethanol's heavy atoms in space, 1.51 and 1.43 long, as an XYZ file of one frame. */
+const XYZ = "3\nmade up\nC 0.00 0.00 0.00\nC 1.51 0.00 0.00\nO 1.99 1.35 0.00\n";
+const ethanolFile = async (kind: "mol" | "xyz") => ({ kind: "structure" as const, name: `one.${kind}`, result: await processFileContent(`one.${kind}`, kind === "mol" ? flatMolfile("CCO") : XYZ, { id: kind } as never) });
+
+/** Every way a structure's file comes onto a page with nothing on it: a drawing, a molecule in 3D, a drawing its reader gave. */
+const WAYS: [string, Put][] = [
+  ...(["mol", "xyz"] as const).flatMap((kind): [string, Put][] => [
+    [`${kind}, opened with Open or handed to Meno`, async (store, at) => putStructure(store.getState(), (await ethanolFile(kind)).result, at, "opened")],
+    [`${kind}, a tab or the element starts with`, async (store) => openStructure(store.getState(), (await ethanolFile(kind)).result)],
+    [`${kind}, dropped`, async (store, at) => putStructure(store.getState(), (await ethanolFile(kind)).result, at, false)],
+    [`${kind}, dropped among several`, async (store, at) => putSeveral(store.getState, [await ethanolFile(kind)], at, quiet)],
+  ]),
+  ["xyz, two answered as one molecule's frames", async (store, at) => { const f = await ethanolFile("xyz"); putAnswered(store.getState(), [[f, f]], "frames", at); }],
+  ["a drawing given by its reader, opened with Open", (store, at) => putOpened(store, ETHANOL, at, true)],
+  ["a drawing given by its reader, a tab starts with", (store) => openGiven(store, ETHANOL)],
+  ["a drawing given by its reader, dropped", (store, at) => putPointed(store, ETHANOL, at, "add structure", true)],
+  ["a drawing given by its reader, dropped among several", (store, at) => putSeveral(store.getState, [{ kind: "record", name: "one.doodle", drawn: ETHANOL, given: true }], at, quiet)],
+];
+
+/** Where the middle of what the page holds is: its atoms', and its molecules' in 3D. */
+const middleHeld = (store: Store) => {
+  const { model, molecules3d } = store.getState();
+  const at = [...model.atoms, ...molecules3d.map((m) => m.at)];
+  const middle = (vs: number[]) => (Math.min(...vs) + Math.max(...vs)) / 2;
+  return { x: middle(at.map((p) => p.x)), y: middle(at.map((p) => p.y)) };
+};
+
+describe("the size what is opened onto an empty page stands at", () => {
+  /** An empty page, seen as it opens, or `zoomed` to `zoom` round (3, 2), having been drawn on and fitted. */
+  async function empty(zoom?: number) {
+    const on = await page();
+    if (zoom) {
+      await on.put(() => on.store.getState().pasteModel({ ...holding(false), shapes: [{ id: 1, kind: "rect", x0: 3 - 352 / zoom, y0: 2 - 252 / zoom, x1: 3 + 352 / zoom, y1: 2 + 252 / zoom }] } as unknown as Drawn));
+      await on.put(() => on.store.getState().requestFit(true));
+      await on.put(() => (on.store.getState().selectAll(), on.store.getState().deleteSelection()));
+      expect(nothingOnPage(on.store.getState().writing())).toBe(true);
+    }
+    return on;
+  }
+  /** The zoom of an empty page after ethanol is pasted there. */
+  const pasted = async (zoom?: number) => {
+    const { store, put, seen } = await empty(zoom);
+    await put(() => putPointed(store, ETHANOL, { x: 0, y: 0 }, undefined, false, true));
+    return seen().zoom;
+  };
+
+  it.each(WAYS)("%s: ethanol as large as one pasted, in the middle of the view", async (way, open) => {
+    const { store, seen, rest } = await empty();
+    await act(async () => void (await open(store, { x: 8, y: 5 })));
+    const first = seen();
+    await rest();
+    const view = seen();
+    expect(view.zoom).toBe(await pasted());
+    expect(view.zoom).toBe(20);
+    const { x, y } = middleHeld(store);
+    // (a drawing's middle counts the letters of its OH, a structure's is the mean of its atoms)
+    const off = way.startsWith("a drawing") ? 0.8 : 0.2;
+    expect(Math.abs((view.x0 + view.x1) / 2 - x)).toBeLessThan(off);
+    expect(Math.abs((view.y0 + view.y1) / 2 - y)).toBeLessThan(off);
+    // (there from the first: nothing moves after)
+    expect(first).toEqual(view);
+  });
+
+  it.each(WAYS.filter(([way]) => way.includes("starts with")))("%s, read before the canvas is there: the same", async (way, open) => {
+    const { store, seen } = await page((on) => open(on, { x: 0, y: 0 }));
+    const view = seen();
+    expect(view.zoom).toBe(20);
+    expect(Math.abs((view.x0 + view.x1) / 2 - middleHeld(store).x)).toBeLessThan(way.startsWith("a drawing") ? 0.8 : 0.2);
+  });
+
+  it.each(WAYS)("%s: on a page drawn on, zoomed and emptied, as large as one pasted there", async (_, open) => {
+    for (const zoom of [35, 12]) {
+      const { store, seen, put } = await empty(zoom);
+      const was = seen().zoom;
+      expect(was).toBeGreaterThan(zoom - 3);
+      await act(async () => void (await open(store, { x: 3, y: 2 })));
+      await put(() => undefined);
+      expect(seen().zoom).toBeCloseTo(was, 6);
+      expect(seen().zoom).toBeCloseTo(await pasted(zoom), 6);
+    }
+  });
+
+  it("a saved workspace opened is seen as it was before: whole, as near as a fit goes", async () => {
+    const drawn = await empty();
+    await drawn.put(() => drawn.store.getState().pasteModel(ETHANOL));
+    const saved = workspaceText(drawn.store.getState());
+    for (const start of [true, false]) {
+      const { store, seen, put } = await empty();
+      await act(async () => void (await openSaved(store, saved, start)));
+      await put(() => undefined);
+      expect(store.getState().model.atoms).toHaveLength(3);
+      expect(seen().zoom).toBe(80);
+    }
+  });
+
+  it("Fit to content goes in on it still", async () => {
+    const { store, seen, put } = await empty();
+    await put(async () => putStructure(store.getState(), (await ethanolFile("mol")).result, { x: 0, y: 0 }, "opened"));
+    await put(() => store.getState().requestFit(true));
+    expect(seen().zoom).toBeGreaterThan(60);
   });
 });

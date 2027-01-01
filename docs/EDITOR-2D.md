@@ -4170,7 +4170,11 @@ All hover-based, as above.
      after uranium (rule 2: CN, NO and NH as they are). PO is P and O; Po,
      so typed, is polonium. So CS is C and S, as CO is C and O, and in CD
      and ND, typed so, the D is deuterium (rule 2): none is caesium,
-     cadmium or neodymium. Letters each in a word as they are typed, small
+     cadmium or neodymium. SR and RN are an S and an N with an R (the
+     maintainer, 2027-01-01), as OR and NR are, one plus after them or
+     none; strontium and radon are typed Sr and Rn. The other symbols that
+     hold an R are the elements: BR Br, CR Cr, RB Rb, RH Rh, RU Ru, IR Ir.
+     Letters each in a word as they are typed, small
      and capital, stay as they are though they read as nothing: SiMe2,
      CHiPr.
   2. No element after uranium is read from letters typed small: nh is NH,

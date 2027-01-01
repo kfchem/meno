@@ -1400,10 +1400,10 @@ export const createModelSlice = (
 
   setFigureLit: (atom: number | null) => set((prev: EditorState) => (prev.figureLit === atom ? prev : { ...prev, figureLit: atom })),
 
-  appendModel: (next: Model, scheme?: ImportedScheme) => {
+  appendModel: (next: Model, scheme?: ImportedScheme, at?: { x: number; y: number }) => {
     const start = doc.getState().nextId;
     const startCaption = doc.getState().nextCaptionId ?? 1;
-    // (onto an empty page, it is opened - fitted, as a canvas opens; onto one with something on it, shown where it went)
+    // (onto an empty page, it is opened - in the middle of the view, `at` where its middle was put: `fitAsOpened`; onto one with something on it, shown where it went)
     const empty = ops.nothingOnPage(doc.getState());
     const start3d = doc.getState().nextMolecule3dId ?? 1;
     const before3d = doc.getState();
@@ -1432,9 +1432,10 @@ export const createModelSlice = (
       hovered: { atomId: null, bondId: null },
       ...(() => {
         const box = edited ? withWordsAdded(addedBox(start, model), get(), startCaption) : null;
-        return empty || !box ? { fitNonce: prev.fitNonce + 1 } : { showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } };
+        return empty ? {} : box ? { showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } } : { fitNonce: prev.fitNonce + 1 };
       })(),
     }));
+    if (empty) get().fitAsOpened(at);
     if (edited) notePut(doc, before3d, get());
   },
 
