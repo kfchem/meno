@@ -313,10 +313,10 @@ it is put right in the next.
 
 **From then on**, by a workflow, with no token kept anywhere. Once, on npmjs.com,
 in the package's settings, a trusted publisher is added: GitHub Actions, the
-repository `kfchem/Meno`, the workflow's file name, and staged publishing alone
-allowed. npm checks nothing when it is saved, and drops it where nothing was
+repository `kfchem/Meno`, the workflow's file name `web-package.yml`, and staged
+publishing alone allowed. npm checks nothing when it is saved, and drops it where nothing was
 published through it within two days: add it when a version is about to go out.
-The workflow is then run with the release's tag. It builds, tests and packs, and
+The workflow (*Web package*, on the page *Actions*) is then run with the release's tag. It builds, tests and packs, and
 `npm stage publish` leaves the version with npm, where nobody can install it yet.
 The maintainer looks at it on npmjs.com and approves or rejects it there, with
 two-factor authentication.
