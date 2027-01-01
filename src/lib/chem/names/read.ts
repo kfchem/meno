@@ -409,7 +409,7 @@ function configured(p: Piece, name: string): Lettered {
     if (s.atom != null) draft.atoms[s.atom].volume = -draft.atoms[s.atom].volume! as 1 | -1;
     else draft.bonds[s.bond!].cis = !draft.bonds[s.bond!].cis;
   };
-  const wrong = turnedAsSaid(set, () => notAsSaid(input(), set, (x) => x.m.label), turn);
+  const wrong = turnedAsSaid(set, () => notAsSaid(input(), set, (x) => x.m.label), turn, () => notAsSaid(input(), set, (x) => x.m.label, true));
   if (wrong.length) {
     const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
     const empty = set.find((s) => !says(s.atom != null ? { atom: s.atom } : { bond: s.bond! }));

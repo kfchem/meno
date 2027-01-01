@@ -77,29 +77,32 @@ export function inputOf(line: string): Lettered {
   };
 }
 
-/** A descriptor can hang on another's, r and s above all: each turned that is not as said, until all are. Left are those that cannot be. */
-export function turnedAsSaid<T>(set: readonly T[], wrongNow: () => T[], turn: (s: T) => void): T[] {
-  for (let round = 0; set.length; round++) {
-    const wrong = wrongNow();
+/**
+ * A descriptor can hang on another's, r and s above all: each turned that is not as said, until all are. Left are those that cannot be.
+ * `byLetters`: those whose letter alone is not as said, where `wrongNow` has also those no ring system can be built with. The two ends of a
+ * bridge stand one way to each other, and have no letter while they do not: turned by that, both would go round together for ever.
+ */
+export function turnedAsSaid<T>(set: readonly T[], wrongNow: () => T[], turn: (s: T) => void, byLetters = wrongNow): T[] {
+  if (!set.length) return [];
+  for (let round = 0; round <= set.length + 1; round++) {
+    const wrong = byLetters();
     if (!wrong.length) break;
-    if (round > set.length + 1) {
-      // (centres that hang on one another round a ring: every arrangement in turn, one centre turned at a step)
-      if (set.length <= MOST_TURNED) for (let k = 1; k < 2 ** set.length; k++) {
-        turn(set[Math.log2(k & -k)]);
-        if (!wrongNow().length) return [];
-      }
-      return wrong;
-    }
     for (const s of wrong) turn(s);
   }
-  return [];
+  const wrong = wrongNow();
+  // (centres that hang on one another round a ring: every arrangement in turn, one centre turned at a step)
+  if (wrong.length && set.length <= MOST_TURNED) for (let k = 1; k < 2 ** set.length; k++) {
+    turn(set[Math.log2(k & -k)]);
+    if (!wrongNow().length) return [];
+  }
+  return wrong;
 }
 
-/** Those of `said` that the structure does not have. */
-export function notAsSaid<T extends { atom?: number; bond?: number }>(m: IdentityInput, said: readonly T[], label: (s: T) => string): T[] {
+/** Those of `said` that the structure does not have; `anyWay`, by their letters alone, whether or not its rings can be built so. */
+export function notAsSaid<T extends { atom?: number; bond?: number }>(m: IdentityInput, said: readonly T[], label: (s: T) => string, anyWay = false): T[] {
   // (R of a centre in a group is that of the hand written)
   const { groups: _, ...drawn } = m;
-  const l = cipLabels(drawn, { centres: said.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: said.flatMap((s) => (s.bond != null ? [s.bond] : [])) });
+  const l = cipLabels(drawn, { centres: said.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: said.flatMap((s) => (s.bond != null ? [s.bond] : [])), anyWay });
   return said.filter((s) => {
     const r = s.atom != null ? l.centres.get(s.atom) : l.bonds.get(s.bond!);
     return !r || !("label" in r) || r.label !== label(s);
@@ -111,9 +114,10 @@ export function settledInWhole({ letters = [], ...m }: Lettered): IdentityInput 
   if (!letters.length) return m;
   const atoms = [...m.atoms];
   const bonds = [...m.bonds];
-  const left = turnedAsSaid(letters, () => notAsSaid({ ...m, atoms, bonds }, letters, (l) => l.label), ({ atom, bond }) => {
+  const wrong = (anyWay: boolean) => () => notAsSaid({ ...m, atoms, bonds }, letters, (l) => l.label, anyWay);
+  const left = turnedAsSaid(letters, wrong(false), ({ atom, bond }) => {
     if (atom != null) atoms[atom] = { ...atoms[atom], tetra: { ...atoms[atom].tetra!, volume: -atoms[atom].tetra!.volume as 1 | -1 } };
     else bonds[bond!] = { ...bonds[bond!], stereo: { ...bonds[bond!].stereo!, cis: !bonds[bond!].stereo!.cis } };
-  });
+  }, wrong(true));
   return left.length ? { cannot: left[0] } : { ...m, atoms, bonds };
 }
