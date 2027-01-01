@@ -28,19 +28,19 @@ const ALCOHOLS: Row[] = [
 
 /** Amines and the bases made of them; a group on nitrogen has the letter. */
 const AMINES: Row[] = [
-  old("o-toluidin(e)", "functional", `N${RING}C`, "P-62.2.1.1.1", ["N", "1", "6", "5", "4", "3", "2", ""]),
-  old("m-toluidin(e)", "functional", "NC1=CC=CC(C)=C1", "P-62.2.1.1.1", ["N", "1", "6", "5", "4", "3", "", "2"]),
-  old("p-toluidin(e)", "functional", "NC1=CC=C(C)C=C1", "P-62.2.1.1.1", ["N", "1", "2", "3", "4", "", "5", "6"]),
-  old("o-anisidin(e)", "functional", `N${RING}OC`, "P-62.2.1.1.1", ["N", "1", "6", "5", "4", "3", "2", "", ""]),
-  old("m-anisidin(e)", "functional", "NC1=CC=CC(OC)=C1", "P-62.2.1.1.1", ["N", "1", "6", "5", "4", "3", "", "", "2"]),
-  old("p-anisidin(e)", "functional", "NC1=CC=C(OC)C=C1", "P-62.2.1.1.1", ["N", "1", "2", "3", "4", "", "", "5", "6"]),
-  old("o-phenylenediamin(e)", "functional", `N${RING}N`, "P-62.2.4.1.2", ["N", "1", "6", "5", "4", "3", "2", "N'"]),
-  old("m-phenylenediamin(e)", "functional", "NC1=CC=CC(N)=C1", "P-62.2.4.1.2", ["N", "1", "6", "5", "4", "3", "N'", "2"]),
-  old("p-phenylenediamin(e)", "functional", "NC1=CC=C(N)C=C1", "P-62.2.4.1.2", ["N", "1", "2", "3", "4", "N'", "5", "6"]),
-  old("ethylenediamin(e)", "functional", "NCCN", "P-62.2.4.1.2", ["N", "1", "2", "N'"]),
-  old("ethanolamin(e)", "functional", "NCCO", "P-62.2.1.1.2", ["N", "", "", ""]),
-  old("diethanolamin(e)", "functional", "N(CCO)CCO", "P-62.2.1.1.2", ["N", "", "", "", "", "", ""]),
-  old("triethanolamin(e)", "functional", "N(CCO)(CCO)CCO", "P-62.2.1.1.2", undefined, none),
+  old("o-toluidin(e)", "functional", `N${RING}C`, "P-62.2.1.1.2", ["N", "1", "6", "5", "4", "3", "2", ""]),
+  old("m-toluidin(e)", "functional", "NC1=CC=CC(C)=C1", "P-62.2.1.1.2", ["N", "1", "6", "5", "4", "3", "", "2"]),
+  old("p-toluidin(e)", "functional", "NC1=CC=C(C)C=C1", "P-62.2.1.1.2", ["N", "1", "2", "3", "4", "", "5", "6"]),
+  old("o-anisidin(e)", "functional", `N${RING}OC`, "P-62.2.1.1.2", ["N", "1", "6", "5", "4", "3", "2", "", ""]),
+  old("m-anisidin(e)", "functional", "NC1=CC=CC(OC)=C1", "P-62.2.1.1.2", ["N", "1", "6", "5", "4", "3", "", "", "2"]),
+  old("p-anisidin(e)", "functional", "NC1=CC=C(OC)C=C1", "P-62.2.1.1.2", ["N", "1", "2", "3", "4", "", "", "5", "6"]),
+  old("o-phenylenediamin(e)", "functional", `N${RING}N`, "P-62.2.4.1.1", ["N", "1", "6", "5", "4", "3", "2", "N'"]),
+  old("m-phenylenediamin(e)", "functional", "NC1=CC=CC(N)=C1", "P-62.2.4.1.1", ["N", "1", "6", "5", "4", "3", "N'", "2"]),
+  old("p-phenylenediamin(e)", "functional", "NC1=CC=C(N)C=C1", "P-62.2.4.1.1", ["N", "1", "2", "3", "4", "N'", "5", "6"]),
+  old("ethylenediamin(e)", "functional", "NCCN", "P-62.2.4.1.1", ["N", "1", "2", "N'"]),
+  old("ethanolamin(e)", "functional", "NCCO", "P-62.2.1.2", ["N", "", "", ""]),
+  old("diethanolamin(e)", "functional", "N(CCO)CCO", "P-62.2.1.2", ["N", "", "", "", "", "", ""]),
+  old("triethanolamin(e)", "functional", "N(CCO)(CCO)CCO", "P-62.2.1.2", undefined, none),
   old("hydrazin(e)", "functional", "NN", "P-68.3.1.2.1", ["1", "2"], { also: { N: "1", "N'": "2" } }),
   old("carbodiimid(e)", "functional", "N=C=N", "P-62.3.1.4", ["N", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   { word: "lutidin(e)", kind: "functional", isomers: { "2,3": "CC1=C(C)C=CC=N1", "2,4": "CC1=CC(C)=CC=N1", "2,5": "CC1=CC=C(C)C=N1", "2,6": "CC1=CC=CC(C)=N1", "3,4": "CC1=C(C)C=NC=C1", "3,5": "CC1=CC(C)=CN=C1" }, ...none, rule: "P-25.2.1", status: "read", source: "calculated" },
@@ -60,7 +60,7 @@ const CARBONYL: Row[] = [
   old("4-piperidon(e)", "functional", "O=C1CCNCC1", "P-64.3.1", ["", "4", "3", "2", "1", "6", "5"]),
   old("2-pyridon(e)", "functional", "O=C1NC=CC=C1", "P-64.3.1", ["", "2", "1", "6", "5", "4", "3"]),
   old("4-pyridon(e)", "functional", "O=C1C=CNC=C1", "P-64.3.1", ["", "4", "3", "2", "1", "6", "5"]),
-  old("acetanilid(e)", "functional", `N(${RING})C(=O)C`, "P-66.1.1.1.3", ["N", ...SIX.map((l) => `${l}'`), "", "", "2"]),
+  old("acetanilid(e)", "functional", `N(${RING})C(=O)C`, "P-66.1.1.3.4", ["N", ...SIX.map((l) => `${l}'`), "", "", "2"]),
   old("succinimid(e)", "functional", "O=C1NC(=O)CC1", "P-66.2.1", ["", "2", "1", "5", "", "4", "3"], { also: { N: "1" } }),
   old("maleimid(e)", "functional", "O=C1NC(=O)C=C1", "P-66.2.1", ["", "2", "1", "5", "", "4", "3"], { also: { N: "1" } }),
   old("phthalimid(e)", "functional", "O=C1NC(=O)C2=CC=CC=C21", "P-66.2.1", ["", "1", "2", "3", "", "", "4", "5", "6", "7", ""], { also: { N: "2" } }),
@@ -70,8 +70,8 @@ const CARBONYL: Row[] = [
   old("succinonitril(e)", "functional", "N#CCCC#N", "P-66.5.1.2.1", ["", "", "2", "3", "", ""]),
   old("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   old("oxalyl chlorid(e)", "functional", "ClC(=O)C(=O)Cl", "P-65.5.1", undefined, none),
-  old("ethylene carbonat(e)", "functional", "O=C1OCCO1", "P-65.6.3.3.1", undefined, none),
-  old("propylene carbonat(e)", "functional", "O=C1OC(C)CO1", "P-65.6.3.3.1", undefined, none),
+  old("ethylene carbonat(e)", "functional", "O=C1OCCO1", "P-65.6.3.5", undefined, none),
+  old("propylene carbonat(e)", "functional", "O=C1OC(C)CO1", "P-65.6.3.5", undefined, none),
 ];
 
 /** Acids by what is on the hydroxy group, with their esters and, where there is one in use, the acyl group. */
@@ -86,7 +86,7 @@ const ACIDS: Row[] = (
     ["chloroform", "C(=O)Cl", "P-65.2.1.4", null],
     ["dicarbon", "C(=O)OC(=O)O", "P-65.2.3.1", null],
     ["carbaz", "C(=O)NN", "P-65.2.1.3", null, ["", "", "2", "3"]],
-    ["acetylenedicarboxyl", "C(=O)C#CC(=O)O", "P-65.1.2.1", null],
+    ["acetylenedicarboxyl", "C(=O)C#CC(=O)O", "P-65.1.2.4", null],
     ["azodicarboxyl", "C(=O)N=NC(=O)O", "P-65.2.1.3", null],
   ] as [string, string, string, string | null, string[]?][]
 ).flatMap(([stem, rest, rule, acyl, locants]) => {
@@ -97,17 +97,17 @@ const ACIDS: Row[] = (
 
 /** Acids with one oxygen atom more (P-65.1.4), by the older prefix too; an acid of boron. */
 const OTHER_ACIDS: Row[] = [
-  ...["peroxybenzoic acid", "perbenzoic acid"].map((w) => old(w, "functional", `OOC(=O)${RING}`, "P-65.1.4.2", ["", "", "", "", ...SIX])),
-  ...["peroxyacetic acid", "peracetic acid"].map((w) => old(w, "functional", "OOC(=O)C", "P-65.1.4.2", ["", "", "", "", "2"])),
+  ...["peroxybenzoic acid", "perbenzoic acid"].map((w) => old(w, "functional", `OOC(=O)${RING}`, "P-65.1.4", ["", "", "", "", ...SIX])),
+  ...["peroxyacetic acid", "peracetic acid"].map((w) => old(w, "functional", "OOC(=O)C", "P-65.1.4", ["", "", "", "", "2"])),
   old("boronic acid", "functional", "OBO", "P-68.1.4.1", ["", "B", ""]),
 ];
 
-/** Parents whose atom is not carbon (P-21.1.1), and the metal a group is on (P-69.2). */
+/** Parents whose atom is not carbon (P-21.1.1), and the metal a group is on (P-69.3). */
 const OTHER_PARENTS: Row[] = [
   old("silan(e)", "functional", "[SiH4]", "P-21.1.1.1", ["Si"]),
   ...["phosphin(e)", "phosphan(e)"].map((w) => old(w, "functional", "P", "P-21.1.1.1", ["P"])),
   old("phosphoramid(e)", "functional", "NP(=O)(N)N", "P-67.1.2.6", ["N", "", "", "N'", "N''"]),
-  old("lithium", "functional", "[LiH]", "P-69.2.2", ["*"], { needs: "a group" }),
+  old("lithium", "functional", "[LiH]", "P-69.3", ["*"], { needs: "a group" }),
 ];
 
 const GROUPS: Row[] = [
@@ -124,14 +124,14 @@ const GROUPS: Row[] = [
 
 /** Class names beside those of P-15.2: esters of acids that have no carbon, or whose acid is not known by itself. */
 const CLASSES: Row[] = [
-  old("cyanid(e)", "class", "*C#N", "P-66.5.1.3.2"),
+  old("cyanid(e)", "class", "*C#N", "P-15.2"),
   old("hydrazid(e)", "class", "*NN", "P-66.3.1.1"),
-  old("hydroperoxid(e)", "class", "*OO", "P-63.4.2"),
+  old("hydroperoxid(e)", "class", "*OO", "P-63.4.1"),
   old("sulfat(e)", "class", "*OS(=O)(=O)O*", "P-67.1.3.2"),
   old("phosphat(e)", "class", "*OP(=O)(O*)O*", "P-67.1.3.2"),
   old("phosphit(e)", "class", "*OP(O*)O*", "P-67.1.3.2"),
-  old("orthoformat(e)", "class", "*OC(O*)O*", "P-65.6.3.4.1"),
-  old("orthoacetat(e)", "class", "*OC(C)(O*)O*", "P-65.6.3.4.1"),
+  old("orthoformat(e)", "class", "*OC(O*)O*", "P-15.2"),
+  old("orthoacetat(e)", "class", "*OC(C)(O*)O*", "P-15.2"),
 ];
 
 const IONS: Row[] = [
