@@ -17,6 +17,23 @@ const HYDROCARBONS: Row[] = [
   old("carbon tetrabromide", "functional", "C(Br)(Br)(Br)Br", "P-61.3.1", undefined, none),
 ];
 
+const AROUND = (...first: string[]) => (...last: string[]) => [...first, "5", "6", "7", "8", "8a", ...last];
+const FIVE = (...first: string[]) => (...last: string[]) => [...first, "3a", "4", "5", "6", "7", "7a", ...last];
+/** Rings with some of their hydrogen in the name: the fused names with hydro prefixes are the preferred ones. */
+const PART: Row[] = [
+  old("tetralin", "parent", "C1CCC2=CC=CC=C2C1", "P-31.2.3", AROUND("2", "3", "4", "4a")("1")),
+  old("decalin", "parent", "C1CCC2CCCCC2C1", "P-31.2.3", AROUND("2", "3", "4", "4a")("1")),
+  old("indan(e)", "parent", "C1CC2=CC=CC=C2C1", "P-31.2.3.3.1", FIVE("2", "3")("1")),
+  old("indolin(e)", "parent", "C1CC2=CC=CC=C2N1", "P-31.2.3.3.1", FIVE("2", "3")("1")),
+  old("isoindolin(e)", "parent", "C1C2=CC=CC=C2CN1", "P-31.2.3.3.1", FIVE("1")("3", "2")),
+  old("chroman(e)", "parent", "C1CC2=CC=CC=C2OC1", "P-31.2.3.3.1", AROUND("3", "4", "4a")("1", "2")),
+  old("isochroman(e)", "parent", "C1CC2=CC=CC=C2CO1", "P-31.2.3.3.1", AROUND("3", "4", "4a")("1", "2")),
+  old("1-tetralone", "functional", "O=C1CCCC2=CC=CC=C12", "P-14.7.2", AROUND("", "1", "2", "3", "4", "4a")()),
+  old("2-tetralone", "functional", "O=C1CCC2=CC=CC=C2C1", "P-14.7.2", AROUND("", "2", "3", "4", "4a")("1")),
+  old("1-indanone", "functional", "O=C1CCC2=CC=CC=C12", "P-14.7.2", FIVE("", "1", "2", "3")()),
+  old("2-indanone", "functional", "O=C1CC2=CC=CC=C2C1", "P-14.7.2", FIVE("", "2", "3")("1")),
+];
+
 /** Alcohols, phenols and a thiol. */
 const ALCOHOLS: Row[] = [
   old("isopropanol", "functional", "CC(O)C", "P-63.1.2", undefined, none),
@@ -172,4 +189,4 @@ export const DERIVATIVES: Row[] = [
   ANHYDRIDE,
 ];
 
-export const EVERYDAY: Row[] = [...HYDROCARBONS, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];
+export const EVERYDAY: Row[] = [...HYDROCARBONS, ...PART, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];

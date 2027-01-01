@@ -228,7 +228,7 @@ export class Grammar {
         if (f.row.fused) out.push(...this.ended(core, f.end, !f.elided));
         else if (!f.elided) out.push({ end: f.end, core });
       }
-    if (before) for (const c of this.cores(before.end, false)) out.push(...led(c, before.locants, at));
+    if (before) for (const c of this.cores(before.end, false)) out.push(...led(c, before, at));
     for (const f of this.words.at(at, "prefix")) {
       this.reach(f.end);
       out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
@@ -372,13 +372,13 @@ function fitsRing(ending: Row, atoms: Ending[]): boolean {
 const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
 const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
 
-/** Locants before the parent belong to the first of its endings that has none. */
-function led({ core, end }: At<{ core: Core }>, locants: string[], from: number): At<{ core: Core }>[] {
+/** Locants before the parent belong to the first of its endings that has none, and the hydrogen added beside them: "2(1H)-quinolinone". */
+function led({ core, end }: At<{ core: Core }>, { locants, added }: { locants: string[]; added: string[] }, from: number): At<{ core: Core }>[] {
   const fits = (e: Ending) => !e.locants && e.n === locants.length;
   const k = core.unsaturated.findIndex((e) => !e.locants);
   if (k >= 0) {
     if (!fits(core.unsaturated[k])) return [];
     return [{ end, core: { ...core, from, unsaturated: core.unsaturated.map((e, i) => (i === k ? { ...e, locants } : e)) } }];
   }
-  return core.end && fits(core.end) ? [{ end, core: { ...core, from, end: { ...core.end, locants } } }] : [];
+  return core.end && fits(core.end) ? [{ end, core: { ...core, from, end: { ...core.end, locants, ...(added.length ? { added } : {}) } } }] : [];
 }
