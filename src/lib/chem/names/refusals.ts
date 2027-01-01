@@ -51,6 +51,7 @@ export const openedSide = (label: string) => `${label} is said of a ring that is
 export const bridgeSide = (on: string) => `The name does not say on which side ${quoted(on)} is, as in "5alpha,6alpha-epoxy".`;
 export const facing = (on: string) => `The groups of this name are on both of the rings that face each other in ${quoted(on)}. Meno's structure does not say which of them are above one another, so that two compounds would read alike.`;
 export const spiroUnfit = (said: string, on: string) => `${quoted(said)} does not say an atom that the rings of ${quoted(on)} can share.`;
+export const bridgeUnfit = (on: string) => `The bridges of ${quoted(on)} do not fit its rings: a place is not there, or its atom has no bond left for one.`;
 export const fusedOwn = (on: string) => `The rings of ${quoted(on)} have a name and numbers of their own, and these are not the rule's: Meno reads that name only.`;
 export const fusedUnnumbered = (on: string) => `Meno does not number the rings of ${quoted(on)} yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";

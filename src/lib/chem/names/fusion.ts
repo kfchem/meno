@@ -205,6 +205,11 @@ export class Fusions {
     return kept.length ? kept : this.byAtoms(from, key, "o", at).flatMap((n) => (!closed ? [n] : this.low[n.end] === ")" ? [{ ...n, end: n.end + 1 }] : []));
   }
 
+  /** A ring system by its own name or by its parts, to be bridged (./bridgedFused). */
+  system(at: number): { part: Part; end: number; whole: boolean }[] {
+    return [...this.base(at).filter(({ part }) => part.bonds.length > part.els.length), ...this.at(at).map(({ row, end, whole }) => ({ part: partOf(row), end, whole }))];
+  }
+
   /** The ring that others are fused to. */
   private base(at: number): (Named & { whole: boolean })[] {
     const { key, from } = this.places(at);

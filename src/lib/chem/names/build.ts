@@ -5,6 +5,7 @@
 import { hydratedCarotene } from "./carotenes";
 import { everyLeast, mostPairs } from "../matching";
 import { valencesAt } from "../perception/hydrogens";
+import { EPOXY } from "./table/fusion";
 import { DEHYDRO } from "./table/naturalParents";
 import { placed, symbolOf, type Isotope, type IsotopeMark } from "./isotopes";
 import { BRIDGES } from "./table/stereoparents";
@@ -920,7 +921,7 @@ export class Builder {
       const i = r.locants.indexOf(l);
       return i < 0 ? this.stop(say.noPlace(l, on), core) : i;
     };
-    const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h > 0 ? [i] : []));
+    const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h > 0 && !row?.bridge?.includes(r.locants[i]) ? [i] : []));
     const { end } = core;
     const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
     const said = [...(core.hydrogens ?? []), ...(row?.holds ?? []), ...(end?.added ?? [])];
@@ -983,6 +984,11 @@ export class Builder {
           }
         }
       }
+      // ("1,4-epoxynaphthalene" is refused as on any parent: its "dihydro" is to be said, P-31.1.4.2.4)
+      const under = (row?.epoxy ?? []).map(at).filter((i) => can.includes(i));
+      const whole = ways;
+      ways = ways.filter((w) => under.every((i) => w.without.has(i)));
+      if (whole.length && !ways.length) this.stop(say.nowhere(EPOXY, on), core);
       return this.few(ways).map(({ doubled }) => {
         const p = pieceOf(r);
         for (const i of doubled) {

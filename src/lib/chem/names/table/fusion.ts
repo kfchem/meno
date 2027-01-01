@@ -33,3 +33,39 @@ export const ANNULENE = "annulene";
 
 /** What two ring systems alike that share an atom are called before their name (P-24.3.1). */
 export const SPIROBI = "spirobi";
+
+/** The bridge of one oxygen. */
+export const EPOXY = "epoxy";
+
+/**
+ * Bridges between two places of a fused system (P-25.4.2): `els` from the first place on, `free`: its atoms may hold a double bond ("etheno",
+ * and "metheno", -CH=, whose second place has it), `inside`: the word is of a bridge in brackets only, where "epi" is left out (P-25.4.2.3.1).
+ */
+export const FUSED_BRIDGES: readonly { word: string; els: readonly string[]; free?: true; inside?: true }[] = [
+  { word: "methano", els: ["C"] },
+  { word: "ethano", els: ["C", "C"] },
+  { word: "propano", els: ["C", "C", "C"] },
+  { word: "butano", els: ["C", "C", "C", "C"] },
+  { word: "etheno", els: ["C", "C"], free: true },
+  { word: "metheno", els: ["C"], free: true },
+  { word: "epimethanylylidene", els: ["C"], free: true },
+  { word: "methanylylidene", els: ["C"], free: true, inside: true },
+  { word: EPOXY, els: ["O"] },
+  { word: "epidioxy", els: ["O", "O"] },
+  { word: "epithio", els: ["S"] },
+  { word: "sulfano", els: ["S"] },
+  { word: "epidithio", els: ["S", "S"] },
+  { word: "disulfano", els: ["S", "S"] },
+  { word: "episeleno", els: ["Se"] },
+  { word: "selano", els: ["Se"] },
+  { word: "epimino", els: ["N"] },
+  { word: "azano", els: ["N"] },
+  { word: "diazano", els: ["N", "N"] },
+  { word: "diazeno", els: ["N", "N"], free: true },
+  { word: "silano", els: ["Si"] },
+  { word: "oxy", els: ["O"], inside: true },
+  { word: "thio", els: ["S"], inside: true },
+  { word: "imino", els: ["N"], inside: true },
+];
+/** The bridge that is a ring of benzene, the places it is held by in brackets before it: "[1,2]benzeno" (P-25.4.2.1.2). */
+export const BENZENO = "benzeno";

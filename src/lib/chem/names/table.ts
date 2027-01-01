@@ -101,6 +101,10 @@ export type Row = {
   hydrogen?: string;
   /** The hydrogen its word says by itself, beyond what a ring's double bonds ask for: that of the two carbons of chlorin. */
   holds?: readonly string[];
+  /** The atoms of its bridges that have no double bond (P-25.4.2). */
+  bridge?: readonly string[];
+  /** The places held by "epoxy" alone, which is on no atom with a double bond (P-31.1.4.2.4). */
+  epoxy?: readonly string[];
   /** The nitrogens that hold hydrogen where the name does not say, each way there is, the one meant first before the others. */
   tautomers?: readonly (readonly string[])[];
   /** It is a group, attached by the place that stands before it: "2-pyridyl". */
