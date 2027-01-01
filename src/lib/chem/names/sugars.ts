@@ -7,7 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
 import { closedRings, ownRing, ownRings } from "./ringNumbers";
-import { ACETO, ANHYDRO, ETHER, HOW_OFTEN, URONIDES, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PHOSPHATE, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, OSULOSE, WITHOUT_2H, WITHOUT_O } from "./table/sugars";
+import { ACETO, ANHYDRO, ETHER, HOW_OFTEN, URONIDES, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, GLYCOSYL_GROUP, PENTOSE_OF_NUCLEOSIDES, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PHOSPHATE, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, OSULOSE, WITHOUT_2H, WITHOUT_O } from "./table/sugars";
 import { ACID_OF, ALCOHOLS_ACIDS, HOW_MANY } from "./table/ketals";
 import { textOf } from "./words";
 
@@ -436,11 +436,23 @@ function within(text: string, plain: Of, of: Of, holders: readonly Holder[] = HO
       if (!lines || !read || "stopped" in read) continue;
       const leaf = `[${holder.el}H${holder.h}]`;
       const ways = read.ways.map((w) => lineFrom(w, w.atoms.findIndex((a) => HOLDERS.every((h) => a.el !== h.el)))).filter((l) => l.includes(leaf));
-      if (ways.length) return ways.flatMap((w) => lines.map((l) => w.split(leaf).join(l)));
+      const ringsOfFive = PENTOSE_OF_NUCLEOSIDES.test(said) && read.ways.every((w) => onBase(w, w.atoms.findIndex((a) => a.el === holder.el))) ? glycosyl(said.replace(PENTOSE_OF_NUCLEOSIDES, "$1ofuranosyl"), of) ?? [] : [];
+      if (ways.length) return [...ringsOfFive, ...lines].flatMap((l) => ways.map((w) => w.split(leaf).join(l)));
     }
   }
   if (why) throw why as NoSugar;
   return null;
+}
+
+/** Whether the atom `at` stands on a nitrogen of a ring beside a double bond, as in the bases and the azoles. */
+function onBase(m: IdentityInput, at: number): boolean {
+  const near = (x: number) => m.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));
+  const n = near(at)[0];
+  const beside = near(n).filter((x) => x !== at);
+  const double = (x: number) => m.bonds.some((b) => b.order === 2 && (b.a === x || b.b === x));
+  const seen = new Set([beside[0]]);
+  for (const x of seen) for (const y of near(x)) if (y !== n) seen.add(y);
+  return m.atoms[n].el === "N" && beside.length === 2 && beside.every(double) && seen.has(beside[1]);
 }
 
 /** What is made, or null where its parts are no sugar: the text may be parted elsewhere. `told` is what was wrong. */
@@ -656,10 +668,11 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
       }));
       continue;
     }
-    // (a sugar's own group stands on an oxygen where it is said by a place alone: "4-O-" is asked for)
-    const lines = parent(word) ? null : group(word, 1, of);
+    const lines = group(word, 1, of);
     if (!lines) return null;
-    each(lines, (w, l) => spots.forEach((i) => ((w[i]?.bare && w[i].groups.length < (i === chain ? 3 : 2)) || (closes && i === closes && (i < chain || !!s.ring) && !w[i].c && !w[i].groups.length) ? w[i].groups.push(l) : fault(say.sugarDeoxy(word, String(i), s.text)))));
+    // (a sugar's own group by a place alone is on the oxygen there, as the links of sugars are; on carbon "C-" is said, P-102.5.3.4)
+    const sugars = GLYCOSYL_GROUP.test(word);
+    each(lines, (w, l) => spots.forEach((i) => (sugars && !w[i]?.bare ? onOxygen(s, w, i, l) : (w[i]?.bare && w[i].groups.length < (i === chain ? 3 : 2)) || (closes && i === closes && (i < chain || !!s.ring) && !w[i].c && !w[i].groups.length) ? w[i].groups.push(l) : fault(say.sugarDeoxy(word, String(i), s.text)))));
   }
   for (const one of said) for (const w of ways) {
     const p = w[parseInt(one, 10)];

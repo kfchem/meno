@@ -145,22 +145,43 @@ const ENDS_HELD: Understood[] = ([["ethan", 2], ["propan|propion", 3], ["butan|b
 /** The rings whose word has its own number before it. */
 const NUMBERED = `([1-8]-(?:${[...Object.keys(RING_ENDS), "indolyl"].join("|")}))`;
 
-/** A name that ends with an amino acid's acyl group, and what such a group is on when an amine or an amino acid by another word follows: its nitrogen (P-103.3). */
-const ACYLATING = `^(\\S*(?:${AMINO_ACYLS.map((a) => a.word).join("|")}))`;
-const ON_ITS_NITROGEN: Understood[] = ([["(?:4|gamma)-amino", "4", "but"], ["(?:2|alpha)-amino", "2", "but"]] as const).flatMap(([amino, place, chain]) =>
-  ([["(?:yric|anoic) acid", "anoic acid"], ["(?:yr|ano)ate", "anoate"], ["anal", "anal"]] as const).map(([end, now]) => ({ at: new RegExp(`${ACYLATING}-?${amino}${chain}${end}$`, "i"), as: [`${place}-[($1)amino]${chain}${now}`] })),
-);
+const RESIDUE = `(?:${AMINO_ACYLS.map((a) => a.word).sort((a, b) => b.length - a.length).join("|")})`;
+/** A name that ends with an amino acid's acyl group. */
+const ACYLATING = `^(\\S*${RESIDUE})`;
+/** "Threonylcarbamoyl", "carbamoylthreonyl" on adenosine and its phosphate: the nitrogen of the amino acid carries the C=O, and its acid is free, as in the bases of transfer RNA. */
+const CARBAMOYLATED: Understood[] = ([["threonyl", "[(1S,2R)-1-carboxy-2-hydroxypropyl]"], ["glyc(?:in)?yl", "(carboxymethyl)"]] as const).flatMap(([acyl, as]) => [
+  { at: new RegExp(`(?:L-)?(?:${acyl}-?carbamoyl|carbamoyl-?(?:L-)?${acyl})-?(?=adenosine(?! 5'-(?:mono)?phosphate))`, "i"), as: [`{${as}carbamoyl}`] },
+  { at: new RegExp(`^(?:L-)?(?:${acyl}-?carbamoyl|carbamoyl-?(?:L-)?${acyl})(?=[- ]?(?:amp$|adenylate$|adenosine 5'-(?:mono)?phosphate$))`, "i"), as: [`${as}carbamoyl`] },
+]);
 
 export const UNDERSTOOD: readonly Understood[] = [
   // (a group before "thiol" is on the SH group, P-63.1.5: no ring of five atoms, whose name would end in "e")
   { at: /^2-propenyl-1-(thiol)$/i, as: ["prop-2-ene-1-$1"] },
   { at: /^(\S*yl|nitroso)-?thiol$/i, as: ["($1)sulfane"] },
+  { at: /^(\(.*yl\))-?thiol$/i, as: ["$1sulfane"] },
+  // (on the far nitrogen, as an isocyanate and an amine give it; a group on the near one has its place)
+  { at: /\(([a-z]+yl)(thio)?ureido\)/i, as: ["(3-($1)$2ureido)"], others: true },
+  // (a mercaptopurine's group is on its sulfur, as azathioprine has it)
+  { at: /^6-(\([^ ]+yl\))-?mercaptopurine$/i, as: ["6-[$1sulfanyl]purine"] },
   { at: /^(\S*yl)-?selenol$/i, as: ["($1)selane"] },
-  ...ON_ITS_NITROGEN,
+  ...CARBAMOYLATED,
+  // (two residues and the ring of six they close to, P-103.3.5.4)
+  { at: new RegExp(`^((?:[DL]-)?${RESIDUE})-?((?:[DL]-)?${RESIDUE})[- ]?diketopiperazine$`, "i"), as: ["cyclo($1-$2)"] },
+  // (on a fatty acid cysteine is by its sulfur, as its thiol opens an epoxide)
+  { at: /((?:^|-)\d+-)(?:S-)?L-cysteinyl(?=-\S*en(?:oic acid|oate))/i, as: ["$1{[(2R)-2-amino-2-carboxyethyl]sulfanyl}"] },
+  { at: /((?:^|-)\d+-)(?:S-)?cysteinyl(?=-\S*en(?:oic acid|oate))/i, as: ["$1[(2-amino-2-carboxyethyl)sulfanyl]"] },
+  // (on the guanidine's nitrogen in use; on the amino acid's own after it)
+  { at: new RegExp(`^N-nitro-?${HAND}arginin`, "i"), as: ["Nomega-nitro-$1arginin"], others: true },
+  { at: new RegExp(`^N,N-dimethyl-?${HAND}arginin`, "i"), as: ["Nomega,Nomega-dimethyl-$1arginin"], others: true },
+  // (the medicine: an amino group in place of the oxo group of folic acid)
+  { at: /^(?:4-)?aminopteroyl-?(?:L-)?glutamic acid$/i, as: ["aminopterin"] },
+  // (an ester with its words the other way round)
+  { at: /^((?:\d|[omp])-\S*(?:oxy|amino|nitro|chloro|bromo|fluoro|iodo)) (m?ethyl)benzoate$/i, as: ["$2 $1benzoate"] },
+  { at: /^acetylvanillin$/i, as: ["4-formyl-2-methoxyphenyl acetate"] },
+  // (made with a dithiol both ways round, and neither the disulfide)
+  { at: /^dithiane$/i, as: ["1,3-dithiane", "1,4-dithiane"], others: true },
   // (the nitrogen between two chains, by its older words: today azaniumdiyl, P-73.6)
   { at: /\(dimethyl(?:ammonio|iminio)\)(?=-?(?:\d,\d-)?(?:eth|prop|but)ane-?(?:\d,\d-)?diyl)/i, as: ["(dimethylazaniumdiyl)"] },
-  { at: new RegExp(`${ACYLATING}-?(?:p|4)-aminobenzo(ic acid|ate)$`, "i"), as: ["4-[($1)amino]benzo$2"] },
-  { at: new RegExp(`${ACYLATING}-?(hist|trypt)amine$`, "i"), as: ["N-($1)$2amine"] },
   // (the C=O of the residue is the ketone's own, as in the inhibitors of proteases)
   { at: new RegExp(`${ACYLATING} chloromethyl ketone$`, "i"), as: ["($1)chloromethane"] },
   // (two groups with a hyphen between them are the ketone's two, P-64.2.2.2)

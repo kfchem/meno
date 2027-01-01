@@ -110,6 +110,10 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   mercaptopurine: "7H-purine-6-thiol",
   chlorazine: "6-chloro-N2,N2,N4,N4-tetraethyl-1,3,5-triazine-2,4-diamine",
   hexazinone: "3-cyclohexyl-6-(dimethylamino)-1-methyl-1,3,5-triazine-2,4(1H,3H)-dione",
+  diazoxon: "diethyl 6-methyl-2-(propan-2-yl)pyrimidin-4-yl phosphate",
+  aminopterin: "N-(4-{[(2,4-diaminopteridin-6-yl)methyl]amino}benzoyl)-L-glutamic acid",
+  oxolamine: "N,N-diethyl-2-(3-phenyl-1,2,4-oxadiazol-5-yl)ethan-1-amine",
+  "chloroquinoxaline sulfonamide": "4-amino-N-(5-chloroquinoxalin-2-yl)benzene-1-sulfonamide",
   diazinon: "O,O-diethyl O-[6-methyl-2-(propan-2-yl)pyrimidin-4-yl] phosphorothioate",
   oxadiazon: "5-tert-butyl-3-[2,4-dichloro-5-(propan-2-yloxy)phenyl]-1,3,4-oxadiazol-2(3H)-one",
   pentoxazone: "3-[4-chloro-5-(cyclopentyloxy)-2-fluorophenyl]-5-(propan-2-ylidene)-1,3-oxazolidine-2,4-dione",
@@ -269,7 +273,7 @@ const ALL_TRANS = Object.fromEntries(["lycopene", ...Object.keys(TRANS_CAROTENOI
 /** Other names of one and the same compound. */
 export const KNOWN_TOO: Readonly<Record<string, string>> = {
   ...SIGNED, ...ALL_TRANS, cryptoxanthin: "beta-cryptoxanthin", "all-trans-cryptoxanthin": "beta-cryptoxanthin", "15-cis-phytoene": "phytoene", "trans-phytoene": "all-trans-phytoene", "trans-phytofluene": "all-trans-phytofluene",
-  "cis-bixin": "bixin", "all-trans-bixin": "trans-bixin", "all-trans-norbixin": "trans-norbixin",
+  oxodiazinon: "diazoxon", "cis-bixin": "bixin", "all-trans-bixin": "trans-bixin", "all-trans-norbixin": "trans-norbixin",
   "7-hydroxycitronellal": "hydroxycitronellal", esculetin: "aesculetin", esculin: "aesculin", "1,4-sorbitan": "sorbitan", "d-raffinose": "raffinose", "d-isosorbide": "isosorbide", "(r)-amygdalin": "amygdalin", "(r)-prunasin": "prunasin",
   "epicatechin 3-gallate": "epicatechin gallate",
   "epicatechin 3-o-gallate": "epicatechin gallate",

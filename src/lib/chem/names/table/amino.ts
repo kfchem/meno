@@ -185,6 +185,10 @@ export const AMINO_ACYL_GROUPS: Row[] = AMINO_ACYLS.flatMap(({ word, acid, by, f
   const own = { structure: r.structure!.replace(/O$/, "*"), locants: less(r.locants!), ...(r.otherLocants ? { otherLocants: less(r.otherLocants) } : {}) };
   return [{ ...r, word, kind: "prefix", ...own, rule: "P-103.2.5", status: "read", acyl: true } as Row];
 });
+/** What ends right before a residue's word where a place or a number is said for it: "4-", "N-", "N6-", "di". */
+export const PLACE_OR_NUMBER = /(?:^|[-,])(?:[NOSC]|[NOSC]?\(?\d+'*[a-z]?\)?|N-?(?:alpha|epsilon|omega)|[omp]|di|bis|tri|tris|tetra)-?$/i;
+/** "Glycyl alcohol": what an acyl group does not make. */
+export const ALCOHOL = /^ ?alcohol$/i;
 /** What follows a peptide's name and is its last residue's (P-103.2.6). */
 export const LAST_WORDS = / (?:ester|\S*(?:am|anil)ide\)?)$/i;
 /** The last words of a peptide whose L is not said (P-103.3.4): the acids of Table 10.4, their esters and amides. */
