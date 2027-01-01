@@ -27,6 +27,20 @@ export type Kind =
   | "valence"
   /** A parent with a name of its own. */
   | "parent"
+  /** A parent whose name holds its characteristic group (P-34): it takes no suffix. With `ester`, an acid whose hydrogen the groups named before it take. */
+  | "functional"
+  /** An atom in a ring or chain in place of carbon: `value` is its bonding number. */
+  | "atom"
+  /** The ending of a ring with such atoms: `value` is its size. */
+  | "heteroring"
+  /** Hydrogen added to a ring's double bonds, by twos (P-31.2.2). */
+  | "hydrogenation"
+  /** What makes an acid's name its acyl group's (P-65.1.7.4.1). */
+  | "acyl"
+  /** A functional class name that stands last (P-15.2). */
+  | "class"
+  /** The hydrogen an acid keeps in an ester of its other groups. */
+  | "acid hydrogen"
   /** A substituent with a name of its own. */
   | "prefix"
   /** The principal characteristic group. */
@@ -43,6 +57,23 @@ export type Row = {
   value?: number;
   /** A SMILES, its rings with single and double bonds; `*` is the parent's atom it is on. */
   structure?: string;
+  /** Structures by what stands before the word: "1,2-" or "o-". */
+  isomers?: Readonly<Record<string, string>>;
+  /** A ring with as many double bonds as it can have: they are set anew for the hydrogen its name gives (P-14.7, P-31.2.2). */
+  mancude?: true;
+  /** Where its hydrogen is when the name does not say (P-14.7.1). */
+  hydrogen?: string;
+  /** It is a group, attached by the place that stands before it: "2-pyridyl". */
+  attached?: true;
+  ester?: true;
+  /** The configuration the word itself says: "2E". */
+  marks?: string;
+  /** What the rules let be put on it: nothing, or the groups of P-15.1.8.2.2 only. Read all the same where its atoms have locants; for writing. */
+  substitution?: "none" | "listed";
+  /** Of a ring's ending: saturated; the nitrogen it asks for; the atoms one of which is named last. */
+  full?: true;
+  nitrogen?: "alone" | "not alone" | "none" | "some";
+  last?: readonly string[];
   /** The locant of each atom of `structure` but `*`, in its order; "" for one that takes no group; "*" for where the group goes that the row cannot be without. */
   locants?: readonly string[];
   /** It cannot be without a group of its own: "-oxy", "-carbonyl". */
@@ -66,12 +97,13 @@ export type Fragment = {
   joins: { atom: number; order: number }[];
 };
 
-const made = new Map<Row, Fragment>();
+const made = new Map<Row, Map<string, Fragment>>();
 
-export function fragmentOf(row: Row): Fragment {
-  const known = made.get(row);
+export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment {
+  if (!made.has(row)) made.set(row, new Map());
+  const known = made.get(row)!.get(structure);
   if (known) return known;
-  const s = readSmiles(row.structure ?? "");
+  const s = readSmiles(structure);
   const place = new Map<number, number>();
   s.atoms.forEach((a, i) => a.el !== "*" && place.set(i, place.size));
   const inside = s.bonds.map((b, i) => ({ a: place.get(b.a1), b: place.get(b.a2), order: s.orders[i] }));
@@ -80,21 +112,26 @@ export function fragmentOf(row: Row): Fragment {
     bonds: inside.flatMap((b) => (b.a != null && b.b != null ? [{ a: b.a, b: b.b, order: b.order }] : [])),
     joins: inside.flatMap((b) => (b.a == null || b.b == null ? [{ atom: (b.a ?? b.b)!, order: b.order }] : [])),
   };
-  made.set(row, f);
+  made.get(row)!.set(structure, f);
   return f;
 }
+
+/** The structures a row's word can be: one, or its isomers, each once. */
+export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(Object.values(row.isomers))] : row.structure ? [row.structure] : []);
 
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
   if (row.word !== row.word.toLowerCase() || !/^[a-z]/.test(row.word)) return "a word not in lower case";
-  if (["numeral", "stem", "unsaturated", "valence"].includes(row.kind) && !row.value) return "no value";
-  const whole = ["prefix", "suffix", "ester", "parent"].includes(row.kind);
+  if (["numeral", "stem", "unsaturated", "valence", "atom", "heteroring"].includes(row.kind) && !row.value) return "no value";
+  const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);
   if (!whole) return null;
-  if (!row.structure) return "no structure";
-  const f = fragmentOf(row);
-  if (f.joins.length === 0 !== (row.kind === "parent")) return "no place to attach it";
-  if (row.locants && row.locants.length !== f.atoms.length) return "locants for other atoms than it has";
+  const all = structuresOf(row);
+  if (!all.length) return "no structure";
+  for (const f of all.map((s) => fragmentOf(row, s))) {
+    if (f.joins.length === 0 !== ["parent", "functional"].includes(row.kind)) return "no place to attach it";
+    if (row.locants && row.locants.length !== f.atoms.length) return "locants for other atoms than it has";
+  }
   return row.needs && !row.locants?.includes("*") ? "no place for the group it needs" : null;
 }
 
@@ -109,7 +146,7 @@ export type Found = { row: Row; end: number; elided: boolean };
 
 /** Whether a vowel comes next in the name, its locants passed over: "butan-2-ol" (P-16.7.1 (a)). */
 function beforeVowel(text: string, at: number): boolean {
-  const next = /(?:-[\d,' ()]*[\d')]-)?[aeiouy]/y;
+  const next = /(?:-[\d,' ()h]*[\d')]-)?[aeiouy]/y;
   next.lastIndex = at;
   return next.test(text);
 }

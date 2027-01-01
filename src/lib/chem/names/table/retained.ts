@@ -1,0 +1,125 @@
+import type { Row, Status } from "../table";
+
+const RING = "C1=CC=CC=C1";
+const SIX = ["1", "2", "3", "4", "5", "6"];
+const PRIMED = SIX.map((l) => `${l}'`);
+const row = (word: string, kind: Row["kind"], structure: string, rule: string, status: Status, locants?: readonly string[], more: Partial<Row> = {}): Row => ({ word, kind, structure, rule, status, source: "read", ...(locants ? { locants } : {}), ...more });
+const none = { substitution: "none" } as const;
+const listed = { substitution: "listed" } as const;
+
+/** Parents that keep a name of their own (P-22.1.3, P-31.1.2.1, P-34.1, P-63.1.1, P-64.2.1.2). Locants are those of the name by the rules. */
+export const KEPT: Row[] = [
+  row("toluen(e)", "parent", `C${RING}`, "P-22.1.3", "preferred", ["", ...SIX], listed),
+  { word: "xylen(e)", kind: "parent", isomers: { "1,2": "CC1=C(C)C=CC=C1", "1,3": "CC1=CC(C)=CC=C1", "1,4": "CC1=CC=C(C)C=C1", o: "CC1=C(C)C=CC=C1", m: "CC1=CC(C)=CC=C1", p: "CC1=CC=C(C)C=C1" }, ...none, rule: "P-22.1.3", status: "preferred", source: "read" },
+  row("mesitylen(e)", "parent", "CC1=CC(C)=CC(C)=C1", "P-22.1.3", "general", undefined, none),
+  row("styren(e)", "parent", `C=C${RING}`, "P-31.1.3.4", "general", ["", "", ...SIX]),
+  row("acetylen(e)", "functional", "C#C", "P-31.1.2.1", "preferred", ["1", "2"]),
+  row("allen(e)", "functional", "C=C=C", "P-31.1.2.1", "general", ["1", "2", "3"]),
+  row("isopren(e)", "functional", "C=C(C)C=C", "P-31.1.2.1", "general", undefined, none),
+  row("phenol", "functional", `O${RING}`, "P-63.1.1.1", "preferred", ["", ...SIX]),
+  row("anilin(e)", "functional", `N${RING}`, "P-62.2.1.1.1", "preferred", ["N", ...SIX]),
+  row("anisol(e)", "functional", `CO${RING}`, "P-34.1.1.4", "preferred", ["", "", ...SIX], listed),
+  { word: "cresol", kind: "functional", isomers: { o: "OC1=C(C)C=CC=C1", m: "OC1=CC(C)=CC=C1", p: "OC1=CC=C(C)C=C1" }, ...none, rule: "P-63.1.1.2", status: "general", source: "read" },
+  row("ethylene glycol", "functional", "OCCO", "P-63.1.1.2", "general", undefined, none),
+  row("glycerol", "functional", "OCC(O)CO", "P-63.1.1.2", "general", undefined, none),
+  row("pentaerythritol", "functional", "OCC(CO)(CO)CO", "P-63.1.1.2", "general", undefined, none),
+  row("pinacol", "functional", "CC(C)(O)C(C)(C)O", "P-63.1.1.2", "general", undefined, none),
+  row("thymol", "functional", "OC1=CC(C)=CC=C1C(C)C", "P-63.1.1.2", "general", undefined, none),
+  row("pyrocatechol", "functional", "OC1=C(O)C=CC=C1", "P-63.1.1.2", "general", undefined, none),
+  row("resorcinol", "functional", "OC1=CC(O)=CC=C1", "P-63.1.1.2", "general", undefined, none),
+  row("hydroquinon(e)", "functional", "OC1=CC=C(O)C=C1", "P-63.1.1.2", "general", undefined, none),
+  row("picric acid", "functional", "OC1=C([N+](=O)[O-])C=C([N+](=O)[O-])C=C1[N+](=O)[O-]", "P-63.1.1.2", "general", undefined, none),
+  row("aceton(e)", "functional", "CC(=O)C", "P-64.2.1.2", "general", ["1", "2", "", "3"]),
+  row("keten(e)", "functional", "C=C=O", "P-64.2.1.2", "general", undefined, none),
+  row("acetophenon(e)", "functional", `CC(=O)${RING}`, "P-64.2.1.2", "general", ["2", "", "", ...PRIMED]),
+  row("benzophenon(e)", "functional", `O=C(${RING})C2=CC=CC=C2`, "P-64.2.1.2", "general", undefined, none),
+  { word: "benzoquinon(e)", kind: "functional", isomers: { "1,4": "O=C1C=CC(=O)C=C1" }, locants: ["", "1", "2", "3", "4", "", "5", "6"], rule: "P-64.2.1.2", status: "general", source: "read" },
+  // (what may be put on these is in chapters not read yet: whole as they stand)
+  row("urea", "functional", "NC(=O)N", "P-34.1.1.5", "preferred"),
+  row("guanidin(e)", "functional", "NC(=N)N", "P-34.1.1.5", "preferred"),
+  row("oxamid(e)", "functional", "NC(=O)C(=O)N", "P-34.1.1.5", "preferred"),
+  row("formazan", "functional", "N=NC=NN", "P-34.1.1.5", "preferred"),
+  row("hydroxylamin(e)", "functional", "NO", "P-34.1.1.5", "preferred"),
+];
+
+const GENERAL = "P-65.1.1.2.2";
+type Acid = [stem: string, rest: string, locants: readonly string[], rule: string, status: Status, acyl: string | null, more?: Partial<Row>];
+/** Acids by what is on their first hydroxy group: the acid, its ester and, where one hydroxy group only is there, its acyl group are made from it. */
+const ACIDS: Acid[] = [
+  ["acet", "C(=O)C", ["", "", "2"], "P-65.1.1.1", "preferred", "acetyl"],
+  ["benzo", `C(=O)${RING}`, ["", "", ...SIX], "P-65.1.1.1", "preferred", "benzoyl"],
+  ["form", "C=O", ["", ""], "P-65.1.1.1", "preferred", null, listed],
+  ["oxal", "C(=O)C(=O)O", ["", "", "", "", ""], "P-65.1.1.1", "preferred", null],
+  ["oxam", "C(=O)C(=O)N", ["", "", "", "", "N"], "P-65.1.1.1", "preferred", "oxamoyl"],
+  ["carbam", "C(=O)N", ["", "", "N"], "P-65.2.1.1", "preferred", null],
+  ["carbon", "C(=O)O", ["", "", ""], "P-65.2.1", "preferred", null],
+  ["phthal", "C(=O)C1=C(C(=O)O)C=CC=C1", ["", "", "1", "2", "", "", "", "3", "4", "5", "6"], "P-65.1.1.2.1", "general", null],
+  ["isophthal", "C(=O)C1=CC(C(=O)O)=CC=C1", ["", "", "1", "2", "3", "", "", "", "4", "5", "6"], "P-65.1.1.2.1", "general", null],
+  ["terephthal", "C(=O)C1=CC=C(C(=O)O)C=C1", ["", "", "1", "2", "3", "4", "", "", "", "5", "6"], "P-65.1.1.2.1", "general", null],
+  ["propion", "C(=O)CC", ["", "", "2", "3"], GENERAL, "general", "propionyl", none],
+  ["butyr", "C(=O)CCC", ["", "", "2", "3", "4"], GENERAL, "general", "butyryl", none],
+  ["palmit", `C(=O)${"C".repeat(15)}`, ["", "", ...Array.from({ length: 15 }, (_, i) => String(i + 2))], GENERAL, "general", null, none],
+  ["stear", `C(=O)${"C".repeat(17)}`, ["", "", ...Array.from({ length: 17 }, (_, i) => String(i + 2))], GENERAL, "general", null, none],
+  ["acryl", "C(=O)C=C", ["", "", "2", "3"], GENERAL, "general", "acryloyl", none],
+  ["methacryl", "C(=O)C(C)=C", ["", "", "2", "", "3"], GENERAL, "general", "methacryloyl", none],
+  ["cinnam", `C(=O)C=C${RING}`, ["", "", "2", "3", "", "", "", "", "", ""], GENERAL, "general", null, { ...none, marks: "2E" }],
+  ["ole", `C(=O)${"C".repeat(7)}C=C${"C".repeat(8)}`, ["", "", ...Array.from({ length: 17 }, (_, i) => String(i + 2))], GENERAL, "general", null, { ...none, marks: "9Z" }],
+  ["malon", "C(=O)CC(=O)O", ["", "", "2", "", "", ""], GENERAL, "general", null, none],
+  ["succin", "C(=O)CCC(=O)O", ["", "", "2", "3", "", "", ""], GENERAL, "general", null, none],
+  ["glutar", "C(=O)CCCC(=O)O", ["", "", "2", "3", "4", "", "", ""], GENERAL, "general", null, none],
+  ["adip", "C(=O)CCCCC(=O)O", ["", "", "2", "3", "4", "5", "", "", ""], GENERAL, "general", null, none],
+  ["fumar", "C(=O)C=CC(=O)O", ["", "", "2", "3", "", "", ""], GENERAL, "general", null, { ...none, marks: "2E" }],
+  ["male", "C(=O)C=CC(=O)O", ["", "", "2", "3", "", "", ""], GENERAL, "general", null, { ...none, marks: "2Z" }],
+  ["nicotin", "C(=O)C1=CN=CC=C1", ["", "", "3", "2", "1", "6", "5", "4"], GENERAL, "general", null, none],
+  ["isonicotin", "C(=O)C1=CC=NC=C1", ["", "", "4", "3", "2", "1", "6", "5"], GENERAL, "general", null, none],
+  ["lact", "C(=O)C(O)C", ["", "", "2", "", "3"], "P-65.1.1.2.3", "general", null, none],
+  ["glycer", "C(=O)C(O)CO", ["", "", "2", "", "3", ""], "P-65.1.1.2.3", "general", null, none],
+  ["pyruv", "C(=O)C(=O)C", ["", "", "2", "", "3"], "P-65.1.1.2.3", "general", null, none],
+  ["tartar", "C(=O)C(O)C(O)C(=O)O", ["", "", "2", "", "3", "", "", "", ""], "P-65.1.1.2.3", "general", null, none],
+  ["citr", "C(=O)CC(O)(C(=O)O)CC(=O)O", ["", "", "", "", "", "", "", "", "", "", "", ""], "P-65.1.1.2.3", "general", null, none],
+];
+
+/** Acids that keep their names, their esters (P-65.6.3.2.1) and acyl groups (P-65.1.7.2, P-65.1.7.3.1). */
+export const KEPT_ACIDS: Row[] = ACIDS.flatMap(([stem, rest, locants, rule, status, acyl, more]) => [
+  row(`${stem}ic acid`, "functional", `O${rest}`, rule, status, ["", ...locants], more),
+  // (tartrate is the one that is not its acid's stem)
+  row(`${stem === "tartar" ? "tartr" : stem}at(e)`, "functional", `O${rest}`, "P-65.6.3.2.1", status, ["", ...locants], { ...more, ester: true }),
+  ...(acyl ? [row(acyl, "prefix", `*${rest}`, status === "preferred" ? "P-65.1.7.2" : "P-65.1.7.3.1", status, locants, more)] : []),
+]);
+
+/** Groups that keep a name of their own (P-29.6, P-62.2.1.1.1, P-65.6.3.2.3). */
+export const KEPT_PREFIXES: Row[] = [
+  row("benzyl", "prefix", `*C${RING}`, "P-29.6.1", "preferred", ["", ...SIX], listed),
+  row("benzylidene", "prefix", `*=C${RING}`, "P-29.6.1", "preferred", ["", ...SIX], listed),
+  row("benzylidyne", "prefix", `*#C${RING}`, "P-29.6.1", "preferred", ["", ...SIX], listed),
+  row("trityl", "prefix", `*C(${RING})(C2=CC=CC=C2)C3=CC=CC=C3`, "P-29.6.2.2", "general", undefined, none),
+  { word: "tolyl", kind: "prefix", isomers: { o: "*C1=C(C)C=CC=C1", m: "*C1=CC(C)=CC=C1", p: "*C1=CC=C(C)C=C1" }, ...none, rule: "P-29.6.2.3", status: "general", source: "read" },
+  row("phenethyl", "prefix", `*CC${RING}`, "P-29.6.3", "read"),
+  row("benzhydryl", "prefix", `*C(${RING})C2=CC=CC=C2`, "P-29.6.3", "read"),
+  row("anilino", "prefix", `*N${RING}`, "P-62.2.1.1.1", "preferred", ["N", ...SIX]),
+  row("piperidino", "prefix", "*N1CCCCC1", "P-63.2.2.1.1", "general", SIX),
+  row("acetoxy", "prefix", "*OC(=O)C", "P-65.6.3.2.3", "general", ["", "", "", "2"]),
+  row("seleno", "prefix", "*[SeH]", "P-63.2.2.1.2", "general", ["*"], { needs: "a group" }),
+  row("selanyl", "prefix", "*[SeH]", "P-63.2.2.1.2", "preferred", ["Se"]),
+  row("disulfanyl", "prefix", "*SS", "P-63.1.5", "preferred", ["1", "2"]),
+  row("sulfonyl", "prefix", "*S(=O)=O", "P-65.3.2.2.2", "general", ["*", "", ""], { needs: "a group" }),
+  row("sulfinyl", "prefix", "*S=O", "P-65.3.2.2.2", "general", ["*", ""], { needs: "a group" }),
+];
+
+const word = (w: string, structure: string, rule: string): Row => ({ word: w, kind: "class", structure, rule, status: "general", source: "read" });
+/** The names of a class that stand last, the groups on it named before, each a word of its own (P-15.2). `*`: where a group goes. */
+export const CLASSES: Row[] = [
+  word("ether", "*O*", "P-63.2.4.1"),
+  word("sulfide", "*S*", "P-63.2.5"),
+  word("selenide", "*[Se]*", "P-63.2.5"),
+  word("peroxide", "*OO*", "P-63.3.1"),
+  word("disulfide", "*SS*", "P-63.3.1"),
+  word("sulfoxide", "*S(*)=O", "P-63.6"),
+  word("sulfone", "*S(*)(=O)=O", "P-63.6"),
+  word("ketone", "*C(*)=O", "P-64.2.2.1"),
+  word("alcohol", "*O", "P-63.1.2"),
+  ...[["fluoride", "F"], ["chloride", "Cl"], ["bromide", "Br"], ["iodide", "I"]].map(([w, el]) => word(w, `*${el}`, "P-15.2")),
+  word("azide", "*N=[N+]=[N-]", "P-15.2"),
+  word("isocyanate", "*N=C=O", "P-15.2"),
+  { word: "hydrogen", kind: "acid hydrogen", rule: "P-65.6.3.3.5", status: "preferred", source: "read" },
+];

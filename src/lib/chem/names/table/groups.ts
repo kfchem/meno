@@ -65,6 +65,15 @@ export const SUFFIXES: Row[] = [
   suffix("thiol", "*S", { rule: "P-63.1.5" }),
   suffix("amine", "*N"),
   suffix("imine", "*=N"),
+  suffix("sulfonic acid", "*S(=O)(=O)O"),
+  suffix("sulfinic acid", "*S(=O)O"),
+  suffix("sulfonate", "*S(=O)(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
+  suffix("sulfinate", "*S(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
+  // (the acyl groups: what is put on the parent's atom, and the atom it is attached by is the carbon or sulfur of the acid)
+  suffix("oyl", "*=O", { kind: "acyl", at: "end", rule: "P-65.1.7.4.1" }),
+  suffix("carbonyl", "*C=O", { kind: "acyl", rule: "P-65.1.7.4.1" }),
+  suffix("sulfonyl", "*S(=O)=O", { kind: "acyl", rule: "P-65.3.2.2.2" }),
+  suffix("sulfinyl", "*S=O", { kind: "acyl", rule: "P-65.3.2.2.2" }),
   suffix("oate", "*(=O)O", { kind: "ester", at: "end", rule: "P-65.6.3.2.1" }),
   suffix("carboxylate", "*C(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
 ];

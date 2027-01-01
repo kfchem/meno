@@ -10,10 +10,12 @@ export const noPlace = (locant: string, on: string) => `Locant ${locant} is not 
 export const noRoom = (el: string, locant: string) => `${ELEMENT[el] ?? el}${locant && locant !== el ? ` ${locant}` : ""} would have too many bonds.`;
 export const nowhere = (what: string, on: string) => `There is no place for ${quoted(what)} on ${quoted(on)}.`;
 export const ringTooSmall = (n: number) => `A ring has three atoms or more, not ${n}.`;
-export const groupsForAcids = (groups: number, acids: number) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${acids} ${acids === 1 ? "place" : "places"} of the ester.`;
+export const groupsForPlaces = (groups: number, places: number, on: string) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${places} ${places === 1 ? "place" : "places"} on ${quoted(on)}.`;
 export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
 export const manyCentres = (label: string) => `${label} is given without a place, and it could stand at several.`;
 export const cisUnclear = (word: string) => `${quoted(word)} does not say which two groups it is about here.`;
+export const hydrogenUnfit = (on: string) => `The hydrogen given does not fit the double bonds of ${quoted(on)}.`;
+export const manyPlaces = (on: string) => `${quoted(on)} is attached at more than one place, which Meno does not read yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";
 export const nothing = "There is no name to read.";
 
