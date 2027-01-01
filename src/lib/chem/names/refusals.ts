@@ -84,6 +84,8 @@ export const sugarPrefixes = (name: string) => `The prefixes of ${quoted(name)} 
 export const sugarRing = (name: string) => `The chain of ${quoted(name)} cannot close such a ring.`;
 export const sugarOpen = (name: string) => `${quoted(name)} is said to be a chain and a ring at once.`;
 export const groupOn = (group: string, name: string) => `What ${quoted(group)} puts on ${quoted(name)} is not read.`;
+export const openLipid = (name: string) => `${quoted(name)} is a class of compounds: the acids on its glycerol are not said.`;
+export const lipidShorthand = (name: string) => `${quoted(name)} counts atoms and double bonds: where the double bonds are is not said.`;
 export const openAcyl = (name: string) => `${quoted(name)} is a class of compounds: the acid on its nitrogen is not said.`;
 export const sugarPlaces = (group: string, name: string) => `${quoted(group)} is named for another number of places than it is given in ${quoted(name)}.`;
 export const sugarDeoxy = (group: string, locant: string, name: string) => `${quoted(group)} at ${locant} of ${quoted(name)} needs "deoxy" there, or an O before it.`;
