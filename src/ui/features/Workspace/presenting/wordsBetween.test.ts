@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ACS_LABEL_SET, placeLabel, type PlacedRun } from "../../../../lib/chem/layout2d";
 import { wordsFontPx, wordsLabelSet, wordsSet, type Words } from "../../../../lib/chem/captions";
-import { lettersAt, shared, wordsBetween, type Letters } from "./wordsBetween";
+import { lettersAt, lettersPast, shared, wordsBetween, type Letters } from "./wordsBetween";
 
 const sizes = { fontPx: 1, pointPx: 0.1 };
 const words = (text: string, more: Partial<Words> = {}): Words => ({ text, x: 0, y: 0, ...more });
@@ -69,5 +69,52 @@ describe("words on their way", () => {
     expect([0, 0.5, 1].map((u) => lettersAt(l, u, "#000000").color)).toEqual(["#000000", "#800000", "#ff0000"]);
     const [gone, come] = way(words("one"), words("two"));
     expect([0, 0.25, 1].map((u) => [lettersAt(gone, u, "#000000").strength, lettersAt(come, u, "#000000").strength])).toEqual([[1, 0], [0.75, 0.25], [0, 1]]);
+  });
+});
+
+describe("words changed where they stand, by no hand", () => {
+  const here = (a: Words, b: Words) => wordsBetween(a, b, sizes, ACS_LABEL_SET, "words");
+
+  it("a word written otherwise keeps its letters; one that is another goes whole", () => {
+    const comma = here(words("reflux"), words("refluxed, 4 h"));
+    expect([said(comma, "stays").join(""), said(comma, "goes"), said(comma, "comes").join("")]).toEqual(["reflux", [], "ed,4h"]);
+    const other = here(words("add reflux"), words("add heated"));
+    expect([said(other, "stays"), said(other, "goes"), said(other, "comes")]).toEqual([["add"], ["reflux"], ["heated"]]);
+    // (a figure of a table's number: the letter after it stays)
+    expect(said(here(words("1a"), words("2a")), "stays")).toEqual(["a"]);
+  });
+
+  it("some letters of a word given another colour are the same letters all the way", () => {
+    const all = here(words("solid"), words("solid", { marks: [{ from: 0, to: 2, color: "#ff0000" }] }));
+    expect(all.every((l) => l.way === "stays" && still(l))).toBe(true);
+    expect(all.map((l) => lettersAt(l, 0.5, "#000000").color)).toEqual(["#800000", "#800000", "#000000", "#000000", "#000000"]);
+  });
+
+  it("what comes is beside what stays in every frame, and so is what goes", () => {
+    const all = here(words("reflux"), words("reflux 4 h"));
+    const at = (u: number, text: string) => lettersAt(all.find((l) => l.text === text)!, u, "#000000").x;
+    const apart = at(1, "4") - at(1, "reflux");
+    for (const u of [0, 0.3, 0.7]) expect(at(u, "4") - at(u, "reflux")).toBeCloseTo(apart, 9);
+    expect(at(0, "reflux")).not.toBeCloseTo(at(1, "reflux"), 3);
+    const back = here(words("reflux 4 h"), words("reflux"));
+    const four = back.find((l) => l.text === "4")!;
+    expect(four.b.x - back.find((l) => l.text === "reflux")!.b.x).toBeCloseTo(apart, 9);
+  });
+
+  it("in a table a cell written anew goes along with its column, not with the cell beside it", () => {
+    const table = (text: string) => words(text, { grid: {} });
+    const all = here(table("Base\tYield\nK2CO3\t45"), table("Base\tYield\nK2CO3, dry\t92"));
+    const [yields, gone, come] = ["Yield", "45", "92"].map((t) => all.find((l) => l.text === t)!);
+    const went = (l: Letters) => l.b.x - l.a.x;
+    expect(Math.abs(went(yields))).toBeGreaterThan(0.1);
+    expect([went(gone), went(come)]).toEqual([expect.closeTo(went(yields), 9), expect.closeTo(went(yields), 9)]);
+  });
+
+  it("goes through no line of an arrow: fades where it was, and comes where it is to be", () => {
+    const [a, b] = [words("over", { lines: 1 }), words("over")];
+    const moved = here(a, b).map((l) => ({ ...l, a: { ...l.a, y: l.a.y + 3 } }));
+    const line = [[{ x: -9, y: 1.5 }, { x: 9, y: 1.5 }]];
+    expect(lettersPast(moved, line, ACS_LABEL_SET).map((l) => [l.text, l.way, l.a.y === l.b.y])).toEqual([["over", "goes", true], ["over", "comes", true]]);
+    expect(lettersPast(moved, [], ACS_LABEL_SET)).toEqual(moved);
   });
 });

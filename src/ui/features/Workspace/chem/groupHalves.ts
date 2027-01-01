@@ -1,8 +1,8 @@
 /**
  * The halves of a structure whose centres are drawn in AND or OR groups (docs/WORKSPACE.md, *3D structures*): which there are, which the
- * plugin made, in what order, which is another's mirror image, and what is said of each. Meno's, all of it (the plugin boundary,
- * 2026-10-31): the plugin that finds stereoisomers turns each group whole and tries each in 3D (its toolkit's own enumeration), and its
- * answer says only what it made; which halves there are, which is drawn, why one is missing and which is a mirror image are decided here.
+ * made, in what order, which is another's mirror image, and what is said of each. Each group is turned whole by Meno's count
+ * (lib/chem/isomers `isomersOfGroups`) - or by the plugin chosen to find stereoisomers, whose toolkit tries each in 3D and whose answer
+ * says only what it made; which halves there are, which is drawn, why one is missing and which is a mirror image are Meno's, decided here.
  *
  * - A group is turned as a whole or not at all: a stereoisomer with some of a group's centres turned and others not, or with a centre
  *   outside every group and not left open turned, is none of the halves, and the structure is made with that group as drawn, said.
@@ -99,8 +99,9 @@ export function halvesOf(
   }
   turnable = turnable.filter((g) => !isomers.some((i) => stateOf(i.configured, g) == null));
   const groupsGiven: ConfiguredGroup[] = turnable;
+  // (and an axis's or a run's, each way of it another: none of the halves of one way are the other's)
   const baseKey = (c: IsomerConfiguration) =>
-    configurationKey({ centres: c.centres.filter((x) => open.has(x.atom)), doubles: c.doubles.filter((x) => left.bonds.includes(x.bond)) });
+    `${configurationKey({ centres: c.centres.filter((x) => open.has(x.atom)), doubles: c.doubles.filter((x) => left.bonds.includes(x.bond)) })}|${JSON.stringify([c.axes ?? [], c.cumulated ?? []])}`;
   type Kept = { configured: IsomerConfiguration; mask: number; index: number };
   const bases = new Map<string, Map<number, Kept>>();
   for (const [index, i] of isomers.entries()) {

@@ -20,6 +20,9 @@ export type DrawnLetters = { text: string; x: number; font?: string; italic: boo
 export const cutsKnown = (t: TextItem, family: string, urls: Readonly<Record<string, string | null>>, labelWeight?: number) =>
   cutsIn([t], family, labelWeight).every(({ family: of, as }) => urls[cutName(of, as)] !== undefined);
 
+/** The letters drawn of `t`, as one string: not a charge's sign or a radical's dots, which are drawn with the bonds, and of one drawn in part that part alone. */
+export const lettersOf = (t: TextItem): string => t.runs?.filter((r, i) => !r.mark && (!t.only || t.only.includes(i))).map((r) => r.text).join("") ?? t.text;
+
 /** A placed run as it is drawn, part by part: `upright`, the file of its typeface's upright letters, where it is not the labels'. */
 export function drawnLetters(run: PlacedRun, set: LabelSet, urls: Readonly<Record<string, string | null>>, upright?: string): DrawnLetters[] {
   const family = run.family ?? set.fontFamily ?? "Arial";

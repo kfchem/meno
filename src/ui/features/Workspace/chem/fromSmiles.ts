@@ -9,12 +9,15 @@ import { givenOf, type Given } from "./givenConfiguration";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { readSmiles } from "../../../../lib/chem/smiles";
-import { allylsLeft } from "./identityOf";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
+import { blockUnshown } from "../utils/smilesDrawn";
+import { allylsLeft, structureInputOf } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { blockOf } from "./blocks3d";
+import { isomersDrawnOn, statedOnDrawing, type WrittenFrom } from "./isomersOnDrawing";
 import { keepGiven } from "./givenKept";
-import { type AfterSpace, smilesOf, smilesLaidOut, type SmilesLaidOut, turn, ownSmilesPlaced, type NotShown } from "./smilesLaidOut";
+import { type AfterSpace, smilesOf, smilesLaidOut, type SmilesLaidOut, turn, marksLaidOut, type MarkById, ownSmilesPlaced, type NotShown } from "./smilesLaidOut";
 import { type SmilesDrawn, OPEN_NOT_TOLD, type Arrived, type Opens, withoutStereoOpen, STEREO_ASK_MS, type StereoOpen } from "./openSaid";
 
 export { type AfterSpace, NOT_LAID_OUT_IN_TIME, NOT_LAID_OUT, smilesLaidOut, type SmilesLaidOut, ownSmilesPlaced, unplacedLaidOut, marksKept, type NotShown } from "./smilesLaidOut";
@@ -103,17 +106,15 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   return (await smilesByPlugin(text, style, after, signal)) ?? smilesLaidOut(text, style, after, signal);
 }
 
-/** Text after the first space that ends a SMILES. */
-const AFTER_SPACE = /^[ \t\r\n]*[^ \t\r\n]+[ \t\r\n]+[^ \t\r\n]/;
-
 /**
  * A SMILES read and drawn by the plugin the chemist chose for it (lib/calc/reading `smilesDrawn`), laid out by Meno's engine from that
  * drawing (`drawingOf`), or why the plugin did not; null where Meno does it: nobody chose one that is here to. Text after a space, where it is
- * refused (`after`), is refused by Meno whoever draws. Dropped with `signal`.
+ * refused (`after`), is refused by Meno whoever draws. The block between bars after a SMILES is no part of what a plugin is given, and what it
+ * says is said beside the drawing (utils/smilesDrawn `blockUnshown`). Dropped with `signal`.
  */
 export async function smilesByPlugin(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<SmilesLaidOut | null> {
-  const smiles = smilesOf(text);
-  if (!smiles || (after === "refuse" && AFTER_SPACE.test(text))) return null;
+  const { smiles, block, rest } = withBlock(text);
+  if (!smiles || (after === "refuse" && rest.trim())) return null;
   const answer = await reading()
     .smilesDrawn(smiles, signal)
     .catch((e: unknown) => {
@@ -121,7 +122,18 @@ export async function smilesByPlugin(text: string, style?: DrawingStyle, after: 
     });
   if (!answer) return null;
   if (signal?.aborted) throw new LetGo();
-  return drawingOf(answer.molblock, style, givenOf(undefined, answer.configuration), undefined, signal);
+  const drawn = await drawingOf(answer.molblock, style, givenOf(undefined, answer.configuration), undefined, signal);
+  const unshown = block ? blockSaid(text, after) : [];
+  return unshown.length ? { ...drawn, unshown } : drawn;
+}
+
+/** What is said of the block after the SMILES in `text` beside a drawing that holds nothing of it: what it says, or, where Meno's reader does not read the text, that it says something. */
+function blockSaid(text: string, after: AfterSpace): string[] {
+  try {
+    return blockUnshown(readSmiles(text, { after, block: true }), false);
+  } catch {
+    return ["What the text says after the SMILES, between bars, is not drawn."];
+  }
 }
 
 /**
@@ -209,12 +221,50 @@ export async function drawingOf(molblock: string, style?: DrawingStyle, given?: 
   });
 }
 
+/** Which donors lie across each metal in the drawing a structure's blocks were written from, by the blocks' atoms; none of a metal with a donor they have not. */
+function arrangedIn({ drawn, atoms }: WrittenFrom): MarkById[] {
+  const at = (i: number) => atoms.indexOf(drawn.atoms[i].id);
+  return (structureInputOf(drawn).input.arrangements ?? [])
+    .map(({ metal, pairs }) => ({ metal: at(metal), pairs: pairs.map(([p, q]) => [at(p), at(q)] as const) }))
+    .filter(({ metal, pairs }) => metal >= 0 && pairs.every(([p, q]) => p >= 0 && q >= 0));
+}
+
 /**
- * The structures a step's plugin made (a `DrawnAnswer`'s `made`), each drawn as Meno draws a SMILES's: laid out from the configuration it
- * was made with, the `k`th's its own, where the plugin sends them.
+ * The structures a step made (a `DrawnAnswer`'s `made`), each drawn as Meno draws a SMILES's: laid out from the configuration it
+ * was made with, the `k`th's its own, where that is sent. `from`: the drawing they are stereoisomers of, by Meno's own count - each then on
+ * that drawing, only its wedges changed, wherever it can be stated there (./isomersOnDrawing `isomersDrawnOn`), and laid out only where not -
+ * a metal's donors then across from each other as that drawing has them, or the metal marked as one whose arrangement is not given.
  */
-export function madeDrawn(answer: { made: readonly string[]; configurations?: readonly (IsomerConfiguration | undefined)[] }, style?: DrawingStyle): Promise<(Model & { asCame?: string; notShown?: NotShown })[]> {
-  return Promise.all(answer.made.map((block, k) => drawingOf(block, style, givenOf(undefined, answer.configurations?.[k]))));
+export async function madeDrawn(
+  answer: { made: readonly string[]; configurations?: readonly (IsomerConfiguration | undefined)[] },
+  style?: DrawingStyle,
+  from?: WrittenFrom,
+): Promise<(Model & { asCame?: string; notShown?: NotShown })[]> {
+  const { made, configurations } = answer;
+  const marks = from ? arrangedIn(from) : [];
+  const laid = async (k: number): Promise<Model & { asCame?: string; notShown?: NotShown }> => {
+    const given = givenOf(undefined, configurations?.[k]);
+    if (!marks.length || !given) return drawingOf(made[k], style, given);
+    const model = editorModelOf((await processFileContent("drawing.mol", made[k])).model);
+    const byId = marks.map((m): MarkById => ({ metal: model.atoms[m.metal].id, pairs: m.pairs.map(([p, q]) => [model.atoms[p].id, model.atoms[q].id] as const) }));
+    return marksLaidOut(model, byId, given, undefined, style).then(({ model: m }) => m, () => drawingOf(made[k], style, given));
+  };
+  if (!from || !configurations?.every(Boolean)) return Promise.all(made.map((_, k) => laid(k)));
+  const el = new Map(from.drawn.atoms.map((a) => [a.id, a.el]));
+  // (of one laid out: its atoms and bonds in the blocks' order, its H's drawn after them - none, where a block's own H may have been taken away)
+  const written = (m: Model): WrittenFrom | null =>
+    from.atoms.some((id) => el.get(id) === "H") || m.atoms.length < from.atoms.length ? null : { drawn: m, atoms: m.atoms.slice(0, from.atoms.length).map((a) => a.id), bonds: m.bonds.slice(0, from.bonds.length).map((b) => b.id) };
+  return isomersDrawnOn(
+    from.drawn,
+    made.length,
+    (k, base) => {
+      const by = base ? written(base) : from;
+      return by && statedOnDrawing(configurations[k]!, by);
+    },
+    laid,
+    (m) => !m.asCame && !m.notShown,
+    turn,
+  );
 }
 
 /**

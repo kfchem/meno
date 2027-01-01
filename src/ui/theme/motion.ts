@@ -169,9 +169,10 @@ export const LEAVE = { duration: DURATION.base, ease: EASE_LEAVE } as const;
 const COME = { duration: DURATION.base, ease: "linear" } as const;
 
 /**
- * For motion's components: a fade, and a fade with a small rise, in
- * `DURATION.base` - coming evenly, its rise with `EASE`, going with
- * `EASE_LEAVE`.
+ * For motion's components: a fade, a fade with a small rise, and a fade with
+ * a small drop - a card at the top of the canvas, which comes from above -,
+ * in `DURATION.base`: coming evenly, its rise or drop with `EASE`, going
+ * with `EASE_LEAVE`.
  */
 export const FADE = {
   initial: { opacity: 0 },
@@ -183,6 +184,12 @@ export const RISE = {
   initial: { opacity: 0, y: 4, scale: 0.985 },
   animate: { opacity: 1, y: 0, scale: 1 },
   exit: { opacity: 0, y: 4, scale: 0.985, transition: LEAVE },
+  transition: { duration: DURATION.base, ease: EASE, opacity: COME },
+} as const;
+export const DROP = {
+  initial: { opacity: 0, y: -4 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -4, transition: LEAVE },
   transition: { duration: DURATION.base, ease: EASE, opacity: COME },
 } as const;
 

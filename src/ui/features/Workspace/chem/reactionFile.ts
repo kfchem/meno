@@ -185,7 +185,7 @@ export function reactionForSmiles(drawn: Drawn): { smiles: string; left?: number
   const written = (molecules: number[][]) =>
     molecules.map((ids) => {
       const inside = new Set(ids);
-      return smilesToCopy({ atoms: marked.atoms.filter((a) => inside.has(a.id)), bonds: marked.bonds.filter((b) => inside.has(b.a) && inside.has(b.b)) });
+      return smilesToCopy({ atoms: marked.atoms.filter((a) => inside.has(a.id)), bonds: marked.bonds.filter((b) => inside.has(b.a) && inside.has(b.b)) }, false);
     });
   const sides = [written(roles.reactants), written(roles.reagents), written(roles.products)];
   // (one of its molecules has no SMILES: said, never left out of the reaction)

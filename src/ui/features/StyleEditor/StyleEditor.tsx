@@ -43,6 +43,7 @@ import { exportStyles } from "./exportStyle";
 import { chosenCard, presetCards } from "./styleMenus";
 import TypefacePicker from "./TypefacePicker";
 import PageOver from "../../controls/PageOver";
+import { cardLook } from "../../controls/cardLook";
 import { Leaving } from "../../theme/leaving";
 import { LEAVE } from "../../theme/motion";
 import Checkbox from "../../controls/Checkbox";
@@ -299,10 +300,8 @@ function PresetPicker({
               }}
               title={p.description || undefined}
               className={clsx(
-                "text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-                on
-                  ? "border-accel-base bg-accel-lightbase/40 ring-1 ring-accel-base"
-                  : "border-gh-line bg-white hover:bg-gh-base",
+                cardLook(on, { on: "bg-accel-lightbase/40", off: "bg-white hover:bg-gh-base" }),
+                "text-left px-3 py-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-accel-base",
               )}
             >
               {renaming === p.key ? (

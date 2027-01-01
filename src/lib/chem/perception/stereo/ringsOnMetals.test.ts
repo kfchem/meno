@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../../layout/smilesInput";
 import { placesOpen, type IdentityInput } from "../../identity";
-import { decidingOf, isomersOf, NOT_COUNTED_CAGE, NOT_COUNTED_TIED, openDeciding } from "../../isomers";
+import { decidingOf, isomersOf, NOT_COUNTED_TIED, openDeciding } from "../../isomers";
 import { NOT_CANDIDATE, notCandidate } from "./candidates";
 import { protonatedAmineHeld } from "./lonePairs";
 import { tiesOf } from "./ties";
@@ -132,12 +132,14 @@ describe("a complex whose drawing says which donors are across from each other",
 describe("a donor whose arms come back to the metal, and that is a stereocentre", () => {
   // (two arms of cyclen's may stand one on each side of it; an N with three unlike arms is one hand or the other)
   it.each([
-    ["two arms of cyclen's on the metal", "[Cu]123456.[NH]19CCN2(CC(=O)O5)CC[NH]3CCN4(CC(=O)O6)CC9", "N N N N"],
-    ["three unlike arms on one N", "Cl[Co]1234Cl.N1(CC[NH2]2)(CC(=O)O3)CCS4", "N"],
-  ])("%s: open, its stereoisomers not counted", (_name, smiles, open) => {
+    ["two arms of cyclen's on the metal", "[Cu]123456.[NH]19CCN2(CC(=O)O5)CC[NH]3CCN4(CC(=O)O6)CC9", "N N N N", 5, true],
+    ["three unlike arms on one N", "Cl[Co]1234Cl.N1(CC[NH2]2)(CC(=O)O3)CCS4", "N", 2, false],
+  ])("%s: open, and counted - how several N of one ring stand on their metal said not to be known", (_name, smiles, open, stereoisomers, unsure) => {
     const g = input(smiles);
     expect(placesOpen(g).open.flatMap((p) => (p.kind === "centre" ? [g.atoms[p.at].el] : [])).join(" ")).toBe(open);
-    expect(count(g)).toBe(NOT_COUNTED_CAGE);
+    expect(count(g)).toBe(stereoisomers);
+    const found = isomersOf(g);
+    expect("isomers" in found && found.isomers.map((i) => !!i.unsure)).toEqual(Array(stereoisomers).fill(unsure));
   });
 });
 

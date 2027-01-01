@@ -1,4 +1,6 @@
 import { motion } from "motion/react";
+import { DROP } from "../../theme/motion";
+import { useLeaving } from "../../theme/leaving";
 import { useEffect, useMemo, useState } from "react";
 import { useCardEscape } from "../../controls/useCardEscape";
 import { chargeText } from "../../../lib/chem/molecule";
@@ -24,6 +26,8 @@ import { chosenOf, EACH, KIND_NAME, residueName, rowsOf, saidOfChains, saidOfWat
  * its choices still; let go then, nothing is added.
  */
 export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark, beside }: { asked: ChainsAsked; beside?: CardBeside; onAdd: (chosen: (string | null)[], waters: WatersAs) => Promise<void>; onCancel: () => void; onMark: (atoms: number[] | null) => void }) {
+  // (going, it is answered no more as it fades - theme/leaving)
+  const { held } = useLeaving();
   const { sites } = p.survey;
   const [chosen, setChosen] = useState<(string | null)[]>(() => sites.map((s) => s.start));
   const [watersAs, setWatersAs] = useState<WatersAs>("entry");
@@ -111,10 +115,8 @@ export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark, 
     <motion.div
       role="dialog"
       aria-labelledby="chain-hydrogens-title"
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
+      {...held}
       style={beside}
       className={`absolute ${beside ? "" : "top-3 right-3 max-h-[90%]"} z-50 w-[360px] max-w-[90%] flex flex-col rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black`}
       onMouseDown={(e) => e.stopPropagation()}

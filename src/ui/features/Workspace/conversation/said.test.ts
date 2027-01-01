@@ -8,6 +8,7 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(callSaid({ tool: "list" })).toBe("Listed what lies in the frame");
     expect(callSaid({ tool: "read", args: { id: "structure:27" } })).toBe("Read a structure in the frame");
     expect(callSaid({ tool: "search", args: { smiles: "c1ccccc1", how: "holds" } })).toBe("Looked for structures holding c1ccccc1");
+    expect(callSaid({ tool: "search", args: { smarts: "[NH]C=O", how: "matches" } })).toBe("Looked for structures with the pattern [NH]C=O");
     expect(callSaid({ tool: "put", args: { what: "structure", smiles: "CCOC(C)=O" } })).toBe("Put down CCOC(C)=O");
     expect(callSaid({ tool: "put", args: { what: "arrow" } })).toBe("Put down an arrow");
     expect(callSaid({ tool: "put", args: { what: "plus" } })).toBe('Put down a "+"');

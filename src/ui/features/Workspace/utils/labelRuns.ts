@@ -7,7 +7,8 @@
  * come. Drawn by components/Labels2D, for as long as the drawing goes over
  * from the one to the other (utils/layoutOnWay); whole before and after.
  */
-import { placeLabel, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
+import { letterPlaces } from "../../../../lib/chem/labelFonts";
+import { placeLabel, runFont, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
 
 /** The symbol of a label, on its atom: the run it is anchored by. */
 const symbolIn = (t: TextItem) => (t.runs ?? [{ text: t.text }])[Math.min(t.anchorRun ?? 0, (t.runs?.length ?? 1) - 1)];
@@ -41,6 +42,43 @@ export function lettersGoing(was: TextItem, at: { x: number; y: number }, now: T
   for (const [key, i] of then) gone.set(key, { item: { ...was, only: [i] }, dx: was.x - at.x, dy: was.y - at.y });
   for (const key of runs.keys()) gone.delete(key);
   return { now: runs, came: new Set([...runs.keys()].filter((key) => !then.has(key) || before?.came.has(key))), gone };
+}
+
+/** What each of a text's letters is drawn by, beside the text's own name: the letter and where it stands in it. Of one left blank while it is written over, this alone. */
+export const BLANK = "/blank";
+
+/**
+ * A drawing's texts, those written at a bracket or of a group - a repeat unit's count - each letter by itself, and what each is drawn by beside
+ * its text's own name (./textNames): as words on the page do, 12 becomes 15 by its last letter alone, the 1 staying (docs/LOOK.md, *Motion*). They
+ * have no symbol to keep on an atom, as a label has. `of`, the text a letter is of.
+ */
+export function lettersApart(texts: readonly TextItem[], set: LabelSet, of: WeakMap<TextItem, TextItem>): { texts: readonly TextItem[]; more: readonly string[]; from: readonly number[] } | null {
+  if (!texts.some((t) => t.by)) return null;
+  const [out, more, from]: [TextItem[], string[], number[]] = [[], [], []];
+  const put = (t: TextItem, name: string, i: number) => {
+    out.push(t);
+    more.push(name);
+    from.push(i);
+  };
+  texts.forEach((t, i) => {
+    if (!t.by) return put(t, "", i);
+    if (!t.text.trim()) return put(t, BLANK, i);
+    // (letters that stand nearer one another for being set together - AV - are drawn together)
+    const kerned = (r: { text: string } & Parameters<typeof runFont>[0]) => {
+      const font = runFont(r, set);
+      return letterPlaces(font, r.text).some((at, k) => Math.abs(at - letterPlaces({ advance: font.advance }, r.text)[k]) > 1e-6);
+    };
+    const all = (t.runs ?? [{ text: t.text }]).map((r) => (r.mark || kerned(r) ? [r] : [...r.text].map((text) => ({ ...r, text }))));
+    const runs = all.flat();
+    const anchorRun = all.slice(0, Math.min(t.anchorRun ?? 0, all.length - 1)).flat().length;
+    const n = (v: number) => Math.round((v / t.fontPx) * 1e3);
+    placeLabel({ ...t, x: 0, y: 0, runs, anchorRun }, t.fontPx, set).forEach((r, k) => {
+      const letter: TextItem = { ...t, runs, anchorRun, only: [k] };
+      of.set(letter, t);
+      put(letter, `/${r.text}@${n(r.x)},${n(r.y)},${n(r.size)}${r.bold ? "b" : ""}${r.italic ? "i" : ""}${r.family ?? ""}`, i);
+    });
+  });
+  return { texts: out, more, from };
 }
 
 /** Whether a charge's sign is among what was typed of a label. */

@@ -2172,7 +2172,7 @@ export default function PartMenu({
                 <span>{item.name}</span>
                 {/* (a row that is on or off: its tick easing in and out as it is turned) */}
                 {item.checked != null && !item.keys ? (
-                  <CheckIcon aria-label={item.checked ? "Chosen" : undefined} aria-hidden={!item.checked} className={`h-4 w-4 text-gh-gray transition-opacity duration-150 ease-meno ${item.checked ? "opacity-100" : "opacity-0"}`} />
+                  <CheckIcon aria-label={item.checked ? "Chosen" : undefined} aria-hidden={!item.checked} data-chosen={item.checked} className={`h-4 w-4 text-gh-gray transition-opacity duration-150 ease-meno ${item.checked ? "opacity-100" : "opacity-0"}`} />
                 ) : (
                   <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>
                 )}

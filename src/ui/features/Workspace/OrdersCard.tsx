@@ -1,4 +1,6 @@
 import { motion } from "motion/react";
+import { DROP } from "../../theme/motion";
+import { useLeaving } from "../../theme/leaving";
 import { useEffect, useRef, useState } from "react";
 import { useInFront } from "../../layouts/inFront";
 import { ordersRefused } from "./chem/bondOrders";
@@ -17,6 +19,8 @@ import { useHost } from "../../../lib/page/host";
  */
 export default function OrdersCard({ onGive, onDone }: { onGive: (smiles: string) => Promise<string | null>; onDone: () => void }) {
   const host = useHost();
+  // (going, it is answered no more as it fades - theme/leaving)
+  const { leaving, held } = useLeaving();
   const [smiles, setSmiles] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +34,7 @@ export default function OrdersCard({ onGive, onDone }: { onGive: (smiles: string
   // (Escape lets it go while its tab is in front: in another tab it is that tab's, the card waiting)
   const inFront = useInFront();
   useEffect(() => {
-    if (!inFront) return;
+    if (!inFront || leaving) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // (taken: nothing behind it - the column - answers it too)
@@ -39,7 +43,7 @@ export default function OrdersCard({ onGive, onDone }: { onGive: (smiles: string
     };
     host.addEventListener("keydown", onKey);
     return () => host.removeEventListener("keydown", onKey);
-  }, [onDone, inFront, host]);
+  }, [onDone, inFront, leaving, host]);
   const give = async () => {
     if (!smiles.trim() || busy) return;
     setBusy(true);
@@ -64,10 +68,8 @@ export default function OrdersCard({ onGive, onDone }: { onGive: (smiles: string
     <motion.div
       role="dialog"
       aria-labelledby="orders-title"
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
+      {...held}
       className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[380px] max-w-[90%] rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}

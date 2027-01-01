@@ -95,15 +95,15 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
   presenting: {
     own: [
       `${W}parts/presenting.ts`,
-      ...["Letters2D", "RelationsOnWay", "Slides2D", "StepMarks2D", "StepPairs2D", "joinLine", "slideNumber"].map((name) => `${W}components/${name}.tsx`),
+      ...["RelationsOnWay", "Slides2D", "StepMarks2D", "StepPairs2D", "joinLine", "slideNumber"].map((name) => `${W}components/${name}.tsx`),
       ...["HeldNotes", "InBetween", "PresentLayer", "Presenter", "TalkMorphs", "TalkPage"].map((name) => `${W}presenting/${name}.tsx`),
-      ...["columnAgain", "columnPicture", "drawnBetween", "moleculesBetween", "pageMix", "partPdf", "placing", "presenterPictures", "printFrame", "printPage", "slidesPdf", "stepMarks", "talkAhead", "talkFades", "talkPictures", "talkPresenter", "talkTurns", "talkWays", "wordsBetween", "writeSlides"].map((name) => `${W}presenting/${name}.ts`),
+      ...["columnAgain", "columnPicture", "drawnBetween", "moleculesBetween", "pageMix", "partPdf", "placing", "presenterPictures", "printFrame", "printPage", "slidesPdf", "stepMarks", "talkAhead", "talkFades", "talkPictures", "talkPresenter", "talkTurns", "talkWays", "writeSlides"].map((name) => `${W}presenting/${name}.ts`),
       ...["drawnFonts", "drawnPages", "write"].map((name) => `lib/pdf/${name}.ts`),
       "lib/picture/jpegParts.ts",
       "ui/presenter/",
     ],
-    // (what keeps, moves, selects and saves slides and their steps, and what a talk leaves off the page's own things)
-    page: ["AwayGroup.tsx", "columnFrame.ts", "guideFade.ts", "guides.ts", "notDrawn.ts", "notInSaid.ts", "printFrames.ts", "slideSteps.ts", "slides.ts", "stage.ts", "talkAway.ts", "usePrints.ts", "zoomPath.ts"].map((name) => `${W}presenting/${name}`),
+    // (what keeps, moves, selects and saves slides and their steps, what a talk leaves off the page's own things, and how words become others, there and here)
+    page: ["AwayGroup.tsx", "columnFrame.ts", "guideFade.ts", "guides.ts", "notDrawn.ts", "notInSaid.ts", "printFrames.ts", "slideSteps.ts", "slides.ts", "stage.ts", "talkAway.ts", "usePrints.ts", "wordsBetween.ts", "zoomPath.ts"].map((name) => `${W}presenting/${name}`),
     // (the presenter's view, a window of its own)
     window: ["presenter.tsx"],
   },
