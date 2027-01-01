@@ -28,6 +28,7 @@ const C10 = "CCC=C(C)C";
 const NEROL = ["1", "2", "3", "", "4", "5", "6", "7", "", "8"];
 const C15 = [...NEROL.slice(0, 9), "8", "9", "10", "11", "", "12"];
 const C20 = [...C15.slice(0, 14), "12", "13", "14", "15", "", "16"];
+const C25 = [...C20.slice(0, 19), "16", "17", "18", "19", "", "20"];
 const ALL_TRANS = ["(E,E)-", "trans,trans-", "all-trans-"];
 const FARNESOL: Partial<Row> = { hands: Object.fromEntries(ALL_TRANS.map((w) => [w, "2E,6E"])) };
 
@@ -49,6 +50,9 @@ const CHAINS: Row[] = [
   whole("nerolidol", `OC(C)(C=C)CCC=C(C)${C10}`, ["", "3", "", "2", "1", ...C15.slice(4)], { hands: { "trans-": "6E", "cis-": "6Z", "+": "3S", "-": "3R", ...signedBefore("trans-", "6E"), ...signedBefore("cis-", "6Z") } }),
   whole("geranylgeraniol", `OCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C20], { marks: "2E,6E,10E", begins: true }),
   group("geranylgeranyl", `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { marks: "2E,6E,10E", united: true }),
+  // (a row head to tail by the names of its parts, the last of which has the free valence: nerylneryl is the all-cis one)
+  ...[["nerylneryl", "2Z,6Z,10Z"], ["geranylneryl", "2Z,6E,10E"]].map(([w, marks]) => group(w, `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { marks, united: true })),
+  ...["geranylfarnesyl", "farnesylgeranyl"].map((w) => group(w, `*CC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)${C10}`, C25, { marks: "2E,6E,10E,14E", united: true })),
   whole("phytol", "OCC=C(C)CCCC(C)CCCC(C)CCCC(C)C", ["", ...C20], { marks: "2E,7R,11R" }),
   group("phytyl", "*CC=C(C)CCCC(C)CCCC(C)CCCC(C)C", C20, { marks: "2E,7R,11R" }),
   whole("squalen(e)", "CC(C)=CCCC(C)=CCCC(C)=CCCC=C(C)CCC=C(C)CCC=C(C)C", ["1", "2", "", "3", "4", "5", "6", "", ...upTo(7, 10), "", ...upTo(11, 15), "", ...upTo(16, 19), "", ...upTo(20, 23), "", "24"], { marks: "6E,10E,14E,18E" }),

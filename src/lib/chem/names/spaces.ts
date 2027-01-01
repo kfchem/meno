@@ -6,6 +6,7 @@
 import { identity, type IdentityInput } from "../identity";
 import { chargeOf } from "./salts";
 import { ANION_IN_USE, HAS_THE_GROUP, TAKES_THE_GROUP } from "./table/spaces";
+import { RING_ENDS } from "./table/others";
 import { textOf } from "./words";
 
 /** The structures a name is read as, none where it is not read; `anion`: as the name of an anion. */
@@ -43,6 +44,8 @@ function groupKind(group: string, read: Read): "alkyl" | "aryl" | null {
 /** Whether every acid group of an anion is on an aromatic ring: a group there has several places, and makes no acid known by its own name. */
 const acidOnArene = (m: IdentityInput) => m.atoms.every((a, i) => a.el !== "O" || a.charge !== -1 || near(m, i).every((c) => near(m, c.to).every((n) => m.atoms[n.to].el === "O" || onArene(m, n.to))));
 
+/** What says of the whole compound's hands how they are known stands before the whole of it. */
+const OF_ALL = /^(?:rel|rac)-/i;
 /** "(S)-", "(2E)-" and the like before the whole name: it is the acid's where the group has nothing it can say. */
 const LETTERS = /^\((?:\d*[a-z]?'*[RSEZ])(?:,\d*[a-z]?'*[RSEZ])*\)-/;
 const PLACES = /^\d+(?:,\d+)*-/;
@@ -52,6 +55,22 @@ const LAST_PLACE = /(?:^|-)\d+-([a-z]+)$/i;
 const MANY = /^(?:di|tri|tetra|bis|tris|tetrakis)(?=[-(a-z])/;
 
 type Split = { group: string; acid: string; mark: "-" | ")" | "" };
+
+/** What stands in one pair of brackets, or the text itself. */
+function unwrapped(group: string): string {
+  const { as } = textOf(group);
+  let depth = 0;
+  for (let i = 0; i < as.length - 1; i++) {
+    depth += as[i] === "(" ? 1 : as[i] === ")" ? -1 : 0;
+    if (!depth) return group;
+  }
+  return as[as.length - 1] === ")" ? group.slice(1, -1) : group;
+}
+/** A ring's word with its own number and nothing else: "2-naphthyl". */
+const ringAlone = (group: string) => {
+  const [, place, word] = /^(\d)-([a-z]+)$/.exec(group.toLowerCase()) ?? [];
+  return !!word && !!RING_ENDS[word]?.includes(place);
+};
 
 /** Every place outside brackets where a group ends and more follows. */
 function splits(name: string): Split[] {
@@ -80,24 +99,34 @@ function splits(name: string): Split[] {
 export function spaceLeftOut(name: string, anions: readonly IdentityInput[], read: Read): IdentityInput[] | null {
   const low = name.toLowerCase();
   if (!low.endsWith("ate") || /\s/.test(name) || ANION_IN_USE.test(low)) return null;
-  const letters = LETTERS.exec(name)?.[0] ?? "";
-  const all = splits(name.slice(letters.length));
+  const lead = OF_ALL.exec(name)?.[0] ?? "";
+  const letters = LETTERS.exec(name.slice(lead.length))?.[0] ?? "";
+  const all = splits(name.slice(lead.length + letters.length));
   const neutral = (ways: IdentityInput[]) => ways.length > 0 && ways.every((w) => chargeOf(w) === 0);
-  const ester = (groups: string, acid: string, anion?: true) => {
-    const ways = letters ? read(`${groups} ${letters}${acid}`, anion) : read(`${groups} ${acid}`, anion);
-    return ways.length || !letters ? ways : read(`${letters}${groups} ${acid}`, anion);
+  const ester = (groups: string, acid: string, anion?: true): IdentityInput[] => {
+    // (where something stands before the whole of it, the group needs no brackets of its own, and none are read there)
+    if (lead && unwrapped(groups) !== groups) return ester(unwrapped(groups), acid, anion);
+    const ways = read(`${lead}${groups} ${letters}${acid}`, anion);
+    return ways.length || !letters ? ways : read(`${lead}${letters}${groups} ${acid}`, anion);
   };
   // (a number right after the group, with no hyphen: nothing but a space can have stood there, and the group is a word of its own)
   for (const { group, acid, mark } of all) {
     const ways = mark !== "-" && /^\d/.test(acid) && groupKind(group, read) ? ester(group, acid) : [];
     if (neutral(ways)) return ways;
   }
-  const after = anions.length === 1 ? anions : [];
+  /** The anion with the whole group on the acid, where that has one place for it: "3-methylbenzylsuccinate" has others too, with methyl on the chain. */
+  const onAcid = ({ group, acid, mark }: Split) => {
+    if (anions.length < 2 || mark || lead || letters) return anions.length === 1 ? [...anions] : [];
+    const own = read(`(${group})${acid}`, true);
+    return own.length === 1 && anions.some((a) => identity(a).text === identity(own[0]).text) ? own : [];
+  };
   let second: IdentityInput[] | null = null;
   for (const { group, acid, mark } of all) {
     if (!mark && TAKES_THE_GROUP.test(acid.toLowerCase())) continue;
     if (anions.length && mark !== "-" && HAS_THE_GROUP.test(acid.toLowerCase())) continue;
     const kind = groupKind(group, read);
+    // (an acid with several places for a ring that has its own number: the ester alone is said whole, P-14.3.4)
+    if (kind === "aryl" && !mark && anions.length > 1 && ringAlone(group) && neutral(ester(group, acid))) return [...ester(group, acid), ...anions];
     if (!kind || (kind === "aryl" && mark !== "-" && !(anions.length && anions.every(acidOnArene)))) continue;
     // (where the anion is not read and could be what is meant, its name stays refused: "[...pyran-4-yl]acetate")
     if (!anions.length && mark !== "-" && /\d/.test(group) && !MANY.test(group.toLowerCase())) continue;
@@ -105,7 +134,8 @@ export function spaceLeftOut(name: string, anions: readonly IdentityInput[], rea
     const half = !whole.length && anions.length && anions.every((a) => chargeOf(a) === -2) ? ester(group, acid, true) : [];
     const ways = neutral(whole) ? whole : half.length === 1 && chargeOf(half[0]) === -1 ? half : [];
     if (!ways.length) continue;
-    if (ways === half && !mark && anions.length === 1) return [...anions, ...half];
+    const after = onAcid({ group, acid, mark });
+    if (ways === half && !mark && after.length) return [...after, ...half];
     // (the acid that is left is itself an ester's name without its space: of two groups, the one before the acid's own name is the whole of it)
     if (!mark && all.length > 1 && splits(acid).some((s) => !s.mark && groupKind(s.group, read) === "alkyl")) {
       second = second ?? [...ways, ...after];

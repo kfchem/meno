@@ -194,6 +194,7 @@ const GROUPS: Row[] = [
   old("allyl", "prefix", "*CC=C", "P-32.3", ["1", "2", "3"]),
   ...["ethylenimino", "ethyleneimino"].map((w) => old(w, "prefix", "*N1CC1", "P-29.3.3", ["1", "2", "3"])),
   ...["gamma,gamma-dimethylallyl", "\u03b3,\u03b3-dimethylallyl"].map((w) => old(w, "prefix", "*CC=C(C)C", "P-32.3", ["1", "2", "3", "4", ""])),
+  old("dimethylallyl", "prefix", "*CC=C(C)C", "P-32.3", ["1", "2", "3", "4", ""], { united: true }),
   old("prenyl", "prefix", "*CC=C(C)C", "P-32.3", ["1", "2", "3", "4", ""]),
   old("propargyl", "prefix", "*CC#C", "P-32.3", undefined, none),
   old("hydrazino", "prefix", "*NN", "P-68.3.1.2.1", ["1", "2"]),

@@ -15,6 +15,12 @@ const HYDRIDES: Row[] = [
   ...([["azan(e)", "N", "N"], ["oxidan(e)", "O", "O"], ["sulfan(e)", "S", "S"], ["selan(e)", "[SeH2]", "Se"], ["tellan(e)", "[TeH2]", "Te"], ["bismuthan(e)", "[BiH3]", "Bi"], ["chloran(e)", "Cl", "Cl"], ["broman(e)", "Br", "Br"], ["iodan(e)", "I", "I"]] as const).map(([w, s, l]) => row(w, "parent", s, "P-21.1.1.1", "general", [l])),
 ];
 
+/**
+ * Rings of phosphorus(V) and nitrogen in turn (P-22.2.6, P-22.2.7) by the names in general use, with a double bond at each phosphorus: the even places, and all the hydrogen, are
+ * those of phosphorus. By the letters the word has one double bond, and P(III): `other`, after it.
+ */
+const PHOSPHAZENES: Row[] = ([["cyclotriphosphazen(e)", 3], ["cyclotetraphosphazen(e)", 4]] as const).map(([w, n]) =>
+  row(w, "functional", `N1=[PH2]${"N=[PH2]".repeat(n - 2)}N=[PH2]1`, "P-22.2.6", "read", Array.from({ length: 2 * n }, (_, i) => String(i + 1)), { other: `P1=N${"PN".repeat(n - 2)}PN1` }));
 /** What makes, with a number before it, a chain of like atoms (P-21.2.2): "triazane", "tetrasulfane". */
 const CHAINED: Row[] = ([["az", "N"], ["phosph", "P"], ["ars", "As"], ["stib", "Sb"], ["bismuth", "Bi"], ["sil", "Si"], ["germ", "Ge"], ["stann", "Sn"], ["plumb", "Pb"], ["oxid", "O"], ["sulf", "S"], ["sel", "Se"], ["tell", "Te"]] as const).map(([w, el]) => row(w, "atom stem", el.length > 1 ? `[${el}]` : el, "P-21.2.2", "general"));
 /** The atoms at both ends of a chain of two elements in turn, and those between them (P-21.2.3.1): "disiloxane", "trisilazane". */
@@ -114,7 +120,7 @@ const DERIVED: Row[] = [
 /** The elements of hydrogen's isotopes (P-82.2.1). */
 const HEAVY_HYDROGEN: Row[] = [["deuterium", "[2H][2H]"], ["tritium", "[3H][3H]"]].map(([word, structure]) => row(word, "functional", structure, "P-82.2.1", "read", undefined, { substitution: "none" }));
 
-export const OTHERS: Row[] = [...HYDRIDES, ...HEAVY_HYDROGEN, ...CHAINED, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, ...DERIVED];
+export const OTHERS: Row[] = [...HYDRIDES, ...HEAVY_HYDROGEN, ...CHAINED, ...PHOSPHAZENES, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, ...DERIVED];
 
 /** The words a name of one such atom is written with, by the atom, its =O, its -O-, its N and its Cl: the acid, and its esters' (P-67.1.1, P-67.1.2.4, P-67.1.3.2, P-68.1.4.1). */
 export const ATOM_ACIDS: Record<string, readonly [string, string]> = {
@@ -162,5 +168,9 @@ export const PHOSPHANE_OXIDE = "\u03bb5-phosphanone";
 export const SILOXANE = "disiloxane";
 /** What joins two places of any parent (P-31.1.4.2.4, P-63.2.4.2), or is one more bond between them (P-31.1.4.3.4). */
 export const ON_ANY_PARENT: readonly string[] = ["epoxy", "didehydro"];
+/** The numbers a ring's own word takes right before it (P-29.6.2.3), which are then no places of what it stands on: "2-naphthylmyristate". */
+export const RING_ENDS: Readonly<Record<string, readonly string[]>> = { naphthyl: ["1", "2"], pyridyl: ["2", "3", "4"], furyl: ["2", "3"], thienyl: ["2", "3"], quinolyl: ["2", "3", "4", "5", "6", "7", "8"], isoquinolyl: ["1", "3", "4", "5", "6", "7", "8"] };
+/** ... and what has one place for a ring, the number before which is then the ring's: "1-naphthylacetate". */
+export const ONE_PLACE_FOR_RING: readonly string[] = ["acetate", "acetic acid", "acetonitrile", "acetamide", "acetaldehyde"];
 /** Groups and compounds with one place for a group, as the words are run together: "1-naphthalenylamino", "1-propylamine", "1,3-benzodioxol-5-ylmethanol". */
 export const ONE_PLACE: readonly string[] = ["oxy", "amino", "thio", "sulfanyl", "sulfinyl", "sulfonyl", "carbonyl", "methyl", "methoxy", "amine", "methanol"];
