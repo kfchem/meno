@@ -87,6 +87,6 @@ A place whose two ways give one compound is not counted: the CH of methylcyclohe
 
 ## Racemic and relative drawings {#groups}
 
-A structure read from a MOL file can carry its centres in groups: "and1" - the configuration as drawn and its mirror image together, a racemate - or "or1" - one of the two, not known which. Meno writes the group by each centre, as "and1" or "or1", or, where every centre of a structure is in the one group, once beneath it: "and enantiomer" or "or enantiomer".
+A structure read from a MOL file, or put down by the name of a racemate or one that gives only a relative configuration, can carry its centres in groups: "and1" - the configuration as drawn and its mirror image together, a racemate - or "or1" - one of the two, not known which. Meno writes the group by each centre, as "and1" or "or1", or, where every centre of a structure is in the one group, once beneath it: "and enantiomer" or "or enantiomer".
 
 Made in 3D, such a structure is asked about first, as a drawing left open is, the card saying, for instance, "and1 stands for both of its forms". *Make all 2* - the number is how many forms - makes each form as a molecule in 3D of its own, the form as drawn first, each saying which it is: "and1 as drawn", "and1 turned over". *Make one* makes the form as drawn.
