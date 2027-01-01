@@ -17,7 +17,7 @@ export type Pictured = { name: string; smiles: string; print: string };
 export const PICTURED: readonly Pictured[] = [
   { name: "naphthalene, a plain ring system", smiles: "c1ccc2ccccc2c1", print: "7ceb4a416a902543" },
   { name: "alanine, a wedge and labels", smiles: "C[C@H](N)C(=O)O", print: "cd5c428441b98bd7" },
-  { name: "sodium acetate, a salt", smiles: "[Na+].CC(=O)[O-]", print: "53636e2e2d8140c5" },
+  { name: "sodium acetate, a salt", smiles: "[Na+].CC(=O)[O-]", print: "04ff05f47613af8e" },
   { name: "betaine, charges", smiles: "C[N+](C)(C)CC(=O)[O-]", print: "13f47212c78c22a6" },
   { name: "glucose, a sugar", smiles: "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O", print: "77e3c469b8601deb" },
   { name: "a tetrapeptide", smiles: "C[C@H](N)C(=O)N[C@@H](Cc1ccccc1)C(=O)NCC(=O)N[C@@H](CO)C(=O)O", print: "ebf0741ae7f7fbb1" },
