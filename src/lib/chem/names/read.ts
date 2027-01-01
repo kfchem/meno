@@ -52,6 +52,7 @@ import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
 import { ENDS_IN_AMIDE, GLYCOSYL_ON, handAtWord, letterAtWord } from "./table/amino";
+import { mayBeOne, skeletonOf } from "./skeleton";
 import { spaceLeftOut } from "./spaces";
 import { textOf, Words } from "./words";
 
@@ -66,7 +67,30 @@ export type NameRead = { readings: Reading[] } | { stopped: Stopped };
 /** Names with a reader of their own, the longest first: said where one stops among its letters because of what stands beside it. */
 const KEPT = [...Object.keys(ALKALOIDS), ...Object.keys(STEROID_NAMES)].sort((a, b) => b.length - a.length);
 
+/**
+ * What has been read for the name being asked, by what was asked: one name asks for the same piece many times, as what it is read by has
+ * each of its ways to part it. Kept until the name's own reading is done, and by nothing changed.
+ */
+let asked: Map<string, NameRead> | null = null;
+function once(key: string, read: () => NameRead): NameRead {
+  const known = asked?.get(key);
+  if (known) return known;
+  const made = read();
+  asked?.set(key, made);
+  return made;
+}
+
 export function readName(typed: string): NameRead {
+  if (asked) return readAsked(typed);
+  asked = new Map();
+  try {
+    const read = readAsked(typed);
+    return "stopped" in read ? read : { readings: read.readings.map(({ smiles, input, identity: text }) => ({ smiles, input, identity: text })) };
+  } finally {
+    asked = null;
+  }
+}
+function readAsked(typed: string): NameRead {
   // (each table, as any object of the language, answers to these)
   const own = /constructor|__proto__/i.exec(typed);
   if (own) return { stopped: { said: say.notAWord(typed.slice(0, own.index).trim(), own[0]), at: own.index, to: own.index + own[0].length } };
@@ -147,7 +171,8 @@ function withIsotopes(typed: string): NameRead {
 const DEUTERIO = /^deuteri?o(?=[a-z])/;
 
 /** Every reading, and before them what the name is in general use for, where the table says that. */
-function readWhole(typed: string): NameRead {
+const readWhole = (typed: string): NameRead => once(`whole ${typed}`, () => wholeNow(typed));
+function wholeNow(typed: string): NameRead {
   const low = textOf(typed.trim()).low;
   const word = WORDS_MEANT_FIRST.find(([written]) => written.test(typed.trim()));
   const first = Object.prototype.hasOwnProperty.call(MEANT_FIRST, low) ? MEANT_FIRST[low] : word ? typed.trim().replace(...word) : null;
@@ -187,7 +212,8 @@ function wholeOnEach(typed: string, all: NameRead): NameRead {
   return { readings: eachOnce((atOne ? [...all.readings, ...each.readings] : [...each.readings, ...all.readings]).map((r) => r.input)) };
 }
 
-function readGiven(typed: string, signed = true): NameRead {
+const readGiven = (typed: string, signed = true): NameRead => once(`given ${signed} ${typed}`, () => givenNow(typed, signed));
+function givenNow(typed: string, signed: boolean): NameRead {
   const lead = typed.length - typed.trimStart().length;
   const name = typed.trim();
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at: at + lead, to: to + lead } });
@@ -359,14 +385,32 @@ function groupsOnHydroxy(name: string): { ways: IdentityInput[] } | { stopped: S
 /** How many atoms the phosphorus of a structure holds: the two forms of a phosphite have as many. */
 const heldByP = (m: IdentityInput): number => m.bonds.filter((b) => m.atoms[b.a].el === "P" || m.atoms[b.b].el === "P").length;
 
-/** The structures as readings, each compound once. */
+/** A structure's identity, worked out once. */
+const identities = new WeakMap<IdentityInput, string>();
+function textOfWhole(input: IdentityInput): string {
+  const text = identities.get(input) ?? identity(input).text;
+  identities.set(input, text);
+  return text;
+}
+/** A structure as a reading: what is written of it is worked out where it is asked, of most parts of a name never. */
+const asReading = (input: IdentityInput): Reading => ({
+  get smiles() {
+    return smilesOf(input);
+  },
+  input,
+  get identity() {
+    return textOfWhole(input);
+  },
+});
+/** The structures as readings, each compound once: identities are asked only of those whose skeletons do not tell them apart. */
 function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
-  const readings = new Map<string, Reading>();
-  for (const input of inputs) {
-    const { text } = identity(input);
-    if (!readings.has(text)) readings.set(text, { smiles: smilesOf(input), input, identity: text });
-  }
-  return [...readings.values()];
+  if (inputs.length < 2) return inputs.map(asReading);
+  const told = inputs.map(skeletonOf);
+  const kept: number[] = [];
+  inputs.forEach((input, i) => {
+    if (!kept.some((k) => inputs[k] === input || (mayBeOne(told[k], told[i]) && textOfWhole(inputs[k]) === textOfWhole(input)))) kept.push(i);
+  });
+  return kept.map((k) => asReading(inputs[k]));
 }
 
 /** Every hand of it the other way. */
@@ -383,7 +427,10 @@ function phospholipid(text: string, of: Parameters<typeof phospholipidNamed>[1],
 const HANDED_ACID = new RegExp(`^(.* )?(DL|[DL])-(?=(${Object.keys(HANDS_OF_ACIDS).join("|")})(?:ic acid|ate)$)`);
 
 /** ... and where it is not read, with the hand of an amino acid moved past the groups it stands before. */
-function handedPart(...[typed, ...more]: Parameters<typeof readPart>): NameRead {
+function handedPart(...[typed, role, plain = false, oxygens]: Parameters<typeof readPart>): NameRead {
+  return oxygens ? handedNow(typed, role, plain, oxygens) : once(`handed ${role} ${plain} ${typed}`, () => handedNow(typed, role, plain));
+}
+function handedNow(...[typed, ...more]: Parameters<typeof readPart>): NameRead {
   // (the residues of a peptide's acyl group stand in brackets of their own; what cannot be read so is not read with its groups on another residue)
   const name = residuesApart(typed);
   if (name !== typed) {
@@ -420,6 +467,9 @@ function lettersPart(...[name, ...more]: Parameters<typeof readPart>): NameRead 
 
 /** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets; `oxygens`: put on it. */
 function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals | OnHydroxy): NameRead {
+  return oxygens ? partNow(name, role, plain, oxygens) : once(`part ${role} ${plain} ${name}`, () => partNow(name, role, plain));
+}
+function partNow(name: string, role: Role, plain: boolean, oxygens?: Oxygens | Ketals | OnHydroxy): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
@@ -503,9 +553,11 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
 /** A tree whose left out places all give one compound leaves nothing open (P-14.3.4.4): asked only where there is another tree to set it beside. */
 function settled(pieces: Piece[], asked: boolean): Piece[] {
   if (!asked || !pieces.some((p) => p.faults.has("place"))) return pieces;
-  const one = (p: Piece) => identity({ atoms: p.atoms.map((a) => ({ el: a.el, hs: a.h, ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}) })), bonds: p.bonds }).text;
-  const first = one(pieces[0]);
-  return pieces.every((p) => one(p) === first) ? [{ ...pieces[0], faults: new Set([...pieces[0].faults].filter((f) => f !== "place")) }] : pieces;
+  const plain = pieces.map((p): IdentityInput => ({ atoms: p.atoms.map((a) => ({ el: a.el, hs: a.h, ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}) })), bonds: p.bonds }));
+  const told = skeletonOf(plain[0]);
+  if (plain.some((p) => !mayBeOne(skeletonOf(p), told))) return pieces;
+  const first = identity(plain[0]).text;
+  return plain.every((p) => identity(p).text === first) ? [{ ...pieces[0], faults: new Set([...pieces[0].faults].filter((f) => f !== "place")) }] : pieces;
 }
 
 /** The structures that go against a rule their reading stands on are dropped, one rule after the other, where any stays without. */

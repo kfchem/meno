@@ -13,8 +13,17 @@ const BONDS = new Map(ATOMS.map((r, i) => [ORDER[i], r.value!]));
 /** The bonds an atom has in its standard state. */
 export const bondsOf = (el: string): number => BONDS.get(el) ?? 4;
 
+/** What has been said of a ring of up to ten atoms (`numberedByRule`): each name asks the same few of every word it has. */
+const numbered = new Map<string, boolean>();
 /** Whether the numbering is the one the rules give: lowest locants to all such atoms together, then to each kind in the order of table 2.4. */
 function numberedByRule(ring: string[]): boolean {
+  if (ring.length > 10) return numberedNow(ring);
+  const own = ring.join();
+  const known = numbered.get(own) ?? numberedNow(ring);
+  numbered.set(own, known);
+  return known;
+}
+function numberedNow(ring: string[]): boolean {
   const key = (r: string[]) => [...r.flatMap((el, i) => (el === "C" ? [] : [i])), ...ORDER.flatMap((o) => r.flatMap((el, i) => (el === o ? [i] : [])))];
   const senior = ORDER.find((o) => ring.includes(o));
   if (ring[0] !== senior) return false;

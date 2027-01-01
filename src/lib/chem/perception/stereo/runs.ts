@@ -82,8 +82,8 @@ const runOf = (atoms: readonly number[]): Run => {
 export function runsOf(g: RunGraph, middle: Middle = "linear"): Runs {
   const n = g.atoms.length;
   const near: number[][] = g.atoms.map(() => []);
-  const order = new Map<string, number>();
-  const key = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
+  const order = new Map<number, number>();
+  const key = (a: number, b: number) => (a < b ? a * n + b : b * n + a);
   for (const b of g.bonds) {
     if (b.a === b.b || near[b.a] == null || near[b.b] == null || order.has(key(b.a, b.b))) continue;
     near[b.a].push(b.b);
@@ -107,7 +107,9 @@ export function runsOf(g: RunGraph, middle: Middle = "linear"): Runs {
     return run;
   };
   const all: Run[] = [];
-  for (let a = 0; a < n; a++) {
+  // (a run goes on through an atom of two double bonds, by either rule: most structures have none, and no atom of theirs is asked)
+  const some = near.some((m, x) => m.length > 1 && doubles(x).length > 1);
+  for (let a = 0; some && a < n; a++) {
     if (isMiddle(a)) continue;
     for (const m of near[a]) {
       if (orderOf(a, m) !== 2 || !isMiddle(m)) continue;
