@@ -30,7 +30,7 @@ const SALT = TABLE.filter((r) => r.kind === "salt" && r.status !== "read");
 const HALIDES = TABLE.filter((r) => r.kind === "hydrohalide");
 /** The word of each neutral ending or parent, and the ion's: the rows that differ by a hydron only. */
 const ENDINGS = TABLE.filter((r) => r.status === "preferred" && (r.kind === "ester" || r.ester || (r.ion && r.kind !== "salt" && r.structure))).flatMap((to) =>
-  TABLE.filter((from) => (from.kind === "suffix" || from.kind === "functional") && from !== to && !from.ester && !from.ion && from.structure === neutral(to.structure)).map((from) => ({ from: full(from.word), to })),
+  TABLE.filter((from) => (from.kind === "suffix" || from.kind === "functional") && from !== to && !from.ester && !from.ion && from.structure === neutral(to.structure)).flatMap((from) => [{ from: full(from.word), to }, ...(from.apart ? [{ from: `(${full(from.word)})`, to: { ...to, word: `(${to.word})` } }] : [])]),
 ).sort((p, q) => q.from.length - p.from.length);
 const PROBE = (charge: number) => SALT.find((r) => chargeOf(structureOf(r)) === charge)!.word;
 const AMINIUM = TABLE.find((r) => r.kind === "ion" && r.structure === "*[NH3+]")!.word;

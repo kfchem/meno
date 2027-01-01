@@ -171,6 +171,8 @@ export type Row = {
   needs?: "a group";
   /** With "di" before it, it would be another group's name: "bis" (P-16.3.6). */
   apart?: true;
+  /** In brackets after its parent though there is one of it: its own number, "di" of "dithioic", would be that of the groups (P-13.2.2.2, P-16.3.5 (b)). */
+  enclosed?: true;
   /** A suffix that stands at the end of a chain only, or never there where the name leaves its place out (a ketone: P-64.1.1). */
   at?: "end" | "within";
   /** A suffix that is a chain with its group, put on a ring only (P-15.6). */

@@ -189,6 +189,10 @@ function apart(items: readonly Item[], placed: boolean | "always"): string {
   }).join(" ");
 }
 
+/** An ending with its number, both in its word where it has brackets: "bis(thioic acid)", "(dithioic acid)" (P-16.3.5 (b), P-13.2.2.2). */
+const inItsBrackets = (row: Row, n: number): { word: string; n: number } =>
+  (n > 1 ? row.apart : row.enclosed) ? { word: `${n > 1 ? times(n, true) : ""}(${row.word})`, n: 1 } : { word: row.word, n };
+
 /** A parent's word with its endings, the vowels left out or put in (P-16.7, P-16.8.2). */
 function joined(start: string, endings: readonly Ending[], stem: boolean): string {
   let text = start;
@@ -911,7 +915,8 @@ class Writer {
     }
     const contracted = end && !acyl && !own && !ring?.word && !endings.length && first === "1";
     if (!endings.length && !own && !hydrazine && !contracted && !(ring && !ring.unsaturated)) endings.push({ word: word("saturated"), n: 1, locants: null });
-    if (suffix) endings.push({ word: suffix.row.word, n: suffix.n, locants: atEnd || size === 1 || silent || (all === 1 && even) ? null : suffix.locants, added: ring?.added, ...this.endingIsotopes(ending, suffix.n) });
+    const heavy = suffix && this.endingIsotopes(ending, suffix.n);
+    if (suffix) endings.push({ ...(heavy && "heavy" in heavy && heavy.heavy ? { word: suffix.row.word, n: suffix.n } : inItsBrackets(suffix.row, suffix.n)), locants: atEnd || size === 1 || silent || (all === 1 && even) ? null : suffix.locants, added: ring?.added, ...heavy });
     if (end) endings.push({ word: end.word, n: 1, locants: contracted || size === 1 || silent || (acyl && (end.at === "end" || (all === 1 && even))) ? null : [first!], added: ring?.added });
     const stem = own ? own.word : hydrazine ? HYDRAZINE : ring ? ring.before + ring.word : row ?? (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
     // (a free valence or a group of its own on a whole stem needs no vowel put in)
