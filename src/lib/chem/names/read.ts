@@ -16,7 +16,7 @@ import { onOxygens, onlyEsters } from "./glycerides";
 import { numbered, oneGroupOnly, orIon } from "./ions";
 import { coenzymeNamed } from "./coenzymes";
 import { nucleosideNamed } from "./nucleosides";
-import { peptideNamed } from "./peptides";
+import { peptideNamed, residuesApart } from "./peptides";
 import * as say from "./refusals";
 import { chargeOf, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
@@ -47,7 +47,7 @@ import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
-import { GLYCOSYL_ON, handAtWord } from "./table/amino";
+import { ENDS_IN_AMIDE, GLYCOSYL_ON, handAtWord, letterAtWord } from "./table/amino";
 import { spaceLeftOut } from "./spaces";
 import { textOf, Words } from "./words";
 
@@ -261,11 +261,18 @@ function readGiven(typed: string, signed = true): NameRead {
     if (ester) return { readings: eachOnce(ester) };
   }
   // ("O-ethyl O-(4-nitrophenyl)phenylphosphonothioate": the phenyl is on phosphorus, and only then is the whole a biphenylyl ester with hydrogen there)
-  if (!("stopped" in read)) return { readings: [...read.readings.filter((r) => !hydrogenOnP(r.input)), ...read.readings.filter((r) => hydrogenOnP(r.input))] };
+  // (and "N-acetylglycinamide": an acyl group is on the nitrogen that has none)
+  const later = (m: IdentityInput) => hydrogenOnP(m) || (ENDS_IN_AMIDE.test(name) && acylsTwice(m));
+  if (!("stopped" in read)) return { readings: [...read.readings.filter((r) => !later(r.input)), ...read.readings.filter((r) => later(r.input))] };
   const after = inWhole(groupsAfterName(name, ofGroup, (text) => compound(text) ?? { ways: [] }), name);
   return after && !("stopped" in after) ? { readings: eachOnce(after.ways) } : stopped(read.stopped.said, read.stopped.at, read.stopped.to);
 }
 
+/** Whether a nitrogen has two C=O. */
+const acylsTwice = (m: IdentityInput): boolean => {
+  const carbonyl = new Set(m.bonds.flatMap((b) => (b.order === 2 ? (m.atoms[b.a].el === "O" ? [b.b] : m.atoms[b.b].el === "O" ? [b.a] : []) : [])));
+  return m.atoms.some((a, n) => a.el === "N" && m.bonds.filter((b) => (b.a === n && carbonyl.has(b.b) && m.atoms[b.b].el === "C") || (b.b === n && carbonyl.has(b.a) && m.atoms[b.a].el === "C")).length > 1);
+};
 const hydrogenOnP = (m: IdentityInput): boolean => m.atoms.some((a) => a.el === "P" && a.hs > 0);
 
 /** The structures as readings, each compound once. */
@@ -292,7 +299,17 @@ function phospholipid(text: string, of: Parameters<typeof phospholipidNamed>[1],
 const HANDED_ACID = new RegExp(`^(.* )?(DL|[DL])-(?=(${Object.keys(HANDS_OF_ACIDS).join("|")})(?:ic acid|ate)$)`);
 
 /** ... and where it is not read, with the hand of an amino acid moved past the groups it stands before. */
-function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
+function handedPart(...[typed, ...more]: Parameters<typeof readPart>): NameRead {
+  // (the residues of a peptide's acyl group stand in brackets of their own; what cannot be read so is not read with its groups on another residue)
+  const name = residuesApart(typed);
+  if (name !== typed) {
+    const r = lettersPart(name, ...more);
+    return "stopped" in r ? { stopped: { said: r.stopped.said, at: 0, to: typed.length } } : r;
+  }
+  return lettersPart(name, ...more);
+}
+
+function lettersPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
   const lipid = more[0] === "compound" ? onOxygens(name) : null;
   if (lipid) {
     const none: NameRead = { stopped: { said: say.nowhere(name.slice(0, lipid.from), name.slice(lipid.from)), at: 0, to: lipid.from } };
@@ -312,7 +329,7 @@ function handedPart(...[name, ...more]: Parameters<typeof readPart>): NameRead {
     return { readings: eachOnce(r.readings.map(({ input }) => mirrored(input))) };
   }
   const read = readPart(name, ...more);
-  const moved = "stopped" in read ? handAtWord(name) : null;
+  const moved = "stopped" in read ? handAtWord(name) ?? letterAtWord(name) : null;
   const again = moved ? readPart(moved, ...more) : read;
   return "stopped" in again ? read : again;
 }

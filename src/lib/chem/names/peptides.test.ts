@@ -87,10 +87,8 @@ describe("names of peptides", () => {
   it.each(WRITTEN)("%s is written", (smiles, name) => expect(written(smiles)).toBe(name));
 
   it("is never said to be the preferred name", () => expect(writeName(fromSmiles("NCC(=O)NCC(=O)O") as never)).toEqual({ name: "glycylglycine", preferred: false }));
-  it("DL is refused, and a ring by cyclo", () => {
-    expect(ways("DL-alanylglycine")).toMatch(/^DL says/);
-    expect(typeof ways("cyclo(alanylglycyl)")).toBe("string");
-  });
+  it("DL is refused", () => expect(ways("DL-alanylglycine")).toMatch(/^DL says/));
+  it("a ring by cyclo has the L of its residues unsaid too", () => expect(ways("cyclo(alanylglycyl)")).toEqual([same("C[C@@H]1NC(=O)CNC1=O")]));
   it("an amino acid alone without a hand stays without one", () => expect(ways("alanine")).toEqual([same("NC(C)C(=O)O")]));
   it("a place a residue has not, or one already taken, is refused", () => {
     for (const name of ["N6-glycyl-L-alanine", "gamma-L-aspartylglycine", "L-alanyl-N-glycylglycine", "glycyl-N,N-dimethylglycine"]) expect(typeof ways(name)).toBe("string");

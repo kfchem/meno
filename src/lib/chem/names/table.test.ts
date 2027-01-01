@@ -31,7 +31,7 @@ function shown(row: Row): [string, string] | null {
     return [`[(1-chloroethyl)${row.word}]cyclopentane`, `C1(CCCC1)${atom.replace("H]", "]")}(C(C)Cl)${rest}`];
   }
   if (row.kind === "prefix" && row.structure?.startsWith("*#")) return [`${row.word}methane`, row.structure.replace("*", "C")];
-  if (row.kind === "prefix") return [`${row.word}cyclopentane`, (row.marks ? withMark(row) : row.structure!).replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
+  if (row.kind === "prefix") return [`${row.amino && row.structure!.includes("@") ? "L-" : ""}${row.word}cyclopentane`, (row.marks ? withMark(row) : row.structure!).replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
   // (S or O by the letter in the name: ./thioEsters.test.ts)
   if (row.swapped || (row.kind === "ester" && row.rule === "P-65.6.3.3.7.1")) return null;
   if (row.kind === "suffix") return row.at === "end" ? [`pentane${row.word}`, `CCCC${row.structure!.slice(1).replace(/^/, "C")}`] : [`cyclopentane${row.word}`, row.structure!.replace("*", "C1(CCCC1)")];

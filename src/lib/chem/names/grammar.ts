@@ -428,7 +428,7 @@ export class Grammar {
       this.reach(hand.end);
       // ("L-(2-2H)alanine": behind the hand, as in biochemical use, P-82.4.2)
       const own = this.words.isotopes(hand.end);
-      for (const f of this.words.at(own ? own.end : hand.end, "functional"))
+      for (const f of this.words.at(own ? own.end : hand.end, "functional", "prefix"))
         if (f.row.amino && !f.elided && f.row.structure!.includes("@")) out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, hand: hand.hand, ...(own ? { isotopes: own.isotopes } : {}), unsaturated: [], end: null } });
     }
     out.push(...this.assemblies(at));
@@ -445,6 +445,7 @@ export class Grammar {
     const sided = before?.locants.some((l) => /[\u03b1\u03b2\u03be]$/.test(l));
     if (before) for (const c of this.cores(before.end, false)) if (!(sided && "cage" in c.core.base && c.core.base.cage?.parent)) out.push(...led(c, before, at));
     for (const f of this.words.at(at, "prefix")) {
+      if (f.row.handed) continue;
       this.reach(f.end);
       out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
     }
