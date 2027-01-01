@@ -2,6 +2,7 @@
  * Single rings: where atoms that are not carbon stand in them (P-22.2.2.1.3), and where the double bonds of a ring with as many as it can have
  * go, by the hydrogen that is given (P-14.7, P-31.2.2).
  */
+import { leastLeft, mostPairs } from "../matching";
 import { fragmentOf, type Row } from "./table";
 import { ATOMS, LAMBDA, RINGS, STEMS } from "./table/rings";
 import { smallestRings } from "../perception/rings";
@@ -48,16 +49,26 @@ export function arrangements(size: number, els: string[]): string[][] {
 
 /** Double bonds that leave none of the atoms `on` without one: the first such set, or null. */
 export function paired(on: ReadonlySet<number>, bonds: readonly { a: number; b: number }[]): number[] | null {
-  const first = on.values().next();
-  if (first.done) return [];
-  const a = first.value;
-  for (let i = 0; i < bonds.length; i++) {
-    const b = bonds[i].a === a ? bonds[i].b : bonds[i].b === a ? bonds[i].a : -1;
-    if (!on.has(b)) continue;
-    const rest = paired(new Set([...on].filter((x) => x !== a && x !== b)), bonds);
-    if (rest) return [i, ...rest];
+  const left = new Set(on);
+  let mates = mostPairs(left, bonds);
+  if (mates.size < left.size) return null;
+  const out: number[] = [];
+  for (const a of on) {
+    if (!left.delete(a)) continue;
+    for (let i = 0; i < bonds.length; i++) {
+      const b = bonds[i].a === a ? bonds[i].b : bonds[i].b === a ? bonds[i].a : -1;
+      if (!left.delete(b)) continue;
+      // (the pairs known already say so where these two are one of them)
+      const rest = mates.get(a) === b ? mates : mostPairs(left, bonds);
+      if (rest === mates || rest.size === left.size) {
+        mates = rest;
+        out.push(i);
+        break;
+      }
+      left.add(b);
+    }
   }
-  return null;
+  return out;
 }
 
 /** Rings by their atoms and bonds; `able`: the bonds that can be double, where the last of them join rings. */
@@ -94,12 +105,6 @@ export function understood<W extends { without: ReadonlySet<number>; doubled: re
 export type RingWord = { before: string; word: string; added: string[] | null; sure: boolean };
 
 export const HYDRO = RINGS.find((r) => r.kind === "hydrogenation")!.word;
-const subsets = (from: readonly number[], n: number): number[][] => (n === 0 ? [[]] : from.flatMap((x, i) => subsets(from.slice(i + 1), n - 1).map((r) => [x, ...r])));
-/** The smallest set of `from`, and of these the lowest, that `fits`. */
-function least(from: readonly number[], fits: (s: number[]) => boolean): number[] | null {
-  for (let n = 0; n <= from.length; n++) for (const s of subsets(from, n)) if (fits(s)) return s;
-  return null;
-}
 const elided = (w: string) => w.replace(/\(\w\)$/, "");
 const whole = (w: string) => w.replace(/[()]/g, "");
 /** Words put together, a vowel in brackets left out before another (P-16.7.1). */
@@ -177,15 +182,16 @@ type Hydrogens = { word: string; able: readonly number[]; single: readonly numbe
 
 /** A ring system's hydrogen, the atoms by index in the order of their `locants`: indicated, added for a suffix or free valence, and by `hydro` prefixes. */
 export function hydrogenOf({ word, able, single, held, many, locants, bonds, fused }: Hydrogens): RingWord | null {
-  const fits = (off: readonly number[]) => paired(new Set(able.filter((i) => !off.includes(i))), bonds) !== null;
-  const own = least(able, fits)!.length;
+  const every = new Set(able);
+  const own = leastLeft(every, able, bonds)!.length;
   const free = single.filter((i) => !held.includes(i));
   // (what the suffix asks for comes first, the ring's own hydrogen at the suffix where it can be: P-14.4)
-  const asked = held.length ? least(free, (s) => fits([...held, ...s])) : [];
+  const asked = held.length ? leastLeft(new Set(able.filter((i) => !held.includes(i))), free, bonds) : [];
   if (!asked) return null;
   const pool = held.length ? [...held, ...asked].sort((a, b) => a - b) : single;
-  const over = (s: readonly number[]) => asked.filter((i) => !s.includes(i)).length;
-  const indicated = subsets(pool, own).filter(fits).sort((p, q) => (fused ? 0 : over(p) - over(q)))[0];
+  // (in a single ring those that are asked for before the suffix's own)
+  const first = fused ? pool : [...pool].sort((a, b) => Number(asked.includes(b)) - Number(asked.includes(a)));
+  const indicated = leastLeft(every, first, bonds)?.sort((a, b) => a - b);
   if (!indicated) return null;
   const added = asked.filter((i) => !indicated.includes(i));
   const hydro = single.filter((i) => !indicated.includes(i) && !added.includes(i) && !held.includes(i));

@@ -329,6 +329,9 @@ function textOf(cited: readonly Put[], prefix: (p: Part) => string, many: (n: nu
  */
 function doubted(els: readonly string[], rings: readonly (readonly number[])[], meet: readonly number[][], sets: readonly number[][], named: (s: number[]) => boolean, top: Part): boolean {
   if (els.some((el) => !["C", ...FIRST].includes(el))) return true;
+  // (benzene and a ring of eight or more with two other atoms are one component, P-25.2.2.4, that is not built)
+  const benzene = (r: readonly number[]) => r.length === 6 && r.every((a) => els[a] === "C");
+  if (rings.some((r, i) => r.length > 7 && r.filter((a) => els[a] !== "C").length > 1 && meet[i].some((k) => benzene(rings[k])))) return true;
   if (els.every((el) => el === "C")) return !(top.plain && rings[top.rings[0]].length === 7 && rings.every((r, i) => i === top.rings[0] || (r.length === 6 && meet[i].length === 1)));
   return sets.some((s) => {
     if (s.length !== 3 || s.some((r) => rings[r].length !== 6) || named(s)) return false;
