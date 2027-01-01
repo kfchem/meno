@@ -8,6 +8,7 @@ import { registerEmbeddableFace } from "../../../lib/chem/svgFonts";
 import "../../../testing/exportingThere";
 import { drawingLayout, drawingSvg } from "./fileActions";
 import { seenDrawingSvg } from "./exportMade";
+import { flatSvg } from "./flatLayout";
 import { pictureItems } from "./picture";
 import { printPage, type PageDeps } from "./presenting/printPage";
 import type { Atom, Bond, Caption, Drawn } from "./store/types";
@@ -44,6 +45,10 @@ describe.each(WRITERS)("%s", (_, write) => {
     expect(JSON.stringify(await write(page({ name: { of: "another" } })))).toBe(without);
     expect(JSON.stringify(await write(page({ name: { of: key }, text: "" })))).toBe(without);
   });
+});
+
+it("a name that is empty takes no room in a file's picture in a web page", () => {
+  expect(flatSvg(page({ name: { of: key }, text: "" }), look, ACS_1996)).toBe(flatSvg(page(), look, ACS_1996));
 });
 
 // (`embed` is the record of the page)
