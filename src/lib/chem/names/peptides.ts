@@ -159,7 +159,7 @@ function joined(on: Chain, locant: string, acyl: Chain): Chain | null {
     m: {
       ...on.m,
       atoms: [...on.m.atoms.map((a, i) => (i === side ? { ...a, hs: a.hs! - 1 } : a)), ...acyl.m.atoms.filter((_, i) => i !== oh).map((a) => movedAtom(a as never, to) as typeof a)],
-      bonds: [...on.m.bonds, ...acyl.m.bonds.filter((b) => b.a !== oh && b.b !== oh).map((b) => ({ ...b, a: to(b.a), b: to(b.b) })), { a: to(c), b: side, order: 1 }],
+      bonds: [...on.m.bonds, ...acyl.m.bonds.filter((b) => b.a !== oh && b.b !== oh).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: [to(b.stereo.refs[0]), to(b.stereo.refs[1])] as [number, number] } } : {}) })), { a: to(c), b: side, order: 1 }],
       ...(groups.length ? { groups } : {}),
     },
   };

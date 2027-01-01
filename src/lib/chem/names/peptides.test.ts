@@ -70,6 +70,18 @@ const written = (smiles: string) => {
 };
 
 describe("names of peptides", () => {
+  // (L-cysteinylglycine is N[C@@H](CS)C(=O)NCC(=O)O; on its S: E, the CH2S and the CH3 across, SC/C=C/C - and SC/C(C)=C/C, the CH2S before the methyl)
+  it.each([
+    ["S-[(2E)-but-2-en-1-yl]-L-cysteinylglycine", "N[C@@H](CSC/C=C/C)C(=O)NCC(=O)O"],
+    ["S-[(2Z)-but-2-en-1-yl]-L-cysteinylglycine", "N[C@@H](CSC/C=C\\C)C(=O)NCC(=O)O"],
+    ["S-[(2E)-2-methylbut-2-en-1-yl]-L-cysteinylglycine", "N[C@@H](CSC/C(C)=C/C)C(=O)NCC(=O)O"],
+    ["S-[(2E,4Z)-hexa-2,4-dien-1-yl]-L-cysteinylglycine", "N[C@@H](CSC/C=C/C=C\\C)C(=O)NCC(=O)O"],
+  ])("hands on the E or Z of a group on a residue: %s", (name, smiles) => {
+    const r = readName(name);
+    if ("stopped" in r) throw new Error(r.stopped.said);
+    expect(r.readings[0].identity).toBe(same(smiles));
+    expect(same(r.readings[0].smiles)).toBe(same(smiles));
+  });
   it.each(READ)("%s is read as the one compound", (name, smiles) => expect(ways(name)).toEqual([same(smiles)]));
   it.each(WRITTEN)("%s is written", (smiles, name) => expect(written(smiles)).toBe(name));
 
