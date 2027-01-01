@@ -7,7 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
 import { closedRings, ownRing, ownRings } from "./ringNumbers";
-import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, NEURAMINIC, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
+import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
 
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
@@ -25,6 +25,9 @@ const END = `${ENDS}$`;
 const ACID_GROUP = /^(?:osyl(?:ur)?onic_acid|(?:os)?(?:ur)?onosyl)$/;
 const KEPT = new RegExp(`(?:^|[- ])${ANOMER}([DL])[- ]?(${oneOf(KEPT_SUGARS)})${END}`);
 const MADE = new RegExp(`(?:^|[- ])((?:${HANDED})*?)${ANOMER}((?:${HANDED})+)(${oneOf(CHAINS)})(?:-(\\d)-en)?(?:-(\\d)-ul)?${END}`);
+const ESTERS: Readonly<Record<string, string>> = { ...SUGAR_ESTERS, ...INORGANIC };
+/** An ester of phosphoric or sulfuric acid after the sugar's name, with the acid's own hydrogens said or not (P-102.5.6.1.2, 2-Carb-22). */
+const INORGANIC_ESTER = new RegExp(`^(.+?(?:ose|osamine|itol|osyl))[ -](\\d+(?:,\\d+)*-)?(bis|tris)?\\(?(?:(?:di|tri|tetra)?hydrogen )?(${oneOf(INORGANIC)})\\)?$`);
 const GLYCAL = new RegExp(`(?:^|[- ])([DL])-(${GLYCALS.join("|")})al$`);
 /** A kept name's stem where D or L may be missing before it; and groups after D or L, "beta-D-1-thiogalacto-". */
 const PLAIN = oneOf(KEPT_SUGARS).split("|").filter((w) => !w.startsWith(WITHOUT_O)).join("|");
@@ -105,7 +108,7 @@ const some = (lines: string[]) => (lines.length ? lines : null);
 /** `anion`: the name is that of a salt's anion, "D-gluconate". */
 export function sugarNamed(typed: string, of: Of, anion = false): Read | null {
   // (a name as it begins a line, "D-Glucose", "Sucrose": D, L, O and N stay as they are)
-  const text = sialic(textOf(typed).as.replace(/(^|[DL]-)([A-Z])(?=[a-z]{2})/g, (_, before: string, c: string) => before + c.toLowerCase()).replace(/ic acid(?=$|\)?-\(\d->|\)?-\(\d\u2192)/g, "ic_acid").replace(new RegExp(`-?(?:([DL])-)?${GLUCITOL}$`), (_, hand: string | undefined, at: number) => `${at ? "-" : ""}${hand ?? "D"}-glucitol`));
+  const text = sialic(textOf(typed).as.replace(/(^(?:\d+(?:,\d+)*-)?|[DL]-)([A-Z])(?=[a-z]{2})/g, (_, before: string, c: string) => before + c.toLowerCase()).replace(/ic acid(?=$|\)?-\(\d->|\)?-\(\d\u2192)/g, "ic_acid").replace(new RegExp(`-?(?:([DL])-)?${GLUCITOL}$`), (_, hand: string | undefined, at: number) => `${at ? "-" : ""}${hand ?? "D"}-glucitol`));
   many = (text.match(UNRINGED) ?? []).length >= MANY_SUGARS;
   try {
     const meso = text.startsWith("meso-") ? text.slice(5) : null;
@@ -119,7 +122,7 @@ export function sugarNamed(typed: string, of: Of, anion = false): Read | null {
 
 /** The kept name of the nine-carbon amino acid and of its group (P-102.5.6.6, 2-Carb-31), as the name made by the rule. */
 const sialic = (text: string) => text.replace(NEURAMINIC, (_, at: string | undefined, anomer: string | undefined, end: string) =>
-  `${at ?? ""}${NEURAMINIC_NAME[0]}${anomer ?? ""}${NEURAMINIC_NAME[1]}${end === "yl" ? "pyranosonosyl" : `${anomer ? "pyran" : ""}osonic_acid`}`);
+  `${at ?? ""}${NEURAMINIC_NAME[0]}${anomer ?? ""}${NEURAMINIC_NAME[1]}${NEURAMINIC_ENDS[end === "yl" ? "group" : anomer ? "ring" : "open"]}`);
 
 /** Groups said after D or L, put before alpha and beta where the rule has them: "beta-D-1-thiogalacto-" is "1-thio-beta-D-galacto-". */
 const inOrder = (text: string) =>
@@ -174,13 +177,15 @@ function whole(text: string, of: Of, anion = false): string[] | null {
     const s = parent(ringed.split(" ")[0]);
     return s && forms(s, `per-O-${SUGAR_ESTERS.acetate}-${s.front}`, of, { exo: AT_ANOMER[ACETOHALO[halo[1]]] });
   }
-  const space = text.lastIndexOf(" ");
-  const last = text.slice(space + 1);
+  // ("6-(dihydrogen phosphate)" is one word of two, and a hyphen may stand before the place)
+  const acid2 = INORGANIC_ESTER.exec(text);
+  const space = acid2 ? acid2[1].length : text.lastIndexOf(" ");
+  const last = acid2 ? `${acid2[2] ?? ""}${acid2[3] ?? ""}${acid2[4]}` : text.slice(space + 1);
   const before = text.slice(0, Math.max(0, space));
-  const ester = new RegExp(`^(?:${PLACES}-)?(${oneOf(TIMES)})?(${oneOf(SUGAR_ESTERS)})$`).exec(last);
-  if (ester && before) {
+  const ester = new RegExp(`^(?:${PLACES}-)?(${oneOf(TIMES)})??(${oneOf(ESTERS)})$`).exec(last);
+  if (ester && before && !/osyl$/.test(before)) {
     const s = parent(before);
-    return s && !s.acids.length && /(?:e|itol)$/.test(s.end) ? forms(s, `${ester[1] ? `${ester[1]}-` : ""}${ester[2] ?? ""}-O-${SUGAR_ESTERS[ester[3]]}-${s.front}`, of, {}) : null;
+    return s && !s.acids.length && /(?:e|itol)$/.test(s.end) ? forms(s, `${s.front.replace(/([^-])$/, "$1-")}${ester[1] ? `${ester[1]}-` : ""}${ester[2] ?? ""}-O-${ESTERS[ester[3]]}`, of, {}) : null;
   }
   const at = Object.keys(AT_ANOMER).includes(last) ? AT_ANOMER[last] : null;
   const s = parent(at ? before : text);

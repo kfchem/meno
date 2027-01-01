@@ -55,3 +55,23 @@ it("a double bond beside the ketone of an anhydro sugar is where the name has it
   // C1=C2(OH)-C3(=O)-C4H2-C5(R side: D)-C6, O between C1 and C5
   expect(first("1,5-anhydro-4-deoxy-D-glycero-hex-1-en-3-ulose")).toBe(first("(2S)-5-hydroxy-2-(hydroxymethyl)-2,3-dihydro-4H-pyran-4-one"));
 });
+
+// (the D-glucose and D-fructose of P-102 with an acid's group on the oxygen at the place said)
+it.each([
+  ["D-glucopyranose 6-(dihydrogen phosphate)", "OC1O[C@H](COP(=O)(O)O)[C@@H](O)[C@H](O)[C@H]1O"],
+  ["D-glucopyranose 6-phosphate", "OC1O[C@H](COP(=O)(O)O)[C@@H](O)[C@H](O)[C@H]1O"],
+  ["beta-D-glucopyranose 1-(trihydrogen diphosphate)", "O=P(O)(O)OP(=O)(O)O[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O"],
+  ["beta-D-glucopyranosyl dihydrogen phosphate", "O=P(O)(O)O[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O"],
+  ["beta-D-glucopyranose 3-(hydrogen sulfate)", "O[C@@H]1O[C@H](CO)[C@@H](O)[C@H](OS(=O)(=O)O)[C@H]1O"],
+  ["beta-D-fructofuranose 1,6-bis(dihydrogen phosphate)", "O=P(O)(O)OC[C@@]1(O)O[C@H](COP(=O)(O)O)[C@@H](O)[C@@H]1O"],
+  ["D-glucitol 6-phosphate", "OC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)COP(=O)(O)O"],
+])("%s", (name, line) => expect(first(name)).toBe(identity(smilesInput(line)).text));
+
+it("an ester's place is asked for", () => {
+  expect("stopped" in readName("beta-D-glucopyranose phosphate")).toBe(true);
+});
+
+it("an ester after a chain's name is on the sugar named last", () => {
+  const line = "O[C@@H]1O[C@H](COP(=O)(O)O)[C@@H](O[C@@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O)[C@H](O)[C@H]1O";
+  expect(first("beta-D-glucopyranosyl-(1->4)-beta-D-glucopyranose 6-phosphate")).toBe(identity(smilesInput(line)).text);
+});
