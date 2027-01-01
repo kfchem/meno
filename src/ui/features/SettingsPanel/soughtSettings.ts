@@ -2,13 +2,13 @@
  * Settings' conformers sought for the page (Settings, Chemistry, 3D) as its
  * options show them, and back: kept apart from the panel that shows them.
  */
-import { MOST_CONFORMERS, pageWithinGuide, RING_CONFORMERS, soughtOptions } from "../../../lib/chem/conformersSought";
+import { MOST_CONFORMERS, RING_CONFORMERS, soughtOptions, WITHIN_3D } from "../../../lib/chem/conformersSought";
 import type { Option, OptionValues } from "../../../lib/options";
-import { WITHIN_3D, type ChemistrySettings as Settings } from "../../../lib/settings/appSettings";
+import type { ChemistrySettings as Settings } from "../../../lib/settings/appSettings";
 
-/** The page's conformers sought as Settings offers them (`soughtOptions`): in rounds where its search takes draws, the window Meno's (`WITHIN_3D`) until the chemist gives one, its guide saying so. */
+/** The page's conformers sought as Settings offers them (`soughtOptions`): in rounds where its search takes draws, the window Meno's (`WITHIN_3D`) until the chemist gives one. */
 export function pageSoughtOptions(rounds: boolean): Option[] {
-  return soughtOptions("needed", RING_CONFORMERS, rounds ? { within: WITHIN_3D } : undefined).map((o) => (o.id === "within" ? { ...o, note: pageWithinGuide(WITHIN_3D) } : o));
+  return soughtOptions("needed", RING_CONFORMERS, rounds ? {} : undefined);
 }
 
 /** Settings' conformers sought as the page's options show them (`soughtOptions`): with a search in rounds' own, where its search takes draws - a window unset shown as Meno's (`WITHIN_3D`). */

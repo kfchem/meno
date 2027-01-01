@@ -15,8 +15,8 @@ import { addMolecule3d, createWorkspaceDocument, emptyWorkspaceDocument, type Wo
 import { storeOf } from "../store";
 import type { StepRunKept, WorkflowStep } from "../store/types";
 import { optionsFor, stepOptions } from "./doers";
-import { optionsNeed } from "./stepNeeds";
-import { searchesSolids } from "./flow";
+import { notReadyFor, optionsNeed } from "./stepNeeds";
+import { searchesSolids, stateOf } from "./flow";
 import { optionsOf } from "./kinds";
 import { addSet, addStep, connect } from "./model";
 import { runRows } from "./runRows";
@@ -59,7 +59,9 @@ describe("a Conformers step on molecules in 3D", () => {
     two = { ...two, wires: [...two.wires!, { ...two.wires![0], id: 99, from: { set: last(two.sets!).id } }] };
     expect([two.wires!.length, searchesSolids(two, solid.step)]).toEqual([2, false]);
 
-    expect([optionsNeed(solid.step), optionsNeed(solid.step, true)]).toEqual([WITHIN_NEEDED, undefined]);
+    // (a window that is no number: asked for of structures drawn, not of molecules in 3D - put down, it holds Meno's, and needs nothing)
+    const none = { ...solid.step, options: { ...solid.step.options, within: Number.NaN } };
+    expect([optionsNeed(none), optionsNeed(none, true), optionsNeed(solid.step)]).toEqual([WITHIN_NEEDED, undefined, undefined]);
     const shown = (options: ReturnType<typeof stepOptions>) => shownOptions(options, optionsOf(options, {})).map((o) => o.id);
     expect(shown(stepOptions(solid.step)).slice(0, 4)).toEqual(["sought", "within", "first", "most"]);
     const once = askedOnce(stepOptions(solid.step));
@@ -70,13 +72,16 @@ describe("a Conformers step on molecules in 3D", () => {
     expect(askedOnce(soughtOptions())).toEqual(soughtOptions());
   });
 
-  it("is put down shut from a set of molecules in 3D, and open at its window from one of structures drawn", () => {
-    for (const [page, opens] of [[addMolecule3d(emptyWorkspaceDocument(), water as never), false], [{ ...emptyWorkspaceDocument(), ...ethane }, true]] as const) {
+  it("is put down shut, and Ready with Meno's window for new conformers, from a set of molecules in 3D and from one of structures drawn", () => {
+    for (const page of [addMolecule3d(emptyWorkspaceDocument(), water as never), { ...emptyWorkspaceDocument(), ...ethane }]) {
       const doc = createWorkspaceDocument();
       const st = storeOf(doc);
       doc.edit("page", (d) => addSet({ ...d, ...page }, { x0: -3, y0: -3, x1: 3, y1: 3 }));
       const id = st.getState().putDownStep("conformers", "sketchkit", 10, 0, { set: doc.getState().sets![0].id });
-      expect(st.getState().openStep === id).toBe(opens);
+      const d = doc.getState();
+      const step = d.steps!.find((s) => s.id === id)!;
+      expect(step.options).toMatchObject({ sought: "needed", within: 5 });
+      expect([notReadyFor(step, searchesSolids(d, step)), stateOf(d, step, "sketchkit"), st.getState().openStep]).toEqual([undefined, "ready", null]);
     }
   });
 

@@ -1,11 +1,11 @@
 import clsx from "clsx";
 import { Fragment, type ReactNode } from "react";
-import { noDefault, rememberable, valuesOf, type Option, type OptionValues } from "../../../lib/options";
+import { noDefault, valuesOf, type Option, type OptionValues } from "../../../lib/options";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import { useReaders } from "../../../lib/calc/workers";
 import OptionRows from "../../options/OptionRows";
 import { stepRole } from "../Workspace/store/slices/workflowSlice";
-import { doersAdded, kindsOf, optionsFor } from "../Workspace/workflow/doers";
+import { defaultsKept, doersAdded, kindsOf, optionsFor } from "../Workspace/workflow/doers";
 import { StepGlyph } from "../Workspace/workflow/icons";
 import { kindInfo } from "../Workspace/workflow/kinds";
 
@@ -48,7 +48,7 @@ export default function CalculationSettings() {
                         indent
                         options={part}
                         values={valuesOf(options, remembered[role])}
-                        onChange={(values) => rememberOptions(role, rememberable(options, values))}
+                        onChange={(values) => rememberOptions(role, defaultsKept(kind, options, values, remembered[role]))}
                         before={(o) => clearOf(o, remembered[role], (values) => rememberOptions(role, values))}
                       />
                     );

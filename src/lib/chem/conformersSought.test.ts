@@ -4,7 +4,7 @@ import { readSmiles } from "./smiles";
 import { hydrogensWritten } from "./testdata/hydrogensWritten";
 import { smallestRings } from "../layout/rings";
 import { factor, GAS_CONSTANT_HARTREE } from "../units";
-import { canFlip, conformersSought, conformersSoughtOf, FEW_CONFORMERS, flatRingAtoms, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber, soughtOptions, soughtRefusal, turningBonds, WITHIN_GUIDE, WITHIN_NEEDED, type SoughtAtom, type SoughtBond } from "./conformersSought";
+import { canFlip, conformersSought, conformersSoughtOf, FEW_CONFORMERS, flatRingAtoms, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber, soughtOptions, soughtRefusal, turningBonds, WITHIN_3D, WITHIN_GUIDE, WITHIN_NEEDED, type SoughtAtom, type SoughtBond } from "./conformersSought";
 
 /** A molecule as the count reads it, from SMILES written with its double bonds (a Kekulé structure, as Meno draws one). */
 function mol(smiles: string): { atoms: SoughtAtom[]; bonds: SoughtBond[] } {
@@ -228,7 +228,7 @@ describe("the chemist's choice", () => {
 });
 
 describe("as many as the molecule needs, asked in rounds", () => {
-  it("is offered its window, its first round and the most it tries only where the search takes draws - the window none until given", () => {
+  it("is offered its window, its first round and the most it tries only where the search takes draws - the window Meno's until given", () => {
     expect(soughtOptions("needed", 200, {}).map((o) => [o.id, o.when?.in ?? null])).toEqual([
       ["sought", null],
       ["count", ["fixed"]],
@@ -237,11 +237,15 @@ describe("as many as the molecule needs, asked in rounds", () => {
       ["most", ["needed"]],
     ]);
     const [, , within, first, most] = soughtOptions("needed", 200, {});
-    expect(within.type === "number" && Number.isNaN(within.default)).toBe(true);
+    expect([WITHIN_3D, within.default]).toEqual([5, 5]);
     expect(within.note).toBe(WITHIN_GUIDE);
     expect([first.default, first.type === "number" && first.unset, most.default]).toEqual([0, 0, MOST_CONFORMERS]);
     // (Settings' own, where the chemist set them)
     expect(soughtOptions("needed", 200, { within: 2, first: 100, most: 1000 }).slice(2).map((o) => o.default)).toEqual([2, 100, 1000]);
+  });
+
+  it("says in its guide that the window is Meno's, the chemist's to change, then what it does", () => {
+    expect(WITHIN_GUIDE).toMatch(/^Meno's is 5\u00a0kcal\/mol; yours to change\. A round that brings no new conformer within this of the lowest is the last\. As a guide/);
   });
 
   it("says its guide's numbers one with the other, and that its energies are the force field's", () => {
