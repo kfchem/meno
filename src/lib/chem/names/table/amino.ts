@@ -105,7 +105,10 @@ export const handAtWord = (name: string): string | null => {
   return m && /[a-z]/i.test(m[3]) ? `${m[1]}${m[3]}-${m[2]}-${m[4]}` : null;
 };
 /** The word after an amino acid's or a peptide's name for the amide it makes with an amine, and the amine's own ending (P-66.1.1.3.4). */
-export const AMIDE_OF: readonly (readonly [string, string])[] = [["anilide", "aniline"], ["amide", "amine"]];
+export const AMIDE_OF: readonly (readonly [end: string, amine: string, of?: "ammonia" | "two nitrogens"])[] = [["anilide", "aniline"], ["hydrazide", "hydrazine", "two nitrogens"], ["toluidide", "toluidine"], ["amide", "amine", "ammonia"]];
+/** The halides of an acid, said after its own name (P-65.5.1 has "benzoyl chloride"), and how many of its groups they or the amides are of. */
+export const HALIDE_OF: Readonly<Record<string, string>> = { fluoride: "F", chloride: "Cl", bromide: "Br", iodide: "I" };
+export const ON_GROUPS: readonly (readonly [RegExp, number])[] = [[/^di(?=(?:anilide|amide|hydrazide|fluoride|chloride|bromide|iodide)$)/i, 2], [/^bis(?=\(.*\)$)/i, 2], [/^tri(?=(?:anilide|amide|hydrazide|chloride)$)/i, 3], [/^tris(?=\(.*\)$)/i, 3]];
 /** A name whose last word is an amino acid's own. */
 export const ENDS_IN_ACID = new RegExp(`(?:${AMINO_ACIDS.filter((r) => !r.ester && /O$/.test(r.structure!)).map((r) => r.word).join("|")})$`, "i");
 /** An ester of an acid with two carboxyl groups: the word of its acid before "ate". */

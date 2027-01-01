@@ -5,6 +5,7 @@
 import type { Row } from "../table";
 import { none, old } from "./everyday";
 import type { Understood } from "./understood";
+import { WORDS_APART } from "./wordsApart";
 
 const places = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 
@@ -131,6 +132,7 @@ export const WHERE_UNREAD: readonly Understood[] = [
   // (the charge or the oxidation number stands right after the metal: P-65.6.2.1)
   { at: /^([a-z]{3,}) (?=\((?:i{1,3}|iv|[1-4]\+)\) [a-z])/i, as: ["$1"] },
   ...SPACES,
+  ...WORDS_APART,
   ...LETTERS_AS_PLACES,
   // (the benzopyrones by the places of the ring's oxygen and its C=O: P-25.2.2.4 names the ring chromene)
   { at: /(?:2H-)?(?:1,2-|2-|alpha-|\u03b1-)benzopyrone/i, as: ["chromen-2-one"] },

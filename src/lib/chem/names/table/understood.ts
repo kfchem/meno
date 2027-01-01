@@ -1,5 +1,6 @@
 import { OLDER_WAYS } from "./olderSpellings";
 import { RING_ENDS } from "./others";
+import { ON_THE_OXO } from "./wordsApart";
 
 /**
  * Words whose places general use leaves out or has on another atom than the rules would: what each stands for, in the order it is meant. A name is
@@ -138,6 +139,7 @@ export const UNDERSTOOD: readonly Understood[] = [
   ...(["hept", "oct", "non", "dec"] as const).map((size, i) => ({ at: new RegExp(`((?:benzo|naphtho|cyclopenta|cyclohexa|cyclohepta)(?:[[(][a-z](?:,[a-z])*[\\])])?)cyclo${size}en(?=e|-\\d)`, "i"), as: [`$1[${i + 7}]annulen`] })),
   // (P-22.2.2.1.1: without nitrogen the ring of seven had no "e")
   { at: /((?:ox|thi)epin)(?=$|\s)/i, as: ["$1e"] },
+  ...ON_THE_OXO,
 ];
 
 /** The groups of terpenes: two of them in one word are a longer row only where that has a name in use (./naturalNames). */
