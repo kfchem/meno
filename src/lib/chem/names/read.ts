@@ -25,6 +25,7 @@ import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { inositolNamed } from "./inositols";
+import { invertedRead } from "./inverted";
 import { sphingoidNamed } from "./sphingoids";
 import { sugarNamed } from "./sugars";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
@@ -50,7 +51,8 @@ export type NameRead = { readings: Reading[] } | { stopped: Stopped };
 const KEPT = [...Object.keys(ALKALOIDS), ...Object.keys(STEROID_NAMES)].sort((a, b) => b.length - a.length);
 
 export function readName(typed: string): NameRead {
-  const read = withIsotopes(typed);
+  const typedSo = withIsotopes(typed);
+  const read = ("stopped" in typedSo ? invertedRead(typed.trim(), withIsotopes) : null) ?? typedSo;
   return "stopped" in read ? read : { readings: read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r)) };
 }
 const sayingGroups = (input: IdentityInput) => ({ input, smiles: smilesOf(input) });
