@@ -23,3 +23,5 @@ export const OLDER_NUMBERS: Readonly<Record<string, string>> = { "24^1": "28", "
 export const SIDES: Readonly<Record<string, string>> = { alpha: "\u03b1", beta: "\u03b2", xi: "\u03be", a: "\u03b1", b: "\u03b2" };
 export const TAKEN_OUT = "nor";
 export const PUT_IN = "homo";
+/** Of two parents that differ in the hand at 24 alone, the one a name is made on where that carbon has none comes first: "ergosta-5,24(28)-diene" (3S-2.4). */
+export const LATER_AT_24 = ["ergostane", "stigmastane", "campestane", "poriferastane"];

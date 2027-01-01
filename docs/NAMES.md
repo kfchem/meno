@@ -157,6 +157,17 @@ Not written: a fused system with two parts on a part that is itself put on the l
 
 A salt is written from its ions, each named as its neutral compound with the ending changed and read back. Not said to be preferred: a base beside an acid of a halogen, a nitrogen with four groups, an `olate` made by the rule, a multiplied organic ion without a kept name, tetrafluoroborate and hexafluorophosphate.
 
+### A steroid's own name
+
+`writeClassName` (names/write.ts) gives the semisystematic name of a steroid, beside the systematic one of `writeName`, which it does not change; nothing in the app asks for it yet. No such name is said to be the preferred one (P-100). The parent is chosen in names/writeStereoparents.ts:
+
+- the parent with most of the side chain at 17 (3S-2.7), its numbers from *A natural product's own numbers*;
+- of those, the fewest changes, and "nor" before a group where both are as few (3S-6.3): 19-nor-17α-pregna-1,3,5(10)-trien-20-yne-3,17-diol for ethynylestradiol. Gonane and estrane are parents of their own (3S-6.2); a methyl or a carboxy group on 17 stays a group (3S-6.3, note 1).
+
+A hand the parent implies is not said; 5 always is, and each that differs; a group on a ring carbon has its alpha or beta, and a chain's centre R or S where it is not the implied one (P-101.2.6.1). Of two ways to draw an aromatic ring the one with single numbers for its double bonds is named (3S-2.5): estra-1,3,5,7,9-pentaene. An ester of the steroid's hydroxy group has the steroid as the word before the acid's (3S-4.3); beside an acid or a lactone it is a group.
+
+None is given, and a sentence says so, for a mirror image (ent-, 3S-5.1), a centre left open whose hand the parent implies, a racemic or relative group, a senior group that is not on the steroid, and esters of several acids. Of changed skeletons only 18-nor and 19-nor have their prefix; for homo, seco, cyclo and other nor the nearest parent and its groups are used if that reads back, and "18-methyl" stands where the document has "18a-homo". A diester named "-diyl" is not read, so it is not given.
+
 ## What is not read yet
 
 Fused rings with a part on a part where there is a third in the row, two on the one between ("dibenzo[4,5:6,7]cycloocta[1,2-c]furan") or another beside them, three different rings or ring systems or more than three fused to one, fused systems with a ring of more than eight atoms or another atom than carbon inside them, fused rings with a bridge, spiro names that say their rings by name ("spiro[cyclohexane-1,1'-indene]", P-24.5), bridged rings joined in a row, rings joined by a double bond ("1,1'-bi(cyclopentylidene)"); azane and lambda forms of other atoms than phosphorus and iodine; groups with two free valences on two places of one parent ("methylenedioxy"), and R or S of a part with primes ("2'R"); annulenes; `dehydro`; thio and imide forms of acids, diacyl halides but oxalyl chloride; cyclic acetals by that name; one group named for two places ("benzoyl peroxide"); the locant alpha on anisole and toluene; anilides by that name but acetanilide, amidines, and what may be put on hydroxylamine; ions, isotopes, and names turned round as in an index.
