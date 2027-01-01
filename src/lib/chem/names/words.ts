@@ -14,6 +14,7 @@ import { SPELLED_PLACES } from "./table/conjunctive";
 import { IN_TURN } from "./table/others";
 import { LAMBDAS } from "./table/rings";
 import { SIGNS } from "./table/naturalNames";
+import { TIMES } from "./table/sugars";
 
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
 export type Text = { as: string; low: string };
@@ -65,7 +66,10 @@ const SPELLED = `(?:${Object.keys(SPELLED_PLACES).join("|")})(?=[,-])`;
 const LETTER = `(?:${Object.keys(NITROGEN_LETTERS).join("|")}|[\u03b1-\u03c9])`;
 const ON_NITROGEN = new RegExp(`^N[\\^(-]*(${LETTER})\\)?$`);
 const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N${NITROGEN_LETTERS[letter] ?? letter}`);
-const ON_OXYGEN = /(\d+'*(?:,\d+'*)*)-O-/y;
+/** The letter of the atoms a group is on, after their places or after how often it is said: "3-O-", "6-C-", "3,7-di-O-" (P-102.5.6.1, P-102.5.3). */
+const ON_LETTER = /(\d+'*(?:,\d+'*)*)-([OC])-/y;
+const ON_LETTERS = new RegExp(`(\\d+'*(?:,\\d+'*)+)-(?=(?:${Object.keys(TIMES).join("|")})-?([OC])-)`, "y");
+const AFTER_TIMES = /-?[OC]-/y;
 const LOCANTS = new RegExp(/(?:(?:[NOSP]\(\d+\)(?=[,-])|[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
 
 /** R, S, E and Z with their places, RS and SR for a racemate (P-93.1.3), and the sides of a steroid: "(3beta,20R)-". */
@@ -120,6 +124,16 @@ export class Words {
 
   /** How many times what follows is there (P-14.2, P-16.3); a term that goes on as a larger number is that number only (P-16.3.6). */
   times(place: number): { n: number; end: number; compound: boolean }[] {
+    const said = this.timesSaid(place);
+    if (!/\d'*-$/.test(this.text.as.slice(0, place))) return said;
+    return said.map((t) => {
+      AFTER_TIMES.lastIndex = t.end;
+      const letter = AFTER_TIMES.exec(this.text.as);
+      return letter ? { ...t, end: t.end + letter[0].length } : t;
+    });
+  }
+
+  private timesSaid(place: number): { n: number; end: number; compound: boolean }[] {
     const alone = this.at(place, "times").flatMap((f) => (f.row.value ? [{ n: f.row.value, end: f.end, compound: true }] : []));
     const terms = this.numerals(place);
     const longest = Math.max(0, ...terms.map((t) => t.end));
@@ -136,10 +150,12 @@ export class Words {
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
   locants(place: number): { locants: string[]; added: string[]; end: number } | null {
-    // (the oxygens at those places, "3-O-": as "O3-")
-    ON_OXYGEN.lastIndex = place;
-    const held = ON_OXYGEN.exec(this.text.as);
-    if (held) return { added: [], locants: held[1].split(",").map((l) => `O${l}`), end: place + held[0].length };
+    // (the oxygens at those places, "3-O-": as "O3-"; a carbon has no letter of its own)
+    for (const said of [ON_LETTER, ON_LETTERS]) {
+      said.lastIndex = place;
+      const held = said.exec(this.text.as);
+      if (held) return { added: [], locants: held[1].split(",").map((l) => (held[2] === "O" ? `O${l}` : l)), end: place + held[0].length };
+    }
     LOCANTS.lastIndex = place;
     const m = LOCANTS.exec(this.text.as);
     if (!m || /,-$/.test(m[0])) return null;
