@@ -128,7 +128,8 @@ function oxide(m: IdentityInput): IdentityInput | null {
   if (p != null) {
     const { el, hs } = m.atoms[p];
     const unsure = all(m, (i) => i !== p && m.atoms[i].el === "N").length > 0;
-    if (hs) return null;
+    // (two groups and a hydrogen on phosphorus: "diphenylphosphine oxide", P-74.2.1.4)
+    if (hs && !(el === "P" && hs === 1)) return null;
     if (el === "P" || el === "As") return withLetterOf(m, p, added(m, [{ el: "O", hs: 0 }], [{ a: p, b: m.atoms.length, order: 2 }]));
     if (el === "N") return unsure || double.length ? null : onNitrogen(m);
     // (a ring's sulfur, with the double bonds beside it: "thiophene oxide")

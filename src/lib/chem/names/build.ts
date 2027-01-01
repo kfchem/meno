@@ -625,10 +625,10 @@ export class Builder {
         return { label: s.label, locant: s.locant, ...scope, ...(atom != null ? { atom, next: p.places.get(oneOn(s.locant)) } : {}) };
       });
       // (with a double bond at the chain's end its carbon has no hydrogen left and is a ketene's: no ketone either)
-      const ends = (a: number) => p.bonds.filter((b) => (b.a === a || b.b === a) && !(b.order === 2 && p.atoms[b.a === a ? b.b : b.a].el === "O")).length < 2;
+      const ends = (a: number) => p.atoms[a].el === "C" && p.bonds.filter((b) => (b.a === a || b.b === a) && !(b.order === 2 && p.atoms[b.a === a ? b.b : b.a].el === "O")).length < 2;
       // (two C=O or more whose places are all said leave nothing open, whatever the ending: "1,2-propanedione")
       const clear = p.ketones.length > 1 && !p.faults.has("place");
-      const aldehyde = !clear && p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].h > 0);
+      const aldehyde = !clear && p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].el === "C" && p.atoms[a].h > 0);
       const terminal = aldehyde || (!clear && p.atoms.length > 2 && p.ketones.some(ends));
       const formyl = aldehyde && p.ketones.length === 1 ? { formyl: p.ketones[0] } : {};
       const place = meantPlace(g, p);
