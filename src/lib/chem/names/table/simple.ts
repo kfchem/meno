@@ -115,3 +115,10 @@ export const CHARGE_MEANT: readonly (readonly [metal: RegExp, anion: RegExp, num
 export const ION_OF: ReadonlyMap<string, readonly number[]> = new Map(CHARGES.flatMap(([metals, charges]) => metals.split(" ").map((m) => [m.split(":")[0], charges] as const)));
 export const COUNT_WORDS: readonly string[] = COUNTS.map(([w]) => w);
 export const NUMERALS: readonly string[] = ROMAN;
+
+/** What is written between the parts of an adduct, its numbers behind them: "4-nitrobenzoic acid\u2014quinolin-8-ol (1/1)" (P-14.8.1). */
+export const ADDUCT = "\u2014";
+/** One water of a hydrate, and the word. */
+export const HYDRATES = ["mono", "hydrate"] as const;
+/** The compounds without carbon that are written beside an organic one in an adduct. */
+export const BESIDE_ORGANIC: readonly string[] = ["water", "ammonia", "hydrogen fluoride", "hydrogen chloride", "hydrogen bromide", "hydrogen iodide", "hydrogen peroxide", "sulfuric acid", "phosphoric acid", "nitric acid"];
