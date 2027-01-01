@@ -6,6 +6,7 @@ import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { CAROTENE } from "./table/carotenes";
 import { LIGNAN } from "./table/lignans";
+import { ON_ANY_PARENT, ONE_PLACE } from "./table/others";
 import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
@@ -51,7 +52,9 @@ const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) 
 const ON_AROMATIC = Object.keys(BRIDGES).filter((w) => BRIDGES[w] === "*OCO*");
 const AROMATIC_AFTER = new RegExp([...AROMATIC_NAMES.map((r) => r.word.replace(/\(e\)$/, "")), LIGNAN].join("|"));
 const joinedBefore = (word: string, rest: string) => STEROID_AFTER.test(rest) || (ON_AROMATIC.includes(word) && AROMATIC_AFTER.test(rest)) || (BRIDGES[word] === "*O*" && rest.includes(CAROTENE));
-export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
+/** A group of one place, and what ends it: only so does what stands before it, places and all, belong to it as in brackets ("2-naphthalenyloxy)"). */
+const ONE_PLACE_AFTER = new RegExp(`^(?:${ONE_PLACE.join("|")})(?:[)\\]} ]|$)`);
+export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places, or one more bond between them: its word. */ bridge?: string; /** ... of a parent that is no steroid, flavonoid or lignan. */ anyParent?: true; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { stereo: Stereo[]; items: Item[]; core: Core; /** Said before its groups, of them and of the parent. */ isotopes?: Isotope[]; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
@@ -286,10 +289,12 @@ export class Grammar {
       // ("5,6alpha-epoxy", "9,19-cyclo": of a steroid's own atoms only)
       if (locants)
         for (const word of [...Object.keys(BRIDGES), ...Object.keys(DEHYDRO)]) {
-          if (locants.length !== (DEHYDRO[word] ?? 2) || !this.low.startsWith(word, from) || !joinedBefore(word, this.low.slice(from))) continue;
+          if (locants.length !== (DEHYDRO[word] ?? 2) || !this.low.startsWith(word, from)) continue;
+          const own = joinedBefore(word, this.low.slice(from));
+          if (!own && !ON_ANY_PARENT.includes(word)) continue;
           const end = from + word.length + (this.low[from + word.length] === "-" ? 1 : 0);
           this.reach(end);
-          out.push({ end, item: { from: at, to: end, locants, n: 2, bridge: word, group: "acid hydrogen" } });
+          out.push({ end, item: { from: at, to: end, locants, n: 2, bridge: word, ...(own ? {} : { anyParent: true as const }), group: "acid hydrogen" } });
         }
       for (const t of [{ n: 1, end: from }, ...this.words.times(from)]) {
         if (t.end > from) this.reach(t.end);
@@ -298,6 +303,11 @@ export class Grammar {
           for (const b of this.body(start)) out.push({ end: b.end, item: { from: at, to: b.end, locants, n: t.n, group: b.group } });
       }
     }
+    // ("2-naphthalenyloxy)", "1,3-benzodioxol-5-ylmethyl)": the places before the word are its own where what it stands on has one place only)
+    if (list && !unbranched)
+      for (const c of this.cores(at, true))
+        if (roleOf(c.core) === "substituent" && !needsGroup(c.core) && ONE_PLACE_AFTER.test(this.low.slice(c.end)))
+          out.push({ end: c.end, item: { from: at, to: c.end, locants: null, n: 1, group: { stereo: [], items: [], core: c.core } } });
     // (a group written without its brackets, P-16.5.1.1: what stands right before another group is taken as on it too. On an acyl word that is
     // how the name is used, "chloroacetyl", and no fault of it)
     for (let i = 0; i < out.length; i++) {

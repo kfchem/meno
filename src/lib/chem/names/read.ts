@@ -30,7 +30,7 @@ import { sphingoidNamed } from "./sphingoids";
 import { sugarNamed } from "./sugars";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
-import { MEANT_FIRST, THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
+import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
@@ -95,6 +95,10 @@ function readGiven(typed: string): NameRead {
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
+  if (name.toLowerCase().endsWith(ANION_OF_ACID.end)) {
+    const ion = readWhole(name.slice(0, -ANION_OF_ACID.end.length) + ANION_OF_ACID.today);
+    return "stopped" in ion ? stopped(ion.stopped.said, 0, name.length) : ion;
+  }
   const bySign = signRead(name, readWhole, (input) => eachOnce([input])[0]);
   if (bySign) return "stopped" in bySign ? stopped(bySign.stopped.said, bySign.stopped.at, bySign.stopped.to) : bySign;
   const steroid = steroidSaid(name) ?? alkaloidSaid(name);

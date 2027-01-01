@@ -90,6 +90,7 @@ export const RINGS: Row[] = [
   ...CHALCOGENS.map(([w, el], i) => ring(i ? `${w}omorpholin(e)` : "morpholin(e)", `${el}1CCNCC1`)),
   // (attached by the place that stands before them)
   ...([["furyl", "O1C=CC=C1"], ["thienyl", "S1C=CC=C1"], ["pyridyl", "N1=CC=CC=C1"]] as const).map(([w, s]) => mancude(w, s, { attached: true, rule: "P-29.6.2.3", ...general })),
+  mancude("pyrimidyl", "N1=CN=CC=C1", { attached: true, rule: "P-29.6.2.3", status: "read" }),
   ring("piperidyl", "N1CCCCC1", { attached: true, rule: "P-29.6.2.3", ...general }),
   { word: "hydro", kind: "hydrogenation", rule: "P-31.2.2", status: "preferred", source: "read" },
 ];

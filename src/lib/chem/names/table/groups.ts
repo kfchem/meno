@@ -71,6 +71,8 @@ export const SUFFIXES: Row[] = [
   suffix("oic acid", "*(=O)O", { at: "end" }),
   suffix("carboxamide", "*C(=O)N"),
   suffix("amide", "*(=O)N", { at: "end" }),
+  suffix("carbothioamide", "*C(=S)N", { rule: "P-66.1.4.1.1" }),
+  suffix("thioamide", "*(=S)N", { at: "end", rule: "P-66.1.4.1.1" }),
   suffix("carboximidamide", "*C(N)=N", { rule: "P-66.4.1.1" }),
   suffix("imidamide", "*(N)=N", { at: "end", rule: "P-66.4.1.1" }),
   ...["hydrazide", "ohydrazide"].map((w) => suffix(w, "*(=O)NN", { at: "end", rule: "P-66.3.1.1", ...(w === "hydrazide" ? {} : { status: "read" as const }) })),

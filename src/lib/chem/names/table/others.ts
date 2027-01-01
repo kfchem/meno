@@ -160,3 +160,7 @@ export const KEPT_HYDROGEN = "hydrogen";
 /** An oxide of phosphane, with the ending of a ketone (P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1), as they are written. */
 export const PHOSPHANE_OXIDE = "\u03bb5-phosphanone";
 export const SILOXANE = "disiloxane";
+/** What joins two places of any parent (P-31.1.4.2.4, P-63.2.4.2), or is one more bond between them (P-31.1.4.3.4). */
+export const ON_ANY_PARENT: readonly string[] = ["epoxy", "didehydro"];
+/** Groups and compounds with one place for a group, as the words are run together: "1-naphthalenylamino", "1-propylamine", "1,3-benzodioxol-5-ylmethanol". */
+export const ONE_PLACE: readonly string[] = ["oxy", "amino", "thio", "sulfanyl", "sulfinyl", "sulfonyl", "carbonyl", "methyl", "methoxy", "amine", "methanol"];
