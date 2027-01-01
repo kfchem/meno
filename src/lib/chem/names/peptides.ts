@@ -31,7 +31,11 @@ const LETTERS = Object.values(GREEK_LETTERS).join("");
 const BEFORE = new RegExp(`(?:(?<![A-Za-z])(?:(DL|[DL])-)?(?:(${SPELLED}|[${LETTERS}])-)?(?:(DL|[DL])-)?)?$`);
 const NITROGEN = `N(?:\\d|\\(\\d\\)|~\\d~|-?\\(?(?:${SPELLED}|[${LETTERS}])\\)?)?`;
 const ON_NITROGEN = new RegExp(`^${NITROGEN}-$`);
-const BRANCH = new RegExp(`(?:^|-)(?:(${NITROGEN})-)?\\u0001\\u0000*\\u0002-?`, "g");
+/** A bracket as `outermost` leaves it. */
+const HIDDEN = "\\u0001\\u0000*\\u0002";
+const ONE_BRACKET = new RegExp(`^${HIDDEN}$`);
+const BRACKETS = new RegExp(HIDDEN, "g");
+const BRANCH = new RegExp(`(?:^|-)(?:(${NITROGEN})-)?${HIDDEN}-?`, "g");
 const lettered = (l: string) => GREEK_LETTERS[l] ?? l;
 const rowOf = (word: string) => AMINO_ACIDS.find((r) => r.word.replace("(e)", "e") === word.toLowerCase())!;
 
@@ -45,7 +49,7 @@ function outermost(text: string): string {
 export function peptideNamed(name: string, read: (text: string) => Read | null): Read | null {
   const seen = outermost(name);
   const ring = RING_OF_RESIDUES.exec(name)?.[0].length;
-  if (ring != null && /^\u0001\0*\u0002$/.test(seen.slice(ring))) return ringOf(name.slice(ring + 1, -1), ring + 1, read);
+  if (ring != null && ONE_BRACKET.test(seen.slice(ring))) return ringOf(name.slice(ring + 1, -1), ring + 1, read);
   const last = lastOf(seen);
   if (!last || !(seen.slice(0, last.at).match(ACYL) || BRANCHED(name.slice(0, last.at)))) return null;
   try {
@@ -66,7 +70,7 @@ export function residuesApart(name: string): string {
     const seen = outermost(text);
     let out = "";
     let done = 0;
-    for (const m of seen.matchAll(/\u0001\0*\u0002/g)) {
+    for (const m of seen.matchAll(BRACKETS)) {
       const [from, to] = [m.index! + 1, m.index! + m[0].length - 1];
       const own = text.slice(from, to);
       out += text.slice(done, from) + (RING_OF_RESIDUES.test(`${text.slice(Math.max(0, from - 7), from)}`.replace(/^.*(?=cyclo)/i, "")) ? own : rowIn(inner(own)));
