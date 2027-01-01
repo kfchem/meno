@@ -5,6 +5,7 @@
 import { skeletonsOf, type Cage } from "./cages";
 import { finderOf, type Found, type Kind } from "./table";
 import { TABLE } from "./table/index";
+import { GREEK } from "./table/conjunctive";
 import { LAMBDAS } from "./table/rings";
 
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
@@ -28,6 +29,10 @@ export function textOf(typed: string): Text {
 const finder = finderOf(TABLE);
 /** A place with a bonding number behind it: "1\u03bb6", "1lambda^6". */
 const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(\\d))?([,-])`, "y");
+
+/** A list of locants and the hyphen after it; the letters of a side chain may be spelled. */
+const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
+const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?'*|[\u03b1-\u03b4]|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED), "y");
 
 /** The words found in one text, each place asked once; `far` is how far any word of it has reached. */
 export class Words {
@@ -87,14 +92,13 @@ export class Words {
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
   locants(place: number): { locants: string[]; added: string[]; end: number } | null {
-    const list = /(?:(?:[omp](?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?'*|[\u03b1\u03b2]|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/y;
-    list.lastIndex = place;
-    const m = list.exec(this.text.as);
+    LOCANTS.lastIndex = place;
+    const m = LOCANTS.exec(this.text.as);
     if (!m || /,-$/.test(m[0])) return null;
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
     const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")), end: place + m[0].length };
+    return { added, locants: plain.split(/, ?/).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
   }
 
   /** Places of a ring's atoms of which one at least has a bonding number that is not the usual one (P-14.1.3): "1\u03bb6,2-". */

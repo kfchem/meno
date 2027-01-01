@@ -592,6 +592,7 @@ export class Builder {
         const from = out.atoms.length;
         out.atoms.push(...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })));
         out.bonds.push(...f.bonds.map((b) => ({ a: b.a + from, b: b.b + from, order: b.order })), ...f.joins.map((j) => ({ a, b: j.atom + from, order: j.order })));
+        if (e.row.onRing && e.n === 1) f.atoms.forEach((x, i) => x.locant && out.places.set(x.locant, from + i));
         if (acyl) {
           // (an amide's group is held by its N, which may have a group more: P-66.1.1.4.3)
           const n = f.atoms.findIndex((x) => x.el === "N");

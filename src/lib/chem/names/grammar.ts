@@ -291,6 +291,7 @@ export class Grammar {
       out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
     }
     for (const f of this.words.at(at, "functional", "class")) {
+      if (f.row.handed) continue;
       this.reach(f.end);
       if (!f.elided) out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
     }

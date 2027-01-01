@@ -1,7 +1,7 @@
 /**
  * Names of two words, the second saying what is made from the compound of the first: the oxime and the hydrazones of a ketone or an aldehyde
  * (P-68.3.1), an oxide (P-62.5, P-63.5), its places given or not ("thiane 1,1-dioxide"), the anhydride of an acid or of two (P-65.7), an ester after its acid ("acetic acid ethyl ester") or
- * after its alcohol ("ethane-1,2-diol diacetate"), an acetal (P-66.6.5.1.1), a hydrate (P-14.8.2). The compound is read by its own name, then changed; where
+ * after its alcohol ("ethane-1,2-diol diacetate"), the ring a boronic acid makes with a diol ("phenylboronic acid pinacol ester"), an acetal (P-66.6.5.1.1), a hydrate (P-14.8.2). The compound is read by its own name, then changed; where
  * it has no one place for the change, the reading stops.
  */
 import { identity, type IdentityInput } from "../identity";
@@ -10,7 +10,7 @@ import { benzenes } from "./rings";
 import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
 import { fragmentOf, type Row } from "./table";
-import { ALCOHOL, ANHYDRIDE, ESTER, HYDRATE, isAcetal, MONOHYDRATE, N_OXIDE, OXIDE } from "./table/everyday";
+import { ALCOHOL, ANHYDRIDE, ESTER, HYDRATE, isAcetal, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
 import { textOf, Words } from "./words";
 
 type Stop = { said: string; at: number; to: number };
@@ -125,10 +125,12 @@ const once = (ways: IdentityInput[]) => [...new Map(ways.map((w) => [identity(w)
 export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens) => Read): Read | null {
   const text = textOf(name);
   const last = text.as.lastIndexOf(" ") + 1;
-  if (!last) return null;
+  // (a word of the table that has two words itself is that: "Boc anhydride")
+  if (!last || new Words(text).at(0, "functional").some((f) => f.end === name.length)) return null;
   const words = new Words(text);
   const row = words.at(last, "derivative").find((f) => f.end === name.length)?.row;
   const before = name.slice(0, last - 1);
+  if (text.low.endsWith(PINACOL_ESTER.ends)) return derivedRead(`${name.slice(0, -PINACOL_ESTER.ends.length)}${PINACOL_ESTER.acid}${PINACOL_ESTER.ends.replace(/\S+$/, ESTER.word)}`, read, placed);
   const oxygens = row ? null : oxygensAt(words, last, before);
   if (oxygens) return "stopped" in oxygens ? oxygens : placed(before, oxygens);
   if (!row || row === HYDRATE) return numbered(words, last, before, read);
@@ -142,9 +144,12 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   if (row === ESTER || isAcetal(row)) {
     // (the alcohol's group is the last word or words before it: "tert-butyl", "9H-fluoren-9-ylmethyl")
     for (let k = before.indexOf(" "); k > 0; k = before.indexOf(" ", k + 1)) {
-      const base = read(before.slice(0, k));
+      const base = read(before.slice(0, k).replace(/,$/, ""));
       if ("stopped" in base) continue;
       const group = before.slice(k + 1);
+      const diol = row === ESTER ? read(group) : null;
+      const rings = diol && !("stopped" in diol) ? base.ways.flatMap((m) => diol.ways.flatMap((d) => cyclicEster(m, d) ?? [])) : [];
+      if (rings.length) return given(rings);
       for (const t of [{ n: 1, end: 0 }, ...new Words(textOf(group)).times(0)]) {
         const alcohol = read(`${group.slice(t.end)} ${ALCOHOL}`);
         if (!("stopped" in alcohol)) return given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? esterOf(m, a, t.n) : acetalOf(m, a, t.n)))));
@@ -199,6 +204,19 @@ function esterOf(m: IdentityInput, alcohol: IdentityInput, n: number): IdentityI
   const lost = only(alcoholic(alcohol));
   if (lost == null || acidic(m).length !== n) return null;
   return acidic(m).reduceRight((made, o) => condensed(beside([made, alcohol]), [o, made.atoms.length + lost]), m);
+}
+
+/** The one boronic acid with both its oxygens on a 1,2- or 1,3-diol: a ring of five or six. */
+function cyclicEster(m: IdentityInput, diol: IdentityInput): IdentityInput | null {
+  const hydroxy = (i: number) => near(m, i).filter((n) => m.atoms[n.to].el === "O" && m.atoms[n.to].hs === 1).map((n) => n.to);
+  const boron = only(all(m, (i) => m.atoms[i].el === "B" && !m.atoms[i].charge && near(m, i).length === 3 && hydroxy(i).length === 2));
+  const [p, q, more] = alcoholic(diol);
+  if (boron == null || q == null || more != null) return null;
+  const [a, b] = [p, q].map((o) => near(diol, o)[0].to);
+  if (!near(diol, a).some((n) => n.to === b || near(diol, n.to).some((x) => x.to === b))) return null;
+  const [first, second] = hydroxy(boron);
+  // (the later oxygen goes first, so that the place of the other stays)
+  return condensed(condensed(beside([m, diol]), [second, m.atoms.length + q]), [first, m.atoms.length + p]);
 }
 
 /** Two of the alcohol in place of the oxygen of the one ketone or aldehyde. */

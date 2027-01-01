@@ -22,6 +22,7 @@ const HALIDES: Row[] = [
 
 const SILICON_BORON: Row[] = [
   whole("hexamethyldisilazan(e)", "C[Si](C)(C)N[Si](C)(C)C", "P-68.2.2"),
+  whole("boc anhydride", "CC(C)(C)OC(=O)OC(=O)OC(C)(C)C", "P-65.7.1"),
   whole("bis(pinacolato)diboron", "CC1(C)OB(OC1(C)C)B1OC(C)(C)C(C)(C)O1", "P-68.1.4.1"),
   whole("pinacolboran(e)", "CC1(C)OBOC1(C)C", "P-68.1.4.1"),
 ];

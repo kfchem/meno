@@ -214,6 +214,8 @@ const ACETALS = ["acetal", "ketal"].map((w) => old(w, "derivative", "*O*", "P-66
 export const isAcetal = (r: Row) => ACETALS.includes(r);
 /** The word after an alcohol's group that makes it a compound of its own. */
 export const ALCOHOL = "alcohol";
+/** "phenyl pinacol boronate": the group's boronic acid (P-68.1.4.1) with the diol, as its name ends and as the acid's does. */
+export const PINACOL_ESTER = { ends: " pinacol boronate", acid: "boronic acid" };
 /** Water beside a compound, as often as the number before the word says. */
 export const HYDRATE = old("hydrate", "derivative", "O", "P-14.8.2");
 export const MONOHYDRATE = old("monohydrate", "derivative", "O", "P-14.8.2");
