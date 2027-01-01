@@ -104,3 +104,10 @@ describe("rel- and rac- before an ester's name whose space is left out", () => {
     expect(all[0]).not.toContain("[O-]");
   });
 });
+
+describe("a number right after a group, with no hyphen", () => {
+  it.each([["methyl4-hydroxybenzoate", "COC(=O)c1ccc(O)cc1"], ["ethyl2-chloroacetate", "CCOC(=O)CCl"], ["ethyl3-oxobutanoate", "CCOC(=O)CC(C)=O"]])("%s has lost the space of an ester: that one compound", (name, smiles) => {
+    expect(read(name)).toEqual([of(smiles)]);
+  });
+  it("2-methyl3-hydroxybenzoate has places of its own before the group: the acid's anion", () => expect(read("2-methyl3-hydroxybenzoate")[0]).toBe(of("Cc1c(O)cccc1C(=O)[O-]")));
+});
