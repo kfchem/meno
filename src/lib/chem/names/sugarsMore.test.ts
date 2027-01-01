@@ -125,6 +125,9 @@ describe("alditols and the acids of sugars", () => {
     expect(["xylitol", "ribitol", "galactitol", "erythritol", "mannitol", "sodium gluconate"].map((n) => every(n).length)).toEqual([1, 1, 1, 1, 2, 2]);
   });
   it.each(["meso-mannitol", "D-fructitol", "D-glucopyranitol", "D-glucono-1,6-thiolactone", "D-gluconate", "methyl D-glucarate", "aldehydo-D-glucitol", "pentaerythritol acid"])("%s is not read", (name) => expect("stopped" in readName(name)).toBe(true));
+  it("leaves to the other readers a word that only ends like a sugar's acid", () => {
+    for (const name of ["arachidonic acid", "methyl nothing-alpha-D-glucopyranoside"]) expect(every(name)).not.toEqual([]);
+  });
   it("leaves pentaerythritol what it was", () => expect(every("pentaerythritol")).toEqual([known("OCC(CO)(CO)CO")]));
 });
 
@@ -150,4 +153,23 @@ describe("anhydro sugars and glycals", () => {
   it.each(LESS)("%s", (name, smiles) => expect(every(name)[0]).toBe(known(smiles)));
   it.each(SAME_LESS)("%s is %s", (name, other) => expect(every(name)).toEqual(every(other)));
   it.each(["1,5-anhydro-D-glucopyranose", "2-O-acetyl-D-glucal", "1,7-anhydro-D-glucitol", "1,5-dianhydro-D-glucitol"])("%s is not read", (name) => expect("stopped" in readName(name)).toBe(true));
+});
+
+/** A sugar's group in another compound's name, and rows with branches. */
+const JOINED: [string, string][] = [
+  ["4-(beta-D-glucopyranosyloxy)benzoic acid", "O1[C@@H](OC2=CC=C(C(=O)O)C=C2)[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO"],
+  ["2-(hydroxymethyl)phenyl beta-D-glucopyranoside", "O1[C@@H](OC2=C(CO)C=CC=C2)[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO"],
+  ["(beta-D-glucopyranosyloxy)acetic acid", "O1[C@@H](OCC(=O)O)[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO"],
+  ["2,3,4,6-tetra-O-acetyl-alpha-D-glucopyranosyl trichloroacetimidate", "O1[C@H](OC(=N)C(Cl)(Cl)Cl)[C@H](OC(C)=O)[C@@H](OC(C)=O)[C@H](OC(C)=O)[C@H]1COC(C)=O"],
+  ["alpha-D-glucopyranosyl-(1->4)-alpha-D-glucopyranosyl-(1->4)-D-glucopyranose", "O1C(O)[C@H](O)[C@@H](O)[C@H](O[C@@H]2[C@H](O)[C@@H](O)[C@H](O[C@@H]3[C@H](O)[C@@H](O)[C@H](O)[C@@H](CO)O3)[C@@H](CO)O2)[C@H]1CO"],
+  ["alpha-D-glucopyranosyl-(1->4)-[alpha-D-glucopyranosyl-(1->6)]-D-glucopyranose", "O1C(O)[C@H](O)[C@@H](O)[C@H](O[C@@H]2[C@H](O)[C@@H](O)[C@H](O)[C@@H](CO)O2)[C@H]1CO[C@@H]3[C@H](O)[C@@H](O)[C@H](O)[C@@H](CO)O3"],
+];
+
+describe("sugars joined to others", () => {
+  it.each(JOINED)("%s", (name, smiles) => expect(every(name)[0]).toBe(known(smiles)));
+  it.each([
+    ["2-[(beta-D-glucopyranosyl)oxy]benzaldehyde", "2-formylphenyl beta-D-glucopyranoside"],
+    ["(2S)-2-(beta-D-glucopyranosyloxy)propanoic acid", "(1S)-1-carboxyethyl beta-D-glucopyranoside"],
+    ["4-beta-D-glucopyranosyloxybenzoic acid", "4-(beta-D-glucopyranosyloxy)benzoic acid"],
+  ])("%s is %s", (name, other) => expect(every(name)).toEqual(every(other)));
 });

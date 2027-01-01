@@ -42,10 +42,10 @@ export const DISACCHARIDES: Readonly<Record<string, string>> = {
 /** Esters said after the name (P-102.5.6.1.1), by their acyl groups; the halogens of "acetobromo-". */
 export const SUGAR_ESTERS: Readonly<Record<string, string>> = { acetate: "acetyl", benzoate: "benzoyl" };
 export const ACETOHALO: Readonly<Record<string, string>> = { fluoro: "fluoride", chloro: "chloride", bromo: "bromide", iodo: "iodide" };
-export const AT_ANOMER: Readonly<Record<string, string>> = { fluoride: "F", chloride: "Cl", bromide: "Br", iodide: "I", azide: "N(=[N+]=[N-])" };
+export const AT_ANOMER: Readonly<Record<string, string>> = { fluoride: "F", chloride: "Cl", bromide: "Br", iodide: "I", azide: "N(=[N+]=[N-])", trichloroacetimidate: "ClC(Cl)(Cl)C(=N)O" };
 export const TIMES: Readonly<Record<string, number>> = { di: 2, tri: 3, tetra: 4, penta: 5, hexa: 6, hepta: 7, octa: 8, bis: 2, tris: 3, tetrakis: 4, pentakis: 5 };
 /** An atom that takes one group or two, and is in no group of a sugar: the group is read on it, and found again by it. */
-export const HOLDER = { word: "germane", el: "Ge" };
+export const HOLDER = { word: "germane", group: "germyl", el: "Ge" };
 /** The rings a name without one may be of, in the order they are given; the prefixes that say there is none; the sugar of one centre; H in place of OH; all OH acetylated, with a halogen. */
 export const COMMON_RINGS: readonly string[] = ["pyran", "furan"];
 export const CHAIN_ONLY: readonly string[] = ["aldehydo", "keto"];
