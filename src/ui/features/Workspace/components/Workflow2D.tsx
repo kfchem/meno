@@ -85,6 +85,7 @@ import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
 import RunningClocks from "../pageGl/RunningClocks";
 import { FRAME_CURSOR, FRAME_PX, tabInside, tabStart } from "../pageGl/frameParts";
+import { useCardWays } from "../pageGl/cardWay";
 import { cardFace, cardLines, edgeColour, ofShares, shares, TONE, type CardFaceOf, type RunningClock } from "../pageGl/cardFace";
 import { giveKey, portCount, portOfKey, portParts, sourcesSaid, takeKey, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
@@ -1421,6 +1422,13 @@ export default function Workflow2D() {
   };
   // the shut cards, coming and going as their HTML did, drawn by WebGL in one layer over the wires (pageGl/cardFace)
   const faces = useFaded(faceList, (f) => f.key);
+  // (their words going over to others, their height with them, and the card of what a step asks under it with that)
+  const cardWays = useCardWays(faceList);
+  for (const q of askedList) {
+    const on = cardWays.get(`step:${q.step}`);
+    const face = on && faceList.find((f) => f.key === `step:${q.step}`);
+    if (face && on.height != null) q.y += (cardLines(face).height - on.height) * PX;
+  }
   const askedCards = useFaded(askedList, (q) => String(q.step));
   const checkCards = useFaded(
     onPage.flatMap((b) => {
@@ -1446,7 +1454,7 @@ export default function Workflow2D() {
     const rgb = [eased("r"), eased("g"), eased("b")];
     const bar = eased("bar");
     const d = cardFace(
-      { ...item, opacity, lineColour: edgeColour(eased("chosen") ?? (item.selected ? 1 : 0)), ...(rgb.every((v) => v != null) ? { toneColour: ofShares(rgb[0]!, rgb[1]!, rgb[2]!) } : {}), ...(item.progress != null && bar != null ? { progress: bar } : {}) },
+      { ...item, way: cardWays.get(item.key), opacity, lineColour: edgeColour(eased("chosen") ?? (item.selected ? 1 : 0)), ...(rgb.every((v) => v != null) ? { toneColour: ofShares(rgb[0]!, rgb[1]!, rgb[2]!) } : {}), ...(item.progress != null && bar != null ? { progress: bar } : {}) },
       !moving && statePointed === stepOfKey(item.key),
     );
     cards.shapes.push(...d.shapes);

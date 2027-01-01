@@ -138,7 +138,7 @@ describe("what stands by a thing on its way goes with it", () => {
     for (const f of came.slice(0, begun)) expect(f).toEqual([0, 0]);
     for (let k = begun; k < 24; k++) for (const v of came[k]) expect(v).toBeCloseTo(coming(k - begun), 5);
     const went = await p.after(() => p.doc.undo(), seen);
-    for (const k of [0, 3, 6]) for (const v of went[k]) expect(v).toBeCloseTo(easeOut(1 - (k + 1) / 60 / DURATION.base), 5);
+    for (const k of [0, 3, 6]) for (const v of went[k]) expect(v).toBeCloseTo(1 - (k + 1) / 60 / DURATION.base, 5);
     expect(went[17][1]).toBe(0);
   });
 

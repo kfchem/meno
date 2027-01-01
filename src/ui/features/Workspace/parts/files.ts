@@ -118,7 +118,7 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
       ...["CardDrawing2D", "CardFigure2D", "QuestionCard2D", "Workflow2D"].map((name) => `${W}components/${name}.tsx`),
       ...["askedLit", "fittedModel", "useSetSigns"].map((name) => `${W}components/${name}.ts`),
       ...["FramePointer", "RunningClocks"].map((name) => `${W}pageGl/${name}.tsx`),
-      ...["cardFace", "framePointed", "questionCard", "wireLook", "workflowMarks"].map((name) => `${W}pageGl/${name}.ts`),
+      ...["cardFace", "cardWay", "framePointed", "questionCard", "wireLook", "workflowMarks"].map((name) => `${W}pageGl/${name}.ts`),
       ...["SetFrame", "StepCard", "ValueBody"].map((name) => `${W}workflow/${name}.tsx`),
       ...["answerOn", "cardOpen", "comingIn", "filterAsks", "lookEvery", "runRows", "runViews", "saltsSaid", "setSigns", "wireRibbon", "wireTaken"].map((name) => `${W}workflow/${name}.ts`),
     ],

@@ -25,11 +25,11 @@ describe("a mark's coming, going and changing", () => {
     expect([0, 0.25, 0.5, 1].map((u) => p.strength(1, 100 + u * BASE))).toEqual([0, easeOut(0.25), easeOut(0.5), 1]);
   });
 
-  it("one taken off goes back the way it came, as it was last drawn, and is let go of", () => {
+  it("one taken off goes evenly, the same share in every frame, as it was last drawn, and is let go of", () => {
     const p = presence([{ id: 1 }]);
     p.step([], 100, { ...HOW, last: (m) => ({ ...m, x: 7 }) });
     const at = (u: number) => p.going(100 + u * BASE).map((g) => [g.item.x, g.strength]);
-    expect([at(0), at(0.25), at(0.5)]).toEqual([[[7, 1]], [[7, easeOut(0.75)]], [[7, easeOut(0.5)]]]);
+    expect([at(0), at(0.25), at(0.5)]).toEqual([[[7, 1]], [[7, 0.75]], [[7, 0.5]]]);
     expect(p.step([], 100 + BASE, HOW)).toBe(false);
     expect(p.going(100 + BASE)).toEqual([]);
   });
@@ -42,8 +42,8 @@ describe("a mark's coming, going and changing", () => {
     expect(p.going(0.5 * BASE)[0].strength).toBeCloseTo(easeOut(0.5), 12);
     p.step([mark], 0.75 * BASE, HOW);
     expect(p.going(0.75 * BASE)).toEqual([]);
-    expect(p.strength(1, 0.75 * BASE)).toBeCloseTo(easeOut(0.25), 12);
-    expect(p.strength(1, 1.5 * BASE)).toBe(1);
+    expect(p.strength(1, 0.75 * BASE)).toBeCloseTo(easeOut(0.5) - 0.25, 12);
+    expect(p.strength(1, 1.75 * BASE)).toBe(1);
   });
 
   it("its form changed, what it was goes as what it is comes, never fainter together than 63/64", () => {
