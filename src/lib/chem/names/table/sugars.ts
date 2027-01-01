@@ -27,6 +27,11 @@ export const KEPT_SUGARS: Readonly<Record<string, KeptSugar>> = Object.fromEntri
   ...ketoses(6, { psic: "ribo", fruct: "arabino", tagat: "lyxo" }),
   ...[changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6), ...ketoses(6, { sorb: "xylo" })].map(([stem, row]): [string, KeptSugar] => [stem, { ...row, found: "L" }]),
   changed("quinov", "gluco", 6, 6), changed("deoxyrib", "ribo", 5, 2),
+  // (the 3,6- and 2,6-dideoxyhexoses of bacteria and of glycosides, by the hexose each is without two OH groups of)
+  changed("abequ", "galacto", 6, 3, 6), changed("tyvel", "manno", 6, 3, 6), changed("parat", "gluco", 6, 3, 6),
+  ...[changed("colit", "galacto", 6, 3, 6), changed("ascaryl", "manno", 6, 3, 6)].map(([stem, row]): [string, KeptSugar] => [stem, { ...row, found: "L" }]),
+  changed("digitox", "allo", 6, 2, 6), changed("oliv", "gluco", 6, 2, 6),
+  ...ketoses(7, { sedoheptul: "altro", mannoheptul: "manno" }),
 ]);
 
 /** The chain of a systematic name (P-102.5.1, P-102.5.2.3): "hex" of hexose and hex-2-ulose. */

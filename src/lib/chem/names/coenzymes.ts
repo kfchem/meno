@@ -43,7 +43,7 @@ function withSugar(text: string, whole: Of): string[] {
 const fromSulfur = new Map<string, string>();
 
 /** The hydrogens of the phosphates and of the acids gone, as an ion's name with its charge has them. */
-function withoutAcids(m: IdentityInput): IdentityInput {
+export function withoutAcids(m: IdentityInput): IdentityInput {
   const next = (i: number) => m.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
   const acid = (i: number) => next(i).some((n) => m.atoms[n].el === "P" || (m.atoms[n].el === "C" && m.bonds.some((b) => b.order === 2 && (b.a === n || b.b === n) && m.atoms[b.a === n ? b.b : b.a].el === "O")));
   return { ...m, atoms: m.atoms.map((a, i) => (a.el === "O" && a.hs === 1 && !a.charge && acid(i) ? { ...a, hs: 0, charge: -1 } : a)) };

@@ -605,7 +605,7 @@ const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence
 /** Whether a word is an acyl group's, a kept one or one made by its ending; not the group held by the nitrogen of its amide. */
 /** A group by an open chain of carbon and hydrogen, whatever is on it: "methyl", "isopropyl", "allyl". */
 export const isAlkyl = ({ base, end }: Core): boolean => (!end || (end.row.kind === "valence" && !end.row.structure)) && ("size" in base ? !base.ring && !base.atoms.length : "row" in base && /^\*C[C()=#/\\]*$/.test((base.isomer ? base.row.isomers![base.isomer] : base.row.structure) ?? ""));
-const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !end.row.structure!.includes("N") : "row" in base && !!base.row.acyl);
+const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !/(?:^|[^=])N/.test(end.row.structure!) : "row" in base && !!base.row.acyl);
 /** Whether a group is a chain's on a sulfonyl or sulfinyl group: what stands right before "methylsulfonyl" is on its carbon, as before an acyl word. */
 const onSulfur = ({ core, items }: Group): boolean => "row" in core.base && needsGroup(core) && /^\*S\(?=O/.test(core.base.row.structure ?? "") && items.length === 1 && items[0].group !== "acid hydrogen" && "size" in items[0].group.core.base && !items[0].group.core.base.ring && !items[0].group.items.length;
 /** "Methoxyimino", "hydroxyimino", "aminooxyimino": one group, =N-O-R (P-68.3.1.1.2), never one group and "imino" beside each other. */

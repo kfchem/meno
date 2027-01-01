@@ -70,3 +70,20 @@ export const SUGAR_IN_ESTER = { free: /ose$/, group: "osyl" };
 
 /** The nitrogen atoms of the base with no hydrogen to give for a group. */
 export const NO_HYDROGEN: Readonly<Record<string, string>> = { adenosine: "137", guanosine: "37", inosine: "37", xanthosine: "7", cytidine: "3" };
+
+/** Sugar nucleotides by their usual short form, "UDP-glucose" (the nucleotides' own abbreviations, P-106.1): the letters of the nucleoside, "d" before them for the 2'-deoxy one, and its phosphates. */
+export const SHORT_NUCLEOSIDES: Readonly<Record<string, string>> = { U: "uridine", G: "guanosine", A: "adenosine", C: "cytidine", I: "inosine", T: "thymidine" };
+export const SHORT_PHOSPHATES: Readonly<Record<string, string>> = { DP: "dihydrogen diphosphate", MP: "hydrogen phosphate" };
+/** The words that stay in capitals where a whole name is written in them: these, and two hands together. */
+export const KEPT_CAPITALS = /^(?:DL|RS|SR|D?[UGACIT][DM]P)$/;
+/** The same said in words, "uridine diphosphate glucose", "uridine diphosphoglucose". */
+export const PHOSPHATES_BEFORE: Readonly<Record<string, string>> = { diphosphate: "DP", diphospho: "DP", monophosphate: "MP" };
+/** A sugar's word in them, by the name its group is made from; the amino sugars' last letters are their acetyl groups. */
+export const SHORT_SUGARS: Readonly<Record<string, string>> = {
+  Glc: "glucose", Gal: "galactose", Man: "mannose", Xyl: "xylose", Fuc: "fucose", Rha: "rhamnose", Ara: "arabinose", Rib: "ribose", GlcA: "glucuronic acid", GalA: "galacturonic acid",
+  GlcNAc: "N-acetylglucosamine", GalNAc: "N-acetylgalactosamine", ManNAc: "N-acetylmannosamine", Neu5Ac: "N-acetylneuraminic acid", NeuAc: "N-acetylneuraminic acid",
+};
+/** The sugars that nucleotides have as L where no letter says it, beside those that are met as L everywhere. */
+export const L_ON_NUCLEOTIDES: readonly string[] = ["arabin"];
+/** Ribose is joined by its 5-oxygen where no anomer is said ("ADP-ribose"), and its ring is free. */
+export const RIBOSE_BY_5 = "((2R,3S,4R)-3,4,5-trihydroxyoxolan-2-yl)methyl";

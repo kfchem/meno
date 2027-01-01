@@ -1177,10 +1177,10 @@ export class Builder {
         for (const { el, mass, n } of e.isotopes ?? []) out.marks = [...out.marks, { label: symbolOf({ el, mass }), locant: "", from, to: out.atoms.length, isotope: { el, mass, n: n ?? 1 } }];
         if (e.row.onRing && e.n === 1) f.atoms.forEach((x, i) => x.locant && out.places.set(x.locant, from + i));
         if (acyl) {
-          // (an amide's group is held by its N, which may have a group more: P-66.1.1.4.3)
+          // (an amide's group is held by its N, which may have a group more: P-66.1.1.4.3; an imidic acid's by its carbon, P-65.1.7.2.2)
           const n = f.atoms.findIndex((x) => x.el === "N");
-          const atom = n >= 0 ? from + n : e.row.at === "end" ? a : from + f.joins[0].atom;
-          if (n >= 0) out.places.set("N", atom);
+          const atom = n >= 0 && !f.joins.some((j) => j.atom === n && j.order === 2) ? from + n : e.row.at === "end" ? a : from + f.joins[0].atom;
+          if (n >= 0) out.places.set("N", from + n);
           this.take(out, atom, 1, core, locant);
           out.join = { atom, order: 1 };
           return;
