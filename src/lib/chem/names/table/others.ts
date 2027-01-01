@@ -21,7 +21,7 @@ const ROWS: Row[] = [
 ];
 
 /** Older names of tin and aluminium compounds, two words that are read as one: each with as many groups as its atom has left. */
-const METALS: Row[] = ([["tin", "Sn", 4], ["aluminium", "Al", 3], ["aluminum", "Al", 3]] as const).flatMap(([w, el, bonds]) => [
+const OLDER_METAL_NAMES: Row[] = ([["tin", "Sn", 4], ["aluminium", "Al", 3], ["aluminum", "Al", 3]] as const).flatMap(([w, el, bonds]) => [
   row(`${w} hydrid(e)`, "functional", `[${el}H${bonds}]`, el === "Sn" ? "P-68.2.6.1" : "P-68.1.5.2.1", "read", [el], { filled: bonds - 1 }),
   ...([["chlorid(e)", "Cl"], ["bromid(e)", "Br"], ["iodid(e)", "I"]] as const).flatMap(([x, hal]) =>
     ["", "di", "tri"].slice(0, bonds - 1).map((many, k) => row(`${w} ${many}${x}`, "functional", `[${el}H${bonds - 1 - k}]${`(${hal})`.repeat(k)}${hal}`, el === "Sn" ? "P-68.2.6.1" : "P-68.1.5.2.1", "read", [el, ...Array.from({ length: k + 1 }, () => "")], { filled: bonds - 1 - k })),
@@ -68,4 +68,4 @@ const DERIVED: Row[] = [
 ];
 
 /** Parents, groups and acids built on an atom that is not carbon. */
-export const OTHERS: Row[] = [...HYDRIDES, ...ROWS, ...METALS, ...ACIDS, ...DERIVED];
+export const OTHERS: Row[] = [...HYDRIDES, ...ROWS, ...OLDER_METAL_NAMES, ...ACIDS, ...DERIVED];

@@ -13,6 +13,7 @@ Meno reads the name of an organic compound, and writes one, by the 2013 recommen
 - `table/amino.ts`: the amino acids by their own names, each drawn in its L form.
 - `salts.ts`, `writeSalts.ts`, `table/ions.ts`: salts read and written, and their ions.
 - `table/everyday.ts`: older and everyday words, read and never written. `derive.ts`: names whose last word says what is made from a compound.
+- `table/others.ts`: parents and acids built on another atom than carbon. `table/centres.ts`: what joins like parents.
 - `refusals.ts`: the sentences.
 
 ## What is read
@@ -42,9 +43,15 @@ Everyday names are read, and never written; where the rules of 2013 no longer ha
 - n- is the chain without a branch, its one group at its end ("n-butanol", "n-butyllithium").
 - Anhydrides (P-65.7): of one acid, of two, and within an acid of two where the ring has five or six atoms ("succinic anhydride"); not of fumaric, adipic or citric acid.
 - Oximes, hydrazones and semicarbazones of a compound with one ketone or aldehyde group (P-68.3.1); how the new double bond stands is not stated. An oxide of a phosphine, or of an alkene with one double bond ("styrene oxide"); an N-oxide of the one nitrogen that can have it.
-- Hydrazines, hydrazides, carbodiimides, chloroformates, dicarbonates, orthoesters, esters of sulfuric, phosphoric and phosphorous acid, peroxy acids, silanes and silyl groups, phosphines and phosphonium salts, boronic acids, organolithium compounds, amides of metals, azides, cyanides, and the kept names of `table/everyday.ts`.
+- Hydrazines, hydrazides, carbodiimides, chloroformates, dicarbonates, orthoesters, esters of sulfuric, phosphoric and phosphorous acid, peroxy acids, phosphines and phosphonium salts, organolithium compounds, amides of metals, azides, cyanides, and the kept names of `table/everyday.ts`.
 
 A group of carbon without a place, on a parent that has places on both carbon and nitrogen, may be on either, and both are given: "dimethylacetamide" is two compounds, "N,N-dimethylacetamide" one. So are "pyrrolidone" (2 or 3) and "dimethylhydrazine".
+
+Parents of another atom than carbon (P-21.1, P-68): silane, germane, stannane, plumbane, phosphane, arsane, stibane and borane, with groups, endings ("trimethylsilanol") and free valences ("phosphanyl"); five bonds on phosphorus and three on iodine by the lambda form, also "lambda5-"; rows of two or three like atoms, and disiloxane, trisiloxane, disilazane and distannoxane. Older names of tin and aluminium ("tributyltin hydride", "diethylaluminium chloride") are read only with as many groups as the metal has left.
+
+Acids of phosphorus, sulfur and boron (P-67.1, P-68.1.4): phosphonic, phosphinic, phosphonous, phosphinous, boronic and borinic acid with groups on the atom; their esters, and those of phosphoric, phosphorous, sulfuric and boric acid, with the hydrogen an acid keeps; chloridates, azidates and amidates; "phosphinic chloride", "phosphonic dichloride" and the amides; phosphono and phosphoryl as groups. An ester of phosphorothioic acid is read with its places ("O,O,O-"), not without.
+
+Like parents joined (P-15.3): two to four of one parent about a centre of `table/centres.ts` or a chain with its free valences named, the places with primes ("4,4'-methylenedianiline", "2,2'-oxydi(ethan-1-ol)"), and a centre with an atom at each of its ends ("ethane-1,2-diylbis(oxy)"). Without places only where the parent has one place. So are esters of one acid with a group of several free valences ("ethane-1,2-diyl diacetate", P-65.6.3). None of this section's names is written yet.
 
 ## What a name leaves open
 
@@ -80,4 +87,4 @@ A salt is written from its ions, each named as its neutral compound with the end
 
 ## What is not read yet
 
-Fused rings whose name is put together from two (furo[3,2-b]pyridine, dibenzofuran), bridged and spiro rings, rings joined by a double bond ("1,1'-bi(cyclopentylidene)"); most parents of atoms other than carbon (azane, disulfane, stannane); groups with two free valences between two parents or on two places, so neither "ethane-1,2-diyl diacetate" nor "4,4'-methylenediphenol"; annulenes; `dehydro`; thio and imide forms of acids, diacyl halides but oxalyl chloride; acetals by that name; one group named for two places ("benzoyl peroxide"); the locant alpha on anisole and toluene; anilides by that name but acetanilide, amidines, and what may be put on hydroxylamine; ions, isotopes, and names turned round as in an index.
+Fused rings whose name is put together from two (furo[3,2-b]pyridine, dibenzofuran), bridged and spiro rings, rings joined by a double bond ("1,1'-bi(cyclopentylidene)"); azane and lambda forms of other atoms than phosphorus and iodine; groups with two free valences on two places of one parent ("methylenedioxy"), and R or S of a part with primes ("2'R"); annulenes; `dehydro`; thio and imide forms of acids, diacyl halides but oxalyl chloride; acetals by that name; one group named for two places ("benzoyl peroxide"); the locant alpha on anisole and toluene; anilides by that name but acetanilide, amidines, and what may be put on hydroxylamine; ions, isotopes, and names turned round as in an index.

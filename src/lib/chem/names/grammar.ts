@@ -32,7 +32,10 @@ export type Hydro = { from: number; to: number; locants: string[] | null; n: num
 export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket"; hydro?: Hydro[] };
 /** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
-export type Whole = { groups: Item[]; name: Group; free?: true };
+/** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
+export type Centre = { from: number; to: number; of: Group | { row: Row; isomer?: string }; arms?: { row: Row; n: number } };
+/** `many`: `name` is there as often as the centre asks, joined to it at `locants`, or, of an ester, by its acid's oxygen. */
+export type Whole = { groups: Item[]; name: Group; free?: true; many?: { centre: Centre; n: number; locants: string[] | null; ester?: true } };
 
 /** What ends a core makes of it: something attached to another, an acid that needs its groups named, or a compound. */
 export const roleOf = (c: Core): "substituent" | "ester" | "compound" | "cation" | "anion" => {
@@ -69,7 +72,46 @@ export class Grammar {
   whole(): Whole[] {
     const end = this.low.length;
     const named = this.group(0).filter((g) => g.end === end && roleOf(g.group.core) === "compound");
-    return [...named.map((g) => ({ groups: [], name: g.group })), ...this.esters(0, [])];
+    const out = [...named.map((g) => ({ groups: [], name: g.group })), ...this.esters(0, [])];
+    return out.length ? out : this.multiplied();
+  }
+
+  /** Like parents, or like ester groups, about one centre (P-15.3.2.1, P-65.6.3): "4,4'-oxydianiline", "ethane-1,2-diyl diacetate". */
+  private multiplied(): Whole[] {
+    const list = this.words.locants(0);
+    return [...(list ? [{ locants: list.locants, from: list.end }] : []), { locants: null, from: 0 }].flatMap(({ locants, from }) =>
+      this.centres(from).flatMap(({ centre, end }) => {
+        const ester = this.low[end] === " ";
+        if (ester && locants) return [];
+        return this.words.times(ester ? end + 1 : end).flatMap((t) => {
+          const open = this.low[t.end] === "(" ? 1 : 0;
+          this.reach(t.end + open);
+          return this.group(t.end + open).flatMap((g): Whole[] => {
+            if (roleOf(g.group.core) !== (ester ? "ester" : "compound") || (open && this.low[g.end] !== ")") || g.end + open !== this.low.length) return [];
+            this.reach(g.end + open);
+            return [{ groups: [], name: g.group, many: { centre, n: t.n, locants, ...(ester ? { ester: true as const } : {}) } }];
+          });
+        });
+      }),
+    );
+  }
+
+  private centres(at: number): At<{ centre: Centre }>[] {
+    if (this.low[at] === "(") return this.centres(at + 1).flatMap((c) => (this.low[c.end] === ")" ? [{ ...c, end: c.end + 1 }] : []));
+    const which = this.words.isomer(at);
+    const out: At<{ centre: Centre }>[] = [
+      ...this.words.at(at, "centre").flatMap((f) => (f.row.isomers ? [] : [{ end: f.end, centre: { from: at, to: f.end, of: { row: f.row } } }])),
+      ...(which ? this.words.at(which.end, "centre").flatMap((f) => (f.row.isomers?.[which.key] ? [{ end: f.end, centre: { from: at, to: f.end, of: { row: f.row, isomer: which.key } } }] : [])) : []),
+      ...this.group(at).flatMap((g) => (severalFree(g.group.core) ? [{ end: g.end, centre: { from: at, to: g.end, of: g.group } }] : [])),
+    ];
+    return out.flatMap((c) => {
+      this.reach(c.end);
+      const arms = this.words.times(c.end).flatMap((t) => {
+        const open = this.low[t.end] === "(" ? 1 : 0;
+        return this.words.at(t.end + open, "centre").flatMap((f) => (f.row.isomers || (open && this.low[f.end] !== ")") ? [] : [{ end: f.end + open, centre: { ...c.centre, to: f.end + open, arms: { row: f.row, n: t.n } } }]));
+      });
+      return [c, ...arms];
+    });
   }
 
   /** An ion of a salt (P-65.6.2, P-73, P-77.1): the whole text is its name. */
@@ -362,6 +404,8 @@ function fitsRing(ending: Row, atoms: Ending[]): boolean {
   return !(ending.value === 6 && !ending.full && atoms.length === 1 && atoms[0].n === 1 && /^[NO]$/.test(els[0]));
 }
 
+/** Two or more free valences, each for a single bond: "ethane-1,2-diyl". */
+const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence" && c.end.row.value === 1 && !c.end.row.structure && c.end.n > 1;
 const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
 const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
 
