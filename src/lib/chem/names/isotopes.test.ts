@@ -102,6 +102,8 @@ describe("hydrogen of a ring is no isotope (P-14.7)", () => {
     expect(isotopesAt("quinolin-2(1H)-one", 10)).toBeNull();
     expect(isotopesAt("furan-2(3H)-one", 7)).toBeNull();
     expect(isotopesAt("(2H)-pyran", 0)).toBeNull();
+    expect(isotopesAt("2(3H)furanone", 1)).toBeNull();
+    expect(isotopesAt("(3H)furanone", 0)).not.toBeNull();
     expect(read("furan-2(3H)-one")).toEqual([of("O=C1CC=CO1")]);
   });
   it("a mass number no isotope has is none", () => expect(isotopesAt("(113C)methane", 0)).toBeNull());
