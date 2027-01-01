@@ -4,7 +4,7 @@
  * after its alcohol ("ethane-1,2-diol diacetate"), the ring a boronic acid makes with a diol ("phenylboronic acid pinacol ester"), an acetal (P-66.6.5.1.1), a hydrate (P-14.8.2). The compound is read by its own name, then changed; where
  * it has no one place for the change, the reading stops.
  */
-import { ketalsAt, type Ketals } from "./ketals";
+import { ketalsAt, placedEstersAt, type Ketals } from "./ketals";
 import { steroidSaid } from "./steroidNames";
 import { STEROIDS_ONLY } from "./table/stereoparents";
 import { GAMMA_LACTONE } from "./table/ketals";
@@ -153,6 +153,13 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   const ketals = ketalsAt(name);
   const steroid = ketals && steroidSaid(ketals.of);
   if (ketals && (steroid || A_STEROID.test(ketals.of))) return placed(steroid && steroid !== "unclear" ? steroid : ketals.of, ketals.ketals);
+  const esters = ketals ? null : placedEstersAt(name);
+  if (esters && A_STEROID.test(esters.of)) {
+    const acid = read(esters.acid);
+    const [way, other] = "stopped" in acid ? [] : acid.ways;
+    const lost = way && !other && !way.atoms.some((a) => a.tetra) ? only(acidic(way)) : null;
+    if (lost != null) return placed(esters.of, { places: esters.places, n: esters.places.length, acid: way, lost, at: esters.at, to: name.length });
+  }
   const text = textOf(name);
   const last = text.as.lastIndexOf(" ") + 1;
   // (a word of the table that has two words itself is that: "Boc anhydride")

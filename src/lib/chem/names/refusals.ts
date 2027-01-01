@@ -93,4 +93,5 @@ export const sugarAcetal = "The configuration of an acetal's own carbon has no p
 export const sugarGroup = "A group on this sugar has no place in a sugar's name here.";
 export const noLactone = (of: string) => `${quoted(of)} does not have one acid and one hydroxy group on the third carbon from it, as a gamma-lactone is made of.`;
 export const noLactoneThere = (of: string) => `The two places do not both have a hydrogen on ${quoted(of)} and one atom between them, as the lactone of a ring of five needs.`;
+export const noEsterThere = (of: string) => `Not every place the acid of ${quoted(of)} is said to be on has one hydroxy group.`;
 export const noKetal = (of: string) => `The name does not say surely which oxygens of ${quoted(of)} the ketal is on, or that place has none for it.`;
