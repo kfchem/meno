@@ -1,7 +1,6 @@
 /** A SMILES read from Quick Add's field (./QuickAdd), plain, to be tested without a page. */
 import { patternSaid, type PatternReading } from "./quickAddPattern";
-import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
-import type { RoleId } from "../../../lib/plugins/roles";
+import type { ChemState } from "../../../lib/roles/worker";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/setUpCard";
 import { formulaCharged, resolve, sameFormula, type Reading } from "./chem/resolve";
 import type { NameShown } from "./chem/namesAnswered";
@@ -14,20 +13,28 @@ import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { formulaNotReadSaid } from "../../../lib/chem/formulaNotRead";
 import { chargeWritten } from "../../../lib/chem/chargeWritten";
 import { isCommonCompound } from "../../../lib/chem/reagents";
+import { readSmiles as smilesRead } from "../../../lib/chem/smiles";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy, type LookUpAsked } from "./chem/nameLookup";
 
-/**
- * What came of it: drawn (null), or why not - and, where no plugin here reads it, the role the plugins online are offered for
- * (./RoleOffer); and, where Meno's reader refused it, the characters at fault (`place`: from `at`, `length` of them, in the SMILES read).
- */
-export type SmilesRead = null | { error: string; needs: RoleId | null; place?: { at: number; length: number } };
+/** What came of it: drawn (null), or why not - and, where Meno's reader refused it, the characters at fault (`place`: from `at`, `length` of them, in the SMILES read). */
+export type SmilesRead = null | { error: string; place?: { at: number; length: number } };
+
+/** Whether Meno's own reader takes a text for a SMILES: whoever draws it, one it does not may be a name with a slip. */
+function isSmiles(text: string): boolean {
+  try {
+    smilesRead(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * A SMILES read and drawn (`onSmiles`), or why not - where Meno's own reader refused it, its words and where (lib/chem/smilesWhy
- * `SmilesNotRead`). Read again once the plugin offered for it is added (./RoleOffer `done`): what was typed is drawn then, not typed
- * again. A name of the dictionary's drawn likewise, said as a compound (`where`). A text that is a name with a slip in it more than a SMILES
- * with one (utils/readsAsName), or plainly none (utils/looksLikeSmiles `plainlyNoSmiles`: rt, 10%), is said to be no name Meno has: the reader's fault in it would be a letter of the name.
+ * `SmilesNotRead`). A name of the dictionary's drawn likewise, said as a compound (`where`). A text that is a name with a slip in it more than a SMILES
+ * with one (utils/readsAsName), or plainly none (utils/looksLikeSmiles `plainlyNoSmiles`: rt, 10%), is said to be no name Meno has: the reader's fault in it would be a letter of the name,
+ * and what a plugin chosen for SMILES says of it, of no SMILES.
  */
 export async function readSmiles(smiles: string, onSmiles: (smiles: string) => Promise<void>, plugin: string, where: "SMILES" | "compound" = "SMILES"): Promise<SmilesRead> {
   try {
@@ -38,7 +45,7 @@ export async function readSmiles(smiles: string, onSmiles: (smiles: string) => P
     // (a complex's formula is no SMILES with a slip in it: what of it is not read, said of the formula)
     const formula = err instanceof SmilesNotRead && where === "SMILES" ? formulaNotReadSaid(smiles) : null;
     if (formula) return { ...said, error: formula.said, ...(formula.place ? { place: formula.place } : {}) };
-    if (err instanceof SmilesNotRead && where === "SMILES" && (plainlyNoSmiles(smiles) || readsAsName(smiles))) return { ...said, error: noCompoundSaid(smiles) };
+    if (where === "SMILES" && (plainlyNoSmiles(smiles) || readsAsName(smiles)) && (err instanceof SmilesNotRead || !isSmiles(smiles))) return { error: noCompoundSaid(smiles) };
     return err instanceof SmilesNotRead ? { ...said, place: { at: err.at, length: err.length } } : said;
   }
 }
@@ -56,34 +63,11 @@ export function faultInField(value: string, smiles: string, place: { at: number;
 
 /**
  * Why a structure asked for in Quick Add - a SMILES typed, a compound found by its name - was not drawn: in
- * Meno's words where they say why ("This SMILES could not be read: …"); where no plugin here draws it, that one
- * is needed, with the plugins online that do (./RoleOffer); else by what kind of failure it was, for `plugin`
+ * Meno's words where they say why ("This SMILES could not be read: …"); else by what kind of failure it was, for `plugin`
  * by its name (lib/plugins/failureSaid).
  */
-export function notDrawnSaid(err: unknown, where: "SMILES" | "compound", plugin: string): { error: string; needs: RoleId | null } {
-  return { error: failureSaid(err, where, plugin), needs: err instanceof NoPlugin ? err.role : null };
-}
-
-/**
- * The plugin offered for the SMILES typed added (./RoleOffer `done`): what
- * was typed read again, and drawn - unless the field is empty, or a read is
- * under way already; then the offer and what it said only let go.
- */
-export function afterAdded(typed: string, reading: boolean, read: (smiles: string) => void, letGo: () => void): void {
-  const smiles = typed.trim();
-  if (smiles && !reading) read(smiles);
-  else letGo();
-}
-
-/**
- * The plugin offered under the field added (./RoleOffer `done`): where it was offered for a compound found by its
- * name (`found`), that compound drawn - not looked up again; where it was for looking names up, the offer let go
- * (a name is looked up only on the chemist's Enter); else what was typed read again (`afterAdded`).
- */
-export function offerDone<F>(needs: RoleId, found: F | null, typed: string, reading: boolean, does: { read: (smiles: string) => void; draw: (found: F) => void; letGo: () => void }): void {
-  if (needs === "names") does.letGo();
-  else if (found) does.draw(found);
-  else afterAdded(typed, reading, does.read, does.letGo);
+export function notDrawnSaid(err: unknown, where: "SMILES" | "compound", plugin: string): { error: string } {
+  return { error: failureSaid(err, where, plugin) };
 }
 
 /** A template of the chemist's own whose name is typed in the field (utils/templates), read beside what else the text is: by its id, its name as it was given it, and its formula ("" for none). */

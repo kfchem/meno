@@ -202,9 +202,9 @@ export type StereoElement = { kind: "centre" | "double" | "axis" | "cumulene" | 
  * the same for two entries exactly when they are one stereoisomer, as that
  * version of the reading makes it. Or not perceived, and why the molecule
  * could not be read. Not perceived is
- * neither "no stereo" nor "unspecified".
+ * neither "no stereo" nor "unspecified". `name`: a plugin's, as it is shown.
  */
-export type EntryStereo = { perceived: true; elements: StereoElement[]; key: string; by: By } | { perceived: false; why: string };
+export type EntryStereo = { perceived: true; elements: StereoElement[]; key: string; by: By; name?: string } | { perceived: false; why: string };
 
 /**
  * Which stereoisomer an entry is, as one text that two entries share
@@ -229,6 +229,8 @@ const SHOWN: Readonly<Record<StereoElement["kind"], string>> = {
   cumulene: "whether a row of double bonds is E or Z",
   other: "how the groups round an atom stand",
 };
+/** Of the last kind, what is no one atom's: a helicene's hand or that of a ring's trans double bond, by a bond of it, and a ring's face, by its atoms. */
+const shownOf = ({ kind, atoms }: StereoElement): string => (kind !== "other" || atoms.length < 2 ? SHOWN[kind] : atoms.length === 2 ? "which way it winds" : "which face of a ring a metal is on");
 
 /**
  * What an entry's geometry does not clearly show of which stereoisomer it
@@ -237,9 +239,23 @@ const SHOWN: Readonly<Record<StereoElement["kind"], string>> = {
  * nothing is left so.
  */
 export function notShown(elements: readonly StereoElement[]): string | null {
-  const kinds = (Object.keys(SHOWN) as StereoElement["kind"][]).filter((k) => elements.some((e) => !e.specified && e.kind === k)).map((k) => SHOWN[k]);
+  const kinds = [...new Set((Object.keys(SHOWN) as StereoElement["kind"][]).flatMap((k) => elements.filter((e) => !e.specified && e.kind === k).map(shownOf)))];
   return kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")}, or ${kinds[kinds.length - 1]}` : (kinds[0] ?? null);
 }
+
+/**
+ * Why which stereoisomer an entry is is not known where something of it is
+ * left unspecified (`notShown`), in words: what its geometry does not
+ * clearly show - or, told by a plugin, what that plugin does not tell,
+ * whichever of the two it is. None where nothing is left so.
+ */
+export function notToldSaid(stereo: EntryStereo & { perceived: true }): string | null {
+  const open = notShown(stereo.elements);
+  return open && (stereo.name ? `${stereo.name} does not tell ${open}` : `its geometry does not clearly show ${open}`);
+}
+
+/** Who told which stereoisomer each of `entries` is, each once: a plugin by its name, and Meno. */
+export const stereoTellers = (entries: readonly { stereo?: EntryStereo }[]): string[] => [...new Set(entries.flatMap(({ stereo }) => (stereo?.perceived ? [stereo.name ?? "Meno"] : [])))];
 
 /** An entry's status: done, failed (why), or set aside (why). */
 export type EntryStatus = "done" | { failed: string } | { aside: string };
