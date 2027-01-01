@@ -196,7 +196,7 @@ function ofUnknownSign(name: string, read: (name: string) => NameRead, whole: (n
 /**
  * "(+-)-", "rac-" or "DL-" before a name that is one hand's by itself, or by its sign: the two compounds that name means after (+) and after (-), held as a racemate.
  * What is turned between them turns together, so the acid of a salt keeps its own hand. Null where the name after the word has no hand of its own
- * (an open centre stays open), and where it says the racemate already.
+ * (one open centre is both hands by ./read, two or more stay open), and where it says the racemate already.
  */
 function asRacemate(name: string, read: (name: string) => NameRead, asWritten: (name: string) => NameRead, reading: (m: IdentityInput) => Reading): NameRead | null {
   const m = BOTH.exec(name);
@@ -204,6 +204,12 @@ function asRacemate(name: string, read: (name: string) => NameRead, asWritten: (
   const written = asWritten(name);
   // (of a peptide such a word may say the one residue alone, which is refused)
   if ("stopped" in written && written.stopped.said === say.racemicResidue) return null;
+  // (the capitals before a name that leaves one centre open: as the sign, and of two centres nothing)
+  const withSign = `${RACEMIC_SIGN}-${m[3]}`;
+  if ("stopped" in written && /^D/.test(m[2]) && !asRacemic(withSign)) {
+    const signed = asWritten(withSign);
+    if (!("stopped" in signed) && signed.readings.every((x) => x.input.groups?.length === 1 && x.input.groups[0].atoms.length === 1)) return signed;
+  }
   if (!("stopped" in written) && written.readings.some((x) => x.input.groups?.length)) return null;
   const hands = ["+", "-"].map((sign) => read(`(${sign})-${m[3]}`));
   const both = new Map(hands.flatMap((r) => ("stopped" in r ? [] : r.readings)).map((x) => [x.identity, x]));

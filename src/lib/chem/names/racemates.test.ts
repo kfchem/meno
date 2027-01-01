@@ -37,8 +37,21 @@ describe("a racemate of a name with a hand of its own", () => {
     expect(read("rel-[(1R,2R)-2-methylcyclohexyl] acetate")).toBe(read("rel-(1R,2R)-2-methylcyclohexyl acetate"));
     expect(read("rac-[(1R,2R)-2-methylcyclohexyl] acetate")).toBe(read("rac-(1R,2R)-2-methylcyclohexyl acetate"));
   });
-  it("leaves the hand where no such word stands, and an open centre open", () => {
+  it.each(["(+/-)-", "(\u00b1)-", "dl-", "DL-", "D,L-", "rac-"])("%s before a name with one open centre is both its hands, and of two says nothing (P-93.1.3)", (word) => {
+    expect(read(`${word}2-bromobutane`)).toBe(racemate("C[C@H](Br)CC", 1));
+    expect(read(`${word}hexan-2-ol`)).toBe(racemate("C[C@H](O)CCCC", 1));
+    expect(read(`${word}(3E)-pent-3-en-2-ol`)).toBe(racemate("C[C@H](O)/C=C/C", 1));
+    expect(read(`${word}sec-butylamine hydrochloride`)).toBe(racemate("C[C@H](N)CC.Cl", 1));
+    // (the capitals are refused there, as before)
+    if (/^D/.test(word)) return;
+    expect(read(`${word}2-bromopropane`)).toBe(read("2-bromopropane"));
+    expect(read(`${word}hexane-2,4-diol`)).toBe(read("hexane-2,4-diol"));
+  });
+  it.each(["(+/-)-", "rac-"])("%s counts the sulfur of a sulfoxide among the open centres (P-93.2.4)", (word) => {
+    expect(read(`${word}2-(methylsulfinyl)butane`)).toBe(read("2-(methylsulfinyl)butane"));
+    expect(read(`${word}(methylsulfinyl)benzene`)).toBe(read("rac-(R)-(methylsulfinyl)benzene"));
+  });
+  it("leaves the hand where no such word stands", () => {
     expect(read("epinephrine")).toBe(identity(smilesInput("CNC[C@H](O)c1ccc(O)c(O)c1") as unknown as IdentityInput).text);
-    expect(read("(+/-)-hexan-2-ol")).toBe(identity(smilesInput("CCCCC(C)O") as unknown as IdentityInput).text);
   });
 });

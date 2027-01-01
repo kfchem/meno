@@ -64,6 +64,7 @@ const ACIDS: Row[] = ([
   ["", "fluorophosphat(e)", "O=P(O)(O)F", undefined],
   ["sulfamic acid", "sulfamat(e)", "O=S(=O)(O)N", ["", "", "", "", "N"]],
   ["diphosphoric acid", "diphosphat(e)", "O=P(O)(O)OP(=O)(O)O", undefined],
+  ["triphosphoric acid", "triphosphat(e)", "O=P(O)(O)OP(=O)(O)OP(=O)(O)O", undefined],
 ] as [string, string, string, string[] | undefined][]).flatMap(([acid, ester, s, l]) => [
   ...(acid ? [row(acid, "functional", s, acid.startsWith("bor") ? "P-68.1.4.1" : acid.startsWith("di") ? "P-67.2.1" : /^sulfam|^phosphor(o|a)|^phosphon(o|a)[a-z]+idic/.test(acid) && acid !== "phosphorous acid" ? "P-67.1.2.4" : "P-67.1.1", "general", l)] : []),
   ...(ester ? [row(ester, "functional", s, "P-67.1.3.2", "general", l, { ester: true })] : []),
