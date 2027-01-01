@@ -5,7 +5,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { useFrame, useThree } from "@react-three/fiber";
 import { DURATION, frameStep } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
-import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
+import { inTypeface, labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { needsFallback, useCutUrls, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -374,7 +374,7 @@ const useSeenLetGo = (s: SeenAs | undefined) => useEffect(() => () => tellSeen(s
 /** How texts given `family` are set: as the labels are, in it. */
 const setIn = (opts: Parameters<typeof labelSetOf>[0], family: string | undefined) => {
   const set = labelSetOf(opts);
-  return family ? { ...set, fontFamily: family } : set;
+  return family ? inTypeface(set, family) : set;
 };
 
 /** The typefaces of their own that runs of `items` are set in - some letters of words, marked so - each once, in order. */
@@ -423,8 +423,8 @@ function EachText2D({
   const families = useMemo(() => runFamilies(items), [items]);
   const runFonts = useRunFontUrls(families);
   // (and those of the bold and italic of either that some are set in)
-  const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
-  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts);
+  const cuts = useCutUrls(useMemo(() => cutsIn(items, family, set.labelWeight), [items, family, set.labelWeight]));
+  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts, set.labelWeight);
   // Once the font is in, the labels fade in, evenly over DURATION.base, rather than appear - on a page that is seen (./pageSeen):
   // each label's own opacity brought up a frame at a time, not the labels
   // drawn again - a drawing can have thousands.
@@ -574,8 +574,8 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const families = useMemo(() => runFamilies(items), [items]);
   const runFonts = useRunFontUrls(families);
   // (and those of the bold and italic of either that some are set in)
-  const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
-  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts) && (read !== null || !needsFallback([t.text]));
+  const cuts = useCutUrls(useMemo(() => cutsIn(items, family, set.labelWeight), [items, family, set.labelWeight]));
+  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts, set.labelWeight) && (read !== null || !needsFallback([t.text]));
   const pageSeen = usePageSeen();
   const seen = useRef<{ font: string | null; level: number }>({ font: null, level: 0 });
   // (faded in as the first file is read; as another is, each is drawn as it was till its letters of that one are set)

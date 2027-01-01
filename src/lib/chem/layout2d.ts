@@ -3,7 +3,7 @@ import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
 import { bracketLine, END_CLEAR, groupBrackets, lastBracket, UNIT_HALF, UNIT_HALF_MOST } from "./brackets";
 import { segmentsCross } from "../layout/geometry";
-import { labelFont, letterPlaces, THICKENED, type Cut as LetterCut, type LabelFont } from "./labelFonts";
+import { isHeavy, labelFont, letterPlaces, runWeight, THICKENED, weightSet, type Cut as LetterCut, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
 import {
   chargeText,
@@ -232,8 +232,8 @@ export type LayoutOptions = {
   /** How long a point is, in the same units: what words on the page given a size of their own in points are set at (lib/chem/captions `wordsFontPx`). */
   pointPx?: number;
   fontPx: number;
-  /** How heavy the labels of the atoms with no weight of their own are set; regular when unset. */
-  labelWeight?: LabelWeight;
+  /** The weight labels are set in, and words on the page with no typeface of their own, as CSS numbers weights: see `LabelSet.labelWeight`. */
+  labelWeight?: number;
   /**
    * How far a bond stops short of a label's letters. Left unset, it is 16%
    * of the font size - ACS 1996's 1.6 pt at 10 pt.
@@ -378,8 +378,10 @@ export type TextRun = {
   part?: boolean;
   /** Set in italics: the t of t-Bu, the p of p-Ts (IUPAC's Table II). */
   italic?: boolean;
-  /** Set bold, as words on the page are marked (lib/chem/captions `WordsMark`). */
+  /** Set bold, as words on the page are marked (lib/chem/captions `WordsMark`), or a label to stand out: in which of its typeface's weights, lib/chem/labelFonts `runWeight` says. */
   bold?: boolean;
+  /** The weight it is drawn in, whatever the style's and `bold` say. */
+  weight?: number;
   /** Its colour, where it is not the text's (as #rrggbb): words on the page marked so. */
   color?: string;
   /** Set in a typeface of its own, by its name, where it is not the label's: words on the page marked so. */
@@ -432,6 +434,8 @@ export type LabelSet = {
   superscriptRise?: number;
   stackSpacing: number;
   fontFamily?: string;
+  /** The weight its letters are set in, as CSS numbers weights, regular (400) when unset: of its typeface's the nearest to it, and heavier for what is set bold (lib/chem/labelFonts `weightSet`). Not of words in a typeface of their own (`inTypeface`). */
+  labelWeight?: number;
   /** Its bold and italic runs measured by the typeface's own bold and italic: see `LayoutOptions`. */
   ownCuts?: boolean;
 };
@@ -446,10 +450,11 @@ export const ACS_LABEL_SET: LabelSet = {
 };
 
 /** How labels are set under these options. */
-export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "ownCuts">): LabelSet {
+export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight" | "ownCuts">): LabelSet {
   return {
     ...(opts.labelSet ?? ACS_LABEL_SET),
     fontFamily: opts.labelSet?.fontFamily ?? opts.fontFamily ?? "Arial",
+    ...(opts.labelWeight ? { labelWeight: opts.labelWeight } : {}),
     ...(opts.ownCuts ? { ownCuts: true } : {}),
   };
 }
@@ -555,6 +560,8 @@ export type PlacedRun = {
   italic?: boolean;
   /** Bold, in a colour and in a typeface of its own: see `TextRun`. */
   bold?: boolean;
+  /** The weight its letters are drawn in, where it is neither the typeface's regular one nor the bold `bold` says. */
+  weight?: number;
   color?: string;
   family?: string;
   /** Drawn, not set in type: see `TextRun`. */
@@ -992,10 +999,13 @@ function runWidth(font: LabelFont, text: string, size: number): number {
 }
 
 /** The letters a run is set in: of its own typeface (`TextRun.family`), or the label's - bold or italic, the typeface's own, where it is set so (`LayoutOptions.ownCuts`). */
-export function runFont(run: { family?: string; bold?: boolean; italic?: boolean }, set: Pick<LabelSet, "fontFamily" | "ownCuts">): LabelFont {
+export function runFont(run: LetterCut & { family?: string }, set: Pick<LabelSet, "fontFamily" | "labelWeight" | "ownCuts">): LabelFont {
   const font = labelFont(run.family ?? set.fontFamily);
-  return set.ownCuts ? font.cut(run) : font;
+  return set.ownCuts ? font.cut({ ...run, ...runWeight(run, set) }) : font;
 }
+
+/** The set of words given a typeface of their own: in its regular weight, whatever the style's labels are set in. */
+export const inTypeface = (set: LabelSet, family: string): LabelSet => ({ ...set, fontFamily: family, labelWeight: undefined });
 
 /** How much nearer to the run before it than that one's width has it run `i` is set, in ems of the label: a count after its bracket (./countGap), both in one typeface. */
 function nearerBy(runs: readonly TextRun[], i: number, set: LabelSet): number {
@@ -1096,6 +1106,7 @@ export function placeLabel(
     sub: !!runs[i].sub,
     ...(runs[i].italic ? { italic: true } : {}),
     ...(runs[i].bold ? { bold: true } : {}),
+    ...(runs[i].mark && !set.labelWeight ? {} : runWeight(runs[i], set)),
     ...(runs[i].color ? { color: runs[i].color } : {}),
     ...(runs[i].family ? { family: runs[i].family } : {}),
     ...(runs[i].mark ? { mark: runs[i].mark } : {}),
@@ -1242,7 +1253,7 @@ function labelMarks(
       if (!run.mark) continue;
       const { c, r } = markCircle(run);
       // (a bold label's as heavy as a bond's line - never so heavy that the circle closes on its sign)
-      const light = Math.min(run.bold ? 1 : 0.8, (MARK_LINE_MOST * r) / lineWorld);
+      const light = Math.min(isHeavy(run) ? 1 : 0.8, (MARK_LINE_MOST * r) / lineWorld);
       const w = lineWorld * light;
       // (in its label's colour, where it has one)
       const color = t.color ? { color: t.color } : {};
@@ -3359,14 +3370,23 @@ function lineOnLetter(p: Vec2, q: Vec2, hull: readonly Vec2[], room: number): bo
 /** The elements whose hydrides are written hydrogens first: groups 16 and 17. */
 const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "Po", "F", "Cl", "Br", "I", "At"]);
 
-/** How heavy a label is set: an atom's own (`Atom.weight`), or the style's (`LayoutOptions.labelWeight`). */
+/** How an atom's label is set beside the others (`Atom.weight`): "bold", to stand out from them, or - where the style sets labels in the heaviest weight there is - "regular". In which weight that is, lib/chem/labelFonts `weightSet` says. */
 export type LabelWeight = "regular" | "bold";
 
-/** Whether the label of `a` is set bold: by its own weight, or where it has none by the style's. */
-export const setBold = (a: Pick<Atom, "weight"> | undefined, opts: Pick<LayoutOptions, "labelWeight">): boolean => (a?.weight ?? opts.labelWeight) === "bold";
+/** The weight the label of `a` is drawn in, as `opts` sets labels. */
+export const labelWeightAt = (a: Pick<Atom, "weight"> | undefined, opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight">): number =>
+  weightSet(labelSetOf(opts).fontFamily, opts.labelWeight, a?.weight);
 
 /** How far a bold letter's ink stands out past the regular one's, in ems: the outline the page draws a bold label with (the canvas's textBatch `BOLD`). */
 export const BOLD_GROWS = 0.035;
+
+/** A label set as its atom's own weight says: every run of it. */
+export const weightedLabel = (t: TextItem, weight: LabelWeight | undefined, opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight">): TextItem =>
+  weight === "bold"
+    ? boldLabel(t)
+    : weight === "regular" && labelWeightAt({ weight }, opts) !== labelWeightAt(undefined, opts)
+      ? { ...t, runs: (t.runs ?? [{ text: t.text }]).map((r) => ({ ...r, weight: labelWeightAt({ weight }, opts) })) }
+      : t;
 
 /** A label set bold: each of its runs. */
 export const boldLabel = (t: TextItem): TextItem => ({ ...t, runs: (t.runs ?? [{ text: t.text }]).map((r) => ({ ...r, bold: true })) });
@@ -3774,7 +3794,7 @@ export function buildTextLabels(
     out = parts;
   }
   // (a label set bold: every run of it, its charge or numbers beside it with it - a drawn mark's own strokes: `labelMarks`)
-  return atoms.some((a) => setBold(a, opts)) ? out.map((t) => (setBold(atoms[t.atom ?? t.markOf ?? -1], opts) ? boldLabel(t) : t)) : out;
+  return atoms.some((a) => a.weight) ? out.map((t) => weightedLabel(t, atoms[t.atom ?? t.markOf ?? -1]?.weight, opts)) : out;
 }
 
 /**
@@ -3855,7 +3875,7 @@ export function labelTrims(
   // (how far a round end reaches back past where the line stops: none for a flat one)
   const cap = (opts.joinStyle ?? "round") === "round" ? lineHalfOf(opts, zoom) : 0;
   // (a bold label's letters stand out past the outlines measured, the same all round: kept clear of by as much more)
-  const heavier = (at: Atom) => (setBold(at, opts) ? BOLD_GROWS * fontWorld : 0);
+  const heavier = (at: Atom) => (isHeavy({ weight: labelWeightAt(at, opts) }) ? BOLD_GROWS * fontWorld : 0);
   /** Where a bond stops, leaving the atom along `towards`, its ink from `lo` to `hi` along `n`. */
   const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined: number) => {
     // (a label being written: on its way from what its bonds stopped short of before, `k` of the way)
@@ -6976,7 +6996,7 @@ function paintOf({ color, halo, size }: SvgRun, thicker = 0): string {
 /** A run as an SVG's `<text>`: its spaces kept, and its letters where the canvas draws them (./svgPieces) - a reader told not to kern them again by itself, where Meno knows how they are kerned. */
 function svgText(run: SvgRun): string {
   const { x, y, size, text, font, as } = run;
-  const [first, ...rest] = svgPieces(font, text, !!(as?.bold || as?.italic));
+  const [first, ...rest] = svgPieces(font, text, !!(as?.bold || as?.italic || as?.weight));
   return (
     `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""}${font.places ? ' style="font-kerning:none"' : ""} ${run.typeface} ${paintOf(run)} text-anchor="start">${escapeXml(first.text)}` +
     rest.map((p) => `<tspan x="${x + p.at * size}">${escapeXml(p.text)}</tspan>`).join("") +
@@ -6995,6 +7015,12 @@ function svgOutlined(run: SvgRun): string {
 /** How far a text's halo reaches out round its letters, in ems of them: as the canvas's (StereoInk3D, its outline's width). */
 export const HALO_EMS = 0.12;
 
+/** The weight a run is set in, as an SVG says it: "bold", or a weight between by its number; nothing for the typeface's regular one. */
+const fontWeight = (run: PlacedRun): string => {
+  const w = run.weight ?? (run.bold ? 700 : undefined);
+  return w === undefined ? "" : ` font-weight="${w === 700 ? "bold" : w}"`;
+};
+
 /** A label as the canvas draws it: set by `placeLabel`, run by run. */
 function svgLabel(
   t: TextItem,
@@ -7009,12 +7035,12 @@ function svgLabel(
   let out = "";
   const runs = placeLabel(t, fontSize, set).filter((run) => !run.mark);
   // (each run in its typeface: its own, where it has one - letters of words marked so - or the label's)
-  if (use) for (const run of runs) noteText(use, run.family ?? family, !!run.bold, !!run.italic, xmlChars(run.text));
+  if (use) for (const run of runs) noteText(use, run.family ?? family, run, xmlChars(run.text));
   const written = (run: (typeof runs)[number], color: string, halo = false) =>
     (letters === "drawn" ? svgOutlined : svgText)({
-      x: run.x, y: -run.y, size: run.size, text: run.text, font: runFont(run, set), as: { bold: run.bold, italic: run.italic }, color, halo,
+      x: run.x, y: -run.y, size: run.size, text: run.text, font: runFont(run, set), as: { bold: isHeavy(run), italic: run.italic, weight: run.weight }, color, halo,
       typeface: `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
-        ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""}`,
+        ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${fontWeight(run)}`,
     });
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's
   // first, then every run's letters, so that no halo lies over the letters of the run before it: one outline, as the canvas sets it)
@@ -7165,7 +7191,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
       ` stroke-linejoin="miter" stroke-miterlimit="2" />`;
   });
   for (const t of layout.texts) {
-    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), letters, use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? inTypeface(set, t.family) : set, svgColor(t.color, fill), letters, use);
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
@@ -7175,7 +7201,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLette
   }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
-    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), letters, use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? inTypeface(set, t.family) : set, svgColor(t.color, fill), letters, use);
   }
   // (their measurements' lines and fans are in the molecules' image, in
   // depth among the atoms, and their values' chips over them: only what is
@@ -7201,7 +7227,7 @@ function svgColor(css: string | undefined, otherwise = "black"): string {
 /** A measurement's value as an SVG writes it, on its white ground. */
 function svgMeasure(m: MeasureMark, family: string | undefined, letters: SvgLetters, use?: TextUse): string {
   const box = measureLabelBox(m, family);
-  if (use) noteText(use, family ?? "Arial", false, false, xmlChars(m.text));
+  if (use) noteText(use, family ?? "Arial", {}, xmlChars(m.text));
   return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +

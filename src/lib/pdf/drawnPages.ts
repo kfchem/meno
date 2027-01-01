@@ -10,7 +10,7 @@
  * value it does not know is refused, never passed over, so that nothing on a
  * page is left out unsaid.
  */
-import { DEFAULT_LABEL_FAMILY, labelFont, type Cut } from "../chem/labelFonts";
+import { DEFAULT_LABEL_FAMILY, isHeavy, labelFont, weightName, type Cut } from "../chem/labelFonts";
 import { EMBED_FALLBACK_FAMILY } from "../chem/svgFonts";
 import { fontInFile, type FontFile, type FontInFile, type Inked } from "./drawnFonts";
 import { num, PdfWriter, ref, textString } from "./write";
@@ -37,7 +37,7 @@ export type PagesDeps = {
 
 type Paint = { fill: string | null; opacity: number; stroke: string | null; width: number; cap: number; join: number; miter: number };
 type Matrix = readonly [number, number, number, number, number, number];
-type TextMark = { is: "text"; family: string; size: number; bold: boolean; italic: boolean; paint: Paint; y: number; pieces: { x: number; text: string }[] };
+type TextMark = { is: "text"; family: string; size: number; bold: boolean; weight?: number; italic: boolean; paint: Paint; y: number; pieces: { x: number; text: string }[] };
 /** One thing on a page, y down, in the units of the view it is in. */
 type Mark =
   | { is: "path"; d: string; paint: Paint }
@@ -87,10 +87,14 @@ const ONLY: Readonly<Record<string, readonly string[]>> = {
   "xml:space": ["preserve"],
   style: ["font-kerning:none"],
   "font-style": ["italic"],
-  "font-weight": ["bold"],
+  // (a weight between by its number: lib/chem/layout2d `fontWeight`)
+  "font-weight": ["bold", "100", "200", "300", "400", "500", "600", "800", "900"],
   "text-anchor": ["start"],
   overflow: ["hidden", "visible"],
 };
+/** What a `font-weight` says of words: a weight between regular and bold by its number, and whether they are bold letters - thickened, where there is no face of their own. */
+const weightRead = (said: string | undefined): { bold: boolean; weight?: number } =>
+  said === undefined || said === "bold" ? { bold: said === "bold" } : { bold: isHeavy({ weight: Number(said) }), weight: Number(said) };
 const CAPS = ["butt", "round", "square"];
 const JOINS = ["miter", "round", "bevel"];
 
@@ -259,7 +263,7 @@ export function readPage(svg: string): ReadPage {
       // (a PDF's image is one unit across and up, from its lower left corner)
       marks.push({ is: "image", href: a.href ?? "", at: after(turned(a.transform), [w, 0, 0, -h, x, y + h]), opacity: 1 });
     } else if (name === "text") {
-      text = { is: "text", family: firstFamily(a["font-family"] ?? ""), size: number(a, "font-size"), bold: a["font-weight"] === "bold", italic: a["font-style"] === "italic", paint: paintOf(a), y: number(a, "y"), pieces: [{ x: number(a, "x"), text: "" }] };
+      text = { is: "text", family: firstFamily(a["font-family"] ?? ""), size: number(a, "font-size"), ...weightRead(a["font-weight"]), italic: a["font-style"] === "italic", paint: paintOf(a), y: number(a, "y"), pieces: [{ x: number(a, "x"), text: "" }] };
       marks.push(text);
     } else if (name === "tspan") {
       if (!text) return fail("a part of words outside them");
@@ -303,7 +307,7 @@ export async function pdfOfPages(pages: readonly string[], deps: PagesDeps, titl
       if (m.is !== "text") continue;
       const own = await fontFor(m.family);
       const upright = carried(own) ?? carried(await fontFor(DEFAULT_LABEL_FAMILY));
-      if (!m.bold && !m.italic) {
+      if (!m.bold && !m.italic && !m.weight) {
         faces.set(m, { upright, cut: null });
         continue;
       }
@@ -389,7 +393,7 @@ function painted(d: string, p: Paint): string[] {
 }
 
 /** What a typeface's letters set `as` asked for are called: "Arial", "Arial Bold Italic". */
-const faceName = (family: string, as: Cut) => `${family}${as.bold ? " Bold" : ""}${as.italic ? " Italic" : ""}`;
+const faceName = (family: string, as: Cut) => `${family}${as.weight ? ` ${weightName(as.weight)}` : as.bold ? " Bold" : ""}${as.italic ? " Italic" : ""}`;
 
 /** What some words are set in: the upright letters of their typeface, and - of words set bold or italic - its own of those, where it has them. */
 type Faces = { upright: FontInFile | null; cut: FontInFile | null };

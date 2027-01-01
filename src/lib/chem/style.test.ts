@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IBM_PLEX_SANS } from "./fonts/ibmPlexSans";
-import { automaticBaseline, layoutMolecule } from "./layout2d";
+import { automaticBaseline, labelSetOf, layoutMolecule, placeLabel } from "./layout2d";
 import {
   ACS_1996,
   bondFraction,
@@ -212,13 +212,16 @@ describe("Slides, for talks", () => {
     expect(share(slides.fontSize)).toBeCloseTo(0.6944, 4);
   });
 
-  it("sets its labels regular, as every preset does, so that one set bold stands out; a style may say bold, and an atom's own weight stands over it", () => {
-    const heavy = { ...slides, labelWeight: "bold" as const };
+  it("sets its labels Medium, where every other preset has them regular, and one meant to stand out bold; in a style as bold as that, a label can be set regular", () => {
+    const heavy = { ...slides, labelWeight: 700 };
     const laid = (style: typeof slides, weight?: "regular" | "bold") =>
       layoutMolecule([{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: 1, y: 0, el: "O", ...(weight ? { weight } : {}) }], [{ a1: 0, a2: 1, order: 1 }], layoutOptionsFor(style, 1, { minLinePx: 0 }), 200);
-    const bold = (style: typeof slides, weight?: "regular" | "bold") => laid(style, weight).texts.flatMap((t) => t.runs ?? []).every((r) => !!r.bold);
-    expect(STYLE_PRESETS.filter((p) => bold(p.style)).map((p) => p.id)).toEqual([]);
-    expect([bold(slides, "bold"), bold(heavy), bold(heavy, "regular")]).toEqual([true, true, false]);
+    const drawn = (style: typeof slides, weight?: "regular" | "bold") =>
+      laid(style, weight).texts.flatMap((t) => placeLabel(t, 10, labelSetOf(layoutOptionsFor(style, 1)))).map((r) => r.weight ?? (r.bold ? 700 : 400)).filter((w, i, all) => all.indexOf(w) === i);
+    expect(STYLE_PRESETS.map((p) => [p.id, ...drawn(p.style)])).toEqual([["meno", 400], ["acs1996", 400], ["rsc", 400], ["wiley", 400], ["nature", 400], ["slides", 500]]);
+    expect([drawn(slides, "bold"), drawn(slides, "regular"), drawn(heavy), drawn(heavy, "regular"), drawn(heavy, "bold")]).toEqual([[700], [500], [700], [400], [700]]);
+    // (Arial has no Medium: its regular, the number kept for a typeface that has it)
+    expect([drawn({ ...slides, fontFamily: "Arial" }), layoutOptionsFor({ ...slides, fontFamily: "Arial" }, 1).labelWeight]).toEqual([[400], 500]);
   });
 
   it("draws a charge in its circle with room round the sign: no heavier than 0.4 of the circle's radius", () => {

@@ -59,6 +59,7 @@ import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/
 import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
 import type { Superposition } from "../../../lib/chem/superpose";
 import { ARROW_CLEAR, inArrowReach, onArrowMiddle, wordsSet, type WordsMark } from "../../../lib/chem/captions";
+import { weightSet } from "../../../lib/chem/labelFonts";
 import { labelSetOf, type LabelWeight } from "../../../lib/chem/layout2d";
 import { isBox, isFilled, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
@@ -399,7 +400,9 @@ export function setLabelSides(doc: WorkspaceDocument, ids: Iterable<number>, sid
 /** `doc` with the labels of the atoms `ids` set bold - or, `weight` null, regular: a look alone (store/types `Atom.weight`; docs/EDITOR-2D.md, *Label weight*). One that comes to what the style sets labels at holds none of its own. */
 export function setLabelWeight(doc: WorkspaceDocument, ids: Iterable<number>, weight: LabelWeight | null): WorkspaceDocument {
   const these = new Set(ids);
-  const styled = styleOf(doc.style).labelWeight ?? "regular";
+  const { fontFamily, labelWeight } = styleOf(doc.style);
+  // (with the style's own weight the heaviest there is, its labels are the bold ones: lib/chem/labelFonts `weightSet`)
+  const styled = weightSet(fontFamily, labelWeight) === weightSet(fontFamily, labelWeight, "bold") ? "bold" : "regular";
   const wanted = weight ?? "regular";
   let changed = false;
   const atoms = doc.model.atoms.map((a) => {

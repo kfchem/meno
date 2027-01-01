@@ -1,4 +1,5 @@
-import { FEWEST_HASHES, type LabelWeight, type LayoutOptions } from "./layout2d";
+import { FEWEST_HASHES, type LayoutOptions } from "./layout2d";
+import { REGULAR } from "./labelFonts";
 
 /**
  * How a structure is drawn: every width, spacing, size, angle and colour the
@@ -128,10 +129,12 @@ export type DrawingStyle = {
   /** The size of an atom label. */
   fontSize: Length;
   /**
-   * How heavy labels are set: bold, or regular - each atom's own weight
-   * (docs/EDITOR-2D.md, *Label weight*) stands over it. Left unset, regular.
+   * The weight labels are set in, and words on the page in no typeface of
+   * their own, as CSS numbers weights (100 to 1000). What the typeface has
+   * not is drawn in the nearest it has (./labelFonts `nearestWeight`), and
+   * the number kept. Left unset, 400, regular.
    */
-  labelWeight?: LabelWeight;
+  labelWeight?: number;
   /** The colour labels are drawn in, as CSS. */
   labelColor: string;
   /** How far a bond stops short of a label's letters. */
@@ -412,8 +415,9 @@ export const MENO: DrawingStyle = {
  * Its bond length and its labels' size are kept, so a structure drawn in the
  * one takes the same room in the other; lines are 1.1 pt, and what ACS 1996
  * has in the measure of its thinner line - hashes, dashes, waves and
- * arrowheads - grows with the line. Its labels are regular: a label set bold
- * is one meant to stand out.
+ * arrowheads - grows with the line. Its labels are set in the Medium weight,
+ * whose strokes are as wide as the lines (1.13 pt at 10 pt), and not in the
+ * bold one, which is for a label meant to stand out.
  */
 export const SLIDES: DrawingStyle = {
   ...ACS_1996,
@@ -438,6 +442,7 @@ export const SLIDES: DrawingStyle = {
   wavelength: pt(6.0),
   ends: "round",
   fontFamily: "IBM Plex Sans",
+  labelWeight: 500,
   labelClearance: pt(1.6),
 };
 
@@ -605,7 +610,7 @@ export function layoutOptionsFor(
     wavyAmpPx: at(style.waveAmplitude),
     wavyPeriodPx: at(style.wavelength),
     fontPx: at(style.fontSize),
-    ...(style.labelWeight === "bold" ? { labelWeight: "bold" as const } : {}),
+    ...(style.labelWeight && style.labelWeight !== REGULAR ? { labelWeight: style.labelWeight } : {}),
     pointPx: L / style.bondLengthPt,
     fontFamily: style.fontFamily,
     labelMarginPx: at(style.labelClearance),

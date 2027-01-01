@@ -16,7 +16,7 @@ const symbolIn = (t: TextItem) => (t.runs ?? [{ text: t.text }])[Math.min(t.anch
 export function keepsSymbol(was: TextItem, now: TextItem): boolean {
   if (was.beside || now.beside || was.by || now.by || was.fontPx !== now.fontPx || !was.centreSymbol !== !now.centreSymbol) return false;
   const [a, b] = [symbolIn(was), symbolIn(now)];
-  return !a.mark && a.text === b.text && a.bold === b.bold && a.italic === b.italic && a.family === b.family;
+  return !a.mark && a.text === b.text && a.bold === b.bold && a.weight === b.weight && a.italic === b.italic && a.family === b.family;
 }
 
 /** The runs of a label by what each is and where it stands from its atom, `""` its symbol: their places among them. Not a charge's sign, drawn with the bonds. */
@@ -25,7 +25,7 @@ export function runsOf(t: TextItem, set: LabelSet): Map<string, number> {
   const symbol = Math.min(t.anchorRun ?? 0, (t.runs?.length ?? 1) - 1);
   const n = (v: number) => Math.round(v * 1e3);
   placeLabel({ ...t, x: 0, y: 0 }, t.fontPx, set).forEach((r, i) => {
-    if (!r.mark) out.set(i === symbol ? "" : `${r.text}@${n(r.x / t.fontPx)},${n(r.y / t.fontPx)},${n(r.size / t.fontPx)}${r.bold ? "b" : ""}${r.italic ? "i" : ""}${r.family ?? ""}`, i);
+    if (!r.mark) out.set(i === symbol ? "" : `${r.text}@${n(r.x / t.fontPx)},${n(r.y / t.fontPx)},${n(r.size / t.fontPx)}${r.bold ? "b" : ""}${r.weight ?? ""}${r.italic ? "i" : ""}${r.family ?? ""}`, i);
   });
   return out;
 }

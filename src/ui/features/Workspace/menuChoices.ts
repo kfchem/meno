@@ -243,10 +243,10 @@ export function labelSideChoice(labelSide: { now: LabelSide | null; sides: reado
 }
 
 /** How heavy the labels right-clicked are set (docs/EDITOR-2D.md, *Label weight*): regular or bold, as their typeface is made. */
-export function labelWeightChoice(labels: { bold: boolean | null; set: (bold: boolean) => void }): ChoiceSet {
+export function labelWeightChoice(labels: { bold: boolean | null; names: [string, string]; set: (bold: boolean) => void }): ChoiceSet {
   const options = [
-    { name: "Regular", on: labels.bold === false, pick: () => labels.set(false) },
-    { name: "Bold", on: labels.bold === true, pick: () => labels.set(true) },
+    { name: labels.names[0], on: labels.bold === false, pick: () => labels.set(false) },
+    { name: labels.names[1], on: labels.bold === true, pick: () => labels.set(true) },
   ];
   return { name: "Label weight", now: nowOf(options, "Mixed"), options };
 }
