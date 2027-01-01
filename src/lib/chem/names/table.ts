@@ -17,6 +17,8 @@ export type Kind =
   | "numeral"
   /** What makes a numerical term one for compound groups (P-14.2.2), or such a term whole (`value`). */
   | "times"
+  /** The stem of the hydride of an atom that is not carbon, where a number before it makes a chain of them (P-21.2.2). */
+  | "atom stem"
   /** The stem of a chain's name: `value` carbon atoms. */
   | "stem"
   /** What closes a chain's stem into a ring. */
