@@ -177,7 +177,7 @@ function apart(items: readonly Item[], placed: boolean | "always"): string {
   const told = placed === "always" || (alike.size > 1 && placed);
   return [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
     const many = times(g.length, g[0].part.grouped);
-    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && !g[0].part.plain) || (placed === "always" && g[0].part.grouped) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && !g[0].part.plain) || (told && (placed === "always" ? g[0].part.grouped : !g[0].part.plain)) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
   }).join(" ");
 }
 
@@ -446,6 +446,9 @@ class Writer {
     const c = acids[0];
     const r = this.near[c].find((n) => n.to !== x && n.order === 1)?.to;
     const ring = r != null && this.near[r].some((n) => this.inRing(r, n.to));
+    // (what is left of oxalic acid and of its amide is "oxalo" and "oxamoyl", "oxaloamino", and no amide of an acid of one carbon, P-65.1.2.2.3, P-66.1.1.4.5.1)
+    const last = r != null && this.m.atoms[c].el === "C" && this.m.atoms[r].el === "C" && !ring && this.near[r].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O") ? this.near[r].find((n) => n.order === 1 && n.to !== c)?.to : null;
+    if (last != null && ((this.m.atoms[last].el === "O" && this.m.atoms[last].hs) || (this.m.atoms[last].el === "N" && !this.m.atoms[last].charge && !this.near[last].some((n) => this.inRing(last, n.to))))) return null;
     const chain = this.m.atoms[c].el === "C" && r != null && !ring ? this.naming.substituent(c, x) : [];
     const kept = chain.some((w) => w.atoms.length !== 2) ? null : this.worded(x, from, ring ? this.naming.substituent(r, c) : chain, true);
     const named = kept && kept.size > 2 ? this.best(kept.named) : this.acyl(c, x, from);
@@ -848,6 +851,8 @@ class Writer {
       (size === 2 && ends === 2 && numbered.length === 2 && !unsaturated.length && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1 && w.atoms.every((a) => !left(a))) ||
       (ends > 2 && ends === all && w.atoms.every((a) => !left(a))) ||
       (size === 2 && unsaturated.length === 1 && numbered.length === free.length * 1 && free.every((a) => !left(a)) && !ends && !end && numbered.length === 4 && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1) ||
+      // (one group on the far atom of a triple bond, or held there by a double one, can stand nowhere else: "phenylethynyl", "oxoethenyl", P-14.3.4.4)
+      (size === 2 && w.kind === "chain" && !!end && !suffix && unsaturated.length === 1 && numbered.length === 1 && on.length === 1 && (unsaturated[0].order === 3 || this.near[numbered[0].atom].some((n) => n.to === numbered[0].to && n.order === 2))) ||
       // (a triple bond keeps its place though there is no other: "prop-2-ynoic acid", P-14.3.4.4)
       (atEnd && !onN && !unsaturated.length && groups[0].rank !== CLASS.aldehyde && (free.length === 1 || (suffix!.n === 2 && size === 4 && all === 1))));
     const endings: Ending[] = [];
@@ -1124,8 +1129,24 @@ class Writer {
       const held = g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.find((a) => a === g.at)!;
       return { locant: w.locants[w.atoms.indexOf(held)], part: this.part(g.away!, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) };
     });
-    const words = apart(items, best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
-    return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure), way: w };
+    // (two places that are alike in the acid need not be told apart: "ethyl methyl benzene-1,3-dicarboxylate", P-15.2.1.2)
+    const alike = esters.length === 2 && items[0].part.text !== items[1].part.text && this.alikeIn(w, esters);
+    const placed = (best.count > 0 || w.kind === "ring" || /\d/.test(best.text)) && alike !== true;
+    return { name: `${apart(items, placed)} ${best.text}`, sure: sure && alike !== "open" && items.every((i) => i.part.sure), way: w };
+  }
+
+  /** Whether two esters of an acid stand in places that are alike: the acid with one of them marked is the acid with the other marked. With centres in the acid that is not settled here. */
+  private alikeIn(w: Way, [p, q]: Way["principal"]): boolean | "open" {
+    const reached = new Set(w.atoms);
+    for (const a of reached) for (const n of this.near[a]) if (n.to !== p.away && n.to !== q.away) reached.add(n.to);
+    const kept = [...reached];
+    const marked = (on: number, other: number) => {
+      const all = [...kept, on];
+      const atoms = all.map((a): IdentityInput["atoms"][number] => (a === on ? { el: "F", charge: 0, hs: 0 } : { el: this.m.atoms[a].el, charge: this.m.atoms[a].charge, hs: (this.m.atoms[a].hs ?? 0) + this.near[a].filter((n) => !all.includes(n.to)).length }));
+      const bonds = this.m.bonds.filter((b) => all.includes(b.a) && all.includes(b.b) && !(b.a === other || b.b === other)).map((b) => ({ a: all.indexOf(b.a), b: all.indexOf(b.b), order: b.order }));
+      return identity({ atoms, bonds }).text;
+    };
+    return marked(p.away!, q.away!) === marked(q.away!, p.away!) && (!kept.some((a) => this.centres.has(a)) || "open");
   }
 
   /** The first principal group of the parent. */
@@ -1257,7 +1278,14 @@ const rings = (m: IdentityInput) => m.bonds.length - m.atoms.length + 1;
 /** A phenyl group on the oxygen's ring of 1-benzopyran: a flavonoid, a natural product's skeleton with a name of its own (P-101.2). */
 const FLAVONOID = /(?:^|[-(,])[234]-[([{]?(?:[\d,]+-)?[a-z\d,()-]*phenyl\b.*1-benzopyran/;
 
-/** Whether it is a sugar of four carbons or more, a peptide, in a chain or a ring, or has the skeleton of a steroid or terpene: the chapter on natural products gives them names of their own and says none preferred (P-100, P-102.1.2, P-103.3). */
+/** Whether an N-oxide outside a ring is said as a prefix: as the parent the oxide is senior to every suffix, and as a prefix it is "oxo-lambda5-azanyl" (P-62.5), and neither is built. */
+const oxideBeside = (m: IdentityInput, name: string) => /oxido/.test(name) && m.atoms.some((a, i) => {
+  if (a.el !== "N" || a.charge !== 1) return false;
+  const on = m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
+  return on.some((n) => n.order === 1 && m.atoms[n.to].el === "O" && m.atoms[n.to].charge === -1) && !on.some((n) => n.order === 2 && m.atoms[n.to].el === "O");
+});
+
+/** Whether it is a sugar of four carbons or more, its alcohol or its acids, a phospholipid, a peptide, in a chain or a ring, or has the skeleton of a steroid or terpene: the chapter on natural products gives them names of their own and says none preferred (P-100, P-102.1.2, P-103.3). */
 function natural(m: IdentityInput): boolean {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
   const el = (i: number) => m.atoms[i].el;
@@ -1273,6 +1301,24 @@ function natural(m: IdentityInput): boolean {
     // (in a ring a carbon without one may stand between: a deoxy sugar)
     for (const x of row) for (const n of near[x]) for (const y of closed && el(n.to) === "C" ? [n.to, ...near[n.to].map((o) => o.to)] : [n.to]) if (held(y) && near[y].filter((o) => el(o.to) === "C").length < 3) row.add(y);
     return row.size > 3;
+  };
+  // (a sugar's alcohol, acid or acid of a ketose: a chain of four carbons or more by itself, an O on each, one N or one CH2 in place of one at the most, P-102.5.6)
+  const chainOfSugar = (start: number) => {
+    const carbons = (i: number) => near[i].filter((n) => el(n.to) === "C");
+    if (el(start) !== "C" || carbons(start).length !== 1) return false;
+    const row = [start];
+    for (let next = carbons(start).map((n) => n.to); next.length === 1; next = carbons(row[row.length - 1]).map((n) => n.to).filter((x) => !row.includes(x))) row.push(next[0]);
+    if (row.length < 4 || row.some((x) => carbons(x).length > 2)) return false;
+    const bare = row.filter((x) => near[x].every((n) => el(n.to) === "C"));
+    const onN = row.filter((x) => near[x].some((n) => el(n.to) === "N") && !acyl(x));
+    return bare.length < 2 && onN.length < 2 && row.every((x) => near[x].every((n) => (el(n.to) === "C" && n.order === 1) || /^[ON]$/.test(el(n.to)))) && row.filter(held).length > (row.some(acyl) ? 2 : 3);
+  };
+  // (a glycerol with a phosphate on one oxygen and a group of carbon on another: a phospholipid, P-107.3)
+  const phospholipid = (i: number) => {
+    const ends = near[i].filter((n) => el(n.to) === "C").map((n) => n.to);
+    if (ends.length !== 2 || ![i, ...ends].every(held) || ends.some((x) => near[x].filter((n) => el(n.to) === "C").length !== 1)) return false;
+    const over = [i, ...ends].flatMap((x) => near[x].filter((n) => el(n.to) === "O").flatMap((n) => near[n.to].filter((o) => o.to !== x).map((o) => el(o.to))));
+    return over.includes("P") && over.includes("C");
   };
   const residue = (n: number, from: number) => near[n].some((a) => a.to !== from && el(a.to) === "C" && near[a.to].some((c) => acyl(c.to) && near[c.to].some((x) => x.order === 1 && /^[ON]$/.test(el(x.to)))));
   // (a methyl on a carbon that three rings' bonds meet in: the skeleton of a steroid or a terpene, P-101.2)
@@ -1294,7 +1340,7 @@ function natural(m: IdentityInput): boolean {
     }
     return false;
   };
-  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
+  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || chainOfSugar(i) || phospholipid(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
 }
 
 /** The bonds of an atom whose charge is said at the end of the name and left off while the rest is written. */
@@ -1523,7 +1569,7 @@ function bySystem(input: IdentityInput): NameWritten {
   const apart = reads ? null : draftedApart(input);
   const made = apart && "name" in apart ? apart : first;
   if (!reads && (made === first || !readsBack(made.name, input))) return { none: light ? say.noIsotopes : say.noName };
-  return { name: made.name, preferred: made.sure && !natural(light?.plain ?? input) && !FLAVONOID.test(made.name) && !("name" in lipidDrafted(input)) };
+  return { name: made.name, preferred: made.sure && !natural(light?.plain ?? input) && !FLAVONOID.test(made.name) && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) };
 }
 
 /** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */

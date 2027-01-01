@@ -129,3 +129,6 @@ export const CHARGE_NUMBER = /\((\d)([+-])\)$/;
 
 /** The acids with more than one OH whose esters are named with fewer groups too, and no hydrogen said: by the rule the anion (P-67.1.3.2), in general use the acid. */
 export const PARTIAL_ESTERS: readonly string[] = ["sulfate", "sulphate", "phosphate", "diphosphate", "triphosphate"];
+
+/** The group left of oxalic acid (P-65.1.2.2.3), and the two parts its ion is said by. */
+export const OXALIC_GROUP = { acid: "oxalo", ion: "carboxylatocarbonyl" };
