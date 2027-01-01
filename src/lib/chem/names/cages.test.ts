@@ -69,8 +69,8 @@ describe("bridged rings (P-23)", () => {
 
   it("gives every place of a double bond that is left out", () => expect(ids("bicyclo[2.2.1]heptene")).toHaveLength(3));
 
-  it("does not name a fused system with a bridge (P-25.4)", () => {
-    expect(writeName(of("C1CC2C(C1)C3CCC2C3"))).toEqual({ none: expect.any(String) });
+  it("does not say that the name of a fused system with a bridge is preferred (P-25.4)", () => {
+    expect(writeName(of("C1CC2C(C1)C3CCC2C3"))).toEqual({ name: "tricyclo[5.2.1.0^2,6]decane", preferred: false });
   });
 
   it("numbers a secondary bridge from its bridgehead of the higher number (P-23.2.6.3)", () => {

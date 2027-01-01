@@ -27,6 +27,10 @@ describe("von Baeyer descriptors", () => {
     ["C1CC2CC1C1CCCC2C1", "tricyclo[4.3.1.1(2,5)]"],
     ["C12C(C3)C4C3CC4C(CC2)CCC1", "tetracyclo[5.3.2.1(2,4).0(3,6)]"],
     ["C12CC3CCC1CC3CC2", "tricyclo[4.4.0.0(3,8)]"],
+    // (P-23.2.6.3: the dependent bridge last, though it is the longer; P-23.2.6.4.1, P-23.2.6.4.2: the order of bridges on one atom)
+    ["C12CC3CCCCC(CC(C4)C3)CCCCC4CC(CCCC2)CCC5CC5CC1", "pentacyclo[13.7.4.3(3,8).0(18,20).1(13,28)]"],
+    ["C12C3C4CCC(C3)(CC4)CC(CCC1)CCC2", "tetracyclo[6.3.3.2(3,6).1(2,6)]"],
+    ["C12CC3(C4)CCCC4(CC3)CC(CCCC1)CCC2", "tetracyclo[7.4.3.2(3,7).1(3,7)]"],
   ])("%s is %s", (smiles, name) => {
     expect(descriptorOf(smiles)).toEqual([name]);
   });

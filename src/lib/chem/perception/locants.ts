@@ -1286,7 +1286,9 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
     if (!found || !found.length) return { cands: inOrder(), mancude: false, indicated: 0, ownAll: found ? "not built" : "over the budget" };
     // (heteroatoms after the hydrocarbon's numbering: the set, then by seniority - P-23.3.2.1, .2)
     const cands = heteroFirst(found.map((f) => ({ atoms: f.order, keys: f.order.map((_, i) => plain(i + 1).key), locants: f.order.map((_, i) => plain(i + 1).locant) })));
-    return { cands, mancude: false, indicated: 0, ownAll: bridged === "bridged fused" ? "not built" : null };
+    // (the page's numbers of a bridged fused system are those of its preferred name; its von Baeyer name is a name all the same)
+    const fusedToo = bridged === "bridged fused";
+    return { cands, mancude: false, indicated: 0, ownAll: fusedToo && !c.laid ? "not built" : null, ...(fusedToo ? { open: true } : {}) };
   }
   const spiro = spiroCandidates(c, sys);
   if (spiro === "over the budget") return { cands: inOrder(), mancude: false, indicated: 0, ownAll: spiro };
