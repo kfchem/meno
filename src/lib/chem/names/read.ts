@@ -25,6 +25,7 @@ import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { inRow, lettersMeant } from "./lettersInFront";
+import { primesMeant } from "./primes";
 import { inositolNamed } from "./inositols";
 import { phospholipidNamed } from "./phospholipids";
 import { invertedRead } from "./inverted";
@@ -75,10 +76,14 @@ function inWords(typed: string): NameRead {
   const read = lettered(typed);
   return ("stopped" in read ? invertedRead(typed.trim(), lettered) : null) ?? read;
 }
-/** The name as it stands, or with the letters in front of it as they are meant. */
+/** The name as it stands, or with the letters in front of it as they are meant, or without the primes that only keep a group's numbers apart. */
 function lettered(typed: string): NameRead {
   const read = withIsotopes(typed);
-  return ("stopped" in read ? lettersMeant(typed, read.stopped.said, withIsotopes) : null) ?? read;
+  const meant = "stopped" in read ? lettersMeant(typed, read.stopped.said, withIsotopes) : read;
+  if (meant) return meant;
+  const plain = primesMeant(typed, withIsotopes);
+  const again = plain === null ? read : lettered(plain);
+  return "stopped" in again ? read : again;
 }
 /** A name all in capitals, "BETA-D-GLUCOSE", in small letters but for its hands and the short names of nucleotides; null for any other. */
 const fromCapitals = (typed: string) => (/[a-z]/.test(typed) || !/[A-Z]{4}/.test(typed) ? null : typed.replace(/[A-Z]{2,}/g, (w) => (KEPT_CAPITALS.test(w) ? w : w.toLowerCase())));
