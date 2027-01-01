@@ -25,7 +25,7 @@ describe("an ester of one of two carboxyl groups", () => {
     ["5-benzyl L-alanyl-L-glutamate", "N[C@@H](C)C(=O)N[C@@H](CCC(=O)OCc1ccccc1)C(=O)O"],
   ]);
   // (no such place on the acid; or the number is the group's own, and which acid group is not said; or one place twice)
-  none("L-glutamic acid beta-methyl ester", "L-aspartic acid 5-methyl ester", "5-methyl L-aspartate", "L-aspartic acid 4-nitrobenzyl ester", "L-aspartic acid 4-methylbenzyl ester", "1-naphthyl L-aspartate", "L-aspartic acid 1-methyl 1-ethyl ester", "L-aspartic acid 1-methyl alpha-ethyl ester", "L-alanine 4-methyl ester");
+  none("L-glutamic acid beta-methyl ester", "L-aspartic acid 5-methyl ester", "5-methyl L-aspartate", "L-aspartic acid 4-nitrobenzyl ester", "L-aspartic acid 4-methylbenzyl ester", "1-naphthyl L-aspartate", "L-aspartic acid 1-methyl 1-ethyl ester", "L-aspartic acid 1-methyl alpha-ethyl ester", "L-alanine 4-methyl ester", "L-glutamic acid 5-chloropropyl ester");
 });
 
 describe("an amide of an amino acid or a peptide named by its amine", () => {
@@ -38,7 +38,7 @@ describe("an amide of an amino acid or a peptide named by its amine", () => {
     ["L-leucine 2-naphthylamide", "N[C@@H](CC(C)C)C(=O)Nc1ccc2ccccc2c1"],
     ["L-alanine amide", "N[C@@H](C)C(=O)N"],
   ]);
-  none("L-aspartic acid anilide", "L-aspartic acid 4-nitroanilide", "L-aspartic acid 4-methylanilide");
+  none("L-aspartic acid anilide", "L-aspartic acid 4-nitroanilide", "L-aspartic acid 4-methylanilide", "L-glutamic acid gamma-(nitroanilide)");
 });
 
 describe("the hand of an amino acid before the groups on it", () => {
