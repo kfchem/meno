@@ -2764,7 +2764,7 @@ export function updateCaption(
     // (a compound's number while it belongs to a drawing's structure, unless said: free, words only)
     ...((number ?? was.number) && link == null && owner && "atom" in owner ? { number: true as const } : {}),
     // (its name while it says what it said: typed over, words - utils/nameFollows)
-    ...(was.name && link == null && owner && "atom" in owner && (rest.text ?? was.text) === was.text ? { name: width === undefined ? was.name : { of: was.name.of, ...(wide != null ? { wide: true as const } : {}) } } : {}),
+    ...(was.name && link == null && owner && "atom" in owner && (rest.text ?? was.text) === was.text ? { name: width === undefined ? was.name : (({ wide: _wide, ...its }) => ({ ...its, ...(wide != null ? { wide: true as const } : {}) }))(was.name) } : {}),
     ...(wide != null ? { width: wide } : {}),
     ...(lie ? { align: lie } : {}),
     ...(sized != null ? { size: sized } : {}),

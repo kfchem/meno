@@ -42,7 +42,7 @@ export function nameRows(store: Pick<EditorStore, "getState">, atoms: readonly n
       void (had ?? namesHere(model, without)).then(
         ({ names, ...of }) => {
           const other = "each" in of ? of.each?.slice(1).find((o) => o.kind === kind) : undefined;
-          if (names.length && store.getState().model === model) store.getState().addNames(other ? [{ ...names[0], name: other.name }] : names);
+          if (names.length && store.getState().model === model) store.getState().addNames(other ? [{ ...names[0], name: other.name, kind: other.kind }] : names);
         },
         () => {},
       ),

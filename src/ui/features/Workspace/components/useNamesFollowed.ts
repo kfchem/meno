@@ -5,7 +5,7 @@
  */
 import { useEffect } from "react";
 import type { DocumentStore } from "../../../../lib/doc";
-import type { NamesWritten } from "../../../../lib/chem/names/write";
+import type { NameKind, NamesWritten } from "../../../../lib/chem/names/write";
 import { namesOfParts } from "../chem/namesOfDrawn";
 import { movingNow } from "../chem/crossings";
 import type { WorkspaceDocument } from "../document";
@@ -23,10 +23,14 @@ const KEPT = 400;
 type Doc = Pick<DocumentStore<WorkspaceDocument>, "getState" | "subscribe" | "amend" | "lastChange">;
 type With = { ask?: (parts: readonly Model[], signal: AbortSignal) => Promise<NamesWritten[]>; /** A press held, something being typed: asked once that is over. */ busy?: () => boolean; /** The page only looked at: nothing asked, nothing written. */ still?: () => boolean };
 
+type Names = readonly { name: string; kind: NameKind }[];
+/** The one of `names` of the kind `kind`, or - none asked for, or none of that kind - the one given first; empty where there is none. */
+const nameOfKind = (names: Names, kind: NameKind | undefined): string => (names.find((n) => n.kind === kind) ?? names[0])?.name ?? "";
+
 /** The names of `doc` followed from now on, till what it gives is called. */
 export function followNames(doc: Doc, { ask = namesOfParts, busy = () => false, still = () => false }: With = {}): () => void {
-  // (the names had, by key, an empty one where there is none: the one used longest ago let go of first)
-  const had = new Map<string, string>();
+  // (the names had, by key, none where there is none: the one used longest ago let go of first)
+  const had = new Map<string, Names>();
   let known = new Map<number, Followed>();
   let seen: Pick<WorkspaceDocument, "model" | "captions"> | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,14 +47,15 @@ export function followNames(doc: Doc, { ask = namesOfParts, busy = () => false, 
   const write = (of: readonly Followed[]) => {
     if (!of.length) return;
     const { model } = doc.getState();
-    const names = new Map(of.map((f) => [f.id, { of: f.key, text: had.get(f.key)! }]));
+    const kinds = new Map(following(doc.getState().captions).map((c) => [c.id, c.name.kind]));
+    const names = new Map(of.map((f) => [f.id, { of: f.key, text: nameOfKind(had.get(f.key)!, kinds.get(f.id)) }]));
     for (const f of of) keep(f.key, had.get(f.key)!);
     // (in every state that has this drawing; another's is written as it is come to)
     doc.amend((d) => (d.model === model ? namesFollowed(d, names) : d));
   };
-  const keep = (key: string, name: string) => {
+  const keep = (key: string, names: Names) => {
     had.delete(key);
-    had.set(key, name);
+    had.set(key, names);
     if (had.size > KEPT) had.delete(had.keys().next().value!);
   };
   const askNow = () => {
@@ -64,7 +69,7 @@ export function followNames(doc: Doc, { ask = namesOfParts, busy = () => false, 
       (names) => {
         if (own.signal.aborted) return;
         left = null;
-        names.forEach((n, i) => keep(keys[i].key, "names" in n ? n.names[0].name : ""));
+        names.forEach((n, i) => keep(keys[i].key, "names" in n ? n.names : []));
         behind();
       },
       // (not to be had now: the words stand as they are till the structure is next changed)
