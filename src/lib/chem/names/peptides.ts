@@ -35,6 +35,8 @@ const ON_NITROGEN = new RegExp(`^${NITROGEN}-$`);
 const HIDDEN = "\\u0001\\u0000*\\u0002";
 const ONE_BRACKET = new RegExp(`^${HIDDEN}$`);
 const BRACKETS = new RegExp(HIDDEN, "g");
+/** A space, or the edge of a bracket, in a text whose brackets are hidden. */
+const OUTSIDE = new RegExp("[\\s\\u0001\\u0002]");
 const BRANCH = new RegExp(`(?:^|-)(?:(${NITROGEN})-)?${HIDDEN}-?`, "g");
 const lettered = (l: string) => GREEK_LETTERS[l] ?? l;
 const rowOf = (word: string) => AMINO_ACIDS.find((r) => r.word.replace("(e)", "e") === word.toLowerCase())!;
@@ -69,7 +71,7 @@ function onAmine(name: string, seen: string, read: (text: string) => Read | null
   const words = [...seen.matchAll(ACYL)];
   const end = words.length ? words[words.length - 1].index! + words[words.length - 1][0].length : 0;
   const [front, rest] = [name.slice(0, end), name.slice(end).replace(/^-/, "")];
-  if (!end || !rest || /[\s\u0001\u0002]/.test(seen.slice(words[0].index!, end))) return null;
+  if (!end || !rest || OUTSIDE.test(seen.slice(words[0].index!, end))) return null;
   // (an ester's group or a salt's metal is a word of its own before the whole name)
   const head = front.lastIndexOf(" ", words[0].index!) + 1;
   const said = name.slice(head, words[0].index!);
