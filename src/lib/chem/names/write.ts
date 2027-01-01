@@ -16,6 +16,7 @@ import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
 import { ionWritten, saltWritten, type Charges } from "./writeSalts";
+import { inositolDrafted } from "./writeInositols";
 import { sugarDrafted } from "./writeSugars";
 import { ON_OXYGEN } from "./table/sugars";
 import { glycosylDrafted, type Whole } from "./writeGlycosyls";
@@ -1280,7 +1281,7 @@ const carbohydrateDrafted = (m: IdentityInput) => {
   const made = nucleosideDrafted(m, groups) ?? sugarDrafted(m, () => groups(m));
   if (made && !("none" in made)) return made;
   try {
-    return glycosylDrafted(m, groups, (rest, whole) => drafted(rest, false, undefined, whole)) ?? made;
+    return (made ? null : inositolDrafted(m, groups)) ?? glycosylDrafted(m, groups, (rest, whole) => drafted(rest, false, undefined, whole)) ?? made;
   } catch (e) {
     if (e instanceof NoName) return made;
     throw e;
