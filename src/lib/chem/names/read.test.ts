@@ -54,6 +54,7 @@ const KNOWN: [string, string, ...string[]][] = [
   ["P-14.3.4.4", "octafluoropropane", "FC(F)(F)C(F)(F)C(F)(F)F"],
   ["P-14.3.4.6", "bromobenzene", "Brc1ccccc1"],
   ["P-14.3.4.2", "cyclopentanol", "OC1CCCC1"],
+  ["P-14.3.4.2", "3-chlorocyclopentanol", "OC1CCC(Cl)C1"],
   ["P-14.3.4", "pentanol", "OCCCCC", "CC(O)CCC", "CCC(O)CC"],
   ["P-14.3.4", "dibromobenzene", "Brc1ccccc1Br", "Brc1cccc(Br)c1", "Brc1ccc(Br)cc1"],
   ["P-14.3.4", "ethyl methyl 2-chloropentanedioate", "CCOC(=O)C(Cl)CCC(=O)OC", "COC(=O)C(Cl)CCC(=O)OCC"],
