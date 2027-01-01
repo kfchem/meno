@@ -5,6 +5,7 @@
 import { DEHYDRO } from "./table/naturalParents";
 import { BRIDGES } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
+import { RINGS_MEANT } from "./table/rings";
 import type { Cage } from "./cages";
 import { placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
@@ -22,10 +23,11 @@ export type Mark = { label: string; locant: string; atom?: number; next?: number
  * would have made the parent's chain longer (P-44.3), a ketone at a chain's end (P-64.1.1, P-66.6.1). "parted" and "beside": a group and the
  * acyl word right after it are read as two groups of one parent, which the rules ask for (P-16.5.1.1) and the names in use do not mean;
  * "beside" where a name could be meant so, and "apart" where it is the first thing meant. "word": the groups are on a word in use that
- * begins with an acyl word, as "acetylacetone". "strung": two groups without brackets are both on what comes after them, where the first is meant
+ * begins with an acyl word, as "acetylacetone". "branched": a group on the carbon with an alkyl group's free valence, as "1-methylpropyl", which the
+ * preferred names have as "butan-2-yl" (P-29.3.2.1, P-29.3.2.2). "strung": two groups without brackets are both on what comes after them, where the first is meant
  * for the second, as in "carboxymethylamino".
  */
-export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word" | "strung";
+export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word" | "strung" | "branched";
 export type Piece = {
   atoms: Atom[];
   bonds: Bond[];
@@ -40,6 +42,8 @@ export type Piece = {
   tail: number;
   /** The parent is a chain: its length. */
   chain: number;
+  /** Of a chain: the atoms of its suffixes, free valences and multiple bonds, which the parent must hold whatever its length (P-44.1.1). */
+  kept?: number[];
   /** Its places are all alike, or a locant left out means the first (P-14.3.4.2, P-31.1.4). */
   even: boolean;
   faults: ReadonlySet<Fault>;
@@ -93,6 +97,18 @@ const lopsided = (ring: readonly string[], items: Group["items"], core: Group["c
   return on.join(";") !== on.slice().reverse().join(";");
 };
 const pieceOf = ({ atoms, bonds, locants }: Bare, more: Partial<Piece> = {}): Piece => ({ atoms: atoms.map((a) => ({ ...a })), bonds: bonds.slice(), places: new Map(locants.flatMap((l, i) => (l ? [[l, i] as [string, number]] : []))), open: locants.flatMap((l, i) => (l ? [i] : [])), join: null, tail: 0, chain: 0, even: false, faults: new Set(), marks: [], esters: [], ketones: [], ...more });
+/**
+ * Whether a chain of `tail` atoms at place `k` of a chain makes a longer one with a part of it: that one is the parent (P-44.3), but only where it holds
+ * all that the parent must (P-44.1.1). "2-ethylhexan-1-ol" has seven carbons in a row, and the OH is on none of them. An alkyl group's chain begins at
+ * its free valence (P-29.3.2.1), so that "2-ethylhexyl" is right, and "1-methylpropyl" beside the preferred "butan-2-yl".
+ */
+function longerBy(p: Piece, tail: number, k: number): Fault | null {
+  if (!tail || !p.chain) return null;
+  const kept = p.kept ?? [];
+  if (k + 1 + tail > p.chain && kept.every((a) => a <= k)) return "longer";
+  if (p.chain - k + tail <= p.chain || !kept.every((a) => a >= k)) return null;
+  return p.join && p.tail && !k ? "branched" : "longer";
+}
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
 
 /**
@@ -464,9 +480,8 @@ export class Builder {
       const onN = choices(letters.map((a) => Math.floor(p.atoms[a].h / order)), item.n).map((w) => this.joined(p, q, w.map((k) => letters[k]), item, ["place"]));
       if (!ways.length && !onN.length) this.stop(say.nowhere(this.said(item.from, item.to), on), item);
       return this.few([...onN, ...this.few(ways).map((w) => {
-        // (a chain on a chain that would have been counted with it: the longest one is the parent, P-44.3)
-        const longer = q.tail > 0 && p.chain > 0 && w.some((k) => Math.max(k + 1, p.chain - k) + q.tail > p.chain);
-        return this.joined(p, q, w.map((k) => open[k]), item, [...(ways.length > 1 || onN.length ? (["place"] as const) : []), ...(longer ? (["longer"] as const) : [])]);
+        const chained = w.map((k) => longerBy(p, q.tail, k));
+        return this.joined(p, q, w.map((k) => open[k]), item, [...(ways.length > 1 || onN.length ? (["place"] as const) : []), ...chained.flatMap((f) => (f ? [f] : []))]);
       })]);
     });
   }
@@ -608,7 +623,7 @@ export class Builder {
   }
 
   /** A chain or ring with its atoms that are not carbon, where the name puts them; each way where it does not say. */
-  private mixed(base: { size: number; ring: boolean; atoms: Ending[]; cage?: Cage }, core: Group["core"]): Bare[] {
+  private mixed(base: { size: number; ring: boolean; atoms: Ending[]; ending?: Row; cage?: Cage }, core: Group["core"]): Bare[] {
     const { size, ring, atoms } = base;
     const all = atoms.flatMap((a) => Array.from({ length: a.n }, (_, k) => ({ el: fragmentOf(a.row).atoms[0].el, locant: a.locants?.[k] })));
     const on = this.said(core.from, core.to);
@@ -625,6 +640,19 @@ export class Builder {
       ways = [els];
     } else ways = ring && !base.cage && all.every((a) => !a.locant) ? this.few(arrangements(size, all.map((a) => a.el))) : [];
     if (!ways.length || size < 3 && ring) this.stop(say.nowhere(on.slice(0, 24), on), core);
+    if (ring && ways.length && !all.some((a) => a.locant)) {
+      // (a halogen has one bond: a ring holds one only where its name says of more, P-14.1.3)
+      if (!core.high && all.some((a) => bondsOf(a.el) === 1)) this.stop(say.halogenInRing(on), core);
+      // (the places may be left out only where there is no choice, P-22.2.2.1.7: nobody means all eight rings of "tetrazocane")
+      const mancude = !!base.ending && !base.ending.full;
+      // (the ending says there is a double bond: "pentathiepine" has its two carbons side by side)
+      const held = mancude ? ways.filter((els) => els.some((el, i) => bondsOf(el) > 2 && bondsOf(els[(i + 1) % size]) > 2)) : ways;
+      if (all.length > 3 && held.length > 1) {
+        const meant = RINGS_MEANT.find((r) => r.size === size && r.atoms === all.map((a) => a.el).join(""));
+        if (!meant || !mancude) this.stop(say.placesNeeded(on, all.length), core);
+        ways = ways.filter((els) => els.every((el, i) => (el !== "C") === meant!.places.includes(i + 1)));
+      }
+    }
     return ways.map((els) => bare(els, base.cage ? base.cage.bonds : round(size, ring)));
   }
 
@@ -800,6 +828,7 @@ export class Builder {
         this.take(out, b.b, more, core, "");
         out.bonds[i] = { ...b, order: b.order + more };
       }
+      if (out.chain) out.kept = [...(out.kept ?? []), ...bonds.flatMap((i) => [out.bonds[i].a, out.bonds[i].b])];
       return { ...out, faults: withFault(out.faults, ...faults) };
     };
     if (e.locants)
@@ -866,6 +895,7 @@ export class Builder {
     return ways.map((way) => {
       const out = copy(p);
       const fault: Fault[] = ways.length > 1 ? ["place"] : [];
+      if (out.chain) out.kept = [...(out.kept ?? []), ...way];
       if (several) {
         // ("estra-1,3,5(10)-triene-3,17beta-diyl diacetate": the side of each is said of what will be there)
         way.forEach((a, k) => {

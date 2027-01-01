@@ -219,8 +219,28 @@ const IONS: Row[] = [
   old("sulfonium", "functional", "[SH3+]", "P-73.1.1.1", ["S"], { ion: "cation" }),
 ];
 
-/** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea; a fungicide and the ketones of dithiane). */
-export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine", "dithianone", "siloxane", "silazane", ...SEVERAL]);
+/** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea). */
+export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine", "siloxane", "silazane", ...SEVERAL]);
+const ETHANOLS = ["chloro", "bromo", "fluoro", "iodo", "mercapto", "methoxy", "ethoxy", "butoxy", "phenoxy", "amino"].map((w) => [`${w}ethanol`, `2-${w}ethan-1-ol`]);
+const TRIHALO = ["fluoro", "chloro", "bromo"].map((w) => [`tri${w}ethanol`, `2,2,2-tri${w}ethan-1-ol`]);
+/**
+ * Names without places that are in general use for one of the compounds they can mean (P-14.3.4): that one is given first, and the others after it. And
+ * words of the rules for rings that are better known as something else: "thioxolone" is the drug first, and then the ketones of oxathiole.
+ */
+export const MEANT_FIRST: Readonly<Record<string, string>> = {
+  ...Object.fromEntries([...ETHANOLS, ...TRIHALO]),
+  ethanediol: "ethane-1,2-diol", ethanedithiol: "ethane-1,2-dithiol", ethanediamine: "ethane-1,2-diamine", dimethoxyethane: "1,2-dimethoxyethane", dichloroethane: "1,2-dichloroethane", dibromoethane: "1,2-dibromoethane", tetrachloroethane: "1,1,2,2-tetrachloroethane",
+  butanediol: "butane-1,4-diol", hexanediol: "hexane-1,6-diol", methylpentanediol: "2-methylpentane-2,4-diol", butanediamine: "butane-1,4-diamine", diaminobutane: "butane-1,4-diamine", hexanediamine: "hexane-1,6-diamine", diaminohexane: "hexane-1,6-diamine",
+  methoxypropanol: "1-methoxypropan-2-ol", dimethoxypropane: "2,2-dimethoxypropane", dihydroxyacetone: "1,3-dihydroxyacetone", trimethylpentane: "2,2,4-trimethylpentane", methylbutadiene: "2-methylbuta-1,3-diene",
+  dinitrophenol: "2,4-dinitrophenol", trinitrophenol: "2,4,6-trinitrophenol", dinitrotoluene: "2,4-dinitrotoluene", trinitrotoluene: "2,4,6-trinitrotoluene", trinitrobenzene: "1,3,5-trinitrobenzene", dinitrophenylhydrazine: "(2,4-dinitrophenyl)hydrazine", dinitrofluorobenzene: "1-fluoro-2,4-dinitrobenzene", fluorodinitrobenzene: "1-fluoro-2,4-dinitrobenzene",
+  "dichlorophenoxyacetic acid": "(2,4-dichlorophenoxy)acetic acid", "trichlorophenoxyacetic acid": "(2,4,5-trichlorophenoxy)acetic acid", hydroxyquinoline: "quinolin-8-ol", dimethylaminopyridine: "4-(dimethylamino)pyridine", tetramethylpiperidine: "2,2,6,6-tetramethylpiperidine",
+  dioxolane: "1,3-dioxolane", dioxane: "1,4-dioxane", trioxane: "1,3,5-trioxane", trithiane: "1,3,5-trithiane", trichlorotriazine: "2,4,6-trichloro-1,3,5-triazine", triaminotriazine: "1,3,5-triazine-2,4,6-triamine",
+  aminotriazole: "1H-1,2,4-triazol-3-amine", aminotetrazole: "1H-tetrazol-5-amine", phenylmercaptotetrazole: "1-phenyl-1H-tetrazole-5-thiol", "triphenyltetrazolium chloride": "2,3,5-triphenyl-2H-tetrazol-3-ium chloride",
+  methylthioadenosine: "5'-S-methyl-5'-thioadenosine", ribosylthymidine: "5-methyluridine",
+  methyllysine: "N6-methyllysine", dimethyllysine: "N6,N6-dimethyllysine", acetyllysine: "N6-acetyllysine", nitroarginine: "Nomega-nitroarginine", farnesylcysteine: "S-farnesylcysteine", geranylgeranylcysteine: "S-geranylgeranylcysteine",
+  phenylethanolamine: "2-amino-1-phenylethan-1-ol", "n-methylphenylethanolamine": "2-(methylamino)-1-phenylethan-1-ol", chloroethylcyclohexylnitrosourea: "lomustine", phenylmethylpyrazolone: "5-methyl-2-phenyl-2,4-dihydro-3H-pyrazol-3-one", "octyl methoxycinnamate": "2-ethylhexyl 4-methoxycinnamate",
+  trioxazine: "trimetozine", thioxolone: "tioxolone", dithianone: "dithianon",
+};
 /** A group and "thio" with no bracket, before a name whose oxygen "thio" changes too: "propylthiouracil" is propyl on thiouracil, and could be propylthio on uracil (P-16.5.1.1). */
 export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thio(?:uracil|urea|formamide|acetamide|benzamide)/;
 

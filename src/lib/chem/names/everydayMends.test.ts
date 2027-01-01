@@ -78,7 +78,6 @@ describe("names that say one compound and gave another", () => {
   ])("%s is %s", (name, as) => expect(first(name)).toBe(first(as)));
 
   it("puts nothing on the places of lycopene that hold no hydrogen", () => expect(all("1-hydroxylycopene")).toEqual([]));
-  it("says no one compound for dithianone", () => expect(all("dithianone")).toEqual([]));
 
   // P-65.6.2.1: a cation and an anion are a salt; the ester of choline is the other meaning
   it.each([

@@ -21,7 +21,7 @@ import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { sugarNamed } from "./sugars";
 import { ALKALOIDS } from "./table/alkaloids";
-import { THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
+import { MEANT_FIRST, THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
@@ -43,7 +43,16 @@ export function readName(typed: string): NameRead {
 }
 const sayingGroups = (input: IdentityInput) => ({ input, smiles: smilesOf(input) });
 
+/** Every reading, and before them what the name is in general use for, where the table says that. */
 function readWhole(typed: string): NameRead {
+  const low = textOf(typed.trim()).low;
+  const known = Object.prototype.hasOwnProperty.call(MEANT_FIRST, low) ? readWhole(MEANT_FIRST[low]) : null;
+  const all = readGiven(typed);
+  if (!known || "stopped" in known) return all;
+  return { readings: eachOnce([...known.readings, ...("stopped" in all ? [] : all.readings)].map((r) => r.input)) };
+}
+
+function readGiven(typed: string): NameRead {
   const lead = typed.length - typed.trimStart().length;
   const name = typed.trim();
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at: at + lead, to: to + lead } });
@@ -197,10 +206,12 @@ function byTheRules(pieces: Piece[]): Piece[] {
   const word = is("word");
   // (a number before a word in use is that word's: "3-chloroacetylacetone")
   if (word.length && !word.some((p) => p.faults.has("place"))) return word;
+  const after = (fault: Fault) => (all: Piece[]) => [all.filter((p) => !p.faults.has(fault)), all.filter((p) => p.faults.has(fault))];
   // (and of each, the groups that stand in a row without brackets each on the next one before all on the parent)
-  return [is("apart", "word"), kept.filter((p) => !["apart", "word", "beside"].some((f) => p.faults.has(f as Fault))), is("beside")]
-    .flatMap((all) => [all.filter((p) => !p.faults.has("strung")), all.filter((p) => p.faults.has("strung"))])
+  const meant = [is("apart", "word"), kept.filter((p) => !["apart", "word", "beside"].some((f) => p.faults.has(f as Fault))), is("beside")]
+    .flatMap(after("strung"))
     .flatMap(narrowed);
+  return after("branched")(meant).flat();
 }
 
 function bracketFault(text: string, name: string): { said: string; at: number; to: number } | null {
