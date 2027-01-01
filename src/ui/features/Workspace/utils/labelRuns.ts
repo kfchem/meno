@@ -64,7 +64,7 @@ export function lettersApart(texts: readonly TextItem[], set: LabelSet, of: Weak
     if (!t.by) return put(t, "", i);
     if (!t.text.trim()) return put(t, BLANK, i);
     // (letters that stand nearer one another for being set together - AV - are drawn together)
-    const kerned = (r: { text: string }) => {
+    const kerned = (r: { text: string } & Parameters<typeof runFont>[0]) => {
       const font = runFont(r, set);
       return letterPlaces(font, r.text).some((at, k) => Math.abs(at - letterPlaces({ advance: font.advance }, r.text)[k]) > 1e-6);
     };

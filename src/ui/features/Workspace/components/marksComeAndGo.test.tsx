@@ -108,7 +108,7 @@ describe("the page's marks come and go eased", () => {
 
   it("given another colour alone, an arrow and a shape's line stay as they are drawn, whole, their colour going over evenly", async () => {
     const p = await page();
-    const [arrow, shape] = [p.st().addArrow(0, 0), p.st().addShape(RECT)];
+    const [arrow, shape] = [p.st().addArrow(0, 0), p.st().addShape(RECT)!];
     await p.after(() => undefined);
     const reds = () => {
       const out: number[] = [];
@@ -140,14 +140,14 @@ describe("the page's marks come and go eased", () => {
 
   it("a fill given to a shape is painted before its line, on its way and there: opaque ink is painted in the order its materials were made", async () => {
     const p = await page();
-    const id = p.st().addShape(RECT);
+    const id = p.st().addShape(RECT)!;
     await p.after(() => undefined);
     const order = () => {
       const out: { z: number; made: number }[] = [];
       p.three.scene.updateMatrixWorld(true);
       p.three.scene.traverseVisible((o) => {
         const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-        if (m.isMesh && m.geometry.attributes.position?.count && m.material.opacity > 0) out.push({ z: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).z, made: m.material.id });
+        if (m.isMesh && m.geometry.attributes.position?.count && m.material.opacity > 0) out.push({ z: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).z, made: (m.material as THREE.Material & { id: number }).id });
       });
       return out.sort((a, b) => a.z - b.z).map((x) => x.made);
     };
