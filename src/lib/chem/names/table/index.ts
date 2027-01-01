@@ -7,6 +7,7 @@ import { PREFIXES, SUFFIXES } from "./groups";
 import { HYDROHALIDES, IONS, SIMPLE_IONS } from "./ions";
 import { OTHERS } from "./others";
 import { CONJUNCTIVE } from "./conjunctive";
+import { BASES } from "./nucleosides";
 import { NUMBERS } from "./numbers";
 import { PARENTS, FREE_VALENCES } from "./parents";
 import { BOTTLES } from "./bottles";
@@ -19,4 +20,4 @@ import { NATURAL_PARENTS } from "./naturalParents";
 import { STEREOPARENTS } from "./stereoparents";
 
 /** Every word of nomenclature Meno knows. */
-export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...CONJUNCTIVE, ...STEREO, ...STEREOPARENTS, ...NATURAL_PARENTS, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...CAGES, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY, ...REAGENTS, ...BOTTLES, ...PROTECTING, ...OTHERS, ...JOINING];
+export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...CONJUNCTIVE, ...STEREO, ...STEREOPARENTS, ...NATURAL_PARENTS, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...BASES, ...CAGES, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...AMINO_ACIDS, ...KEPT_PREFIXES, ...CLASSES, ...SIMPLE_IONS, ...HYDROHALIDES, ...IONS, ...EVERYDAY, ...REAGENTS, ...BOTTLES, ...PROTECTING, ...OTHERS, ...JOINING];

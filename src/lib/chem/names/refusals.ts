@@ -66,6 +66,10 @@ export const sugarOpen = (name: string) => `${quoted(name)} is said to be a chai
 export const sugarPlaces = (group: string, name: string) => `${quoted(group)} is named for another number of places than it is given in ${quoted(name)}.`;
 export const sugarDeoxy = (group: string, locant: string, name: string) => `${quoted(group)} at ${locant} of ${quoted(name)} needs "deoxy" there, or an O before it.`;
 export const sugarAnomer = (name: string) => `The centre that alpha and beta of ${quoted(name)} are told by is not there.`;
+export const nucleosideGroup = (name: string) => `What stands on the nucleoside of ${quoted(name)} is not read: its sugar's places have primes, its base's none.`;
+export const nucleosideEster = (name: string) => `The ester of ${quoted(name)} is named for another number of places than it is given.`;
+export const nucleotidePlace = (name: string) => `${quoted(name)} does not say which OH the phosphate is on: "3'-" or "5'-" before it does.`;
+export const nucleotideHydrogens = (name: string) => `The hydrogens of ${quoted(name)} are not those of its phosphate, or may be on more than one of its oxygens.`;
 export const noSteroid = "Meno finds no steroid's skeleton in this structure.";
 export const openCentre = (locant: string) => `A steroid's name states the configuration at ${locant}, and the structure does not.`;
 export const mirrored = "This is the mirror image of a steroid, whose name (ent-) Meno does not write.";
