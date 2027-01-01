@@ -21,6 +21,7 @@ export const PREFIXES: Row[] = [
   prefix("oxo", "*=O", "P-35.2.1"),
   prefix("amino", "*N", "P-35.2.1", "preferred", { locants: ["N"] }),
   prefix("hydrazinyl", "*NN", "P-68.3.1.2.1", "preferred", { locants: ["1", "2"] }),
+  prefix("hydrazin-1-yl", "*NN", "P-14.3.4.4", "general", { locants: ["1", "2"] }),
   prefix("hydrazinylidene", "*=NN", "P-68.3.1.2.1", "preferred", { locants: ["", "2"] }),
   prefix("imino", "*=N", "P-35.2.1", "preferred", { locants: ["N"] }),
   prefix("cyano", "*C#N", "P-35.2.1"),
