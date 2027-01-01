@@ -79,7 +79,7 @@ const NONE: readonly (readonly [says: string, smiles: string])[] = [
   ["N-glycosides", "O1[C@@H](N2C=CC(=O)NC2=O)[C@H](O)[C@H](O)[C@H]1CO"],
   ["senior group", "O1[C@@H](OC2=CC=C(C(C)=O)C=C2)[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO"],
   ["acetal", "O1[C@H](OC)[C@H](O)[C@@H](O)[C@H](O[C@H](C3=CC=CC=C3)O2)[C@H]1C2"],
-  ["finds no steroid", "C1CCCCC1CC(C)CO"],
+  ["finds neither a steroid", "C1CCCCC1CC(C)CO"],
 ];
 describe("a sugar's name written", () => {
   it.each(KNOWN)("%s", (name, smiles) => {

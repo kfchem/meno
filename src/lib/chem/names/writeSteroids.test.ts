@@ -82,5 +82,5 @@ describe("a steroid's name written", () => {
     expect("stopped" in r ? r.stopped.said : r.readings.map((x) => x.identity)).toEqual([identity(m).text]);
   });
   it("is beside the systematic name, which stays", () => expect(writeName(cipInput("CC(=O)O"))).toMatchObject({ name: "acetic acid" }));
-  it("is none for what is no steroid", () => expect(written(cipInput("C1CCCCC1"))).toMatch(/^none: Meno finds no steroid/));
+  it("is none for what is no steroid", () => expect(written(cipInput("C1CCCCC1"))).toMatch(/^none: Meno finds neither a steroid/));
 });
