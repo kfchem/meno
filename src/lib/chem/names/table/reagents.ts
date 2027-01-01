@@ -63,6 +63,8 @@ const OTHERS: Row[] = [
   // (older: boronic acid as an ending, P-68.1.4.1)
   old("boronic acid", "suffix", "*B(O)O", "P-68.1.4.1"),
   whole("phosphonoacetic acid", "OC(=O)CP(=O)(O)O", "P-65.1.2.4"),
+  whole("2-phosphonopropionat(e)", "OC(=O)C(C)P(=O)(O)O", "P-65.6.3.3.2", undefined, { ester: true }),
+  whole("dansyl chlorid(e)", "CN(C)C1=CC=CC2=C1C=CC=C2S(=O)(=O)Cl", "P-65.5.1"),
   whole("phosphonoacetat(e)", "OC(=O)CP(=O)(O)O", "P-65.6.3.3.2", undefined, { ester: true }),
   // (on a bottle the ester of diphenyl phosphate; by its words, two phenyl groups on phosphorus: both are read)
   whole("diphenylphosphoryl azid(e)", `O=P(N=[N+]=[N-])(O${RING})O${RING.replace(/1/g, "2")}`, "P-67.1.2.5"),

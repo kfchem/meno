@@ -96,7 +96,7 @@ export const KEPT_ACIDS: Row[] = ACIDS.flatMap(([stem, rest, locants, rule, stat
   row(`${stem}ic acid`, "functional", `O${rest}`, rule, status, ["", ...locants], more),
   // (tartrate is the one that is not its acid's stem)
   row(`${stem === "tartar" ? "tartr" : stem}at(e)`, "functional", `O${rest}`, "P-65.6.3.2.1", status, ["", ...locants], { ...more, ester: true }),
-  ...(acyl ? [row(acyl, "prefix", `*${rest}`, status === "preferred" ? "P-65.1.7.2" : "P-65.1.7.3.1", status, locants, more)] : []),
+  ...(acyl ? [row(acyl, "prefix", `*${rest}`, status === "preferred" ? "P-65.1.7.2" : "P-65.1.7.3.1", status, locants, { ...more, acyl: true })] : []),
 ]);
 
 /** The esters of nitric and nitrous acid (P-67.1.3.2). */

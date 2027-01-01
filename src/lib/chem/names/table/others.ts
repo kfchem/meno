@@ -53,6 +53,10 @@ const ACIDS: Row[] = ([
   ["phosphorodiamidic acid", "phosphorodiamidat(e)", "O=P(O)(N)N", ["", "", "", "N", "N'"]],
   ["phosphonochloridic acid", "phosphonochloridat(e)", "O=[PH](O)Cl", ["", "P", "", ""]],
   ["phosphonamidic acid", "phosphonamidat(e)", "O=[PH](O)N", ["", "P", "", "N"]],
+  // (the halogen as a prefix, as in older names; only read)
+  ["", "chlorophosphat(e)", "O=P(O)(O)Cl", undefined],
+  ["", "dichlorophosphat(e)", "O=P(O)(Cl)Cl", undefined],
+  ["", "fluorophosphat(e)", "O=P(O)(O)F", undefined],
   ["", "phosphorothioat(e)", "S=P(O)(O)O", ["", "", "O", "O", "O"]],
 ] as [string, string, string, string[] | undefined][]).flatMap(([acid, ester, s, l]) => [
   ...(acid ? [row(acid, "functional", s, acid.startsWith("bor") ? "P-68.1.4.1" : /^phosphor(o|a)|^phosphon(o|a)[a-z]+idic/.test(acid) && acid !== "phosphorous acid" ? "P-67.1.2.4" : "P-67.1.1", "general", l)] : []),

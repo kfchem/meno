@@ -119,6 +119,8 @@ export type Row = {
   onRing?: true;
   /** The letters of a group that protects nitrogen, read on an amino acid only. */
   onAmino?: true;
+  /** An acyl group of an acid that keeps its name (P-65.1.7.2, P-65.1.7.3.1). */
+  acyl?: true;
   /** A numerical term that stands only inside a longer one, or never begins one (P-14.2.1.1.1). */
   joined?: "only" | "never";
   /** How many groups it has to have on it, its free valence not counted: "phosphoryl" two, "tin hydride" three. */
