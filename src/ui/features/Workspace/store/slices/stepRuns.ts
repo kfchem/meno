@@ -480,8 +480,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const keys = step.kind === "as-conformers";
       const { molecules, holds } = input3d;
       const asked = async (_known: (n: number) => void, left: AbortSignal) => {
-        if (stereo) await perceiveStereo(setEntries(molecules, holds), askerFor());
         if (keys) await compoundKeysAsked(setEntries(molecules, holds), left);
+        if (stereo) await perceiveStereo(setEntries(molecules, holds), askerFor());
       };
       if ((stereo || keys) && !(await askedFirst(id, at, 0, asked))) return;
     }

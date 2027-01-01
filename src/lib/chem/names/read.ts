@@ -90,8 +90,8 @@ function bracketFault(text: string, name: string): { said: string; at: number; t
 
 function smilesOf(input: IdentityInput): string {
   return smilesWritten(
-    input.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: a.tetra } : {}) })),
-    input.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: b.stereo } : {}) })),
+    input.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
+    input.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: { refs: [b.stereo.refs[0], b.stereo.refs[1]], cis: b.stereo.cis } } : {}) })),
   ).text;
 }
 

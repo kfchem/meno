@@ -1363,6 +1363,18 @@ a page of its spread is selected alone by a click (docs/PDF.md).
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 
+**A name typed or pasted.** What nothing else in Quick Add's field reads, and
+is more like a name than anything else (chem/namesTyped `mayBeName`), is read
+by Meno itself (docs/NAMES.md) once the keys have rested, in the worker that
+looks for patterns: no plugin, nothing sent. Each compound the name can be of
+is a row with its drawing and formula, before the look-up, and of several none
+is chosen for the chemist: a click or the arrow keys choose; Enter pressed earlier waits for the reading, and draws only where
+there is one compound. A name read in part says quietly where it stopped.
+Pasted on the page, one name is put down as a SMILES is; names on several
+lines, or one name of several compounds, are shown in the list a list of
+SMILES is. *Draw as structure* opens the field, so it reads the same. A label,
+a formula, a dictionary's name and a SMILES stay what they were.
+
 **Quick Add's field by Space** (the maintainer, 2026-11-29). Space pressed
 twice - two key-downs, the key up between, the second within `TWICE_MS`
 (400 ms, a chosen value: about a desktop's double-click) of the first, no
@@ -1883,7 +1895,8 @@ has nothing that only a SMILES is written with, as "=" or an atom in
 brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
 its reader reads, "It could not be laid out." is said under the field. A
 plugin chosen for SMILES in Settings reads and draws it in Meno's place,
-and why it did not is said there by its name. Where a plugin,
+and why it did not is said there by its name - but of a name with a slip,
+which is no SMILES to either, that Meno has no compound by it. Where a plugin,
 or what runs it, fails - one that looks a name up, or one being set up -
 the words say what could not be done and what truly can be, by what kind
 of failure it was (lib/plugins/failureSaid `failureKind`): no answer in
@@ -3389,6 +3402,10 @@ V, as everywhere, and the same from the menus.
   *Select all*, with the canvas's own items under them (the table of
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as
   SMILES*, and *Paste* when it was opened on empty space.
+
+Each compound a name can be of has a row of its own over the field's width: its drawing, the name Meno writes for it, whole, and its formula; past eight it is said how many more there are. A paste waits at most 300 ms for a name to be read; then it is words, and nothing is said of a compound missing.
+
+*Copy as name*, under *Copy as SMILES*, copies the names of the structures selected, one a line in the order of the SMILES. Under the item stands, once it is known, that a name is right but may not be the preferred one, or why there is none; where one of several structures has no name, none is copied. It puts no R or S on the drawing.
 
 ## Who does what
 

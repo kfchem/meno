@@ -45,6 +45,7 @@ export const KEPT: Row[] = [
   row("formaldehyde", "functional", "O=C", "P-66.6.1.2.1", "preferred", undefined, none),
   row("acetaldehyde", "functional", "O=CC", "P-66.6.1.2.1", "preferred", ["", "", "2"]),
   row("benzaldehyde", "functional", `O=C${RING}`, "P-66.6.1.2.1", "preferred", ["", "", ...SIX]),
+  row("methanediimin(e)", "functional", "N=C=N", "P-62.3.1.4", "preferred", ["N", "", "N'"]),
   row("urea", "functional", "NC(=O)N", "P-66.1.6.1.1.1", "preferred", ["N", "", "", "N'"]),
   // (what may be put on these is not built: whole as they stand)
   row("guanidin(e)", "functional", "NC(=N)N", "P-34.1.1.5", "preferred"),
@@ -58,6 +59,7 @@ type Acid = [stem: string, rest: string, locants: readonly string[], rule: strin
 const ACIDS: Acid[] = [
   ["acet", "C(=O)C", ["", "", "2"], "P-65.1.1.1", "preferred", "acetyl"],
   ["benzo", `C(=O)${RING}`, ["", "", ...SIX], "P-65.1.1.1", "preferred", "benzoyl"],
+  ["carbonocyanid", "C(=O)C#N", ["", "", "", ""], "P-65.2.1.4", "preferred", null],
   ["form", "C=O", ["", ""], "P-65.1.1.1", "preferred", null, listed],
   ["oxal", "C(=O)C(=O)O", ["", "", "", "", ""], "P-65.1.1.1", "preferred", null],
   ["oxam", "C(=O)C(=O)N", ["", "", "", "", "N"], "P-65.1.1.1", "preferred", "oxamoyl"],
@@ -96,6 +98,12 @@ export const KEPT_ACIDS: Row[] = ACIDS.flatMap(([stem, rest, locants, rule, stat
   row(`${stem === "tartar" ? "tartr" : stem}at(e)`, "functional", `O${rest}`, "P-65.6.3.2.1", status, ["", ...locants], { ...more, ester: true }),
   ...(acyl ? [row(acyl, "prefix", `*${rest}`, status === "preferred" ? "P-65.1.7.2" : "P-65.1.7.3.1", status, locants, more)] : []),
 ]);
+
+/** The esters of nitric and nitrous acid (P-67.1.3.2). */
+export const NITRIC_ESTERS: Row[] = [
+  row("nitrat(e)", "functional", "O[N+](=O)[O-]", "P-67.1.3.2", "preferred", ["", "", "", ""], { ester: true }),
+  row("nitrit(e)", "functional", "ON=O", "P-67.1.3.2", "preferred", ["", "", ""], { ester: true }),
+];
 
 /** Groups that keep a name of their own (P-29.6, P-62.2.1.1.1, P-65.6.3.2.3). */
 export const KEPT_PREFIXES: Row[] = [

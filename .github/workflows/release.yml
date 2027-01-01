@@ -91,6 +91,20 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           workspaces: src-tauri
+      # With Apple's Developer ID certificate in the repository's secrets, the
+      # app is signed with it and notarized; without, signed ad hoc as before
+      # (docs/RELEASING.md, The Mac).
+      - name: What the app is signed with
+        id: signing
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: bash scripts/mac/signing.sh
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -103,12 +117,22 @@ jobs:
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
-          # Signed ad hoc (signingIdentity "-"), the whole bundle: not with
-          # Apple's Developer ID, which is not taken up yet - macOS asks once
-          # before opening Meno. Left with only the linker's signature on its
-          # executable, the bundle would be refused as damaged instead, with
-          # no way to open it. See docs/RELEASING.md, The Mac.
-          args: --bundles app,dmg --config {"bundle":{"createUpdaterArtifacts":true,"macOS":{"signingIdentity":"-"}}}
+          # Signed with the Developer ID and notarized where the certificate is
+          # given; else ad hoc (signingIdentity "-"), the whole bundle: macOS
+          # asks once before opening Meno, and a bundle left with only the
+          # linker's signature on its executable would be refused as damaged
+          # with no way to open it (scripts/release-config.mjs,
+          # docs/RELEASING.md, The Mac).
+          args: --bundles app,dmg --config .release-config.json
+      # Held to what a Mac asks of a notarized app, its disk image notarized as
+      # well and put in the draft in place of the one the build uploaded.
+      - name: The app and its disk image are signed and notarized
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bash scripts/mac/signed.sh src-tauri/target/release/bundle
+          gh release upload "$GITHUB_REF_NAME" src-tauri/target/release/bundle/dmg/*.dmg --clobber
       # (the same check as Windows'; macOS's base64 takes the file on stdin)
       - name: The update is signed for this version
         run: |

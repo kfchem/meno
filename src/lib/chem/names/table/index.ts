@@ -2,9 +2,9 @@ import { FUSED } from "./fused";
 import { PREFIXES, SUFFIXES } from "./groups";
 import { NUMBERS } from "./numbers";
 import { PARENTS, FREE_VALENCES } from "./parents";
-import { CLASSES, KEPT, KEPT_ACIDS, KEPT_PREFIXES } from "./retained";
+import { CLASSES, KEPT, KEPT_ACIDS, KEPT_PREFIXES, NITRIC_ESTERS } from "./retained";
 import { ATOMS, RINGS, STEMS } from "./rings";
 import { STEREO } from "./stereo";
 
 /** Every word of nomenclature Meno knows. */
-export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...STEREO, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...KEPT, ...KEPT_ACIDS, ...KEPT_PREFIXES, ...CLASSES];
+export const TABLE = [...NUMBERS, ...PARENTS, ...FREE_VALENCES, ...PREFIXES, ...SUFFIXES, ...STEREO, ...ATOMS, ...STEMS, ...RINGS, ...FUSED, ...KEPT, ...KEPT_ACIDS, ...NITRIC_ESTERS, ...KEPT_PREFIXES, ...CLASSES];

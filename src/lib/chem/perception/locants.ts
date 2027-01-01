@@ -1290,7 +1290,8 @@ function assemblyCandidates(c: Ctx, parts: readonly number[][], systems: readonl
 
 /**
  * A unit numbered by its own rules (A4) and then A5, within the molecule: `parent` is the set whose hanging atoms count as its substituents.
- * `attach`, for a substituent's unit: its atom of attachment, given the lowest locant its numbering allows (P-29.2) before A5's step 3.
+ * `attach`, for a substituent's unit: its atom of attachment, given the lowest locant its numbering and its ring's
+ * indicated hydrogen allow (P-29.2, P-31.1.4.2.4) before A5's step 3.
  * `link`, for a multiplied parent: the atom the linking group hangs from, as low as its numbering allows (P-15.3.1.3) before A5; `primes`,
  * its primes.
  */
@@ -1315,8 +1316,8 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
     cands = chainCandidates(unit.atoms);
   }
   cands = primed(cands, primes);
-  // (a fused system's indicated hydrogen goes before its free valence, P-31.1.4.2.4: 1H-inden-3-yl, not 3H-inden-1-yl)
-  if (attach != null && mancude && indicated && unit.kind === "ring" && c.systems[unit.ringSystem!].rings.length > 1) {
+  // (a ring's indicated hydrogen goes before its free valence, P-31.1.4.2.4: 1H-pyrazol-5-yl, not 2H-pyrazol-3-yl)
+  if (attach != null && mancude && indicated && unit.kind === "ring") {
     cands = keepLeast(cands, (cd) => indicatedSet(c, unit.atoms, cd, indicated), (p, q) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0));
   }
   if (attach != null && cands.length > 1) cands = keepLeast(cands, (cd) => [keyIn(cd).get(attach)!], compareSets);
@@ -1325,7 +1326,6 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   const holdsPrincipal = !!c.principal?.some((g) => heldIn(c, g, new Set(unit.atoms)) != null);
   if (link != null && cands.length > 1 && !holdsPrincipal) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
   if (ownAll) return { cand: cands[0], own: { atoms: [...cands[0].atoms], why: ownAll }, left: cands };
-  // (a substituent's unit has no indicated-hydrogen step of its own before its free valence: P-29.2 puts the free valence first)
   const r = a5(c, cands, { atoms: unit.atoms, mancude, indicated, parts }, parent, attach != null ? 3 : 1);
   return { cand: r.left[0], own: r.own, left: r.left };
 }

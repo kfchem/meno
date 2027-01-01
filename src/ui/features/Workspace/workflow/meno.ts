@@ -6,7 +6,7 @@
  * it keeps, which it sets aside, and what it found; or why it could not.
  */
 import { speciesOf as speciesBy } from "../../../../lib/io/writers";
-import { stereoIdentity } from "../../../../lib/entry";
+import { stereoIdentity, stereoTellers } from "../../../../lib/entry";
 import { identityAsked } from "../chem/identityOff";
 import type { OptionValues } from "../../../../lib/options";
 import { compoundLetter, entryOfSet, entryState, FINISHED, imaginaryOf, MARKS_UNREAD, recordNumber, type DrawnEntry, type SetEntry } from "./entries";
@@ -68,9 +68,30 @@ export type CalcLevel = Pick<CalcInfo, "program" | "method" | "basis" | "solvati
 /** A Meno step of `kind` on `entries`, of a set that holds `holds`, with its options (over its kind's defaults) - and what their energies are, where it ranks by them (`energiesBy`), and each molecule's, by id, where it compares them across molecules (`energyLevels`). */
 export function runMeno(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, levels?: ReadonlyMap<number, CalcLevel>): Outcome3D {
   if (!entries.length) return { ok: false, said: "Nothing came in" };
+  const two = toldByOne(kind, entries, own);
+  if (two) return two;
   const given = optionsOf(kindInfo(kind).options ?? [], own);
-  return onNamesHeld(given, namesAt(kind, given, entries), (options) => runMenoOn(kind, entries, holds, options, energiesBy, levels));
+  return toldBy(onNamesHeld(given, namesAt(kind, given, entries), (options) => runMenoOn(kind, entries, holds, options, energiesBy, levels)), kind, entries, own);
 }
+
+/** Whether a step of `kind` with these options goes by which stereoisomer each entry is. */
+const goesByStereo = (kind: StepKind, own?: OptionValues): boolean => {
+  const { perceives, perceivesWith, options } = kindInfo(kind);
+  return perceives === "configurations" && (perceivesWith?.(optionsOf(options ?? [], own)) ?? true);
+};
+
+/** Not at all, where a step that goes by which stereoisomer each entry is has them told by more than one - another chosen in Settings, and asked, as it began: keys of two are never compared. */
+function toldByOne(kind: StepKind, entries: readonly SetEntry[], own?: OptionValues): Outcome3D | null {
+  const by = goesByStereo(kind, own) ? stereoTellers(entries) : [];
+  return by.length > 1 ? { ok: false, said: `Which stereoisomer each entry is was told by ${by.join(" and by ")}, which are not compared: run it again` } : null;
+}
+
+/** What it did, saying who told which stereoisomer each entry is where that was a plugin: kept with the result, whoever is chosen after. */
+function toldBy(outcome: Outcome3D, kind: StepKind, entries: readonly SetEntry[], own?: OptionValues): Outcome3D {
+  const [by] = goesByStereo(kind, own) ? stereoTellers(entries) : [];
+  return outcome.ok && by && by !== "Meno" ? { ...outcome, said: `${outcome.said} \u00b7 stereoisomers told apart by ${by}` } : outcome;
+}
+
 /** The options of a step on one input that name a property its entries are read by, as its options stand. */
 const namesAt = (kind: StepKind, o: OptionValues, entries: readonly SetEntry[]): NameOf<string>[] =>
   [
@@ -244,14 +265,19 @@ export function enumerateOutcome(r: Enumerated, entries: readonly DrawnEntry[], 
  * at once. `past`: entries As conformers passes over, asked about.
  */
 export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, how: Turns = {}, levels?: ReadonlyMap<number, CalcLevel>, past?: ReadonlySet<SetEntry>): Promise<Outcome3D | null> {
-  if (kind === "as-conformers" && entries.length) return inTurns((due) => asConformersInTurns(entries, due, past), how);
-  if (kind !== "duplicates" || !entries.length) return runMeno(kind, entries, holds, own, energiesBy, levels);
+  if ((kind !== "duplicates" && kind !== "as-conformers") || !entries.length) return runMeno(kind, entries, holds, own, energiesBy, levels);
+  const by = toldByOne(kind, entries, own);
+  if (by) return by;
+  if (kind === "as-conformers") {
+    const done = await inTurns((due) => asConformersInTurns(entries, due, past), how);
+    return done && toldBy(done, kind, entries, own);
+  }
   const given = optionsOf(kindInfo(kind).options ?? [], own);
   const held = namesHeld(given, namesAt(kind, given, entries));
   if ("why" in held) return { ok: false, said: held.why };
   const options = held.values;
-  const out = await inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
-  return out && withNote(out, readAs(held.read));
+  const done = await inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
+  return done && toldBy(withNote(done, readAs(held.read)), kind, entries, own);
 }
 /**
  * Duplicates on structures drawn done in turns, as on molecules in 3D
