@@ -8,7 +8,7 @@ import { TABLE } from "./table/index";
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
 export type Text = { as: string; low: string };
 
-const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
+const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u2074": "4", "\u2075": "5", "\u2076": "6", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
 
 export function textOf(typed: string): Text {
   const as = Array.from({ length: typed.length }, (_, i) => {

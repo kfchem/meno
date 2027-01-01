@@ -94,6 +94,8 @@ export class Builder {
       for (const item of groups)
         ways = ways.flatMap(({ p: q, left }) => {
           const free = left.slice();
+          // (an acid with S in place of one O: whether the groups are on O or S has to be said, P-67.1.3.2)
+          if (!item.locants && q.esters.some((e) => e.locant === "O")) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
           const named = item.locants?.map((l) => {
             const k = free.findIndex((i) => q.esters[i].locant === l);
             return k < 0 ? this.stop(say.noPlace(l, this.said(on.from, on.to)), item) : free.splice(k, 1)[0];
@@ -113,6 +115,9 @@ export class Builder {
   }
 
   group(g: Group): Piece[] {
+    const filled = "row" in g.core.base ? g.core.base.row.filled : undefined;
+    const count = g.items.reduce((n, i) => n + i.n, 0);
+    if (filled && count !== filled) this.stop(say.groupsForPlaces(count, filled, this.said(g.core.from, g.core.to)), g.core);
     let out = this.core(g);
     if (g.loose) out = out.map((p) => ({ ...p, faults: withFault(p.faults, g.loose!) }));
     // (the places that are given first, so that one left out is sought among those still free)
@@ -471,13 +476,13 @@ function lettered(p: Piece, items: readonly Item[]): Piece {
   return out;
 }
 
-/** The hydroxy groups of an acid that take an ester's groups, with the locant of the ring atom the acid group is on. */
+/** The hydroxy groups of an acid, of carbon or of another atom (P-67.1.1), that take an ester's groups, with the locant of the ring atom the acid group is on. */
 function acidOxygens(f: Fragment): Piece["esters"] {
   const near = (i: number) => f.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
   return f.atoms.flatMap((a, i) => {
     if (a.el !== "O" || !a.h) return [];
     const on = near(i)[0].to;
-    if (!near(on).some((n) => n.order === 2 && f.atoms[n.to].el === "O")) return [];
-    return [{ atom: i, locant: near(on).map((n) => f.atoms[n.to].locant).find((l) => l) ?? "" }];
+    if (f.atoms[on].el === "C" && !near(on).some((n) => n.order === 2 && f.atoms[n.to].el === "O")) return [];
+    return [{ atom: i, locant: f.atoms[i].locant === "O" ? "O" : near(on).map((n) => f.atoms[n.to].locant).find((l) => /^\d/.test(l)) ?? "" }];
   });
 }

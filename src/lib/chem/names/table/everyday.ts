@@ -110,13 +110,10 @@ const ACIDS: Row[] = (
 const OTHER_ACIDS: Row[] = [
   ...["peroxybenzoic acid", "perbenzoic acid"].map((w) => old(w, "functional", `OOC(=O)${RING}`, "P-65.1.4", ["", "", "", "", ...SIX])),
   ...["peroxyacetic acid", "peracetic acid"].map((w) => old(w, "functional", "OOC(=O)C", "P-65.1.4", ["", "", "", "", "2"])),
-  old("boronic acid", "functional", "OBO", "P-68.1.4.1", ["", "B", ""]),
 ];
 
 /** Parents whose atom is not carbon (P-21.1.1), and the metal a group is on (P-69.3). */
 const OTHER_PARENTS: Row[] = [
-  old("silan(e)", "functional", "[SiH4]", "P-21.1.1.1", ["Si"]),
-  ...["phosphin(e)", "phosphan(e)"].map((w) => old(w, "functional", "P", "P-21.1.1.1", ["P"])),
   old("phosphoramid(e)", "functional", "NP(=O)(N)N", "P-67.1.2.6", ["N", "", "", "N'", "N''"]),
   old("lithium", "functional", "[LiH]", "P-69.3", ["*"], { needs: "a group" }),
 ];
@@ -125,8 +122,6 @@ const GROUPS: Row[] = [
   old("vinyl", "prefix", "*C=C", "P-32.3", ["1", "2"]),
   old("allyl", "prefix", "*CC=C", "P-32.3", ["1", "2", "3"]),
   old("propargyl", "prefix", "*CC#C", "P-32.3", undefined, none),
-  old("silyl", "prefix", "*[SiH3]", "P-29.3.1", ["Si"]),
-  ...["phosphino", "phosphanyl"].map((w) => old(w, "prefix", "*P", "P-68.3.2.3.2.2", ["P"])),
   old("hydrazino", "prefix", "*NN", "P-68.3.1.2.1", ["1", "2"]),
   old("diazo", "prefix", "*=[N+]=[N-]", "P-61.4"),
   old("carbohydrazide", "suffix", "*C(=O)NN", "P-66.3.1.1"),
