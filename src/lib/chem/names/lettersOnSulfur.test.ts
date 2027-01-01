@@ -27,7 +27,7 @@ describe("a letter without its place, where sulfur is the one centre", () => {
   ])("%s", (name, smiles) => expect(all(name)).toEqual([by(smiles)]));
   it("is the carbon's where there is one without a letter", () => expect(all("(R)-1-(methylsulfinyl)propan-2-ol")).toEqual([by("C[C@@H](O)CS(C)=O")]));
   it("is the other centre's where a part says its own", () => {
-    expect(all("(S)-N-[(1R)-1-phenylethyl]-2-methylpropane-2-sulfinamide")).toEqual([by("CC(C)(C)[S@@](=O)N[C@H](C)c1ccccc1")].map(() => all("(S)-N-[(R)-1-phenylethyl]-2-methylpropane-2-sulfinamide")[0]));
+    expect(all("(S)-N-[(1R)-1-phenylethyl]-2-methylpropane-2-sulfinamide")).toEqual([by("CC(C)(C)[S@](=O)N[C@H](C)c1ccccc1")]);
     expect(all("(S)-N-[(1R)-1-phenylethyl]-2-bromobutanamide")).toEqual(all("(2S)-2-bromo-N-[(1R)-1-phenylethyl]butanamide"));
   });
   it("says nothing on sulfur with two groups alike", () => expect(all("(S)-dimethyl sulfoxide")[0]).toMatch(/nothing it can say|places|no part/));
