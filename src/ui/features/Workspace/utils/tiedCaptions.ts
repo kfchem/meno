@@ -207,7 +207,7 @@ export function tiedCaptionsSettled<T extends Page>(next: T, before: Page | unde
       if (there) out.push(c);
       else {
         changed = true;
-        const { of: _of, number: _number, ...free } = c;
+        const { of: _of, number: _number, name: _name, ...free } = c;
         out.push(free);
       }
       continue;
@@ -256,7 +256,7 @@ export function wordsNotCutFreed<T extends Page>(next: T, before: Page): T {
   const settled = tiedCaptionsSettled(next, before).captions;
   if (!next.captions || settled?.length === next.captions.length) return next;
   const kept = new Set(settled?.map((c) => c.id));
-  return { ...next, captions: next.captions.map((c) => (kept.has(c.id) ? c : (({ of: _of, number: _number, ...free }) => free)(c))) };
+  return { ...next, captions: next.captions.map((c) => (kept.has(c.id) ? c : (({ of: _of, number: _number, name: _name, ...free }) => free)(c))) };
 }
 
 /** Where the words `c` go as their structure goes from the atoms `wasIds` of `before` to the atoms `nowIds` of `next`. */
@@ -329,16 +329,16 @@ export function tiedAmong(page: Page, ids: ReadonlySet<number>): Caption[] {
 
 /**
  * `c` as the pasted things are numbered: what it belongs to - a drawing's atom by `atom`, a molecule in 3D by `molecule` - free where that
- * did not come along, and then no compound's number; and the compounds its letters are tied to (utils/mentions), the copies' - letters as
+ * did not come along, and then no compound's number nor name; and the compounds its letters are tied to (utils/mentions), the copies' - letters as
  * they read where a compound did not come.
  */
 export function tieRenumbered(words: Caption, atom: (id: number) => number | undefined, molecule: (id: number) => number | undefined): Caption {
   const c = mentionsRenumbered(words, atom);
   if (!c.of) return c;
   const to = "atom" in c.of ? atom(c.of.atom) : molecule(c.of.molecule);
-  const { of, number, ...free } = c;
-  // (a compound's number goes on being its number on the pasted structure; free, words only)
-  return to == null ? free : { ...free, of: "atom" in of ? { atom: to } : { molecule: to }, ...(number && "atom" in of ? { number } : {}) };
+  const { of, number, name, ...free } = c;
+  // (a compound's number goes on being its number on the pasted structure, and a name its name; free, words only)
+  return to == null ? free : { ...free, of: "atom" in of ? { atom: to } : { molecule: to }, ...(number && "atom" in of ? { number } : {}), ...(name && "atom" in of ? { name } : {}) };
 }
 
 /** Whether any of the words' letters are a compound's number, tied to it. */

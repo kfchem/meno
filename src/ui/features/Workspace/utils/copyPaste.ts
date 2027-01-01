@@ -513,8 +513,10 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   const captions = readOnLevels(r.captions, (v): Caption | null => {
     const c = v as Partial<Caption>;
     if (!isEntry(c) || !isNum(c.id) || !isNum(c.x) || !isNum(c.y) || typeof c.text !== "string") return null;
-    // (words without a letter are none - but a table's cells, none of them written in yet)
-    if (!c.text.trim() && !gridRead(c.grid)) return null;
+    const its = isEntry(c.name) ? (c.name as { of?: unknown }).of : null;
+    const follows = typeof its === "string" ? { of: its } : null;
+    // (words without a letter are none - but a table's cells, none of them written in yet, and the name of a structure that has none)
+    if (!c.text.trim() && !gridRead(c.grid) && !(follows && c.of != null)) return null;
     const from = wordsFromOf(c.from);
     // (words over an arrow not there are over none - and so said)
     if (c.arrow != null && !(isNum(c.arrow) && arrowIds.has(c.arrow))) leftOut("captionArrow");
@@ -529,6 +531,8 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         ...(over ? { arrow: c.arrow } : tie ? tie : branchRead(c.branch)),
         // (a compound's number: only of words that belong to a drawing's structure)
         ...(c.number === true && tie?.of && "atom" in tie.of ? { number: true as const, ...paperRead(c.paper) } : {}),
+        // (and a name that follows its structure: ./nameFollows)
+        ...(follows && c.number !== true && tie?.of && "atom" in tie.of ? { name: follows } : {}),
         ...(isNum(c.width) && c.width > 0 ? { width: c.width } : {}),
         ...(c.align === "left" || c.align === "right" || c.align === "justify" ? { align: c.align } : {}),
         ...(from ? { from } : {}),
@@ -565,7 +569,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (words that belong to a molecule in 3D - by its place among those it carries - not there are free)
   for (const [i, c] of captions.entries()) {
     if (c.of && "molecule" in c.of && !(Number.isInteger(c.of.molecule) && c.of.molecule >= 0 && c.of.molecule < molecules3d.length)) {
-      const { of: _of, number: _number, ...free } = c;
+      const { of: _of, number: _number, name: _name, ...free } = c;
       captions[i] = free;
     }
   }

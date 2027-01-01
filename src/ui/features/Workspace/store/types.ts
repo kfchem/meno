@@ -10,6 +10,7 @@ import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
 import type { Numbered } from "../utils/compoundNumbers";
 import type { NumberLeft } from "../utils/mentions";
+import type { NamedHere } from "../utils/nameFollows";
 import type { NumberInWords } from "../utils/numbersLit";
 import type { CompoundRow } from "../utils/compoundSet";
 import type { Talking } from "./slices/conversationsSlice";
@@ -404,6 +405,11 @@ export type Caption = Levelled & {
    * words only.
    */
   number?: true;
+  /**
+   * Belonging to a drawing's structure, they are its name, and follow it (docs/EDITOR-2D.md, *Text*): `of`, the key of the structure
+   * `text` is the name of (utils/nameFollows `keyOf`) - empty where that has none. Typed over or free, they are words only.
+   */
+  name?: { of: string };
   /** What the PDF its structure was put down from numbers the compound by, however it is numbered here (docs/EDITOR-2D.md, *Numbers in words read as compounds'*): by it, words from that PDF name it. */
   paper?: PaperNumber;
   /**
@@ -2535,6 +2541,10 @@ export type EditorState = {
    * step; nothing where there is none.
    */
   numberCompounds: (of: Numbered, from?: number) => void;
+  /** Names put under the structures of the atoms `atom`, each of the structure of the key `key` and following it, where it has none on the page yet: one step (utils/nameFollows). */
+  addNames: (names: readonly NamedHere[]) => void;
+  /** The names that follow the structures of `atoms` taken off the page: one step. */
+  removeNames: (atoms: readonly number[]) => void;
   /** Numbers in words that read as compounds' numbers tied to them, or letters said to be words (utils/numbersFound). */
   tieFound: (found: readonly NumberInWords[]) => void;
   foundAreWords: (at: readonly { caption: number; from: number; to: number }[]) => void;
