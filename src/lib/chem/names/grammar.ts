@@ -31,10 +31,13 @@ export type Item = { from: number; to: number; locants: string[] | null; n: numb
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket"; hydro?: Hydro[] };
-export type Whole = { groups: Item[]; name: Group };
+/** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
+export type Whole = { groups: Item[]; name: Group; free?: true };
 
 /** What ends a core makes of it: something attached to another, an acid that needs its groups named, or a compound. */
-export const roleOf = (c: Core): "substituent" | "ester" | "compound" => {
+export const roleOf = (c: Core): "substituent" | "ester" | "compound" | "cation" | "anion" => {
+  const ion = c.end ? c.end.row.ion : "row" in c.base ? c.base.row.ion : undefined;
+  if (ion) return ion;
   const kind = c.end?.row.kind ?? ("row" in c.base ? c.base.row.kind : "saturated");
   if (!c.end && "row" in c.base && (c.base.row.ester || kind === "class")) return "ester";
   return kind === "valence" || kind === "prefix" || kind === "acyl" ? "substituent" : kind === "ester" ? "ester" : "compound";
@@ -69,18 +72,24 @@ export class Grammar {
     return [...named.map((g) => ({ groups: [], name: g.group })), ...this.esters(0, [])];
   }
 
+  /** An ion of a salt (P-65.6.2, P-73, P-77.1): the whole text is its name. */
+  ion(charge: "cation" | "anion"): Whole[] {
+    const named = this.group(0).filter((g) => g.end === this.low.length && roleOf(g.group.core) === charge).map((g): Whole => ({ groups: [], name: g.group }));
+    return charge === "cation" ? named : [...named, ...this.esters(0, [], true).filter((w) => !("row" in w.name.core.base && w.name.core.base.row.kind === "class")).map((w): Whole => ({ ...w, free: true }))];
+  }
+
   /** The groups of an ester, each a word of its own, then the acid (P-65.6.3.2.1). */
-  private esters(at: number, groups: Item[]): Whole[] {
+  private esters(at: number, groups: Item[], free = false): Whole[] {
     const out: Whole[] = [];
-    if (groups.length)
+    if (groups.length || free)
       for (const g of this.group(at)) if (g.end === this.low.length && roleOf(g.group.core) === "ester") out.push({ groups, name: g.group });
-    for (const t of groups.length ? [{ n: 1, end: at }, ...this.words.times(at)] : [])
+    for (const t of groups.length || free ? [{ n: 1, end: at }, ...this.words.times(at)] : [])
       for (const h of this.words.at(t.end, "acid hydrogen"))
-        if (this.low[h.end] === " ") out.push(...this.esters(h.end + 1, [...groups, { from: at, to: h.end, locants: null, n: t.n, group: "acid hydrogen" }]));
-    for (const { item, end } of this.item(at)) if (this.low[end] === " ") out.push(...this.esters(end + 1, [...groups, item]));
+        if (this.low[h.end] === " ") out.push(...this.esters(h.end + 1, [...groups, { from: at, to: h.end, locants: null, n: t.n, group: "acid hydrogen" }], free));
+    for (const { item, end } of this.item(at)) if (this.low[end] === " ") out.push(...this.esters(end + 1, [...groups, item], free));
     for (const { group, end } of this.group(at))
       if (this.low[end] === " " && roleOf(group.core) === "substituent" && (group.items.length || group.stereo.length || this.words.locants(at)))
-        out.push(...this.esters(end + 1, [...groups, { from: at, to: end, locants: null, n: 1, group }]));
+        out.push(...this.esters(end + 1, [...groups, { from: at, to: end, locants: null, n: 1, group }], free));
     return out;
   }
 
@@ -314,7 +323,7 @@ export class Grammar {
 
   /** A parent as it stands (`whole`: its last vowel is there), and with each suffix or free valence that follows it. */
   private ended(core: Core, at: number, whole: boolean): At<{ core: Core }>[] {
-    const out = this.ending(at, "suffix", "ester", "valence", "acyl").flatMap((e) => (e.ending.row.structure && e.ending.row.kind === "valence" ? [] : [{ end: e.end, core: { ...core, to: e.end, end: e.ending } }]));
+    const out = this.ending(at, "suffix", "ester", "valence", "acyl", "ion").flatMap((e) => (e.ending.row.structure && e.ending.row.kind === "valence" ? [] : [{ end: e.end, core: { ...core, to: e.end, end: e.ending } }]));
     return whole ? [{ end: at, core }, ...out] : out;
   }
 
@@ -323,7 +332,8 @@ export class Grammar {
     if (list) this.reach(list.end);
     const from = list ? list.end : at;
     return [{ n: 1, end: from }, ...this.words.times(from)].flatMap((t) =>
-      this.words.at(t.end, ...kinds).flatMap((f) => {
+      // (the number of an ion's ending has brackets after it: "bis(aminium)", P-73.1.2.1)
+      [...this.words.at(t.end, ...kinds), ...(t.n > 1 && this.low[t.end] === "(" ? this.words.at(t.end + 1, "ion").flatMap((f) => (this.low[f.end] === ")" ? [{ ...f, end: f.end + 1 }] : [])) : [])].flatMap((f) => {
         this.reach(f.end);
         return list && list.locants.length !== t.n ? [] : [{ end: f.end, ending: { row: f.row, n: t.n, locants: list ? list.locants : null, ...(list?.added.length ? { added: list.added } : {}) } }];
       }),

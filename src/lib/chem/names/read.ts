@@ -8,6 +8,7 @@ import { smilesWritten } from "../smiles";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import * as say from "./refusals";
+import { saltRead, type Role } from "./salts";
 import { textOf, Words } from "./words";
 
 export type Reading = { smiles: string; input: IdentityInput; identity: string };
@@ -20,13 +21,35 @@ export function readName(typed: string): NameRead {
   const name = typed.trim();
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at: at + lead, to: to + lead } });
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
-  const words = new Words(textOf(name));
-  const unmatched = bracketFault(words.text.as, name);
+  const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
+  const salt = saltRead(name, (text, role, whole) => {
+    const r = readPart(text, role, whole);
+    return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
+  });
+  const read = !salt ? readPart(name, "compound") : "stopped" in salt ? salt : { readings: eachOnce(salt.ways) };
+  return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
+}
+
+/** The structures as readings, each compound once. */
+function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
+  const readings = new Map<string, Reading>();
+  for (const input of inputs) {
+    const { text } = identity(input);
+    if (!readings.has(text)) readings.set(text, { smiles: smilesOf(input), input, identity: text });
+  }
+  return [...readings.values()];
+}
+
+/** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets. */
+function readPart(name: string, role: Role, plain = false): NameRead {
+  const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
+  const words = new Words(textOf(name));
   const grammar = new Grammar(words);
   let trees: Whole[];
   try {
-    trees = grammar.whole();
+    trees = role === "compound" ? grammar.whole() : grammar.ion(role);
+    if (plain) trees = trees.filter((t) => !t.groups.length && !t.name.items.length);
   } catch (e) {
     if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
     throw e;
@@ -49,13 +72,8 @@ export function readName(typed: string): NameRead {
     }
   };
   const pieces = trees.flatMap((t) => settled(tried(() => builder.whole(t)), trees.length > 1));
-  const readings = new Map<string, Reading>();
-  for (const p of byTheRules(pieces))
-    for (const input of tried(() => [configured(p, name)])) {
-      const { text } = identity(input);
-      if (!readings.has(text)) readings.set(text, { smiles: smilesOf(input), input, identity: text });
-    }
-  if (readings.size) return { readings: [...readings.values()] };
+  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(p, name)])));
+  if (readings.length) return { readings };
   const e = why! as NotBuilt;
   return stopped(e.message, e.at, e.to);
 }

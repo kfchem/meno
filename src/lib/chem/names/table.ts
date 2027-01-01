@@ -51,6 +51,11 @@ export type Kind =
   | "suffix"
   /** An acid whose hydrogen a group named before it takes: the functional class name of an ester. */
   | "ester"
+  /** An ion of a salt that is not organic, and an acid of a halogen named after its base (P-77.1). */
+  | "salt"
+  | "hydrohalide"
+  /** The ending of an ion: with a `structure` its group, without one a hydron put on the parent. */
+  | "ion"
   /** A word about the configuration. */
   | "stereo";
 
@@ -78,6 +83,8 @@ export type Row = {
   ester?: true;
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;
+  /** It is, or makes of its parent, an ion: read in a salt only. */
+  ion?: "cation" | "anion";
   /** Other locants an atom is given: each with the one it stands for. */
   also?: Readonly<Record<string, string>>;
   /** The configuration the word itself says: "2E". */

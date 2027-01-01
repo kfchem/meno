@@ -81,13 +81,13 @@ export class Builder {
     throw new NotBuilt(said, x.from, x.to);
   }
 
-  whole({ groups, name }: Whole): Piece[] {
+  whole({ groups, name, free }: Whole): Piece[] {
     let out = this.group(name);
-    if (!groups.length) return out;
+    if (!groups.length && !free) return out;
     const all = groups.reduce((n, g) => n + g.n, 0);
     const on = { from: name.core.from, to: name.core.to };
     out = out.flatMap((p) => {
-      if (p.esters.length !== all) this.stop(say.groupsForPlaces(all, p.esters.length, this.said(on.from, on.to)), { from: groups[0].from, to: groups[groups.length - 1].to });
+      if (free ? p.esters.length <= all : p.esters.length !== all) this.stop(say.groupsForPlaces(all, p.esters.length, this.said(on.from, on.to)), groups.length ? { from: groups[0].from, to: groups[groups.length - 1].to } : on);
       let ways: { p: Piece; left: number[] }[] = [{ p, left: p.esters.map((_, i) => i) }];
       for (const item of groups)
         ways = ways.flatMap(({ p: q, left }) => {
@@ -102,7 +102,10 @@ export class Builder {
           const picks = named ? [named] : choices(left.map(() => 1), item.n).map((c) => c.map((k) => left[k]));
           return picks.flatMap((pick) => this.group(inner).map((g) => ({ p: this.joined(q, g, pick.map((i) => q.esters[i].atom), item, picks.length > 1 ? ["place"] : []), left: left.filter((i) => !pick.includes(i)) })));
         });
-      return ways.map((w) => w.p);
+      return ways.map(({ p: q, left }) => {
+        const lost = new Set(left.map((i) => q.esters[i].atom));
+        return free ? { ...q, atoms: q.atoms.map((a, i) => (lost.has(i) ? { ...a, h: 0, charge: -1 } : a)) } : q;
+      });
     });
     return this.few(out);
   }
@@ -369,8 +372,19 @@ export class Builder {
     return ways.map((w) => raised(w, ways.length > 1 ? ["place"] : []));
   }
 
+  /** A hydron on nitrogen of the parent (P-73.1.1.2); without a place, on one that has no hydrogen where there is one. */
+  private hydron(p: Piece, e: Ending, core: Group["core"]): Piece[] {
+    const on = this.said(core.from, core.to);
+    const all = p.open.filter((a) => p.atoms[a].el === "N" && !p.atoms[a].charge);
+    const bare = all.filter((a) => !p.atoms[a].h);
+    const ways = e.locants ? [e.locants.map((l) => p.places.get(l) ?? this.stop(say.noPlace(l, on), core))] : e.n === 1 ? (bare.length ? bare : all).map((a) => [a]) : [];
+    if (!ways.length || ways.some((w) => new Set(w).size < w.length || w.some((a) => !all.includes(a)))) this.stop(say.nowhere(e.row.word, on), core);
+    return ways.map((w) => ({ ...copy(p), atoms: p.atoms.map((a, i) => (w.includes(i) ? { ...a, charge: 1, h: a.h + 1 } : { ...a })), faults: withFault(p.faults, ...(ways.length > 1 ? (["place"] as const) : [])) }));
+  }
+
   private ended(p: Piece, e: Ending, core: Group["core"]): Piece[] {
     const on = this.said(core.from, core.to);
+    if (e.row.kind === "ion" && !e.row.structure) return this.hydron(p, e, core);
     const valence = e.row.kind === "valence";
     const acyl = e.row.kind === "acyl";
     if ((valence || acyl) && e.n > 1) this.stop(say.manyPlaces(this.said(core.from, core.to)), core);

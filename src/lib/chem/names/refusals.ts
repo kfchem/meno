@@ -19,6 +19,8 @@ export const cisUnclear = (word: string) => `${quoted(word)} does not say which 
 export const hydrogenUnfit = (on: string) => `The hydrogen given does not fit the double bonds of ${quoted(on)}.`;
 export const manyPlaces = (on: string) => `${quoted(on)} is attached at more than one place, which Meno does not read yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";
+export const unbalanced = "The charges of the ions named do not cancel.";
+export const notAnIon = (what: string, role: string) => `${quoted(what)} is not ${role === "anion" ? "an anion" : "a cation"}, which has to stand here.`;
 export const nothing = "There is no name to read.";
 
 /** Why a structure has no name: each sentence once. */
