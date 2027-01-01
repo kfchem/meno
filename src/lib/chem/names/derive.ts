@@ -197,13 +197,20 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
       if (rings.length) return given(rings);
       const sides = row === ESTER ? sidesOf(group) : null;
       const groups = sides?.map((s) => read(`${s.group} ${ALCOHOL}`)) ?? [];
+      const onSides =
+        sides && groups.every((g) => "ways" in g && g.ways.length === 1)
+          ? (acids: IdentityInput[]): Read => given(acids.map((m) => sides.reduce<IdentityInput | null>((made, s, i) => made && onSide(made, sideOf(m, s.place), (groups[i] as { ways: IdentityInput[] }).ways[0]), m)))
+          : null;
       for (const t of [{ n: 1, end: 0 }, ...new Words(textOf(group)).times(0)]) {
         const alcohol = read(`${group.slice(t.end)} ${ALCOHOL}`);
-        if ("stopped" in alcohol || (sides && t.n === 1 && sameOne(alcohol, groups[0]))) continue;
-        return given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? esterOf(m, a, t.n) : acetalOf(m, a, t.n)))));
+        if ("stopped" in alcohol) continue;
+        const whole = () => given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? esterOf(m, a, t.n) : acetalOf(m, a, t.n)))));
+        if (!(sides && t.n === 1 && sameOne(alcohol, groups[0]))) return whole();
+        // (the place may be the acid's, "4-tert-butyl", or the group's own, "1-methylethyl": the acid's where it has such a place)
+        const side = onSides?.(base.ways);
+        return !side || "stopped" in side ? whole() : side;
       }
-      if (sides && groups.every((g) => "ways" in g && g.ways.length === 1))
-        return given(base.ways.map((m) => sides.reduce<IdentityInput | null>((made, s, i) => made && onSide(made, sideOf(m, s.place), (groups[i] as { ways: IdentityInput[] }).ways[0]), m)));
+      if (onSides) return onSides(base.ways);
     }
     return none;
   }
