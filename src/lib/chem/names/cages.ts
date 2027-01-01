@@ -2,12 +2,13 @@
  * Bridged skeletons by their descriptor (P-23.2): "bicyclo[2.2.1]", "tricyclo[3.3.1.1^3,7]" - what is in the brackets made into bonds, and
  * the bonds of a numbered skeleton made into the descriptor again. Rings joined through single atoms the same way (P-24.2): "spiro[4.5]".
  */
+import type { Face, Stereoparent } from "./stereoparents";
 import { vonBaeyer } from "../perception/vonBaeyer";
 import type { Row } from "./table";
 import { TABLE } from "./table/index";
 
 /** A skeleton with its atoms in the order of their locants. */
-export type Cage = { size: number; bonds: { a: number; b: number }[] };
+export type Cage = { size: number; bonds: { a: number; b: number }[]; /** A steroid's parent, and the sides its name gives its own atoms. */ parent?: Stereoparent; faces?: Face[] };
 
 const key = (bonds: readonly { a: number; b: number }[]) => bonds.map((b) => `${Math.min(b.a, b.b)}-${Math.max(b.a, b.b)}`).sort().join(" ");
 

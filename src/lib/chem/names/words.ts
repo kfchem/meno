@@ -2,6 +2,7 @@
  * A name's text and the words found in it: every word of the table at every place, its left out vowels restored (P-16.7), numerical
  * terms put together (P-14.2.1.2), locants (P-14.3) and the letters of a configuration (P-91.2.1.1). Nothing is chosen here.
  */
+import { withSides } from "./stereoparents";
 import { skeletonsOf, type Cage } from "./cages";
 import { finderOf, type Found, type Kind } from "./table";
 import { TABLE } from "./table/index";
@@ -37,8 +38,11 @@ const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
 const LETTER = `(?:${Object.keys(NITROGEN_LETTERS).join("|")}|[\u03b1-\u03c9])`;
 const ON_NITROGEN = new RegExp(`^N[\\^(-]*(${LETTER})\\)?$`);
 const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N${NITROGEN_LETTERS[letter] ?? letter}`);
-const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
+const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
 
+/** R, S, E and Z with their places, and the sides of a steroid: "(3beta,20R)-". */
+const MARK = "(?:(?:\\d+[a-z]?)?[RSrsEZ]|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
+const MARKS = new RegExp(`\\(${MARK}(?:, ?${MARK})*\\)-?`, "y");
 /** The words found in one text, each place asked once; `far` is how far any word of it has reached. */
 export class Words {
   private readonly known = new Map<number, Found[]>();
@@ -103,7 +107,7 @@ export class Words {
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
     const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map(nitrogen).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
+    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
   }
 
   /** Places of a ring's atoms of which one at least has a bonding number that is not the usual one (P-14.1.3): "1\u03bb6,2-". */
@@ -160,11 +164,11 @@ export class Words {
 
   /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */
   marks(place: number): { marks: { label: string; locant: string }[]; end: number } | null {
-    const list = /\((?:\d+[a-z]?)?[RSrsEZ](?:, ?(?:\d+[a-z]?)?[RSrsEZ])*\)-?/y;
+    const list = MARKS;
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     if (!m) return null;
-    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map((d) => ({ label: d.slice(-1), locant: d.slice(0, -1) })), end: place + m[0].length };
+    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map(withSides).map((d) => ({ label: d.slice(-1), locant: d.slice(0, -1) })), end: place + m[0].length };
   }
 }
 

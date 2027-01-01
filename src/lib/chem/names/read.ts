@@ -12,6 +12,7 @@ import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
 import { saltRead, type Role } from "./salts";
 import { UNCLEAR } from "./table/everyday";
+import { handOfSide } from "./stereoparents";
 import { handAtWord } from "./table/amino";
 import { textOf, Words } from "./words";
 
@@ -199,6 +200,25 @@ function configured(p: Piece, name: string): IdentityInput {
       fixed.set(c.atom, hand!);
     }
   for (const { hand, centres } of p.acids ?? []) if (hand) for (const c of centres) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
+  // (a steroid's name implies the hands of its parent; what it says of a side goes before them, P-101.2.6)
+  const implied: number[] = [];
+  for (const s of p.steroids ?? []) {
+    for (const h of s.hands) if (centre(h.atom)) { draft.atoms[h.atom].volume = ofL(h); implied.push(h.atom); }
+    const said = new Map<number, 1 | -1 | 0>();
+    for (const { atom, next, side, locant } of s.sides) {
+      const label = `${locant.replace(/[^\d].*$/, "")}${side}`;
+      if (!centre(atom)) stop(say.notACentre(side, label));
+      const others = near[atom].filter((n) => !s.bonds.some((b) => (b.a === atom && b.b === n) || (b.b === atom && b.a === n)));
+      if (next == null && others.length > 1) stop(say.notACentre(side, label));
+      const hand = handOfSide(s.rings, atom, next ?? others[0] ?? -1, side, near[atom]);
+      if (!hand) return stop(say.notACentre(side, label));
+      const volume = side === "\u03be" ? 0 : ofL(hand);
+      if (said.has(atom) && said.get(atom) !== volume) stop(say.twoSides(String(parseInt(locant, 10))));
+      said.set(atom, volume);
+      if (volume) draft.atoms[atom].volume = volume;
+      else delete draft.atoms[atom].volume;
+    }
+  }
   const set: { m: Mark; atom?: number; bond?: number }[] = [];
   const marks = p.marks.filter((m) => /^[RSrsEZ]$/.test(m.label));
   for (const m of marks) {
@@ -251,6 +271,8 @@ function configured(p: Piece, name: string): IdentityInput {
     }
     for (const s of wrong) turn(s);
   }
+  // (a place of the parent that its groups have made two alike is no centre any more: 20 of a pregnane with a methyl on 20)
+  for (const i of implied) if (draft.atoms[i].volume && !says({ atom: i })) delete draft.atoms[i].volume;
   // (without a hand the one centre is not stated; of two the word still says how they stand to each other, P-103.1.1.1)
   const groups: IdentityGroup[] = [];
   for (const { hand, centres } of p.acids ?? []) {

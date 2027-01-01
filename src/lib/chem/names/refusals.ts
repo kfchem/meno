@@ -13,6 +13,7 @@ export const noRoom = (el: string, locant: string) => `${ELEMENT[el] ?? el}${loc
 export const nowhere = (what: string, on: string) => `There is no place for ${quoted(what)} on ${quoted(on)}.`;
 export const ringTooSmall = (n: number) => `A ring has three atoms or more, not ${n}.`;
 export const groupsForPlaces = (groups: number, places: number, on: string) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${places} ${places === 1 ? "place" : "places"} on ${quoted(on)}.`;
+export const twoSides = (locant: string) => `The sides given at ${locant} do not go together.`;
 export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
 export const onlyOnCarbon = (group: string) => `${quoted(group)} is two nitrogens on a carbon atom, and here there is none for it.`;
 export const unclear = (word: string) => `${quoted(word)} by itself does not say one compound.`;

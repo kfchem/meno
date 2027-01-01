@@ -5,6 +5,7 @@
 import { fragmentOf, type Row } from "./table";
 import { FREE_VALENCES } from "./table/parents";
 import type { Cage } from "./cages";
+import { beforeParent, stereoparentOf } from "./stereoparents";
 import { Fusions } from "./fusion";
 import type { Hand, Words } from "./words";
 
@@ -291,7 +292,9 @@ export class Grammar {
         if (f.row.fused) out.push(...this.ended(core, f.end, !f.elided));
         else if (!f.elided) out.push({ end: f.end, core });
       }
-    if (before) for (const c of this.cores(before.end, false)) out.push(...led(c, before, at));
+    // (a side before a steroid's parent is its own atom's, never its ending's: "5alpha-pregnanol" does not have its OH on 5)
+    const sided = before?.locants.some((l) => /[\u03b1\u03b2\u03be]$/.test(l));
+    if (before) for (const c of this.cores(before.end, false)) if (!(sided && "cage" in c.core.base && c.core.base.cage?.parent)) out.push(...led(c, before, at));
     for (const f of this.words.at(at, "prefix")) {
       this.reach(f.end);
       out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
@@ -379,12 +382,23 @@ export class Grammar {
     if (ring) this.reach(ring.end);
     for (const f of this.words.at(start, "cage")) this.reach(f.end);
     const shapes: { end: number; cage?: Cage }[] = [{ end: ring ? ring.end : start }, ...this.words.cages(start)];
-    for (const { s, cage } of shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage })))) {
+    const lead = atoms.length ? null : beforeParent(this.low, start);
+    const steroids = (lead ? this.words.at(lead.end, "stereoparent") : []).flatMap((f) => {
+      const parent = stereoparentOf(f.row.stereoparent!, lead!.changes);
+      return parent ? [{ s: { size: parent.els.length, end: f.end }, cage: { size: parent.els.length, bonds: parent.bonds, parent, faces: lead!.faces } as Cage, tail: f.row.tail }] : [];
+    });
+    for (const { s, cage, tail } of [...steroids, ...shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage, tail: undefined })))]) {
       this.reach(s.end);
       // (the descriptor's numbers and the chain's name say one number of atoms, P-23.2.6.1.4)
       if (cage && cage.size !== s.size) continue;
       const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring || !!cage, atoms, ...(cage ? { cage } : {}) }, unsaturated: [], end: null, ...(cage ? { onWhole: true as const } : {}) };
-      for (const v of this.words.at(s.end, "valence")) {
+      // ("cardanolide", "bufa-20,22-dienolide": the lactone's word is after the ending; "spirostan" has no last e)
+      const ended = (c: Core, end: number, whole: boolean) => {
+        if (!tail) return this.ended(c, end, whole);
+        return this.low.startsWith(tail, end) ? [{ end: end + tail.length, core: { ...c, to: end + tail.length } }] : [];
+      };
+      if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) out.push({ end: s.end + 2, core: { ...core, to: s.end + 2, onWhole: true } });
+      for (const v of cage?.parent ? [] : this.words.at(s.end, "valence")) {
         // (only the four smallest chains are contracted with oxygen, P-63.2.2.2)
         if (v.row.structure && (ring || cage || atoms.length || s.size > 4)) continue;
         this.reach(v.end);
@@ -396,12 +410,12 @@ export class Grammar {
         this.reach(a.end);
         // ("[1,1'-bi(cyclohexan)]-1-ol": the vowel left out is the ending's beyond the bracket)
         if (a.elided && this.low[a.end] === ")") out.push({ end: a.end, core: { ...core, to: a.end, cut: true } });
-        out.push(...this.ended({ ...core, to: a.end, onWhole: true }, a.end, !a.elided));
+        out.push(...ended({ ...core, to: a.end, onWhole: true }, a.end, !a.elided));
       }
       const from = [s.end, ...this.words.at(s.end, "joiner").map((j) => j.end)];
       for (const first of from.flatMap((p) => this.ending(p, "unsaturated"))) {
         const one = { ...core, to: first.end, unsaturated: [first.ending] };
-        out.push(...this.ended(one, first.end, this.low[first.end - 1] === "e"));
+        out.push(...ended(one, first.end, this.low[first.end - 1] === "e"));
         if (first.ending.row.value !== 2) continue;
         for (const second of this.ending(first.end, "unsaturated"))
           if (second.ending.row.value === 3) out.push(...this.ended({ ...one, to: second.end, unsaturated: [first.ending, second.ending] }, second.end, this.low[second.end - 1] === "e"));

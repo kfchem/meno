@@ -89,6 +89,15 @@ Acids of phosphorus, sulfur and boron (P-67.1, P-68.1.4): phosphonic, phosphinic
 
 Like parents joined (P-15.3): two to four of one parent about a centre of `table/centres.ts` or a chain with its free valences named, the places with primes ("4,4'-methylenedianiline", "2,2'-oxydi(ethan-1-ol)"), and a centre with an atom at each of its ends ("ethane-1,2-diylbis(oxy)"). Without places only where the parent has one place. So are esters of one acid with a group of several free valences ("ethane-1,2-diyl diacetate", P-65.6.3). None of this section's names is written yet.
 
+### Steroids
+
+The fifteen steroid parents of table 10.1 (P-101.2.7) are read as parents: gonane, estrane, androstane, pregnane, cholane, cholestane, campestane, ergostane, stigmastane, poriferastane, gorgostane, furostan, spirostan, cardanolide and bufanolide. Their atoms, numbers and hands are those of `perception/classSkeletons.ts`; 20R of poriferastane, which its figure leaves out, is from table 1 of 3S-2.4 of the steroid recommendations of 1989. A hand the name leaves out is the parent's; 5 is left open where the name does not say it.
+
+- Sides (P-101.2.6): "17beta", "17-beta", "17β" and "17b" are one place, and so are xi and alpha; before the parent ("5alpha-"), before a group or an ending, and in brackets before the name ("(3beta,5alpha)-"). They are read on rings A to D; elsewhere R and S say the hand. Two sides at one place that do not go together are refused.
+- Double bonds: "-5-en-", "-1,3,5(10)-triene", "-8(14)-ene"; 28 and 29 on a chain are read as 24^1 and 24^2.
+- "19-nor", "A-nor" (P-101.3.1), "D-homo", "17a-homo" (P-101.3.2).
+- Not read: seco, cyclo, abeo, des, ent, and epoxy bridges.
+
 ## What a name leaves open
 
 A name whose places are left out (P-14.3.4) is read every way it can be; the ways that are one compound are one reading, the others are all given and none is chosen. Three things narrow them, each only while another way stays: a chain on a chain that would have made the parent longer (P-44.3), a ketone at a chain's end (P-64.1.1), and a reading that leaves out a place or a compound group's brackets (P-16.5.1.1) beside one that does not. A group right before an acyl word is on the acyl group, as such names are used: "chloroacetyl", "trifluoroacetyl", "4-nitrobenzoyl" before an amino acid, an amine or a ring. Both on the parent, as P-16.5.1.1 has it without brackets, is given after that, and only where a name can be meant so: the two stand in the order of their letters ("aminobenzoylpyridine"), an alkyl group is said to be on N, or the ring is benzene and the number or the group does not fit one acyl group alone ("4-bromoacetylbenzene"); never on an amino acid, where both would be on one nitrogen, nor for a halogen without a number. Hydrogen that is not said is where the rules say it is understood (pyrrole is 1H-pyrrole, P-14.7.1), else at every place it can be: pyran is 2H or 4H. A descriptor is set on the structure and worked out again from it: one that the structure cannot have stops the reading.

@@ -11,6 +11,8 @@ import { readSmiles, type Configuration } from "../smiles";
 export type Status = "preferred" | "general" | "read";
 
 export type Kind =
+  /** The word of a steroid's parent, before its ending (P-101.2). */
+  | "stereoparent"
   /** A basic numerical term (P-14.2.1): `value`. */
   | "numeral"
   /** What makes a numerical term one for compound groups (P-14.2.2), or such a term whole (`value`). */
@@ -70,6 +72,9 @@ export type Row = {
   word: string;
   kind: Kind;
   value?: number;
+  /** The entry of perception/classSkeletons a stereoparent is, and what its name has after the ending: "olide". */
+  stereoparent?: string;
+  tail?: string;
   /** A SMILES, its rings with single and double bonds; `*` is the parent's atom it is on. */
   structure?: string;
   /** Structures by what stands before the word: "1,2-" or "o-". */
@@ -222,7 +227,7 @@ export type Found = { row: Row; end: number; elided: boolean };
 
 /** Whether a vowel comes next in the name, its locants and the brackets of joined rings passed over: "butan-2-ol" (P-16.7.1 (a)), "[1,1'-bi(cyclohexan)]-1-ol". */
 function beforeVowel(text: string, at: number): boolean {
-  const next = /\)*(?:-\d[\d,'^ ()a-h]*-)?[aeiouy]/y;
+  const next = /\)*(?:-\d(?:[\d,'^ ()a-h\u03b1\u03b2\u03be]|-?(?:alpha|beta|xi))*-)?[aeiouy]/y;
   next.lastIndex = at;
   return next.test(text);
 }

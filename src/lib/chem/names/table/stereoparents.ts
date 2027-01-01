@@ -1,0 +1,25 @@
+/**
+ * The parents of steroids (P-101.2.7, table 10.1): the word before its ending, and the entry of perception/classSkeletons that has its atoms,
+ * numbers and hands. What the steroid recommendations of 1989 (3S-1 to 3S-7) say beside the figures is here too.
+ */
+import type { Row } from "../table";
+
+const parent = (word: string, skeleton: string, more: Partial<Row> = {}): Row => ({ word, kind: "stereoparent", stereoparent: skeleton, rule: "P-101.2.7", status: "general", source: "read", ...more });
+export const STEREOPARENTS: readonly Row[] = [
+  ...["gon", "estr", "androst", "pregn", "chol", "cholest", "campest", "ergost", "stigmast", "poriferast", "gorgost"].map((w) => parent(w, `${w}ane`)),
+  parent("oestr", "estrane", { status: "read" }),
+  ...["furost", "spirost"].map((w) => parent(w, `${w}an`, { tail: "" })),
+  ...["card", "buf"].map((w) => parent(w, w === "buf" ? "bufanolide" : "cardanolide", { tail: "olide" })),
+];
+/** The rings A to D as the steroid stands in its figure, each anticlockwise seen from above, the beta side (P-101.2.6). */
+export const STEROID_RINGS = { a: [1, 2, 3, 4, 5, 10], b: [5, 6, 7, 8, 9, 10], c: [8, 14, 13, 12, 11, 9], d: [13, 14, 15, 16, 17] };
+/** The atom a ring loses by "A-nor", and after which it gains one by "D-homo" (3S-7.1, 3S-7.3). */
+export const LAST_OF_RING = { a: 4, b: 7, c: 12, d: 17 };
+/** A hand the figure leaves out and table 1 of 3S-2.4 states: 20R of poriferastane, as the other parents of its kind have it. */
+export const HAND_AS: Readonly<Record<string, { centre: string; of: string }>> = { poriferastane: { centre: "20", of: "stigmastane" } };
+/** The numbers before 1989 of a chain's carbons on 24. */
+export const OLDER_NUMBERS: Readonly<Record<string, string>> = { "24^1": "28", "24^2": "29" };
+/** The sides, by sign and as typed; a letter alone is read where the parent has no such atom. */
+export const SIDES: Readonly<Record<string, string>> = { alpha: "\u03b1", beta: "\u03b2", xi: "\u03be", a: "\u03b1", b: "\u03b2" };
+export const TAKEN_OUT = "nor";
+export const PUT_IN = "homo";
