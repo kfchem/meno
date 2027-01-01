@@ -30,4 +30,11 @@ describe("rings fused by their letters", () => {
     ["9,13b-dihydro-1H-dibenzo[c,f]imidazo[1,5-a]azepin-3-amine", "NC1=NCC2c3ccccc3Cc3ccccc3N12"],
     ["9,11,12,13,13a,14-hexahydrodibenzo[f,h]pyrrolo[1,2-b]isoquinoline", "C1CC2Cc3c(CN2C1)c1ccccc1c1ccccc31"],
   ] as [string, string][])("%s", (name, smiles) => expect(read(name)).toContain(of(smiles)));
+
+  it.each([
+    // the numbers would hang on how the rings about that carbon are drawn
+    ["decahydropentaleno[1,6a-c]pyran", "does not number"],
+    ["cyclopropa[c]pyrrolo[3,2-e]indole", "does not number"],
+    ["dicyclopenta[c,d]pyran", "does not say how the rings"],
+  ])("does not read %s, and says why", (name, why) => expect(read(name)).toContain(why));
 });

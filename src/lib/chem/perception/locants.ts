@@ -1321,7 +1321,7 @@ export function fusionNumbering(input: LocantsInput, name: string): { atoms: num
   const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
   if (table && LOCANT_PARENTS.some((e) => (e.name === name || e.name === `${name}e`) && e.atoms.length === input.atoms.length)) return by(table);
   const own = laidOut(c, c.systems[0])?.cands ?? twoLarge(c, c.systems[0]);
-  if (!own) return null;
+  if (!own || inDoubt(c, own[0])) return null;
   if (!table) return by(own[0]);
   const of = ({ atoms, locants }: Candidate) => atoms.map((a, k) => `${input.atoms[a].el}${written(locants[k])}:${c.around[a].map((b) => written(locants[atoms.indexOf(b)])).sort().join()}`).sort().join(" ");
   return of(table) === of(own[0]) ? by(own[0]) : "own";
@@ -1336,6 +1336,21 @@ function twoLarge(c: Ctx, sys: { atoms: number[]; rings: number[] }): Candidate[
   const all = twoRingFused(c, sys);
   const left = all.length ? meetingFirst(c, fusedRules(c, all, sys.atoms), sys) : [];
   return left.length && new Set(left.map((cd) => saidOf(c, cd))).size === 1 ? left : null;
+}
+
+/**
+ * Whether the numbers of a system with a carbon that three rings share hang on two rings of five standing flat on each other, which the shapes of
+ * the figure allow (P-25.3.2.3.1) and the numbers in general use do not go by: "pentaleno[1,6a-c]pyran" has its oxygen at 2, and by them at 8.
+ * So too where a ring of three is at that carbon and there are more than three rings: "cyclopropa[c]pyrrolo[3,2-e]indole" is in use with other
+ * numbers than the shapes give, and not with one set of them.
+ */
+function inDoubt(c: Ctx, own: Candidate): boolean {
+  const shared = own.atoms.filter((a) => c.around[a].length > 3);
+  if (!shared.length) return false;
+  const { rings } = c.systems[0];
+  if (rings.length > 3 && rings.some((r) => c.rings[r].length === 3 && shared.some((a) => c.rings[r].includes(a)))) return true;
+  const apart = laidOut(c, c.systems[0], false);
+  return !apart || saidOf(c, apart.cands[0]) !== saidOf(c, own);
 }
 
 /** The rules of the numbering whose words leave more than one reading: what one of them decides is a name, not the preferred one. */
@@ -1364,12 +1379,12 @@ const MOST_LAID_RINGS = 40;
 /**
  * A fused system of any rings of three to eight atoms numbered by its orientation (P-25.3.2.3, P-25.3.3.1): for the names that say what it is
  * fused from, and which rule decided. Null where the rules built leave two numberings of different compounds, or the shapes its rings are
- * given decide.
+ * given decide. `flatFives`: whether two rings of five may stand one on the other, the side between them level.
  */
-export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }): LaidOut | null {
+export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }, flatFives = true): LaidOut | null {
   if (sys.rings.length > MOST_LAID_RINGS) return null;
   const said: { cands: Candidate[]; key: string; open: number }[] = [];
-  const ways = [false, true].map((free) => orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free));
+  const ways = [false, true].map((free) => orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free, flatFives));
   if (ways.some((w) => !w)) return null;
   // (one answer each: no ring is out of shape, and a ring of four alone can make them two. The figure has it square, the numbers in general use,
   // "2a,4a,7a,7b" of cyclobuta[e]indene, are those of it leaning: these are taken, as a rule left open)
