@@ -117,3 +117,15 @@ describe("both hands, and the form that is its own mirror image", () => {
     ["meso-2,3,4-trihydroxypentanedioic acid", '"2,3,4-trihydroxypentanedioic acid" can be meso in 2 ways, and "meso" does not say which: R and S at the places do.'],
   ])("refuses %s", (name, said) => expect(read(name)).toBe(said));
 });
+
+/** (+)-Pseudoephedrine is (1S,2S) and (-)-ephedrine (1R,2S), whichever capital is written beside the sign. */
+describe("a capital beside a sign that settles the compound", () => {
+  it.each([
+    ["L-(+)-pseudoephedrine", "C[C@H](NC)[C@@H](O)c1ccccc1"],
+    ["L-(+)-pseudoephedrine hydrochloride", "C[C@H](NC)[C@@H](O)c1ccccc1.Cl"],
+    ["D-(-)-pseudoephedrine", "C[C@@H](NC)[C@H](O)c1ccccc1"],
+    ["D-(-)-ephedrine", "C[C@H](NC)[C@H](O)c1ccccc1"],
+    ["L-(-)-ephedrine", "C[C@H](NC)[C@H](O)c1ccccc1"],
+    ["L-(+)-tartaric acid", L_TARTARIC],
+  ])("reads %s", (name, smiles) => expect(read(name)).toEqual(ids([smiles])));
+});

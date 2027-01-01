@@ -7,7 +7,7 @@ import { BRIDGES } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
 import { RINGS_MEANT } from "./table/rings";
 import type { Cage } from "./cages";
-import { placesOf, type Hand3 } from "./stereoparents";
+import { letterIsOf, placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
 import { isAlkyl, OverBudget } from "./grammar";
 import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
@@ -61,7 +61,7 @@ export type Piece = {
    * The steroids in it, its own parent first: the hands the name implies, the rings A to D, the sides said (`next`: the group a side is said
    * of, null for whatever is there beside the parent's own atoms) and, of its own parent only, the side each way of writing a place says.
    */
-  steroids?: { own?: Map<string, string>; open?: number[]; hands: Hand3[]; rings: number[][]; bonds: { a: number; b: number }[]; sides: { atom: number; next: number | null; side: string; locant: string }[] }[];
+  steroids?: { own?: Map<string, string>; ends?: readonly number[]; open?: number[]; hands: Hand3[]; rings: number[][]; bonds: { a: number; b: number }[]; sides: { atom: number; next: number | null; side: string; locant: string }[] }[];
   acids?: { hand: Hand | null; centres: NonNullable<Fragment["centres"]> }[];
   /** The words in it that say a configuration by themselves. */
   words?: WordHands[];
@@ -342,7 +342,8 @@ export class Builder {
       const own = p.steroids![0];
       const beside = (bonds: readonly { a: number; b: number }[]) => bonds.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : []));
       const chain = beside(own.bonds).filter((n) => !own.rings.some((r) => r.includes(n)) && !own.open?.includes(n));
-      const next = own.rings.some((r) => r.includes(atom)) && chain.length === 1 && p.atoms[chain[0]].el === "C" ? chain[0] : null;
+      const drawn = own.hands.some((h) => h.atom === atom && h.side);
+      const next = !drawn && own.rings.some((r) => r.includes(atom)) && chain.length && chain.length < 3 && chain.every((n) => p.atoms[n].el === "C") ? letterIsOf(chain, (n) => [...p.places].find(([, i]) => i === n)?.[0] ?? "") : null;
       // (in print it is as often said of a group there, and the name does not tell which; only an "-20-yn-" is always written with the chain's)
       const group = next == null || p.bonds.some((b) => b.order === 3 && (b.a === next || b.b === next)) ? [] : beside(p.bonds).filter((n) => !beside(own.bonds).includes(n));
       return [next, ...group].map((of) => ({ ...p, steroids: sided(p.steroids!, { atom, next: of, side: s.label, locant: s.locant }) }));
@@ -539,7 +540,7 @@ export class Builder {
       if (side) out.steroids = sided(out.steroids!, { atom: a, next: out.atoms.length + q.join!.atom, side, locant: locants[k] });
       if (q.steroids) {
         const n = out.atoms.length;
-        const moved = q.steroids.map((s) => ({ hands: s.hands.map((h) => ({ ...h, atom: h.atom + n, neighbours: h.neighbours.map((x) => (x < 0 ? x : x + n)) })), rings: s.rings.map((r) => r.map((x) => x + n)), bonds: s.bonds.map((b) => ({ a: b.a + n, b: b.b + n })), sides: s.sides.map((x) => ({ ...x, atom: x.atom + n, next: x.next == null ? null : x.next + n })) }));
+        const moved = q.steroids.map((s) => ({ ends: s.ends?.map((x) => x + n), hands: s.hands.map((h) => ({ ...h, atom: h.atom + n, neighbours: h.neighbours.map((x) => (x < 0 ? x : x + n)) })), rings: s.rings.map((r) => r.map((x) => x + n)), bonds: s.bonds.map((b) => ({ a: b.a + n, b: b.b + n })), sides: s.sides.map((x) => ({ ...x, atom: x.atom + n, next: x.next == null ? null : x.next + n })) }));
         // (the first is the parent's own, or none)
         out.steroids = [...(out.steroids ?? [{ hands: [], rings: [], bonds: [], sides: [] }]), ...moved];
       }
@@ -619,10 +620,12 @@ export class Builder {
       const out = parent!.bonds.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : [])).filter((n) => !parent!.rings.some((r) => r.includes(n)) && !parent!.open?.includes(n));
       const closed = parent!.closed?.find((c) => c.atom === atom);
       if (closed) return { atom: atom!, next: closed.next, side, locant };
+      if (parent!.hands.some((h) => h.atom === atom && h.side)) return { atom: atom!, next: null, side, locant };
+      if (out.length === 2 && out.every((n) => parent!.els[n] === "C")) return { atom: atom!, next: letterIsOf(out, (n) => parent!.locants[n]), side, locant };
       // (of morphinan's 9 too: its nitrogen is the one end of the bridge whose other end, at 13, is a carbon)
       return { atom: atom!, next: out.length === 1 && (parent!.els[out[0]] === "C" || bridgedToCarbon(parent!, atom!, out[0])) ? out[0] : null, side, locant };
     });
-    return { ...made, steroids: [{ own: sides, open: parent!.open, hands: parent!.hands, rings: parent!.rings, bonds: parent!.bonds, sides: [...(parent!.closed ?? []).map((c) => ({ ...c, locant: parent!.locants[c.atom] })), ...said] }] };
+    return { ...made, steroids: [{ own: sides, ends: parent!.ends, open: parent!.open, hands: parent!.hands, rings: parent!.rings, bonds: parent!.bonds, sides: [...(parent!.closed ?? []).map((c) => ({ ...c, locant: parent!.locants[c.atom] })), ...said] }] };
   }
 
   /** A chain or ring with its atoms that are not carbon, where the name puts them; each way where it does not say. */
