@@ -1019,7 +1019,9 @@ export class Builder {
         // (the suffix's own atoms have letter locants: N, N' for a second, and with the parent's locant, N1: P-62.2.4.1.2)
         f.atoms.forEach((x, i) => {
           if (x.el === "C" || x.h === 0) return;
-          const key = x.el + "'".repeat(k);
+          // (an amidine's nitrogen of its double bond, and the outer one of a hydrazide: N', P-66.4.1.3.1, P-66.3.2.1)
+          const second = e.n === 1 && f.atoms.some((y, j) => j < i && y.el === x.el && y.h > 0);
+          const key = x.el + "'".repeat(second ? 1 : k);
           if (!out.places.has(key)) out.places.set(key, from + i);
           if (!out.places.has(x.el + locant)) out.places.set(x.el + locant, from + i);
         });

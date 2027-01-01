@@ -449,8 +449,8 @@ export class Grammar {
       if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) out.push({ end: s.end + 2, core: { ...core, to: s.end + 2, onWhole: true } });
       // ("methylium" is contracted as "methyl" is, P-73.2.2.1.1)
       for (const v of cage?.parent ? [] : [...this.words.at(s.end, "valence"), ...this.words.at(s.end, "ion").filter((f) => f.row.value === 0)]) {
-        // (only the four smallest chains are contracted with oxygen, P-63.2.2.2)
-        if (v.row.structure && (ring || cage || atoms.length || s.size > 4)) continue;
+        // (only the four smallest chains are contracted with oxygen, P-63.2.2.2; "octadecoxy" is only read, and can be no other group)
+        if (v.row.structure && (ring || cage || atoms.length)) continue;
         this.reach(v.end);
         out.push({ end: v.end, core: { ...core, to: v.end, end: { row: v.row, n: 1, locants: null } } });
       }
@@ -466,6 +466,8 @@ export class Grammar {
       for (const first of from.flatMap((p) => this.ending(p, "unsaturated"))) {
         const one = { ...core, to: first.end, unsaturated: [first.ending] };
         out.push(...ended(one, first.end, this.low[first.end - 1] === "e"));
+        // ("prop-2-enoxy", "hex-1-enoxy": only read)
+        if (!ring && !cage && !atoms.length) for (const v of this.words.at(first.end, "valence")) if (v.row.structure) out.push({ end: v.end, core: { ...one, to: v.end, end: { row: v.row, n: 1, locants: null } } });
         if (first.ending.row.value !== 2) continue;
         for (const second of this.ending(first.end, "unsaturated"))
           if (second.ending.row.value === 3) out.push(...this.ended({ ...one, to: second.end, unsaturated: [first.ending, second.ending] }, second.end, this.low[second.end - 1] === "e"));
