@@ -21,6 +21,7 @@ import { factsOf } from "./facts";
 import { valencesAt } from "./hydrogens";
 import { kekuleOrders, AROMATIC_BOND } from "./kekule";
 import { LOCANT_PARENTS, type EntryLocant } from "./locantParents";
+import { orientations } from "./locantFusion";
 import { vonBaeyer } from "./vonBaeyer";
 import { sharesThreeAtoms } from "./rings";
 import { CLASS, groupsOf, type Group } from "./locantGroups";
@@ -108,6 +109,8 @@ type Unit = { kind: "ring" | "chain" | "atom" | "assembly"; atoms: number[]; rin
 
 type Ctx = {
   input: LocantsInput;
+  /** Fused systems without a row are laid out to be numbered: for names, not for the numbers on the page. */
+  laid?: boolean;
   heavy: boolean[];
   around: number[][];
   bondIndex: (a: number, b: number) => number;
@@ -1222,6 +1225,8 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   }
   const spiro = spiroCandidates(c, sys);
   if (spiro && spiro.length) return { cands: heteroFirst(spiro), mancude: false, indicated: 0, ownAll: null };
+  const own = c.laid ? laidOut(c, sys) : null;
+  if (own) return { cands: own, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null };
   // (a system of another kind - fused rings past the table, a spiro system with a fused or bridged part: not built)
   return { cands: inOrder(), mancude: false, indicated: 0, ownAll: "not built" };
 }
@@ -1229,13 +1234,58 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
 /**
  * The numberings of a fused ring system given alone, by the table or by the rules for two rings, whatever double bonds it has: each its
  * atoms in the order of their locants. The one place that says them, for the page's numbers and for names (lib/chem/names). Null where
- * Meno does not number such a system.
+ * Meno does not number such a system. `laid`: one without a row too, by its orientation, for names alone.
  */
-export function fusedNumberings(input: LocantsInput): { atoms: number[]; locants: string[] }[] | null {
-  const c = contextOf(input);
+export function fusedNumberings(input: LocantsInput, laid = false): { atoms: number[]; locants: string[] }[] | null {
+  const c: Ctx = { ...contextOf(input), laid };
   if (c.systems.length !== 1 || c.systems[0].rings.length < 2 || c.systems[0].atoms.length !== input.atoms.length) return null;
   const n = systemNumbering(c, 0);
   return n.ownAll || !n.mancude ? null : n.cands.map((cd) => ({ atoms: cd.atoms, locants: cd.locants.map(written) }));
+}
+
+/**
+ * The numbering of a fused system that is named from its parts (P-25.3.1.3), its atoms in the order of their locants: by the rule, or the
+ * table's where its entry has the very `name`. "own": it has a name whose numbers go against the rule (carbazole, purine), so that
+ * a locant beside the name from its parts could be either's. Null where it is not numbered.
+ */
+export function fusionNumbering(input: LocantsInput, name: string): { atoms: number[]; locants: string[] } | "own" | null {
+  const c = contextOf(input);
+  if (c.systems.length !== 1 || c.systems[0].rings.length < 2 || c.systems[0].atoms.length !== input.atoms.length) return null;
+  const table = tableCandidates(c, c.systems[0].atoms)[0];
+  const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
+  if (table && LOCANT_PARENTS.some((e) => e.name === name && e.atoms.length === input.atoms.length)) return by(table);
+  const own = laidOut(c, c.systems[0]);
+  if (!own) return null;
+  if (!table) return by(own[0]);
+  const of = ({ atoms, locants }: Candidate) => atoms.map((a, k) => `${input.atoms[a].el}${written(locants[k])}:${c.around[a].map((b) => written(locants[atoms.indexOf(b)])).sort().join()}`).sort().join(" ");
+  return of(table) === of(own[0]) ? by(own[0]) : "own";
+}
+
+/**
+ * A fused system of any rings of three to eight atoms numbered by its orientation (P-25.3.2.3, P-25.3.3.1): for the names that say what it is
+ * fused from. Null where the rules built leave two numberings of different compounds, or the shapes its rings are given decide.
+ */
+export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }): Candidate[] | null {
+  const said: { cands: Candidate[]; key: string }[] = [];
+  for (const free of [false, true]) {
+    const all = orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free);
+    if (!all) return null;
+    const cands = all.map((w) => {
+      const order = w.atoms.map((_, k) => k).sort((p, q) => compareKeys(keyOfText(w.locants[p].base, w.locants[p].sup), keyOfText(w.locants[q].base, w.locants[q].sup)));
+      return { atoms: order.map((k) => w.atoms[k]), locants: order.map((k) => w.locants[k]), keys: order.map((k) => keyOfText(w.locants[k].base, w.locants[k].sup)) };
+    });
+    // (the last rule built: a heteroatom where rings meet before another of its kind, P-25.3.3.1.2 (d))
+    const meets = sys.atoms.filter((a) => c.input.atoms[a].el !== "C" && sys.rings.filter((r) => c.rings[r].includes(a)).length > 1);
+    const left = keepLeast(fusedRules(c as Ctx, cands, sys.atoms), (cd) => { const k = keyIn(cd); return meets.map((a) => k.get(a)!); }, compareSets);
+    const bonds = c.input.bonds;
+    const keys = left.map((cd) => {
+      const at = new Map(cd.atoms.map((a, k) => [a, k]));
+      return `${cd.atoms.map((a, k) => `${c.input.atoms[a].el}${written(cd.locants[k])}`).join()} ${bonds.map((b) => [at.get(b.a)!, at.get(b.b)!].sort((p, q) => p - q).join("-")).sort().join()}`;
+    });
+    if (new Set(keys).size !== 1) return null;
+    said.push({ cands: left, key: keys[0] });
+  }
+  return said[0].key === said[1].key ? said[0].cands : null;
 }
 const written = (l: Locant) => l.base + (l.sup ? `^${l.sup}` : "");
 
@@ -1491,7 +1541,7 @@ export type Naming = {
  * of citation, P-14.4 (g), P-45.2.3; the order of names, P-45.5), or why there are none.
  */
 export function namingOf(input: LocantsInput): Naming | { stopped: Group | "charge" | OwnWhy } {
-  const c = contextOf(input);
+  const c: Ctx = { ...contextOf(input), laid: true };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
   if (stop) return { stopped: stop };

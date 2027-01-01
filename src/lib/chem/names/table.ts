@@ -134,7 +134,7 @@ export type Fragment = {
   centres?: ({ atom: number } & Configuration)[];
 };
 
-const made = new Map<Row, Map<string, Fragment>>();
+const made = new WeakMap<Row, Map<string, Fragment>>();
 
 export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment {
   if (!made.has(row)) made.set(row, new Map());
@@ -157,6 +157,13 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
   };
   made.get(row)!.set(structure, f);
   return f;
+}
+
+/** A row for rings fused together by a name that says of what (./fusion): `word` is that name, and the skeleton is given. */
+export function rowOfFusion(word: string, skeleton: Fragment): Row {
+  const row: Row = { word, kind: "parent", mancude: true, fused: true, structure: word, rule: "P-25.3.1.3", status: "general", source: "calculated" };
+  made.set(row, new Map([[word, skeleton]]));
+  return row;
 }
 
 /** A fused system's skeleton with its atoms in the order of their locants. */

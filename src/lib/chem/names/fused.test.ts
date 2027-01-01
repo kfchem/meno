@@ -76,7 +76,7 @@ describe("fused rings with a name of their own", () => {
     for (const s of ["Cn1cnc2c1c(=O)n(C)c(=O)n2C", "O=c1cc(-c2ccccc2)oc2ccccc12", "CC12CCCCC1CCC1C2CCC2CCCCC12"]) expect(writeName(input(s))).toMatchObject({ preferred: false });
   });
 
-  it("gives no name to a system without a row", () => {
-    expect(writeName(input("c1ccc2c(c1)oc1ccccc12"))).toHaveProperty("none");
+  it("names a system without a preferred row from its parts", () => {
+    expect(writeName(input("c1ccc2c(c1)oc1ccccc12"))).toEqual({ name: "dibenzo[b,d]furan", preferred: true });
   });
 });

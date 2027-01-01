@@ -82,6 +82,9 @@ export const FUSED: Row[] = [
   ...([["chromen(e)", "O"], ["thiochromen(e)", "S"], ["selenochromen(e)", "[Se]"]] as const).flatMap(([w, el]) => [fused(w, { structure: `${el}1CCCC2C1CCCC2`, ...general }), fused(`iso${w}`, { structure: `C1${el}CCC2C1CCCC2`, ...general })]),
   fused("isobenzofuran", { structure: "C1OCC2C1CCCC2", rule: "P-25.2.2.4", ...general }),
   ...benzo(),
+  // (the one way two benzene rings can be on the ring, so that it is said without letters)
+  entered("dibenzofuran", "dibenzo[b,d]furan", { rule: "P-25.3.6", status: "read" }),
+  entered("dibenzothiophen(e)", "dibenzo[b,d]thiophene", { rule: "P-25.3.6", status: "read" }),
   // (attached by the place that stands before them)
   ...([["naphthyl", "C1CCC2CCCCC2C1"], ["quinolyl", "N1CCCC2C1CCCC2"], ["isoquinolyl", "C1NCCC2C1CCCC2"]] as const).map(([w, structure]) => fused(w, { structure, attached: true, rule: "P-29.6.2.3", ...general })),
 ];
