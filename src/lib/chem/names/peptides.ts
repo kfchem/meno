@@ -9,7 +9,7 @@ import { movedAtom } from "../structureBonds";
 import { MOST_ATOMS, MOST_PIECES } from "./build";
 import * as say from "./refusals";
 import { fragmentOf, type Row } from "./table";
-import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, COMMON_LAST, GREEK_LETTERS, GREEK_NITROGEN, LAST_WORDS, RING_OF_RESIDUES, type AminoAcyl } from "./table/amino";
+import { ACID_SIDES, ALCOHOL, AMINO_ACIDS, AMINO_ACYLS, COMMON_LAST, GREEK_LETTERS, GREEK_NITROGEN, LAST_WORDS, PLACE_OR_NUMBER, RING_OF_RESIDUES, type AminoAcyl } from "./table/amino";
 
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
 /** A residue, its own amino acid's atoms first and in the order of its row, and the nitrogens already acylated. */
@@ -46,18 +46,76 @@ function outermost(text: string): string {
 }
 
 /** `name` as a peptide's, every way its residues can be read; null where it is none: no acyl group of an amino acid before the name of another. */
-export function peptideNamed(name: string, read: (text: string) => Read | null): Read | null {
+export function peptideNamed(name: string, read: (text: string) => Read | null, compound: (text: string) => Read): Read | null {
   const seen = outermost(name);
   const ring = RING_OF_RESIDUES.exec(name)?.[0].length;
   if (ring != null && ONE_BRACKET.test(seen.slice(ring))) return ringOf(name.slice(ring + 1, -1), ring + 1, read);
   const last = lastOf(seen);
-  if (!last || !(seen.slice(0, last.at).match(ACYL) || BRANCHED(name.slice(0, last.at)))) return null;
+  if (!last) return onAmine(name, seen, read, compound);
+  if (!(seen.slice(0, last.at).match(ACYL) || BRANCHED(name.slice(0, last.at)))) return null;
   try {
     return { ways: chained(name, 0, last, read).map((c) => c.m) };
   } catch (e) {
     if (e instanceof NoPeptide) return { stopped: { said: e.said, at: e.at, to: e.to } };
     throw e;
   }
+}
+
+/**
+ * Residues before the name of an amine, or of an amino acid that is none of the table's, without a place: on a nitrogen of it, as the next residue's
+ * would be ("glycyl-3-aminobenzoic acid", P-103.3.1); every such nitrogen, the one beside an acid group first. Null where it has none, or a place is said.
+ */
+function onAmine(name: string, seen: string, read: (text: string) => Read | null, compound: (text: string) => Read): Read | null {
+  const words = [...seen.matchAll(ACYL)];
+  const end = words.length ? words[words.length - 1].index! + words[words.length - 1][0].length : 0;
+  const [front, rest] = [name.slice(0, end), name.slice(end).replace(/^-/, "")];
+  if (!end || !rest || /[\s\u0001\u0002]/.test(seen.slice(words[0].index!, end))) return null;
+  // (an ester's group or a salt's metal is a word of its own before the whole name)
+  const head = front.lastIndexOf(" ", words[0].index!) + 1;
+  const said = name.slice(head, words[0].index!);
+  if (PLACE_OR_NUMBER.test(said.slice(0, said.length - BEFORE.exec(said)![0].length))) return null;
+  if (ALCOHOL.test(rest)) return { stopped: { said: say.unclear(name), at: 0, to: name.length } };
+  const on = compound(name.slice(0, head) + rest);
+  if ("stopped" in on) return null;
+  const ways = on.ways.map((m) => ({ m, at: aminesOf(m) }));
+  if (!ways.some(({ at }) => at.length)) return null;
+  // (a salt with the amine twice, "(2:1)", is read ion by ion; an ester's or a metal's word with it twice says nothing of the second)
+  if (ways.some(({ m, at }) => at.some((n) => !together(m, at[0]).has(n)))) return head ? { stopped: { said: say.unclear(name), at: 0, to: name.length } } : null;
+  try {
+    // (the residues of a peptide are L where no hand is said, P-103.3.4; a group of an amine has the hand it says)
+    const acyls = chained(front.slice(head), head, null, read, words.length === 1 && !ways.some(({ m, at }) => at.some((n) => byAcid(m, n))));
+    return { ways: ways.flatMap(({ m, at }) => at.flatMap((n) => acyls.flatMap((a) => acylated(m, n, a)?.m ?? []))).slice(0, MOST_PIECES) };
+  } catch (e) {
+    if (e instanceof NoPeptide) return { stopped: { said: e.said, at: e.at, to: e.to } };
+    throw e;
+  }
+}
+const near = (m: IdentityInput, x: number) => m.bonds.flatMap((b) => (b.a === x ? [{ to: b.b, order: b.order }] : b.b === x ? [{ to: b.a, order: b.order }] : []));
+/** The atoms of the same molecule or ion as `x`. */
+function together(m: IdentityInput, x: number): ReadonlySet<number> {
+  const seen = new Set([x]);
+  for (const y of seen) for (const { to } of near(m, y)) seen.add(to);
+  return seen;
+}
+/** The carbon with the =O and the OH or the O- of an acid group. */
+const acidAt = (m: IdentityInput, c: number) => m.atoms[c].el === "C" && near(m, c).some((n) => n.order === 2 && m.atoms[n.to].el === "O") && near(m, c).some((n) => n.order === 1 && m.atoms[n.to].el === "O" && near(m, n.to).length === 1);
+const byAcid = (m: IdentityInput, n: number) => m.atoms.some((_, c) => acidAt(m, c)) && near(m, n).some(({ to }) => m.atoms[to].el === "C");
+/** The nitrogens of amines that have a hydrogen, one beside an acid group first: no amide's or amidine's, and none in a ring between two double bonds, as pyrrole's. */
+function aminesOf(m: IdentityInput): number[] {
+  const double = (x: number, other: boolean) => near(m, x).some((n) => n.order === 2 && (!other || m.atoms[n.to].el !== "C"));
+  const inRing = (n: number, [a, b]: number[]) => {
+    const seen = new Set([a]);
+    for (const x of seen) for (const { to } of near(m, x)) if (to !== n) seen.add(to);
+    return seen.has(b);
+  };
+  const found = m.atoms.flatMap((a, n) => {
+    const by = near(m, n);
+    if (a.el !== "N" || a.charge || !a.hs || !by.length || by.some((x) => x.order !== 1 || double(x.to, true))) return [];
+    const to = by.map((x) => x.to);
+    return to.length === 2 && to.every((x) => double(x, false)) && inRing(n, to) ? [] : [n];
+  });
+  const beside = (n: number) => near(m, n).some(({ to }) => near(m, to).some((x) => acidAt(m, x.to)));
+  return [...found.filter(beside), ...found.filter((n) => !beside(n))];
 }
 
 const HELD = /^(?:amino|imino|oxy|sulfanyl|thio)/;
@@ -141,7 +199,7 @@ function branchesOf(front: string): { branches: { locant: string; text: string; 
 }
 
 /** A row of residues, and every way it can be: whole, or (`last` null) an acyl group itself. */
-function chained(text: string, at: number, last: { at: number; word: string } | null, read: (text: string) => Read | null): Chain[] {
+function chained(text: string, at: number, last: { at: number; word: string } | null, read: (text: string) => Read | null, asSaid = false): Chain[] {
   const seen = outermost(text);
   let done = 0;
   const unitOf = (from: number, word: string, is: AminoAcyl): Unit => {
@@ -168,7 +226,7 @@ function chained(text: string, at: number, last: { at: number; word: string } | 
   };
   const residue = (u: Unit, end: boolean): Chain[] => {
     const row = rowOf(u.is.acid);
-    const hand = u.hand || (u.is.common && row.structure!.includes("@") ? "L" : "");
+    const hand = u.hand || (!asSaid && u.is.common && row.structure!.includes("@") ? "L" : "");
     const own = (u.is.front ?? "") + (hand && `${hand}-`) + u.is.acid;
     const r = read((end ? head : "") + u.front + own + (end ? text.slice(last!.at + last!.word.length) : ""));
     if (!r || "stopped" in r) return fault(u, r ? r.stopped.said : undefined);
@@ -231,21 +289,24 @@ function joined(on: Chain, locant: string, acyl: Chain, before: boolean): Chain 
   const place = letter ? GREEK_NITROGEN[lettered(letter)] : locant.replace(/[()~]/g, "");
   const own = fragmentOf(on.row).atoms;
   const side = place && place !== "N" && place !== "N2" ? own.findIndex((a) => a.locant === place) : own.findIndex((a) => a.el === "N");
+  const made = side < 0 || !freeN(on, side) ? null : acylated(on.m, side, acyl);
+  return made && { ...on, bound: [...on.bound, side], first: before ? made.to(acyl.first) : on.first, m: made.m };
+}
+/** `acyl` by its C=O on the atom `side` of `m`, whose atoms keep their places, and where the acyl group's own are then; null where its acid group is not free. */
+function acylated(m: IdentityInput, side: number, acyl: Chain): { m: IdentityInput; to: (i: number) => number } | null {
   const by = acylating(acyl);
-  if (side < 0 || !by || !freeN(on, side)) return null;
+  if (!by) return null;
   const { c, oh } = by;
-  const from = on.m.atoms.length;
+  const from = m.atoms.length;
   if (from + acyl.m.atoms.length > MOST_ATOMS) return null;
   const to = (i: number) => from + i - (i > oh ? 1 : 0);
-  const groups = [...(on.m.groups ?? []), ...(acyl.m.groups ?? []).map((g) => ({ ...g, atoms: g.atoms.map(to) }))];
+  const groups = [...(m.groups ?? []), ...(acyl.m.groups ?? []).map((g) => ({ ...g, atoms: g.atoms.map(to) }))];
   return {
-    ...on,
-    bound: [...on.bound, side],
-    first: before ? to(acyl.first) : on.first,
+    to,
     m: {
-      ...on.m,
-      atoms: [...on.m.atoms.map((a, i) => (i === side ? { ...a, hs: a.hs! - 1 } : a)), ...acyl.m.atoms.filter((_, i) => i !== oh).map((a) => movedAtom(a as never, to) as typeof a)],
-      bonds: [...on.m.bonds, ...bondsOf(acyl.m, oh, to), { a: to(c), b: side, order: 1 }],
+      ...m,
+      atoms: [...m.atoms.map((a, i) => (i === side ? { ...a, hs: a.hs! - 1 } : a)), ...acyl.m.atoms.filter((_, i) => i !== oh).map((a) => movedAtom(a as never, to) as typeof a)],
+      bonds: [...m.bonds, ...bondsOf(acyl.m, oh, to), { a: to(c), b: side, order: 1 }],
       ...(groups.length ? { groups } : {}),
     },
   };
