@@ -1543,7 +1543,8 @@ export type NamesWritten = { names: readonly { name: string; preferred: boolean;
 
 /** The name of a structure's class that reads back to it, and what it is made on; null where there is none. */
 export const nameByClass = (input: IdentityInput): ByClass | null =>
-  [steroidDrafted, aminoDrafted, lipidDrafted].reduce<ByClass | null>((found, draft) => {
+  // (coenzyme A before the nucleoside that is in it)
+  [lipidDrafted, steroidDrafted, aminoDrafted].reduce<ByClass | null>((found, draft) => {
     const made = found ? null : draft(input);
     return made && "name" in made && readsBack(made.name, input) ? made : found;
   }, null);
