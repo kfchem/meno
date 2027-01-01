@@ -24,7 +24,28 @@ function lactone(name: string, stem: string, place: number): string {
 const START = "(^|[-\\s([])";
 const HAND = "((?:[dl]|dl)-)";
 
+/** The acids of two carboxyl groups by the names that have a number for each of them (P-65.1.2.1, P-65.1.2.2), as an ester's groups are said by place. */
+const BY_BOTH_ENDS: readonly (readonly [end: string, rule: string])[] = [
+  ["oxal", "ethanedio"], ["malon", "propanedio"], ["succin", "butanedio"], ["glutar", "pentanedio"], ["adip", "hexanedio"], ["pimel", "heptanedio"], ["suber", "octanedio"], ["azela", "nonanedio"], ["sebac", "decanedio"],
+  ["isophthal", "benzene-1,3-dicarboxyl"], ["terephthal", "benzene-1,4-dicarboxyl"], ["(?<!iso|tere)phthal", "benzene-1,2-dicarboxyl"],
+];
+const TWO_ENDS = `(?:dio|dicarboxyl|phthal|fumar|male|${BY_BOTH_ENDS.map(([end]) => end).join("|")})ate`;
+/** Groups that have no number of their own: one before them is the acid's. */
+const NO_NUMBER = "(?:(?:tert|sec)-?|iso|neo|n-)?(?:meth|eth|prop|but|pent|hex|hept|oct|non|dec|benz|all|prenyl|tr[iy]t)yl";
+
 export const OLDER_WORDS: readonly Older[] = [
+  // (P-65.6.3.3.5: a half ester names the hydrogen that is left; "mono" before the group, and the place of one group on an acid of two, say the same)
+  [/^mono-?(\d[^\s(]*-.+yl) /i, "mono($1) "],
+  [/^(phosph|sulf)(?:or|ur)ic acid,? (mono-?.+yl\)?) ester$/i, "$2 $1ate"],
+  [/^mono-?(.+yl\)?) (\S*(?:phosphate|arsenate|citrate))$/i, (_, group, acid) => `${group} ${/^tri/i.test(acid) ? "tetra" : /^di/i.test(acid) ? "tri" : "di"}hydrogen ${acid}`],
+  [/^mono-?(.+yl\)?) (?!hydrogen )(\S+ate)$/i, "$1 hydrogen $2"],
+  [/^(.+)ic acid,? mono-?(.+yl\)?) ester$/i, "$2 hydrogen $1ate"],
+  [/^(.+ic acid),? mono-?(.+yl\)?) ester$/i, "$1 $2 ester"],
+  [new RegExp(`^(\\d+-${NO_NUMBER}) (\\S*${TWO_ENDS})$`, "i"), "$1 hydrogen $2"],
+  // (P-65.6.3.3.2.2: the groups by the numbers of the carboxyl groups, said with their oxygen or without)
+  [/^O?(\d+)-(?:O-)?(\S+yl\)?) O?(\d+)-(?:O-)?(\S+yl\)?) (?=\S+(?:dioate|dicarboxylate|phthalate|[a-z]{3}ate)$)/i, "$1-$2 $3-$4 "],
+  ...BY_BOTH_ENDS.map(([end, rule]): Older => [new RegExp(`^(\\d+-.+yl\\)? (?:hydrogen |\\d+-.+yl\\)? )\\S*?)${end}ate$`, "i"), `$1${rule}ate`]),
+  ...([["male", "(2Z)"], ["fumar", "(2E)"]] as const).map(([end, hand]): Older => [new RegExp(`^(\\d+-.+yl\\)? \\d+-.+yl\\)? )${end}ate$`, "i"), `$1${hand}-but-2-enedioate`]),
   // (P-31.1.2.1: with groups on them the two are ethene and prop-1-ene, each place the same; "oxyethylene" and "polyethylene" are no such molecules)
   [/^(?!poly)(.*[a-z\d)\]]-?)(?<!(?:^|poly|di|[-\s(])oxy-?|m)ethylene$/i, "$1ethene"],
   [/^(?!poly)(.*[a-z\d)\]]-?)(?<!(?:^|poly|di|[-\s(])oxy-?)propylene$/i, "$1prop-1-ene"],
