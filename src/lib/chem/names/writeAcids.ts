@@ -53,8 +53,8 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   const replaced = (by: string) => (el(x) === "P" ? near[x].filter((n) => el(n.to) === by && n.order === 1 && plain(n.to)) : []);
   const amides = replaced("N");
   const chlorides = replaced("Cl");
-  // (-CN in place of -OH is said in the acid's own word, P-67.1.2.3.2: no group of carbon on it)
-  const cyanides = near[x].filter((n) => el(n.to) === "C" && n.order === 1 && near[n.to].some((c) => c.order === 3 && el(c.to) === "N"));
+  // (-CN in place of -OH is said in the acid's own word, P-67.1.2.3.2: no group of carbon on it, while an -O- is left)
+  const cyanides = !oxygens(x).some((n) => n.order === 1) ? [] : near[x].filter((n) => el(n.to) === "C" && n.order === 1 && near[n.to].some((c) => c.order === 3 && el(c.to) === "N"));
   const thio = el(x) === "P" && oxygens(x).length === 3 ? near[x].filter((n) => el(n.to) === "S" && n.order === 2 && plain(n.to)) : [];
   const groups = near[x].filter((n) => el(n.to) !== "O" && ![...amides, ...chlorides, ...cyanides, ...thio].includes(n));
   // (a group held by a C=O, C=N or C=S of its own is an acyl group's: its anhydride or its amide. In a ring it depends on how the double bonds are drawn)
@@ -70,7 +70,6 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   const bonds = (m.atoms[x].hs ?? 0) + near[x].length + twice.length;
   const key = `${el(x)} ${twice.length} ${once.length} ${amides.length} ${chlorides.length + cyanides.length}`;
   const acid = cyanides.length ? CYANIDIC[key] : ATOM_ACIDS[key];
-  if (cyanides.length && !(acid && once.length)) return null;
   const word = thio.length ? THIO_ESTER : once.length ? acid?.[esters.length ? 1 : 0] : ATOM_DERIVED[key];
   const oxide = el(x) === "P" && twice.length === 1 && !once.length && !amides.length && !chlorides.length;
   if (!(word || oxide) || bonds !== (el(x) === "B" ? 3 : el(x) === "S" ? 6 : twice.length ? 5 : 3)) return null;
