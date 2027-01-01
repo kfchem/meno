@@ -4502,6 +4502,11 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
    the same order, its ions as far apart as two structures. Ions that do not
    cancel stand as two compounds do; a metal ion given with a tetrapyrrole
    goes to the middle of its four N.
+   The finished drawings kept (`chem/complexesKept`) stand in the same order
+   and at the same gaps. Three of them, BOP and Umemoto reagents II and IV,
+   were set so afterwards: `npm run complexes` lays each ion out once more
+   where it stands, and the gap it leaves beside a cation that changes its
+   width is not this one (`chem/saltsSetOut.test.ts` says so).
    This is where nobody has placed the ions: Clean up keeps each on the
    side it stands on (docs/EDITOR-2D.md, `chem/ionsBeside`).
 7. Put the stereo on (section 6).

@@ -4,13 +4,16 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { labelHulls, labelSetOf, layoutMolecule } from "../../../../lib/chem/layout2d";
 import { BETWEEN_IONS, BETWEEN_STRUCTURES } from "../../../../lib/chem/saltRow";
 import { ACS_1996, MENO, type DrawingStyle } from "../../../../lib/chem/style";
+import { isMetal } from "../../../../lib/layout/perceive";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
+import type { Model } from "../store/types";
+import { complexesKept, unpacked } from "./complexesKept";
+import { namedArriving } from "./namedArriving";
 import { piecesOf } from "./pieces";
 import { smilesLaidOut } from "./smilesLaidOut";
 
-/** The pieces a SMILES is put down as, left to right: each one's elements and charge, and how far its ink - its bonds' ends, its letters and its charge, as `layoutMolecule` draws them - is from that of the one before it, in bonds. */
-async function putDown(smiles: string, style: DrawingStyle = MENO) {
-  const m = await smilesLaidOut(smiles, style);
+/** The pieces of a drawing, left to right: each one's elements and charge, and how far its ink - its bonds' ends, its letters and its charge, as `layoutMolecule` draws them - is from that of the one before it, in bonds. */
+function rowIn(m: Model, style: DrawingStyle = MENO) {
   const opts = editorLayoutOptions(style);
   const set = piecesOf(m).map((p) => {
     const index = new Map([...p].map((id, i) => [id, i]));
@@ -22,6 +25,10 @@ async function putDown(smiles: string, style: DrawingStyle = MENO) {
   set.sort((p, q) => p.from - q.from);
   return { row: set.map((s) => s.is), gaps: set.slice(1).map((s, i) => s.from - set[i].to) };
 }
+/** Those a SMILES is put down as. */
+const putDown = async (smiles: string, style: DrawingStyle = MENO) => rowIn(await smilesLaidOut(smiles, style), style);
+/** The charge of a piece as `rowIn` says it. */
+const chargeOf = (is: string) => Number(/-?\d+$/.exec(is)![0]);
 
 /** How far the gap drawn may be from the one named: between ions, whose glyphs the layout measures, and between structures, where it counts a label's width roughly (lib/layout/engine `inkReach`). */
 const near = (wanted: number) => (wanted === BETWEEN_IONS ? 0.05 : 0.35);
@@ -67,11 +74,50 @@ describe("a salt put down from a SMILES", () => {
     ["a salt of two complexes", "N#C[Cr-3](C#N)(C#N)(C#N)(C#N)C#N.[NH3][Co+3]([NH3])([NH3])([NH3])([NH3])[NH3]", [3, -3]],
   ] as const)("sets a salt with a metal bonded in an ion cation first, its gaps those of structures: %s", async (_what, smiles, charges) => {
     const put = await putDown(smiles);
-    expect(put.row.map((r) => Number(/-?\d+$/.exec(r)![0]))).toEqual(charges);
+    expect(put.row.map(chargeOf)).toEqual(charges);
     for (const g of put.gaps) expect(g).toBeGreaterThan(BETWEEN_STRUCTURES - near(S));
   });
 
   it("leaves a zwitterion, one piece, alone", async () => {
     expect((await putDown("[NH3+]CC(=O)[O-]")).row).toEqual(["CCNOO0"]);
+  });
+});
+
+describe("a salt whose finished drawing is kept", () => {
+  it("stands cations first, each of those kept, its ions as near as the rule has them; with a complex among them, in that order alone", async () => {
+    const wrong: string[] = [];
+    let [salts, ofComplexes] = [0, 0];
+    for (const k of (await complexesKept()).values()) {
+      const m = unpacked(k);
+      const { row, gaps } = rowIn(m);
+      const charges = row.map(chargeOf);
+      if (row.length < 2 || charges.every((q) => !q)) continue;
+      const metals = new Set(m.atoms.flatMap((a) => (isMetal(a.el) ? [a.id] : [])));
+      const complex = m.bonds.some((b) => metals.has(b.a) || metals.has(b.b));
+      if (complex) ofComplexes++;
+      else salts++;
+      // (several salts in one row - Oxone's - told apart by the wider gap between them)
+      const parted = gaps.flatMap((g, i) => (!complex && g > (I + S) / 2 ? [i + 1] : []));
+      const each = [0, ...parted].map((from, i) => charges.slice(from, parted[i] ?? charges.length));
+      const inOrder = each.every((of) => of.reduce((t, q) => t + q, 0) === 0 && of.every((q, i) => !i || q < 0 || of[i - 1] > 0));
+      const asFar = gaps.every((g, i) => {
+        const wanted = complex || parted.includes(i + 1) ? S : I;
+        return Math.abs(g - wanted) < near(wanted);
+      });
+      if (!inOrder || !asFar) wrong.push(`${k.name}: ${charges.join(" ")}, ${gaps.map((g) => g.toFixed(2)).join(" ")}`);
+    }
+    expect(wrong).toEqual([]);
+    expect([salts, ofComplexes]).toEqual([20, 5]);
+  });
+
+  it.each([
+    ["HATU", "CN(C)C(=[N+](C)C)n1n[n+]([O-])c2ncccc12.F[P-](F)(F)(F)(F)F"],
+    ["Oxone", "OOS(=O)(=O)[O-].OOS(=O)(=O)[O-].OS(=O)(=O)[O-].[O-]S(=O)(=O)[O-].[K+].[K+].[K+].[K+].[K+]"],
+    ["CAN", "[NH4+].[NH4+].[Ce+4].O=[N+]([O-])[O-].O=[N+]([O-])[O-].O=[N+]([O-])[O-].O=[N+]([O-])[O-].O=[N+]([O-])[O-].O=[N+]([O-])[O-]"],
+  ])("is set out by its name as its SMILES is: %s", async (name, smiles) => {
+    const [named, pasted] = [rowIn(await namedArriving(name, MENO)), await putDown(smiles)];
+    expect(named.row).toEqual(pasted.row);
+    // (pasted, each ion is laid out once more where it stands: a nitrate is turned a little, its ink with it)
+    named.gaps.forEach((g, i) => expect(Math.abs(g - pasted.gaps[i])).toBeLessThan(0.15));
   });
 });
