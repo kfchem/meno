@@ -106,7 +106,7 @@ function compareSets(p: readonly Key[], q: readonly Key[]): number {
 const plain = (n: number): { key: Key; locant: Locant } => ({ key: [n], locant: { base: String(n) } });
 
 /** One way of numbering a unit: its atoms in order, each with its locant and the key it is compared by. */
-type Candidate = { atoms: number[]; keys: Key[]; locants: Locant[]; spiro?: readonly SpiroPart[] };
+type Candidate = { atoms: number[]; keys: Key[]; locants: Locant[]; spiro?: readonly SpiroPart[]; bridge?: BridgedPart };
 
 /** A unit of the molecule (A2): a ring system, a carbon chain, or one acyclic atom that is not carbon. */
 type Unit = { kind: "ring" | "chain" | "atom" | "assembly"; atoms: number[]; ringSystem?: number; systems?: number[]; parts?: number[][] };
@@ -119,8 +119,18 @@ export type SpiroPart = PartWord & { atoms: readonly number[]; on: string };
 /** What names a part by its atoms in the order of their places, or null where it has no name here. */
 type WordOf = (atoms: readonly number[], locants: readonly string[]) => PartWord | null;
 
+/** A ring system numbered alone: no ways where it is fused and not numbered here; `sizes`: of its rings; `open`: as in `SystemNumbering`. */
+export type SystemAlone = { ways: readonly { atoms: readonly number[]; locants: readonly string[] }[]; sizes: readonly number[]; open: boolean };
+/** A fused system with a bridge (P-25.4): its word, and the atoms of the fused system (`of`), which has all the double bonds it can have. */
+export type BridgedPart = { word: string; of: readonly number[] };
+/** `ways`: each a numbering of the fused system and the atoms of the bridge in the order of their numbers, which go on from its highest (P-25.4.4). */
+export type BridgedSystem = BridgedPart & { ways: readonly { way: SystemAlone["ways"][number]; bridge: readonly number[] }[]; sure: boolean };
+type BridgedOf = (atoms: readonly number[], number: (atoms: readonly number[]) => SystemAlone | null) => BridgedSystem | null;
+
 type Ctx = {
   input: LocantsInput;
+  /** Names alone: a fused system with a bridge, where it has a name as one. */
+  bridged?: BridgedOf;
   /** Names alone: the word of a part of a spiro system, whose order is that of the words (P-24.5.1). */
   word?: WordOf;
   /** Fused systems without a row are laid out to be numbered: for names, not for the numbers on the page. */
@@ -1270,6 +1280,17 @@ function sameOrbitSets(orbits: readonly number[], sets: readonly (readonly numbe
 
 type SystemNumbering = { cands: Candidate[]; mancude: boolean; indicated: number; ownAll: OwnWhy | null; /** A rule that has more than one reading decided (`OPEN`). */ open?: true; /** The atoms of a spiro system's parts that are named with all their double bonds. */ hold?: number[] };
 
+/** Some atoms of a system as a fused system alone, for a bridge over it (`BridgedOf`); null where they are none of two rings of five atoms or more (P-52.2.4.1). */
+function numberedAlone(c: Ctx, atoms: readonly number[]): SystemAlone | null {
+  const bonds = c.input.bonds.flatMap((b, i) => (atoms.includes(b.a) && atoms.includes(b.b) ? [{ a: atoms.indexOf(b.a), b: atoms.indexOf(b.b), order: c.orders[i] }] : []));
+  const own: Ctx = { ...contextOf({ atoms: atoms.map((a) => c.input.atoms[a]), bonds }), laid: true };
+  const [sys] = own.systems;
+  if (own.systems.length !== 1 || sys.atoms.length !== atoms.length || sys.rings.length < 2 || vonBaeyerKind(own, sys)) return null;
+  const n = systemNumbering(own, 0);
+  const ways = n.ownAll || !n.mancude ? [] : n.cands.map((cd) => ({ atoms: cd.atoms.map((a) => atoms[a]), locants: cd.locants.map(written) }));
+  return { ways, sizes: sys.rings.map((r) => own.rings[r].length), open: !!n.open };
+}
+
 /** A ring system's candidates by its kind's own rules (A4.1 to A4.6), whether it is mancude-named, and its count of indicated hydrogen. */
 function systemNumbering(c: Ctx, k: number): SystemNumbering {
   const sys = c.systems[k];
@@ -1300,6 +1321,17 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
     return { cands: open ? meetingFirst(c, ruled, sys) : ruled, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, ...(open ? { open } : {}) };
   }
   const bridged = vonBaeyerKind(c, sys);
+  const over = bridged === "bridged fused" && c.bridged ? c.bridged(sys.atoms, (atoms) => numberedAlone(c, atoms)) : null;
+  if (over) {
+    const { word, of, sure } = over;
+    const cands = over.ways.map(({ way, bridge }): Candidate => {
+      const locants = way.locants.map((l): Locant => ((p) => (p[1] ? { base: p[0], sup: p[1] } : { base: p[0] }))(l.split("^")));
+      const next = Math.max(...way.locants.map((l) => parseInt(l, 10))) + 1;
+      const own = bridge.map((_, i) => plain(next + i));
+      return { atoms: [...way.atoms, ...bridge], keys: [...locants.map((l) => keyOfText(l.base, l.sup)), ...own.map((p) => p.key)], locants: [...locants, ...own.map((p) => p.locant)], bridge: { word, of } };
+    });
+    return { cands, mancude: true, indicated: indicatedCount(c, of), ownAll: null, hold: [...of], ...(sure ? {} : { open: true }) };
+  }
   if (bridged) {
     const found = vonBaeyer(sys.atoms, (a) => c.around[a]);
     if (!found || !found.length) return { cands: inOrder(), mancude: false, indicated: 0, ownAll: found ? "not built" : "over the budget" };
@@ -1717,7 +1749,7 @@ export function locants(input: LocantsInput, level: 1 | 2 = 1): Locants {
 }
 
 /** A unit of a name numbered: its atoms in the order of their locants. */
-export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[]; /** Its numbers were decided by a rule that the text leaves open to more than one reading (`laidOut`). */ open?: true; /** The two parts of a spiro name, in order. */ spiro?: readonly SpiroPart[] };
+export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[]; /** Its numbers were decided by a rule that the text leaves open to more than one reading (`laidOut`). */ open?: true; /** The two parts of a spiro name, in order. */ spiro?: readonly SpiroPart[]; bridge?: BridgedPart };
 /** `parents`, `substituent`: every unit and numbering the rules that need no name leave (P-44, P-14.4 (a) to (f), P-45.2.2, P-46.1 (a) to (l)). */
 export type Naming = {
   parents: Way[];
@@ -1736,8 +1768,8 @@ export type Naming = {
  * whatever the others are, the one with a cation's charge (P-73.7 (a)); `prefixed`: no group of it has an ending, for a class that stands
  * before them all, and the parent is the row of like rings that `within` is in.
  */
-export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean }, word?: WordOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
-  const c: Ctx = { ...contextOf(input), laid: true, word };
+export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean }, word?: WordOf, bridged?: BridgedOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
+  const c: Ctx = { ...contextOf(input), laid: true, word, bridged };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
   if (stop) return { stopped: stop };
@@ -1755,7 +1787,7 @@ export function namingOf(input: LocantsInput & { within?: readonly number[]; pre
       c.principal = parent ? top.filter((g) => heldIn(c, g, set) != null && (u.kind === "ring" || !inside || g.carbon == null || set.has(g.carbon))) : undefined;
       const n = numberUnit(c, u, set, attach);
       if (n.own && n.own.why !== "needs the name") return n.own.why;
-      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(n.open ? { open: n.open } : {}), ...(cd.spiro ? { spiro: cd.spiro } : {}), ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
+      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(n.open ? { open: n.open } : {}), ...(cd.spiro ? { spiro: cd.spiro } : {}), ...(cd.bridge ? { bridge: cd.bridge } : {}), ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
     }
     return out;
   };

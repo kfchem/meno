@@ -7,7 +7,7 @@ import { hydrogensFolded, identity, symmetryOrbits, type IdentityInput } from ".
 import { oxoBonding } from "../perception/bondingNumber";
 import { valencesAt } from "../perception/hydrogens";
 import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
-import { joinedAlike, namingOf, type Naming, type PartWord, type Way } from "../perception/locants";
+import { joinedAlike, namingOf, type BridgedSystem, type Naming, type PartWord, type SystemAlone, type Way } from "../perception/locants";
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
@@ -35,6 +35,7 @@ import { fusedNumberings } from "../perception/locants";
 import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord, withNumbers } from "./rings";
 import { fragmentOf, structuresOf, type Kind, type Row } from "./table";
 import { cageWord } from "./cages";
+import { bridgedOver } from "./writeBridgedFused";
 import { fusionWord } from "./writeFusion";
 import { benzoFurtherWord } from "./table/fused";
 import { KEPT_PARENTS, KEPT_PREFIXES, type Kept } from "./table/kept";
@@ -213,7 +214,7 @@ class Writer {
   readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
   readonly naming: Naming;
-  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false) {
+  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false, cage = false) {
     if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
@@ -232,7 +233,7 @@ class Writer {
         // (a hand drawn whose letter hangs on one not drawn: a name without it would leave it out)
         if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -554,7 +555,7 @@ class Writer {
   }
   /** Whether it is named by a descriptor: a spiro system, or numbered as a bridged ring - its first atom is a bridgehead (P-23.2.3), which no fused system's is (P-25.3.3.1.1). */
   private caged(w: Way): boolean {
-    return this.spiro(w) || w.kind === "ring" && !w.rings && !w.spiro && this.near[w.atoms[0]].filter((n) => w.atoms.includes(n.to)).length > 2;
+    return this.spiro(w) || w.kind === "ring" && !w.rings && !w.spiro && !w.bridge && this.near[w.atoms[0]].filter((n) => w.atoms.includes(n.to)).length > 2;
   }
   /**
    * A bridged ring by its descriptor (P-23.2), or a spiro one (P-24.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
@@ -581,20 +582,32 @@ class Writer {
     const sure = this.spiro(w) ? els.includes("C") : !w.open && !terpene && !alkaloid && (carbon || this.inside(w).length === size + 1) && !kept && double.length < 3 && double.every((u) => !u.locant.includes("("));
     return { word: word + (size < 5 ? stemOf(size) : bare(numeral(size))), before: carbon ? "" : replacing(els, numeral, false, high), added: null, unsaturated: true, sure: sure && this.alone(w, high.size) };
   }
-  private inside(w: Way): { a: number; b: number }[] {
+  private inside(w: Pick<Way, "atoms">): { a: number; b: number }[] {
     return this.m.bonds.flatMap((b) => (w.atoms.includes(b.a) && w.atoms.includes(b.b) ? [{ a: w.atoms.indexOf(b.a), b: w.atoms.indexOf(b.b) }] : []));
+  }
+
+  /** A bridged ring system as a fused one with its bridge (P-25.4), by the words of the fused ones. */
+  private bridgedPart(atoms: readonly number[], number: (atoms: readonly number[]) => SystemAlone | null): BridgedSystem | null {
+    const inside = this.m.bonds.filter((b) => atoms.includes(b.a) && atoms.includes(b.b));
+    return bridgedOver(atoms, (a) => this.m.atoms[a].el, inside, number, (of) => {
+      const els = of.map((a) => this.m.atoms[a].el);
+      const bonds = this.inside({ atoms: of });
+      const own = fusedWordOf(els, bonds);
+      return own ? { word: own, sure: true } : fusionWord(els, bonds, fusedWordOf, numeral);
+    });
   }
 
   /** The word of a fused system that has one (P-25.1, P-25.2), its hydrogen with it. */
   private fusedOf(w: Way, held: ReadonlySet<number>): { word: string; before: string; added: string[] | null; sure: boolean } {
     const els = w.atoms.map((a) => this.m.atoms[a].el);
     const bonds = this.inside(w);
-    const whole = fusedWordOf(els, bonds);
+    const whole = w.bridge?.word ?? fusedWordOf(els, bonds);
     const parts = whole ? null : fusionWord(els, bonds, fusedWordOf, numeral);
     const name = parts?.word ?? whole;
     const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
     const high = new Map(w.atoms.flatMap((a, i): [string, number][] => (this.raised(a) ? [[w.locants[i], this.raised(a)]] : [])));
-    const able = w.atoms.flatMap((a, i) => ((high.get(w.locants[i]) ?? bondsOf(els[i])) > own(a).length ? [i] : []));
+    if (w.bridge && high.size) throw new NoName(say.noRing);
+    const able = w.atoms.flatMap((a, i) => ((high.get(w.locants[i]) ?? bondsOf(els[i])) > own(a).length && (!w.bridge || w.bridge.of.includes(a)) ? [i] : []));
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
     const usual = w.atoms.every((a, i) => high.has(w.locants[i]) || this.four(a) || !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el)) && !w.atoms.some((a) => own(a).some((n) => n.order > 2));
     const made = name && usual ? hydrogenOf({ word: high.size ? withNumbers(name, high) : name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true }) : null;
@@ -1319,10 +1332,13 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
 }
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. Where a row of like rings has none, each ring has its own. */
-export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole): { name: string; sure: boolean } | { none: string } {
-  const made = draftedOnce(input, false, fourOnN, seen, whole);
+export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean } | { none: string } {
+  const made = draftedOnce(input, false, fourOnN, seen, whole, cage);
   const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole) : null;
-  return apart && "name" in apart ? apart : made;
+  if (apart && "name" in apart) return apart;
+  // (a fused system with a bridge has von Baeyer's name too: where the one is not built, the other)
+  const other = "none" in made && !cage && rings(input) > 2 ? draftedOnce(input, false, fourOnN, seen, whole, true) : null;
+  return other && "name" in other ? { ...other, sure: false } : made;
 }
 
 /** The same with like rings named one on the other, "2-(piperidin-2-yl)pyridine": correct, but not the preferred name (P-54.3). Null where no such rings are joined. */
@@ -1332,7 +1348,7 @@ function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Lik
   return "name" in made ? { ...made, sure: false } : made;
 }
 
-function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole): { name: string; sure: boolean; way?: Way } | { none: string } {
+function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way } | { none: string } {
   const light = withoutIsotopes(hydrogensFolded(input));
   const folded = light?.plain ?? hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
@@ -1351,14 +1367,14 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   const beside = (own: IdentityInput): IdentityInput => (cations ? { ...own, atoms: own.atoms.map((a, i) => (a.el === m.atoms[i].el && a.hs === m.atoms[i].hs ? cations.atoms[i] : a)), bonds: cations.bonds } : own);
   try {
     let own = groups.length || light ? null : atomParent(m);
-    let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy, apart);
+    let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy, apart, cage);
     if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
-      writer = new Writer(m, false, beside(own.group.seen), false, undefined, undefined, apart);
+      writer = new Writer(m, false, beside(own.group.seen), false, undefined, undefined, apart, cage);
       own = null;
     }
     let { name, sure, way }: { name: string; sure: boolean; way?: Way } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
-    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart).name());
+    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart, cage).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
     return { name: (kind ?? "") + name, sure: sure && !writer.unranked(), way };
   } catch (e) {
@@ -1521,7 +1537,8 @@ function bySystem(input: IdentityInput): NameWritten {
   const light = withoutIsotopes(hydrogensFolded(input));
   const reads = readsBack(first.name, input);
   const apart = reads ? null : draftedApart(input);
-  const made = apart && "name" in apart ? apart : first;
+  const cage = reads || (apart && "name" in apart) || rings(input) < 3 ? null : drafted(input, false, undefined, undefined, true);
+  const made = apart && "name" in apart ? apart : cage && "name" in cage ? { ...cage, sure: false } : first;
   if (!reads && (made === first || !readsBack(made.name, input))) return { none: light ? say.noIsotopes : say.noName };
   return { name: made.name, preferred: made.sure && !natural(light?.plain ?? input) && !FLAVONOID.test(made.name) && !("name" in lipidDrafted(input)) };
 }

@@ -5,14 +5,14 @@ import { writeName } from "./write";
 const written = (smiles: string) => writeName(smilesInput(smiles));
 
 describe("bridged rings by the rules of von Baeyer", () => {
-  // (their bridged fused names, "1,4-methanonaphthalene", come first, P-25.4 and P-52.2.4.1: these are not said to be preferred)
+  // (where two of its rings are fused the bridged fused name comes first, P-25.4 and P-52.2.4.1: ./writeBridgedFused)
   it.each([
-    ["tricyclo[5.2.1.0^2,6]decane", "C1CC2C(C1)C1CCC2C1"],
-    ["tricyclo[6.2.1.0^2,7]undeca-2,4,6-triene", "C1CC2CC1c1ccccc12"],
-    ["11-oxatricyclo[6.2.1.0^2,7]undeca-2,4,6-triene", "C1CC2OC1c1ccccc12"],
-    ["(1R,8S)-tricyclo[6.2.1.0^2,7]undeca-2,4,6,9-tetraene", "C1[C@@H]2C=C[C@H]1c1ccccc12"],
+    ["octahydro-1H-4,7-methanoindene", "C1CC2C(C1)C1CCC2C1"],
+    ["1,2,3,4-tetrahydro-1,4-methanonaphthalene", "C1CC2CC1c1ccccc12"],
+    ["1,2,3,4-tetrahydro-1,4-epoxynaphthalene", "C1CC2OC1c1ccccc12"],
+    ["(1R,4S)-1,4-dihydro-1,4-methanonaphthalene", "C1[C@@H]2C=C[C@H]1c1ccccc12"],
   ])("writes %s, whose rings are fused too", (name, smiles) => {
-    expect(written(smiles)).toEqual({ name, preferred: false });
+    expect(written(smiles)).toEqual({ name, preferred: true });
   });
   it("numbers each of two bridges alike between the same atoms, the senior atom low (P-23.2.6.4, P-23.3.2.2)", () => {
     const name = "17-oxa-18-thiatetracyclo[7.4.3.1^3,7.1^3,7]octadecane";
