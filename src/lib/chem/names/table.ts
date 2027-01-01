@@ -84,6 +84,8 @@ export type Row = {
   hydrogen?: string;
   /** It is a group, attached by the place that stands before it: "2-pyridyl". */
   attached?: true;
+  /** A word for rings that share single atoms only (P-24.2). */
+  spiro?: true;
   ester?: true;
   /** An amino acid by its own name: `structure` is its L form (P-103.1.3.1), and a group without a place may be on its N too. */
   amino?: true;

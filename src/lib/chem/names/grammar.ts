@@ -303,6 +303,7 @@ export class Grammar {
     const out: At<{ core: Core }>[] = [];
     const ring = this.words.at(start, "ring")[0];
     if (ring) this.reach(ring.end);
+    for (const f of this.words.at(start, "cage")) this.reach(f.end);
     const shapes: { end: number; cage?: Cage }[] = [{ end: ring ? ring.end : start }, ...this.words.cages(start)];
     for (const { s, cage } of shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage })))) {
       this.reach(s.end);
@@ -315,6 +316,8 @@ export class Grammar {
         this.reach(v.end);
         out.push({ end: v.end, core: { ...core, to: v.end, end: { row: v.row, n: 1, locants: null } } });
       }
+      // ("bicyclo[2.2.1]hept-2-yl", the group's older form; only read)
+      for (const e of cage ? this.ending(s.end, "valence") : []) if (e.ending.locants && !e.ending.row.structure) out.push({ end: e.end, core: { ...core, to: e.end, end: e.ending } });
       for (const a of this.words.at(s.end, "saturated")) {
         this.reach(a.end);
         // ("[1,1'-bi(cyclohexan)]-1-ol": the vowel left out is the ending's beyond the bracket)

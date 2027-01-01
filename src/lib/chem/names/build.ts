@@ -225,7 +225,12 @@ export class Builder {
       const suffix = core.end?.row.kind === "suffix" || core.end?.row.kind === "ester";
       for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, !!cage)));
     }
-    return core.end ? this.each(out, (p) => this.ended(p, core.end!, core)) : out;
+    if (core.end) out = this.each(out, (p) => this.ended(p, core.end!, core));
+    // (an atom with more bonds than it has, "5-azaspiro[4.5]decane": only as an ion, "5-azaspiro[4.5]decan-5-ium", is it one)
+    return this.each(out, (p) => {
+      const over = p.atoms.findIndex((a) => a.h < 0);
+      return over < 0 ? [p] : this.stop(say.noRoom(p.atoms[over].el, [...p.places].find(([, i]) => i === over)?.[0] ?? ""), core);
+    });
   }
 
   /** A chain or ring with its atoms that are not carbon, where the name puts them; each way where it does not say. */

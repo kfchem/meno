@@ -432,15 +432,20 @@ class Writer {
   private fused(w: Way): boolean {
     return !this.caged(w) && w.kind === "ring" && w.atoms.some((a) => this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2);
   }
-  /** Whether it is numbered as a bridged ring: its first atom is a bridgehead (P-23.2.3), which no fused system's is (P-25.3.3.1.1). */
+  /** Whether its rings meet in single atoms only: each of its atoms has two or four neighbours in them, the first two (P-24.2.1). */
+  private spiro(w: Way): boolean {
+    const near = w.kind === "ring" && !w.rings ? w.atoms.map((a) => this.near[a].filter((n) => w.atoms.includes(n.to)).length) : [];
+    return near[0] === 2 && near.includes(4) && near.every((n) => n === 2 || n === 4);
+  }
+  /** Whether it is named by a descriptor: a spiro system, or numbered as a bridged ring - its first atom is a bridgehead (P-23.2.3), which no fused system's is (P-25.3.3.1.1). */
   private caged(w: Way): boolean {
-    return w.kind === "ring" && !w.rings && this.near[w.atoms[0]].filter((n) => w.atoms.includes(n.to)).length > 2;
+    return this.spiro(w) || w.kind === "ring" && !w.rings && this.near[w.atoms[0]].filter((n) => w.atoms.includes(n.to)).length > 2;
   }
   /**
-   * A bridged ring by its descriptor (P-23.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
+   * A bridged ring by its descriptor (P-23.2), or a spiro one (P-24.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
    * a name of its own that has other atoms or double bonds, one with the double bonds of a benzene ring, whose places hang on how they are
    * drawn, a double bond that needs two locants, three rings or more with other atoms than carbon, and the skeletons of terpenes, tropanes,
-   * penams and cephams (P-101.2.7).
+   * penams and cephams (P-101.2.7); nor a spiro system without carbon (P-24.2.4.2, P-24.2.4.3).
    */
   private cageOf(w: Way): { word: string; before: string; added: null; unsaturated: boolean; sure: boolean } {
     const size = w.atoms.length;
@@ -456,7 +461,8 @@ class Writer {
     const at = (el: string) => els.flatMap((e, i) => (e === el ? [i + 1] : [])).join();
     const alkaloid = (word === "bicyclo[3.2.1]" && at("N") === "8") || (word === "bicyclo[3.2.0]" && at("N") === "1") || (word === "bicyclo[4.2.0]" && at("N") === "1");
     const kept = TABLE.some((r) => r.rule === "P-23.7" && r.status === "preferred" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === word);
-    return { word: word + (size < 5 ? stemOf(size) : bare(numeral(size))), before: carbon ? "" : replacing(els, numeral, false), added: null, unsaturated: true, sure: !terpene && !alkaloid && (carbon || this.inside(w).length === size + 1) && !kept && double.length < 3 && double.every((u) => !u.locant.includes("(")) };
+    const sure = this.spiro(w) ? els.includes("C") : !terpene && !alkaloid && (carbon || this.inside(w).length === size + 1) && !kept && double.length < 3 && double.every((u) => !u.locant.includes("("));
+    return { word: word + (size < 5 ? stemOf(size) : bare(numeral(size))), before: carbon ? "" : replacing(els, numeral, false), added: null, unsaturated: true, sure };
   }
   private inside(w: Way): { a: number; b: number }[] {
     return this.m.bonds.flatMap((b) => (w.atoms.includes(b.a) && w.atoms.includes(b.b) ? [{ a: w.atoms.indexOf(b.a), b: w.atoms.indexOf(b.b) }] : []));
