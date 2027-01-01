@@ -130,6 +130,7 @@ const NAMES: [name: string, smiles: string][] = [
   ["1-benzyl-4-piperidone", "O=C1CCN(Cc2ccccc2)CC1"],
   ["acetic benzoic anhydride", "CC(=O)OC(=O)c1ccccc1"],
   ["p-toluenesulfonic anhydride", "Cc1ccc(cc1)S(=O)(=O)OS(=O)(=O)c1ccc(C)cc1"],
+  ["2-naphthoyl chloride", "ClC(=O)c1ccc2ccccc2c1"],
   ["glutaric anhydride", "O=C1CCCC(=O)O1"],
   ["benzaldehyde semicarbazone", "NC(=O)NN=Cc1ccccc1"],
   ["pyridine N-oxide", "[O-][n+]1ccccc1"],
@@ -182,11 +183,16 @@ describe("everyday names", () => {
   it.each([
     ..."adipic|fumaric|citric|lactic formic acetic|ethanol".split("|").map((w) => `${w} anhydride`),
     ..."acetylacetone|ethyl acetate|acetamide|ethanol".split("|").map((w) => `${w} oxime`),
-    ..."benzene|butadiene|dimethyl sulfide|pyridine|phenylphosphine|acetylene|(E)-but-2-ene|N-methyl-N-vinylmethanamine".split("|").map((w) => `${w} oxide`),
+    ..."benzene|butadiene|dimethyl sulfide|pyridine|phenylphosphine|acetylene|(E)-but-2-ene|N-methyl-N-vinylmethanamine|N,N,N',N'-tetramethylbut-2-ene-1,4-diamine".split("|").map((w) => `${w} oxide`),
     ..."dimethylformamide|piperidine|acetonitrile|pyrazine".split("|").map((w) => `${w} N-oxide`),
     ..."cyclohexanol|pyridine|biphenyl|naphthalene".split("|").map((w) => `p-chloro${w}`),
     ..."p-trichlorobenzene|N-methylpiperazine|N-methylpyridine|lithium|methyl phosphate|diethyl phosphite|dimethylamide|n-pentane-2-ol|n-cyclohexane|n-pent-2-ene".split("|"),
   ])("refuses %s", (name) => expect(typeof read(name)).toBe("string"));
+
+  it("says nothing of how the double bond stands in the ring of an anhydride", () => {
+    const r = readName("maleic anhydride");
+    expect("readings" in r && r.readings[0].smiles).not.toMatch(/[/\\]/);
+  });
 
   it("is read only: the names written stay those of the rules", () => {
     expect(writeName(input("CC(C)(C)O"))).toMatchObject({ name: "2-methylpropan-2-ol" });

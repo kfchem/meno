@@ -12,11 +12,12 @@ Meno reads the name of an organic compound, and writes one, by the 2013 recommen
 - `table/kept.ts`: the few structures whose preferred name is a retained word that no row has.
 - `table/amino.ts`: the amino acids by their own names, each drawn in its L form.
 - `salts.ts`, `writeSalts.ts`, `table/ions.ts`: salts read and written, and their ions.
+- `table/everyday.ts`: older and everyday words, read and never written. `derive.ts`: names whose last word says what is made from a compound.
 - `refusals.ts`: the sentences.
 
 ## What is read
 
-Chains of any length and rings of carbon (P-21.2.1, P-22.1.1), double and triple bonds (P-31.1), benzene; alkyl groups and the other simple, compound and complex groups on them (P-29, P-35.2, P-63.2.2), one suffix of the kinds of table 3.3 from acids to imines but sulfonic acids, hydrazides and peroxols; esters, each group named before the acid (P-65.6.3); amines on ammonia as the parent (P-62.2.1.2); locants before the part they belong to, and before the parent as they stood in 1979; R, S, r, s, E, Z, rac, rel, and cis or trans where they can speak of one pair only.
+Chains of any length and rings of carbon (P-21.2.1, P-22.1.1), double and triple bonds (P-31.1), benzene; alkyl groups and the other simple, compound and complex groups on them (P-29, P-35.2, P-63.2.2), one suffix of the kinds of table 3.3 from acids to imines but peroxols; esters, each group named before the acid (P-65.6.3); amines on ammonia as the parent (P-62.2.1.2); locants before the part they belong to, and before the parent as they stood in 1979; R, S, r, s, E, Z, rac, rel, and cis or trans where they can speak of one pair only.
 
 Parents that keep a name (P-22.1.3, P-34.1, P-62.2.1.1, P-63.1.1, P-64.2.1.2): phenol, aniline, toluene, xylene, anisole, acetone and the others of `table/retained.ts`; the kept acids with their esters and acyl groups (P-65.1.1, P-65.1.7), acyl groups by the rule (`-oyl`, `-carbonyl`, `-sulfonyl`), sulfonic and sulfinic acids and their esters, the hydrogen an acid keeps in an ester; benzyl, acetoxy, anilino and the other kept groups.
 
@@ -32,7 +33,18 @@ Two to six like rings joined in a row by single bonds (P-28): "1,1'-biphenyl", "
 
 Amino acids by their own names (P-103.1.1): the twenty of proteins, ornithine, citrulline, homoserine, homocysteine, sarcosine, beta-alanine, alloisoleucine, allothreonine, and the older norvaline and norleucine; their esters ("methyl L-alaninate", P-103.2.6) and amides ("L-prolinamide", P-103.2.7). L- and D- are capitals and say how the groups of the centre stand in space, not R or S: L-cysteine and 3-chloro-L-alanine are R (P-103.1.3.1). DL- is the racemate, and is refused beside other descriptors. Without a hand the centre is not stated; threonine and isoleucine and their allo forms still say how their two centres stand to each other. The side chain is numbered by P-103.1.2, a ring beside it by its own numbers and the chain there by Greek letters; N has its number only where there is more than one (N2 and N6 of lysine, P-103.2.1). Not read: acyl groups and peptides ("alanyl"), one ester of aspartic or glutamic acid ("1-methyl L-aspartate"), a group on the N of histidine near its chain.
 
-Salts (P-65.6.2, P-77.1): the cations, each a word, then one kind of anion. Anions of carboxylic, sulfonic and sulfinic acids, with the hydrogen or the groups an acid keeps; `olate` and `thiolate`, methoxide to butoxide, tert-butoxide, isopropoxide, phenoxide; ammonium with its groups, anilinium, `aminium`, and `ium` on the nitrogen of a ring; and the simple ions of `table/ions.ts`. The charges must cancel. Only where no number is given and there is one cation and one anion do the charges say how many ("calcium acetate"). "Hydrochloride" and its like (P-77.1.3) give the neutral base beside the acid, which is another structure than the ammonium salt. Not read: an ion alone, other metals, phosphonium and sulfonium, amide ions, hydrates, two kinds of anion.
+Salts (P-65.6.2, P-77.1): the cations, each a word, then one kind of anion. Anions of carboxylic, sulfonic and sulfinic acids, with the hydrogen or the groups an acid keeps; `olate` and `thiolate`, methoxide to butoxide, tert-butoxide, isopropoxide, phenoxide; ammonium with its groups, anilinium, `aminium`, and `ium` on the nitrogen of a ring; and the simple ions of `table/ions.ts`. The charges must cancel. Only where no number is given and there is one cation and one anion do the charges say how many ("calcium acetate"). "Hydrochloride" and its like (P-77.1.3) give the neutral base beside the acid, which is another structure than the ammonium salt. Not read: an ion alone, other metals, hydrates, two kinds of anion.
+
+Everyday names are read, and never written; where the rules of 2013 no longer have the word, it is read as the rules of 1979 and 1993 had it:
+
+- o-, m- and p- are places on a benzene ring with one place taken ("p-toluenesulfonyl chloride", "p-nitrobenzoic acid"), or give the second of two groups on benzene itself ("o-dichlorobenzene"). On any other ring, or with more groups on benzene, they are refused.
+- N- is the nitrogen of a ring where one only has hydrogen to give ("N-methylmorpholine"); "N-methylpiperazine", where there are two, is refused.
+- n- is the chain without a branch, its one group at its end ("n-butanol", "n-butyllithium").
+- Anhydrides (P-65.7): of one acid, of two, and within an acid of two where the ring has five or six atoms ("succinic anhydride"); not of fumaric, adipic or citric acid.
+- Oximes, hydrazones and semicarbazones of a compound with one ketone or aldehyde group (P-68.3.1); how the new double bond stands is not stated. An oxide of a phosphine, or of an alkene with one double bond ("styrene oxide"); an N-oxide of the one nitrogen that can have it.
+- Hydrazines, hydrazides, carbodiimides, chloroformates, dicarbonates, orthoesters, esters of sulfuric, phosphoric and phosphorous acid, peroxy acids, silanes and silyl groups, phosphines and phosphonium salts, boronic acids, organolithium compounds, amides of metals, azides, cyanides, and the kept names of `table/everyday.ts`.
+
+A group of carbon without a place, on a parent that has places on both carbon and nitrogen, may be on either, and both are given: "dimethylacetamide" is two compounds, "N,N-dimethylacetamide" one. So are "pyrrolidone" (2 or 3) and "dimethylhydrazine".
 
 ## What a name leaves open
 
@@ -68,4 +80,4 @@ A salt is written from its ions, each named as its neutral compound with the end
 
 ## What is not read yet
 
-Fused rings whose name is put together from two (furo[3,2-b]pyridine, dibenzofuran), bridged and spiro rings, rings joined by a double bond ("1,1'-bi(cyclopentylidene)"); parents of atoms other than carbon (silane, azane, disulfane); groups with two free valences between two parents or on two places, so neither "ethane-1,2-diyl diacetate" nor "4,4'-methylenediphenol"; annulenes; `dehydro`; anhydrides, peroxy acids, thio and imide forms of acids, diacyl halides; the locant alpha on anisole and toluene; anilides by that name, hydrazides and amidines, and what may be put on guanidine and hydroxylamine; ions, isotopes, and names turned round as in an index.
+Fused rings whose name is put together from two (furo[3,2-b]pyridine, dibenzofuran), bridged and spiro rings, rings joined by a double bond ("1,1'-bi(cyclopentylidene)"); most parents of atoms other than carbon (azane, disulfane, stannane); groups with two free valences between two parents or on two places, so neither "ethane-1,2-diyl diacetate" nor "4,4'-methylenediphenol"; annulenes; `dehydro`; thio and imide forms of acids, diacyl halides but oxalyl chloride; acetals by that name; one group named for two places ("benzoyl peroxide"); the locant alpha on anisole and toluene; anilides by that name but acetanilide, amidines, and what may be put on hydroxylamine; ions, isotopes, and names turned round as in an index.
