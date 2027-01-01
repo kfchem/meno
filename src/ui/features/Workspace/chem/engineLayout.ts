@@ -420,14 +420,19 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   // maintainer, 2026-10-17).
   // (and the two C=C of one ligand, a norbornadiene's or a cod's, each a star of its own as by the ligand's name)
   const byFace = etaBondedAtomByAtom(input);
-  const bound = [...byFace, ...dienesBondedAtomByAtom(input, new Set(byFace.flatMap((r) => r.bonds)))];
+  const dienes = dienesBondedAtomByAtom(input, new Set(byFace.flatMap((r) => r.bonds)));
+  const bound = [...byFace, ...dienes];
   const hBonds = new Set(drawing.bonds.flatMap((b) => (!ofTheStructure(b) && at.has(b.a) && at.has(b.b) ? [pairKey(at.get(b.a)!, at.get(b.b)!)] : [])));
   const hydrogen = hBonds.size ? { hydrogenBonds: hBonds } : {};
   const placed = unplaced ? { unplaced: true as const } : {};
   if (!bound.length) return { input, ids, folded, ...withOcts, ...recognised, ...hydrogen, ...placed, ...lost };
   const dropped = new Set(bound.flatMap((r) => r.bonds));
   const atoms = [...input.atoms];
-  const bonds = input.bonds.filter((_, i) => !dropped.has(i));
+  const wayRound = unplaced ? new Map<string, CisTrans>() : dienesWayRound(drawing, kept, dienes);
+  const bonds = input.bonds.flatMap((b, i) => {
+    const stereo = b.stereo ?? wayRound.get(pairKey(b.a, b.b));
+    return dropped.has(i) ? [] : [stereo ? { ...b, stereo } : b];
+  });
   for (const r of bound) {
     atoms.push({ el: "*", hs: 0, pi: r.ring });
     bonds.push({ a: atoms.length - 1, b: r.metal, order: 1 });
@@ -437,6 +442,26 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
 }
 
 const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
+
+/**
+ * Which way round each C=C of `dienes` is drawn, by its two atoms in the layout's input (`kept`: the drawing's atom at each): cis or trans as
+ * `drawing` shows it with the metal's two lines to its atoms left out. With them the C=C is in a ring of three, which has no cis or trans, and
+ * nothing was read; laid out it has one bond to the metal from its middle, and a cod's two are in their ring of eight alone, cis as drawn.
+ */
+function dienesWayRound(drawing: ReturnType<typeof drawingOf>, kept: readonly number[], dienes: readonly { metal: number; ring: number[] }[]): Map<string, CisTrans> {
+  const found = new Map<string, CisTrans>();
+  if (!dienes.length) return found;
+  const at = new Map(kept.map((i, k) => [i, k]));
+  const inputPair = (b: { a: number; b: number }) => (at.has(b.a) && at.has(b.b) ? pairKey(at.get(b.a)!, at.get(b.b)!) : "");
+  const lines = new Set(dienes.flatMap((d) => d.ring.map((a) => pairKey(a, d.metal))));
+  const own = new Set(dienes.map((d) => pairKey(d.ring[0], d.ring[1])));
+  const free = drawing.bonds.filter((b) => !lines.has(inputPair(b)));
+  for (const [k, { refs, cis }] of readStereoOnce(drawing.atoms, free).cisTrans) {
+    const pair = inputPair(free[k]);
+    if (own.has(pair) && at.has(refs[0]) && at.has(refs[1])) found.set(pair, { refs: [at.get(refs[0])!, at.get(refs[1])!], cis });
+  }
+  return found;
+}
 
 /**
  * `job` with its sugars laid out flat, where they are to be: this Clean-up asks it (`flat`: *Chairs* *Flat*, or *Draw flat* -
@@ -1327,6 +1352,13 @@ function stereoDiffers(part: Model, change: Relayout, job: LayoutJob): "changed"
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
   const cumulated = new Set((job.input.cumulated ?? []).map((x) => pair(job.ids[x.atoms[0]], job.ids[x.atoms[1]])));
   const axes = new Set((job.input.axes ?? []).map((ax) => pair(job.ids[ax.atoms[0]], job.ids[ax.atoms[1]])));
+  // (the C=C of a diene drawn atom by atom: which way round each is was read without the metal's lines (`dienesWayRound`), and `part` read as
+  //  it is says nothing of it: held to what the engine was asked, so that one drawn trans is never laid out cis unsaid)
+  const ofDienes = new Set((job.bound ?? []).flatMap(({ atoms }) => (atoms.length === 2 ? [pair(atoms[0], atoms[1])] : [])));
+  if (ofDienes.size) {
+    const only = (s: StereoShown): StereoShown => ({ ...s, centres: new Map(), axes: new Map(), doubles: new Map([...s.doubles].filter(([k]) => ofDienes.has(k))) });
+    if (stereoAgainst(only(statedOf(job, part)), only(stereoOf(after)), { was: alikeIn(part), now: alikeIn(after) }) === "changed") return "changed";
+  }
   return stereoChange(
     "configuration changed",
     part,

@@ -3524,6 +3524,11 @@ round, as elements either).
   alone keeps its two bonds. The two C=C of norbornadiene stand some 60 degrees
   apart at the metal, and Clean-up reads which ligands of a metal of four are
   across from each other with each C=C at its middle, where it is drawn.
+  Which way round each C=C is drawn is read with the metal's lines to it left
+  out (`src/ui/features/Workspace/chem/engineLayout.ts` `dienesWayRound`): with
+  them it is in a ring of three, which has no cis or trans, and a cod laid out
+  would have shown one its drawing was not read to state. One drawn trans is
+  never laid out cis: Clean-up refuses it and says so.
 - **Two metals bridged by two atoms** - [Rh(cod)Cl]2's chlorides,
   [Rh(cod)OMe]2's methoxides; or a transition metal and a main-group one,
   the Tebbe reagent's Ti and Al, the transition metal first - are their

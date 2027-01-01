@@ -7,6 +7,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { namedDrawn } from "../utils/quickAddSmiles";
 import { asKeyLays, cleanUp, complexPlaced } from "./cleanUp";
+import { undrawnHydrogens } from "./drawing";
 import { smilesDrawing } from "./fromSmiles";
 import { identityOfDrawn, structureInputOf } from "./identityOf";
 import { liesOnItself } from "./namedWhereCrossed";
@@ -33,7 +34,7 @@ async function cleaned(m: Model): Promise<{ said: string | null; now: Model }> {
   return { said, now: store.getState().model };
 }
 
-const metalOf = (m: Model) => m.atoms.find((a) => ["Pd", "Pt", "Ru", "Rh", "Mo", "Fe", "Zn"].includes(a.el))!;
+const metalOf = (m: Model) => m.atoms.find((a) => ["Ni", "Ir", "Pd", "Pt", "Ru", "Rh", "Mo", "Fe", "Zn"].includes(a.el))!;
 /** The ways the bonds of `m`'s metal go, in degrees, in turn. */
 function ways(m: Model): number[] {
   const metal = metalOf(m);
@@ -47,6 +48,20 @@ function apart(p: Model, q: Model): number {
   const [a, b] = [places(p), places(q)];
   const most = (of: typeof a, to: typeof a) => Math.max(...of.map((u) => Math.min(...to.filter((v) => v.el === u.el).map((v) => Math.hypot(u.x - v.x, u.y - v.y)))));
   return a.length === b.length ? Math.max(most(a, b), most(b, a)) : Infinity;
+}
+
+/** A drawing's formula, its atoms and their hydrogens as the page counts them: C and H first, a charge after. */
+function formula(m: Model): string {
+  const n = new Map<string, number>();
+  const add = (el: string, k: number) => void (k && n.set(el, (n.get(el) ?? 0) + k));
+  const hs = undrawnHydrogens(m);
+  for (const a of m.atoms) {
+    if (a.el !== "*") add(a.el, 1);
+    add("H", hs.get(a.id) ?? 0);
+  }
+  const charge = m.atoms.reduce((q, a) => q + (a.charge ?? 0), 0);
+  const order = ["C", "H", ...[...n.keys()].filter((el) => el !== "C" && el !== "H").sort()];
+  return order.flatMap((el) => (n.has(el) ? [`${el}${n.get(el)! > 1 ? n.get(el) : ""}`] : [])).join("") + (charge ? `${charge > 0 ? "+" : "-"}${Math.abs(charge) > 1 ? Math.abs(charge) : ""}` : "");
 }
 
 describe("a complex typed and then cleaned up", () => {
@@ -89,6 +104,99 @@ describe("a diene bound to its metal by a bond to each of its four carbons", () 
     const m = await smilesDrawing("Cl[Pt]123(Cl)[C]4=[C]1C5[C]2=[C]3C4C5", MENO);
     expect(m.bonds.filter((b) => b.endpoints?.length)).toEqual([]);
     expect(ways(m).length).toBe(6);
+  });
+});
+
+describe("dienes drawn by hand, a line from the metal to each of their carbons", () => {
+  type Spot = [el: string, x: number, y: number, charge?: number];
+  /** A page's drawing: its atoms, and its bonds by their places in them, of one line where no order is given. */
+  const drawnBy = (atoms: Spot[], bonds: [number, number, number?][]): Model => ({
+    atoms: atoms.map(([el, x, y, charge], i) => ({ id: i + 1, x, y, r: 0.9, el, ...(charge ? { charge } : {}) })),
+    bonds: bonds.map(([a, b, order], i) => ({ id: 1000 + i, a: a + 1, b: b + 1, order: (order ?? 1) as 1 | 2 | 3, stereo: "none" as const })),
+  });
+  /** Cyclooctadiene as an even octagon or norbornadiene, about (x, y), numbered from `from`, each of its four C=C carbons with a line to `metal`. */
+  const cod = (from: number, metal: number, x: number, y = 0): [Spot[], [number, number, number?][]] => [
+    Array.from({ length: 8 }, (_, i): Spot => ["C", x + 1.9 * Math.cos((Math.PI * i) / 4), y + 1.9 * Math.sin((Math.PI * i) / 4)]),
+    [...Array.from({ length: 8 }, (_, i): [number, number, number] => [from + i, from + ((i + 1) % 8), i % 4 ? 1 : 2]), ...[0, 1, 4, 5].map((i): [number, number] => [metal, from + i])],
+  ];
+  const nbd = (from: number, metal: number, x: number): [Spot[], [number, number, number?][]] => [
+    [[0, 1.5], [-1.3, 0.75], [-1.3, -0.75], [0, -1.5], [1.3, -0.75], [1.3, 0.75], [0.4, 0]].map(([u, v]): Spot => ["C", x + u, v]),
+    [
+      ...([[0, 1], [1, 2, 2], [2, 3], [3, 4], [4, 5, 2], [5, 0], [0, 6], [6, 3]] as [number, number, number?][]).map(([a, b, o]): [number, number, number?] => [from + a, from + b, o]),
+      ...[1, 2, 4, 5].map((i): [number, number] => [metal, from + i]),
+    ],
+  ];
+  const of = (rest: Spot[], own: [number, number, number?][], ...ligands: [Spot[], [number, number, number?][]][]) =>
+    drawnBy([...rest, ...ligands.flatMap(([a]) => a)], [...own, ...ligands.flatMap(([, b]) => b)]);
+
+  /** Whether the two ring neighbours of each C=C in a ring of eight are on one side of it. */
+  const waysRound = (m: Model): boolean[] => {
+    const at = new Map(m.atoms.map((a) => [a.id, a]));
+    const near = (id: number, not: number) => m.bonds.flatMap((b) => (b.endpoints?.length ? [] : b.a === id ? [b.b] : b.b === id ? [b.a] : [])).filter((n) => n !== not && at.get(n)!.el === "C")[0];
+    return m.bonds.filter((b) => b.order === 2).map(({ a, b }) => {
+      const [p, q] = [at.get(a)!, at.get(b)!];
+      const side = (n: number) => Math.sign((q.x - p.x) * (at.get(n)!.y - p.y) - (q.y - p.y) * (at.get(n)!.x - p.x));
+      return side(near(a, b)) === side(near(b, a));
+    });
+  };
+
+  const KNOWN: [string, () => Model, string, number][] = [
+    ["Ni(cod)2", () => of([["Ni", 0, 0]], [], cod(1, 0, -3), cod(9, 0, 3)), "C16H24Ni", 2],
+    ["Pd(nbd)2", () => of([["Pd", 0, 0]], [], nbd(1, 0, -2.6), nbd(8, 0, 2.6)), "C14H16Pd", 2],
+    [
+      "Fe(cod)(CO)3",
+      () => of([["Fe", 0, 0], ["C", 1.2, 1], ["O", 2.2, 1.8], ["C", 1.6, 0], ["O", 2.9, 0], ["C", 1.2, -1], ["O", 2.2, -1.8]], [[0, 1], [1, 2, 3], [0, 3], [3, 4, 3], [0, 5], [5, 6, 3]], cod(7, 0, -3)),
+      "C11H12FeO3",
+      1,
+    ],
+    ["[Rh(cod)2]+", () => of([["Rh", 0, 0, 1]], [], cod(1, 0, -3), cod(9, 0, 3)), "C16H24Rh+", 2],
+    ["[Ir(cod)Cl]2", () => of([["Ir", -1.5, 0], ["Ir", 1.5, 0], ["Cl", 0, 1.1], ["Cl", 0, -1.1]], [[0, 2], [2, 1], [1, 3], [3, 0]], cod(4, 0, -4.5), cod(12, 1, 4.5)), "C16H24Cl2Ir2", 2],
+  ];
+  it.each(KNOWN)("%s: cleaned up, each C=C bound by its middle, cis in its ring as drawn: the drawing its formula typed gives, and the same done again", async (formulaTyped, drawn, known, dienes) => {
+    const m = drawn();
+    expect(formula(m)).toBe(known);
+    expect(waysRound(m).every(Boolean)).toBe(true);
+    const { said, now } = await cleaned(m);
+    expect(said).toBeNull();
+    expect(formula(now)).toBe(known);
+    expect(now.bonds.filter((b) => b.endpoints?.length).map((b) => b.endpoints!.length)).toEqual(Array(2 * dienes).fill(2));
+    expect(now.bonds.filter((b) => b.order === 2)).toHaveLength(2 * dienes);
+    expect(waysRound(now).every(Boolean)).toBe(true);
+    expect(identityOfDrawn(now).text).toBe(identityOfDrawn(m).text);
+    expect(apart(now, await typed(formulaTyped))).toBeLessThan(0.01);
+    const again = await cleaned(now);
+    expect(again.said).toBeNull();
+    expect(apart(again.now, now)).toBeLessThan(0.01);
+  });
+
+  it.each([
+    ["(2Z,6Z)", -1.6, 3.4, true],
+    ["(2E,6E)", 0.3, 2.2, false],
+  ])("%s-octa-2,6-diene on PdCl2: each C=C stays the way round it is drawn", async (_, x, y, cis) => {
+    const ligand: [Spot[], [number, number, number?][]] = [
+      [1, -1].flatMap((s): Spot[] => [["C", -3.2, 0.7 * s], ["C", -2, 1.2 * s], ["C", -1, 2.2 * s], ["C", x, y * s]]),
+      [[3, 4], [4, 5, 2], [5, 6], [3, 7], [7, 8], [8, 9, 2], [9, 10], [0, 4], [0, 5], [0, 8], [0, 9]],
+    ];
+    const m = of([["Pd", 0, 0], ["Cl", 1, 1], ["Cl", 1, -1]], [[0, 1], [0, 2]], ligand);
+    expect(waysRound(m)).toEqual([cis, cis]);
+    const { said, now } = await cleaned(m);
+    expect(said).toBeNull();
+    expect(now.bonds.filter((b) => b.endpoints?.length)).toHaveLength(2);
+    expect(waysRound(now)).toEqual([cis, cis]);
+  });
+
+  it("a C=C of the ring drawn trans is never laid out cis: refused and said, nothing moved", async () => {
+    const m = of([["Ni", 0, 0]], [], cod(1, 0, -3));
+    // (the CH2 at one end of the first C=C put over on the other side of its line)
+    const [p, q, far] = [2, 3, 9].map((id) => m.atoms.find((a) => a.id === id)!);
+    const [dx, dy] = [q.x - p.x, q.y - p.y];
+    const t = ((far.x - p.x) * dx + (far.y - p.y) * dy) / (dx * dx + dy * dy);
+    Object.assign(far, { x: 2 * (p.x + t * dx) - far.x, y: 2 * (p.y + t * dy) - far.y });
+    expect(waysRound(m)).toEqual([false, true]);
+    const { said, now } = await cleaned(m);
+    expect(said).toContain("could not be laid out keeping its stereochemistry");
+    expect(waysRound(now)).toEqual([false, true]);
+    expect(now.bonds.filter((b) => b.endpoints?.length)).toEqual([]);
   });
 });
 
