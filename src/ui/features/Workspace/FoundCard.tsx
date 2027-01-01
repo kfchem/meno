@@ -1,4 +1,6 @@
 import { motion } from "motion/react";
+import { useLeaving } from "../../theme/leaving";
+import { DROP } from "../../theme/motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import Checkbox from "../../controls/Checkbox";
@@ -49,6 +51,8 @@ export default function FoundCard({
     placeRef.current?.focus();
   }, []);
   useCardEscape(onCancel);
+  // (as it goes it is answered: no second click is its)
+  const { held } = useLeaving();
   const [view, setView] = useState({ top: 0, height: typeof window === "undefined" ? 0 : (window.innerHeight || 0) / 2 });
   const some = rowPx != null && rows > ALL_DRAWN;
   const first = some ? Math.min(rows, Math.max(0, Math.floor(view.top / rowPx) - BEYOND)) : 0;
@@ -57,9 +61,8 @@ export default function FoundCard({
     <motion.div
       role="dialog"
       aria-labelledby={`${id}-title`}
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+      {...DROP}
+      {...held}
       // (a press in it on nothing that takes the keys - a tick, its words - leaves them with the card, so that an Enter after it is the card's)
       tabIndex={-1}
       className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[460px] max-w-[90%] rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black outline-none"

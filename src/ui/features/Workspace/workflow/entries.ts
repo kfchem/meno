@@ -17,7 +17,7 @@ import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signedAlike, structureText } from "../utils/drawnLink";
 import { lowestKnown, lowestOf, type Lowest } from "../utils/lowest";
 import { motionsProperty } from "../utils/motions";
-import type { Identity } from "../../../../lib/chem/identity";
+import { identityCut, type Identity } from "../../../../lib/chem/identity";
 import { structureInputOf } from "../chem/identityOf";
 import { unitsSaid } from "../chem/repeatUnits";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
@@ -218,6 +218,23 @@ export function drawnHash(model: Model, ids: readonly number[]): string | undefi
 export const keyText = (found: Identity, unread: readonly number[], drawing: () => string): string =>
   unread.length ? `${found.text}|as drawn|${drawing()}` : found.complete ? found.text : `${found.cut ?? found.text}|cut`;
 
+/**
+ * Whether a record that is `of` a structure is of the one `ids` draws, whose key is `now`: that key - or the one it had while its identity
+ * was not worked out in full (`keyText`), made by a version whose search ran out of steps where this one's comes to its end.
+ */
+const ofThis = (of: string, now: string | undefined, model: Model, ids: readonly number[]): boolean => of === now || (now != null && of === keyWhenCut(model, ids));
+function keyWhenCut(model: Model, ids: readonly number[]): string | undefined {
+  const drawn = drawingKey(model, ids);
+  if (!whenCut.has(drawn)) {
+    const { input, unread, units } = recordInputOf(partOf(model, new Set(ids)));
+    const cut = unread.length ? undefined : identityCut(input);
+    if (whenCut.size >= IDENTITIES_KEPT) whenCut.clear();
+    whenCut.set(drawn, cut && hash(`${cut}|cut${units}`).toString(36));
+  }
+  return whenCut.get(drawn);
+}
+const whenCut = new Map<string, string | undefined>();
+
 /** What a record is of where its structure's identity did not come: the drawing as it is, any change to it another structure. */
 const asDrawn = (model: Model, ids: readonly number[]): string => `${DRAWN}${hash(drawingKey(model, ids)).toString(36)}`;
 const DRAWN = "drawn:";
@@ -294,7 +311,7 @@ function joined(a: DrawnRecord | undefined, b: DrawnRecord): DrawnRecord | undef
 export function recordNow(record: DrawnRecord | undefined, model: Model, ids: readonly number[]): DrawnRecord | undefined {
   if (!record?.of) return record;
   const now = drawnHash(model, ids);
-  if (record.of === now || record.of === asDrawn(model, ids)) return record;
+  if (ofThis(record.of, now, model, ids) || record.of === asDrawn(model, ids)) return record;
   // (its identity pending, or none came: kept as it stands - not known to be another is never taken for one)
   return now == null && !knownAnother(record.of, model, ids) ? record : joined(undefined, record);
 }
@@ -338,7 +355,7 @@ export function memberRecord(record: DrawnRecord | undefined, model: Model, ids:
 export function placedRecord(record: DrawnRecord, model: Model, ids: readonly number[], given: (now: string) => string): DrawnRecord {
   // (asked before the step puts its structures down - workflow/run `madePut`'s caller - so known here)
   const now = drawnHash(model, ids) ?? asDrawn(model, ids);
-  const id = record.id && (!record.of || record.of === now) ? record.id : given(now);
+  const id = record.id && (!record.of || ofThis(record.of, now, model, ids)) ? record.id : given(now);
   return { ...record, id, of: now };
 }
 
@@ -1022,7 +1039,7 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
     const taken = frames ? frames(m) : m.path ? [n - 1] : (m.entryFrames ?? Array.from({ length: n }, (_, k) => k));
     for (const f of taken) {
       const xyz = frameXyz(m, f);
-      const stereo = stereoKnown({ atoms: m.atoms, bonds: m.bonds, xyz });
+      const stereo = stereoKnown({ atoms: m.atoms, bonds: m.bonds, xyz, keep });
       out.push({
         compound: holds === "conformers" ? i : out.length,
         number: holds === "conformers" ? (m.numbers?.[f] ?? f + 1) : 1,

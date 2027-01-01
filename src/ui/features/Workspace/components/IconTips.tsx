@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePage } from "../../../page";
+import { usePresence } from "../../../theme/presence";
 import { TIP_GAP_PX } from "./markTip";
 import { useHost } from "../../../../lib/page/host";
 
@@ -24,7 +25,7 @@ export function iconTipPlace(icon: { left: number; top: number; right: number; b
 /**
  * The names of icon-only controls, in Meno's own look (as the page's tip, PageTip): an element carrying `data-tip` - an icon of
  * Quick Add, of a right-click menu's rows, of the menu on empty space - has its name shown under it once the pointer has rested
- * on it a moment (`ICON_TIP_REST_MS`), fading in, and gone as the pointer leaves it, presses, a key is pressed or the view
+ * on it a moment (`ICON_TIP_REST_MS`), fading in, and out as the pointer leaves it, presses, a key is pressed or the view
  * scrolls. Mounted once; the icons need only say their name. The system's own tooltip (`title`) is not used for them: it
  * looks like no other part of Meno, and in some views it is not shown at all.
  */
@@ -91,12 +92,14 @@ export default function IconTips() {
     }, ICON_TIP_GONE_MS);
     return () => window.clearInterval(look);
   }, [tip]);
-  if (!tip || typeof document === "undefined") return null;
-  return createPortal(<Name key={`${tip.text}:${tip.box.left},${tip.box.top}`} text={tip.text} box={tip.box} />, page.layer);
+  // (gone as it came: faded out where it stood)
+  const tips = usePresence(tip ? [tip] : [], (t) => `${t.text}:${t.box.left},${t.box.top}`);
+  if (!tips.length || typeof document === "undefined") return null;
+  return createPortal(tips.map(({ key, item, leaving }) => <Name key={key} text={item.text} box={item.box} leaving={leaving} />), page.layer);
 }
 
-/** The name, placed once it is measured (`iconTipPlace`). */
-function Name({ text, box }: { text: string; box: DOMRect }) {
+/** The name, placed once it is measured (`iconTipPlace`); going (`leaving`), it is said no more. */
+function Name({ text, box, leaving }: { text: string; box: DOMRect; leaving: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -108,7 +111,8 @@ function Name({ text, box }: { text: string; box: DOMRect }) {
     <div
       ref={ref}
       role="tooltip"
-      className="meno-fade-in fixed z-[1000] w-max max-w-[22rem] rounded-md border border-gh-line bg-white px-2 py-1 text-[11px] text-gh-black shadow-sm pointer-events-none"
+      aria-hidden={leaving || undefined}
+      className={`${leaving ? "meno-fade-out" : "meno-fade-in"} fixed z-[1000] w-max max-w-[22rem] rounded-md border border-gh-line bg-white px-2 py-1 text-[11px] text-gh-black shadow-sm pointer-events-none`}
       style={{ left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? undefined : "hidden" }}
     >
       {text}

@@ -5,14 +5,14 @@ import { PART_FILES } from "../../src/ui/features/Workspace/parts/files";
 /** What a part with a door shares with a worker, a file beside the door's own: the part, by that file's name. */
 const BESIDE_A_DOOR: Readonly<Record<string, keyof typeof PART_FILES>> = { structuresRead: "pictureReading" };
 
-/** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element; all the files of what edits, those it loads later too, are one, the editor, and all of what copies; the workers of each are another. */
+/** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element; all the files of what edits, those it loads later too, are one, the editor, and all of what copies; the workers of each are another (a file named "worker" alone is none: the page shares it, named for the module of that name in it). */
 export function partOf(file: string): string {
   const apart = /^(editing|copying)[\\/]/.exec(file)?.[1];
   // (a part of the app's page with a door of its own, by its door: src/ui/features/Workspace/parts)
   const door = apart === "editing" && apartName(file)?.slice("editing/".length);
   if (door && door in PART_FILES) return door;
   if (door && door in BESIDE_A_DOOR) return BESIDE_A_DOOR[door];
-  if (apart) return (apart === "editing" ? "editor" : apart) + (/worker(whole)?-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
+  if (apart) return (apart === "editing" ? "editor" : apart) + (/[a-z]worker(whole)?-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
   const name = file.split(/[\\/]/).pop()!.replace(/\.js$/, "");
   return name === "meno-workspace" ? "element" : name.replace(/-[\w-]{8}$/, "");
 }

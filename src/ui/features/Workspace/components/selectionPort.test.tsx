@@ -96,6 +96,29 @@ it("pressed, makes the selection a set and draws a wire out of it, to where it i
   await p.unmount();
 });
 
+it("let go on empty space opens Quick Add though the pointer came onto the port straight from a molecule in 3D, and not where one lies under the drop", async () => {
+  // (as the page's molecules say what is under the pointer: at a move with no button held alone - Molecules3D - one lying left of x = 450)
+  const canvas = (p: Awaited<ReturnType<typeof page>>) =>
+    Object.assign(p.three.gl.domElement, {
+      dispatchEvent: (e: { type: string; buttons: number; clientX: number }) => {
+        if (e.type === "pointermove" && e.buttons === 0) p.st().setHovered3d(e.clientX < 450 ? { id: 7 } : null);
+        return true;
+      },
+    });
+  for (const [x, before, opens] of [[480, { id: 7 }, true], [420, null, false]] as const) {
+    const p = await page();
+    canvas(p);
+    await p.choose([p.st().model.atoms[0].id]);
+    await p.press();
+    // (said once the set is made: that step lets go of a molecule the document does not hold, as this one)
+    await p.does(() => p.st().setHovered3d(before));
+    await p.say("pointermove", x, 300);
+    await p.say("pointerup", x, 300);
+    expect([x, p.st().quickAdd?.wire != null]).toEqual([x, opens]);
+    await p.unmount();
+  }
+});
+
 it("is none where what is selected lies in a set on the page: the port there is the set's", async () => {
   const p = await page();
   const id = p.st().model.atoms[0].id;

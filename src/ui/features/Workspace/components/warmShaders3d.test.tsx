@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { act } from "react";
 import { _roots, advance, createRoot, extend, type RootState } from "@react-three/fiber";
 import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
+import { shapeMaterial } from "../utils/surfaceShape";
 import WarmShaders3D from "./WarmShaders3D";
 
 const drawn = vi.hoisted(() => ({ molecules: [] as Record<string, unknown>[] }));
@@ -110,7 +111,10 @@ describe("the shaders of molecules in 3D, made ready as the page starts", () => 
     expect(group).toBeInstanceOf(THREE.Group);
     // (off the page, in no scene that is drawn: offPage.test.tsx)
     expect(group.parent).toBeNull();
-    expect(group.children).toHaveLength(1);
+    // (the molecule, and a surface, for the first orbital shown)
+    expect(group.children).toHaveLength(2);
+    const surface = (group.children[1] as THREE.Mesh).material as THREE.Material;
+    expect(surface.customProgramCacheKey()).toBe(shapeMaterial({ drawnIn: { value: 0 } }).customProgramCacheKey());
     expect(camera).toBeInstanceOf(THREE.Camera);
     // (compiled for the page's own scene, its lights: not for the group it stands in)
     expect(scene).toBeInstanceOf(THREE.Scene);

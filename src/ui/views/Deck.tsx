@@ -54,7 +54,7 @@ export default function Deck({
     const t = window.setTimeout(() => {
       setShown((s) => ({ ...s, beneath: null }));
       setGone(null);
-    }, DURATION.quick * 1000 + 40);
+    }, DURATION.base * 1000 + 40);
     return () => window.clearTimeout(t);
   }, [now.active, now.beneath]);
   return (

@@ -17,6 +17,7 @@ import {
 } from "../../../lib/chem/style3d";
 import Takes from "../../controls/Takes";
 import { useHost } from "../../../lib/page/host";
+import { cardLook } from "../../controls/cardLook";
 import { usePage } from "../../page";
 import { DURATION, EASE } from "../../theme/motion";
 import CardMenu from "./CardMenu";
@@ -210,8 +211,8 @@ export default function StylePicker3D({
                 aria-label={`${role === "primary" ? "Primary" : "Secondary"}: ${styleName3d(choice, id)}`}
                 {...card(id, role)}
                 className={clsx(
-                  "rounded-lg border bg-white overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-                  editing === id ? "border-accel-base ring-1 ring-accel-base" : "border-gh-line",
+                  cardLook(editing === id, { on: "bg-white", off: "bg-white" }),
+                  "overflow-hidden focus-visible:ring-2 focus-visible:ring-accel-base",
                   lifted && "opacity-30",
                 )}
               >
@@ -247,8 +248,8 @@ export default function StylePicker3D({
             aria-pressed={editing === s.id}
             {...card(s.id, "list")}
             className={clsx(
-              "rounded-lg border bg-white overflow-hidden cursor-grab active:cursor-grabbing select-none outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-              editing === s.id ? "border-accel-base ring-1 ring-accel-base" : "border-gh-line hover:bg-gh-base",
+              cardLook(editing === s.id, { on: "bg-white", off: "bg-white hover:bg-gh-base" }),
+              "overflow-hidden cursor-grab active:cursor-grabbing select-none focus-visible:ring-2 focus-visible:ring-accel-base",
               drag?.id === s.id && "opacity-30",
             )}
           >
@@ -341,10 +342,12 @@ type Menu = { id: string; x: number; y: number; byKey: boolean };
 /** A style's still picture, as its card in the list shows it. */
 function Picture({ choice, id, style }: { choice: Style3DChoice; id: string; style: Style3D }) {
   const url = useStylePicture3d(lookOfStyle(choice, id), style);
+  // (drawn already, it comes with its card; drawn after, it fades in, evenly, as the page it is on does: controls/PageOver)
+  const [had] = useState(url);
   return (
     // (all of it inside the card, with room round it)
     <div className="h-24 p-2 flex items-center justify-center">
-      {url ? <img src={url} alt="" draggable={false} className="max-h-full max-w-full object-contain meno-fade-in" /> : null}
+      {url ? <img src={url} alt="" draggable={false} className={`max-h-full max-w-full object-contain ${url === had ? "" : "meno-fade-in"}`} style={{ animationTimingFunction: "var(--ease-meno-leave)" }} /> : null}
     </div>
   );
 }

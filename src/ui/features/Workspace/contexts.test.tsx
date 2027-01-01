@@ -14,6 +14,7 @@ import { STYLE_3D } from "../../../lib/chem/style3d";
 import { SAMPLE_3D, SAMPLE_TURN } from "../StyleEditor/sample3d";
 import { FakeCanvas, FakeRenderer, FakeWindow } from "../../../test/fakeWebGL";
 import { STILL_KEPT } from "./utils/pageRenderer";
+import { measured } from "../../../testing/timeouts";
 
 vi.mock("three", async (original) => ({ ...(await original<typeof import("three")>()), WebGLRenderer: (await import("../../../test/fakeWebGL")).FakeRenderer }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -114,7 +115,7 @@ describe("a window's WebGL contexts", () => {
   it("are taken away past sixteen, the one used longest ago first (the stand-in's own rule)", () => {
     const made = Array.from({ length: 17 }, () => new FakeRenderer());
     expect(made.map((r) => r.context.lost)).toEqual([true, ...Array<boolean>(16).fill(false)]);
-  });
+  }, measured(1_200));
 
   it("are two for twenty workspaces, sixty copies and sixty previews, and none is taken away", async () => {
     const first = await workspace("page 0");

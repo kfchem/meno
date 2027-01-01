@@ -575,6 +575,8 @@ export function createEditorStore(
     pressHold: null,
     fitNonce: 0,
     fitKept: null,
+    fitByHand: null,
+    openedFit: null,
     appeared: {},
     brought: NONE_BROUGHT,
     leaving: [],

@@ -1,0 +1,716 @@
+/**
+ * A tree of ./grammar made into structures: every way its places allow where the name leaves one out (P-14.3.4), none chosen. Parent first,
+ * then double and triple bonds, suffix or free valence (P-31.1.4), then the groups on it.
+ */
+import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
+import type { Cage } from "./cages";
+import type { Hand } from "./words";
+import { OverBudget } from "./grammar";
+import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
+import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
+import * as say from "./refusals";
+
+export type Atom = { el: string; charge: number; h: number };
+export type Bond = { a: number; b: number; order: number };
+/** What a name says of a configuration, for the atoms from `from` to `to`; `atom` and `next` where it gives the place. */
+export type Mark = { label: string; locant: string; atom?: number; next?: number; from: number; to: number };
+/**
+ * How a structure goes against the rules its name was read by: a place left out that had a choice, brackets left out, a place where groups
+ * would have made the parent's chain longer (P-44.3), a ketone at a chain's end (P-64.1.1, P-66.6.1). "parted" and "beside": a group and the
+ * acyl word right after it are read as two groups of one parent, which the rules ask for (P-16.5.1.1) and the names in use do not mean;
+ * "beside" where a name could be meant so, and "apart" where it is the first thing meant. "word": the groups are on a word in use that
+ * begins with an acyl word, as "acetylacetone".
+ */
+export type Fault = "place" | "bracket" | "longer" | "terminal" | "parted" | "beside" | "apart" | "word";
+export type Piece = {
+  atoms: Atom[];
+  bonds: Bond[];
+  /** The atoms of each locant. */
+  places: Map<string, number>;
+  /** The parent's own atoms in the order of their locants: where a group without one may go. */
+  open: number[];
+  join: { atom: number; order: number } | null;
+  /** Of what joins like parents: an atom for each of its free valences, their hydrogens still there. */
+  arms?: number[];
+  /** An unbranched chain held by its end: its length. */
+  tail: number;
+  /** The parent is a chain: its length. */
+  chain: number;
+  /** Its places are all alike, or a locant left out means the first (P-14.3.4.2, P-31.1.4). */
+  even: boolean;
+  faults: ReadonlySet<Fault>;
+  marks: Mark[];
+  /** The oxygen atoms that take an ester's groups, and the locants of its acid groups. */
+  esters: { atom: number; locant: string }[];
+  /** A ketone's carbon whose place was not given. */
+  ketones: number[];
+  /** Benzene's place for the one of two groups that an "o-", "m-" or "p-" is counted from. */
+  first?: number;
+  /** The amino acids in it by their own names: the centres of the L form, and the hand that was said. */
+  acids?: { hand: Hand | null; centres: NonNullable<Fragment["centres"]> }[];
+};
+
+export const MOST_PIECES = 256;
+/** Atoms put down for one name, over all its trees: what the building and the telling apart of its structures take time by. */
+export const MOST_ATOMS = 30_000;
+/** What stopped the building, with the place in the name. */
+export class NotBuilt extends Error {
+  constructor(said: string, readonly at: number, readonly to: number) {
+    super(said);
+  }
+}
+
+const withFault = (f: ReadonlySet<Fault>, ...more: Fault[]): ReadonlySet<Fault> => (more.length ? new Set([...f, ...more]) : f);
+/** A ring or chain before its double bonds are set: `h` is what each atom would hold without any. */
+type Bare = { atoms: Atom[]; bonds: Bond[]; locants: string[]; /** The bonds that can be double, where the last of them join rings. */ able?: number };
+const bare = (els: string[], bonds: { a: number; b: number }[], locants = els.map((_, i) => String(i + 1))): Bare => {
+  const atoms = els.map((el) => ({ el, charge: 0, h: bondsOf(el) }));
+  for (const b of bonds) for (const x of [b.a, b.b]) atoms[x].h--;
+  return { atoms, bonds: bonds.map(({ a, b }) => ({ a, b, order: 1 })), locants };
+};
+const round = (size: number, ring: boolean) => Array.from({ length: ring ? size : size - 1 }, (_, i) => ({ a: i, b: (i + 1) % size }));
+const pieceOf = ({ atoms, bonds, locants }: Bare, more: Partial<Piece> = {}): Piece => ({ atoms: atoms.map((a) => ({ ...a })), bonds: bonds.slice(), places: new Map(locants.flatMap((l, i) => (l ? [[l, i] as [string, number]] : []))), open: locants.flatMap((l, i) => (l ? [i] : [])), join: null, tail: 0, chain: 0, even: false, faults: new Set(), marks: [], esters: [], ketones: [], ...more });
+const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
+
+/**
+ * "phenylethylamine": by P-16.5.1.1 a group on a group has brackets, so that without them both are on the nitrogen; but the word is in use for
+ * (phenylethyl)amine too, and neither reading goes before the other. A plain alkyl group stays on the nitrogen: "methylethylamine".
+ */
+function onChain(item: Item, { core }: Group): boolean {
+  const on = item.group;
+  if (!("row" in core.base) || core.base.row.kind !== "parent" || core.base.row.structure !== "N" || core.end || on === "acid hydrogen" || !on.loose || item.locants || !isChain(on.core)) return false;
+  const [inner] = on.items;
+  return !inner.locants && inner.group !== "acid hydrogen" && (!inner.group.loose || isAmino(inner.group.core)) && (inner.group.items.length > 0 || !isChain(inner.group.core));
+}
+/**
+ * Whether a group and the acyl word right after it can be meant as two groups of one parent: they stand in the order of their letters ("aminobenzoyl"),
+ * the first is an alkyl group said to be on nitrogen, or the parent is a ring whose places are alike, as benzene, and its number is not a lone group's ("4-bromoacetylbenzene") or there is none and it is
+ * no halogen ("dimethoxyacetylbenzene").
+ * Never on an amino acid, where both would be on one nitrogen, nor a halogen without a number: "trifluoromethanesulfonyl" is one group.
+ */
+function meantApart({ core, items }: Group, close: number, even: boolean): boolean {
+  const before = items[close - 1];
+  if ("row" in core.base && core.base.row.amino) return false;
+  const halogen = before.group !== "acid hydrogen" && "row" in before.group.core.base && /^\*(F|Cl|Br|I)$/.test(before.group.core.base.row.structure ?? "");
+  if (halogen && !before.locants) return false;
+  if (even && before.locants?.[0] !== "1") return true;
+  return items[close].close!.ordered || (!!before.locants && (before.locants.every((l) => /^N/.test(l)) && before.group !== "acid hydrogen" && isChain(before.group.core)));
+}
+/** A group of carbon and hydrogen only, with nothing on it: what a nitrogen with an acyl group commonly holds too. */
+function isHydrocarbon({ core: { base, end }, items }: Group): boolean {
+  if (items.length || (end && (end.row.kind !== "valence" || end.row.structure))) return false;
+  return "size" in base ? !base.atoms.length : "row" in base && /^\*C[C()=\d]*$/.test((base.isomer ? base.row.isomers![base.isomer] : base.row.structure) ?? "");
+}
+/** A group held by a carbon that has carbon and hydrogen only beside it: what an acid's oxygen holds in an ester, not an acyl group or a cyano group. */
+const byCarbon = ({ atoms, bonds, join }: Piece): boolean => !!join && atoms[join.atom].el === "C" && bonds.every(({ a, b }) => (a !== join.atom && b !== join.atom) || atoms[a === join.atom ? b : a].el === "C");
+const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
+const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
+
+/** The row, and the row by the other numbering its word is used with. */
+const numberings = (row: Row): Row[] => (row.otherLocants ? [row, { ...row, locants: row.otherLocants, also: undefined }] : [row]);
+
+/** Every way `n` alike go on places that hold `room` of them each, in order. */
+function choices(room: number[], n: number, from = 0): number[][] {
+  if (n === 0) return [[]];
+  const out: number[][] = [];
+  for (let i = from; i < room.length && out.length <= MOST_PIECES; i++)
+    if (room[i] > 0) for (const rest of choices(room.map((r, k) => (k === i ? r - 1 : r)), n - 1, i)) out.push([i, ...rest]);
+  return out;
+}
+
+export class Builder {
+  private atoms = 0;
+  constructor(private readonly name: string) {}
+
+  private said(from: number, to: number) {
+    return this.name.slice(from, to);
+  }
+
+  private stop(said: string, x: { from: number; to: number }): never {
+    throw new NotBuilt(said, x.from, x.to);
+  }
+
+  /** Like parents about one centre (P-15.3.2.1): a copy on each of its free valences, by the locant with as many primes as copies went before. */
+  private multiplied(name: Group, { centre, n, locants, ester }: NonNullable<Whole["many"]>): Piece[] {
+    const on = this.said(name.core.from, name.core.to);
+    const where = { from: centre.from, to: centre.to };
+    if (locants && locants.length !== n) this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
+    return this.each(this.group(name), (p) => {
+      let at: number[];
+      if (ester) at = p.esters.length === 1 ? Array.from({ length: n }, () => p.esters[0].atom) : this.stop(say.groupsForPlaces(1, p.esters.length, on), where);
+      else if (locants) at = locants.map((l, k) => p.places.get(/^(.*?)('*)$/.exec(l)![2].length === k ? l.replace(/'+$/, "") : "") ?? this.stop(say.noPlace(l, on), where));
+      else at = p.open.length === 1 || p.even ? Array.from({ length: n }, () => p.open[0]) : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
+      // (copies held by different places go on the centre's two ends either way)
+      const ways = at.every((a) => a === at[0]) ? [at] : n === 2 ? [at, [at[1], at[0]]] : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
+      return this.centre(centre).flatMap((c) => {
+        if (c.arms!.length !== n) this.stop(say.groupsForPlaces(n, c.arms!.length, this.said(centre.from, centre.to)), where);
+        return ways.map((way) => way.reduce((out, a, k) => this.joined(out, this.held(p, a, where), [c.arms![k]], where, []), c));
+      });
+    });
+  }
+
+  /** A parent held by one of its atoms. */
+  private held(p: Piece, atom: number, where: { from: number; to: number }): Piece {
+    const out = copy(p);
+    this.take(out, atom, 1, where, "");
+    return { ...out, join: { atom, order: 1 } };
+  }
+
+  private centre({ from, to, of, arms }: Centre): Piece[] {
+    const ofCentre = (row: Row, isomer?: string): Piece => {
+      const p = this.ofRow(row, isomer ? row.isomers![isomer] : row.structure);
+      return { ...p, arms: p.esters.map((e) => e.atom), esters: [] };
+    };
+    const all = "row" in of ? [ofCentre(of.row, of.isomer)] : this.group(of);
+    if (!arms) return all;
+    return all.map((c) => {
+      if (c.arms!.length !== arms.n) this.stop(say.groupsForPlaces(arms.n, c.arms!.length, this.said(from, to)), { from, to });
+      const arm = ofCentre(arms.row);
+      const left: number[] = [];
+      const out = c.arms!.reduce((p, a) => {
+        left.push(...arm.arms!.slice(1).map((x) => x + p.atoms.length));
+        return this.joined(p, this.held(arm, arm.arms![0], { from, to }), [a], { from, to }, []);
+      }, c);
+      return { ...out, arms: left };
+    });
+  }
+
+  whole({ groups, name, free, many }: Whole): Piece[] {
+    if (many) return this.few(this.multiplied(name, many));
+    let out = this.group(name);
+    if (!groups.length && !free) return out;
+    const all = groups.reduce((n, g) => n + g.n, 0);
+    const on = { from: name.core.from, to: name.core.to };
+    out = this.each(out, (p) => {
+      if (free ? p.esters.length <= all : p.esters.length !== all) this.stop(say.groupsForPlaces(all, p.esters.length, this.said(on.from, on.to)), groups.length ? { from: groups[0].from, to: groups[groups.length - 1].to } : on);
+      let ways: { p: Piece; left: number[] }[] = [{ p, left: p.esters.map((_, i) => i) }];
+      for (const item of groups)
+        ways = ways.flatMap(({ p: q, left }) => {
+          const free = left.slice();
+          // (an acid with S in place of one O: whether the groups are on O or S has to be said, P-67.1.3.2)
+          if (!item.locants && q.esters.some((e) => e.locant === "O")) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
+          const named = item.locants?.map((l) => {
+            const k = free.findIndex((i) => q.esters[i].locant === l);
+            return k < 0 ? this.stop(say.noPlace(l, this.said(on.from, on.to)), item) : free.splice(k, 1)[0];
+          });
+          if (named && named.length !== item.n) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
+          if (item.group === "acid hydrogen") return choices(left.map(() => 1), item.n).map((c) => ({ p: c.length < left.length ? { ...q, faults: withFault(q.faults, "place") } : q, left: left.filter((_, i) => !c.includes(i)) }));
+          const inner = item.group;
+          const picks = named ? [named] : choices(left.map(() => 1), item.n).map((c) => c.map((k) => left[k]));
+          return picks.flatMap((pick) => this.group(inner).map((g) => ({ p: this.joined(q, g, pick.map((i) => q.esters[i].atom), item, picks.length > 1 ? ["place"] : []), left: left.filter((i) => !pick.includes(i)) })));
+        });
+      return ways.map(({ p: q, left }) => {
+        const lost = new Set(left.map((i) => q.esters[i].atom));
+        return free ? { ...q, atoms: q.atoms.map((a, i) => (lost.has(i) ? { ...a, h: 0, charge: -1 } : a)) } : q;
+      });
+    });
+    return this.few(out);
+  }
+
+  group(g: Group): Piece[] {
+    const filled = "row" in g.core.base ? g.core.base.row.filled : undefined;
+    const count = g.items.reduce((n, i) => n + i.n, 0);
+    if (filled && count !== filled) this.stop(say.groupsForPlaces(count, filled, this.said(g.core.from, g.core.to)), g.core);
+    // (the one place of "acetyl" needs no number: in "2-bromoacetylpyridine" the 2 is the ring's)
+    const parents = (every: boolean) => this.core(g, every).map((p) => (g.loose === "bracket" || (g.loose && p.open.length === 1 && g.items[0].locants) ? { ...p, faults: withFault(p.faults, "bracket") } : p));
+    let out = parents(false);
+    // (the places that are given first, so that one left out is sought among those still free)
+    const items = [...g.items.filter((i) => i.locants), ...g.items.filter((i) => !i.locants)];
+    const older = items.some((i) => i.locants?.some((l) => /^([omp]|N)$/.test(l)));
+    const held = (by: Piece[]) => this.each(by, (bare) => items.reduce<Piece[]>((all, item) => this.each(all, (p) => this.item(p, item, g)), [older ? lettered(bare, items) : bare]));
+    try {
+      out = held(out);
+    } catch (e) {
+      // (groups that only another form of the ring has room for state that form: "10,10-dimethyldibenzo[b,f]azepine" is the 10H one)
+      const forms = e instanceof NotBuilt ? parents(true) : out;
+      if (forms.length <= out.length) throw e;
+      try {
+        out = held(forms);
+      } catch {
+        throw e;
+      }
+    }
+    const close = g.items.findIndex((i) => i.close);
+    if (close > 0) out = out.map((p) => {
+      const onAmide = this.onAmide(g, close, p);
+      // (the amide's nitrogen being said, the acyl group is on the one carbon there is)
+      return { ...p, faults: withFault(onAmide && p.open.length === 1 ? new Set([...p.faults].filter((f) => f !== "place")) : p.faults, onAmide ? "apart" : this.apart(g, close, p)) };
+    });
+    // (three alike and more are not meant for the middle of such a word: "trifluoroacetylacetone" is CF3's)
+    else if ("row" in g.core.base && g.core.base.row.begins && g.items.length && !g.items.some((i) => !i.locants && i.n > 2)) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "word") }));
+    return out.map((p) => {
+      const scope = { from: 0, to: p.atoms.length };
+      const marks = g.stereo.map((s): Mark => {
+        if ("word" in s) return { label: s.word, locant: "", ...scope };
+        const atom = s.locant ? p.places.get(s.locant) : undefined;
+        if (s.locant && atom == null) this.stop(say.noPlace(s.locant, this.said(g.core.from, g.core.to)), g.core);
+        return { label: s.label, locant: s.locant, ...scope, ...(atom != null ? { atom, next: p.places.get(String(Number(s.locant) + 1)) } : {}) };
+      });
+      const aldehyde = p.ketones.some((a) => p.atoms[a].h > 0 && p.atoms.length > 2);
+      return { ...p, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(aldehyde ? (["terminal"] as const) : [])) };
+    });
+  }
+
+  /**
+   * How a group and the acyl word after it stand as two groups of one parent. Where the name begins with "N-" and the acyl group has more than one
+   * place, its own place for the group is not said and the nitrogen is: a hydrocarbon group is then meant for the nitrogen first ("N-methylbenzoylglycine").
+   * Not where the acyl group itself would have to go elsewhere for it, as on proline's carbon.
+   */
+  private apart(g: Group, close: number, made: Piece): Fault {
+    const [before, { group }] = [g.items[close - 1], g.items[close]];
+    if (close === 1 && !made.faults.has("place") && before.group !== "acid hydrogen" && group !== "acid hydrogen" && before.locants?.every((l) => /^N/.test(l))) {
+      const [p] = this.core(group);
+      if (p.open.filter((a) => p.atoms[a].h > 0).length > 1) return isHydrocarbon(before.group) ? "apart" : "beside";
+    }
+    return meantApart(g, close, made.even) ? "beside" : "parted";
+  }
+
+  /**
+   * Whether the group said to be on "N-" is on an amide's own nitrogen and the acyl word after it on the amide's carbon: "N-phenylbenzoylacetamide".
+   * For a hydrocarbon group, and for one in brackets of its own.
+   */
+  private onAmide({ core, items }: Group, close: number, made: Piece): boolean {
+    const [before, { group }] = [items[close - 1], items[close]];
+    if (close !== 1 || !("row" in core.base) || core.base.row.amino || core.end || before.group === "acid hydrogen" || group === "acid hydrogen") return false;
+    if (!before.locants?.every((l) => l === "N") || !(isHydrocarbon(before.group) || this.name[before.to - 1] === ")")) return false;
+    const [n, [p]] = [made.places.get("N"), this.core(group)];
+    // (an aniline's nitrogen is no amide's: "N-methylbenzoylaniline" is the anilide of methylbenzoic acid first)
+    const [own] = this.core({ stereo: [], items: [], core });
+    const beside = (x: number) => own.bonds.flatMap(({ a, b, order }) => (a === x ? [{ atom: b, order }] : b === x ? [{ atom: a, order }] : []));
+    const amide = n != null && beside(n).some((c) => beside(c.atom).some((o) => o.order === 2 && own.atoms[o.atom].el === "O"));
+    return amide && made.atoms[n!].h === 2 - before.n && p.open.filter((a) => p.atoms[a].h > 0).length > 1;
+  }
+
+  /** What `make` gives for each; one that cannot be made is left out while another can. */
+  private each<T, U>(all: T[], make: (x: T) => U[]): U[] {
+    if (all.length === 1) return make(all[0]);
+    let why: NotBuilt | null = null;
+    const out = all.flatMap((x) => {
+      try {
+        return make(x);
+      } catch (e) {
+        if (!(e instanceof NotBuilt)) throw e;
+        why = why ?? e;
+        return [];
+      }
+    });
+    if (!out.length && why) throw why as NotBuilt;
+    return this.few(out);
+  }
+
+  private few<T>(all: T[]): T[] {
+    if (all.length > MOST_PIECES) throw new NotBuilt(say.overBudget, 0, this.name.length);
+    return all;
+  }
+
+  private item(p: Piece, item: Item, g: Group): Piece[] {
+    const on = this.said(g.core.from, g.core.to);
+    const made = item.group === "acid hydrogen" ? [] : this.group(item.group);
+    const short = item.group !== "acid hydrogen" && "row" in item.group.core.base && item.group.core.base.row.onAmino;
+    if (short && !("row" in g.core.base && g.core.base.row.amino)) this.stop(say.aminoOnly(this.said(item.from, item.to)), item);
+    const pieces = onChain(item, g) ? made.map((q) => ({ ...q, faults: new Set([...q.faults].filter((f) => f !== "place" && f !== "bracket")) })) : made;
+    if (pieces.some((q) => !q.join)) this.stop(say.manyPlaces(this.said(item.from, item.to)), item);
+    if (p.first != null && (item.locants ? item.locants.length === 1 && /^[omp]$/.test(item.locants[0]) : item.n === 1)) {
+      const way = item.locants ? [p.places.get(item.locants[0])!, ...(item.n === 2 ? [p.first] : [])] : [p.first];
+      return pieces.map((q) => this.joined(p, q, way, item, []));
+    }
+    if (item.locants) {
+      if (item.locants.length !== item.n) this.stop(say.nowhere(this.said(item.from, item.to), on), item);
+      const at = item.locants.map((l) => p.places.get(l) ?? this.stop(say.noPlace(l, on), item));
+      return pieces.map((q) => this.joined(p, q, at, item, [], item.locants!));
+    }
+    return pieces.flatMap((q) => {
+      const order = q.join!.order;
+      // (on an amino acid, a group that protects nitrogen: on each nitrogen that has hydrogen and a place, the one of the centre first)
+      if ("row" in g.core.base && g.core.base.row.amino && protectsNitrogen(q)) {
+        const nitrogens = [...new Set(p.places.values())].filter((a) => p.atoms[a].el === "N" && p.atoms[a].h > 0).sort((a, b) => a - b);
+        const ways = choices(nitrogens.map((a) => p.atoms[a].h), item.n);
+        if (ways.length) return this.few(ways).map((w) => this.joined(p, q, w.map((k) => nitrogens[k]), item, ways.length > 1 ? ["place"] : []));
+      }
+      const ways = choices(p.open.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
+      // (the acid's two oxygens are alike: one way for one group, one for two)
+      const acid = "row" in g.core.base && g.core.base.row.onAcid && order === 1 && byCarbon(q) ? p.bonds.flatMap(({ a, b }) => (p.atoms[a].el === "P" && p.atoms[b].el === "O" && p.atoms[b].h > 0 ? [b] : [])) : [];
+      if (acid.length >= item.n) {
+        const on = acid.slice(0, item.n);
+        const made = this.joined(p, q, on, item, ["apart"]);
+        return [{ ...made, esters: made.esters.filter((e) => !on.includes(e.atom)) }, ...this.few(ways).map((w) => this.joined(p, q, w.map((k) => p.open[k]), item, []))];
+      }
+      // (a group of carbon on a parent that has nitrogen too: "dimethylacetamide" has them on the one or the other, and both are given)
+      const letters = "row" in g.core.base && !g.core.end && q.atoms[q.join!.atom].el === "C" ? [...p.places].filter(([l, a]) => /^N'*$/.test(l) && !p.open.includes(a)).map(([, a]) => a) : [];
+      const onN = choices(letters.map((a) => Math.floor(p.atoms[a].h / order)), item.n).map((w) => this.joined(p, q, w.map((k) => letters[k]), item, ["place"]));
+      if (!ways.length && !onN.length) this.stop(say.nowhere(this.said(item.from, item.to), on), item);
+      return this.few([...onN, ...this.few(ways).map((w) => {
+        // (a chain on a chain that would have been counted with it: the longest one is the parent, P-44.3)
+        const longer = q.tail > 0 && p.chain > 0 && w.some((k) => Math.max(k + 1, p.chain - k) + q.tail > p.chain);
+        return this.joined(p, q, w.map((k) => p.open[k]), item, [...(ways.length > 1 || onN.length ? (["place"] as const) : []), ...(longer ? (["longer"] as const) : [])]);
+      })]);
+    });
+  }
+
+  /** `q` on each of the atoms `at` of `p`. */
+  private joined(p: Piece, q: Piece, at: number[], where: { from: number; to: number }, faults: Fault[], locants: string[] = []): Piece {
+    const out = copy(p);
+    at.forEach((a, k) => {
+      const from = out.atoms.length;
+      if (!q.join) this.stop(say.manyPlaces(this.said(where.from, where.to)), where);
+      const { atom, order } = q.join!;
+      // ("diazo" is a group of carbon only, P-61.4: "diazoamino" is another word, for three nitrogens in a row)
+      if (order === 2 && q.atoms[atom].charge && out.atoms[a].el !== "C") this.stop(say.onlyOnCarbon(this.said(where.from, where.to)), where);
+      this.take(out, a, order, where, locants[k] ?? "");
+      out.atoms.push(...q.atoms.map((x) => ({ ...x })));
+      out.bonds.push(...q.bonds.map((b) => ({ a: b.a + from, b: b.b + from, order: b.order })), { a, b: atom + from, order });
+      out.marks.push(...q.marks.map((m) => ({ ...m, from: m.from + from, to: m.to + from, ...(m.atom != null ? { atom: m.atom + from } : {}), ...(m.next != null ? { next: m.next + from } : {}) })));
+      if (q.acids) out.acids = [...(out.acids ?? []), ...q.acids.map((x) => ({ ...x, centres: x.centres.map((c) => ({ ...c, atom: c.atom + from, neighbours: c.neighbours.map((n) => (n < 0 ? n : n + from)) })) }))];
+    });
+    if ((this.atoms += out.atoms.length) > MOST_ATOMS) throw new OverBudget();
+    return { ...out, faults: withFault(withFault(p.faults, ...q.faults), ...faults) };
+  }
+
+  /** `n` hydrogens of an atom given up for bonds. */
+  private take(p: Piece, atom: number, n: number, where: { from: number; to: number }, locant: string) {
+    const a = p.atoms[atom];
+    if (a.h < n) this.stop(say.noRoom(a.el, locant || ([...p.places].find(([, i]) => i === atom)?.[0] ?? "")), where);
+    a.h -= n;
+  }
+
+  /** The parent with its ending; `every`: a ring in all its forms, where the name leaves its hydrogen out. */
+  private core({ core, hydro = [] }: Group, every = false): Piece[] {
+    const { base } = core;
+    let out: Piece[];
+    if ("rings" in base) return this.assembly(base, core, hydro, every);
+    const set = "row" in base ? !!base.row.mancude : !!base.ending && !base.ending.full;
+    if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
+    if (set) {
+      const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
+      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], every));
+    }
+    if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row).map((row) => this.ofRow(row, s, core.hand)));
+    else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
+    else if (core.high) this.stop(say.nowhere(this.said(core.from, core.to), this.said(core.from, core.to)), core);
+    else {
+      const { size, ring, cage } = base;
+      if (ring && size < 3) this.stop(say.ringTooSmall(size), core);
+      // (the two of ethane are alike too: its one suffix is at 1)
+      const chain = { chain: ring ? 0 : size, even: (ring || size === 2) && !cage && !base.atoms.length };
+      out = (base.atoms.length ? this.mixed(base, core) : [bare(Array.from({ length: size }, () => "C"), cage ? cage.bonds : round(size, ring))]).map((r) => pieceOf(r, chain));
+      const suffix = core.end?.row.kind === "suffix" || core.end?.row.kind === "ester";
+      for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, !!cage)));
+    }
+    if (core.high) out = out.map((p) => ({ ...p, atoms: this.bonded(p.atoms, core, (l) => p.places.get(l) ?? -1) }));
+    if (core.end) out = this.each(out, (p) => this.ended(p, core.end!, core));
+    // (an atom with more bonds than it has, "5-azaspiro[4.5]decane": only as an ion, "5-azaspiro[4.5]decan-5-ium", is it one)
+    return this.each(out, (p) => {
+      const over = p.atoms.findIndex((a) => a.h < 0);
+      return over < 0 ? [p] : this.stop(say.noRoom(p.atoms[over].el, [...p.places].find(([, i]) => i === over)?.[0] ?? ""), core);
+    });
+  }
+
+  /** A chain or ring with its atoms that are not carbon, where the name puts them; each way where it does not say. */
+  private mixed(base: { size: number; ring: boolean; atoms: Ending[]; cage?: Cage }, core: Group["core"]): Bare[] {
+    const { size, ring, atoms } = base;
+    const all = atoms.flatMap((a) => Array.from({ length: a.n }, (_, k) => ({ el: fragmentOf(a.row).atoms[0].el, locant: a.locants?.[k] })));
+    const on = this.said(core.from, core.to);
+    let ways: string[][];
+    if (all.every((a) => a.locant)) {
+      const els = Array.from({ length: size }, () => "C");
+      for (const a of all) {
+        const i = Number(a.locant) - 1;
+        if (els[i] !== "C") this.stop(say.noPlace(a.locant!, on), core);
+        els[i] = a.el;
+      }
+      // (a ring's place 1 is such an atom, P-22.2.2.1.1 and .2: in "1-methyl-3-oxetanone" the 3 is not the oxygen's, and there is no such compound)
+      if (ring && !base.cage && els[0] === "C") this.stop(say.noPlace(all[0].locant!, on), core);
+      ways = [els];
+    } else ways = ring && !base.cage && all.every((a) => !a.locant) ? this.few(arrangements(size, all.map((a) => a.el))) : [];
+    if (!ways.length || size < 3 && ring) this.stop(say.nowhere(on.slice(0, 24), on), core);
+    return ways.map((els) => bare(els, base.cage ? base.cage.bonds : round(size, ring)));
+  }
+
+  /** Like rings joined in a row (P-28): each with its own locants, the second's primed, or the ring's number before them; its double bonds are set with the junctions there (P-28.2.3). */
+  private assembly(base: { rings: number; junctions: [string, string][] | null; of: { size: number; ring: boolean; atoms: Ending[]; ending?: Row } | { row: Row; isomer?: string } }, core: Group["core"], hydro: Hydro[], every: boolean): Piece[] {
+    const { rings, of } = base;
+    const junctions = base.junctions ?? [["1", "1'"] as [string, string]];
+    const composite = junctions.some((p) => p.join().includes("^"));
+    const shapes = "row" in of ? (of.isomer ? [of.row.isomers![of.isomer]] : of.row.structure ? [of.row.structure] : structuresOf(of.row)).map((s) => this.ofRing(of.row, s)) : of.ending || of.atoms.length ? this.mixed(of, core) : [bare(Array.from({ length: of.size }, () => "C"), round(of.size, true))];
+    const mancude = "row" in of ? !!of.row.mancude || fragmentOf(of.row, of.isomer ? of.row.isomers![of.isomer] : undefined).bonds.some((b) => b.order > 1) : !!of.ending && !of.ending.full;
+    const named = (l: string, k: number) => (!l ? "" : composite ? `${k + 1}^${l}` : l + "'".repeat(k));
+    return this.each(shapes, (one) => {
+      const n = one.atoms.length;
+      const many = Array.from({ length: rings }, (_, k) => k);
+      const locants = many.flatMap((k) => one.locants.map((l) => named(l, k)));
+      const at = (l: string) => (locants.includes(l) ? locants.indexOf(l) : this.stop(say.noPlace(l, this.said(core.from, core.to)), core));
+      const within = many.flatMap((k) => one.bonds.map((b) => ({ a: b.a + k * n, b: b.b + k * n })));
+      // (each joins a ring to the next one: what it says else is no row)
+      const between = junctions.map(([p, q], k) => {
+        const [a, b] = [at(p), at(q)];
+        return Math.floor(a / n) === k && Math.floor(b / n) === k + 1 ? { a, b } : this.stop(say.noPlace(q, this.said(core.from, core.to)), core);
+      });
+      const r: Bare = { ...bare(many.flatMap(() => one.atoms.map((a) => a.el)), [...within, ...between], locants), able: within.length };
+      for (const a of r.atoms) if (a.h < 0) this.stop(say.nowhere(this.said(core.from, core.to), this.said(core.from, core.to)), core);
+      if (!mancude) {
+        if (hydro.length || core.hydrogens) this.stop(say.hydrogenUnfit(this.said(core.from, core.to)), core);
+        const p = pieceOf(r);
+        return core.end ? this.ended(p, core.end, core) : [p];
+      }
+      const usual = "row" in of && of.row.hydrogen ? many.map((k) => named(of.row.hydrogen!, k)) : [];
+      return this.withHydrogen(r, core, hydro, usual, every);
+    });
+  }
+
+  private ofRing(row: Row, structure: string): Bare {
+    const f = fragmentOf(row, structure);
+    return bare(f.atoms.map((a) => a.el), f.bonds, f.atoms.map((a) => a.locant));
+  }
+
+  /** Atoms with the hydrogen of their bonding numbers (P-14.1.3): read for sulfur with two bonds in its ring only. */
+  private bonded<A extends { el: string; h: number }>(atoms: A[], core: Group["core"], at: (l: string) => number): A[] {
+    const made = atoms.map((a) => ({ ...a }));
+    for (const [l, n] of core.high ?? []) {
+      const atom = made[at(l)];
+      if (!atom || atom.el !== "S" || atom.h || (n !== 4 && n !== 6)) this.stop(say.noPlace(l, this.said(core.from, core.to)), core);
+      atom.h = n - bondsOf(atom.el);
+    }
+    return made;
+  }
+
+  /**
+   * A ring with as many double bonds as it can have, by the hydrogen its name gives: the atoms indicated, those the hydro prefixes and a suffix
+   * take out of the double bonds; where one more has to be and the name does not say which, every way (P-14.7, P-31.2.2).
+   */
+  private withHydrogen(ring: Bare, core: Group["core"], hydro: Hydro[], usual: readonly string[], every: boolean): Piece[] {
+    const r = { ...ring, atoms: this.bonded(ring.atoms, core, (l) => ring.locants.indexOf(l)) };
+    const high = new Set((core.high ?? []).map(([l]) => r.locants.indexOf(l)));
+    const on = this.said(core.from, core.to);
+    const at = (l: string) => {
+      const i = r.locants.indexOf(l);
+      return i < 0 ? this.stop(say.noPlace(l, on), core) : i;
+    };
+    const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h > 0 ? [i] : []));
+    const { end } = core;
+    const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
+    const said = [...(core.hydrogens ?? []), ...(end?.added ?? [])];
+    // (each place the suffix may be at, where its own is left out)
+    const forced = (ls: string[]) => ls.filter((l) => r.atoms[at(l)].h - 1 < need * ls.filter((x) => x === l).length);
+    // (a hydron asks for no hydrogen of the ring: its place is sought when the double bonds are set)
+    const all = !end || (!need && !end.locants) ? [null] : end.locants ? [end.locants] : choices(r.atoms.map((a, i) => (r.locants[i] ? Math.floor(a.h / need) : 0)), end.n).map((w) => w.map((i) => r.locants[i]));
+    // (a place that needs no more hydrogen goes before one that does: a pyridinecarbonitrile is not on nitrogen)
+    const least = Math.min(...all.map((ls) => (ls ? forced(ls).length : 0)));
+    const places = all.filter((ls) => !ls || forced(ls).length === least);
+    const out = places.flatMap((locants) => {
+      const given = new Set([...said, ...hydro.flatMap((h) => h.locants ?? [])].map(at));
+      for (const l of forced(locants ?? [])) given.add(at(l));
+      const loose = hydro.reduce((n, h) => n + (h.locants ? 0 : h.n), 0);
+      const sets = (n: number, beside: ReadonlySet<number> = given) => {
+        const free = can.filter((i) => !beside.has(i));
+        return choices(free.map(() => 1), Math.min(n, free.length)).flatMap((w) => {
+          const without = new Set([...beside, ...w.map((k) => free[k])]);
+          const doubled = paired(new Set(can.filter((i) => !without.has(i))), r.bonds.slice(0, r.able));
+          return doubled ? [{ without, doubled }] : [];
+        });
+      };
+      let ways = sets(loose);
+      if (!ways.length && !said.length && hydro.every((h) => h.n % 2 === 0)) {
+        // (joined rings may each have one)
+        let more = 0;
+        while (!ways.length && more < (r.able == null ? 1 : 6)) ways = sets(loose + ++more);
+        const own = usual.length ? ways.filter((w) => usual.every((l) => w.without.has(at(l)) || !can.includes(at(l)))) : [];
+        const fused = (r.able ?? r.bonds.length) > r.atoms.length;
+        const all = ways;
+        if (own.length) ways = own;
+        else if (!loose) ways = understood(r, ways);
+        else if (fused) {
+          // (where the hydro prefixes' places are left out too, they are any beside the hydrogen of the ring itself)
+          const on = understood(r, sets(more)).flatMap((u) => sets(loose, u.without));
+          if (on.length) ways = on.filter((w, i) => on.findIndex((x) => [...x.without].every((a) => w.without.has(a))) === i);
+        }
+        if (every && fused) ways = all;
+      }
+      return this.few(ways).map(({ doubled }) => {
+        const p = pieceOf(r);
+        for (const i of doubled) {
+          p.bonds[i] = { ...p.bonds[i], order: 2 };
+          p.atoms[p.bonds[i].a].h--;
+          p.atoms[p.bonds[i].b].h--;
+        }
+        return { p: { ...p, faults: withFault(p.faults, ...(ways.length > 1 || places.length > 1 ? (["place"] as const) : [])) }, locants };
+      });
+    });
+    if (!out.length) this.stop(say.hydrogenUnfit(on), { from: hydro[0]?.from ?? core.from, to: core.to });
+    return this.few(out.flatMap(({ p, locants }) => (end ? this.ended(p, { ...end, locants }, core) : [p])));
+  }
+
+  private ofRow(row: Row, structure?: string, hand: Hand | null = null): Piece {
+    const f = fragmentOf(row, structure);
+    const places = new Map<string, number>();
+    f.atoms.forEach((a, i) => a.locant && a.locant !== "*" && places.set(a.locant, i));
+    for (const [l, as] of Object.entries(row.also ?? {})) places.set(l, places.get(as)!);
+    // (a letter locant beside numbers is never left out: "chloroaniline" has its chlorine on carbon)
+    const numbered = !row.amino && f.atoms.some((a) => /^\d/.test(a.locant));
+    const open = f.atoms.flatMap((a, i) => (a.locant && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
+    const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
+    const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
+    const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(String(Number(m.slice(0, -1)) + 1)) }));
+    if (row.ester) made.esters = acidOxygens(f);
+    if (row.kind !== "class" && row.kind !== "centre") return { ...made, marks };
+    // (a class name's groups stand where its structure leaves them room)
+    for (const j of f.joins) atoms[j.atom].h += j.order;
+    return { ...made, marks, join: null, esters: f.joins.map((j) => ({ atom: j.atom, locant: "" })) };
+  }
+
+  /** Double or triple bonds; `first`: the one of a ring without a suffix is at 1 (P-31.1.3.1). */
+  private unsaturated(p: Piece, e: Ending, core: { from: number; to: number }, first: boolean, cage = false): Piece[] {
+    const more = e.row.value! - 1;
+    const raised = (bonds: number[], faults: Fault[]) => {
+      const out = copy(p);
+      for (const i of bonds) {
+        const b = out.bonds[i];
+        this.take(out, b.a, more, core, "");
+        this.take(out, b.b, more, core, "");
+        out.bonds[i] = { ...b, order: b.order + more };
+      }
+      return { ...out, faults: withFault(out.faults, ...faults) };
+    };
+    if (e.locants)
+      return [
+        raised(
+          e.locants.map((l) => {
+            const m = /^(\d+)(?:\((\d+)\))?$/.exec(l);
+            const [a, b] = m ? [Number(m[1]) - 1, m[2] ? Number(m[2]) - 1 : cage ? Number(m[1]) : Number(m[1]) % p.open.length] : [-1, -1];
+            const i = p.bonds.findIndex((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+            return i < 0 ? this.stop(say.noPlace(l, this.said(core.from, core.to)), core) : i;
+          }),
+          [],
+        ),
+      ];
+    if (first && e.n === 1) return [raised([0], [])];
+    const ways = this.few(choices(p.bonds.map(() => 1), e.n)).filter((w) => p.atoms.every((a, i) => a.h >= more * w.filter((k) => p.bonds[k].a === i || p.bonds[k].b === i).length));
+    if (!ways.length) this.stop(say.nowhere(e.row.word.replace(/[()]/g, ""), this.said(core.from, core.to)), core);
+    return ways.map((w) => raised(w, ways.length > 1 ? ["place"] : []));
+  }
+
+  /** A hydron on nitrogen of the parent (P-73.1.1.2); without a place, on one that has no hydrogen where there is one. */
+  private hydron(p: Piece, e: Ending, core: Group["core"]): Piece[] {
+    const on = this.said(core.from, core.to);
+    const all = p.open.filter((a) => p.atoms[a].el === "N" && !p.atoms[a].charge);
+    const bare = all.filter((a) => !p.atoms[a].h);
+    const ways = e.locants ? [e.locants.map((l) => p.places.get(l) ?? this.stop(say.noPlace(l, on), core))] : e.n === 1 ? (bare.length ? bare : all).map((a) => [a]) : [];
+    if (!ways.length || ways.some((w) => new Set(w).size < w.length || w.some((a) => !all.includes(a)))) this.stop(say.nowhere(e.row.word, on), core);
+    return ways.map((w) => ({ ...copy(p), atoms: p.atoms.map((a, i) => (w.includes(i) ? { ...a, charge: 1, h: a.h + 1 } : { ...a })), faults: withFault(p.faults, ...(ways.length > 1 ? (["place"] as const) : [])) }));
+  }
+
+  private ended(p: Piece, e: Ending, core: Group["core"]): Piece[] {
+    const on = this.said(core.from, core.to);
+    if (e.row.kind === "ion" && !e.row.structure) return this.hydron(p, e, core);
+    const valence = e.row.kind === "valence";
+    const acyl = e.row.kind === "acyl";
+    const several = valence && e.n > 1 && e.row.value === 1 && !e.row.structure;
+    if ((valence || acyl) && e.n > 1 && !several) this.stop(say.manyPlaces(this.said(core.from, core.to)), core);
+    const f = e.row.structure ? fragmentOf(e.row) : null;
+    const need = valence ? e.row.value! : f!.joins.reduce((n, j) => n + j.order, 0);
+    const ring = p.even && p.open.length > 1;
+    let ways: number[][];
+    if (e.locants?.some((l) => /^[omp]$/.test(l))) p = lettered(p, []);
+    if (e.locants) ways = [e.locants.map((l) => p.places.get(l) ?? this.stop(say.noPlace(l, on), core))];
+    // (the oxygen of "oxiranyl" has no room: on one of the others, P-44.1.2.1)
+    // (a chain's free valence is at its end, P-29.3.2.1, and a ring's one suffix or valence at 1: P-14.3.4.2 (c), P-31.1.4)
+    else if (e.n === 1 && (e.row.at === "end" || ring || (valence && !core.onWhole && p.atoms[p.open[0]].h >= need))) ways = [[p.open[0]]];
+    else if (e.row.at === "end") ways = e.n === 2 && p.open.length > 1 ? [[p.open[0], p.open[p.open.length - 1]]] : [];
+    else ways = this.few(choices(p.open.map((a) => Math.floor(p.atoms[a].h / need)), e.n)).map((w) => w.map((k) => p.open[k]));
+    if (e.row.onRing) ways = ways.filter((w) => w.every((a) => ringBound(p, a)));
+    if (!ways.length) this.stop(say.nowhere(e.row.word, on), core);
+    return ways.map((way) => {
+      const out = copy(p);
+      const fault: Fault[] = ways.length > 1 ? ["place"] : [];
+      if (several) return { ...out, arms: way, faults: withFault(out.faults, ...fault) };
+      way.forEach((a, k) => {
+        const locant = [...p.places].find(([l, i]) => i === a && /^\d/.test(l))?.[0] ?? String(p.open.indexOf(a) + 1);
+        this.take(out, a, need, core, locant);
+        if (!f || valence) {
+          const at = f ? out.atoms.push({ el: f.atoms[0].el, charge: f.atoms[0].charge, h: f.atoms[0].h - need }) - 1 : a;
+          if (f) out.bonds.push({ a, b: at, order: 1 });
+          out.join = { atom: at, order: need };
+          out.tail = !f && p.chain && a === p.open[0] ? p.chain : 0;
+          return;
+        }
+        const from = out.atoms.length;
+        out.atoms.push(...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })));
+        out.bonds.push(...f.bonds.map((b) => ({ a: b.a + from, b: b.b + from, order: b.order })), ...f.joins.map((j) => ({ a, b: j.atom + from, order: j.order })));
+        if (e.row.onRing && e.n === 1) f.atoms.forEach((x, i) => x.locant && out.places.set(x.locant, from + i));
+        if (acyl) {
+          // (an amide's group is held by its N, which may have a group more: P-66.1.1.4.3)
+          const n = f.atoms.findIndex((x) => x.el === "N");
+          const atom = n >= 0 ? from + n : e.row.at === "end" ? a : from + f.joins[0].atom;
+          if (n >= 0) out.places.set("N", atom);
+          this.take(out, atom, 1, core, locant);
+          out.join = { atom, order: 1 };
+          return;
+        }
+        if (e.row.kind === "ester") out.esters.push({ atom: from + f.atoms.findIndex((x) => x.el === "O" && x.h > 0), locant });
+        // (the suffix's own atoms have letter locants: N, N' for a second, and with the parent's locant, N1: P-62.2.4.1.2)
+        f.atoms.forEach((x, i) => {
+          if (x.el === "C" || x.h === 0) return;
+          const key = x.el + "'".repeat(k);
+          if (!out.places.has(key)) out.places.set(key, from + i);
+          if (!out.places.has(x.el + locant)) out.places.set(x.el + locant, from + i);
+        });
+        if (!e.locants && !ring && e.row.at === "within") out.ketones.push(a);
+      });
+      return { ...out, faults: withFault(out.faults, ...fault) };
+    });
+  }
+}
+
+/**
+ * The places older names give by a letter: o, m and p from the one place taken on a benzene ring (P-14.3.1), or from the first of two groups on
+ * benzene itself, which then has place 1; N where one nitrogen only has hydrogen to give ("N-methylmorpholine").
+ */
+function lettered(p: Piece, items: readonly Item[]): Piece {
+  const out = copy(p);
+  const nitrogens = p.atoms.flatMap((a, i) => (a.el === "N" && a.h > 0 ? [i] : []));
+  if (!p.places.has("N") && nitrogens.length === 1) out.places.set("N", nitrogens[0]);
+  const rings = benzenes(p.atoms.map((a) => a.el), p.bonds);
+  const ring = rings[0];
+  if (rings.length !== 1) return out;
+  const taken = ring.filter((a) => !p.atoms[a].h);
+  const alone = !taken.length && p.atoms.length === 6 && !p.join && items.reduce((n, i) => n + i.n, 0) === 2;
+  if (taken.length !== 1 && !alone) return out;
+  const k = alone ? 0 : ring.indexOf(taken[0]);
+  (["o", "m", "p"] as const).forEach((l, i) => out.places.set(l, ring[(k + i + 1) % 6]));
+  if (alone) out.first = ring[0];
+  return out;
+}
+
+/** Whether an atom is in a ring: one of its neighbours is reached from another without it. */
+function ringBound(p: Piece, atom: number): boolean {
+  const near = (i: number) => p.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+  return near(atom).some((first) => {
+    const seen = new Set([atom, first]);
+    for (const i of seen) if (i !== atom) near(i).forEach((n) => seen.add(n));
+    return near(atom).some((n) => n !== first && seen.has(n));
+  });
+}
+
+/** Whether a group is one that protects nitrogen: held by C=O with carbon or an O that has carbon on it, by SO2 with carbon on it, or by a carbon with three benzene rings. */
+function protectsNitrogen(q: Piece): boolean {
+  const near = (i: number) => q.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
+  const held = q.join!.atom;
+  const oxo = near(held).filter((n) => n.order === 2 && q.atoms[n.to].el === "O").length;
+  const others = near(held).filter((n) => n.order === 1).map((n) => n.to);
+  const carbon = (i: number) => q.atoms[i].el === "C";
+  if (q.atoms[held].el === "S") return oxo === 2 && others.some(carbon);
+  if (!carbon(held)) return false;
+  if (oxo === 1) return others.some((i) => carbon(i) || (q.atoms[i].el === "O" && !q.atoms[i].h && !q.atoms[i].charge));
+  const rings = benzenes(q.atoms.map((a) => a.el), q.bonds);
+  return others.length === 3 && others.every((i) => rings.some((r) => r.includes(i)));
+}
+
+/** The hydroxy groups of an acid, of carbon or of another atom (P-67.1.1), that take an ester's groups, with the locant of the ring atom the acid group is on. */
+function acidOxygens(f: Fragment): Piece["esters"] {
+  const near = (i: number) => f.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
+  return f.atoms.flatMap((a, i) => {
+    if (a.el !== "O" || !a.h) return [];
+    const on = near(i)[0].to;
+    if (f.atoms[on].el === "C" && !near(on).some((n) => n.order === 2 && f.atoms[n.to].el === "O")) return [];
+    return [{ atom: i, locant: f.atoms[i].locant === "O" ? "O" : near(on).map((n) => f.atoms[n.to].locant).find((l) => /^\d/.test(l)) ?? "" }];
+  });
+}

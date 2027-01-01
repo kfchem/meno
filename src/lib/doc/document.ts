@@ -77,6 +77,8 @@ export type EditMeta = {
    * that one undo takes back the two. Where the step on top ends anywhere else, as `joinTop` alone.
    */
   onto?: unknown;
+  /** With `onto`: it only keeps what the step on top states of itself, nothing the person did - a file only opened is so still (`DocumentStore.markOpened`). */
+  states?: true;
   /**
    * It puts back what was there before - a change set taken back though others came after it: read as going back is (`lastChange`,
    * `travelled`), by who reads what edits do, though it is a step of its own.
@@ -130,6 +132,8 @@ export type HistoryInfo = {
   /** Who made the step redo would put back, where it was not the person. */
   redoBy?: string;
   dirty: boolean;
+  /** Where another place that is to have it lacks something of it, whatever its file holds (`DocumentStore.markBehind`). */
+  behind?: true;
 };
 
 /** A step of the history: what its edit is called (`edit(label, ...)`), and who made it where it was not the person (`EditMeta.by`). */
@@ -234,6 +238,17 @@ export interface DocumentStore<T> {
    * be saved (`amend`).
    */
   markSaved(state?: T): void;
+  /**
+   * Marks the current state, too, as nothing unsaved, the saved one staying what it is: a file only opened onto an empty page. It is so
+   * wherever undo and redo come back to it, and by what is learnt of it (`amend`, `EditMeta.states`), till the document is saved or put in
+   * anew. Any edit from it on is unsaved.
+   */
+  markOpened(): void;
+  /**
+   * Says whether another place that is to have the document as its file has - the Office document it was opened from - lacks something
+   * of it: unsaved then, whatever the file holds. What that is, the one who says it knows (Workspace/hooks/useOfficeLink).
+   */
+  markBehind(yes: boolean): void;
   /** The state marked as the saved one: what the file holds, whatever was changed since. */
   saved(): T;
   history(): HistoryInfo;
@@ -279,6 +294,8 @@ type Entry<T> = {
   at: number;
   /** What keeping it costs beyond the step before it (`DocumentOptions.cost`). */
   cost?: number;
+  /** Where it is what a file opened onto an empty page left there: nothing unsaved (`DocumentStore.markOpened`). */
+  opened?: boolean;
   /**
    * Where it may yet be taken out as if it had never been (`DocumentStore.trial`): what its edit put out of the history, until another
    * is made; and whether it has itself gone from a full history since - every state there is then made with it.
@@ -372,6 +389,7 @@ export function createDocument<T>(
   let present: Entry<T> = { state: initial, label: "open", at: now() };
   let future: Entry<T>[] = [];
   let savedState: T = initial;
+  let behind = false;
   let travelled = false;
   let last: "edit" | "travel" | "reset" | "amend" = "reset";
   // (a change set under way: every edit made in it is its, the first a step of its own - `actAs`. An edit a
@@ -503,7 +521,7 @@ export function createDocument<T>(
       if (!trying) for (const e of [...past, present]) if (e.trial) Object.assign(e.trial, { dropped: [], redo: [] });
       if (joins) {
         // The step on top stays what it is - its label, key and time - and takes the new end point.
-        present = { ...present, state: next, cost: undefined };
+        present = { ...present, state: next, cost: undefined, opened: present.opened && meta.states };
         bound();
       } else if (coalesce) {
         // Keep the step that is already on the stack and move its end point,
@@ -695,7 +713,9 @@ export function createDocument<T>(
     amend(updater, meta = {}) {
       const was = present.state;
       if (same && !meta.learnt && refused(updater(was), "amend")) return;
-      const { next, map } = rewriting(updater, true, !meta.unsaved);
+      const { next, map: mapped } = rewriting(updater, true, !meta.unsaved);
+      // (what is to be kept at the next save, and is no mere finding, leaves nothing only opened)
+      const map = !meta.unsaved || meta.learnt ? mapped : (e: Entry<T>) => (Object.is(next(e.state), e.state) ? mapped(e) : { ...mapped(e), opened: undefined });
       past = past.map(map);
       future = future.map(map);
       present = map(present);
@@ -711,6 +731,19 @@ export function createDocument<T>(
 
     markSaved(state) {
       savedState = quietlyAmended(state ?? present.state);
+      // (what a file opened left is no longer what is kept of it: the document has a file of its own)
+      for (const e of [...past, present, ...future]) e.opened = undefined;
+      notify();
+    },
+
+    markOpened() {
+      present = { ...present, opened: true };
+      notify();
+    },
+
+    markBehind(yes) {
+      if (behind === yes) return;
+      behind = yes;
       notify();
     },
 
@@ -738,7 +771,8 @@ export function createDocument<T>(
         redoLabel: future.length > 0 ? future[0].label : undefined,
         ...(past.length > 0 && present.by != null ? { undoBy: present.by } : {}),
         ...(future.length > 0 && future[0].by != null ? { redoBy: future[0].by } : {}),
-        dirty: !Object.is(present.state, savedState),
+        dirty: behind || (!present.opened && !Object.is(present.state, savedState)),
+        ...(behind ? { behind } : {}),
       };
     },
   };

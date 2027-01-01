@@ -38,8 +38,9 @@ import { oneNumbering, OWN_NUMBERING } from "../../../../lib/steps/numbering";
 import { findSet, repeatHolding, stepsBefore, type Flow } from "./flow";
 import { kindInfo, RESTRAINTS_INPUT, type StepKind } from "./kinds";
 import { numberingOf, type SetEntry } from "./entries";
+import { nameAmong } from "./namesRead";
 
-/** What a minimisation's plugin holds where its manifest names none: what *Minimise with restraints* is for - distances and torsions by their strengths, atoms fixed (docs/PLUGINS.md). Every other kind holds only what its plugin names. */
+/** What a minimisation of Meno's own holds, and a plugin's where its manifest names none: what *Minimise with restraints* is for - distances and torsions by their strengths, atoms fixed (docs/PLUGINS.md). Every other kind holds only what its plugin names. */
 const MINIMISE_HOLDS: readonly HeldKind[] = ["fixed", "distance", "dihedral"];
 
 /** What a step of `kind` done by a plugin that declares `declared` holds (lib/plugins/manifest `StepDecl.restraints`). */
@@ -80,6 +81,9 @@ function idOf(e: SetEntry, on: string): string | null {
 /** Two rows that hold alike: the same target and strength, or both exact - one held, nothing to choose. */
 const alike = (a: Restraint, b: Restraint) => a.value === b.value && a.strength === b.strength && !!a.exact === !!b.exact && (a.kind !== "fixed" || a.atoms.length === b.atoms.length);
 
+/** Who does the step where Meno does it itself, by name: no plugin. */
+const MENO = "Meno";
+
 const KIND_ORDER: readonly Restraint["kind"][] = ["distance", "dihedral", "fixed"];
 /** Rows by kind - distances, torsions, atoms fixed - then by their atoms. */
 function byKindAndAtoms(a: Restraint, b: Restraint): number {
@@ -93,17 +97,18 @@ function byKindAndAtoms(a: Restraint, b: Restraint): number {
 function notHeld(r: Restraint, holds: readonly HeldKind[], name: string): string | null {
   const k = heldKindOf(r);
   if (holds.includes(k)) return null;
-  if (r.kind === "fixed") return `The ${name} plugin holds no atoms fixed: ${restraintSaid(r)}`;
+  const who = name === MENO ? MENO : `The ${name} plugin`;
+  if (r.kind === "fixed") return `${who} holds no atoms fixed: ${restraintSaid(r)}`;
   const what = r.kind === "distance" ? "distance" : "torsion";
   const other = r.exact ? r.kind : (`${r.kind}-exact` as HeldKind);
-  if (holds.includes(other)) return r.exact ? `The ${name} plugin holds a ${what} only by a strength, not exactly: ${restraintSaid(r)} is to be held exactly` : `The ${name} plugin holds a ${what} only exactly, not by a strength: ${restraintSaid(r)} has a strength`;
-  return `The ${name} plugin holds no ${what}s: ${restraintSaid(r)}`;
+  if (holds.includes(other)) return r.exact ? `${who} holds a ${what} only by a strength, not exactly: ${restraintSaid(r)} is to be held exactly` : `${who} holds a ${what} only exactly, not by a strength: ${restraintSaid(r)} has a strength`;
+  return `${who} holds no ${what}s: ${restraintSaid(r)}`;
 }
 
 /**
  * What step `step` holds of the restraints wired into its *Restraints*
  * input for each of `entries` - their rows, or why each is refused - as its
- * plugin, called `name`, holds them (`holds`); none where nothing is wired
+ * plugin, or Meno, called `name`, holds them (`holds`); none where nothing is wired
  * in there. Why, where what is wired in is no restraints table.
  */
 export function heldRows(doc: Flow, step: number, entries: readonly SetEntry[], holds: readonly HeldKind[], name: string): HeldRows | { why: string } | null {
@@ -123,6 +128,14 @@ export function heldRows(doc: Flow, step: number, entries: readonly SetEntry[], 
     const by = doc.steps?.find((x) => x.id === set.made?.step);
     madeBy.push(by ? kindInfo(by.kind).name : "a table read from a file");
   }
+  // (whose a row is, by the property as these entries hold it: a table read from a file may name it as a chemist writes it)
+  const heldAs = new Map<string, string>();
+  for (const on of new Set([...wired.map((w) => w.row.on), ...nothing.flatMap((table) => table.map((x) => x.on))])) {
+    const of = nameAmong(on, entries);
+    if ("why" in of) return { why: `Restraints: ${of.why}` };
+    heldAs.set(on, of.name);
+  }
+  const idAs = (e: SetEntry, on: string) => idOf(e, heldAs.get(on) ?? on);
   // (why a molecule is refused that a table says nothing of: which table, where more than one is wired in - by its step's
   //  name, and its place among them where two steps' names are alike)
   const silentWhy = (t: number) =>
@@ -141,12 +154,12 @@ export function heldRows(doc: Flow, step: number, entries: readonly SetEntry[], 
     const carried = inRepeat ? carriedOf(e) : null;
     if (carried && carried.rows.length && !oneNumbering(carried.numbering, numberingOf(e))) return { why: RENUMBERED_WHY };
     const earlier = carried?.rows ?? [];
-    const mine = wired.filter((w) => idOf(e, w.row.on) === w.row.for);
+    const mine = wired.filter((w) => idAs(e, w.row.on) === w.row.for);
     // (its rows are for a molecule that came in, held or not)
     mine.forEach((w) => used.add(w));
     // (every table wired in speaks of it - a row for it, or found to have nothing to hold - or it is refused, saying which did
     //  not: a restraint asked for and not made, by a step that refused it or never saw it, is never passed over)
-    const found = nothing.map((table) => table.find((x) => idOf(e, x.on) === x.for));
+    const found = nothing.map((table) => table.find((x) => idAs(e, x.on) === x.for));
     const silent = wires.findIndex((_, t) => !found[t] && !mine.some((w) => w.table === t));
     if (silent >= 0) return { why: silentWhy(silent) };
     if (found.some((x) => x && !oneNumbering(x.numbering, numberingOf(e)))) return { why: RENUMBERED_WHY };

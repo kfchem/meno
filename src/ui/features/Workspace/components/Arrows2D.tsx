@@ -1,17 +1,18 @@
 import * as THREE from "three";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds, reshapedArrow } from "../../../../lib/chem/reactionScheme";
-import { armTaken, arrowLines, headBetween, headBy, headGrown, headsOf, headTaken, laid, leaveTaken, lineTaken, tailTaken, wordsHead, type ArrowPlace } from "../../../../lib/chem/arrowBranches";
+import { armTaken, arrowLines, headBetween, headBy, headGrown, headsOf, headTaken, laid, leaveTaken, lineTaken, tailTaken, wordsHead, type ArrowPlace, type LaidArrow } from "../../../../lib/chem/arrowBranches";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { arrowPath, cornerAt, halvesOf, levelCorner, type ArrowCorner, type ArrowHalves } from "../../../../lib/chem/reactionArrow";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { ArrowHeld } from "../document";
+import type { Arrow } from "../store/types";
 import { selectedAmong } from "../store/slices/selectionSlice";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty, type EmptyPress } from "../utils/clickCount";
@@ -27,14 +28,17 @@ import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import ArrowsLeaving2D from "./ArrowsLeaving2D";
 import ReactionArrow2D from "./ReactionArrow2D";
+import { useMarks } from "./markPresence";
+import { wordOf, type MarkPlace } from "../utils/markPresence";
 import { useWayWith } from "./wayWith";
 import { useConversationLit } from "./conversationLit";
 import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
+import { gripStep, levelStep, restingAt, unlit, type Light } from "./ringTiming";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { drawnBack } from "../utils/arrowsClear";
-import { glidden, poseOf, type Pose } from "../utils/arrowGlide";
+import { glidden, poseBetween, poseOf, type Pose } from "../utils/arrowGlide";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { useHost } from "../../../../lib/page/host";
 
@@ -59,6 +63,22 @@ const CHOSEN = 0.38;
 
 type Pointerish = { button?: number; clientX: number; clientY: number; pointerId?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean };
 const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).nativeEvent ?? (e as Pointerish));
+
+/** How an arrow looks as it lies (utils/markPresence): not where, what it is not seen by, nor how long, which way and by what corners it goes, nor its one line longer than the other, which are gone over to by themselves. */
+const NOT_LOOK = ["id", "x", "y", "angle", "length", "corners", "level", "color", "atomMap", "nearly", "longer"];
+const lookOf = (a: Arrow) => ({ form: wordOf(a, NOT_LOOK), colour: a.color ?? "", paints: [a.color ?? ""] });
+/** How one gone, or as it was before a change, lies: a hair under those there. A pixel of ink at one height is painted once (./drawnInk `inkOnce`), and what comes, faint yet, took the pixels of what it was: an arrow given dashes was a quarter as strong at once. */
+const WAS_Z = 0.019;
+/** How an arrow lies, going over to another length, direction or place no hand gives it, its corners with it (utils/markPresence). */
+const PLACE: MarkPlace<Arrow, Pose> = {
+  of: poseOf,
+  between: poseBetween,
+  put: (a, pose) => laid(a, { corners: undefined, branches: undefined, ...pose }),
+  moved: (was, now) => (JSON.stringify({ ...was, x: 0, y: 0 }) === JSON.stringify({ ...now, x: 0, y: 0 }) ? { x: now.x - was.x, y: now.y - was.y } : null),
+  shifted: (pose, by) => ({ ...pose, x: pose.x + by.x, y: pose.y + by.y }),
+};
+/** Whether an arrow goes over to how it is now by itself: a head grown out of its line or drawn back into it, one drawn back off a structure. */
+const goesOver = (was: Arrow, now: Arrow) => headsOf(was) > 1 || headsOf(now) > 1 || drawnBack(was, now);
 
 /**
  * The arrows: each dragged to move it, the one under the pointer the one a
@@ -113,9 +133,16 @@ export default function Arrows2D() {
   // the arrow whose end is being drawn out: its handles stay while it is
   const [reshaping, setReshaping] = useState<number | null>(null);
   const handles = useRef<THREE.Group[]>([]);
+  // (how far beside a handle's point it was pressed: kept through its drag, so that brought back to where it was pressed it is as it was)
+  const grip = useRef({ x: 0, y: 0 });
+  /** Where the point of the handle being dragged is, for the pointer at `m`. */
+  const gripAt = (m: { clientX: number; clientY: number }) => {
+    const p = toWorld(m.clientX, m.clientY);
+    return { x: p.x + grip.current.x, y: p.y + grip.current.y };
+  };
   // how far each arrow's handles are in view: they grow in as it is hovered
   // and shrink out as it is left, rather than appear and vanish
-  const handleLevel = useRef(new Map<number, number>());
+  const handleLevel = useRef(new Map<number, Light>());
   // how long each arrow is drawn, going over to how long it is to be - and
   // the arrow as it was made, when it was last drawn
   const shownLength = useRef(new Map<number, number>());
@@ -126,6 +153,14 @@ export default function Arrows2D() {
   const shownHalves = useRef(new Map<number, ArrowHalves>());
   // how an arrow with several heads was last drawn, and what it goes over to while a head of it comes or goes (its branch still there, drawn in)
   const lastDrawn = useRef(new Map<number, { made: (typeof madeArrows)[number]; drawn: (typeof madeArrows)[number] }>());
+  // (one put down, gone or changed by itself: utils/markPresence. One drawn out from Quick Add is seen already, as `draft`)
+  const drafted = useRef(false);
+  const lastSeen = (a: Arrow): Arrow => {
+    const { drawn } = lastDrawn.current.get(a.id) ?? {};
+    return !drawn ? a : headsOf(drawn) > 1 ? drawn : { ...drawn, length: shownLength.current.get(a.id) ?? drawn.length };
+  };
+  const marks = useMarks("arrow", madeArrows, lookOf, { from: () => (drafted.current ? 1 : null), last: lastSeen, same: goesOver, own: () => [opts.bondColor ?? "black"] }, PLACE);
+  useLayoutEffect(() => void (drafted.current = !!draft), [draft]);
   const goesTo = useRef(new Map<number, Pose>());
   const lastMade = useRef(new Map<number, (typeof madeArrows)[number]>());
   const [, setFrame] = useState(0);
@@ -134,7 +169,7 @@ export default function Arrows2D() {
   // the handles the same size on the screen at any zoom
   useFrame((_, dt) => {
     let moving = false;
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     for (const a of arrows) {
       const was = shownLength.current.get(a.id);
       if (was != null && was !== a.length) {
@@ -159,8 +194,7 @@ export default function Arrows2D() {
       const was = glides.current.get(a.id);
       if (!was) continue;
       const goes = goesTo.current.get(a.id);
-      // (a head coming or going, a frame's share at a time however long the first took: it is seen to grow from the line, or to go back into it)
-      const next = glidden(was, goes ?? a, goes ? Math.min(d, 1 / 60) : d);
+      const next = glidden(was, goes ?? a, d);
       if (next) {
         glides.current.set(a.id, next);
         moving = true;
@@ -175,11 +209,10 @@ export default function Arrows2D() {
       // (none while a head comes or goes: they grow in once it is there)
       // (nor of one selected among others: a press on it is the selection's)
       const to = (reshaping === a.id || (hoveredArrow === a.id && !selectedAmong(store.getState(), "arrow", a.id))) && !goesTo.current.has(a.id) ? 1 : 0;
-      const was = handleLevel.current.get(a.id) ?? 0;
-      if (was === to) continue;
-      const n = follow(was, to, d, TAU.quick);
-      const next = Math.abs(n - to) < 0.01 ? to : n;
-      if (next === 0) handleLevel.current.delete(a.id);
+      const was = handleLevel.current.get(a.id);
+      if ((was?.u ?? 0) === to) continue;
+      const next = gripStep(was ?? unlit(), to === 1, dt);
+      if (next.u === 0) handleLevel.current.delete(a.id);
       else handleLevel.current.set(a.id, next);
       moving = true;
     }
@@ -187,7 +220,7 @@ export default function Arrows2D() {
     for (const h of handles.current) {
       if (!h) continue;
       const level = (h.userData.level as number) ?? 1;
-      const grown = 0.6 + 0.4 * level;
+      const grown = 0.6 + 0.4 * ((h.userData.size as number) ?? 1);
       // (as large on the page at every zoom; a press taking it from as far on the screen at any zoom)
       const k = pageLength(HANDLE_PX) * grown;
       h.scale.setScalar(k);
@@ -391,14 +424,14 @@ export default function Arrows2D() {
     const gesture = `reshape-${performance.now()}`;
     let free = false;
     let pause: number | null = null;
-    let last = toWorld(first.clientX, first.clientY);
+    let last = gripAt(first);
     goesTo.current.delete(id);
     glides.current.set(id, poseOf(a));
     setReshaping(id);
     store.getState().beginPanHold(first.pointerId ?? null);
     const apply = () => store.getState().updateArrow(id, taken(a, last, free), gesture, words, held);
     const onMove = (m: PointerEvent) => {
-      last = toWorld(m.clientX, m.clientY);
+      last = gripAt(m);
       apply();
       // (a pause lets go of the snaps, as an arrow's end does)
       if (pause != null) window.clearTimeout(pause);
@@ -432,7 +465,7 @@ export default function Arrows2D() {
     const gesture = `reshape-${performance.now()}`;
     let free = false;
     let pause: number | null = null;
-    let last = toWorld(first.clientX, first.clientY);
+    let last = gripAt(first);
     glides.current.set(id, poseOf(a));
     setReshaping(id);
     store.getState().beginPanHold(first.pointerId ?? null);
@@ -444,7 +477,7 @@ export default function Arrows2D() {
       store.getState().updateArrow(id, shape, gesture);
     };
     const onMove = (m: PointerEvent) => {
-      last = toWorld(m.clientX, m.clientY);
+      last = gripAt(m);
       apply();
       // (a pause lets go of the steps, as a bond's does)
       if (pause != null) window.clearTimeout(pause);
@@ -500,7 +533,7 @@ export default function Arrows2D() {
     // (where the corner goes for the pointer: level or plumb with what is either side of it where near, until a pause lets it go)
     let free = false;
     let pause: number | null = null;
-    let last = toWorld(first.clientX, first.clientY);
+    let last = gripAt(first);
     const apply = () => {
       const pts = arrowPath(from, to, corners);
       const at = free ? last : levelCorner(pts[index], pts[index + 2], last, LEVEL_NEAR * NOMINAL_BOND_LENGTH);
@@ -511,7 +544,7 @@ export default function Arrows2D() {
     setReshaping(id);
     store.getState().beginPanHold(first.pointerId ?? null);
     const onMove = (m: PointerEvent) => {
-      last = toWorld(m.clientX, m.clientY);
+      last = gripAt(m);
       apply();
       if (pause != null) window.clearTimeout(pause);
       pause = window.setTimeout(() => {
@@ -580,33 +613,51 @@ export default function Arrows2D() {
   }
   return (
     <group>
+      {marks.gone.map(({ key, item: a, strength, paints }) => {
+        const { from, to } = arrowEnds(a);
+        return (
+          <group key={key} position={[0, 0, WAS_Z]} userData={atLevel(a.level)}>
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={paints?.[0].color ?? a.color} strength={strength} />
+          </group>
+        );
+      })}
       <ArrowsLeaving2D last={(a) => lastDrawn.current.get(a.id)?.drawn ?? a} />
       {draft && <ReactionArrow2D x1={draft.from.x} y1={draft.from.y} x2={draft.to.x} y2={draft.to.y} z={0.02} />}
       {arrows.map((made) => {
         const glide = glides.current.get(made.id);
         const several = headsOf(made) > 1 || (glide?.branches?.length ?? 0) > 0;
         // (with several heads, as its lines are drawn: its length alone is not how it grows)
-        const a = several ? (glide ? laid(made, { corners: undefined, branches: undefined, ...glide }) : made) : { ...made, length: shownLength.current.get(made.id) ?? made.length, ...glide };
+        const going = glide ? made : marks.placed(made);
+        const a = going !== made ? going : several ? (glide ? laid(made, { corners: undefined, branches: undefined, ...glide }) : made) : { ...made, length: shownLength.current.get(made.id) ?? made.length, ...glide };
         const { from, to } = arrowEnds(a);
         const { line: pts, branches } = arrowLines(a);
         const lines = [pts, ...branches];
+        // (a press takes it where it lies, not on its way there)
+        const lies = going !== made ? arrowLines(made) : null;
+        const pressed = lies ? [lies.line, ...lies.branches] : lines;
         // (one put down with a structure, coming into view as that does)
-        const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
-        const level = handleLevel.current.get(a.id) ?? 0;
-        const shown = level > 0;
-        const handle = (key: string, at: { x: number; y: number }, drag: (first: PointerEvent) => void, share = 1) => (
+        const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }) ?? marks.wayIn(a.id);
+        const { s: level, u: size } = handleLevel.current.get(a.id) ?? unlit();
+        const shown = size > 0;
+        const places = handlePlaces(a, several);
+        const handle = (key: string, drag: (first: PointerEvent) => void, share = 1, at = places.get(key)!) => (
           <group
             key={key}
             ref={(g) => {
               if (g) handles.current.push(g);
             }}
-            userData={{ level: level * share }}
+            userData={{ level: level * share, size: size * share }}
             // (over the stretches' wider hit areas: a drag of a handle is the handle's)
             position={[at.x, at.y, 0.03]}
             // (its drag alone is the handle's, all else of the press the arrow's: `startMove` - and a stretch's middle's only once it is
             //  seen: until then the drag is the arrow's too)
             onPointerDown={(e) => {
-              if (!key.startsWith("mid-") || (handleLevel.current.get(a.id) ?? 0) >= SEEN) startMove(a.id, e, drag);
+              // (from where the arrow is, though it is still drawn going over there)
+              const { clientX, clientY } = native(e);
+              const p = toWorld(clientX, clientY);
+              const is = handlePlaces(made, several).get(key) ?? at;
+              grip.current = { x: is.x - p.x, y: is.y - p.y };
+              if (!key.startsWith("mid-") || (handleLevel.current.get(a.id)?.s ?? 0) >= SEEN) startMove(a.id, e, drag);
             }}
           >
             {/* (what a press takes, wider than what is seen: the hand's reach on the screen) */}
@@ -636,12 +687,12 @@ export default function Arrows2D() {
             onPointerOut={() => store.getState().setHoveredArrow(null)}
             onPointerDown={(e) => startMove(a.id, e)}
           >
-            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} halves={shownHalves.current.get(a.id)} strength={way?.strength} />
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={marks.paints(a.id)?.[0].color ?? a.color} halves={shownHalves.current.get(a.id)} strength={way?.strength} />
             {lines.map((points, k) => (
               <ArrowLight key={k} points={points} shown={selArrows.has(a.id) || litArrows.has(a.id)} />
             ))}
             {/* invisible thicker hit area to ease dragging: a stretch at a time, where it turns - and each branch's */}
-            {lines.flatMap((points, k) => points.slice(1).map((q, i) => ({ key: `${k}-${i}`, p: points[i], q }))).map(({ key, p, q }) => {
+            {pressed.flatMap((points, k) => points.slice(1).map((q, i) => ({ key: `${k}-${i}`, p: points[i], q }))).map(({ key, p, q }) => {
               const len = Math.hypot(q.x - p.x, q.y - p.y);
               return (
                 <mesh key={key} position={[(p.x + q.x) / 2, (p.y + q.y) / 2, 0.015]} rotation={[0, 0, Math.atan2(q.y - p.y, q.x - p.x)]}>
@@ -651,19 +702,19 @@ export default function Arrows2D() {
               );
             })}
             {shown && several && !goesTo.current.has(a.id) && [
-              handle("tail", from, (m) => startTaking(a.id, m, (at, p, free) => tailTaken(at, p, how(free)))),
+              handle("tail", (m) => startTaking(a.id, m, (at, p, free) => tailTaken(at, p, how(free)))),
               ...lines.flatMap((points, k) => [
-                handle(`head-${k}`, points[points.length - 1], (m) => startTaking(a.id, m, (at, p, free) => headTaken(at, k, p, how(free)))),
-                ...points.slice(1, -1).map((c, i) => handle(`corner-${k}-${i}`, c, (m) => startCornerOf(a.id, k, i, false, m))),
-                ...points.slice(1).map((q, i) => handle(`mid-${k}-${i}`, middleClear(points[i], q, k === 0 ? branches.map((b) => b[0]) : []), (m) => startCornerOf(a.id, k, i, true, m), MID_SHARE)),
-                ...(k > 0 ? [handle(`leaves-${k}`, points[0], (m) => startTaking(a.id, m, (at, p, free) => leaveTaken(at, k, p, how(free))), MID_SHARE)] : []),
+                handle(`head-${k}`, (m) => startTaking(a.id, m, (at, p, free) => headTaken(at, k, p, how(free)))),
+                ...points.slice(1, -1).map((_, i) => handle(`corner-${k}-${i}`, (m) => startCornerOf(a.id, k, i, false, m))),
+                ...points.slice(1).map((_, i) => handle(`mid-${k}-${i}`, (m) => startCornerOf(a.id, k, i, true, m), MID_SHARE)),
+                ...(k > 0 ? [handle(`leaves-${k}`, (m) => startTaking(a.id, m, (at, p, free) => leaveTaken(at, k, p, how(free))), MID_SHARE)] : []),
               ]),
             ]}
             {shown && !several && [
-              handle("tail", from, (m) => startEnd(a.id, "tail", m)),
-              handle("head", to, (m) => startEnd(a.id, "head", m)),
-              ...pts.slice(1, -1).map((c, i) => handle(`corner-${i}`, c, (m) => startCorner(a.id, i, false, m))),
-              ...pts.slice(1).map((q, i) => handle(`mid-${i}`, { x: (pts[i].x + q.x) / 2, y: (pts[i].y + q.y) / 2 }, (m) => startCorner(a.id, i, true, m), MID_SHARE)),
+              handle("tail", (m) => startEnd(a.id, "tail", m)),
+              handle("head", (m) => startEnd(a.id, "head", m)),
+              ...pts.slice(1, -1).map((_, i) => handle(`corner-${i}`, (m) => startCorner(a.id, i, false, m))),
+              ...pts.slice(1).map((_, i) => handle(`mid-${i}`, (m) => startCorner(a.id, i, true, m), MID_SHARE)),
             ]}
           </group>
           </ThingGroup>
@@ -671,6 +722,21 @@ export default function Arrows2D() {
       })}
     </group>
   );
+}
+
+/** Where the handles of an arrow stand, by name: at its tail and its head, or each of its `several` heads, at each corner, in the middle of each stretch and where a branch leaves. */
+function handlePlaces(a: LaidArrow, several: boolean): ReadonlyMap<string, { x: number; y: number }> {
+  const { line, branches } = arrowLines(a);
+  const at = new Map([["tail", line[0]]]);
+  if (!several) at.set("head", line[line.length - 1]);
+  [line, ...branches].forEach((points, k) => {
+    const of = several ? `${k}-` : "";
+    if (several) at.set(`head-${k}`, points[points.length - 1]);
+    points.slice(1, -1).forEach((c, i) => at.set(`corner-${of}${i}`, c));
+    points.slice(1).forEach((q, i) => at.set(`mid-${of}${i}`, middleClear(points[i], q, several && k === 0 ? branches.map((b) => b[0]) : [])));
+    if (k > 0) at.set(`leaves-${k}`, points[0]);
+  });
+  return at;
 }
 
 /** The middle of the stretch from `p` to `q` - of the longest part of it, where branches leave it (`leaves`): clear of the handles there. */
@@ -700,11 +766,10 @@ function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number
   const material = useMemo(() => new THREE.MeshBasicMaterial({ ...UNDER_INK, color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => invalidate(), [shown, invalidate]);
+  const level = useRef(restingAt(0));
   useFrame((_, dt) => {
-    const to = shown ? CHOSEN : 0;
-    if (material.opacity === to) return;
-    const n = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
-    material.opacity = Math.abs(n - to) < 1e-3 ? to : n;
+    if (!levelStep(level.current, shown ? CHOSEN : 0, dt)) return;
+    material.opacity = level.current.at;
     invalidate();
     if (material.opacity === 0 && !shown) gone();
   });

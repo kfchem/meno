@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialState, reducer, type Action, type State, type TabInstance } from "../../lib/core";
 import { createDocument, type DocumentStore } from "../../lib/doc";
 import { beingWritten, namesBeingWritten, tabWrites, type Asking } from "../../lib/doc/beingWritten";
-import { saverOf, setSaver } from "../../lib/doc/savers";
+import { saverOf, setDocumentSend, setSaver } from "../../lib/doc/savers";
 import { turnsOf } from "../../lib/doc/saveTurns";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../features/Workspace/document";
 import { storeOf } from "../features/Workspace/store";
@@ -64,6 +64,8 @@ function windowOf(tabs: Record<string, string[]>, office?: { of: string; id: num
       seen.closed.push(id);
       dispatch({ type: "CLOSE_TAB", id });
     },
+    unlink: () => undefined,
+    closeWithDocument: () => undefined,
     show: (what) => void (seen.shown = what),
     say: (notice) => void seen.said.push(notice),
   });
@@ -861,5 +863,135 @@ describe("a tab opened from an Office document", () => {
     w.leaving.closeTab("Office");
     await settle();
     expect(w.seen.closed).toEqual(["Office"]);
+  });
+
+  it("asked about as the window, or it, is closed, its last change then going to the document by itself: the question goes, and what was asked to close closes", async () => {
+    const { w } = linked({ now: false });
+    w.draws("Office");
+    w.leaving.closing.asked();
+    expect(w.asked()?.title).toBe("Close Meno?");
+    w.docOf("Office").markSaved();
+    await settle();
+    expect([w.asked(), app.told]).toEqual([undefined, ["left: none"]]);
+    // (its tab alone)
+    w.draws("Office");
+    w.leaving.closeTab("Office");
+    await settle();
+    expect(w.asked()!.message).toMatch(/^It was not saved\./);
+    w.docOf("Office").markSaved();
+    await settle();
+    expect([w.asked(), w.seen.closed]).toEqual([undefined, ["Office"]]);
+  });
+
+  it("gone to the document as another tab's changes are asked about too: the question stays, about those alone; called off, nothing closes later", async () => {
+    const w = windowOf({ Office: [], Other: [] }, { of: "Office", id: 3 });
+    w.draws("Office");
+    w.draws("Other");
+    w.leaving.closing.asked();
+    w.docOf("Office").markSaved();
+    await settle();
+    expect(w.asked()?.title).toBe("Close Meno?");
+    expect(w.leaving.closing.about().tabs.map((g) => g.id)).toEqual(["Other"]);
+    w.asked()!.onCancel();
+    w.docOf("Other").markSaved();
+    await settle();
+    expect(app.told).toEqual(["left: cancelled"]);
+  });
+
+  /** One saved to a file of its own besides: sent to its document alone as it closes, which takes it or does not, and its save writing both. */
+  const withFile = (takes: { now: boolean }, jobs: string[] = []) => {
+    const w = windowOf({ Office: jobs }, { of: "Office", id: 3 });
+    const did: string[] = [];
+    const sends = async () => {
+      await Promise.resolve();
+      did.push("sent");
+      if (takes.now) w.docOf("Office").markBehind(false);
+      return takes.now;
+    };
+    const writes = saverOf("Office")!;
+    undo.push(
+      setDocumentSend("Office", () => sends),
+      setSaver("Office", async () => {
+        did.push("saved");
+        const [sent, written] = await Promise.all([sends(), writes()]);
+        return sent && written;
+      }),
+    );
+    return { w, did };
+  };
+
+  it("and saved to a file since: sent to the document, then asked about as any tab, the file written only where that is the answer", async () => {
+    const any = windowOf({ Any: [] });
+    any.draws("Any");
+    any.leaving.closeTab("Any");
+    const usual = any.asked()!;
+    usual.onCancel();
+    for (const answer of ["discard", "save", "cancel"] as const) {
+      const { w, did } = withFile({ now: true });
+      w.draws("Office");
+      w.docOf("Office").markBehind(true);
+      w.leaving.closeTab("Office");
+      await settle();
+      expect([did, w.seen.closed, w.saves.Office.length], answer).toEqual([["sent"], [], 0]);
+      expect([w.asked()!.title, w.asked()!.message, w.asked()!.discardLabel], answer).toEqual([usual.title.replace("Any", "Office"), usual.message, usual.discardLabel]);
+      if (answer === "discard") w.asked()!.onDiscard();
+      if (answer === "cancel") w.asked()!.onCancel();
+      if (answer === "save") {
+        w.asked()!.onSave!();
+        await settle();
+        expect(did).toEqual(["sent", "saved", "sent"]);
+        await w.saves.Office[0].end();
+      }
+      await settle();
+      expect([w.seen.closed, w.saves.Office.length], answer).toEqual([answer === "cancel" ? [] : ["Office"], answer === "save" ? 1 : 0]);
+    }
+  });
+
+  it("its file having all of it, closes with nothing asked once the document has it too - and is asked about where that does not take it", async () => {
+    const { w, did } = withFile({ now: true });
+    w.docOf("Office").markBehind(true);
+    w.leaving.closeTab("Office");
+    await settle();
+    expect([did, w.asked(), w.seen.closed]).toEqual([["sent"], undefined, ["Office"]]);
+    // (its jobs running, or none: what the document lacks is not only how those went on)
+    for (const jobs of [[], ["r1"]]) {
+      const not = withFile({ now: false }, jobs);
+      not.w.docOf("Office").markBehind(true);
+      not.w.leaving.closeTab("Office");
+      await settle();
+      expect([not.did, not.w.seen.closed]).toEqual([["sent"], []]);
+      expect(not.w.asked()!.message).toMatch(/^It was not saved\./);
+      not.w.asked()!.onCancel();
+      not.w.leaving.closing.asked();
+      expect(not.w.asked()).toBeDefined();
+      not.w.asked()!.onCancel();
+    }
+  });
+
+  it("closed while its file is being written, waits for that and is asked about where the document has not all of it", async () => {
+    for (const now of [true, false]) {
+      const { w, did } = withFile({ now }, ["r1"]);
+      w.draws("Office");
+      w.docOf("Office").markBehind(true);
+      await w.saving("Office");
+      w.leaving.closeTab("Office");
+      await settle();
+      expect(w.seen.closed).toEqual([]);
+      await w.saves.Office[0].end();
+      await settle();
+      expect([w.seen.closed, w.asked()?.message.slice(0, 17)]).toEqual(now ? [["Office"], undefined] : [[], "It was not saved."]);
+      expect(did).toEqual(now ? ["saved", "sent"] : ["saved", "sent", "sent"]);
+      w.asked()?.onCancel();
+    }
+    // (only how its jobs went on came meanwhile, and what the document takes as it closes: nothing to ask, as in any tab)
+    const { w, did } = withFile({ now: true }, ["r1"]);
+    w.draws("Office");
+    await w.saving("Office");
+    w.leaving.closeTab("Office");
+    w.logs("Office", "cycle 2");
+    w.docOf("Office").markBehind(true);
+    await w.saves.Office[0].end();
+    await settle();
+    expect([did, w.asked(), w.seen.closed]).toEqual([["saved", "sent", "sent"], undefined, ["Office"]]);
   });
 });

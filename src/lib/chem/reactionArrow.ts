@@ -373,17 +373,18 @@ function disc(c: P, r: number): P[] {
 const dashGap = (width: number) => 3 * width;
 
 /**
- * The dashes of a line `width` wide that runs into a half head at its end
+ * The dashes of a line `width` wide that runs into a head at its end
  * (`atEnd`) or its start, `under` of it beneath the head: a dash at the head,
  * reaching a dash's length back from behind it, so that no gap comes beside
- * the head, and one at the line's other end - spread a little for that, as
+ * the head, and one at the line's other end - as far past a head there too,
+ * `underOther` of the line beneath it - spread a little for that, as
  * an arrow between atoms' are (lib/chem/pushArrow `dashesAlong`).
  */
-function dashesFrom(points: readonly P[], width: number, atEnd: boolean, under: number): P[][] {
+function dashesFrom(points: readonly P[], width: number, atEnd: boolean, under: number, underOther = 0): P[][] {
   const way = atEnd ? points.slice().reverse() : points.slice();
   const total = pathLength(way);
   const [dash, gap] = [4.5 * width, dashGap(width)];
-  const seen = total - under;
+  const seen = total - under - underOther;
   const count = Math.round((seen + gap) / (dash + gap));
   if (!(count > 1)) return [points.slice()];
   const k = (seen + gap) / (count * (dash + gap));
@@ -407,14 +408,16 @@ function dashesOf(points: readonly P[], width: number): P[][] {
 /**
  * The dashes of a line through `points` that branches leave, each as far
  * along it as `leaves` says: a dash runs up to the first of them and one on
- * from each, so that no branch leaves the line in a gap.
+ * from each, so that no branch leaves the line in a gap - and the last up to
+ * the head, `under` of the line beneath that (`dashesFrom`).
  */
-function dashesByBranches(points: readonly P[], width: number, leaves: readonly number[]): P[][] {
+function dashesByBranches(points: readonly P[], width: number, leaves: readonly number[], under: number): P[][] {
   const total = pathLength(points);
   const at = [...new Set(leaves.filter((s) => s > 0 && s < total))].sort((p, q) => p - q);
-  if (!at.length) return dashesOf(points, width);
+  if (!at.length) return dashesFrom(points, width, true, under);
   const upTo = dashesOf(trimmed(points, 0, total - at[0]).reverse(), width).map((d) => d.reverse()).reverse();
-  return [...upTo, ...at.flatMap((s, i) => dashesOf(trimmed(points, s, i + 1 < at.length ? total - at[i + 1] : 0), width))];
+  const between = at.slice(0, -1).flatMap((s, i) => dashesOf(trimmed(points, s, total - at[i + 1]), width));
+  return [...upTo, ...between, ...dashesFrom(trimmed(points, at[at.length - 1], 0), width, true, under)];
 }
 
 /**
@@ -556,7 +559,7 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
     const top = cutFor(upper, true, !form.full);
     const bottom = cutFor(lower, false, !form.full);
     const [there, home] = [trimmed(upper, 0, top.cut), trimmed(lower, bottom.cut, 0)];
-    const dashes = (atEnd: boolean, cut: number) => (form.full ? undefined : (p: readonly P[]) => dashesFrom(p, 2 * t, atEnd, h - cut));
+    const dashes = (atEnd: boolean, cut: number) => (p: readonly P[]) => dashesFrom(p, 2 * t, atEnd, h - cut);
     line(there, undefined, top.edges, dashes(true, top.cut));
     line(home, bottom.edges, undefined, dashes(false, bottom.cut));
     head(upper, pathLength(upper), false, form.full ? 0 : 1);
@@ -585,6 +588,8 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
   // one line, running on into its heads, with its heads
   const tip = cutFor(path, true, false);
   const tail = two ? cutFor(path, false, false) : { cut: 0 };
+  /** The dashes of a line that ends in a head as long as `long`, cut `cut` short of its point: a dash at the head, never a gap. */
+  const toHead = (cut: number, long = h, other = 0) => (p: readonly P[]) => dashesFrom(p, 2 * t, true, Math.max(0, long - cut), other);
   if (kind === "dipole") {
     // its tail crossed: a bar as wide as its head, as far along as it reaches to either side - a plus sign, there, whole where
     // the line is dashed - and never as far as the head
@@ -595,8 +600,8 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
     const bar = strokeOutline(ends, 2 * t);
     if (form.dash && s > 0 && 2 * s + dashGap(2 * t) < total - tip.cut) {
       line(trimmed(path, 0, total - 2 * s), undefined, undefined, (p) => [p.slice()]);
-      line(trimmed(path, 2 * s + dashGap(2 * t), tip.cut), undefined, tip.edges);
-    } else line(trimmed(path, 0, tip.cut), undefined, tip.edges);
+      line(trimmed(path, 2 * s + dashGap(2 * t), tip.cut), undefined, tip.edges, toHead(tip.cut));
+    } else line(trimmed(path, 0, tip.cut), undefined, tip.edges, toHead(tip.cut));
     if (bar.length > 2) out.push(bar);
     if (m.round && t > 0) out.push(...ends.map((p) => disc(p, t)), ...(form.dash ? [] : [disc(path[0], t)]));
     head(path, total, false);
@@ -604,7 +609,7 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
   }
   if (!plain) {
     const leaves = (form.branches ?? []).slice(0, branches.length).map((b) => b.leaves * total);
-    line(trimmed(path, tail.cut, tip.cut), tail.edges, tip.edges, leaves.length ? (p) => dashesByBranches(p, 2 * t, leaves) : undefined);
+    line(trimmed(path, tail.cut, tip.cut), tail.edges, tip.edges, leaves.length ? (p) => dashesByBranches(p, 2 * t, leaves, Math.max(0, h - tip.cut)) : toHead(tip.cut, h, two ? Math.max(0, h - tail.cut) : 0));
     if (!two && m.round && !form.dash && t > 0) out.push(disc(path[0], t));
     head(path, total, false);
   }
@@ -616,7 +621,7 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
     const k = h > 0 ? Math.min(1, long / h) : 1;
     const size = { h: h * k, w: Math.max(w * k, t), d: d * k };
     const end = cutFor(b, true, false, size);
-    line(trimmed(b, 0, end.cut), undefined, end.edges);
+    line(trimmed(b, 0, end.cut), undefined, end.edges, toHead(end.cut, size.h));
     head(b, long, false, 0, size);
   }
   if (two) head(path, 0, true);

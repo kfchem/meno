@@ -2,16 +2,26 @@ import { createStore } from "zustand/vanilla";
 import plexSans from "../../assets/fonts/IBMPlexSans-Regular.ttf?url";
 import plexSansJp from "../../assets/fonts/IBMPlexSansJP-Regular.ttf?url";
 import plexSansBold from "../../../src-tauri/resources/fonts/IBMPlexSans-Bold.ttf?url";
+import plexSansMedium from "../../../src-tauri/resources/fonts/IBMPlexSans-Medium.ttf?url";
+import plexSansMediumItalic from "../../../src-tauri/resources/fonts/IBMPlexSans-MediumItalic.ttf?url";
+import plexSansSemiBold from "../../../src-tauri/resources/fonts/IBMPlexSans-SemiBold.ttf?url";
+import plexSansSemiBoldItalic from "../../../src-tauri/resources/fonts/IBMPlexSans-SemiBoldItalic.ttf?url";
 import plexSansBoldItalic from "../../../src-tauri/resources/fonts/IBMPlexSans-BoldItalic.ttf?url";
 import plexSansItalic from "../../../src-tauri/resources/fonts/IBMPlexSans-Italic.ttf?url";
 import { drawableByTextRenderer } from "./drawable";
 import {
   addFallbackGlyphs,
+  BOLD,
+  cutCode,
   DEFAULT_LABEL_FAMILY,
   hasLabelFont,
   readGlyphs,
   registerCut,
+  registerFaceFamily,
   registerGlyphs,
+  registerWeights,
+  REGULAR,
+  runWeight,
   type Cut,
 } from "../../lib/chem/labelFonts";
 import { readKerning } from "../../lib/chem/kerning";
@@ -40,11 +50,15 @@ export const BUNDLED_TYPEFACES: Readonly<Record<string, string>> = {
   "IBM Plex Sans JP": plexSansJp,
 };
 
-/** Their own bold, italic and bold italic, by their files (`cutName`); IBM Plex Sans JP comes with none. */
+/** Their own bold, italic and bold italic, and their weights between regular and bold, by their files (`cutName`); IBM Plex Sans JP comes with none. */
 export const BUNDLED_CUTS: Readonly<Record<string, string>> = {
   "IBM Plex Sans|bold": plexSansBold,
   "IBM Plex Sans|italic": plexSansItalic,
   "IBM Plex Sans|bolditalic": plexSansBoldItalic,
+  "IBM Plex Sans|500": plexSansMedium,
+  "IBM Plex Sans|500italic": plexSansMediumItalic,
+  "IBM Plex Sans|600": plexSansSemiBold,
+  "IBM Plex Sans|600italic": plexSansSemiBoldItalic,
 };
 
 /** Where a label's characters its own typeface lacks come from. */
@@ -106,6 +120,8 @@ export function requestTypeface(family: string): void {
       if (!drawableByTextRenderer(bytes)) return settle("unreadable");
       const url = BUNDLED_TYPEFACES[family] ?? fileUrl(bytes);
       const letters = readGlyphs(await readFont(bytes), readKerning(bytes));
+      // (with its weights, so that no letter is set in one and then jumps to another)
+      registerWeights(family, await typefaceWeights(family));
       registerGlyphs(family, letters);
       if (family === FALLBACK_TYPEFACE) addFallbackGlyphs(letters);
       settle("ready", url);
@@ -116,16 +132,22 @@ export function requestTypeface(family: string): void {
 }
 
 /** What a typeface's own bold, italic or bold italic is known by among the typefaces read. */
-export const cutName = (family: string, as: Cut) => `${family}|${as.bold ? "bold" : ""}${as.italic ? "italic" : ""}`;
+export const cutName = (family: string, as: Cut) => `${family}|${cutCode(family, as)}`;
 
-/** The cuts that `items`, set in `family`, are set in, each once: some of their letters bold, or italic. */
-export function cutsIn(items: readonly TextItem[], family: string): { family: string; as: Cut }[] {
+/** How a run set in `family` is, its weight among it (lib/chem/labelFonts `runWeight`), where the letters about it are set in `labelWeight`: null for the typeface's upright regular letters, and a mark, which is drawn. */
+export function cutOfRun(r: Cut & { family?: string; mark?: unknown }, family: string, labelWeight?: number): { family: string; as: Cut } | null {
+  const as = { bold: !!r.bold, italic: !!r.italic, ...runWeight(r, { fontFamily: family, labelWeight }) };
+  const of = r.family ?? family;
+  return r.mark || !cutCode(of, as) ? null : { family: of, as };
+}
+
+/** The cuts that `items`, set in `family` and its weight `labelWeight`, are set in, each once: some of their letters bold, or italic, or all of them in a weight that is not the regular one. */
+export function cutsIn(items: readonly TextItem[], family: string, labelWeight?: number): { family: string; as: Cut }[] {
   const out = new Map<string, { family: string; as: Cut }>();
   for (const t of items)
-    for (const r of t.runs ?? []) {
-      if (r.mark || !(r.bold || r.italic)) continue;
-      const of = { family: r.family ?? family, as: { bold: !!r.bold, italic: !!r.italic } };
-      out.set(cutName(of.family, of.as), of);
+    for (const r of t.runs ?? [{ text: t.text }]) {
+      const of = cutOfRun(r, family, labelWeight);
+      if (of) out.set(cutName(of.family, of.as), of);
     }
   return [...out.values()];
 }
@@ -158,7 +180,10 @@ export function requestCut(family: string, as: Cut): void {
       const bytes = await cutBytes(family, as);
       if (!bytes) return settle("missing");
       if (!drawableByTextRenderer(bytes)) return settle("unreadable");
-      const letters = readGlyphs(await readFont(bytes), readKerning(bytes));
+      const font = await readFont(bytes);
+      const letters = readGlyphs(font, readKerning(bytes));
+      const named = (font as unknown as { names?: { fontFamily?: Record<string, string> } }).names?.fontFamily;
+      if (named && !BUNDLED_TYPEFACES[family]) registerFaceFamily(family, as, named.en ?? Object.values(named)[0] ?? family);
       const url = BUNDLED_CUTS[cutName(family, as)] ?? fileUrl(bytes);
       await canvasHas(url);
       registerCut(family, as, letters);
@@ -212,7 +237,13 @@ async function cutBytes(family: string, as: Cut): Promise<ArrayBuffer | null> {
   }
   const name = foundAs.get(family);
   if (!name) return null;
-  return platform().typefaces?.file(name, { bold: !!as.bold, italic: !!as.italic }) ?? null;
+  return platform().typefaces?.file(name, { weight: as.weight ?? (as.bold ? BOLD : REGULAR), italic: !!as.italic }) ?? null;
+}
+
+/** The weights `family`, read already, comes in: of the system's, those of the one it was found under; none, where that is not told. */
+async function typefaceWeights(family: string): Promise<readonly number[]> {
+  const name = foundAs.get(family);
+  return (name && (await platform().typefaces?.weights?.(name))) || [];
 }
 
 /** One of Meno's own files, read from the app itself; null where it cannot be had - refused, nothing given, or broken off. */

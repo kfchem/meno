@@ -297,7 +297,8 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
   if (answered.length) hadWas.current = answered.length;
   // (a set's one row and the next stand in one place, one going as the other comes: each has its share of the card, the two one whole between
   //  them - so that the card goes from the one's height straight to the other's, and both lie under the room their figures have now)
-  const whole = folds ? Math.max(1, rows.reduce((sum, r) => sum + r.opacity, 0)) : 1;
+  const there = rows.reduce((sum, r) => sum + r.opacity, 0);
+  const whole = !folds ? 1 : rows.length > 1 ? there || 1 : Math.max(1, there);
   const between = (each: (r: (typeof rows)[number]) => number) => rows.reduce((sum, r) => sum + (r.opacity / whole) * each(r), 0);
   const figuresNow = folds ? between((r) => figuresOf(r.item.w).high) : 0;
   const openOf = (key: string) => answersHigh(linesOf(offers.get(key)!));

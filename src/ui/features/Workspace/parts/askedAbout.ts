@@ -5,6 +5,7 @@
  */
 import { styleOf } from "../../../../lib/chem/style";
 import { hostOf } from "../../../../lib/page/host";
+import { boxOf } from "../presenting/slides";
 import type { EditorStore } from "../store";
 import type { EditorState, Slide } from "../store/types";
 import { style3dOf } from "../style3dOf";
@@ -121,6 +122,10 @@ export function putAroundSelection(store: EditorStore, what: "slide" | "print fr
     const st = store.getState();
     const { zoom, eye } = seen();
     const room = roomSelected(there ? { ...st, ...there } : st, styleOf(st.docStyle), zoom, eye);
-    return room && st.addSlide(made(room));
+    const id = room && st.addSlide(made(room));
+    // (a sheet of paper is wider than most of what it is put round, and may lie past the view's edges whole: eased to, where not all seen)
+    const frame = what === "print frame" ? store.getState().slides.find((s) => s.id === id) : undefined;
+    if (frame) store.getState().requestShow(boxOf(frame));
+    return id;
   });
 }

@@ -7,6 +7,8 @@ import { createWorkspaceDocument } from "../document";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { strengthOf } from "../utils/appear";
+import { DURATION } from "../../../theme/motion";
+import { markStrength } from "../utils/markPresence";
 import { pageAsLaid } from "../utils/arrowWords";
 import type { Caption } from "../store/types";
 import { DrawnLayoutProvider } from "./DrawnLayout";
@@ -47,6 +49,8 @@ vi.mock("./textBatch", async () => {
       for (const k of [...this.held.keys()]) if (!keep.has(k)) this.held.delete(k);
     }
     shown = (key: string) => !!this.held.get(key)?.set;
+    due = (key: string) => this.shown(key);
+    unseen = () => ![...this.held.keys()].some((key) => this.shown(key));
     members = () => this.held.values();
     fadeKey(key: string, level: number) {
       const h = this.held.get(key);
@@ -150,7 +154,9 @@ async function page(zoom = 40) {
     const out: Seen = { atoms: new Map(atoms.map((a) => [a.id, { strength: strengthOf(a.id, growing, held), size: growing?.get(a.id) ?? 1 }])), words: new Map(), heights: new Map(), arrows: [], pluses: [], shapes: [] };
     for (const b of batches.all) {
       const root = (b as unknown as { root: THREE.Object3D }).root;
-      if (!root.parent?.visible) continue;
+      let shown = !!root.parent;
+      root.traverseAncestors((o) => (shown &&= o.visible));
+      if (!shown) continue;
       for (const h of b.held.values()) {
         if (!h.set || !h.runs.length) continue;
         const text = h.runs.map((r) => r.text).join("");
@@ -291,11 +297,27 @@ describe("what belongs to a structure comes and goes with it", () => {
     expect(looks).toEqual({ deleted: [], "done again": [] });
   });
 
-  it("an arrow, a + and words put down by themselves are there at once, or come as words do", async () => {
+  it("an arrow and a + put down by themselves come by themselves, at their size, whatever structure is there", async () => {
     const { doc, st, after } = await page();
     await after(() => st().putRead(chain(0, 0) as never), 60);
     const [first] = await after(() => void doc.edit("things", (d) => ({ ...d, arrows: [{ id: 1, x: 7, y: 0.4, angle: 0, length: 4 }], pluses: [{ id: 1, x: -2, y: 0.4 }] }) as never), 1);
-    expect([first.arrows, first.pluses]).toEqual([[{ strength: 1, size: 1 }], [{ strength: 1, size: 1 }]]);
+    const strength = markStrength(1 / 60 / DURATION.base);
+    for (const [seen] of [first.arrows, first.pluses]) {
+      expect(seen.size).toBe(1);
+      expect(seen.strength).toBeCloseTo(strength, 6);
+    }
+  });
+
+  it("words given another colour go over to it, their letters whole in every frame", async () => {
+    const { doc, after, words } = await page();
+    await words([{ id: 1, text: "some words", x: 7, y: 0.4 }]);
+    const seen = await after(() => void doc.edit("colour", (d) => ({ ...d, captions: (d.captions ?? []).map((c) => ({ ...c, marks: [{ from: 0, to: 10, color: "#c0392b" }] })) })), 30);
+    // (by themselves, or word by word on the way: once in every frame)
+    const by = (text: string) => seen.map((f) => (f.words.get(text) ?? []).map((w) => w.strength));
+    const [whole, some, words2] = [by("some words"), by("some"), by("words")];
+    for (const k of seen.keys()) expect([[[1], [], []], [[], [1], [1]]]).toContainEqual([whole[k], some[k], words2[k]]);
+    expect(some.filter((w) => w.length).length).toBeGreaterThan(8);
+    expect(whole[29]).toEqual([1]);
   });
 
   it("an arrow and words that stayed as the structure they came with was deleted stay as they are as it comes back", async () => {

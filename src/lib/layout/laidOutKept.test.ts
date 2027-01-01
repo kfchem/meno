@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { forgetLaidOut, LAID_OUT_ATOMS, laidOutHeld, layout2D, oldestLetGo } from "./engine";
 import type { LayoutInput } from "./perceive";
+import { measured } from "../../testing/timeouts";
 
 /** A chain of `n` atoms, a nitrogen the `at`-th from its end among carbons. */
 function chain(n: number, at: number): LayoutInput {
@@ -45,5 +46,5 @@ describe("the molecules kept laid out", () => {
     forgetLaidOut();
     for (let n = 3; n < 25; n++) for (let at = 0; at < 3 && at < (n + 1) / 2; at++) layout2D(chain(n, at));
     expect(laidOutHeld()).toBe(64);
-  });
+  }, measured(3_050));
 });

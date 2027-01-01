@@ -1,13 +1,14 @@
 /** Rows of the page's own menus, pressed as a person presses them, in an element whose shadow root is `root`, an expression: for the checks of parts fetched as they are needed (pictureRead.ts, stylesOpened.ts, textsFetched.ts). */
 import type { Page } from "../figure/still/browser";
+import { asOne, clicked } from "./hands";
 import { came, until } from "./served";
 
 type At = { x: number; y: number };
 
 export function rowsPressed(page: Page, root: string) {
   const click = async (at: At, button = "left") => {
-    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at, button: "none" });
-    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...at, button, clickCount: 1 });
+    await asOne(page, [["mouseMoved", at]]);
+    await clicked(page, at, { button });
   };
   const rowOf = (name: string) =>
     page.evaluate<At | null>(`((b) => b && b.width ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null)([...${root}.querySelectorAll("[role=menu] button, [role=menuitem]")].find((b) => (b.ariaLabel || b.textContent).trim() === "${name}")?.getBoundingClientRect())`);

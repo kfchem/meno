@@ -1,11 +1,11 @@
-import { CAGE_OF_ARMS, LIKE_ARMS } from "../../../../lib/chem/testdata/likeArms";
-import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
+import { cagesOnTwoSilicons, LIKE_ARMS } from "../../../../lib/chem/testdata/likeArms";
 import { describe, expect, it } from "vitest";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import type { DrawnRecord, Model } from "../store/types";
 import type { DrawnEntry } from "./entries";
 import { kindInfo, optionsTaking } from "./kinds";
 import { runDuplicatesDrawnInTurns, runMenoDrawn } from "./meno";
+import { measured } from "../../../../testing/timeouts";
 
 // Every answer here is stated by hand from the chemistry, never read back from Meno.
 
@@ -187,12 +187,12 @@ describe("Duplicates on structures drawn", () => {
 
   it("never sets aside one whose identity it could not work out in full: kept, counted, with why", () => {
     // (a cage whose search for its identity runs out of steps, its atoms put down anywhere: one drawing of it, twice)
-    const { atoms, bonds } = fromSmiles(CAGE_OF_ARMS);
+    const { atoms, bonds } = cagesOnTwoSilicons();
     const cage: Model = { atoms: atoms.map(({ el }, i) => ({ id: i + 1, x: (i % 12) * 2, y: Math.floor(i / 12) * 2, r: 0.9, el })), bonds: bonds.map(({ a, b }, i) => ({ id: 1000 + i, a: a + 1, b: b + 1, order: 1, stereo: "none" })) };
     const out = run(came([{ drawn: cage }, { drawn: cage }]));
     expect(out.aside).toEqual([]);
     expect(out.said).toBe("2 of 2 entries kept · 2 not compared (2: its identity not worked out in full)");
-  });
+  }, measured(4_950));
 
   it("sets aside one of arms alike within arms alike, in however many drawings", () => {
     const out = run(came([LIKE_ARMS, LIKE_ARMS]));

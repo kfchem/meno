@@ -1,3 +1,4 @@
+import { useIsPresent } from "motion/react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useInFront } from "../layouts/inFront";
 import { escapeLeft } from "./keys";
@@ -16,12 +17,14 @@ import { useHost } from "../../lib/page/host";
 export function useCardEscape(answer: () => void): void {
   const host = useHost();
   const inFront = useInFront();
+  // (one going out of view is answered: Escape is no longer its)
+  const there = useIsPresent();
   const now = useRef(answer);
   useLayoutEffect(() => {
     now.current = answer;
   });
   useEffect(() => {
-    if (!inFront) return;
+    if (!inFront || !there) return;
     const onKey = (e: KeyboardEvent) => {
       if (!escapeLeft(e)) return;
       e.preventDefault();
@@ -29,5 +32,5 @@ export function useCardEscape(answer: () => void): void {
     };
     host.addEventListener("keydown", onKey);
     return () => host.removeEventListener("keydown", onKey);
-  }, [inFront, host]);
+  }, [inFront, there, host]);
 }

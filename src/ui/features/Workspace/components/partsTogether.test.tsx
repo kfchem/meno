@@ -4,9 +4,10 @@ import { act, useLayoutEffect } from "react";
 import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
 import { EditorProvider, connectStoreToDocument, storeOf, useEditor } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { DrawnLayoutProvider } from "./DrawnLayout";
+import { DrawnLayoutProvider, GLIDE_MS } from "./DrawnLayout";
 import { APPEAR_MOST, appearLevel, leaveLevel, strengthAt, strengthOf } from "../utils/appear";
 import { COLORS } from "../../../theme/colors";
+import { easeOut } from "../../../theme/motion";
 import { SELECTION_SHADE } from "./selectionShade";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { useRidingPort } from "./besideDrawing";
@@ -18,6 +19,7 @@ import Fills2D from "./Fills2D";
 import Lobes2D from "./Lobes2D";
 import PushArrows2D from "./PushArrows2D";
 import Selection2D from "./Selection2D";
+import { measured } from "../../../../testing/timeouts";
 
 // Everything a structure is drawn with, and all that stands by it, comes with it and goes with it: its lines, its ring's circle and its
 // ring's fill, the shade of its selection, the handle it is turned by, the button that makes it in 3D and its port - each as strong at every frame
@@ -88,7 +90,7 @@ const ring = {
   bonds: [...Array.from({ length: 6 }, (_, i) => ({ id: i + 1, a: i + 1, b: ((i + 1) % 6) + 1, order: i % 2 ? 1 : 2 })), { id: 7, a: 1, b: 7, order: 1 }],
 };
 
-type Shown = { drawn: number | null; circle: number | null; circleWide: number | null; fill: number | null; shade: number | null; shadeAcross: number | null; handle: number | null; handleAt: number | null; button: number | null; buttonWide: number | null; port: number | null; portAt: number | null; toldPage: number };
+type Shown = { drawn: number | null; circle: number | null; circleWide: number | null; circleAcross: number | null; fill: number | null; shade: number | null; shadeAcross: number | null; handle: number | null; handleAt: number | null; button: number | null; buttonWide: number | null; port: number | null; portAt: number | null; toldPage: number };
 
 /** Each mesh of the arrows drawn, or of the orbitals' fills, in a frame: how strong, and how far across. */
 type Ink = { strength: number; across: number };
@@ -132,7 +134,7 @@ async function page(talked = false) {
   const root = createRoot(canvas);
   let three: RootState | null = null;
   const shown = (): Shown => {
-    const out: Shown = { drawn: null, circle: null, circleWide: null, fill: null, shade: null, shadeAcross: null, handle: null, handleAt: null, button: null, buttonWide: null, port: port.now?.strength ?? null, portAt: port.now?.port.x ?? null, toldPage: pageComing(store).strength() };
+    const out: Shown = { drawn: null, circle: null, circleWide: null, circleAcross: null, fill: null, shade: null, shadeAcross: null, handle: null, handleAt: null, button: null, buttonWide: null, port: port.now?.strength ?? null, portAt: port.now?.port.x ?? null, toldPage: pageComing(store).strength() };
     const first = drawn.now?.atoms[0]?.id;
     if (first != null) out.drawn = strengthOf(first, drawn.now!.growing, drawn.now!.held);
     const full = new THREE.Color(SELECTION_SHADE);
@@ -144,6 +146,8 @@ async function page(talked = false) {
       if (material?.isLineMaterial) {
         out.circle = material.opacity;
         out.circleWide = material.linewidth ?? null;
+        m.geometry.computeBoundingSphere();
+        out.circleAcross = m.geometry.boundingSphere!.radius;
       } else if ((o as THREE.InstancedMesh).isInstancedMesh && m.geometry.type === "CircleGeometry") {
         const c = new THREE.Color();
         if ((o as THREE.InstancedMesh).count) {
@@ -353,14 +357,30 @@ describe("all that is drawn of a structure, and by it, comes and goes with it", 
     expect(frames.every((f) => f.port == null)).toBe(true);
   });
 
-  it("a circle turned on in a structure in view fades in by itself, as before, and the fill whole beside it", async () => {
+  it("a circle turned on in a structure in view grows from its middle, whole, and the fill whole beside it", async () => {
     const { st, after } = await page();
     await after(() => st().pasteModel({ ...ring, arrows: [], pluses: [], ringFills: { "1-2-3-4-5-6": FILL } } as unknown as Drawn), 30);
     const on = await after(() => st().setRingEnabled("1-2-3-4-5-6", true), 30);
-    expect(on[1].circle!).toBeGreaterThan(0);
-    expect(on[1].circle!).toBeLessThan(0.7);
+    expect(on[1].circle).toBe(1);
+    expect(on[1].circleAcross! / on[29].circleAcross!).toBeGreaterThan(0);
+    expect(on[1].circleAcross! / on[29].circleAcross!).toBeLessThan(0.7);
     expect(on[29].circle).toBe(1);
     expect(on[1].fill).toBe(1);
+  });
+
+  it("a circle turned on or off is as large as the drawing says, in step with the double bonds it stands for, from the frame of the change on, and never see-through", async () => {
+    const { st, after } = await page();
+    await after(() => st().pasteModel({ ...ring, arrows: [], pluses: [] } as unknown as Drawn), 30);
+    const on = await after(() => st().setRingEnabled("1-2-3-4-5-6", true), 30);
+    const off = await after(() => st().setRingEnabled("1-2-3-4-5-6", false), 30);
+    // (the page's way there, a frame at a time: neither the circle's own clock nor a step behind)
+    const ease = (n: number) => easeOut(Math.min(1, ((n + 1) * 1000) / 60 / GLIDE_MS));
+    for (const n of [0, 2, 5, 8]) {
+      expect(on[n].circleAcross! / on[29].circleAcross!, `on at ${n}`).toBeCloseTo(ease(n), 3);
+      expect(off[n].circleAcross! / on[29].circleAcross!, `off at ${n}`).toBeCloseTo(1 - ease(n), 3);
+      expect([on[n].circle, off[n].circle]).toEqual([1, 1]);
+    }
+    expect([on[29].circle, off[29].circle]).toEqual([1, null]);
   });
 });
 
@@ -411,7 +431,7 @@ describe("the arrows and orbitals on a structure come and go with it", () => {
     const again = await inksAfter(() => doc.redo(), 16);
     for (let n = 0; n < 14; n++) as(again[n], full, going(n), leaveLevel(0, n * step), n);
     expect(again[14]).toEqual({ arrows: [], orbitals: [] });
-  });
+  }, measured(1_750));
 
   it("brought back while they leave, each is drawn once", async () => {
     const { doc, store, st, at, full, inksAfter } = await withArrows();
@@ -437,7 +457,7 @@ describe("the arrows and orbitals on a structure come and go with it", () => {
       for (const i of fainter) expect(i.strength).toBeCloseTo(going(n), 4);
     }
     expect(gone[14].arrows.every((i) => i.strength === 1)).toBe(true);
-  });
+  }, measured(1_400));
 
   it("an arrow laid otherwise with nothing else on its way asks for each frame of it, and for none after", async () => {
     const { st, after } = await withArrows();

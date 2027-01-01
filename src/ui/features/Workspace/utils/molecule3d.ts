@@ -3,7 +3,7 @@ import { COPIES_WHY } from "../workflow/copies";
 import { countedFrames, symmetryAsKnown } from "../workflow/forms";
 import { imaginaryWords } from "../../../../lib/calc/imaginary";
 import { FAILURE_WORDS, failureSaid, RECORD_UNREAD, WHY_SHUT } from "../workflow/failures";
-import { easeInOut, easeOut } from "../../../theme/motion";
+import { easeInOut, evenly } from "../../../theme/motion";
 import { ROOM_TEMPERATURE } from "../../../../lib/units";
 import * as THREE from "three";
 import { bentPieces } from "./stickBend";
@@ -143,12 +143,11 @@ export type LabelFade = { v: number; from: number; to: number; t: number };
 
 /**
  * A label's fade one frame of `dt` seconds on, toward in view (`to` 1) or
- * out of it (0), over `time` seconds either way: eased into view as a mark
- * comes (easeOut), and out of it as gently out of its start as into its end
+ * out of it (0), over `time` seconds: into view the same share in every
+ * frame (`evenly`), and out of it as gently out of its start as into its end
  * (easeInOut), as CSS's `meno-fade-in` and `meno-fade-out` are. It goes by
- * the frames' `dt` as given - the 3D view's, at most a thirtieth of a
- * second, so that a frame slow to come takes it no further than one on time
- * would. One coming into view starts only once
+ * the frames' `dt` as given - the 3D view's, a step of the page's one rule
+ * (theme/motion `frameStep`). One coming into view starts only once
  * `goIn` says so - every label shown with it there to be seen - so that
  * labels shown together come into view together; one going goes at once.
  * Changed in place; whether it is still on its way.
@@ -158,7 +157,7 @@ export function fadeStep(fade: LabelFade, to: 0 | 1, goIn: boolean, dt: number, 
   if (fade.v === fade.to) return false;
   fade.t += Math.max(dt, 0);
   const u = fade.t / time;
-  fade.v = u >= 1 ? fade.to : fade.from + (fade.to - fade.from) * (fade.to ? easeOut(u) : easeInOut(u));
+  fade.v = u >= 1 ? fade.to : fade.from + (fade.to - fade.from) * (fade.to ? evenly(u) : easeInOut(u));
   return fade.v !== fade.to;
 }
 

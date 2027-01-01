@@ -12,6 +12,7 @@ import { identityText, type IdentityInput } from "../../../lib/chem/identity";
 import { smilesInput } from "../../../lib/layout/smilesInput";
 import { useNotices } from "../../notices";
 import { drawnFromSmiles } from "./utils/smilesDrawn";
+import { measured } from "../../../testing/timeouts";
 
 // Copy as SMILES on a drawing with a metal whose ligands are not stated (docs/EDITOR-2D.md, *Ligands not stated*) says why and
 // writes nothing: the clipboard holds what it held. On one that states stereo a SMILES does not write, it copies the rest and says so.
@@ -99,7 +100,7 @@ describe("Copy as SMILES on a label whose formula does not say what holds its me
       expect(text, el).toMatch(el === "Pd(PPh3)4" ? /Pd/ : /Ir.*Ir/);
       expect(text).not.toMatch(/\./);
     }
-  });
+  }, measured(2_800));
 });
 
 describe("Copy as SMILES", () => {

@@ -274,6 +274,8 @@ pointer does; put back by an undo, they glide back.
    *Input* set; a wire follows the pointer.
    - Let go on empty space: Quick Add opens there, at the kinds of step
      that take what the set gives. A step chosen is put down there, wired.
+     What lies under the drop is found there and then, not taken from what
+     was under the pointer before the press.
    - Let go on one of a step's inputs: wired to it.
    - Let go where nothing takes it, or Escape: the wire goes, and the set
      stays.
@@ -498,7 +500,7 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Generate | sparkles | nothing: no input, nothing wired in - or, where its plugin makes from seeds (CReM's), *Seeds*: structures drawn | **structures drawn**, each the SMILES the model gave, read as one pasted is - its stereo as written, what it leaves open counted on its record (`stereo_open`), never chosen - with the model's own values on its record, named (REINVENT 4's `nll` and `smiles_state`), and what made them (PLUGINS.md, *Generate*). How many and with what seed its options say. Nothing is made 3D here, nothing enumerated, nothing refused: the general steps after it do that. It is ready as it is put down, run on its options alone, and changed when they change; made from seeds, it waits for them, and each made one keeps its seed's values as the seed's (`made_from.<name>`). Its line counts what the model gave, what was made, what leaves stereo open, and what could not be read |
 | Conformers | a stack of layers | *Structures*: structures drawn, or molecules in 3D; *Restraints*, where wanted: restraints tables, held on molecules in 3D where its plugin says its search holds them (*Restraints wired in*) | **a conformer set**: each compound's conformers, every one the program gives - no energy window, as a structure made 3D on the canvas has (WORKSPACE.md, *Conformers kept*); only an *Energy window* step sets any aside. Where the program's search takes a number of tries, how many is Meno's, among the step's options: as many as each molecule needs, or a number (*Conformers sought*: PLUGINS.md, *How many conformers are tried is Meno's to say*) - as many as it needs asked in rounds, where the search takes draws, until a round brings no new conformer within the step's window, which has no default (PLUGINS.md, *As many as the molecule needs, in rounds*), each structure drawn's; molecules in 3D, run as jobs, each asked once, said; which of those made are kept is Meno's too (PLUGINS.md, *Which of what was made are kept is Meno's*) |
 | Optimise | a ball at the bottom of an energy well, an arrow down into it (drawn) | *Molecules*: molecules in 3D; *Restraints*, where wanted: restraints tables | each optimised, its path as frames, holding the restraints wired in for it as its plugin holds them (*Restraints wired in*) - the same kind of set |
-| Minimise with restraints | Optimise's well, its floor hatched as Restraints' wall (drawn) | *Molecules*: molecules in 3D, or conformer sets; *Restraints*: restraints tables | each minimised in a force field with the restraints wired in for it held (*Restraints wired in*) from where it is, or from where its restraints were first held; one that does not converge out of *Failed* (PLUGINS.md, RDKit) |
+| Minimise with restraints | Optimise's well, its floor hatched as Restraints' wall (drawn) | *Molecules*: molecules in 3D, or conformer sets; *Restraints*: restraints tables | each minimised in a force field with the restraints wired in for it held (*Restraints wired in*) from where it is, or from where its restraints were first held; one that does not converge out of *Failed* (*Minimise with restraints, by Meno*, below; PLUGINS.md, RDKit) |
 | Energy | a level against an energy axis, measured up to (drawn) | molecules in 3D | each with its energy at its own geometry, kept as it came (its key with it, though the program turned it), and what it carried of the calculation it came from - a Frequencies step's correction to G, its vibrations - each with its own level; one whose atoms moved fails - the same kind of set |
 | Frequencies | two atoms on a spring (drawn) | molecules in 3D | each with its vibrations and thermal corrections - the same kind of set |
 | NCI | a cloud | molecules in 3D | each with its non-covalent interactions as a surface coloured by their strength (NCI.md) - the same kind of set |
@@ -511,11 +513,11 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Populations | a pie, one slice drawn out (drawn) | a conformer set, with energies | each with its Boltzmann population within its compound - each by its energy and by how much it counts: its symmetry, its mirror image where that is counted in, or as many times as its search found it alike, where it said (CREST's degeneracy) (*How much a conformer counts*, below) |
 | Filter | a funnel | molecules in 3D, or a conformer set | those whose properties meet its conditions - each a property, a comparison and a value with its unit, or another of its properties ("its product"); all of them, or any; the rest out of its second exit, *The rest*, each saying why - one with no value for a property named, that it has none (*Filter*, below) |
 | Rank | a numbered list | molecules in 3D, or a conformer set | the first N by a value they carry - lowest or highest first - in each group, in each value of a property (*path*, *species*), or of all together; the rest out of its second exit, *The rest*, each saying its place, or why it was not ranked (*Rank*, below) |
-| Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
+| Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, its value as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
 | As conformers | a ring, the others behind it, kept together in a bracket (drawn) | a compound set of molecules in 3D | **a conformer set**: entries of the same constitution, as *Group* by constitution takes one - the same atoms, bonded the same way, however numbered (a ring drawn in either of its Kekule structures one), of the same charge and spin - and the same stereoisomer, read from each one's own geometry before it runs (an entry whose stereoisomer is not known - not asked, not perceived, or left unspecified - is asked about and waits, the rest going on, *A step that asks*; where none is known, or inside a Repeat, the step makes no set, saying which: constitution alone would sum diastereomers), as conformers of one compound; only where each compound's entries come from one calculation, with energies from one source and the same stereo labels, else not at all and why (one list of energies at two levels means nothing). An entry whose atoms are listed in another order than its compound's first is put in the first's, everything it keeps by atom with it, and counted (*One compound, one atom order*, below); where which atom is which is not certain, no set is made and why is said. What its entries keep - the drawing each was made from, how - goes with the compound only where all keep it alike |
 | Choose one | a pointer choosing | a conformer set | **a compound set**: one conformer of each compound - its lowest in energy, or one by its number, in the order the step before gave them (a conformer search's, as its program made them; a *Rank* step's, as it ranked them); the rest out of its second exit, *The rest* - a conformer set |
 | Check structures | a ring, ticked (drawn) | structures drawn | each kept as drawn - never one changed - or set aside out of its second exit, *Set aside*, saying why: more than one part (a salt, an adduct, a mixture), an atom with more bonds than it can have, a part with no electrons (H+), a radical; each looked for unless the step's options keep it. All of it is Meno's own reading of the drawing, with no plugin (*What Check structures counts*, below) |
-| Stereoisomers | the letters R/S, as a drawing writes them | structures drawn | each that leaves stereo open as every stereoisomer of it that can be made in 3D, each a drawing - a C=N whose E/Z is none of its own never enumerated, and said so on each one's record (*C=N double bonds whose E/Z is none of their own*); each with AND or OR groups as each of its halves that can be made in 3D, the half as drawn first, said on each (*Stereoisomers is Meno's*, below); one with nothing open, or nothing that could go more than one way (a bridgehead its rings fix), as drawn; set aside out of its second exit, *Set aside*, saying why: an allene's axis left open, more than *At most* stereoisomers (32 unless changed: whole, never some of them - counted only as far as one past it, saying the most its open stereo could give), one that takes longer than its *Time for one* to look at (30 s unless changed: alone, the rest as they are), or - as the option says - all that leave stereo open. Meno's: what is open and how many by Meno's own reading and count, each made by the plugin that makes stereoisomers; an axis's or a run's configuration chosen by Meno among the embeddings made (*Stereoisomers is Meno's*, below) |
+| Stereoisomers | the letters R/S, as a drawing writes them | structures drawn | each that leaves stereo open as every stereoisomer of it, each a drawing - one its rings cannot take left out, one not known to hold kept, both said on the record - a C=N whose E/Z is none of its own never enumerated, and said so on each one's record (*C=N double bonds whose E/Z is none of their own*); each with AND or OR groups as each of its halves, the half as drawn first, said on each (*Stereoisomers is Meno's*, below); one with nothing open, or nothing that could go more than one way (a bridgehead its rings fix), as drawn; set aside out of its second exit, *Set aside*, saying why: an allene's axis left open, more than *At most* stereoisomers (32 unless changed: whole, never some of them - counted only as far as one past it, saying the most its open stereo could give), one that takes longer than its *Time for one* to look at (30 s unless changed: alone, the rest as they are), or - as the option says - all that leave stereo open. Meno's: what is open, how many there are, their SMILES and their drawings, with no plugin needed - or, where a plugin that finds stereoisomers is chosen in Settings, that plugin's alone (*Stereoisomers is Meno's*, below) |
 | Descriptors | a ring and the lines of what is worked out for it (drawn) | structures drawn, molecules in 3D, or a conformer set | **the same kind of set**: each as it came, with numbers worked out of it - on its record where it is a structure drawn (*A structure drawn's record*), among its properties where it is in 3D - each its unit and how: RDKit's average molecular weight (`mw`, g/mol), Wildman-Crippen logP (`logp`), topological polar surface area (`tpsa`, Å²), hydrogen-bond donors and acceptors (`hbd`, `hba`) and strict rotatable bonds (`rotatable`) - a lone atom or ion (Na+, Cl-) without its logP, which is defined for none, saying so (`not_given`: "logp: not defined for a lone ion"); one RDKit cannot make sense of set aside out of *Set aside*, saying why. None of the six reads where the atoms stand, so a molecule in 3D is given what the same molecule drawn is given, conformer for conformer (*Descriptors from a molecule in 3D*, below) |
 | Enumerate | one ring, three made from it (drawn) | *Template*: one structure drawn - more than one is refused, saying how many came in | **structures drawn**, made from the template in 2D by rule, as *By* says: by *R groups*, its R atoms numbered (R1, R2) and a list of groups typed for each number ("R1: Me, Et"), every combination made, R1 outermost; by *Substituents*, atoms chosen on the drawing as *Positions* and one list of groups, each position's hydrogen replaced by a group, *One at a time* or *Together*. Each group is read as one typed on the canvas is, and drawn out as an abbreviation is; each product is numbered by its place in the order (its record's `number`). It does not run while a line cannot be read or the template's R atoms or positions cannot take the groups, saying which, nor past 10,000 combinations (`MOST_COMBINATIONS`); a combination that gives a structure made already, by Meno's identity, out of its second exit, *Aside*, saying "Same as n" (`workflow/enumerate`, `workflow/substituents`; WORKFLOWS-FOUNDATION.md, *Enumerate*) |
 | Tag | a tag | molecules in 3D, or a conformer set | each the same, with an ID of its own - *start-1*, *start-2* - under the name given, which rides along with every entry made from it, so that two inputs are matched on it later (STRUCTURE-STEPS.md); no name, it does not run; a name the entries carry already is refused |
@@ -545,8 +547,8 @@ order Quick Add lists each one's steps in, family by family
 *Repeat*, Meno's too, are below (*Repeat*; *As built*). The first eleven
 run a program; the next eight work on a set's entries
 alone (*Who does a step*); of the three after them, *Check structures* is
-Meno's own, *Stereoisomers* is Meno's, on what the plugin that finds
-stereoisomers perceives and makes, and *Descriptors* is a plugin's
+Meno's own, *Stereoisomers* is Meno's too, or the plugin's chosen in
+Settings to find stereoisomers, and *Descriptors* is a plugin's
 (RDKit's), done at once in its worker - on structures drawn (PLUGINS.md,
 *steps on structures drawn*) and on molecules in 3D and conformer sets
 (PLUGINS.md, *Values worked out of each entry*) - each with its own
@@ -956,8 +958,10 @@ one of the kinds of calculation it does (decided: 16):
   plugin does not do its kind - one put down before the plugin changed -
   says so as it is run, naming the plugin and the kind, before the
   plugin is asked anything; the chemist chooses another.
-- **Steps that run a program** are done by plugins only: Meno runs no
-  program of its own.
+- **Steps that run a program** are done by plugins only, but for one:
+  *Minimise with restraints* is Meno's too (*Minimise with restraints, by
+  Meno*), and a plugin's where one that does it is added. A step stays with
+  who it was put down as, in a file too.
 
 ### A step: from Quick Add
 
@@ -1170,7 +1174,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   where the row has them and as large as they are there, so that only what is
   asked about differs - which N has the H, which way a wedge points, a charge.
   A double bond's two sides differ by one end's groups turned over, and one
-  drawn straight on is bent. One that cannot be laid so - a structure with a
+  drawn straight on is bent; a stereoisomer is drawn so by the step's own
+  rule (*Each stands as the drawing stands*). One that cannot be laid so - a structure with a
   label written out in the answer, more than five places open, atoms that
   would lie on each other - is drawn as a SMILES is, no larger than the
   question. R and S are not shown. Its drawing pressed, the view goes to the structure
@@ -1390,7 +1395,7 @@ stereoisomer is meant, and only of the structures that leave something open.
   the step's second exit. An entry in 3D is known by its atoms, bonds and
   places (workflow/entryRows `entryRow`), so that its answer holds when the
   step before it runs again and gives the same geometry. Where none of the
-  entries is known (no plugin tells stereoisomers apart, say), and inside a
+  entries is known (each has a centre lying flat, say), and inside a
   Repeat, nothing is asked and the step says why it did nothing. Joining
   molecules by hand (utils/asConformers) asks nothing either.
 
@@ -1919,8 +1924,8 @@ beside its edge - being drawn over all of it.
   window, in kcal/mol"), and the step does not run; run without one, its line says the same. Put down
   from Quick Add with none, its card opens at once with that field
   focused, so that the ask is seen as it is put down - as does any step
-  that still needs a value of its options (a Conformers step's window for
-  new conformers: PLUGINS.md); opened later, its card focuses the field
+  that still needs a value of its options; a Conformers step's window for
+  new conformers starts from Meno's (PLUGINS.md). Opened later, its card focuses the field
   too. No window
   has a basis that holds for every set of energies, so none stands as a
   default. The field gives a guide, not a default: at 298.15 K a
@@ -2437,6 +2442,58 @@ and nothing selected (`chem/cleanUpAsked` `askedByKey`).
   ends it there and then with nothing moved. A structure edited meanwhile
   stays as it was made, the others cleaned; what cannot be laid out is left
   as drawn and named, the others cleaned (docs/EDITOR-2D.md).
+
+### Minimise with restraints, by Meno
+
+Meno minimises by itself, with nothing added, in the app and on a page in a
+browser alike (`minimised.ts`; the field and the way down, ARCHITECTURE.md,
+`chem/forcefield`):
+
+- **The force field** is MMFF94, MMFF94s or UFF, as the step says; MMFF94
+  unless another is chosen. A molecule MMFF94 or MMFF94s has nothing for - a
+  metal's bond, boron, an unpaired electron - goes by UFF, the whole of it:
+  never two fields in one molecule, and one for all its conformers, as the
+  field depends on the atoms and bonds alone (ARCHITECTURE.md, `fieldFor`).
+  Only what is no structure, an R group or a dummy atom, goes out of *Failed*
+  for its atoms, saying so - and a molecule whose bond orders nobody knows
+  (*Bond orders unknown*: a metal complex out of an XYZ file), as each would
+  stand for a single bond, a shape it does not have. *Bond orders from
+  SMILES* or *Estimate bond orders from distances* gives them.
+- **Which one did it is said**: on the step's line, how many went by UFF
+  though another was chosen ("2 of 2 · 1 by UFF"); in what the molecule says
+  of how it was made, why and at which atoms ("UFF: MMFF94 has no atom type
+  for boron with a bond (B1)"); and with its energy, as every calculation's
+  method is, so that a set's table names it in *From*, and a table made of
+  the set has a column of energies for each. Energies of two fields are two
+  methods': *Rank*, *Relative*, *Populations* and *Remove duplicates* never
+  put them in one order (lib/nodes `workedOutAs`).
+- **What UFF is good for** is shapes, not energies: its numbers are made by
+  rule from a few of each element's own, for structures. A metal's bond is
+  about as long as the two atoms' radii make it, shorter by its order as
+  drawn: a metal's to a carbonyl comes out up to 0.1 Å too long where the
+  carbonyl is drawn C≡O, and up to 0.2 Å too short where it is drawn M=C=O.
+- **A ring, a chain or a double bond a metal holds at its middle** (`centres`)
+  is given to the field so: each of its atoms at one distance from the metal.
+- **What is held** is what the *Restraints* wired in say: distances and
+  torsions by their strengths, atoms fixed, which do not move by a digit. A
+  row to be held exactly is refused.
+- **Where it ends**: where no part of the gradient is over 1e-4
+  kcal/mol/Å, in at most the steps given, 5000 unless set. One not at rest
+  by then goes out of *Failed* as far as it came. That the end is a minimum
+  and no saddle is not checked.
+- **Its energy** is the field's own at the places reached, the restraints'
+  not in it; the largest distance and torsion missed stand with the
+  molecule, and how many of MMFF94's numbers its own rules made.
+- **An entry whose stereochemistry changed** - a centre turned inside out, a
+  double bond turned over, an allene's ends drawn into one plane, which no
+  force field hinders - goes out of *Failed*, saying which atoms. How the
+  bonds of a metal lie round it is not looked at.
+- **Off the page's thread** (`lib/calc/minimisers`): one entry to a worker,
+  as many workers as the cores Settings, *Calculations*, gives a job where it
+  gives a number; where it gives none, one less than all jobs may use - than
+  the computer has, unless that is set - so that one is the page's. The
+  results come in together, in the order the entries came, however the workers ended.
+  *Stop* ends those at work, and nothing is brought in.
 
 ### Restraints wired in
 
@@ -3521,10 +3578,14 @@ Not yet, and where it comes:
 
 ### A job's results laid over what went in
 
-Results that are what came in worked out - *Optimise*, *Energy*,
-*Frequencies* - are put down turned the way that lays each over the
+Results that are what came in worked out - *Optimise*, *Minimise with
+restraints*, *Optimise to a saddle point*, *Energy*, *Frequencies* - are put
+down turned the way that lays each over the
 entry it was worked out from (Horn's quaternion, as a structure in 3D is
 laid over its drawing), and then as that molecule is turned on the page.
+Conformers are laid over it as one, by the one they are first shown at, and
+lie to each other as the program gave them; a molecule made in 3D from its
+drawing is a set of conformers too, be it of one. Nothing is mirrored to fit.
 A program may give its geometries in a frame of its own: Gaussian may
 turn a molecule to its standard orientation before it works, and prints
 its geometries so (gaussian.com, *Symmetry*, its description). The turn
@@ -3806,10 +3867,9 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
 - **A structure drawn whose stereo is left open is not made** by
   *Conformers* (2026-10-22), where what is open could go more than one
   way: a stereocentre or a double bond that could have a configuration and
-  is drawn without one (Meno's rules on the roles' `stereo_elements`:
-  lib/chem/stereoOpen), giving two or more
-  stereoisomers that can be made in 3D, or an allene's axis, whose
-  stereoisomers RDKit does not count. The canvas's *3D structure* asks
+  is drawn without one (Meno's candidates: *Stereoisomers is Meno's*,
+  below), giving two or more
+  stereoisomers, or an allene's axis. The canvas's *3D structure* asks
   which is meant; a step cannot ask, and never chooses. The others are
   made, and the step's line names those not made by their places
   (*structure 3 of 4 leaves stereo open: put Stereoisomers before
@@ -3827,12 +3887,10 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   the first stereoisomer was made without a word; until 2026-10-24 those
   not made were in no set, said on the line alone.
   - **A bridgehead its rings fix is no choice.** Adamantane's, cubane's or
-    norbornane's open centres give one stereoisomer that can be made in
-    3D (RDKit's enumeration with its embedding tried, seeded by the
-    isomer), so it is made, nothing said. Unwedged camphor gives two, and
-    is not.
-  - **Where no stereoisomer holds in 3D** (a strained cage's), the
-    structure is made as the embedding places it, and the line says so
+    norbornane's open centres give one stereoisomer by Meno's count, so it
+    is made, nothing said. Unwedged camphor gives two, and is not.
+  - **Where a plugin chosen to find stereoisomers finds none that holds in
+    3D** (a strained cage's), the structure is made as the embedding places it, and the line says so
     (*structure 3 of 4 made with its stereo free: no stereoisomer of it
     holds in 3D*).
   - Not seen: a metal's centre (square-planar platinum) and an axis of
@@ -4284,10 +4342,11 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   of its atoms changing places as may be, by which every hand of the
   geometry reflected is again what it was - at each centre of four
   neighbours, a CH2's two hydrogens so changing places; at a sulfoxide's S
-  or a phosphine's P, no amine's N; at a metal's donors; along an allene -
-  and each double bond's cis and trans. Where no way does, the mirror
+  or a phosphine's P, no amine's N; at a metal's donors; along an allene,
+  and along a biaryl's axis where its drawing states it - and each double
+  bond's cis and trans. Where no way does, the mirror
   image is another compound, and none is counted in, whether or not the
-  perceiving plugin's key tells the two apart. A count above one that a
+  key of its configuration tells the two apart. A count above one that a
   conformer came with, its search's own (CREST's `degen`), holds its
   mirror image already and stands; a second *Remove duplicates* does not
   double what the first counted, and counts 1 where a step between has
@@ -4300,7 +4359,9 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   values by the permutation, and one that cannot refuses such a set,
   saying why (none is built yet). Counting in asks which stereoisomer
   each entry is first, and refuses where one is not known: a chiral
-  molecule's mirror image is its enantiomer, never counted in.
+  molecule's mirror image is its enantiomer, never counted in. Meno tells
+  it, or the plugin chosen for it, which the step then names (PLUGINS.md,
+  *Configurations*).
 
 ### The runner seam (2026-10-22)
 
@@ -4978,15 +5039,69 @@ split off from C*, *H2 split off*, *C-Cl bond broken*, *2 C-C bonds formed*
 
 What a structure leaves open, and what *Stereoisomers* does with it, are
 Meno's (lib/chem/stereoOpen, workflow/stereoisomers): what is open, by
-Meno's candidates read from the structure itself, and how many
-stereoisomers it has, by Meno's count (lib/chem/isomers `isomersOf`,
-docs/WORKFLOWS-FOUNDATION.md); the plugin that makes stereoisomers makes
-each as it is given it, whole, or says it cannot be made in 3D (PLUGINS.md,
-`stereoisomers`). One with an AND or OR group is made in its halves, as
-the toolkit turns them (below); one whose cage Meno does not count (a
-bridgehead left open) is made as the toolkit enumerates it, as before.
+Meno's candidates read from the structure itself; how many
+stereoisomers it has, by Meno's count (lib/chem/isomers `isomersOf`, and
+`isomersOfGroups` where it has AND or OR groups;
+docs/WORKFLOWS-FOUNDATION.md); and each one's configuration, its SMILES and
+its drawing, on the drawing it was made from (*Each stands as the drawing
+stands*, below; chem/isomersDrawn, chem/fromSmiles `madeDrawn`). No plugin is needed (2027-01). The count runs
+in a worker (chem/decidingWorker), so the page is never held by it.
 
-What is asked for is what is given. The blocks sent say nothing else than
+- **Each stands as the drawing stands** (chem/isomersOnDrawing): every atom
+  where the chemist has it, and only the wedges changed, so that the set is
+  compared at a glance. A centre the drawing states keeps its marks on the
+  bonds they are on, turned where the isomer has it the other way; one left
+  open is marked as the layout marks one, by a wedge or an H drawn to carry it.
+  A double bond left open and drawn the other way has its smaller side turned
+  over about it; one drawn straight on is bent at each end, there and in
+  *Which stereoisomer?* alike. A bridge drawn across flat rings goes behind them where it was
+  in front, if the isomer has its bridgeheads so. Laid out anew only where that
+  cannot be: a double bond in a ring; a side that would
+  lie on something; a centre of a cage or chair seen in space, which its place
+  shows and no mark is put on; one that would not read back as that isomer, or
+  only by luck. Those laid out anew stand on one new drawing where they can,
+  alike among themselves; the others keep the chemist's. A metal keeps which of
+  its donors lie across from each other, there too, or is marked as one whose
+  arrangement is not given; its SMILES says it where the drawing does. What a plugin gives,
+  and a structure in no drawing, is laid out as before.
+- **What cannot be is left out, and said.** A ring system leaves some ways
+  of turning its centres no room: a bridgehead turned into its cage, a
+  small ring joined trans where it cannot close. Each rule and its ground is
+  in lib/chem/isomers and lib/chem/ringRoom. What is made says so on its
+  record (`stereoisomers_said`: "left out: a bridgehead turned into its
+  cage").
+- **What no drawing shows is not told apart, and said once.** A P or an As with a
+  hydrogen not drawn has two neighbours, and no wedge says which way round it
+  is: those that differ there alone are one drawing ("not told apart: the two
+  forms at P with a hydrogen, which no drawing shows").
+- **Too many is the number of stereoisomers** - and of ways to be written, 1024,
+  counted without the places that decide nothing by the structure's symmetry: a
+  peptide of ten leucines with one centre open has two.
+- **What is not known is kept, and said.** Where no rule tells whether a
+  stereoisomer holds - cyclohexene oxide's trans pair, a joining trans in
+  triquinacene's bowl of three rings - it is one of those
+  made, and the record says which and why ("not known to hold: 2, 3 of 3 (a
+  ring of three joined trans to a ring of six)").
+- **A structure given in a way its rings cannot take** - norbornane's
+  anhydride drawn trans - is set aside, saying so.
+- **None is tried in 3D by the step.** Whether a stereoisomer can be made in
+  3D is said where one is made: by *Conformers* and *3D structure*.
+
+**A plugin chosen for them does it instead.** Settings may name
+a plugin that fills the role `stereoisomers`. Where nobody has chosen, Meno
+does it, also with such a plugin added (`filledByMeno`, lib/roles/worker).
+Where one is chosen, it is asked first and alone, in the step, on the page's
+*3D structure* and in *Conformers*, and Meno counts none beside it: what is
+open is Meno's reading still, and which stereoisomers there are, their SMILES
+and their drawings are the plugin's (chem/openStereo `isomersByPlugin`;
+PLUGINS.md, `stereoisomers`). Where it is taken away, Meno does it, and the
+choice holds again once it is back; where it is chosen and not set up, the
+step says so and makes nothing. What a step made is signed by who made it.
+An answer given to a question before (*Ask*) stays given where the same
+stereoisomer's SMILES is written otherwise now (workflow/asked
+`answerRespelt`).
+
+Of a plugin, what is asked for is what is given. The blocks sent say nothing else than
 the configuration beside them (lib/chem/askedAs): a wavy bond at a centre
 given is sent plain, one beside a double bond plain with the double bond
 marked as of either, and the first block's name says which of the double
@@ -4996,10 +5111,9 @@ gave Z for E. What comes back is held to what was asked (`isAsAsked`):
 where a double bond or a centre came back the other way, or an open one
 with none - (4-methylcyclohexylidene)acetic acid's two, whose ring carbon
 and double bond decide only together - *Stereoisomers* sets the structure aside, whole, and
-says so, never the same drawing twice. A 3D structure and *Conformers*
-take from that answer only whether each can be made; which it is stays
-Meno's, and the search of its conformers is asked by a block marked the
-same way (chem/make3d `searchedFor`).
+says so, never the same drawing twice. The search of a stereoisomer's
+conformers is asked by a block marked the same way (chem/make3d
+`searchedFor`), whoever counted it.
 
 An axis's or a cumulated run's configuration is never given to the plugin
 in a stereoisomer's: the axes the drawing states, as Meno reads them from
@@ -5057,9 +5171,10 @@ those left open, *Generate*'s, and a SMILES pasted.
   past it. The page's *3D structure* and a *Conformers* step make the
   first 32 of one, as before.
 - **Time for one** (an option, 30 s unless changed): how long one
-  structure's stereoisomers may be looked for, each tried in 3D, before
-  it is set aside alone - a camphor's take some 10 s, its bridgeheads
-  left open, so 30 s is three of those; up to ten minutes, the most a
+  structure's stereoisomers may be looked for before it is set aside
+  alone. Meno's count is done well within it for all but the largest
+  structures; a plugin that tries each in 3D takes longer (a camphor's
+  some 10 s, its bridgeheads left open). Up to ten minutes, the most a
   step on structures drawn waits at once.
 - Its card's line says what it does with stereo left open and what each
   of its two numbers bounds ("Stereo left open: Every stereoisomer · at
@@ -5070,18 +5185,19 @@ those left open, *Generate*'s, and a SMILES pasted.
   drawing puts in an AND group (V3000's STERACn: both ways are present, a
   racemate) or an OR group (STERELn: one of the two, not known which) are
   known only relative to each other. Each such group is a structure's two
-  halves, as drawn and turned over; with G groups, 2^G. The toolkit turns
-  each group as a whole and tries each half in 3D, as it reads them in
-  the block; which halves there are, which is drawn, and what is said are
-  Meno's (Workspace/chem/groupHalves):
+  halves, as drawn and turned over; with G groups, 2^G. Meno's count
+  turns each group as a whole (`isomersOfGroups`); a plugin chosen to find
+  stereoisomers turns them as it reads them in the block, and tries each
+  half in 3D. Which halves there are, which is drawn, and what is said are
+  Meno's either way (Workspace/chem/groupHalves):
   - the half as drawn comes first, by Meno's own reading of the wedges;
   - a group is turned whole or not at all. One whose centre the drawing
     does not read, or that comes back turned in part, is made as drawn,
     said with its atom ("and1 is made as drawn: its configuration does not
     read at atom 2"), and none of its halves is called one;
   - a half that is the same compound as one made (a meso form whose two
-    centres are one group) is that one, nothing said; one that cannot be
-    made in 3D is said ("and1 turned over cannot be made in 3D"), never
+    centres are one group) is that one, nothing said; one a plugin cannot
+    make in 3D is said ("and1 turned over cannot be made in 3D"), never
     left out unseen;
   - a group that holds a bond is not turned there ("its and1 on a bond is
     made as drawn: a bond's configuration is not turned");
@@ -5100,9 +5216,8 @@ those left open, *Generate*'s, and a SMILES pasted.
   WORKSPACE.md, *Stage 2, as built*. How identity, and so *Remove duplicates*,
   takes a structure drawn with a group against the same drawn absolute is
   not changed here (foundation part 13).
-- **Words**: one the toolkit could not read, or make sense of, is set
-  aside in its name and words ("RDKit could not read it
-  (SANITIZE_PROPERTIES)"; before, "RDKit cannot make sense of it (...)").
+- **Words**: one that could not be read is set aside, naming Meno, whose
+  reading it is ("Meno could not read it").
 - **Made again from a drawing** (the page's *3D structure*, made anew):
   what the drawing leaves open is given the configuration the molecule
   made before has, read from its places by Meno - a centre's by the
@@ -5152,7 +5267,8 @@ is never drawn as open, and nothing is said of it.)
   atoms or fewer has none to give anyway.
 - **One definition, everywhere stereo is counted or made**: Meno leaves
   such a C=N out of what a structure leaves open (Workspace/chem/
-  openStereo), and names it to the plugin, whose enumeration holds it one
+  openStereo), so its count gives none for it; and it names it to a plugin
+  chosen to find stereoisomers, whose enumeration holds it one
   way while the rest are tried in 3D (the other way where nothing embeds
   so), then lets it go again (`stereoisomers`, `notEnumerated`). So
   *Stereoisomers* gives the guanidine two, *Generate*'s count of those
@@ -5796,10 +5912,40 @@ it.
   says so on the card, before the run, with the names there are, twelve of
   them and how many more - and the step does not run; of a number the
   *Descriptors* step works out (MW, logP), that it gives it. Nothing is said of
-  the names while nothing comes in yet, or while a step before it is to
-  run again: what will come in is not known then. A name of Meno's own
+  the names while nothing comes in yet. While a step before it is to run
+  first, only what is sure is said (workflow/comingIn): a number of
+  *Descriptors*' that no entry the chain starts from has and no step before
+  the Filter gives - "No entry has "MW": the Descriptors step gives it" -
+  so that it is not found out at the end of a long run. Any other name is
+  one a program or a model may give, and nothing is said of it; a *Tag*, a
+  *Filter*, a *Rank* and an *Energy window* hand their entries on as they
+  came, so behind those alone every name is known. A name of Meno's own
   that says something where no entry has one - a second imaginary
   frequency, why one failed - is never refused so.
+- **Every step told to read a property by its name says the same**
+  (workflow/comingIn `propertyNeeds`), in a Filter's words and with the same
+  limit: *Rank*'s and *Ensemble energy*'s value, a property they, an *Energy
+  window* or *Duplicates* group by, a *Merge*'s *One of each*, whose rows a
+  table of restraints holds, and an option taken from a property. Said where
+  no entry of any of its inputs has it, for its run keeps nothing then, or
+  refuses every entry.
+- **One rule finds a property by the name typed, in every step**
+  (lib/nodes/names, workflow/namesRead): the name as it stands first; else
+  whatever its capitals or as its head, where one of the entries' names alone
+  fits; where two do, the step does not run and asks which, in a Filter's
+  words. So a *Rank* by MW behind *Descriptors* ranks by `mw`. It holds for
+  what *Rank*, *Ensemble energy*, *Add* and *Barrier* take, what a step groups
+  or matches by, a *Merge*'s *One of each*, what a *Join* puts on,
+  whose rows a table of restraints holds, the rows of a table
+  *Measure* and *Mode on atoms* read, an *Energy diagram*'s *Levels by* and
+  *Joined by*, and an option taken from a property. Two inputs matched on a
+  property share one name, looked for among the entries of both. What comes
+  out names the property as the entries hold it, never a second one beside
+  it, and the step's line says which was read: "MW read as mw". A name that is
+  there as it is typed gives what it always gave, and nothing is said of it;
+  one that no entry has is said to be missing as it was typed, and an entry
+  that lacks what others have, by the name they hold. *Take frames* alone
+  keeps from its molecule the names as they are typed.
 - **A property against another of the same entry** (2026-10-30): "its"
   and a property's name, in place of a value, is that entry's own ("last
   end = its product": a saddle point kept where its path came down at the

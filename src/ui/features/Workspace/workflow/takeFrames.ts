@@ -21,9 +21,11 @@
  * says so, once.
  */
 import type { Property } from "../../../../lib/entry";
+import { nameRead } from "../../../../lib/nodes/names";
 import type { Molecule3D } from "../store/types";
 import { framesOf, nameOf, refinedFrame, REFINED_SAID, setEntries } from "./entries";
 import type { Outcome3D } from "./meno";
+import { readAs } from "./namesRead";
 
 export type Which = "highest" | "first" | "last" | "entry" | "around";
 
@@ -76,8 +78,8 @@ function ownOf(m: Molecule3D): Record<string, Property> | null {
   return f == null ? null : (m.properties[f] ?? null);
 }
 
-/** Of `molecules`, the frames `which` asks for, each a molecule of one geometry - each with the properties of its molecule `keep` names; or why none can be taken. */
-export function takeFrames(molecules: readonly Molecule3D[], which: Which, either = 1, keep: readonly string[] = []): Outcome3D {
+/** Of `molecules`, the frames `which` asks for, each a molecule of one geometry - each with the properties of its molecule `asked` names (each as every step reads a name typed: lib/nodes/names); or why none can be taken. */
+export function takeFrames(molecules: readonly Molecule3D[], which: Which, either = 1, asked: readonly string[] = []): Outcome3D {
   if (!molecules.length) return { ok: false, said: "Nothing came in" };
   if (which === "around" && !(Number.isInteger(either) && either >= 1)) return { ok: false, said: "Either side must be a whole number of frames, 1 or more" };
   const byEnergy = which === "highest" || which === "around";
@@ -122,6 +124,14 @@ export function takeFrames(molecules: readonly Molecule3D[], which: Which, eithe
   // (what each frame keeps from its molecule, where asked: as its molecule holds it - a frame's own kept where it holds the same
   //  name, counted; a name a molecule does not hold, said; nothing else of its molecule, whatever its molecule holds)
   const own = new Map(molecules.map((m) => [m.id, ownOf(m)] as const));
+  const theirOwn = [...own.values()].flatMap((values) => (values ? [values] : []));
+  const read: { typed: string; name: string }[] = [];
+  for (const typed of asked) {
+    const is = nameRead(typed, theirOwn);
+    if ("why" in is) return { ok: false, said: is.why };
+    read.push({ typed, name: is.name });
+  }
+  const keep = [...new Set(read.map(({ name }) => name))];
   const theirs = new Map<string, number>();
   const held = new Set<string>();
   // (each name, the molecules a frame was taken from that do not hold it: said, never passed over)
@@ -149,6 +159,6 @@ export function takeFrames(molecules: readonly Molecule3D[], which: Which, eithe
     ...keep.filter((name) => !held.has(name)).map((name) => ` · ${name} not on any molecule`),
     ...keep.filter((name) => held.has(name) && without.get(name)!.size).map((name) => ` · ${name} not on ${plural(without.get(name)!.size, "molecule")}`),
   ].join("");
-  const said = `${plural(kept.length, "frame")} of ${plural(molecules.length, "molecule")}: ${takeFramesHow(which, either, keep)}`;
+  const said = `${plural(kept.length, "frame")} of ${plural(molecules.length, "molecule")}: ${takeFramesHow(which, either, keep)}${readAs(read)}`;
   return { ok: true, holds: "molecules", kept, aside: [], said: `${refined ? `${said} (of ${refined === molecules.length ? "each" : plural(refined, "path search")}, its ${REFINED_SAID})` : said}${ties.join("")}${keeping}` };
 }

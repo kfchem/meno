@@ -4,7 +4,7 @@
  * (docs/ARCHITECTURE.md, *A structure edited in any page*). Each is a thread of its own either way. The app reads its files off the disk,
  * where a second copy costs nothing and a worker sooner there is all there is to gain: its build has no part in this.
  */
-import type { Plugin } from "vite";
+import type { Plugin, Rolldown } from "vite";
 
 /** How a module writes the address of a worker: the one way there is. A build takes that, left as it is, for a worker to be bundled whole, by itself. */
 const WORKER_WRITTEN = /new URL\("(\.[\w./-]*?(\w+)Worker\.ts)", import\.meta\.url\)/g;
@@ -13,15 +13,18 @@ const WORKER_WRITTEN = /new URL\("(\.[\w./-]*?(\w+)Worker\.ts)", import\.meta\.u
  * The workers that import the page's files. A file two of them share holds all that either calls of it, so each takes in more than it did
  * whole and answers its first question later: by 4 to 22 ms, for 385 to 505 kB gzipped that are not fetched for it.
  */
-export const SHARING: readonly string[] = ["builtin", "layout", "rewrite", "structures"];
+export const SHARING: readonly string[] = ["builtin", "layout", "pattern", "rewrite", "structures"];
 
 /**
- * The workers built whole, for one of four reasons. `little`: what it holds is under 31 kB gzipped, 5 ms of a line of 50 Mbit/s, and a
+ * The workers built whole, for one of five reasons. `little`: what it holds is under 31 kB gzipped, 5 ms of a line of 50 Mbit/s, and a
  * worker is not made later for that. `page`: every page would fetch two to five files more, cut where this worker too imports them, for 39
  * to 93 kB spared to the few that come to need it. `column`: what it shares is the column's, which most pages never fetch. `late`: it
- * imports modules that call for much it never runs, and would answer later by as long as its own file takes to come over that line, or longer.
+ * imports modules that call for much it never runs, and would answer later by as long as its own file takes to come over that line, or longer. `own`: three
+ * fifths of it are tables of numbers that nothing else on a page reads (some 200 of 327 kB, 111 kB gzipped in all), fetched as the first is asked.
+ * With one field of its two in it, 99 kB, it would have fetched 54 kB of its own sharing the page's files, and every page that shows a molfile
+ * 4 kB more in one file more, whether it minimises or not.
  */
-export const WHOLE: Readonly<Record<string, "little" | "page" | "column" | "late">> = {
+export const WHOLE: Readonly<Record<string, "little" | "page" | "column" | "late" | "own">> = {
   atomMap: "little",
   atomsShared: "late",
   cageTip: "page",
@@ -35,11 +38,13 @@ export const WHOLE: Readonly<Record<string, "little" | "page" | "column" | "late
   hydrogens: "little",
   identity: "page",
   menoFile: "little",
+  minimise: "own",
   occlusion: "little",
   pageConformers: "little",
   picture: "late",
   productsMap: "little",
   rounds: "little",
+  stereo: "page",
   superpose: "page",
   surface: "little",
 };
@@ -95,6 +100,57 @@ export const workersOfThesePages = (apart: readonly string[] = []): Plugin => ({
           for (const imported of next.imports) taken.add(imported);
         }
       }
+    }
+  },
+});
+
+/** Each worker of a build that makes all of them whole is in one of the two lists, so that a new one is decided on there too. */
+export const workersNamed: Plugin = {
+  name: "meno:workers-named",
+  enforce: "pre",
+  transform: {
+    filter: { id: { include: /\.tsx?$/, exclude: /\/node_modules\// }, code: /Worker\.ts/ },
+    handler(code) {
+      for (const [, , name] of code.matchAll(WORKER_WRITTEN)) if (!SHARING.includes(name) && !(name in WHOLE)) this.error(`${name}Worker is not named in vite.workers.ts`);
+    },
+  },
+};
+
+const scriptOf = (file: Rolldown.OutputAsset | Rolldown.OutputChunk): string => (file.type === "chunk" ? file.code : typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source));
+
+/** An address as Vite writes it in what it builds: of a file beside the module, and of a worker, which it wraps once more. */
+const PLAIN = /new URL\(([`"'])([\w./-]+)\1,\s*import\.meta\.url\)/.source;
+const ADDRESS = new RegExp(`new URL\\((?:\`\`\\s*\\+\\s*)?${PLAIN}\\.href(?:,\\s*\`\`\\s*\\+\\s*import\\.meta\\.url)?\\)|${PLAIN.replace("\\1", "\\3")}`, "g");
+
+/** Every address in the one form that the builds of other sites know: `new URL("x.js", import.meta.url)`. */
+export const addressesWritten: Plugin = {
+  name: "meno:addresses-written",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!file.fileName.endsWith(".js")) continue;
+      const code = scriptOf(file).replace(ADDRESS, (_, _q, wrapped?: string, _r?: string, plain?: string) => `new URL("${wrapped ?? plain}",import.meta.url)`);
+      if (file.type === "chunk") file.code = code;
+      else file.source = code;
+    }
+  },
+};
+
+/** `Worker` in a file that starts one: from another site than the page's, a browser starts none, so there it is a line made in the page that imports it (src/lib/work/workerWays.ts). */
+const FROM_ANYWHERE =
+  "const Worker=globalThis.Worker&&class extends globalThis.Worker{constructor(u,o){const{href,origin}=new URL(u);super(origin===self.origin?u:URL.createObjectURL(new Blob([`import ${JSON.stringify(href)}`],{type:`text/javascript`})),o)}};\n";
+
+/** The workers of these pages started wherever their files stand, another site than the page's too (docs/ARCHITECTURE.md, *A structure shown in any page*). Only the element's build has this, and not in the folder `bundled`, whose files another build takes: one knows a worker by the browser's own `Worker`. */
+export const workersFromAnywhere = (bundled: string): Plugin => ({
+  name: "meno:workers-from-anywhere",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!file.fileName.endsWith(".js") || file.fileName.startsWith(`${bundled}/`)) continue;
+      const code = scriptOf(file);
+      if (!code.includes("new Worker(new URL(")) continue;
+      if (file.type === "chunk") file.code = FROM_ANYWHERE + code;
+      else file.source = FROM_ANYWHERE + code;
     }
   },
 });

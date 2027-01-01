@@ -1,0 +1,63 @@
+import type { Row } from "../table";
+
+/** What is between N and the rest of the acid: the structure of the L form, drawn from its N ("" for what has no centre), and the locants of the side chain. */
+type Amino = { stem: string; /** Other than its stem and "e". */ acid?: string; side: string; locants: readonly string[]; n?: string; amide?: false; rule?: string; old?: true; /** Read after a hand only, its ring beside the acid's own chain. */ handed?: true };
+
+const COMMON = "P-103.1.1.1";
+const LESS = "P-103.1.1.2";
+const RING = ["1", "2", "3", "4", "5", "6"];
+
+/** Numbered from the acid's carbon; an atom on a carbon has its number, without it where it is the only one of its kind; a ring beside the chain has its own numbers, and the chain Greek letters (P-103.1.2, P-103.2.1). */
+const AMINO: Amino[] = [
+  { stem: "alanin", side: "C", locants: ["3"] },
+  { stem: "valin", side: "C(C)C", locants: ["3", "4", "4'"] },
+  { stem: "leucin", side: "CC(C)C", locants: ["3", "4", "5", "5'"] },
+  { stem: "isoleucin", side: "[C@@H](C)CC", locants: ["3", "", "4", "5"] },
+  { stem: "alloisoleucin", side: "[C@H](C)CC", locants: ["3", "", "4", "5"], rule: "P-103.1.3.2.2" },
+  { stem: "serin", side: "CO", locants: ["3", "O"] },
+  { stem: "threonin", side: "[C@@H](C)O", locants: ["3", "4", "O"] },
+  { stem: "allothreonin", side: "[C@H](C)O", locants: ["3", "4", "O"], rule: "P-103.1.3.2.2" },
+  { stem: "cystein", side: "CS", locants: ["3", "S"] },
+  { stem: "methionin", side: "CCSC", locants: ["3", "4", "", ""] },
+  { stem: "phenylalanin", side: "CC1=CC=CC=C1", locants: ["\u03b2", ...RING] },
+  { stem: "tyrosin", side: "CC1=CC=C(O)C=C1", locants: ["\u03b2", "1", "2", "3", "4", "O", "5", "6"] },
+  { stem: "tryptophan", acid: "tryptophan", side: "CC1=CNC2=CC=CC=C12", locants: ["\u03b2", "3", "2", "1", "", "7", "6", "5", "4", ""] },
+  { stem: "histidin", side: "CC1=CNC=N1", locants: ["\u03b2", "4", "5", "N\u03c4", "2", ""], n: "N\u03b1" },
+  { stem: "asparagin", side: "CC(=O)N", locants: ["3", "", "", "N4"], n: "N2" },
+  { stem: "glutamin", side: "CCC(=O)N", locants: ["3", "4", "", "", "N5"], n: "N2" },
+  { stem: "aspart", acid: "aspartic acid", side: "CC(=O)O", locants: ["3", "4", "", ""], amide: false },
+  { stem: "glutam", acid: "glutamic acid", side: "CCC(=O)O", locants: ["3", "4", "5", "", ""], amide: false },
+  { stem: "lysin", side: "CCCCN", locants: ["3", "4", "5", "6", "N6"], n: "N2" },
+  { stem: "arginin", side: "CCCNC(=N)N", locants: ["3", "4", "5", "N\u03b4", "", "", "N\u03c9"], n: "N\u03b1" },
+  { stem: "ornithin", side: "CCCN", locants: ["3", "4", "5", "N5"], n: "N2", rule: LESS },
+  { stem: "citrullin", side: "CCCNC(=O)N", locants: ["3", "4", "5", "N5", "", "", ""], n: "N2", rule: LESS },
+  { stem: "homoserin", side: "CCO", locants: ["3", "4", "O"], rule: LESS },
+  { stem: "homocystein", side: "CCS", locants: ["3", "4", "S"], rule: LESS },
+  { stem: "norvalin", side: "CCC", locants: ["3", "4", "5"], rule: "P-103.1.1.3", old: true },
+  { stem: "norleucin", side: "CCCC", locants: ["3", "4", "5", "6"], rule: "P-103.1.1.3", old: true },
+  // (without a hand "phenylglycine" is glycine with a phenyl group, on nitrogen or carbon)
+  { stem: "cyclohexylglycin", side: "C1CCCCC1", locants: RING, rule: "P-103.1.1.3", old: true, handed: true },
+  { stem: "phenylglycin", side: "C1=CC=CC=C1", locants: RING, rule: "P-103.1.1.3", old: true, handed: true },
+];
+
+const GREEK = /\u03b2/;
+const rows = (stem: string, acid: string, rule: string, old: boolean | undefined, amide: boolean, made: (end: string) => { structure: string; locants: string[] }): Row[] => {
+  const row = (word: string, by: string, end: string, more: Partial<Row> = {}): Row => ({ word, kind: "functional", ...made(end), amino: true, rule: by, status: old ? "read" : "general", source: "read", ...more });
+  return [row(acid, rule, "O"), row(`${stem}at(e)`, "P-103.2.6", "O", { ester: true }), ...(amide ? [row(`${stem}amide`, "P-103.2.7", "N")] : [])];
+};
+
+/** The amino acids by their own names, their esters and amides (P-103). No word here is said to be a preferred one: the rules say none (P-100). */
+export const AMINO_ACIDS: Row[] = [
+  ...AMINO.flatMap(({ stem, acid = `${stem}e`, side, locants, n = "N", amide = true, rule = COMMON, old, handed }) =>
+    rows(stem, acid, rule, old, amide, (end) => ({
+      structure: `N[C@@H](${side})C(=O)${end}`,
+      // (the N of the amide is N1, and then the other is N2)
+      locants: [end === "N" && n === "N" ? "N2" : n, GREEK.test(locants[0]) || handed ? "\u03b1" : "2", ...locants, "", "", end === "N" ? "N1" : ""],
+    })).map((r) => (handed ? { ...r, handed } : r)),
+  ),
+  ...rows("glycin", "glycine", COMMON, false, true, (end) => ({ structure: `NCC(=O)${end}`, locants: [end === "N" ? "N2" : "N", "2", "", "", end === "N" ? "N1" : ""] })),
+  ...rows("sarcosin", "sarcosine", LESS, false, false, (end) => ({ structure: `CNCC(=O)${end}`, locants: ["", "N", "2", "", "", ""] })),
+  ...rows("beta-alanin", "beta-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
+  ...rows("\u03b2-alanin", "\u03b2-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
+  ...rows("prolin", "proline", COMMON, false, true, (end) => ({ structure: `N1CCC[C@H]1C(=O)${end}`, locants: ["1", "5", "4", "3", "2", "", "", end === "N" ? "N" : ""] })).map((r) => (r.word === "prolinamide" ? r : { ...r, also: { N: "1" } })),
+];

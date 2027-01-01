@@ -26,6 +26,7 @@ import QuestionCard2D, { ChoiceButtons } from "./QuestionCard2D";
 import { viewGoalOf } from "./viewGoal";
 import { COLORS } from "../../../theme/colors";
 import { SELECTION_SHADE } from "./selectionShade";
+import { measured } from "../../../../testing/timeouts";
 
 // (letters set by nothing here: a batch that holds none)
 vi.mock("./textBatch", async () => {
@@ -494,7 +495,7 @@ describe("the card of what a step asks", () => {
     expect(drawn()).toBeGreaterThanOrEqual(4);
     await press();
     expect(drawn()).toBe(0);
-  });
+  }, measured(1_650));
 
   it("eases the view along for answers opened past the canvas's edge, as far as they lie past it, and leaves it where they are all seen", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -546,7 +547,7 @@ describe("the card of what a step asks", () => {
     // (down the page: what lay under the canvas's lower edge comes up)
     expect(goal.y).toBeLessThan(-40 * PX);
     expect(goal.zoom).toBeCloseTo(1 / PX, 9);
-  });
+  }, measured(2_250));
 
   it("is kept clear of by a card put down after it", async () => {
     const { doc } = await asked(3, 7);

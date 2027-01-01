@@ -13,26 +13,26 @@
  * turned.
  */
 import { pairingIn3d, pairsOf } from "../../../../lib/chem/arrangement";
-import type { IdentityInput } from "../../../../lib/chem/identity";
+import { identityKey, tellingTogether, type IdentityInput } from "../../../../lib/chem/identity";
 import { identitiesAsked } from "./identityOff";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
-import type { ConfiguredAxis, ConfiguredRun } from "../../../../lib/chem/perception/stereo/configuration";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readIn } from "./drawing";
 import type { Conformers } from "../../../../lib/roles/client";
+import type { WriterModel } from "../../../../lib/chem/molWriter";
 import type { Model } from "../store/types";
 import { arrangementMarked } from "../utils/arrangement";
 import { facesShown } from "./facesDrawn";
 import { identityInputOf } from "./identityOf";
 import { placesSaid, type StructurePlace } from "./placesSaid";
-import { cisAt, senseAt } from "../../../../lib/chem/perception/stereo/from3d";
+import { senseAt } from "../../../../lib/chem/perception/stereo/from3d";
 import { inSmallRing } from "../../../../lib/chem/perception/stereo/candidates";
 import { movingCN } from "../../../../lib/chem/perception/stereo/movingCN";
 import { symmetryOrbits } from "../../../../lib/layout/canonical";
-import { sideOfLine, torsionSense } from "../../../../lib/chem/perception/stereo/geometry";
+import { axisHeld, elementsAsked, placeOf, runHeld, type AskedElement } from "./heldAsAsked";
 
 /** A drawing seen in a mirror: each wedge turned over (up for down), each depth turned (a cage drawn in perspective). */
-export function mirroredPart(part: Model): Model {
+export function mirroredPart<M extends WriterModel>(part: M): M {
   return {
     ...part,
     atoms: part.atoms.map((a) => (a.z != null ? { ...a, z: -a.z } : a)),
@@ -137,28 +137,40 @@ export function hasConfiguration(c: Pick<Conformers, "frames">, part: Model, iso
  * asked and not made in 3D is said, never passed by: a bridgehead N whose given sense the toolkit drops (Troeger's base's).
  */
 export function notKept(c: Pick<Conformers, "frames">, part: Model, isomer: IsomerConfiguration): StructurePlace[] | null {
-  const { input } = identityInputOf(part);
-  const own = withConfiguration(input, isomer);
+  return elementsOf(part, isomer)?.flatMap((x) => (c.frames.every((f) => x.held(f)) ? [] : [x.place])) ?? null;
+}
+
+/**
+ * All that is asked of the conformers of a stereoisomer drawn as `part` (chem/heldAsAsked `elementsAsked`), its atoms by their place in the
+ * drawing; null where `isomer` names an atom or a bond the structure has not. A wedge at a centre that is none - two methyls of one carbon,
+ * one on a wedge and one on a hash, a cyclohexanol's OH - asks nothing: either way round is the same molecule (`tellsNothing`).
+ */
+export function elementsOf(part: Model, isomer: IsomerConfiguration): AskedElement[] | null {
+  const own = withConfiguration(identityInputOf(part).input, isomer);
   if (!own) return null;
-  const at = (f: number[], i: number) => [f[3 * i], f[3 * i + 1], f[3 * i + 2]];
-  const out: StructurePlace[] = [];
-  own.atoms.forEach((a, i) => {
-    if (!a.tetra) return;
-    const t = a.tetra;
-    const kept = c.frames.every((f) => {
-      const [u, v, w] = t.neighbours.slice(0, 3).map((n) => at(f, n));
-      return senseAt(at(f, i), [u, v, w]) === t.volume;
-    });
-    if (!kept) out.push({ of: "atom", atoms: [i] });
-  });
-  own.bonds.forEach((b) => {
-    const st = b.stereo;
-    if (!st) return;
-    if (!c.frames.every((f) => (cisAt(at(f, b.a), at(f, b.b), at(f, st.refs[0]), at(f, st.refs[1])) === true) === st.cis)) out.push({ of: "double bond", atoms: [b.a, b.b] });
-  });
-  // (an axis's and a run's, Meno's own: read from each frame's torsion about them)
-  for (const x of isomer.axes ?? []) if (!c.frames.every((f) => axisHeld(f, x))) out.push({ of: "axis", atoms: [...x.atoms] });
-  for (const x of isomer.cumulated ?? []) if (!c.frames.every((f) => runHeld(f, x))) out.push({ of: "cumulated double bonds", atoms: [...x.atoms] });
+  // (with the axes and runs chosen of it, which tell the two sides of a centre between them apart)
+  const none = tellsNothing({ ...own, axes: [...(own.axes ?? []), ...(isomer.axes ?? [])], cumulated: [...(own.cumulated ?? []), ...(isomer.cumulated ?? [])] });
+  return elementsAsked(none.size ? { ...own, atoms: own.atoms.map((a, i) => (none.has(i) ? { ...a, tetra: undefined } : a)) } : own, isomer);
+}
+
+/**
+ * The centres of `own` given a configuration that says nothing, by place: two of their neighbours alike, and the structure's identity the same
+ * without it - and without those of all the others that are so (lib/chem/identity `tellingTogether`).
+ */
+function tellsNothing(own: IdentityInput): Set<number> {
+  const out = new Set<number>();
+  if (!own.atoms.some((a) => a.tetra)) return out;
+  // (alike by constitution: the configuration itself told one from the other)
+  const { orbit } = symmetryOrbits({ atoms: own.atoms.map((a) => ({ ...a, tetra: undefined })), bonds: own.bonds.map((b) => ({ ...b, stereo: undefined })) });
+  const alike = own.atoms.flatMap((a, i) => (a.tetra && new Set(a.tetra.neighbours.map((n) => (n < 0 ? -1 : orbit[n]))).size < a.tetra.neighbours.length ? [i] : []));
+  if (!alike.length) return out;
+  try {
+    const key = identityKey(own);
+    for (const i of alike) if (identityKey({ ...own, atoms: own.atoms.map((a, k) => (k === i ? { ...a, tetra: undefined } : a)) }) === key) out.add(i);
+  } catch {
+    // (an identity that cannot be worked out tells of none: every centre is asked, as drawn)
+  }
+  for (const i of tellingTogether(own, [...out])) out.delete(i);
   return out;
 }
 
@@ -203,13 +215,6 @@ export function sidesNotGiven(part: Model): [number, number][] {
     return stereo || inSmallRing(input, k) || !twoSided(a, b) || !twoSided(b, a) ? [] : [[a, b]];
   });
 }
-
-/** A frame's place of atom `i`. */
-const placeOf = (f: readonly number[], i: number): [number, number, number] => [f[3 * i], f[3 * i + 1], f[3 * i + 2]];
-/** Whether a frame has an axis's configuration (`ConfiguredAxis`): the torsion of its refs about it of its sense - the core's torsion, identity's (geometry `torsionSense`). */
-const axisHeld = (f: readonly number[], x: ConfiguredAxis) => torsionSense(placeOf(f, x.refs[0]), placeOf(f, x.atoms[0]), placeOf(f, x.atoms[1]), placeOf(f, x.refs[1])) === x.sense;
-/** Whether a frame has a run's cis or trans (`ConfiguredRun`): its refs on one side of the line of its ends, or on two - the core's rule for a double bond (geometry `sideOfLine`). */
-const runHeld = (f: readonly number[], x: ConfiguredRun) => sideOfLine(placeOf(f, x.atoms[0]), placeOf(f, x.atoms[1]), placeOf(f, x.refs[0]), placeOf(f, x.refs[1])) > 0 === x.cis;
 
 /**
  * Of conformers made of a stereoisomer that gives an axis, an odd run, or a centre of three bonds and a lone pair its configuration -

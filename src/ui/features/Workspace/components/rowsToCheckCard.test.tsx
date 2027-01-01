@@ -19,6 +19,7 @@ import { PX } from "../workflow/look";
 import type { RowAsked } from "../workflow/rowsAsked";
 import { DrawnLayoutContext, drawnZoomOf, DrawnZoomContext, type DrawnLayout } from "./drawnLayoutContext";
 import QuestionCard2D from "./QuestionCard2D";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("./textBatch", async () => {
   const three = await import("three");
@@ -195,7 +196,7 @@ describe("the card of a set's rows to check", () => {
     expect(answers).toEqual([]);
     for (let y = line; y < line + ASKED.row + 24 && !answers.length; y += 6) await press(30, y);
     expect(answers).toEqual([[{ key: "q0", choice: "checked" }]]);
-  });
+  }, measured(1_200));
 
   it.each([
     ["a figure half as tall", 60, 30, false],

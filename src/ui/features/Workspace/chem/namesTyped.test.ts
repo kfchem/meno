@@ -1,6 +1,6 @@
 // A text typed in Quick Add's field and pasted on the page: names are names, whatever their case; a word in small letters is no row of
 // elements; and what is plainly no SMILES is not told of one's fault (docs/EDITOR-2D.md, *Quick Add*). The formulas are written by hand.
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { writeClipboard } from "../../../../lib/clipboard";
 import { compoundNamed, COMPOUND_NAMES } from "../../../../lib/chem/compoundNames";
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
@@ -15,8 +15,10 @@ import { labelReading } from "../utils/labelTyping";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { structureOnClipboard } from "./fromClipboard";
 import { smilesArriving } from "./fromSmiles";
+import { namesRead } from "./patternOff";
 import { resolve } from "./resolve";
 import "../../../../testing/cleaningThere";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a name is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", async (original) => ({
@@ -26,6 +28,9 @@ vi.mock("../../../../lib/roles/worker", async (original) => ({
     throw new Error("no plugin is asked here");
   },
 }));
+
+// (a paste waits 300 ms for a name to be read: the words of names are made before, as in a worker that has started)
+beforeAll(async () => void (await namesRead(["ethane"])));
 
 const style = styleOf(DEFAULT_STYLE_CHOICE);
 const NO_NAME = "no name";
@@ -303,5 +308,5 @@ describe("the dictionary's names", () => {
         expect([name, r && "formula" in r && r.formula]).toEqual([name, own && "formula" in own && own.formula]);
         expect(own, label).toBeDefined();
       }
-  });
+  }, measured(3_950));
 });

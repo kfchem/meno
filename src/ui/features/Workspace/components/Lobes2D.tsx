@@ -11,15 +11,16 @@
  * leaves with it (./besideDrawing).
  */
 import * as THREE from "three";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { turnable } from "../../../../lib/chem/orbitals";
+import { ORBITAL_SHADE, turnable } from "../../../../lib/chem/orbitals";
 import { sameRef } from "../../../../lib/chem/reference";
 import { isFree, orbitalsOf, type Relation } from "../../../../lib/chem/relation";
 import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
+import { DURATION, TAU, easeOut, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import { RelationGroup } from "../presenting/AwayGroup";
 import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { useEditor, useEditorStore } from "../store";
@@ -34,6 +35,7 @@ import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { pressSelects } from "../utils/pressSelects";
 import { relationLevels, useRelationsGoing } from "./besideDrawing";
+import { relationLook, useMarks, type Marks } from "./markPresence";
 import { useConversationLit } from "./conversationLit";
 import { pairMiddles, ThinStrokes, thinStroke, widensAbout } from "./drawnInk";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -116,16 +118,29 @@ export default function Lobes2D() {
   const bonds = useEditor((s) => s.model.bonds);
   const going = useRelationsGoing(bonds);
   const left = going.relations.length ? orbitalsOf(going.relations) : NO_ORBITALS;
+  // (those put down, gone or changed by themselves: utils/markPresence. One carried from Quick Add is seen already)
+  const carried = useRef(false);
+  const marks = useMarks("relation", relations, relationLook, { from: () => (carried.current ? 1 : null), own: () => [ORBITAL_SHADE] });
+  useLayoutEffect(() => void (carried.current = !!draft), [draft]);
   return (
     <>
-      {orbitals.length > 0 && <Lobes orbitals={orbitals} draft={draft} />}
+      {orbitals.length > 0 && <Lobes orbitals={orbitals} draft={draft} marks={marks} />}
       {left.length > 0 && <LobesLeaving orbitals={left} bonds={going.bonds} />}
+      {marks.gone.map(({ key, item, strength }) => (isOrbital(item) ? <LobeWas key={key} orbital={item} bonds={bonds} strength={strength} /> : null))}
     </>
   );
 }
 
+const isOrbital = (r: Relation) => r.kind === "orbital";
+
+/** An orbital gone, or as it was till it was changed, `strength` strong, on its atom or bond still (`LobesLeaving`). */
+function LobeWas({ orbital, bonds, strength }: { orbital: Relation; bonds: Parameters<typeof orbitalShapes>[2]; strength: number }) {
+  const these = useMemo(() => [orbital], [orbital]);
+  return <LobesLeaving orbitals={these} bonds={bonds} at={strength} />;
+}
+
 /** The orbitals of the structures leaving the page, as large and as strong as those are drawn: nothing of them takes the pointer. */
-function LobesLeaving({ orbitals, bonds }: { orbitals: readonly Relation[]; bonds: Parameters<typeof orbitalShapes>[2] }) {
+function LobesLeaving({ orbitals, bonds, at = 1 }: { orbitals: readonly Relation[]; bonds: Parameters<typeof orbitalShapes>[2]; at?: number }) {
   const { atoms, layout, opts, growing, held, faded } = useDrawnLayout();
   const { camera } = useThree();
   const thin = useMemo(() => new ThinStrokes(), []);
@@ -137,7 +152,7 @@ function LobesLeaving({ orbitals, bonds }: { orbitals: readonly Relation[]; bond
     <group>
       {drawn.map((d, i) => {
         const { k, strength } = levelOf(d.orbital);
-        return <LobesInked key={d.orbital.id} d={d} z={Z + i * Z_STEP} ink={opts.bondColor ?? COLORS.bond} width={opts.lineWidthPx * k} thin={thin} strength={strength} />;
+        return <LobesInked key={d.orbital.id} d={d} z={Z + i * Z_STEP} ink={opts.bondColor ?? COLORS.bond} width={opts.lineWidthPx * k} thin={thin} strength={strength * at} />;
       })}
     </group>
   );
@@ -152,7 +167,7 @@ function LobesInked({ d, z, ink, width, thin, strength }: { d: OrbitalDrawn; z: 
   );
 }
 
-function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: OrbitalDraft | null }) {
+function Lobes({ orbitals, draft, marks }: { orbitals: readonly Relation[]; draft: OrbitalDraft | null; marks: Marks<Relation> }) {
   const store = useEditorStore();
   const { atoms, bonds, layout, opts, growing, held: unlettered, faded } = useDrawnLayout();
   const { camera, gl, invalidate } = useThree();
@@ -227,13 +242,13 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
   useEffect(() => showOrbitals(store, drawn.filter((d) => d.orbital.id !== DRAFT_ORBITAL).map((d) => ({ id: d.orbital.id, points: d.lobes.map((l) => l.middle) }))), [store, drawn]);
 
   // how far each one's light, shade and handle are in view
-  const levels = useRef(new Map<number, { lit: number; chosen: number; said: number }>());
+  const levels = useRef(new Map<number, { lit: Level; chosen: Level; said: Level }>());
   const [dragging, setDragging] = useState<number | null>(null);
   const thin = useMemo(() => new ThinStrokes(), []);
   const dpr = useThree((s) => s.viewport.dpr);
   useFrame((_, dt) => {
     thin.at(1 / Math.max((camera as THREE.OrthographicCamera).zoom * dpr, 1e-6));
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     let changed = false;
     const toward = (was: number, to: number) => {
       if (was === to) return was;
@@ -255,8 +270,10 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
       }
       s.phase = toward(s.phase, r.shape?.swapped ? 0 : 1);
       s.there = toward(s.there, r.id === DRAFT_ORBITAL ? PALE : 1);
-      const l = levels.current.get(r.id) ?? { lit: 0, chosen: 0, said: 0 };
-      levels.current.set(r.id, { lit: toward(l.lit, hovered === r.id || dragging === r.id || chosen.has(r.id) ? 1 : 0), chosen: toward(l.chosen, chosen.has(r.id) ? 1 : 0), said: toward(l.said, litNow.has(r.id) ? 1 : 0) });
+      const l = levels.current.get(r.id) ?? { lit: restingAt(0), chosen: restingAt(0), said: restingAt(0) };
+      levels.current.set(r.id, l);
+      const goes = [levelStep(l.lit, hovered === r.id || dragging === r.id || chosen.has(r.id) ? 1 : 0, dt), levelStep(l.chosen, chosen.has(r.id) ? 1 : 0, dt), levelStep(l.said, litNow.has(r.id) ? 1 : 0, dt)];
+      if (goes.some(Boolean)) changed = true;
     }
     if (changed) {
       setTick((t) => t + 1);
@@ -325,14 +342,16 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
     });
   };
 
-  const handled = hovered != null || dragging != null || [...levels.current.values()].some((l) => l.lit > 0);
+  const handled = hovered != null || dragging != null || [...levels.current.values()].some((l) => l.lit.at > 0);
   const zoom = useDrawnZoom((z) => (handled ? z : 1));
   const handle = HANDLE_PX / Math.max(zoom, 1e-6);
   return (
     <group>
       {drawn.map((d, i) => {
-        const l = levels.current.get(d.orbital.id) ?? { lit: 0, chosen: 0, said: 0 };
-        const { k, strength } = levelOf(d.orbital);
+        const seen = levels.current.get(d.orbital.id);
+        const l = { lit: seen?.lit.at ?? 0, chosen: seen?.chosen.at ?? 0, said: seen?.said.at ?? 0 };
+        const { k, strength: with_ } = levelOf(d.orbital);
+        const strength = with_ * (marks.wayIn(d.orbital.id)?.strength ?? 1);
         return (
           <RelationGroup key={d.orbital.id} r={d.orbital} model={model}>
             <LobesOf
@@ -342,6 +361,7 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
               width={opts.lineWidthPx * k}
               thin={thin}
               phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
+              color={marks.paints(d.orbital.id)?.[0].color}
               there={(shownBy.current.get(d.orbital.id)?.there ?? 1) * strength}
               light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen) * strength}
               chosen={chosen.has(d.orbital.id)}
@@ -383,6 +403,7 @@ function LobesOf({
   width,
   thin,
   phase,
+  color,
   there,
   light,
   chosen,
@@ -401,6 +422,8 @@ function LobesOf({
   thin: ThinStrokes;
   /** How far its first phase is the one filled: one, or none as its phases are swapped; between, as they are on their way. */
   phase: number;
+  /** Its first phase's colour, on its way to its own (utils/markPresence). */
+  color?: string;
   /** How strongly it shows: whole, or paler on its way from Quick Add, when the pointer takes nothing of it. */
   there: number;
   light: number;
@@ -425,7 +448,7 @@ function LobesOf({
           {/* (the depth it leaves keeps it one shade where the two lobes' light meets, at the atom) */}
           <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={light} depthFunc={THREE.LessDepth} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
-        <Inked d={d} made={made} ink={ink} width={width} thin={thin} phase={phase} there={there} />
+        <Inked d={d} made={made} ink={ink} width={width} thin={thin} phase={phase} color={color} there={there} />
         {r.id !== DRAFT_ORBITAL && (
           <mesh
             name={`orbital-${r.id}`}
@@ -487,9 +510,9 @@ function useLobes(d: OrbitalDrawn, width: number): Made {
   return made;
 }
 
-/** An orbital's fills and lines, `phase` of the way to its first phase filled, as strong as `there`. */
-function Inked({ d, made, ink, width, thin, phase, there = 1 }: { d: OrbitalDrawn; made: Made; ink: string; width: number; thin: ThinStrokes; phase: number; there?: number }) {
-  const r = d.orbital;
+/** An orbital's fills and lines, `phase` of the way to its first phase filled, as strong as `there` - its first phase in `color`, on its way to its own. */
+function Inked({ d, made, ink, width, thin, phase, color, there = 1 }: { d: OrbitalDrawn; made: Made; ink: string; width: number; thin: ThinStrokes; phase: number; color?: string; there?: number }) {
+  const r = color ? { ...d.orbital, color } : d.orbital;
   // (each lobe as it is with its first phase filled, and as it is with its phases swapped: one over the other while they change)
   const looks = d.lobes.map((l) => {
     const plain = { ...r, shape: { ...r.shape, swapped: undefined } };

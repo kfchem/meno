@@ -174,20 +174,20 @@ describe("molecules joined as conformers", () => {
   it("are not joined where a stereoisomer is not told, left unspecified, or they are made unlike: each said in its own plain sentence", async () => {
     // (the plugin gives an error of its own for a molecule: its words after the sentence, by its name)
     const told = "Not joined as conformers: the stereoisomer of one of the selected molecules could not be worked out.";
-    const erring: Asker = { plugin: "invented", version: "1.0.0", name: "Invented Stereo", ask: async (blocks) => blocks.map(() => ({ error: "made-up failure" }) as never) };
-    expect(await notOneCompound(placed, erring)).toBe(`${told} Invented Stereo: made-up failure`);
+    const erring: Asker = { plugin: "invented", version: "1.0.0", name: "Invented Stereo", ask: async (blocks) => blocks.map(() => ({ error: "Invented Stereo: made-up failure" }) as never) };
+    expect(await notOneCompound(placed, erring)).toBe(`${told} Invented Stereo: made-up failure.`);
     forgetStereo();
     // (it could not be asked at all: what went wrong, by its name)
-    const failing: Asker = { plugin: "invented", version: "1.0.0", name: "Invented Stereo", ask: async () => Promise.reject(new Error("made-up crash")) };
-    expect(await notOneCompound(placed, failing)).toBe(`${told} Invented Stereo: made-up crash`);
+    const failing: Asker = { plugin: "invented", version: "1.0.0", name: "Invented Stereo", ask: async () => Promise.reject(new Error("Invented Stereo: made-up crash")) };
+    expect(await notOneCompound(placed, failing)).toBe(`${told} Invented Stereo: made-up crash.`);
     forgetStereo();
-    // (it gave no answer for the molecule: no words of its own, the sentence alone)
+    // (it gave no answer for the molecule: said so)
     const silent: Asker = { plugin: "invented", version: "1.0.0", name: "Invented Stereo", ask: async () => [] };
-    expect(await notOneCompound(placed, silent)).toBe(told);
+    expect(await notOneCompound(placed, silent)).toBe(`${told} Invented Stereo gave no answer for this molecule.`);
     forgetStereo();
-    // (an element whose configuration the geometry leaves open)
-    const open: Asker = { plugin: "invented", version: "1.0.0", ask: async (blocks) => blocks.map(() => ({ elements: [{ kind: "centre", atoms: [0], specified: false }], key: "A" }) as never) };
-    expect(await notOneCompound(placed, open)).toBe("Not joined as conformers: one of the selected molecules has a stereocentre or double bond left unspecified.");
+    // (an element whose configuration it leaves open)
+    const open: Asker = { plugin: "invented", version: "1.0.0", name: "Invented Stereo", ask: async (blocks) => blocks.map(() => ({ elements: [{ kind: "centre", atoms: [0], specified: false }], key: "A" }) as never) };
+    expect(await notOneCompound(placed, open)).toBe("Not joined as conformers: in one of the selected molecules, Invented Stereo does not tell the configuration of a stereocentre.");
     forgetStereo();
     // (made unlike: two calculations; energies from two sources; stereo labels that differ)
     const withCalc = (method: string) => placed.map((m) => ({ ...m, calc: { program: "invented", method } as never }));

@@ -8,11 +8,11 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { CHAIN_EASE, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { traceEndedBy } from "../utils/press";
 import { cellOf, cellsWithin, type Honeycomb } from "../utils/honeycomb";
-import { useDragLines, type DragLine } from "./dragLines";
-import { useDrawnLayout } from "./drawnLayoutContext";
-import { devicePx, thinLine } from "../pageGl/units";
+import { setLinePoints } from "../utils/linePoints";
 import { trailShown } from "../utils/chain";
-import { follow } from "../../../theme/motion";
+import { follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
+import { markStrength } from "../utils/markPresence";
 import { pageLength } from "../utils/pageScale";
 import { useHost } from "../../../../lib/page/host";
 
@@ -26,15 +26,22 @@ const HEAD_TAU = 0.05 * CHAIN_EASE;
 const STRENGTH = 0.32;
 /** A guide's width, in page pixels. */
 const LINE_PX = 1.2;
+/** How strongly the trail is shown: fainter than what is moved or drawn out (components/blueMark), for it holds nothing. */
+const TRAIL_STRENGTH = 0.35;
 const easeOut = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
+
+/** The honeycomb's middle as it folds: `left` of it left, 1 to 0, on its way from the chain's end to where the chain started. */
+export function foldingAt(end: { x: number; y: number }, start: { x: number; y: number }, left: number): { x: number; y: number } {
+  const k = easeOut(left);
+  return { x: start.x + (end.x - start.x) * k, y: start.y + (end.y - start.y) * k };
+}
 
 /**
  * The honeycomb a chain is traced on (utils/chain), while it is: opening
  * out from where the chain starts, lines of the drawing's own lengths and
  * angles, fading with the distance from the chain's end, and folding back
- * into the start once it is done; and the trail the pointer leaves, in the
- * look of whatever is drawn out (components/dragLines), so that a loop drawn
- * for a ring can be seen.
+ * into the start once it is done; and the trail the pointer leaves, faintly
+ * and as thin as a line can be, so that a loop drawn for a ring can be seen.
  *
  * It also leads a chain traced with the button up (`extend.tracing`): the
  * pointer's moves go to it, a click ends it, and Escape - or the other
@@ -46,8 +53,29 @@ export default function ChainGuide2D() {
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const mesh = useRef<THREE.Mesh>(null!);
-  const lineWidthWorld = useDrawnLayout().opts.lineWidthPx;
-  const marks = useDragLines();
+  // (how far open it was as the chain was done)
+  const foldsFrom = useRef(1);
+  // (how much of the trail is left, 1 to 0, once the chain is done)
+  const trailLeft = useRef(restingAt(1));
+  const trailLine = useMemo(() => {
+    const line = new THREE.Line(
+      new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: TRAIL_STRENGTH, depthWrite: false, toneMapped: false }),
+    );
+    line.name = "chain trail";
+    line.frustumCulled = false;
+    line.visible = false;
+    // (never in the way of a press)
+    line.raycast = () => {};
+    return line;
+  }, []);
+  useEffect(
+    () => () => {
+      trailLine.geometry.dispose();
+      (trailLine.material as THREE.Material).dispose();
+    },
+    [trailLine],
+  );
   const chain = extend.active && extend.stroke?.kind === "chain" ? extend.stroke.chain : undefined;
   // the honeycomb as it was last shown: kept to fold away once the chain is done
   const shown = useRef<{ honeycomb: Honeycomb; head: { x: number; y: number }; open: number } | null>(null);
@@ -128,7 +156,7 @@ export default function ChainGuide2D() {
   }, [strokeUnderWay, store, invalidate, host]);
 
   useFrame((_, dt) => {
-    const step = Math.min(dt, 1 / 30);
+    const step = frameStep(dt);
     const L0 = chain?.honeycomb.length ?? NOMINAL_BOND_LENGTH;
     let movingHead = false;
     let s = shown.current;
@@ -144,12 +172,19 @@ export default function ChainGuide2D() {
       s.open = Math.max(0, s.open - step / FOLD_S);
     }
     shown.current = s && s.open > 0 ? s : null;
-    // the trail: where the pointer has been, to where it is
+    // the trail: where the pointer has been
     const trail = chain ? trailShown(chain.trail) : [];
-    const path = trail.length > 1 && extend.pointer ? [...trail, extend.pointer] : [];
-    const lines = path.slice(1).map((p, i): DragLine => [path[i], p]);
-    const pen = thinLine(lineWidthWorld, devicePx((camera as { zoom?: number }).zoom || 1, gl.getPixelRatio()));
-    if (marks.frame(lines, pen, dt, path.length ? [path[0], path[path.length - 1]] : [])) invalidate();
+    if (trail.length > 1) {
+      setLinePoints(trailLine.geometry, trail, -0.03);
+      trailLine.visible = true;
+      trailLeft.current = restingAt(1);
+    } else if (trailLine.visible) {
+      // (the chain done: it goes as the page's marks do, where it was)
+      levelStep(trailLeft.current, 0, dt);
+      trailLine.visible = trailLeft.current.at > 0;
+      invalidate();
+    }
+    (trailLine.material as THREE.Material).opacity = TRAIL_STRENGTH * markStrength(trailLeft.current.at);
     if (!shown.current) {
       mesh.current.visible = false;
       return;
@@ -158,7 +193,9 @@ export default function ChainGuide2D() {
     // (its bonds as long as the honeycomb's: a structure's shown magnified, as large)
     const L = honeycomb.length;
     // it opens out from where the chain started, and folds back into it
-    const centre = chain ? head : honeycomb.origin;
+    //  (its middle going there from the chain's end as it folds, not at once)
+    if (chain) foldsFrom.current = open;
+    const centre = chain ? head : foldingAt(head, honeycomb.origin, open / foldsFrom.current);
     const reach = REACH * L * easeOut(open);
     const { edges } = cellsWithin(honeycomb, centre, reach + L);
     const half = pageLength(LINE_PX) / 2;
@@ -202,7 +239,7 @@ export default function ChainGuide2D() {
       <mesh ref={mesh} geometry={geometry} visible={false} frustumCulled={false} renderOrder={-3}>
         <meshBasicMaterial vertexColors transparent side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
       </mesh>
-      <primitive object={marks.object} />
+      <primitive object={trailLine} />
     </group>
   );
 }

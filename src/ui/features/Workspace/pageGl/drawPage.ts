@@ -35,6 +35,20 @@ function sheetOf() {
   return (sheet = { scene, mesh, camera: new THREE.Camera() });
 }
 
+/** `picture` drawn over what is in the viewport, all of it as strong as `strength`, dot for dot where it is as large. */
+export function drawPicture(r: THREE.WebGLRenderer, picture: THREE.Texture, strength: number, noPaper = false): void {
+  const { scene, mesh, camera } = sheetOf();
+  mesh.material.uniforms.picture.value = picture;
+  mesh.material.uniforms.strength.value = strength;
+  mesh.material.uniforms.noPaper.value = noPaper;
+  Object.assign(mesh.material, noPaper ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: strength } : { blending: THREE.NormalBlending });
+  const { autoClear } = r;
+  r.autoClear = false;
+  r.render(scene, camera);
+  r.autoClear = autoClear;
+  mesh.material.uniforms.picture.value = null;
+}
+
 function gone(store: EditorStore): void {
   GOING.get(store)?.picture.dispose();
   GOING.delete(store);
@@ -64,17 +78,7 @@ export function drawPage(store: EditorStore, r: THREE.WebGLRenderer, page: THREE
     gone(store);
     return false;
   }
-  const { scene, mesh, camera: flat } = sheetOf();
-  mesh.material.uniforms.picture.value = going.picture;
-  mesh.material.uniforms.strength.value = strength;
-  const noPaper = !!page.userData.noPaper;
-  mesh.material.uniforms.noPaper.value = noPaper;
-  Object.assign(mesh.material, noPaper ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: strength } : { blending: THREE.NormalBlending });
-  const { autoClear } = r;
-  r.autoClear = false;
-  r.render(scene, flat);
-  r.autoClear = autoClear;
-  mesh.material.uniforms.picture.value = null;
+  drawPicture(r, going.picture, strength, !!page.userData.noPaper);
   return true;
 }
 

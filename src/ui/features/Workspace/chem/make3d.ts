@@ -5,6 +5,7 @@
  * it - and comes to rest beside it, tied to it atom by atom
  * (docs/WORKSPACE.md, stage 2).
  */
+import type { WrittenFrom } from "./isomersOnDrawing";
 import { repeatsWhy, WRITTEN_MOST } from "./repeatUnits";
 import { placesOf } from "../utils/edit3d";
 import * as THREE from "three";
@@ -13,14 +14,14 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
 import type { ChemClient, Conformers } from "../../../../lib/roles/client";
 import { ChemRefusal } from "../../../../lib/roles/errors";
 import type { OptionValues } from "../../../../lib/options";
-import { conformersSoughtOf, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber } from "../../../../lib/chem/conformersSought";
+import { conformersSoughtOf, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber, WITHIN_3D } from "../../../../lib/chem/conformersSought";
 import { inRounds, roundsSaid, RoundsSearch, SEARCH_BUDGET_MS } from "./conformerRounds";
 import { growingJudge, shownOf as pageShownOf, type GrowingJudge, type ShownWith } from "./growing";
 import { configurationIn, lone, partsAlone, sameConfiguration, takesNoSearch, wholeOf } from "./partsAlone";
 import { roundsJudge } from "./roundsJudge";
-import { WITHIN_3D, type CalculationSettings, type ChemistrySettings } from "../../../../lib/settings/appSettings";
+import type { CalculationSettings, ChemistrySettings } from "../../../../lib/settings/appSettings";
 import { pageThreadsOf } from "../../../../lib/cores";
-import { chemMolblock, isElementSymbol } from "../../../../lib/roles/molblock";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecule";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
@@ -54,7 +55,7 @@ import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
 import { axesSent, blocksRead, type BlocksRead, type StereoAsked } from "./menoIsomers";
-import { arrangementsMade, bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers, sidesNotGiven } from "./pageMirror";
+import { arrangementsMade, bySense, elementsOf, hasConfiguration, madeAs, mirroredConfiguration, notKept, reflectedConformers, sidesNotGiven } from "./pageMirror";
 import { placesSaid } from "./placesSaid";
 import type { Configuration, IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { unmarked } from "../../../../lib/chem/askedAs";
@@ -63,7 +64,8 @@ import { keptMade, madeChecksOf, metalHoldsOf } from "../../../../lib/chem/metal
 import { partsOf, partsSideBySide } from "./partsApart";
 import { GAP, placeBeside } from "./besideDrawings";
 import { notStatedIn } from "./notStatedIn";
-import { standsForMolecule, type Block, blocksOf, type Box, NAMED, listed } from "./blocks3d";
+import { standsForMolecule, type Block, blocksOf, type Box, NAMED, listed, mirrorBlockOf } from "./blocks3d";
+import { heldAsAsked, type HeldAsAsked } from "./heldAsAsked";
 import { type Formula, chargeWords } from "./formulaSaid";
 
 
@@ -95,6 +97,12 @@ export function asDrawn(part: Model): boolean {
 /** The parts of a structure drawn, as a step on structures drawn is asked about them (`asDrawn`): a bare atom's too. */
 export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
   return blocksOf(model, atoms, asDrawn);
+}
+
+/** A structure drawn and which of its atoms and bonds each of its blocks' is, one block after another (`drawnBlocksOf`): none where a block has more than its drawing, a repeat unit written out. */
+export function writtenFrom(drawn: Model): WrittenFrom | undefined {
+  const blocks = drawnBlocksOf(drawn, drawn.atoms.map((a) => a.id));
+  return blocks.some((b) => b.copies?.length) ? undefined : { drawn, atoms: blocks.flatMap((b) => b.atoms), bonds: blocks.flatMap((b) => b.bonds) };
 }
 
 /**
@@ -312,7 +320,7 @@ export function pageCount(block: Pick<Block, "molblock">, chosen: Pick<Chemistry
  */
 export function conformersOnPage(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -385,6 +393,9 @@ export function notKeptRows(c: Pick<Conformers, "frames">, part: Model, isomer: 
   return [...(missed.length ? [{ label: STEREO_ROW, text: `configuration at ${placesSaid(missed, part)} not kept in 3D` }] : []), ...arrangementRows(c, part)];
 }
 
+/** What each answer of a search for `isomer` of `part` is held to (chem/heldAsAsked): all that its drawing shows and `isomer` gives - its mirror image's, where that is what the search makes (`mirrored`). */
+export const heldTo = (part: Model, isomer: IsomerConfiguration, mirrored = false): HeldAsAsked => heldAsAsked(elementsOf(part, isomer), (places) => placesSaid(places, part), mirrored);
+
 /**
  * The rows that say where the donors of a metal in conformers made of `part` do not stand as they are drawn, and where nobody gave how
  * they stand: what was made shows one arrangement all the same, which is no answer (chem/pageMirror `arrangementsMade`). And so of an
@@ -435,7 +446,7 @@ type AtIsomer = { place: number | null };
  * the face of a ring it is drawn on (chem/facesMade). Of such a drawing no
  * half is another's reflection: that has the metal on the other face.
  */
-async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
+async function madeWithoutRefused<T>(stereo: StereoAsked | null, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
   const isomers = async (of: "one" | "all") => {
     const to = await isomersToMake(stereo, block.molblock, block.like, of, CONFORMERS_MS);
     if (!to.halves?.some((h) => h?.mirrorOf != null) || !facesMade(block.part).any) return to;
@@ -464,8 +475,8 @@ async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "
 
 /**
  * Each stereoisomer asked for, its conformers made for the page - which
- * ones, Meno's (chem/openStereo `isomersToMake`, asked of `stereo`, the
- * plugin that finds stereoisomers): the first, or each - `count` tried
+ * ones, Meno's count (chem/openStereo `isomersToMake`), or that of
+ * `stereo`, the plugin chosen to find them: the first, or each - `count` tried
  * (`pageCount`), with the options the plugin takes for the role, as chosen
  * in Settings - as the page shows them: lowest first, each once, laid over
  * the first, alike atoms in like places (`asThePageShows`, in a worker of
@@ -483,7 +494,7 @@ async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "
  */
 export async function conformersOf(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues = {},
@@ -522,43 +533,56 @@ async function conformersMade(
   const placeOf = new Map<Configuration, number>(made.isomers.map((iso, i) => [iso, i]));
   // (of each answer, those with the metal on the face of a ring the drawing has it on - chem/facesMade)
   const faces = facesMade(block.part);
-  const once = async (molblock: string, isomers: Configuration[]) => {
+  // (and of each, those that are the stereoisomer asked for: each answer held to it as it comes, what was set aside said - heldTo)
+  const asideOf = new Map<Omit<Conformers, "chosen">, HeldAsAsked>();
+  const once = async (molblock: string, isomers: Configuration[], asked = isomers) => {
     const holds = held(molblock);
+    const mirrored = asked !== isomers;
     at.place = isomers.length === 1 ? (placeOf.get(isomers[0]) ?? null) : null;
     if (!rounds) {
       const { isomers: got } = await chem.request("conformers", { ...searchedFor(molblock, isomers), ...axesOf(molblock), ...tries, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS);
-      if (!faces.any || got.length !== isomers.length) return got;
+      if (got.length !== isomers.length) return got;
       return got.map((c, i) => {
         at.place = placeOf.get(isomers[i]) ?? null;
-        return faces.found(faces.kept(c, isomers[i]));
+        const to = heldTo(block.part, asked[i], mirrored);
+        const kept = to.kept(faces.found(faces.kept(c, isomers[i])));
+        asideOf.set(kept, to);
+        return kept;
       });
     }
     // (in rounds: each alone, as many as it needs, in what is left of the time the search takes at most - its first round always)
     const out: Omit<Conformers, "chosen">[] = [];
-    for (const iso of isomers) {
+    for (const [i, iso] of isomers.entries()) {
       at.place = placeOf.get(iso) ?? null;
+      const to = heldTo(block.part, asked[i], mirrored);
       const ask = async (n: number, draw: number) => {
         const [c] = (await chem.request("conformers", { ...searchedFor(molblock, [iso]), ...axesOf(molblock), count: n, draw, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
         if (!c) throw new Error("the search gave nothing for a round");
-        return faces.kept(c as Conformers, iso);
+        return to.kept(faces.kept(c as Conformers, iso));
       };
-      const asked = { ...rounds, draws: true, budget: SEARCH_BUDGET_MS - (Date.now() - start) };
-      const { made: c, run } = await inRounds(ask, asked, (first) => roundsJudge(first, rounds.window));
-      out.push({ ...faces.found(c), how: [...(c.how ?? []), { label: "Rounds", text: roundsSaid(run, { ...rounds, budget: SEARCH_BUDGET_MS }) }] });
+      const how = { ...rounds, draws: true, budget: SEARCH_BUDGET_MS - (Date.now() - start) };
+      const { made: c, run } = await inRounds(ask, how, (first) => roundsJudge(first, rounds.window));
+      const found = { ...to.among(faces.found(c)), how: [...(c.how ?? []), { label: "Rounds", text: roundsSaid(run, { ...rounds, budget: SEARCH_BUDGET_MS }) }] };
+      asideOf.set(found, to);
+      out.push(found);
     }
     return out;
   };
   // (each one's conformers by its place among those asked for: where the plugin answers other than one for each of
   //  several, each asked for alone - and where it refuses several asked at once, so that it is known which)
-  const ask = async (molblock: string, isomers: Configuration[]): Promise<(Omit<Conformers, "chosen"> | undefined)[]> => {
+  //  (`asked`: where it is asked for their mirror images, the stereoisomers those are of)
+  const ask = async (molblock: string, isomers: Configuration[], asked = isomers): Promise<(Omit<Conformers, "chosen"> | undefined)[]> => {
     if (!isomers.length) return [];
-    const got = await once(molblock, isomers).catch((e: unknown) => {
+    const got = await once(molblock, isomers, asked).catch((e: unknown) => {
       if (e instanceof ChemRefusal && at.place == null) return [];
       throw e;
     });
     if (got.length === isomers.length || isomers.length === 1) return got;
     const alone: (Omit<Conformers, "chosen"> | undefined)[] = [];
-    for (const iso of isomers) alone.push((await once(molblock, [iso]))[0]);
+    for (const [i, iso] of isomers.entries()) {
+      const one = [iso];
+      alone.push((await once(molblock, one, asked === isomers ? one : [asked[i]]))[0]);
+    }
     return alone;
   };
   // (a group's half that is the mirror image of one before it: that one's conformers reflected, not searched again - chem/groupHalves)
@@ -570,8 +594,14 @@ async function conformersMade(
   const mine = searched.filter((_, i) => as[i] === "itself");
   const twins = searched.filter((_, i) => as[i] === "mirror");
   const own = await ask(block.molblock, mine);
-  const mirrorBlock = twins.length ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
-  const reflected = (await ask(mirrorBlock, twins.map(mirroredConfiguration))).map((c) => c && reflectedConformers(c));
+  const mirrorBlock = twins.length ? mirrorBlockOf(block.part) : "";
+  const reflected = (await ask(mirrorBlock, twins.map(mirroredConfiguration), twins)).map((c) => {
+    if (!c) return c;
+    const r = reflectedConformers(c);
+    const to = asideOf.get(c);
+    if (to) asideOf.set(r, to);
+    return r;
+  });
   const missed = twins.filter((iso, k) => !reflected[k] || !hasConfiguration(reflected[k]!, block.part, iso));
   const again = await ask(block.molblock, missed);
   let [o, r, m] = [0, 0, 0];
@@ -593,7 +623,9 @@ async function conformersMade(
   const sensed = each.map((c, i) => c && bySense(c, made.isomers[i], block.part));
   const none = sensed.filter((c, i) => each[i] && !c).length;
   const noneRow = none ? [{ label: STEREO_ROW, text: `${none} stereoisomer${none === 1 ? "" : "s"} cannot be made in 3D: none came back with the configuration asked at its axis, run or ring N` }] : [];
-  const got = sensed.flatMap((c, i) => (c ? [{ ...c, how: [...(c.how ?? []).filter((h) => h.label !== STEREO_ROW), ...stereoRows(made, i), ...notKeptRows(c, block.part, made.isomers[i]), ...noneRow, ...(c.how ?? []).filter((h) => h.label === STEREO_ROW && /set aside$/.test(h.text))] }] : []));
+  // (what was set aside as each answer came, a half's as the one's it is made of)
+  const asideRows = (i: number) => asideOf.get(each[made.halves?.[i]?.mirrorOf ?? i]!)?.rows() ?? [];
+  const got = sensed.flatMap((c, i) => (c ? [{ ...c, how: [...(c.how ?? []).filter((h) => h.label !== STEREO_ROW), ...stereoRows(made, i), ...notKeptRows(c, block.part, made.isomers[i]), ...noneRow, ...(c.how ?? []).filter((h) => h.label === STEREO_ROW && /set aside$/.test(h.text)), ...asideRows(i)] }] : []));
   // (which of each one's stand, by the drawing's checks - a reflection's lengths and angles are its twin's; and a structure of
   //  more than one part, its parts side by side - chem/partsApart)
   const holds = held(block.molblock);
@@ -687,7 +719,7 @@ export function firstLookOf(molblock: string, threads: number, first: number): n
  */
 export async function conformersGrowing(
   chem: ChemClient,
-  stereo: StereoAsked,
+  stereo: StereoAsked | null,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -724,18 +756,19 @@ async function growthOf(
   // (a structure of several parts: each part searched alone - chem/partsAlone)
   const parts = partsAlone(block.part, block);
   // (each search, and its judge, which makes what the page shows of it)
-  type Live = { search: RoundsSearch; rounds: PageRounds; judge: () => GrowingJudge | null; let: () => void; reflect: boolean; w: Omit<ShownWith, "parts" | "reflect"> & { eta?: ReturnType<typeof metalHoldsOf> } };
+  type Live = { search: RoundsSearch; rounds: PageRounds; judge: () => GrowingJudge | null; let: () => void; reflect: boolean; held: HeldAsAsked; w: Omit<ShownWith, "parts" | "reflect"> & { eta?: ReturnType<typeof metalHoldsOf> } };
   const live: Live[] = [];
   // (the time they have run, all together: each takes what the others have left of the most)
   const spent = () => live.reduce((t, l) => t + l.search.spent, 0);
-  const start = async (molblock: string, iso: Configuration, reflect: boolean, own?: Live["w"], r: PageRounds = rounds, onto?: readonly number[]): Promise<Live> => {
+  // (each round held to the stereoisomer asked for as it comes, before it is judged: `held`, heldTo)
+  const start = async (molblock: string, iso: Configuration, reflect: boolean, held: HeldAsAsked, own?: Live["w"], r: PageRounds = rounds, onto?: readonly number[]): Promise<Live> => {
     const asked = metalHoldsOf(molblock);
     const ask = async (n: number, draw: number) => {
       // (a round after the first gives way to what another 3D structure asks before its first picture - its stereoisomers, its first
       //  look or round - and is asked again after: the same draw, so the same set - lib/plugins/queue)
       const [c] = (await chem.request("conformers", { ...searchedFor(molblock, [iso]), ...axesOf(molblock), count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, { ms: CONFORMERS_MS, yields: draw > 0 })).isomers;
       if (!c) throw new Error("the search gave nothing for a round");
-      return faces.kept(c as Conformers, iso);
+      return held.kept(faces.kept(c as Conformers, iso));
     };
     let judge: GrowingJudge | null = null;
     const self: { search?: RoundsSearch } = {};
@@ -746,7 +779,7 @@ async function growthOf(
       return { add: judge.add, end: () => {} };
     });
     self.search = search;
-    const l: Live = { search, rounds: r, judge: () => judge, let: () => judge?.end(), reflect, w };
+    const l: Live = { search, rounds: r, judge: () => judge, let: () => judge?.end(), reflect, held, w };
     try {
       // (none of its first rounds with the metal on the face drawn: the next asked, until one has it or the search ends)
       let on = await search.next();
@@ -775,10 +808,12 @@ async function growthOf(
   type Unit = { searches: Live[]; shown: Map<Live, Conformers>; whole: () => Conformers; twinOf?: number };
   const units: Unit[] = [];
   // (what is said of each one's stereo, its rows of how it was made - chem/groupHalves)
-  const withRows = (c: Conformers, i: number): Conformers => {
-    // (of one that gives an axis or a run its configuration, those that have it - none, and the read-back says so: chem/pageMirror)
-    const s = bySense(c, made.isomers[i], block.part) ?? c;
-    return { ...s, how: [...(s.how ?? []).filter((h) => h.label !== STEREO_ROW), ...stereoRows(made, i), ...notKeptRows(s, block.part, made.isomers[i]), ...(s.how ?? []).filter((h) => h.label === STEREO_ROW && /set aside$/.test(h.text))] };
+  //  `aside`: of what was set aside as its answers came, those it is made of)
+  const wholes: HeldAsAsked[] = [];
+  const withRows = (c: Conformers, i: number, aside: readonly HeldAsAsked[] = []): Conformers => {
+    // (those as asked, of a search whose first answers held none and its later ones some; none, and the read-back says so: chem/pageMirror)
+    const s = (wholes[i] ??= heldTo(block.part, made.isomers[i])).among(c);
+    return { ...s, how: [...(s.how ?? []).filter((h) => h.label !== STEREO_ROW), ...stereoRows(made, i), ...notKeptRows(s, block.part, made.isomers[i]), ...(s.how ?? []).filter((h) => h.label === STEREO_ROW && /set aside$/.test(h.text)), ...aside.flatMap((h) => h.rows())] };
   };
   // (a group's half that is the mirror image of one before it: that one as the page shows it, reflected - its R and S read anew - never
   //  searched again; shown again each time that one grows)
@@ -796,46 +831,48 @@ async function growthOf(
   //  its metal on one face of a ring, which none of a look's few may have)
   const k = parts || faces.any ? 0 : (look ?? firstLookOf(block.molblock, sent.threads, rounds.first));
   const as = parts ? [] : await Promise.all(made.isomers.map((iso, i) => (made.halves?.[i]?.mirrorOf != null ? ("itself" as const) : madeAs(block.part, iso))));
-  const mirrorBlock = as.includes("mirror") ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
+  const mirrorBlock = as.includes("mirror") ? mirrorBlockOf(block.part) : "";
   // (a stereoisomer's search, its first round run - laid over its look, where it has one; a half that is another's reflection, that one's)
   const unitOf = async (i: number, iso: Configuration, onto?: readonly number[]): Promise<Unit> => {
     at.place = i;
     const twin = made.halves?.[i]?.mirrorOf;
     if (twin != null) return mirrorUnit(twin, i);
     let l: Live;
-    if (as[i] === "itself") l = await start(block.molblock, iso, false, undefined, rounds, onto);
+    if (as[i] === "itself") l = await start(block.molblock, iso, false, heldTo(block.part, iso), undefined, rounds, onto);
     else {
       // (of two enantiomers, the other's mirror image - made itself where its reflection has not its configuration after all)
-      const twin = await start(mirrorBlock, mirroredConfiguration(iso), true, undefined, rounds, onto);
+      const twin = await start(mirrorBlock, mirroredConfiguration(iso), true, heldTo(block.part, iso, true), undefined, rounds, onto);
       if (twin.search.made && hasConfiguration(reflectedConformers(twin.search.made), block.part, iso)) l = twin;
       else {
         twin.let();
         live.splice(live.indexOf(twin), 1);
-        l = await start(block.molblock, iso, false, undefined, rounds, onto);
+        l = await start(block.molblock, iso, false, heldTo(block.part, iso), undefined, rounds, onto);
       }
     }
-    const unit: Unit = { searches: [l], shown: new Map(), whole: () => withRows(unit.shown.get(l)!, i) };
+    const unit: Unit = { searches: [l], shown: new Map(), whole: () => withRows(unit.shown.get(l)!, i, [l.held]) };
     return unit;
   };
   // (each one's first look, as the page shows it, and where its first frame lies - its first round laid over it)
   const looks: { whole: Conformers; onto?: readonly number[] }[] = [];
   const lookAt = async (i: number, iso: Configuration): Promise<{ whole: Conformers; onto?: readonly number[] }> => {
     at.place = i;
+    let held = heldTo(block.part, iso, as[i] === "mirror");
     const ask = async (molblock: string, of: Configuration) => {
       const asked = metalHoldsOf(molblock);
       const [c] = (await chem.request("conformers", { ...searchedFor(molblock, [of]), ...axesOf(molblock), count: k, draw: 0, ...(asked ? { holds: asked } : {}), options: sent }, CONFORMERS_MS)).isomers;
       if (!c) throw new Error("the search gave nothing for its first look");
-      return c as Conformers;
+      return held.kept(c as Conformers);
     };
     // (made as its first round will be: of two enantiomers, the other's mirror image, where its reflection has its configuration)
     let reflect = as[i] === "mirror";
     let raw = await ask(reflect ? mirrorBlock : block.molblock, reflect ? mirroredConfiguration(iso) : iso);
     if (reflect && !hasConfiguration(reflectedConformers(raw), block.part, iso)) {
       reflect = false;
+      held = heldTo(block.part, iso);
       raw = await ask(block.molblock, iso);
     }
     const shown = pageShownOf({ ...raw, how: [...(raw.how ?? []), LOOK_ROW] }, { open: made.open, checks, parts: partsOf(raw.atoms, raw.bonds, holds?.eta), reflect });
-    return { whole: withRows(shown, i), ...(shown.frames[0] ? { onto: shown.frames[0] } : {}) };
+    return { whole: withRows(shown, i, [held]), ...(shown.frames[0] ? { onto: shown.frames[0] } : {}) };
   };
   try {
     if (parts) {
@@ -856,7 +893,9 @@ async function growthOf(
           else {
             const own = metalHoldsOf(p.block.molblock);
             // (in rounds of its own: its first round the part's, not the whole's - partRounds)
-            each.push(await start(p.block.molblock, configs[k], false, { open: NONE, checks: madeChecksOf(p.block.molblock, own), eta: own }, partRounds(rounds, p.block)));
+            // (held to its own configuration, its atoms named by their places in the whole)
+            const held = heldAsAsked(elementsOf(p.block.part, configs[k]), (places) => placesSaid(places.map((x) => ({ ...x, atoms: x.atoms.map((a) => p.atoms[a]) })), block.part));
+            each.push(await start(p.block.molblock, configs[k], false, held, { open: NONE, checks: madeChecksOf(p.block.molblock, own), eta: own }, partRounds(rounds, p.block)));
           }
         }
         const unit: Unit = {
@@ -866,7 +905,7 @@ async function growthOf(
             const of = (x: Live | Conformers | number): Conformers => (typeof x === "number" ? of(each[x]) : "search" in x ? unit.shown.get(x)! : x);
             const whole = wholeOf(block, parts.map((p, k) => ({ part: typeof each[k] === "number" ? { ...p } : { ...p, alike: undefined }, c: of(each[k]) })));
             const side = partsSideBySide(withChosen(withOwnCip(whole), made.open), partsOf(whole.atoms, whole.bonds));
-            return { ...withRows(side, i), partsAlone: true as const };
+            return { ...withRows(side, i, unit.searches.map((l) => l.held)), partsAlone: true as const };
           },
         };
         units.push(unit);
@@ -966,8 +1005,9 @@ export function withinWindow(c: Conformers, kcal: number): Conformers {
  * where its atoms are) and laid out through the one door, as a SMILES of it is (fromSmiles `unplacedLaidOut`), in the style of the drawing
  * it goes into, where one is given. What the drawing does not say of the molecule is said beside it (`unsaid`), and where its orders
  * are read but not for certain (`doubtful`). Where Meno does not tell
- * its bonds' orders from its shape, or cannot lay it out keeping its configuration, the plugin that draws one is asked - only where it is
- * at hand (`plugin`: none, else); with none, its bonds are drawn single and said to be unknown, or it fails, saying why. One of more
+ * its bonds' orders from its shape, they are drawn single and said to be unknown; where it cannot be laid out keeping its
+ * configuration, it fails, saying why. Where the chemist chose a plugin for it (`plugin`: none, else; lib/roles/chosen), that one reads and
+ * draws it instead, first and alone, its drawing laid out by Meno's engine. One of more
  * atoms than are read in about half a second (`MOST_DRAWN`) is not drawn, and says so. A skeleton - its
  * hydrogens not there - is not drawn: a formula says how every atom is protonated, and a skeleton does not (lib/chem/skeleton) -
  * unless it can take them in one way only: drawn with them, which is said (`added`; ./hydrogensOneWay).
@@ -985,15 +1025,9 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
     const f = await formulaOf(plugin, whole, 0, style);
     return { ...f, link: f.link.slice(0, m.atoms.length), added: `${hydrogensAddedSaid([whole])}.`, doubtful: f.doubtful.filter((i) => i < m.atoms.length) };
   }
+  const chosen = await plugin();
+  if (chosen) return pluginFormula(chosen, m, frame, style);
   const { read, model, input } = await formulaReadOff(m.atoms, boundAtomByAtom(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
-  const asked = async () => {
-    const chem = await plugin().catch(() => null);
-    return chem && pluginFormula(chem, m, frame, style).catch((e: unknown) => void console.warn("the plugin did not draw the molecule in 3D either", e));
-  };
-  if (read.ordersUnknown) {
-    const drawn = await asked();
-    if (drawn && !drawn.ordersUnknown) return drawn;
-  }
   let failed: unknown;
   try {
     const linked = (drawn: Model) => {
@@ -1021,8 +1055,6 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
     failed = e;
   }
   console.warn("Meno's engine could not lay the molecule in 3D out", failed);
-  const drawn = read.ordersUnknown ? null : await asked();
-  if (drawn) return drawn;
   throw failed;
 }
 
@@ -1040,7 +1072,7 @@ export function unreadWords(m: Pick<Molecule3D, "atoms" | "biopolymer">, { centr
 }
 
 /** What a drawing of a molecule in 3D does not say of it, a sentence each. */
-export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, ran }: Unsaid): string[] {
+export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, ran, cut }: Unsaid): string[] {
   const named = (els: readonly string[]) => [...new Set(els)].join(" and ");
   return [
     ...(charge ? [chargeWords(charge)] : []),
@@ -1051,10 +1083,11 @@ export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, 
     ...(ions.length ? [`The file gives no charge for ${named(ions)}, and the formula shows none.`] : []),
     ...(oxygen ? ["O2 has two unpaired electrons, which O=O does not say."] : []),
     ...(ran ? [`The formula does not have the ${[["charge", ran.charge], ["multiplicity", ran.multiplicity]].flatMap(([n, v]) => (v == null ? [] : [`${n} ${v}`])).join(" and ")} the molecule was calculated with.`] : []),
+    ...(cut ? ["The formula may leave out more than is said here: the structure has too many alike groups to check all of it."] : []),
   ];
 }
 
-/** A molecule in 3D drawn from the plugin's drawing of it, laid out by Meno's engine: where Meno's own reading refuses it (`formulaOf`). */
+/** A molecule in 3D drawn from the drawing of it by the plugin chosen for that, laid out by Meno's engine (`formulaOf`). */
 async function pluginFormula(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
   const { drawn: answer, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
   // (its heavy atoms came back in their order, and among them the hydrogens a drawing keeps as atoms)

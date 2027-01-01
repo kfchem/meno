@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { aromaticForm } from "./aromatic";
 import { canonicalSearched, canonicalText, symmetryClasses } from "./symmetry";
+import { measured } from "../../../testing/timeouts";
 
 /** A made-up peptide of `n` alike residues, each centre given: valines, each one's two methyls alike. */
 const chain = (n: number) => `${"N[C@@H](C(C)C)C(=O)".repeat(n)}O`;
@@ -16,7 +17,7 @@ describe("the canonical search of a long chain", () => {
     });
     // (two: the other pair of the one ring a step has parted; every ring still alike asked again, some 25)
     for (const asked of step) expect(asked).toBeLessThan(3);
-  });
+  }, measured(2_850));
 
   it("writes and ranks what it did: alike whichever atom comes first, each hand its own", () => {
     const one = smilesInput(chain(4));

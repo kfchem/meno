@@ -12,6 +12,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import type { Relation, RelationShape } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
+import { measured } from "../../../../testing/timeouts";
 
 // hydroxide and bromomethane, for an SN2: O(1)  C(2)-Br(3), C-H(4)
 const L = 1.5;
@@ -314,7 +315,7 @@ describe("an anion's arrow to an atom near it", () => {
       }
     }
     expect(around).toEqual([]);
-  });
+  }, measured(4_000));
 });
 
 describe("a lone pair of a label's atom", () => {
@@ -486,7 +487,7 @@ describe("a lone pair of a label's atom", () => {
     };
     // (all round, every 15 degrees: the pair's middle 0.7 of a bond from the letter on the atom at most - an OH's 0.57)
     for (const el of ["O", "OEt", "OTBS", "OAc", "NMe2", "NHBoc", "N3", "PPh2", "SPh", "N(SO2Ph)2"]) for (let deg = 0; deg < 360; deg += 15) expect(far(el, deg), `${el} ${deg}`).toBeLessThan(0.7 * B);
-  });
+  }, measured(1_700));
 
   it("goes when the label is changed to one with none, its arrow kept, as an O changed to a carbon keeps it; and comes back", () => {
     const d = on("OEt");

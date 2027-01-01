@@ -10,9 +10,9 @@ import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsAsLaid } from "../../utils/arrowWords";
 import { wordsSet } from "../../../../../lib/chem/captions";
-import { labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
+import { carriedPastH, labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
-import { labelSidesIn } from "../../utils/labelSide";
+import { labelSidesIn, rowsOverBondsIn } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
 import { centredAt, drawnInStyle } from "../../utils/copyPaste";
 import { chairDrawing, FIRST_FORM } from "../../projections/chair";
@@ -347,6 +347,8 @@ export const createModelSlice = (
     second: { x: number; y: number; el?: string },
     order: Bond["order"] = 1,
   ) => {
+    // (come into view as every structure put down does - marked first: utils/appear)
+    set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, doc.getState().nextId, 2, performance.now()) }));
     doc.edit("draw bond", (d) => ops.addBondedPair(d, first, second, order));
   },
 
@@ -726,10 +728,8 @@ export const createModelSlice = (
   },
 
   stepCharge: (id: number, step: 1 | -1) => {
-    const atom = doc.getState().model.atoms.find((a) => a.id === id);
-    if (!atom) return;
-    const charge = (atom.charge ?? 0) + step;
-    editBonds(doc, "change charge", (d) => ops.setAtomChemistry(d, id, { ...atom, charge }), "charged");
+    if (!doc.getState().model.atoms.some((a) => a.id === id)) return;
+    editBonds(doc, "change charge", (d) => ops.chargeStepped(d, id, step), "charged");
   },
 
   stepCharges: (ids: Iterable<number>, step: 1 | -1) => {
@@ -737,7 +737,7 @@ export const createModelSlice = (
     editBonds(
       doc,
       "change charge",
-      (d) => d.model.atoms.filter((a) => want.has(a.id)).reduce((x, atom) => ops.setAtomChemistry(x, atom.id, { ...atom, charge: (atom.charge ?? 0) + step }), d),
+      (d) => d.model.atoms.filter((a) => want.has(a.id)).reduce((x, atom) => ops.chargeStepped(x, atom.id, step), d),
       "charged",
     );
   },
@@ -1398,12 +1398,11 @@ export const createModelSlice = (
 
   setFigureLit: (atom: number | null) => set((prev: EditorState) => (prev.figureLit === atom ? prev : { ...prev, figureLit: atom })),
 
-  appendModel: (next: Model, scheme?: ImportedScheme) => {
+  appendModel: (next: Model, scheme?: ImportedScheme, at?: { x: number; y: number }) => {
     const start = doc.getState().nextId;
     const startCaption = doc.getState().nextCaptionId ?? 1;
-    // (onto an empty page, it is opened - fitted, as a canvas opens; onto one with something on it, shown where it went)
-    const before = get();
-    const empty = !before.model.atoms.length && !before.pdfs.length && !before.pictures.length && !before.captions.length && !before.molecules3d.length && !before.texts.some((t) => t.at);
+    // (onto an empty page, it is opened - in the middle of the view, `at` where its middle was put: `fitAsOpened`; onto one with something on it, shown where it went)
+    const empty = ops.nothingOnPage(doc.getState());
     const start3d = doc.getState().nextMolecule3dId ?? 1;
     const before3d = doc.getState();
     // (marked as coming into view first, in the same render as the structure: utils/appear)
@@ -1431,9 +1430,10 @@ export const createModelSlice = (
       hovered: { atomId: null, bondId: null },
       ...(() => {
         const box = edited ? withWordsAdded(addedBox(start, model), get(), startCaption) : null;
-        return empty || !box ? { fitNonce: prev.fitNonce + 1 } : { showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } };
+        return empty ? {} : box ? { showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } } : { fitNonce: prev.fitNonce + 1 };
       })(),
     }));
+    if (empty) get().fitAsOpened(at);
     if (edited) notePut(doc, before3d, get());
   },
 
@@ -1614,6 +1614,26 @@ export const createModelSlice = (
       const out = editAtTrueSize(d, (t) => ops.expandAbbreviation(t, id, undefined, undefined, undefined, true), id);
       return out === d ? d : { ...out, expanded: [...run, ...(out.expanded ?? [])] };
     });
+  },
+
+  drawBranchesOut: (ids: readonly number[]) => {
+    const { model, docStyle } = get();
+    // (none but a label with letters of its own: the page is not gone through for an element typed)
+    if (!ids.some((id) => carriedPastH(model.atoms.find((a) => a.id === id)?.el ?? ""))) return null;
+    const over = rowsOverBondsIn(model, ids, editorLayoutOptions(styleOf(docStyle)));
+    let first: number | null = null;
+    if (over.length)
+      doc.edit("expand abbreviation", (d) =>
+        over.reduce((all, id) => {
+          const next = editAtTrueSize(all, (t) => {
+            const out = ops.branchDrawnOut(t, id);
+            if (id === ids[0]) first = out.branch;
+            return out.doc;
+          }, id);
+          return next === all ? all : { ...next, expanded: [...(all === d ? [] : (all.expanded ?? [])), ...(next.expanded ?? [])] };
+        }, d),
+      );
+    return first;
   },
 
   contractToAbbreviation: (ids: ReadonlySet<number>, label: string) => {

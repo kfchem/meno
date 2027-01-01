@@ -41,6 +41,25 @@ export function saverAsOf(id: string): (() => Promise<boolean>) | undefined {
 }
 
 /**
+ * What sends each tab opened from an Office document to that alone, by the tab's id: set as `setSaver` is, asked for as the tab closes -
+ * none, where the tab has no file of its own, its save being just that. Its file is then written only where the chemist says so.
+ */
+const documentSends = new Map<string, () => (() => Promise<boolean>) | undefined>();
+
+/** Sets what sends tab `id` to its document alone; the function returned takes it away again. */
+export function setDocumentSend(id: string, make: () => (() => Promise<boolean>) | undefined): () => void {
+  documentSends.set(id, make);
+  return () => {
+    if (documentSends.get(id) === make) documentSends.delete(id);
+  };
+}
+
+/** What sends tab `id` to its document alone, where it has a file of its own besides. */
+export function documentSendOf(id: string): (() => Promise<boolean>) | undefined {
+  return documentSends.get(id)?.();
+}
+
+/**
  * What writes the slides of each tab's talk to a PDF, by the tab's id: set as `setSaver` is, asked for as the save icon's menu
  * opens - none, where the tab holds no slides then.
  */

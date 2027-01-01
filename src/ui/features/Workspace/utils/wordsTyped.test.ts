@@ -58,6 +58,13 @@ function typed({ st, store, arrow }: Page, text: string, pointer: { x: number; y
   return { opened, rows: rows.offered.map(readingSaid), does };
 }
 
+it("over an arrow too, has a reaction SMILES drawn, and one with a slip in it as the arrow's words", () => {
+  const p = page();
+  expect(typed(p, "CCO>>CC=O", ON)).toMatchObject({ rows: [], does: "smiles" });
+  expect(typed(p, "CCO>>CC=O", OFF)).toMatchObject({ rows: [], does: "smiles" });
+  expect(typed(p, ">>95%", ON).does).toBe("words");
+});
+
 /** How many atoms of a group, drawn whole, have an unpaired electron. */
 const unpaired = (g: GroupStructure): number => drawnAsSaid(g).atoms.filter((a) => "radical" in a && a.radical).length;
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { DURATION, EASE, EASE_LEAVE, eased } from "./motion";
+import { DURATION, EASE, EASE_LEAVE, eased, frameStep } from "./motion";
 
 /**
  * How a card opens to more of what it says - a frames chip's details, a
@@ -14,8 +14,6 @@ import { DURATION, EASE, EASE_LEAVE, eased } from "./motion";
 export const GROW_MS = DURATION.base * 1000;
 /** How long its new lines take to fade in, or out, once it has grown, in milliseconds. */
 export const SHOW_MS = DURATION.quick * 1000;
-/** The longest a frame is taken as, in milliseconds: a frame slow to come takes it no further than this, so the motion is seen all the way. */
-const MOST_FRAME_MS = 1000 / 30;
 /** How near the end of its time a motion is taken as there. */
 const THERE = 1e-6;
 
@@ -115,7 +113,7 @@ export function useOpening(open: boolean): Opening {
     let id = 0;
     let last = performance.now();
     const step = (t: number) => {
-      now.current = openingAfter(now.current, open, Math.min(t - last, MOST_FRAME_MS));
+      now.current = openingAfter(now.current, open, frameStep((t - last) / 1000) * 1000);
       last = t;
       setAt(now.current);
       if (!settled(now.current, open)) id = requestAnimationFrame(step);

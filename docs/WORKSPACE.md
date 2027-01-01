@@ -626,8 +626,8 @@ Taken on 2026-10-13:
   how many stereoisomers - "1 stereocentre is drawn without a
   configuration, so this structure can be either of 2 stereoisomers" - the
   count being the different compounds, never two to the power of the
-  places. Up to 32 the card states how many can be made in 3D, each tried
-  (a bridgehead its rings hold one way is not counted twice:
+  places. Up to 32 the card states how many there are, none counted that its
+  rings cannot take (a bridgehead its rings hold one way is not counted twice:
   2-methylbicyclo[2.2.1]heptane drawn without configurations is 4; nor
   is a centre the rings through its bond hold to its neighbour: ibogaine
   is 4), and
@@ -635,7 +635,8 @@ Taken on 2026-10-13:
   any of up to 528 stereoisomers": the chain HOCH2-(CHOH)10-CH2OH; past ten
   open places, two to the power of the places; aconitine, its two cages
   counted one by one, up to 256) and offers *Make one*
-  alone, which makes the first of them that can be made in 3D. A
+  alone, which makes the first of them that can be made in 3D. The count is
+  Meno's, or a plugin's chosen in Settings to find stereoisomers. A
   *Stereoisomers* step makes more, up to its own *At most*.
   A drawing that stands for one stereoisomer is made at once,
   nothing asked; the note a structure read from text shows of its open
@@ -1247,9 +1248,9 @@ Taken on 2026-10-13:
     order.* Where they are not one compound they are not
     joined, and why is said in one plain sentence of the molecules
     selected - not all one compound; not all the same stereoisomer; nothing added tells which
-    stereoisomer they are; one's stereoisomer could not be told; one has
-    a stereocentre or double bond left unspecified; from different
-    calculations; energies from different sources; stereo labels that
+    stereoisomer they are; one's stereoisomer could not be told; what
+    one's geometry does not clearly show, a stereocentre, a double bond or
+    an axis; from different calculations; energies from different sources; stereo labels that
     differ - never a count alone. Undo gives a joined set back as the
     molecules were, each at its place, with its own names and energies,
     and showing the frame it showed. Saved and opened again, a joined set
@@ -1578,8 +1579,8 @@ Orbitals and densities drawn as surfaces. Agreed with the maintainer on
   list's row can carry a surface, as one can carry a motion: chosen, Meno
   draws it.
 - **Drawn by Meno.** The surface where the grid takes a value (marching
-  cubes, worked out off the main thread), going over to another as the
-  value changes. An orbital's two phases in two colours, a density's in
+  cubes, worked out off the main thread), its shape changing into the next
+  one's as the value, or the row, changes. An orbital's two phases in two colours, a density's in
   one, seen through - a lobe behind another, of either phase, showing
   through it as it lies (since 2026-10-11: before, the positive
   phase was laid over the negative wherever they crossed on the screen).
@@ -2045,7 +2046,8 @@ it, in `features/Workspace/pageGl/`:
   typed into a real field unseen: `PageAsk`) takes 44 page pixels at
   least, growing to four lines, and the history the rest. A line, a ground or a
   chip at an edge that more lies past fades over one line as it nears it,
-  never cut in two; its words scale with the page at every zoom. It is scrolled by a track, *Earlier*
+  never cut in two; its words scale with the page at every zoom, and come, go
+  and grow by `cardWords` (docs/LOOK.md, *Motion*). It is scrolled by a track, *Earlier*
   and *Latest* chips and keys (`conversationScroll`), never by the wheel:
   no region of the page hears one, so a wheel over the card zooms. The
   frame always holds the card (`framedForCard`: at least `FRAME_LEAST`, its
@@ -2351,6 +2353,11 @@ space-filling side by side is better science than either alone.
   waits a frame on a shader being made for it. Being kept, it does at each
   frame what a molecule on the page does at each frame (it is never drawn):
   the work of a molecule of nine atoms.
+  A surface's shader is made with it (`WarmSurface`, one triangle): making
+  it was most of the frame the first orbital came in (measured in Meno's
+  page in Chrome on a Mac: 245 of 250 ms with the Mac busy, 5.5 of 8.7 ms
+  with it quiet). A surface that comes before its shader is there waits
+  undrawn, the page going on.
   A drawing's are made ready so too (components/WarmShaders2D): its bonds
   and their caps have their colours from the start, white until a drawing
   gives them its own (components/instances `whiteInstances`) - a shader is
@@ -2366,6 +2373,11 @@ space-filling side by side is better science than either alone.
   a start finds its letters made and is drawn with them from its first
   frame, as every later one is. The label and the disc are compiled once
   the page is idle and the letters are set, again as the typeface changes.
+  From then on, four at a time and only while the page has nothing else to
+  do, the runs the usual labels are made of - the elements, H and its
+  counts, charges, Meno's own groups - are set as well
+  (components/lettersAhead), so that a label changed to one of them has its
+  letters in the same frame as its bonds.
   What is kept only for its shaders is no part of the page
   (components/OffPage): it stands in a group that is not in the page's
   scene, so it is never drawn, and in a layer whose pointer events are off,
@@ -3505,12 +3517,10 @@ Built on 2026-10-11, as the maintainer asked: a file of
 coordinates - XYZ, PDB, a calculation's output - gives no bond orders, and
 an X-ray entry no hydrogens. A molecule drawn as if they were known
 misleads as one with its hydrogens hidden does, so a molecule says what is
-missing, and what can be found is found: bond orders from a SMILES, from
-distances and from the CCD by Meno itself; from the molecule's shape by the
-plugin that draws a molecule in 3D as a formula (RDKit's) where it is at
-hand already, and by Meno itself with none, or where the plugin does not
-find them (`lib/chem/drawingFrom3d`). Hydrogens are put on by Meno itself,
-no plugin asked (`chem/protonate.ts`). Pure logic in
+missing, and what can be found is found by Meno itself: bond orders from a
+SMILES, from distances, from the CCD, and from the molecule's shape
+(`lib/chem/drawingFrom3d`), and hydrogens (`chem/protonate.ts`). No plugin
+is asked, at hand or not. Pure logic in
 `utils/completeness.ts`, the requests in `chem/bondOrders.ts`.
 
 - **Said over it.** *No H in file* where the molecule - for a PDB entry,
@@ -3556,7 +3566,9 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
 - **A drawing of a molecule in 3D** (*Draw as formula*) is read by Meno
   itself (`lib/chem/drawingFrom3d`, `chem/make3d` `formulaOf`) and laid
   out as a SMILES of the same compound is, by the same call, so the two
-  are one drawing.
+  are one drawing. Where a plugin was chosen for it in Settings, that one
+  reads it, its bonds' orders with it, and Meno lays its drawing out
+  (PLUGINS.md, *Several plugins, one role*). What follows is Meno's reading.
   - Its plain hydrogens are counted on the atoms they are on, but one: the
     H of a C=N whose N bears nothing else, where the C's two groups are
     not alike - an imine's N-H, an amidine's, an imidic acid's. It is
@@ -3568,10 +3580,22 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
   - Its bonds' orders and charges are the molecule's own; where every bond
     is single and its atoms have room for more, they are estimated from
     its shape (`lib/chem/ordersFromGeometry`) and taken only where every
-    atom then has the hydrogens the molecule shows. Where they are not, a
-    plugin that draws one is asked if it is at hand; else the bonds are
-    drawn single, no charge is guessed, and Meno says the orders are
-    unknown. A molecule of oxygen is O=O, and it is said that it has two
+    atom then has the hydrogens the molecule shows. Where they are not, the
+    bonds are drawn single, no charge is guessed, and Meno says the orders
+    are unknown. Where the lengths alone would give atoms charges, one with
+    none is sought first (`unchargedRange` in `ordersFromGeometry`): every
+    hydrogen is there, so each atom's valence is known, and bonds that give
+    each its neutral valence are the neutral molecule's, whichever way its
+    lengths lean - a nitrosamine's N-N=O, a porphine's ring, a flavin's.
+    Sulfur and phosphorus then have the lowest of their valences that the
+    atoms round them allow (2, 4 or 6; 3 or 5), to any neighbour: an
+    ylide's P=C, a sulfur diimide's N=S=N, and sulfur trioxide's three S=O
+    where the three oxygens are no pyramid, as a sulfite's are. This rule is
+    Meno's own. It is not taken where the lengths are those of another
+    number of electrons (below): a viologen is read with its two charges,
+    said. An oxygen that lends a boron of four neighbours a pair keeps its
+    own two bonds: a ketone on boron trifluoride is C=[O+]-[B-]. A molecule
+    of oxygen is O=O, and it is said that it has two
     unpaired electrons, which that does not say. A molecule of more than
     750 atoms, hydrogens counted, is refused and the number said
     (`chem/formulaReadOff` `MOST_DRAWN`): as many are read in 30 ms, or in
@@ -3590,6 +3614,13 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     acetate from an acetyloxyl radical. A charge the file or its
     calculation gives is used, and said where the reading has another. With
     a metal, the metal's is what is said (below).
+    An iodine, bromine or chlorine with two bonds, both to carbon and bent
+    (120 degrees or less; a diaryliodonium's are 90 to 100), is a halonium,
+    its charge on it; in a line, as an iodanide's two lie, it is not known.
+    An oxygen with a double bond and a single one, and the charge - a ketone
+    with a proton or a methyl on its O, a pyrylium - is read last, where no
+    other reading fits, so that an ion that can have its charge on a
+    nitrogen, a protonated amide or a rhodamine, has it there.
   - **A salt's anion** beside its cation is read as what it is
     (`lib/chem/loneIons`): a chloride, bromide or iodide, one atom with no
     bond; a tetrafluoroborate, a hexafluorophosphate, a perchlorate. Its
@@ -3620,6 +3651,9 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     an alkali metal one to another such metal, each held by an atom that is
     no metal: two sodiums across an alkoxide's oxygens. A bond of a metal
     to an alkyl's, an aryl's or a carbonyl's carbon is none of these.
+  - Atoms of which one that is no metal has more than twelve neighbours by
+    distance are a crowd and no molecule - a disordered ion written over all
+    its places. Their orders are not read, and stay unknown.
   - An estimate is no answer where the lengths do not settle it
     (`lib/chem/orderSettled`): where the same hydrogens fit a compound two
     electrons away - a hydroquinone's dianion and its quinone, squarate,
@@ -3663,10 +3697,22 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     benzyne's are. A bond outside the range of its order's length is told
     (`lib/chem/lengthsOff`), as without them; so is a sulfur's or a
     phosphorus's single bond to oxygen longer than 1.8 A (1.57 to 1.75), but
-    a sulfurane's: sulfur trioxide with a water beside it. A hydrogen on no atom, one
+    a sulfurane's: sulfur trioxide with a water beside it. Not told is a
+    bond to a carbon that has four neighbours, which is single however short
+    it is; and a ring of four's bonds are held to their own orders,
+    not to ones shared round the ring (cyclobutadiene). A carbon read with a
+    double bond to carbon, nitrogen or oxygen whose three angles come to less
+    than 340 degrees (360 where it is flat, 328 where it has a fourth bond)
+    is told too: hydrogens are missing there. A hydrogen on no atom, one
     between two atoms bonded to both, and a hydrogen bond of 1.5 A or less
     from a cation to an anion, whose proton either may have, are told at
     those atoms.
+  - Where the file is a calculation's output, of one molecule with all its
+    hydrogens, that says its charge and no unpaired electrons, how many
+    electrons it has is known, and every atom is there: neither its lengths
+    nor the compounds an electron or two away (below) make its orders
+    uncertain. A reading of another charge than the calculation's is not
+    taken.
   - The compound two electrons away, or one: a ring system keeps its
     hydrogens as it takes up electrons or gives them, and its lengths alone
     change - cyclooctatetraene and its dianion, naphthalene and its radical
@@ -3674,7 +3720,13 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     of 5 to 48 atoms (`lib/chem/electronsNear`) the lengths a simple
     molecular orbital calculation gives for the electrons read, and for one
     and two more and fewer, are held against those of the molecule: where
-    another number fits clearly better, every atom of the part is told. A
+    another number fits clearly better, every atom of the part is told. An
+    atom holds its electrons the less the more it has, so that a donor and an
+    acceptor in one molecule (a squaramide, a dimethylaminobenzylidene
+    malononitrile) share them as they do; and all lengths may be 0.01 A or so
+    longer or shorter together, as another method's are. For an ion whose
+    charge the file does not give, less is enough to tell the radical without
+    one: phenoxyl's lengths are not taken for a phenolate's. A
     force field's rings, their six bonds evened out, are not taken for an
     ion's: the evened lengths are one more thing they are held against. A
     metal's porphyrin is told so too, and is drawn as its oxidised ring with
@@ -3713,7 +3765,9 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     but not the three without its hydrogen, which is most often put there
     by a program, nor the three without a metal, which stands over a flat
     ring or a double bond that it binds; a SMILES is refused by all four
-    threes only: `plainSenseAt`):
+    threes only: `plainSenseAt`; a bridgehead of bicyclobutane, whose rings
+    hold all four of its bonds to one side of it, is read by the way round
+    its four neighbours stand: `fanned`):
     the bond or the centre is left open, as a drawing leaves one, and one
     sentence says which: *C1 is nearly flat in 3D, and is drawn without a
     configuration*; *C1=C2 is twisted nearly a right angle in 3D ...*; an
@@ -3733,6 +3787,30 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     edge: docs/LAYOUT-2D.md, section 7, *Which face the metal is on*; said
     where the drawing has none); a metal's charge (below); a charge
     or multiplicity it was calculated with that the formula does not have.
+  - **Held to what is drawn.** Each conformer a search gives is read before
+    any is counted, ranked or shown (`chem/heldAsAsked`), and kept only
+    where it has every centre, double bond, axis and run the drawing shows,
+    and what was chosen of what it leaves open. One that has not is another
+    stereoisomer: it is set aside, and *How it was made* says how many ("3
+    of 10 came out as another stereoisomer: set aside", *Stereo*). A wedge
+    at an atom that is no stereocentre asks nothing: two methyls on one
+    carbon, a cyclohexanol's OH. Where none of a search's conformers is as
+    asked, what came is shown and what was not kept is said, atom by atom.
+    So on the page, in a conversation and in a workflow's step. The mirror
+    image's block, where one of two enantiomers is made as the other's, is
+    the drawing's own with each wedge turned over (`chem/blocks3d`
+    `mirrorBlockOf`): a cage drawn in perspective states its centres in
+    both, by the wedges that say its depth.
+  - **By relation, not by label.** What a stereoisomer is asked by, and
+    held to, is how its centres stand to each other. In the trans
+    1,3,5-trimethylcyclohexane, one methyl across from two, either of the
+    two turned alone gives the same compound, so neither has a sense of its
+    own to keep; both turned give the cis one. So the three are held: a
+    centre is left free only where no way of turning it, alone or with the
+    other free ones, makes another compound (an isopropyl's CH; the C3 of a
+    pentane-2,3,4-triol whose C2 and C4 are alike) - `lib/chem/identity`
+    `tellingTogether`, asked by `chem/menoIsomers` `asGiven` and by
+    `chem/pageMirror` `elementsOf`.
   - **Which face of a ring in 3D.** A structure drawn with its metal on one
     of a ring's two unlike faces is made in 3D with it there. The toolkit
     that makes conformers has no word for it and gives both, so each that
@@ -3854,7 +3932,10 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
   are those, of all the shapes allow, that fit the lengths best with the
   most aromatic rings: a search over each conjugated part. A sulfonyl
   has two S=O and a phosphate one P=O, to its shortest oxygens, as an
-  arsine oxide its As=O and a stibine oxide its Sb=O; a nitro
+  arsine oxide its As=O and a stibine oxide its Sb=O; a chlorine,
+  bromine or iodine holds the oxygens bonded to nothing else by as many
+  double bonds as bring it to a valence of 3, 5 or 7 (iodosylbenzene's one,
+  an iodyl's and a chlorate's two, a periodate's three); a nitro
   group's charges are N+ and O-. Bonds to metals stay single; a
   metalloid's (B, Si, Ge, As, Sb, Te) count in its neighbours' valences
   as a nonmetal's do, so SbPh3's rings are aromatic and nothing on them
@@ -4702,11 +4783,26 @@ partly out of view before, nor where the chemist has pressed or typed
 anything meanwhile. A molecule put down in 3D is seen
 whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
-to, and whether the view moves, all count them. Opened onto an empty page,
-it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`), and a
-structure's file about the middle it was put at, or where some of it would
-be past the view's edge there, moved as little as shows it. The step that
+to, and whether the view moves, all count them.
+
+**A file that comes onto an empty page stands as large as what is pasted
+there**, by one rule (the maintainer, 2027-01-01; store `fitAsOpened`,
+`components/openingFit` `openedView`): a bond is as long on the screen as
+the view as it is has it - on a new page the length a bond drawn there has,
+two and a half times what it prints (`startingZoom`) - so that ethanol opened
+and ethanol pasted are the same size. It is in the middle of the view: the
+middle of a structure's atoms, or of a molecule in 3D; of a drawing's file
+from a plugin's reader, the middle of all it holds, its words and arrows
+however far to one side. The view is moved as little as shows the whole of
+it, and goes farther out only where it does not fit; never nearer - that is
+*Fit to content*'s. So however it comes: opened, dropped (what was let go to
+one side comes to the middle), one of several, handed to Meno by the system,
+the file a tab or the web element starts with, or two files answered as one
+molecule's frames; a structure and a molecule in 3D alike. A saved
+workspace, and a structure opened from an Office document (`keepFit`), are
+fitted in the view as a canvas opens. A page is empty where nothing is seen on it
+(`nothingOnPage`): one that holds an arrow, a shape or a stroke alone is
+none, and what comes there leaves its view as it would any other's. The step that
 put it there undone, the view eases back to where it was, and to it again
 as that is redone - on an empty page or one that holds something - unless
 anything else has moved the view since (`components/viewBack`). A record of

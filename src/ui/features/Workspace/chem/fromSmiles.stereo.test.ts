@@ -1,93 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { MENO } from "../../../../lib/chem/style";
 import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
-import { layout2D } from "../../../../lib/layout/engine";
 import { key, perceive, type LayoutInput } from "../../../../lib/layout/perceive";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
-import type { Bond, Model } from "../store/types";
-import { drawingOf, forFlatReaders } from "./drawing";
+import { drawingOf } from "./drawing";
 import { layoutJob } from "./engineLayout";
 
 /**
  * A SMILES drawn as a paste or Quick Add draws one (fromSmiles.ts): read,
- * drawn flat with its wedges, read in as a MOL file, and laid out by the
- * engine. The plugin's part - reading the SMILES and drawing it flat - is
- * stood in for by Meno's own reading of it, an H written as an atom
- * ("[H]") taken as its centre's own, as a SMILES reader takes it, and the
- * engine's flat drawing, the H it draws on a ring fusion written out as an
- * atom with its wedge: what is looked at is that every centre comes through
- * to the drawing as given, whichever way the SMILES was written.
+ * and laid out by the engine, no plugin asked: what is looked at is that
+ * every centre comes through to the drawing as given, whichever way the
+ * SMILES was written.
  */
 vi.mock("../../../../lib/roles/worker", () => ({
-  chemWorker: async () => ({ request: async (_op: string, { smiles }: { smiles: string }) => ({ molblock: flatMolfile(smiles) }) }),
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
 }));
-
-const atom = (id: number, x: number, y: number, el: string) => ({ id, x, y, r: 0.9, el });
-
-/** The structure `smiles` says, drawn flat with the wedges that say its centres, as a MOL file. */
-function flatMolfile(smiles: string): string {
-  const input = withoutH(fromSmiles(smiles));
-  const out = layout2D(input);
-  const k = NOMINAL_BOND_LENGTH;
-  const atoms = input.atoms.map((a, i) => atom(i + 1, out.x[i] * k, out.y[i] * k, a.el));
-  const bonds: Bond[] = input.bonds.map((b, i) => ({ id: 1000 + i, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 }));
-  const hOf = new Map(
-    out.hydrogens.map((h) => {
-      const id = 500 + atoms.length;
-      atoms.push(atom(id, h.at.x * k, h.at.y * k, "H"));
-      bonds.push({ id: id + 1000, a: h.on + 1, b: id, order: 1 });
-      return [h.on, id] as const;
-    }),
-  );
-  for (const w of out.wedges) {
-    const to = w.to === -1 ? hOf.get(w.from)! : w.to + 1;
-    const i = bonds.findIndex((b) => (b.a === w.from + 1 && b.b === to) || (b.a === to && b.b === w.from + 1));
-    bonds[i] = { ...bonds[i], stereo: w.stereo, narrow: w.from + 1 };
-  }
-  // (a cage the engine draws in perspective, said with wedges: a file is flat)
-  const drawn: Model = {
-    atoms: atoms.map((a, i) => ({
-      ...a,
-      ...(i < input.atoms.length && out.depth[i] != null ? { z: out.depth[i]! * k } : {}),
-      ...(i < input.atoms.length && out.solid[i] && input.atoms[i].tetra ? { stereoCentre: true } : {}),
-    })),
-    bonds,
-  };
-  const flat = forFlatReaders(drawn);
-  return writeMolfile({ atoms: flat.atoms.map(({ id, x, y, el }) => atom(id, x, y, el)), bonds: flat.bonds });
-}
-
-/** `input` with each H written as an atom taken as its centre's own: an implicit H, -1 in the configuration. */
-function withoutH(input: LayoutInput): LayoutInput {
-  const degree = degreesOf(input);
-  const isH = (i: number) => input.atoms[i].el === "H" && degree[i] === 1;
-  const kept = input.atoms.map((_, i) => i).filter((i) => !isH(i));
-  const at = new Map(kept.map((i, k) => [i, k]));
-  const extra = input.atoms.map(() => 0);
-  for (const b of input.bonds) {
-    if (isH(b.a)) extra[b.b]++;
-    else if (isH(b.b)) extra[b.a]++;
-  }
-  const centres = centresOf(input);
-  return {
-    atoms: kept.map((i, k) => {
-      const { tetra: _t, ...a } = input.atoms[i];
-      return { ...a, hs: (a.hs ?? 0) + extra[i], ...(centres[k] ? { tetra: centres[k] } : {}) };
-    }),
-    bonds: input.bonds
-      .filter((b) => !isH(b.a) && !isH(b.b))
-      .map(({ stereo, ...b }) => ({
-        ...b,
-        a: at.get(b.a)!,
-        b: at.get(b.b)!,
-        // (a double bond's cis or trans, against the atoms kept: none of these molecules has one against an H)
-        ...(stereo && at.has(stereo.refs[0]) && at.has(stereo.refs[1]) ? { stereo: { ...stereo, refs: [at.get(stereo.refs[0])!, at.get(stereo.refs[1])!] as const } } : {}),
-      })),
-  };
-}
 
 const degreesOf = (input: LayoutInput) => {
   const degree = input.atoms.map(() => 0);

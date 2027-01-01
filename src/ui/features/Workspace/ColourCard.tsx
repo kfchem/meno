@@ -204,6 +204,7 @@ export default function ColourCard({
             <button
               aria-label={own ? "The marker's own" : "None"}
               title={own ? "The marker's own" : "None"}
+              aria-pressed={!!ring(null)}
               onClick={() => give(row, null)}
               className={`shrink-0 rounded-full border border-gh-line bg-white transition-shadow duration-150 ease-meno ${ring(null)}`}
               style={own ? { width: SWATCH, height: SWATCH, background: own } : { width: SWATCH, height: SWATCH, backgroundImage: "linear-gradient(135deg, transparent 46%, #c0c0c0 46%, #c0c0c0 54%, transparent 54%)" }}
@@ -216,6 +217,7 @@ export default function ColourCard({
                   key={c}
                   aria-label={struck ? `${c}, for fills and highlights only` : c}
                   title={struck ? `${c}: for fills and highlights only` : c}
+                  aria-pressed={!!ring(c)}
                   disabled={struck}
                   onClick={() => give(row, c)}
                   className={`shrink-0 rounded-full transition-shadow duration-150 ease-meno ${struck ? "cursor-default" : ""} ${ring(c)}`}
@@ -227,6 +229,7 @@ export default function ColourCard({
             {row !== "tint" && (
             <label
               title="Other colour"
+              data-chosen={other}
               className={`relative shrink-0 rounded-full cursor-pointer overflow-hidden transition-shadow duration-150 ease-meno ${other ? "ring-2 ring-offset-1 ring-gh-gray" : ""}`}
               style={{ width: SWATCH, height: SWATCH, background: other ? has : "conic-gradient(#d55e00, #f0e442, #009e73, #56b4e9, #0072b2, #cc79a7, #d55e00)" }}
             >

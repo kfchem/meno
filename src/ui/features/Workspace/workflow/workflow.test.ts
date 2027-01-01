@@ -21,6 +21,7 @@ import { factor } from "../../../../lib/units";
 
 const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
 import { rmsd } from "../../../../lib/chem/rigidFit";
+import { turnOver } from "../utils/align3d";
 import { addSet, addStep, connect, moveSet, removeSet, removeStep, removeWire, updateStep } from "./model";
 import { frameAround, framesFitted, framesSettled, structureBox } from "./fitFrames";
 import { energiesBy, laidOver, placeResults, resultsOf, runStep, type RunWith } from "./run";
@@ -970,22 +971,22 @@ describe("Quick Add's calculations", () => {
     let doc = addStep(page(), "as-conformers", 5, 0);
     doc = connect(doc, { set: 1 }, 2);
     // (no plugin added: Meno's own steps on entries)
-    expect(offered(doc)).toEqual([["Meno", ["energy-window", "duplicates", "populations", "filter", "rank", "take-frames", "choose", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]]]);
+    expect(offered(doc)).toEqual([["Meno", ["minimise", "energy-window", "duplicates", "populations", "filter", "rank", "take-frames", "choose", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]]]);
     // a compound set's wire: what takes it - a chart of it seen as a table too - and the conversion
-    expect(offered(doc, { set: 1 })).toEqual([["Meno", ["energy-window", "duplicates", "filter", "rank", "take-frames", "as-conformers", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]]]);
+    expect(offered(doc, { set: 1 })).toEqual([["Meno", ["minimise", "energy-window", "duplicates", "filter", "rank", "take-frames", "as-conformers", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]]]);
     // a conformer set's
-    expect(offered(doc, exitSet(doc, 2))).toEqual([["Meno", ["energy-window", "duplicates", "populations", "filter", "rank", "choose", "chart", "energy-diagram", "tag", "species", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]]]);
+    expect(offered(doc, exitSet(doc, 2))).toEqual([["Meno", ["minimise", "energy-window", "duplicates", "populations", "filter", "rank", "choose", "chart", "energy-diagram", "tag", "species", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]]]);
     // plugins added: theirs first, each under its name - and only those that take what a wire carries
     useReaders.setState({ state: { sketchkit: "added", tightbind: "added" }, problem: {} });
     expect(offered(doc)).toEqual([
       ["Sketchkit", ["conformers", "minimise", "descriptors"]],
       ["Tightbind", ["optimise", "energy", "frequencies"]],
-      ["Meno", ["energy-window", "duplicates", "populations", "filter", "rank", "take-frames", "choose", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]],
+      ["Meno", ["minimise", "energy-window", "duplicates", "populations", "filter", "rank", "take-frames", "choose", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]],
     ]);
     expect(offered(doc, { set: 1 })).toEqual([
       ["Sketchkit", ["conformers", "minimise", "descriptors"]],
       ["Tightbind", ["optimise", "energy", "frequencies"]],
-      ["Meno", ["energy-window", "duplicates", "filter", "rank", "take-frames", "as-conformers", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]],
+      ["Meno", ["minimise", "energy-window", "duplicates", "filter", "rank", "take-frames", "as-conformers", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]],
     ]);
     // a set of structures drawn: a conformer search made from them - Sketchkit's, not Confsweep's, which starts from 3D - and Filter, on their records, and Chart, of them seen as a table
     doc = addSet({ ...doc, model: { atoms: [{ id: 1, x: 40, y: 0, r: 0.9, el: "C" }, { id: 2, x: 41.5, y: 0, r: 0.9, el: "O" }], bonds: [{ id: 1, a: 1, b: 2, order: 1 }] } }, { x0: 38, y0: -2, x1: 44, y1: 2 });
@@ -1167,6 +1168,27 @@ describe("results laid over what went in", () => {
     expect(u!.map((v) => Math.abs(v))).toEqual([expect.closeTo(0, 6), expect.closeTo(1, 6), expect.closeTo(0, 6), expect.closeTo(0, 6)]);
     // (no entry of its atoms: left as it is)
     expect(laidOver([{ atoms: back.atoms.map((a) => ({ ...a, el: "C" })) }], entries, () => undefined)).toEqual([undefined]);
+  });
+
+  it("finds, among many shapes of one molecule, the one the plain comparison of each with each finds", () => {
+    let seed = 11;
+    const some = () => (seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5;
+    // (four shapes, six of each a little apart: each given nearly as near to five others as to its own)
+    const shape = (k: number): Omit<Molecule3D, "id"> => ({ ...bent({ x: 0, y: 0 }), atoms: Array.from({ length: 9 }, (_, i) => ({ el: i % 3 ? "H" : "C", x: 1.2 * i + 0.2 * some(), y: Math.sin(i * (1 + (k % 4))) + 0.2 * some(), z: Math.cos((k % 4) + i) + 0.2 * some() })), bonds: [] });
+    const entries = Array.from({ length: 24 }, (_, k) => into(shape(k), 10 + k)[0]);
+    // (each moved a little and turned a third of a turn about the line x = y = z)
+    const given = entries.map((e) => ({ atoms: e.atoms.map((a, i) => ({ el: a.el, x: e.xyz[3 * i + 1] + 0.3 * some(), y: e.xyz[3 * i + 2] + 0.3 * some(), z: e.xyz[3 * i] + 0.3 * some() })) }));
+    const nearest = given.map((m) => {
+      const xyz = m.atoms.flatMap((a) => [a.x, a.y, a.z]);
+      const far = entries.map((e) => rmsd(xyz, e.xyz));
+      return turnOver(xyz, entries[far.indexOf(Math.min(...far))].xyz);
+    });
+    expect(laidOver(given as never, entries, () => undefined)).toEqual(nearest);
+    // (each said to be from another: laid over that one; one of other atoms said, each is looked for as ever)
+    const next = entries.map((_, i) => entries[(i + 1) % entries.length]);
+    expect(laidOver(given as never, entries, () => undefined, next)).toEqual(given.map((m, i) => turnOver(m.atoms.flatMap((a) => [a.x, a.y, a.z]), next[i].xyz)));
+    expect(laidOver(given as never, entries, () => undefined, [...into(bent({ x: 0, y: 0 }), 99), ...next.slice(1)])).toEqual(nearest);
+    expect(new Set(nearest.map(String)).size).toBe(24);
   });
 
   it("gives each molecule room as it will be turned", () => {

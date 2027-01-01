@@ -22,7 +22,7 @@ The drawing style and the 3D styles in Settings are the ones new workspaces star
 
 ## Drawing {#drawing}
 
-*Drawing style*: the style new workspaces are drawn in - *Meno*, *ACS 1996*, *RSC*, *Wiley* or *Nature*, or one of your own made from them with *Save as style…*. Every part of it, from *Bond length* and *Line thickness* to labels and arrows, can be changed; *Find a setting* finds one, and each change can be reset. *Preview* shows the style as it is.
+*Drawing style*: the style new workspaces are drawn in - *Meno*, *ACS 1996*, *RSC*, *Wiley*, *Nature* or *Slides* (ACS 1996 drawn heavier, with round ends and labels in IBM Plex Sans Medium, for talks), or one of your own made from them with *Save as style…*. Every part of it, from *Bond length* and *Line thickness* to labels and arrows, can be changed; *Label weight* lists the weights the typeface has, and *Bold (thickened)* where it has only one. *Find a setting* finds one, and each change can be reset. *Preview* shows the style as it is.
 
 ## 3D {#3d}
 
@@ -31,7 +31,7 @@ The drawing style and the 3D styles in Settings are the ones new workspaces star
 ## Chemistry {#chemistry}
 
 - *Point out atoms with too many bonds*: a mark, on the page only, on an atom drawn with more bonds than it takes, and on a group's label drawn with fewer, such as CHPh at the end of a chain.
-- Which plugin does each thing for Meno - from *Structures from SMILES Meno cannot lay out* to *Pictures and films of molecules in 3D, rendered* - and, where two plugins can, which of them; its options stand under it. Names are looked up at every plugin that takes them: under *A structure found by its name, in a database outside Meno* and *A structure found by its name, in a dictionary on this computer*, each plugin that looks names up is listed with the names it takes, such as *Names in Latin letters, Greek letters and digits*, and *Not added* where it is not added.
+- Which plugin does each thing for Meno - from *Structures from SMILES* to *Pictures and films of molecules in 3D, rendered* - and, where Meno or more than one plugin can, which of them; its options stand under it. Names are looked up at every plugin that takes them: under *A structure found by its name, in a database outside Meno* and *A structure found by its name, in a dictionary on this computer*, each plugin that looks names up is listed with the names it takes, such as *Names in Latin letters, Greek letters and digits*, and *Not added* where it is not added.
 - *Keep conformers within*: when a structure is made in 3D on the page, conformers further than this above its lowest are set aside as they are made. A workflow's *Conformers* step keeps every one.
 
 ## Files {#files}

@@ -18,6 +18,9 @@ export function useRowOpen(name: string): [boolean, (on: boolean) => void] {
   return shared ? [shared.open === name, (on) => shared.setOpen(on ? name : null)] : [own, setOwn];
 }
 
+/** How what opens in place eases open and shut, everywhere (MenuChoice `ChoicesEasing`): as gentle out of its start as into its end. */
+export const OPENING = { duration: 0.18, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
+
 /**
  * The box of what eases open and shut in a menu, cut off at its edge meanwhile: cut, not hidden (`overflow: clip`), as a box that
  * hides what lies past it can still be scrolled - by a field in it that takes the keys as it opens, whose row then stood half out

@@ -21,6 +21,7 @@ import ChainGuide2D from "./ChainGuide2D";
 import PushDraw2D from "./PushDraw2D";
 import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
 import { SELECTION_DEPTH } from "./selectionShade";
+import { DURATION } from "../../../theme/motion";
 import { RING_IN, RING_OUT, easeOutBack, easeOutCubic } from "./ringTiming";
 import { chairDrawing, seenPlaces } from "../projections/chair";
 import { dropOutcome } from "../utils/dropOutcome";
@@ -389,25 +390,26 @@ describe("the one look of whatever is moved or drawn out", () => {
     expect(w.rings(d.layer).shown).toBe(false);
   });
 
-  it("the trail of a chain: that blue, a dot where it begins and at the pointer, and eased out as the chain ends", async () => {
+  it("the trail of a chain: a line fainter than whatever is moved or drawn out, with no dot, and faded out once the chain is done", async () => {
     const w = await page();
     await act(async () => {
       w.st().startExtend(w.c, "chain", true);
       for (let i = 1; i <= 12; i++) w.st().updateExtend(2 * L + (i * L) / 4, 0.1 * (i % 2));
     });
     await w.frames(20);
+    const trail = () => w.three.scene.getObjectByName("chain trail") as THREE.Line;
+    expect(trail().visible).toBe(true);
+    expect(trail().material).toMatchObject({ opacity: 0.35, transparent: true, depthWrite: false });
+    expect((trail().material as THREE.LineBasicMaterial).color.getHexString()).toBe(new THREE.Color(COLORS.highlight).getHexString());
+    expect(trail().geometry.drawRange.count).toBeGreaterThan(3);
     const held = w.rings("chain");
-    expect(held.lines.length).toBeGreaterThan(3);
-    expect(held.at).toHaveLength(2);
-    expect(held.at[1]).toMatchObject({ x: expect.closeTo(5 * L, 5), y: expect.closeTo(0, 5) });
-    expect(held.line).toBeCloseTo(ALPHA.highlight, 6);
+    expect([held.lines, held.at]).toEqual([[], []]);
     await act(async () => w.st().cancelExtend());
     await w.frames(2);
-    const going = w.rings("chain");
-    expect(going.shown).toBe(true);
-    expect(going.line).toBeLessThan(held.line);
-    await w.frames(Math.ceil(RING_OUT * 60));
-    expect(w.rings("chain").shown).toBe(false);
+    expect(trail().visible).toBe(true);
+    expect((trail().material as THREE.LineBasicMaterial).opacity).toBeLessThan(0.35);
+    await w.frames(Math.ceil(DURATION.quick * 60));
+    expect(trail().visible).toBe(false);
   });
 
   it("an electron-pushing arrow: that blue while it follows the pointer, eased in, and out where it was let go", async () => {

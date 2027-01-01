@@ -1,5 +1,5 @@
 /** What makes two structures the same compound, and molecules of one compound its conformers (docs/WORKFLOWS.md): asked by the page itself, and by what Meno's own steps work out (./meno). */
-import { stereoIdentity } from "../../../../lib/entry";
+import { notToldSaid, stereoIdentity } from "../../../../lib/entry";
 import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/constitution";
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import { compoundLetter, recordOfSet, unlikeMade, type SetEntry } from "./entries";
@@ -43,7 +43,9 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
 /** Why which stereoisomer an entry is is not known; none, where it is. */
 export function isomerUnknown({ stereo }: Pick<SetEntry, "stereo">): string | null {
   if (stereoIdentity(stereo) != null) return null;
-  return !stereo ? "it has not been asked" : !stereo.perceived ? stereo.why : "a centre or double bond of it is left unspecified";
+  if (!stereo) return "it has not been asked";
+  if (!stereo.perceived) return stereo.why;
+  return notToldSaid(stereo) ?? "it is not said what read it";
 }
 /** `asConformersInTurns`, done at once. */
 export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drained(asConformersInTurns(entries, never));

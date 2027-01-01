@@ -146,10 +146,13 @@ const HASH_STEP_OFF = 0.25;
 
 /** Whether two short strokes are one way, each across the line through their middles, with a bond of `front` passing between them, not ending there. */
 function acrossGap(s: Stroke, t: Stroke, bond: number, filled: ReadonlySet<Stroke>, front: readonly { a: Point; b: Point }[]): boolean {
-  if (dotOf(s, filled) || dotOf(t, filled)) return false;
+  // (the one a dot - a hash's first line, no longer than it is thick where the bond in front cuts the hash by its narrow end: as thick as the
+  // other, and that one's way is theirs)
+  const dots = [s, t].filter((g) => dotOf(g, filled));
+  if (dots.length > 1 || (dots.length && (filled.has(dots[0]) || Math.abs(s.w - t.w) > 0.05 * Math.max(s.w, t.w)))) return false;
   const [m, n] = [mid(s.a, s.b), mid(t.a, t.b)];
-  const u = unit(s.a, s.b);
-  if (dist(m, n) > HASH_GAP * bond || Math.abs(cross(u, unit(t.a, t.b))) > Math.sin((12 * Math.PI) / 180) || Math.abs(dot(unit(m, n), u)) > Math.sin((12 * Math.PI) / 180)) return false;
+  const u = dots[0] === s ? unit(t.a, t.b) : unit(s.a, s.b);
+  if (dist(m, n) > HASH_GAP * bond || (!dots.length && Math.abs(cross(u, unit(t.a, t.b))) > Math.sin((12 * Math.PI) / 180)) || Math.abs(dot(unit(m, n), u)) > Math.sin((12 * Math.PI) / 180)) return false;
   return front.some((o) => o !== s && o !== t && segmentsCross(o.a, o.b, m, n, mid(m, n)) && ![o.a, o.b].some((p) => dist(p, mid(m, n)) < dist(m, n) / 2));
 }
 
@@ -207,7 +210,10 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>, fr
       if (!left.has(t) || !group.some((g) => acrossGap(g, t, bond, filled, front))) continue;
       left.delete(t);
       const more = grown([t]);
-      if (oneHash([...group, ...more].filter((g) => !dot_(g)), bond)) group.push(...more);
+      const all = [...group, ...more];
+      // (its first line a dot, as `acrossGap` takes one: counted with the rest, at their even steps and where their lengths run out)
+      const first = all.filter((g) => dot_(g) && all.some((h) => !dot_(h) && acrossGap(g, h, bond, filled, front)));
+      if (oneHash(all.filter((g) => !dot_(g) || first.includes(g)), bond)) group.push(...more);
       else for (const g of more) left.add(g);
     }
     // (a hash's lines are of one thickness: one far thicker than most of them - of a curve of short lines laid by it - is another's,
@@ -400,15 +406,19 @@ function withoutCopies(shapes: Shapes): Shapes {
 /** How wide the disc over a line's end is at most, in the line's widths: its round end, or a joint. */
 const JOINT_DISC = 1.3;
 
-/** Shapes without the discs drawn over the ends of lines, round ends and joints: no dots, and no part of a hash that begins there. */
+/** How wide the disc over the corner two wedges start from is at most, in the width of their wide ends: a dot that marks an atom is no joint. */
+const JOINT_OF_WEDGES = 0.5;
+
+/** Shapes without the discs drawn over the ends of lines or over the narrow ends of two wedges, round ends and joints: no dots, and no part of a hash that begins there. */
 function withoutJoints(shapes: Shapes): Shapes {
   const widest = shapes.strokes.reduce((m, s) => Math.max(m, s.w), 0);
   const near = endingNear(shapes.strokes, (s) => [s.a, s.b], 0.3 * widest);
   const joint = (b: Blob) => {
     const [w, h] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
-    if (Math.max(w, h) > JOINT_DISC * widest || Math.min(w, h) < 0.8 * Math.max(w, h) || b.parts.length > 1 || !(b.curved || b.pts.length >= 8)) return false;
+    if (Math.min(w, h) < 0.8 * Math.max(w, h) || b.parts.length > 1 || !(b.curved || b.pts.length >= 8)) return false;
     const at = centre(b.box);
-    return near(at).some((s) => Math.max(w, h) <= JOINT_DISC * s.w && Math.min(dist(s.a, at), dist(s.b, at)) < 0.3 * s.w);
+    if (shapes.wedges.filter((v) => Math.max(w, h) <= JOINT_OF_WEDGES * v.w && dist(v.tip, at) < Math.max(w, h) / 2).length > 1) return true;
+    return Math.max(w, h) <= JOINT_DISC * widest && near(at).some((s) => Math.max(w, h) <= JOINT_DISC * s.w && Math.min(dist(s.a, at), dist(s.b, at)) < 0.3 * s.w);
   };
   const blobs = shapes.blobs.filter((b) => !joint(b));
   return blobs.length < shapes.blobs.length ? { ...shapes, blobs } : shapes;
@@ -1281,8 +1291,9 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   const labelSizes = (byEnd.length ? byEnd : letters).map((l) => l.size).sort((a, b) => a - b);
   const most = labelSizes.length ? 6 * BOND_PER_SIZE * labelSizes[Math.floor(labelSizes.length / 2)] : Infinity;
   // (lines meeting, every one of them square - a frame, a graph's axes - and no wedge: no structure is drawn, no bond; a cyclobutane
-  // drawn alone, a square, is so too)
-  if (joined.length && !angled.length && !shapes.wedges.length) return 0;
+  // drawn alone, a square, is so too - but not one with a double bond at a corner, whose two lines may end wider of it than a line that meets it)
+  const allSquare = joined.length > 0 && !angled.length && !shapes.wedges.length;
+  if (allSquare && !doubleAtCorner(shapes.strokes, joined)) return 0;
   const pieces = jointPieces(shapes);
   const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !pieces.has(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
   let found = bondLength(lengths, least);
@@ -1294,7 +1305,7 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
     return met.length > 0 && met.every(({ p, t, q }) => square(s, p, t, q));
   };
   const ofFound = joined.filter((s) => Math.abs(len(s) - found) <= found / 8);
-  if (found && ofFound.length && ofFound.every(squareOnly)) found = bondLength(lengths.filter((l) => Math.abs(l - found) > found / 8), least);
+  if (!allSquare && found && ofFound.length && ofFound.every(squareOnly)) found = bondLength(lengths.filter((l) => Math.abs(l - found) > found / 8), least);
   // (most of the lines of the length found cut back at a label - a peptide's, a polyol's - are drawn shorter than their bonds: the bonds are as
   // long as those drawn from corner to corner, two of them or more, no more than a label at both ends would cut away. Drawn as those are, that is:
   // a bar of a chart or a frame's side, thicker or of another colour, is none)
@@ -1326,6 +1337,26 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
     least,
   );
   return Math.max(found, toLetters);
+}
+
+/**
+ * Whether a double bond leaves a corner of `joined`, lines that meet square: two lines alike, side by side no further apart than a double bond's
+ * (`multiples`), the middle between their ends no further from the corner than they are apart - each ends on a line of the corner's, the further
+ * along it the wider the bond is drawn - and square to neither. A frame's ticks and a table's rules are square to it.
+ */
+function doubleAtCorner(strokes: readonly Stroke[], joined: readonly Stroke[]): boolean {
+  const corners = joined.flatMap((s) => [s.a, s.b].filter((p) => joined.some((t) => t !== s && [t.a, t.b].some((q) => dist(p, q) < 0.12 * len(s)))).map((p) => ({ p, s })));
+  return strokes.some((s, i) =>
+    strokes.slice(i + 1).some((t) => {
+      if (Math.abs(len(s) - len(t)) > 0.05 * len(s) || Math.abs(cross(unit(s.a, s.b), unit(t.a, t.b))) > JOINT_SINE / 2) return false;
+      return ([[s.a, s.b], [s.b, s.a]] as const).some(([p, far]) => {
+        const q = dist(p, t.a) < dist(p, t.b) ? t.a : t.b;
+        const gap = dist(p, q);
+        const by = corners.filter((c) => dist(c.p, mid(p, q)) <= gap);
+        return gap > 0.06 * len(s) && gap <= 0.4 * len(s) && by.length > 1 && by.every((c) => c.s !== s && c.s !== t && !square(s, p, c.s, c.p)) && dist(far, mid(p, q)) > gap;
+      });
+    }),
+  );
 }
 
 /**
@@ -3147,10 +3178,15 @@ function joinedAcross(lines: readonly Stroke[], bond: number, front: readonly { 
 export function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number, front: readonly { a: Point; b: Point }[] = []): { a: Point; b: Point; gap: Point } | null {
   const u = unit(s.a, s.b);
   // (within four degrees of one way - a short piece's way told no better than a fiftieth of a bond at its ends, as one traced is)
-  if (Math.abs(cross(u, unit(t.a, t.b))) > Math.max(Math.sin((4 * Math.PI) / 180), (PIECE_END_OFF * bond) / Math.min(len(s), len(t)))) return null;
+  const turned = Math.abs(cross(u, unit(t.a, t.b)));
+  const oneWay = turned <= Math.max(Math.sin((4 * Math.PI) / 180), (PIECE_END_OFF * bond) / Math.min(len(s), len(t)));
+  // (in heavy lines no better than half a line's width at each end - a cut end slants, and its tip is traced toward the longer side: then
+  //  only where all its ends lie on the line from end to end, and no other line ends at the gap, as at an atom)
+  const wide = Math.min(s.w, t.w);
+  if (!oneWay && turned > wide / Math.min(len(s), len(t))) return null;
   // (on one line: the second on the first's - or, a short piece's own way carried on being no measure, its ends at the gap on the line from end to end)
   const off = (p: Point, v: Point, from: Point) => Math.abs(cross(v, { x: p.x - from.x, y: p.y - from.y }));
-  const level = off(t.a, u, s.a) <= ON_LINE * bond;
+  const level = oneWay && off(t.a, u, s.a) <= ON_LINE * bond;
   if (!level && Math.min(len(s), len(t)) > SHORT_PIECE * bond) return null;
   // (their nearest ends, and the gap between them)
   const pairs: [Point, Point, Point, Point][] = [
@@ -3161,7 +3197,8 @@ export function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond:
   ];
   const [near0, far0, near1, far1] = pairs.reduce((p, q) => (dist(q[0], q[2]) < dist(p[0], p[2]) ? q : p));
   const through = unit(far0, far1);
-  if (!level && [near0, near1].some((p) => off(p, through, far0) > ON_LINE * bond)) return null;
+  if (!level && [near0, near1].some((p) => off(p, through, far0) > (oneWay ? ON_LINE * bond : Math.max(ON_LINE * bond, ON_LINE_WIDTHS * wide)))) return null;
+  if (!oneWay && all.some((o) => o !== s && o !== t && [o.a, o.b].some((p) => dist(p, near0) < 0.1 * bond || dist(p, near1) < 0.1 * bond))) return null;
   const gap = dist(near0, near1);
   // (near half a bond at most: a figure with many labels, more of its lines cut short of them than whole, has its bonds read short)
   // (wider where a double or triple bond passes in front, the gap left round all its lines)
@@ -3197,6 +3234,8 @@ const GAP_ROUND_MULTIPLE = 0.75;
 const PIECE_END_OFF = 0.02;
 /** How far off one line two pieces of a broken line may be, and how long a short piece is at the most, in bonds. */
 const ON_LINE = 0.03;
+/** The same in widths of the line, for a short piece's ends in heavy lines (0.03 of a bond is about this much of a line a 24th of its bond wide). */
+const ON_LINE_WIDTHS = 0.8;
 const SHORT_PIECE = 0.3;
 
 /** How far the middle of a wedge's wide end, cut slantwise, may be off its atom, in bonds. */

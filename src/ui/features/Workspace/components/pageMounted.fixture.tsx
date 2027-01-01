@@ -60,6 +60,16 @@ import Wedges2D from "./Wedges2D";
 import SelectionPort2D from "./SelectionPort2D";
 import Workflow2D from "./Workflow2D";
 
+/** An event as a browser makes one, by its kind and what it is given. */
+class Made {
+  constructor(
+    readonly type: string,
+    init: object,
+  ) {
+    Object.assign(this, init);
+  }
+}
+
 /** The components mounted, by name, `m` the structure put down: those told what to draw are told all of it. */
 export const DRAWN_PARTS: Record<string, (m: Model) => ReactNode> = {
   Shapes2D: () => <Shapes2D />,
@@ -141,7 +151,7 @@ function nothingDrawn(): object {
   const own = {
     render: none,
     getPixelRatio: () => 1,
-    domElement: { style: {}, dataset: {}, clientWidth: 800, clientHeight: 600, addEventListener: none, removeEventListener: none, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) },
+    domElement: { style: {}, dataset: {}, clientWidth: 800, clientHeight: 600, addEventListener: none, removeEventListener: none, dispatchEvent: () => true, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) },
     xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none },
   };
   return new Proxy(own, handler);
@@ -153,6 +163,9 @@ export async function mountedOn(content: (model: Model) => ReactNode, told: (err
   extend(THREE as never);
   const listens = { addEventListener: () => undefined, removeEventListener: () => undefined };
   vi.stubGlobal("window", { ...listens, setTimeout, clearTimeout, devicePixelRatio: 2 });
+  // (a move Meno makes itself, to find again what is under the pointer)
+  vi.stubGlobal("PointerEvent", Made);
+  vi.stubGlobal("MouseEvent", Made);
   vi.stubGlobal("requestAnimationFrame", () => 0);
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
   vi.stubGlobal("document", { ...listens, body: { style: {} }, documentElement: { ...listens, style: {} } });
@@ -174,6 +187,7 @@ export async function mountedOn(content: (model: Model) => ReactNode, told: (err
   const three = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(canvas)!.store.getState();
   let t = 0;
   return {
+    doc,
     store,
     three,
     /** The next frame, `dt` seconds on. */

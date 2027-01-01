@@ -39,7 +39,7 @@ export default function StereoInk3D({ of, text, opts, ink }: { of: number; text:
   const known = useTypefaces(family, needsFallback([text]));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- known: how wide its letters are
   const item = useMemo(() => stereoTextItem({ x: 0, y: 0, text }, 1, opts), [text, opts, known]);
-  const cuts = useCutUrls(useMemo(() => cutsIn([item], family), [item, family]));
+  const cuts = useCutUrls(useMemo(() => cutsIn([item], family, set.labelWeight), [item, family, set.labelWeight]));
   const runs = placeLabel(item, 1, set);
   const v = useMemo(() => new THREE.Vector3(), []);
   const handle = useMemo<StereoInk>(
@@ -60,7 +60,7 @@ export default function StereoInk3D({ of, text, opts, ink }: { of: number; text:
   );
   if (typeof ink === "function") ink(handle);
   else if (ink) (ink as { current: StereoInk | null }).current = handle;
-  if (font === null || !cutsKnown(item, family, cuts)) return null;
+  if (font === null || !cutsKnown(item, family, cuts, set.labelWeight)) return null;
   return createPortal(
     // (on the page and not within its molecule: not there in a talk while the molecule is not)
     <ThingGroup thing={`molecule:${of}`}>

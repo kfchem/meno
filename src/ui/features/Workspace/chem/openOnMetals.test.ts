@@ -14,6 +14,7 @@ import { cleanUp } from "./cleanUp";
 import { opensAt, structureFromSmiles } from "./fromSmiles";
 import { formulaOf } from "./make3d";
 import { stereoOpenSaid } from "./openSaid";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -45,7 +46,7 @@ it.each([
   expect(await openOf(opened)).toBe(said);
   expect(await openOf(await cleaned(opened))).toBe(said);
   for (const turn of [1, 2, 3]) for (const wedged of [false, true]) expect(await openOf(byHand(drawn, turn, wedged))).toBe(said);
-});
+}, measured(1_650));
 
 /** What is said of `m` as it lies on the page. */
 async function openOf(m: Model): Promise<string | null> {

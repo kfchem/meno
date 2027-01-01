@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { layoutAround, type FixedDrawing } from "./around";
 import { reordered } from "./canonical";
 import { layout2D, type Layout2D } from "./engine";
@@ -7,6 +7,14 @@ import { perceive, type LayoutInput } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
+
+/** Whether the search for a part's symmetries is told as cut short, as one is that runs out of its steps. */
+const searched = vi.hoisted(() => ({ cut: false }));
+vi.mock("./canonical", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./canonical")>();
+  const symmetryOrbits: typeof real.symmetryOrbits = (...asked) => ({ ...real.symmetryOrbits(...asked), ...(searched.cut ? { complete: false } : {}) });
+  return { ...real, symmetryOrbits };
+});
 
 const at = (out: Pick<Layout2D, "x" | "y">, a: number): Point => ({ x: out.x[a], y: out.y[a] });
 
@@ -161,8 +169,14 @@ describe("a part drawn afresh between fixed neighbours", () => {
     };
     // (1,3,5-tri-tert-butylbenzene's ring and its three quaternary carbons the part, its nine methyls the rest)
     expect(refused("CC(C)(C)c1cc(C(C)(C)C)cc(C(C)(C)C)c1", (_, bonds) => bonds > 1)).toBe("too many of its bonds to the rest are alike to tell them apart");
-    // (tri-tert-butylmethane, one methyl the rest: its symmetries more than the search finds)
-    expect(refused("CC(C)(C)C(C(C)(C)C)C(C)(C)C", (i) => i !== 0)).toBe("it is too symmetric to tell its bonds to the rest apart");
+    // (a methyl the rest, on tri-tert-butylmethane, and on ten cyclohexanes joined 1,4 in a row: all their symmetries are found; the
+    //  search is cut short here by hand, as no part that is drawn is known to take it all its steps)
+    const row = `C${"[C@H]1CC[C@H](CC1)".repeat(10)}C`;
+    expect(refused(row, (i) => i !== 0)).toBeNull();
+    searched.cut = true;
+    expect(refused(row, (i) => i !== 0)).toBe("it is too symmetric to tell its bonds to the rest apart");
+    searched.cut = false;
+    expect(refused("CC(C)(C)C(C(C)(C)C)C(C)(C)C", (i) => i !== 0)).toBeNull();
   });
 
   it("is refused where the part holds a cage, drawn in perspective", () => {

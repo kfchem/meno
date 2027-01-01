@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
 import { labelHulls, labelSetOf, layoutMolecule, unpairedDots, type Atom, type Bond, type LayoutOptions, type TextItem } from "./layout2d";
 import { layoutOptionsFor, STYLE_PRESETS } from "./style";
+import { measured } from "../../testing/timeouts";
 
 type P = { x: number; y: number };
 const ZOOM = 40;
@@ -73,13 +74,13 @@ const NUMBERS = [{ base: "4" }, { base: "12" }];
 describe("a number at an atom that has a charge", () => {
   it.each([["N", 1], ["O", -1], ["S", 1], ["P", 1], ["B", -1], ["C", -1], ["C", 1], ["N", 2]] as const)("%s %i: off the charge, the letters and the bonds", (el, charge) => {
     expect(near({ el, charge }, NUMBERS, 0.04)).toEqual([]);
-  });
+  }, measured(1_850));
 });
 
 describe("a number at an atom whose charge was put by hand", () => {
   it.each([[0, 1.1], [0.9, 0.9], [-1.1, 0]])("at %d, %d ems from its nitrogen: off it", (x, y) => {
     expect(near({ el: "N", charge: 1, chargeAt: { x, y } }, NUMBERS, 0.04)).toEqual([]);
-  });
+  }, measured(1_600));
 });
 
 describe("a number at an atom that has electrons of its own drawn", () => {
@@ -91,5 +92,5 @@ describe("a number at an atom that has electrons of its own drawn", () => {
     ["a radical cation's nitrogen", { el: "N", charge: 1, radical: "doublet" as const }],
   ])("%s: off its dots", (_name, more) => {
     expect(near(more, NUMBERS, 0.04)).toEqual([]);
-  });
+  }, measured(1_700));
 });

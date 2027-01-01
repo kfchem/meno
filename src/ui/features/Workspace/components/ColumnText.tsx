@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync, useFrame, useThree } from "@react-three/fiber";
 import { CARET, COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { selFrom, selTo } from "../../../../lib/text/editing";
 import { lineComposing } from "../../../../lib/text/field";
 import { colouringFor } from "../../../../lib/text/colouring";
@@ -24,7 +24,7 @@ import { columnText } from "../../TextEditor/columnText";
 import { findInText, firstFrom } from "../../../../lib/text/find";
 import { FOUND, FOUND_COLOR, FOUND_NOW } from "./pdfMarks";
 import { BAR_EDGE, BAR_PX, NUMBER_PAD, PAD_PX } from "../../TextEditor/editor";
-import { BAND_PX, INK, LINE_PX, linePicture, PAPER, typeReady, xAt } from "../../TextEditor/linePictures";
+import { BAND_PX, INK, LINE_PX, linePicture, PAPER, typeHad, typeReady, xAt } from "../../TextEditor/linePictures";
 
 /** The column of line numbers: its colour, and its numbers'. */
 const GUTTER = "rgb(246, 248, 250)";
@@ -49,9 +49,13 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
   // (a box's middle, from its top left - its edges on the screen's pixels)
   const at = (x: number, top: number, w: number, h: number): [number, number, number] => [Math.round(x * dpr) / dpr + w / 2, -(Math.round(top * dpr) / dpr + h / 2), 0];
   const [, setTick] = useState(0);
-  const [typeIn, setTypeIn] = useState(false);
+  // (there from its first frame, once the type has come for any text)
+  const [typeIn, setTypeIn] = useState(typeHad);
   useEffect(() => {
-    void typeReady().then(() => setTypeIn(true));
+    void typeReady().then(() => {
+      setTypeIn(true);
+      setTick((t) => t + 1);
+    });
   }, []);
   useEffect(() => {
     // (drawn again before the next frame, once for all a task changed: an update made in an event React
@@ -86,7 +90,7 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     const t = ed.thumbs;
     for (const k of ["v", "h"] as const) {
       const to = t[k] ? 1 : 0;
-      const n = follow(bars.current[k], to, Math.min(dt, 1 / 20), TAU.quick);
+      const n = follow(bars.current[k], to, frameStep(dt), TAU.quick);
       bars.current[k] = Math.abs(n - to) < 0.01 ? to : n;
       const m = barMats.current[k];
       if (m) m.opacity = BAR_SEEN * bars.current[k];

@@ -40,15 +40,17 @@ export type ConfigurationChange = { unit: ConfigurationUnit; how: ChangeHow; why
 export function touchedAtoms(before: Model, after: Model): Set<number> {
   const out = new Set<number>();
   if (before === after) return out;
-  const was = new Map(before.atoms.map((a) => [a.id, a]));
-  const now = new Map(after.atoms.map((a) => [a.id, a]));
+  // (what is the same object at the same place in both is no other: only the rest gone through)
+  const rest = <T extends { id: number }>(p: readonly T[], q: readonly T[]) => new Map(p.filter((x, i) => x !== q[i]).map((x) => [x.id, x]));
+  const was = rest(before.atoms, after.atoms);
+  const now = rest(after.atoms, before.atoms);
   const same = <T>(p: T, q: T) => p === q || JSON.stringify(p) === JSON.stringify(q);
   // (one put elsewhere is told by its place, the cheapest to look at: a page cleaned up is thousands of them)
   const moved = (p: Atom, q: Atom | undefined) => !q || p.x !== q.x || p.y !== q.y;
   for (const [id, a] of now) if (moved(a, was.get(id)) || !same(a, was.get(id))) out.add(id);
   for (const id of was.keys()) if (!now.has(id)) out.add(id);
-  const bondsWas = new Map(before.bonds.map((b) => [b.id, b]));
-  const bondsNow = new Map(after.bonds.map((b) => [b.id, b]));
+  const bondsWas = rest(before.bonds, after.bonds);
+  const bondsNow = rest(after.bonds, before.bonds);
   const ends = (b: Bond) => [b.a, b.b, ...(b.endpoints ?? [])];
   for (const [id, b] of bondsNow) {
     const w = bondsWas.get(id);
@@ -77,12 +79,12 @@ export function unitAtoms(unit: ConfigurationUnit): number[] {
 export function partsTouched(before: Model, after: Model): { was: Model; now: Model } | null {
   const touched = touchedAtoms(before, after);
   if (!touched.size) return null;
-  const now = new Set<number>();
-  for (const f of fragmentsHolding(after, touched)) f.forEach((id) => now.add(id));
-  const was = new Set<number>();
-  for (const f of fragmentsHolding(before, [...touched, ...now])) f.forEach((id) => was.add(id));
-  return { was: partOf(before, was), now: partOf(after, now) };
+  const now = structuresHolding(after, touched);
+  return { was: structuresHolding(before, [...touched, ...now.atoms.map((a) => a.id)]), now };
 }
+
+/** The structures of `model` that hold any of `atoms`, as one part of it. */
+export const structuresHolding = (model: Model, atoms: Iterable<number>): Model => partOf(model, new Set(fragmentsHolding(model, atoms).flatMap((f) => [...f])));
 
 /**
  * What the edit from `before` to `after` did to the configurations they state (see the file's header), unit by unit, in the comparison's
@@ -179,9 +181,10 @@ export function changesAgainstKept(
 
 /**
  * Whether `unit` is, in `part`, a place whose configuration sets something (chem/candidatesDrawn: the core's candidates, then
- * identity's units) - a centre by its atom, a double bond by the bond between its ends; an axis or a run is taken to be one. Asked of
- * the structure that holds the unit alone, not of all of them written as one: what stands beside it settles nothing of it, and to write
- * eight molecules for each centre of one takes as many times longer.
+ * identity's units) - a centre by its atom, a double bond by the bond between its ends, a run taken to be one; an axis where neither of
+ * its ends has two groups alike (acetophenone's bond to its phenyl is none, however it is wedged). Asked of the structure that holds
+ * the unit alone, not of all of them written as one: what stands beside it settles nothing of it, and to write eight molecules for each
+ * centre of one takes as many times longer.
  */
 function setsSomethingIn(part: Model): (unit: ConfigurationUnit) => boolean {
   const known = new Map<number, ReturnType<typeof candidatesDrawn>>();
@@ -194,7 +197,7 @@ function setsSomethingIn(part: Model): (unit: ConfigurationUnit) => boolean {
     return places;
   };
   return (unit) => {
-    if (unit.kind === "axis") return true;
+    if (unit.kind === "axis") return placesAt(unit.at[0]).axis(...unit.at);
     if (unit.kind === "centre") return placesAt(unit.at).atom(unit.at);
     const [p, q] = unit.at;
     const bond = part.bonds.find((b) => (b.a === p && b.b === q) || (b.a === q && b.b === p));
@@ -265,9 +268,10 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
     return [...byTurn.map((t) => t.change), ...out.filter((c) => c.unit.kind !== "centre" || !said.has(c.unit.at))];
   }
   // (every unit the structure states turned, two or more: the chemist drew its mirror image - one note, not one for each)
-  const units = was.said.centres.size + was.said.doubles.size + was.said.axes.size;
   const turned = out.filter((c) => c.how === "inverted");
-  if (turned.length >= 2 && turned.length === out.length && turned.length === units) return [{ unit: turned[0].unit, how: "mirror" }];
+  // (its axes but those that can state nothing, of which nothing is said)
+  const units = () => was.said.centres.size + was.said.doubles.size + [...was.said.axes.keys()].filter((key) => before({ kind: "axis", at: key.split(",").map(Number) as [number, number] })).length;
+  if (turned.length >= 2 && turned.length === out.length && turned.length === units()) return [{ unit: turned[0].unit, how: "mirror" }];
   return out;
 }
 

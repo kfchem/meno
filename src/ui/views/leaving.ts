@@ -12,13 +12,16 @@ import type { DocumentStore } from "../../lib/doc";
 import { quietlyAmended } from "../../lib/doc/document";
 import { allWritten, namesBeingWritten, saveUnderWay, watchWriting } from "../../lib/doc/beingWritten";
 import { closingOf, closingSaid, TAB_WAIT_SAID, tabGoesSaid, WAIT_SHOWN_AFTER_MS, waitSaid, writingSaid, type Closing, type Goes } from "../../lib/doc/closing";
-import { saverOf } from "../../lib/doc/savers";
+import { documentSendOf, saverOf } from "../../lib/doc/savers";
 import { turnsOf } from "../../lib/doc/saveTurns";
 import { tellLeavingAtOnce } from "../../lib/doc/unsavedWork";
 import { stopJob } from "../../lib/jobs";
 import { windowLeft } from "../../lib/update";
 import type { WorkspaceDocument } from "../features/Workspace/document";
+import { endOfficeLink } from "../features/Workspace/officeSend";
 import { madeStoreOf } from "../features/Workspace/store";
+import { thingInHand } from "../features/Workspace/utils/emptyPage";
+import { ownFileOf } from "../features/Workspace/utils/workspace";
 import { jobsUnderWay, onlyJobsSince, onlyStoppedSince } from "../features/Workspace/workflow/flow";
 import { unsentOf } from "../features/Workspace/conversation/unsent";
 
@@ -36,6 +39,10 @@ export type LeavingShell = {
   select: (id: string) => void;
   /** Tab `id` closed, nothing asked any more. */
   close: (id: string) => void;
+  /** Tab `id` no Office document's any more, and named `label`, where that is given: a tab like any other. */
+  unlink: (id: string, label?: string) => void;
+  /** Tab `id` closed as its Office document is gone, nothing asked: and Meno with it, where that was all it was started for. */
+  closeWithDocument: (id: string) => void;
   /** What is asked, or waited for, from now on. */
   show: (what: Leave | null) => void;
   /** Said at the edge of the window. */
@@ -64,6 +71,11 @@ export type Leaving = {
   lastAsWritten: (id: string) => boolean;
   /** Tab `id` asked to close: its changes, and what is typed in it and not sent, asked about first; its save under way waited for. */
   closeTab: (id: string) => void;
+  /**
+   * The Office document tab `id` was opened from is gone - closed, its program quit, the object deleted in it. One with a `.meno` of its own that lacks
+   * something of it, as its mark says, stays: that file's tab from then on, like any other. Any other closes with the document. Nothing is asked or said.
+   */
+  documentGone: (id: string) => Promise<void>;
   /** Whether a message typed in any tab is not sent. */
   anyUnsent: () => boolean;
   /** What is asked as `what` is shown, `writing` the files being written. */
@@ -78,7 +90,8 @@ export function leavingOf(shell: LeavingShell): Leaving {
   const labelOf = (id: string, none: string) => shell.tabs().tabsById[id]?.meta.label ?? none;
   // The tabs with unsaved changes - one just saved is none, as its document
   // says before the tab is drawn so; so is a structure from an Office
-  // document, once that has taken the last change.
+  // document, once that has taken the last change - and its file has, where
+  // it was saved to one since.
   const unsaved = (): string[] =>
     Object.values(shell.tabs().tabsById)
       .filter((t) => t.meta.dirty && (shell.documentOf(t.meta.id)?.doc.history().dirty ?? true))
@@ -118,7 +131,9 @@ export function leavingOf(shell: LeavingShell): Leaving {
       const state: unknown = doc?.getState();
       const jobs = jobsIn([id]);
       const save = saveUnderWay(id);
-      if (!doc || !save) return [{ id, state, jobs, had: !!doc && onlyJobs(id, doc.saved(), state) }];
+      // (what its Office document lacks, its file having it, is more than how its jobs went on)
+      const behind = !!doc?.history().behind;
+      if (!doc || !save) return [{ id, state, jobs, had: !!doc && !behind && onlyJobs(id, doc.saved(), state) }];
       // (being saved: all of it, where nothing was changed since what is being written was read, or a save waiting its turn will take that along)
       const store = workspaceOf(id) && madeStoreOf(doc);
       if (!save.writes || Object.is(quietlyAmended(save.writes.state), state) || (store && turnsOf(store).waits("save"))) return [];
@@ -135,16 +150,29 @@ export function leavingOf(shell: LeavingShell): Leaving {
   const sameUnsent = (then: Goes, now: Goes) => !now.unsent?.length || now.unsent.join("\n") === then.unsent?.join("\n");
   const nothingNew = (then: Goes, now: Goes) =>
     sameUnsent(then, now) && (!!now.onlyUnsent || (!then.onlyUnsent && (Object.is(quietlyAmended(then.state), now.state) || onlyJobs(now.id, then.state, now.state))));
+  // (what is told so, for a tab gone with its document too)
+  const watching = new Set<() => void>();
+  /** Tells, till stopped, whenever less may be left to lose: a file begun or ended being written, or what a tab holds given to its Office document, which is no file's writing. */
+  const watchLost = (tell: () => void): (() => void) => {
+    const stops = [watchWriting(tell), ...Object.keys(shell.tabs().tabsById).map((id) => shell.documentOf(id)?.doc.subscribe(tell))];
+    watching.add(tell);
+    return () => {
+      watching.delete(tell);
+      for (const stop of stops) stop?.();
+    };
+  };
+  // (the tabs whose Office document is gone, seen to by `documentGone`: closed with it, not as their question goes)
+  const withDocument = new Set<string>();
   // (what is asked or waited for now: a tab's wait takes away its own card alone)
   let shown: Leave | null = null;
-  // (while a tab's question stands: saved since, its name still asked for as that came up, there is nothing left to ask, and it closes)
+  // (while a tab's question stands: saved since, its name still asked for as that came up, or sent to its Office document, there is nothing left to ask, and it closes)
   let savedSince: (() => void) | undefined;
   const show = (what: Leave | null) => {
     shown = what;
     savedSince = void savedSince?.();
     if (what?.kind === "tab")
-      savedSince = watchWriting(() => {
-        if (goesWith(what.id)) return;
+      savedSince = watchLost(() => {
+        if (goesWith(what.id) || withDocument.has(what.id)) return;
         show(null);
         if (!shell.tabs().tabsById[what.id]) return;
         if (saveUnderWay(what.id)) void closeOnceSaved(what.id);
@@ -159,6 +187,7 @@ export function leavingOf(shell: LeavingShell): Leaving {
     nothingNew,
     onlyStopped: (then, now) => sameUnsent(then, now) && onlyStopped(now.id, then.state, now.state),
     unsaved,
+    watch: watchLost,
     show: (what, anew) => {
       if (anew) after++;
       show(what && (what === "ask" ? { kind: "window", after } : { kind: "wait" }));
@@ -222,23 +251,65 @@ export function leavingOf(shell: LeavingShell): Leaving {
     if (waiting.has(id) || !(await saveWritten(id))) return;
     const g = goesWith(id);
     if (!g || g.had) return closeSaved(id);
+    if (documentSendOf(id)) return void sendThenClose(id, "save");
     if (!shown) show({ kind: "tab", id, after: "save" });
   };
   const saveThenClose = async (id: string) => {
     const then = goesWith(id);
     show(null);
-    if (!(await save(id))) return;
+    if (!(await save(id)) || !shell.tabs().tabsById[id]) return;
     // (changed again while its save was written, the page free meanwhile, or more typed in a message: that is in no file)
     const g = goesWith(id);
     if (g && !g.had && !(g.onlyUnsent && then && sameUnsent(then, g))) return show({ kind: "tab", id, after: "asked" });
     if (!lastAsWritten(id)) shell.close(id);
   };
-  /** A structure from an Office document, changed since that was last given it: sent what is still to go, then closed, nothing asked; asked about where the document did not take it. */
-  const sendThenClose = async (id: string) => {
-    const sent = (await saverOf(id)?.()) ?? false;
+  /**
+   * A structure from an Office document, changed since that was last given it: sent what is still to go, then closed, nothing asked;
+   * asked about where the document did not take it. One with a file of its own besides is sent to the document alone, and what the file
+   * lacks is asked about as any tab's (`after`, what came before that).
+   */
+  const sendThenClose = async (id: string, after?: "save") => {
+    const alone = documentSendOf(id);
+    const sent = (await (alone ?? saverOf(id))?.()) ?? false;
     if (!shell.tabs().tabsById[id]) return;
-    if (goesWith(id)) return show({ kind: "tab", id, after: sent ? "asked" : "failed" });
+    const g = goesWith(id);
+    if (g && !(after && g.had)) return show({ kind: "tab", id, after: !sent ? "failed" : alone ? after : "asked" });
     closeSaved(id);
+  };
+  const documentGone = async (id: string) => {
+    withDocument.add(id);
+    try {
+      await goneWithDocument(id);
+    } finally {
+      withDocument.delete(id);
+    }
+  };
+  const goneWithDocument = async (id: string) => {
+    const doc = workspaceOf(id);
+    const store = doc && madeStoreOf(doc);
+    // (the link ended first: from then on the mark is for what the file lacks alone)
+    if (store) endOfficeLink(store);
+    const file = () => (store && ownFileOf(store.getState())) ?? null;
+    const nameOf = (path: string | null) => path?.split(/[\\/]/).pop();
+    shell.unlink(id, nameOf(file()));
+    const lacks = () => file() !== null && !!doc?.history().dirty;
+    // (a save under way, or asking where, is waited for, and with a file so is what is in hand - a bond being drawn out, a label being typed: only
+    //  then is it known what the file lacks)
+    if (store)
+      for (;;) {
+        await turnsOf(store)("documentGone", async () => undefined);
+        const inHand = () => thingInHand(store.getState()) || store.getState().labelEdit.active;
+        if (!shell.tabs().tabsById[id] || !file() || lacks() || !inHand()) break;
+        await new Promise<void>((put) => {
+          const stop = store.subscribe(() => void (inHand() || (stop(), put())));
+        });
+      }
+    if (!shell.tabs().tabsById[id]) return;
+    if (lacks()) return shell.unlink(id, nameOf(file()));
+    if (shown && shown.kind !== "window" && shown.id === id) show(null);
+    shell.closeWithDocument(id);
+    // (the window's question, where that tab was all it was about: gone, and Meno goes on to close)
+    for (const tell of [...watching]) tell();
   };
   /** Tab `id` let go of as it is now, its jobs stopped; asked about again where it was changed while they were, and nothing else is lost: a file begun to be written is waited for, where Meno goes with the tab. What was changed since its save began let go of, that save is waited for: `asked`, what the question was about. */
   const discardThenClose = async (id: string, asked: Goes | undefined) => {
@@ -264,6 +335,7 @@ export function leavingOf(shell: LeavingShell): Leaving {
   return {
     closing,
     lastAsWritten,
+    documentGone,
     anyUnsent: () => Object.keys(shell.tabs().tabsById).some((id) => unsentIn(id).length > 0),
     closeTab: (id) => {
       if (goesWith(id)) return officeIdOf(shell.tabs().tabsById[id]) == null ? show({ kind: "tab", id }) : void sendThenClose(id);

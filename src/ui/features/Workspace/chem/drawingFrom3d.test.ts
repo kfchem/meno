@@ -179,9 +179,12 @@ describe("a molecule in 3D whose file gives no bond orders", () => {
   });
 
   it("is read as it fits best, the atoms told where a carbon may as well have a hydrogen as a double bond", () => {
-    // (a bond midway between succinic acid's and fumaric acid's, its angles too: the two carbons it joins)
+    // (a bond midway between succinic acid's and fumaric acid's, its angles too: the two carbons it joins - and the rest of fumaric acid's
+    //  heavy atoms, whose bonds with one electron more would have such a middle one)
     const r = read(fourAcid(1.43, 117, 1.5));
-    expect([r.ordersUnknown, r.doubtful.map((i) => r.atoms[i].from).sort((p, q) => p - q)]).toEqual([false, [4, 5]]);
+    expect([r.ordersUnknown, r.doubtful.map((i) => r.atoms[i].from).sort((p, q) => p - q)]).toEqual([false, [0, 1, 2, 4, 5, 6, 7, 8]]);
+    // (nearer to succinic acid's than that, or to fumaric acid's: the one or the other, and nothing told)
+    for (const [middle, angle] of [[1.52, 112], [1.34, 122]]) expect(read(fourAcid(middle, angle, 1.5)).doubtful).toEqual([]);
   });
 
   /** The corners of a ring whose sides are `sides` long, in order round it, on a circle about the origin, the first on its right. */
@@ -421,9 +424,86 @@ describe("a molecule in 3D whose file gives no bond orders", () => {
   });
 
   it("is left with them unknown, every bond single and no charge guessed, where its shape does not settle them", () => {
-    const periodate = placed(["I 0 0 0", "O 1.03 1.03 1.03", "O 1.03 -1.03 -1.03", "O -1.03 1.03 -1.03", "O -1.03 -1.03 1.03"], [[0, 1], [0, 2], [0, 3], [0, 4]]);
-    const r = read(periodate, true);
-    expect([r.ordersUnknown, r.bonds.map((b) => b.order), r.atoms.some((a) => a.charge)]).toEqual([true, [1, 1, 1, 1], false]);
+    // (three chlorines round a carbon, in its plane: a radical's as much as a cation's)
+    const trichloromethyl = placed(["C 0 0 0", "Cl 1.7 0 0", "Cl -0.85 1.472 0", "Cl -0.85 -1.472 0"], [[0, 1], [0, 2], [0, 3]]);
+    const r = read(trichloromethyl, true);
+    expect([r.ordersUnknown, r.bonds.map((b) => b.order), r.atoms.some((a) => a.charge)]).toEqual([true, [1, 1, 1], false]);
+  });
+});
+
+describe("bonds only a halogen or an oxygen of three has, in a file that gives no bond orders", () => {
+  /** `n` atoms of `el` round a `middle` at the origin, `length` away, each two of them `angle` degrees apart. */
+  const round = (middle: string, el: string, n: 2 | 3, length: number, angle: number) => {
+    const half = (angle * Math.PI) / 360;
+    const out = n === 2 ? Math.sin(half) : (2 * Math.sin(half)) / Math.sqrt(3);
+    return placed([`${middle} 0 0 0`, ...Array.from({ length: n }, (_, k) => `${el} ${length * out * Math.cos((2 * Math.PI * k) / n)} ${length * out * Math.sin((2 * Math.PI * k) / n)} ${length * Math.sqrt(1 - out * out)}`)], Array.from({ length: n }, (_, k) => [0, k + 1]));
+  };
+
+  /** A SMILES's molecule in 3D as a file of coordinates has it: no order, no charge. */
+  const coordinates = (smiles: string) => {
+    const { atoms, bonds } = seedIn3d(smiles);
+    return { atoms: atoms.map(({ el, x, y, z }) => ({ el, x, y, z })), bonds: bonds.map(({ a1, a2 }) => ({ a1, a2, order: 1 })) };
+  };
+
+  it("a halogen's end oxygens are doubly bonded as its valences of 3, 5 and 7 have it, the one left over with the charge: chlorite, chlorate, bromate, iodate", () => {
+    // (as measured in their salts' crystals: Cl-O 1.57 A at 108 degrees; 1.49 at 107; Br-O 1.65 at 104; I-O 1.81 at 99)
+    const known = [["Cl", 2, 1.57, 108, "[O-]Cl=O"], ["Cl", 3, 1.49, 107, "[O-]Cl(=O)=O"], ["Br", 3, 1.65, 104, "[O-]Br(=O)=O"], ["I", 3, 1.81, 99, "[O-]I(=O)=O"]] as const;
+    for (const [el, n, length, angle, smiles] of known) {
+      const r = read(round(el, "O", n, length, angle), true);
+      expect(r.ordersUnknown, smiles).toBe(false);
+      expect(identity(unplacedOf(r).input).text, smiles).toBe(said(smiles));
+      expect(r.unsaid.charge, smiles).toEqual({ read: -1, given: 0, radical: true });
+    }
+  });
+
+  it.each(Object.entries({
+    iodosylbenzene: "O=Ic1ccccc1",
+    iodylbenzene: "O=I(=O)c1ccccc1",
+    "2-iodoxybenzoic acid, its iodine in the ring": "O=I1(O)OC(=O)c2ccccc12",
+    "iodic acid": "OI(=O)=O",
+    "perchloric acid's methyl ester": "COCl(=O)(=O)=O",
+  }))("%s, no charge", (_name, smiles) => {
+    const r = read(coordinates(smiles));
+    expect([r.ordersUnknown, r.unsaid.charge, identity(unplacedOf(r).input).text]).toEqual([false, null, said(smiles)]);
+  });
+
+  /** Two methyls on `el`, `length` away and `angle` degrees apart. */
+  const dimethyl = (el: string, length: number, angle: number) => {
+    const at = [1, -1].map((side) => {
+      const half = (side * angle * Math.PI) / 360;
+      const [out, across] = [[Math.sin(half), Math.cos(half), 0], [Math.cos(half), -Math.sin(half), 0]];
+      const c = out.map((v) => v * length);
+      const h = [0, 1, 2].map((k) => c.map((v, d) => v + 1.09 * (out[d] / 3 + 0.943 * (across[d] * Math.cos((2 * Math.PI * k) / 3) + (d === 2 ? Math.sin((2 * Math.PI * k) / 3) : 0)))));
+      return { c, h };
+    });
+    return placed([`${el} 0 0 0`, ...at.map(({ c }) => `C ${c.join(" ")}`), ...at.flatMap(({ h }) => h.map((x) => `H ${x.join(" ")}`))], [[0, 1], [0, 2], [1, 3], [1, 4], [1, 5], [2, 6], [2, 7], [2, 8]]);
+  };
+
+  it("a halogen bent between two carbons is a halonium: diphenyliodonium, dimethylchloronium; in a line between them it is none, and not known", () => {
+    for (const [m, smiles] of [[coordinates("c1ccc(cc1)[I+]c1ccccc1"), "c1ccc(cc1)[I+]c1ccccc1"], [dimethyl("Cl", 1.81, 101), "C[Cl+]C"]] as const) {
+      const r = read(m);
+      expect([r.ordersUnknown, r.unsaid.charge?.read, identity(unplacedOf(r).input).text]).toEqual([false, 1, said(smiles)]);
+    }
+    // (as an iodanide's two groups lie, whose charge is the other one)
+    expect(read(dimethyl("I", 2.4, 180)).ordersUnknown).toBe(true);
+  });
+
+  it.each(Object.entries({
+    "acetone with a proton on its oxygen": "CC(C)=[OH+]",
+    "acetic acid with one": "CC(O)=[OH+]",
+    "methyl formate with a methyl on its oxygen": "COC=[O+]C",
+    pyrylium: "c1cc[o+]cc1",
+  }))("%s: an oxygen of three bonds has the charge, said", (_name, smiles) => {
+    const r = read(coordinates(smiles));
+    expect([r.ordersUnknown, r.unsaid.charge, identity(unplacedOf(r).input).text]).toEqual([false, { read: 1, given: 0, radical: true }, said(smiles)]);
+  });
+
+  it("an ion that can have its charge on a nitrogen has it there, not on an oxygen: acetamide with a proton on its oxygen, a rhodamine", () => {
+    for (const smiles of ["CC(O)=[NH2+]", "CN(C)c1ccc2cc3ccc(cc3oc2c1)=[N+](C)C"]) {
+      const r = read(coordinates(smiles));
+      expect(r.ordersUnknown, smiles).toBe(false);
+      expect(r.atoms.filter((a) => a.charge).map((a) => [a.el, a.charge]), smiles).toEqual([["N", 1]]);
+    }
   });
 });
 

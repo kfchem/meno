@@ -720,3 +720,6 @@ export function workspaceProblem(text: string): string | null {
 
 /** Whether a file's name says it is a workspace. */
 export const isWorkspaceFile = (name: string) => /\.meno$/i.test(name);
+
+/** The workspace file a canvas stands for - saved to it, or opened from it - which Save writes; none, where it has none yet. */
+export const ownFileOf = ({ savedPath }: { savedPath: string | null }): string | null => (savedPath && isWorkspaceFile(savedPath) ? savedPath : null);

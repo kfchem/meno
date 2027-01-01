@@ -231,6 +231,8 @@ describe("a structure found by its name", () => {
     expect(ids("50-78-2")).toEqual(["any", "cas", "english"]);
     expect(ids("أسبرين")).toEqual(["any"]);
     expect(ids(" ")).toEqual([]);
+    // (a reaction SMILES is no compound's name)
+    expect(ids("CCO>>CC=O")).toEqual([]);
   });
 
   it("gathers what every plugin found, each with who found it, in the plugins' order", () => {

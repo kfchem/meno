@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { BLEND_ONCE } from "./blendOnce";
-import { easeOutCubic } from "./ringTiming";
 import { UNDER_INK } from "../pageGl/levels";
 
 /**
@@ -32,11 +31,11 @@ export const BLUE_MARK = {
 } as const satisfies THREE.MeshBasicMaterialParameters;
 
 /**
- * How strong a mark is `u` of its way in (0 out, 1 in): the highlight's
- * strength once it is in, however many marks there are. `ink`: the share of
+ * How strong a mark is that is lit `s` of the way (0 out, 1 in, `lightStep`):
+ * the highlight's strength once it is in, however many marks there are. `ink`: the share of
  * a device pixel a line thinner than one has (pageGl/units `thinLine`).
  */
-export const markStrength = (u: number, ink = 1): number => ALPHA.highlight * easeOutCubic(Math.min(1, Math.max(0, u))) * ink;
+export const markStrength = (s: number, ink = 1): number => ALPHA.highlight * Math.min(1, Math.max(0, s)) * ink;
 
 /** Where the marks lie: behind the drawing's lines, over the selection's shade (selectionShade `SELECTION_DEPTH`). */
 const NEAREST = -0.02;

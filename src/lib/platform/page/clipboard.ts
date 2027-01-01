@@ -38,17 +38,19 @@ export function clipboard(): PageClipboard {
   let out = false;
   /** What a paste is reading, till the next press or key. */
   let held: Promise<Held | "own"> | null = null;
+  /** The page's last copy as that paste came. */
+  let had: ClipItem[] | undefined;
   const drop = () => void (held = null);
   const hold = (what: Promise<Held | "own">) => {
-    held = what;
+    [held, had] = [what, page[COPIED]];
     for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, drop, { capture: true, once: true });
   };
   return {
     async write(items) {
-      page[COPIED] = items.slice();
-      // (copied while a paste waited to read: it takes this)
-      if (held) held = Promise.resolve("own" as const);
+      const mine = (page[COPIED] = items.slice());
       out = await written(items);
+      // (kept anew: a paste that came before it was there, in this part of Meno or another, takes it - `read`)
+      if (page[COPIED] === mine) page[COPIED] = items.slice();
       if (out) return;
       // (without its picture, a browser's older way may do)
       if (items.some((i) => i.flavor === "png")) throw new Error(NOT_LET);
@@ -58,7 +60,9 @@ export function clipboard(): PageClipboard {
     },
     async read(flavors) {
       if (!held) hold(readBrowsers().then((there) => (!there || isCopyOf(there, own()) ? "own" : there)));
-      const there = await held!;
+      const brought = await held!;
+      // (copied on this page while the paste waited to read: it takes this)
+      const there = page[COPIED] === had ? brought : "own";
       for (const f of flavors) {
         if (there === "own") {
           const item = own().find((i) => i.flavor === f);

@@ -694,12 +694,30 @@ opened in it too.
 **Bond keys** (users' wish, relayed by the maintainer on 2026-11-02; pressed
 again they go on round, 2026-11-04). With the pointer on a bond, 1, 2
 and 3 set its kind, and a key pressed again goes on round:
+- **The style's label weight.** A style sets its labels, and the words on the
+  page in no typeface of their own, in a weight by its number, as CSS has
+  them (100 to 1000; 400, regular, in every preset but Slides, which has 500,
+  Medium). Its settings list the weights the typeface has, by name: of IBM
+  Plex Sans four, of a typeface of the computer's its upright faces as wide
+  as its regular one (`src-tauri/src/fonts.rs` `font_weights`), and of one
+  with a single weight *Regular* and *Bold (thickened)*. A weight the
+  typeface has not is drawn in the nearest as CSS Fonts 4 finds it, and the
+  number is kept, so that it is there again with a typeface that has it. A
+  label set bold is drawn in the bold weight, where there is one and it is
+  heavier than the style's, or else in the heaviest there is; where the
+  style's own is the heaviest, a label can be set *Regular*. One place says
+  all this: `lib/chem/labelFonts.ts` `weightSet`. A program that knows a
+  typeface by its family and a bold alone is told of a weight between by that
+  face's own family, "IBM Plex Sans Medm".
 - **Label weight.** A label can be bold, for emphasis: *Label weight*, one
   row of the menu of an atom with a label, of several, of a ring with a
-  label, of a part and of whole structures, eases open to *Regular* and
-  *Bold* - *Mixed* where the labels chosen differ. An atom drawn without a
+  label, of a part and of whole structures, eases open to the weight
+  the style sets labels in (*Regular*, in Slides *Medium*) and *Bold* -
+  *Bold (thickened)* where the typeface has one weight alone and its bold is
+  made up, *Mixed* where the labels chosen differ. An atom drawn without a
   label has no such row. One undo step; saved with the atom (`Atom.weight`,
-  `"bold"`; regular is none, so that a file without any opens as it did),
+  `"bold"` or `"regular"`; none where it is as the style sets labels,
+  `DrawingStyle.labelWeight`),
   and anything else found there is left out as a file is opened or a
   drawing pasted. It is kept through moves, turning, copy and paste, a
   label typed over it, a label drawn out as its group or a group written as
@@ -712,6 +730,16 @@ and 3 set its kind, and a key pressed again goes on round:
     copied label text still.
   - **A look, never chemistry**: no molfile, SMILES or name has it, and no
     reading of a structure looks at it.
+
+  **Ctrl/Cmd+B** sets the words of what is selected bold: the labels of its
+  atoms, and the texts selected with them - an arrow's words, a text, a table
+  whole. Where any is not bold all become so; where all are, all become
+  regular again. One undo step, the selection kept. What shows no word (a
+  bond alone, a corner, a molecule in 3D) is left as it is, and the key is
+  then not used, so that a page Meno is an element of keeps its own. While a
+  label is typed the key sets that label; in a text being written, the letters
+  selected, as before. On a page only looked at and in a slide show it sets
+  nothing (`utils/boldKey.ts`). The menu's *Bold* names the key.
 - **1** makes a double or triple bond single; on a single bond it goes round
   - wedge, hashed wedge, plain with the other end narrow (`singleRoundPatch`;
   a click again on a bond selected alone goes this round too).
@@ -925,6 +953,11 @@ grip's drag (`startMove`'s `grip` in `components/Arrows2D`, `onDown`'s in
 `components/Captions2D`, `handle` in `utils/pressSelects`), so the two cannot
 come apart (`components/gripPresses.test`). The corners of a shape, a picture
 or a slide and a cycle's handles show only where it is selected already.
+A handle of a reaction arrow keeps, through its drag, as far beside the pointer
+as it was pressed (`gripAt` in `components/Arrows2D`), from where the arrow is,
+though it may still be drawn going over there: brought back to where it was
+pressed, the arrow is as it was, and there is no step
+(`components/arrowHeadsDrag.test`).
 
 **Words being written** do not hold the page: Ctrl+drag (⌘ on a Mac) on empty
 space draws a box beside them, as it does with none written; a drag with no key
@@ -1330,6 +1363,18 @@ a page of its spread is selected alone by a click (docs/PDF.md).
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 
+**A name typed or pasted.** What nothing else in Quick Add's field reads, and
+is more like a name than anything else (chem/namesTyped `mayBeName`), is read
+by Meno itself (docs/NAMES.md) once the keys have rested, in the worker that
+looks for patterns: no plugin, nothing sent. Each compound the name can be of
+is a row with its drawing and formula, before the look-up, and of several none
+is chosen for the chemist: a click or the arrow keys choose; Enter pressed earlier waits for the reading, and draws only where
+there is one compound. A name read in part says quietly where it stopped.
+Pasted on the page, one name is put down as a SMILES is; names on several
+lines, or one name of several compounds, are shown in the list a list of
+SMILES is. *Draw as structure* opens the field, so it reads the same. A label,
+a formula, a dictionary's name and a SMILES stay what they were.
+
 **Quick Add's field by Space** (the maintainer, 2026-11-29). Space pressed
 twice - two key-downs, the key up between, the second within `TWICE_MS`
 (400 ms, a chosen value: about a desktop's double-click) of the first, no
@@ -1346,7 +1391,18 @@ the keys: never with the caret in a field, words typed on the page, a
 button, a reader or any card or menu focused or open, nor in a talk
 (hooks/useSpaceTwice). A structure put down from the field, however it
 was opened, never lies over what is on the page. The point asked for is
-the chemist's and is kept exactly where its box - atoms with half a bond
+the chemist's: across, the middle of the box round the compound's atoms is
+there; in height, the middle of its ring or rings - of the box round all
+their atoms - so that compounds typed one after another at one height,
+o-cresol, methyl salicylate and aspirin, have their rings level, whatever
+each carries above or below them (utils/copyPaste `levelAt`). One with no
+ring has the middle of its box there both ways. So do a compound looked up
+by its name, a group typed at a point, a template of compounds alone, and a
+SMILES or a name pasted with the pointer on the drawing. What goes in a row,
+or has places of its own, goes by the middle of its box: a step put into a
+scheme, a drawing with more in it than compounds, a drawing copied, a file,
+a set, a table's compounds, what a conversation draws. The point is kept
+exactly where the compound's box - atoms with half a bond
 round each, and labels - touches nothing (`pageBoxes`, and the
 conversations' frames), however near. Only where it touches something
 does it go to the nearest free room, a bond's length clear, by the finder
@@ -1378,6 +1434,34 @@ page (`utils/fieldAim` `unpointed`). With the pointer on it these go to its
 point, over a shape too, and in Quick Add double-clicked open all go where
 that was. An arrow that lies in the middle of the view, the pointer not over
 it, is kept clear of likewise: no step is put in there.
+
+**A pattern typed in the field.** A SMARTS (FILE-IO.md, *SMARTS*) typed in
+Quick Add's field selects what it matches on the page. Its row says how much,
+"Select what matches: 3 places in 2 structures", and Enter selects those
+atoms and the bonds between them that the pattern has, in the place of what
+was selected, as a selection by hand does; the view goes to them where they
+are not seen whole. It is no edit: there is nothing to undo, and Esc or a
+click on empty page lets go (quickAddPattern.ts, utils/patternTyped).
+
+- A text that is a SMILES too (CCO) is that first: its row stays the first
+  and the one chosen, and the pattern's comes after it, only where something
+  matches. A name of the dictionary, a template or a part of an entry is that
+  and no pattern.
+- Nothing matching is said in the row, quietly, where the text is nothing but
+  a pattern. One that is plainly meant as a pattern - with a sign, a number or
+  a pattern inside that only a SMARTS has in its brackets - and cannot be read
+  says why, in the reader's words.
+- A structure is looked through as the compound it is: a place in a label
+  (OMe, Ph) selects the label. A hydrogen not drawn is counted, not selected.
+- Molecules in 3D have a row of their own after the drawings', as the page has
+  one selection (WORKSPACE.md, *Selecting*): where one holds the pattern, its
+  atoms; where several do, those molecules whole, "Select what holds it in
+  3D: 5 molecules". A pattern that asks for a configuration is not looked for
+  there, nor is a molecule of more than 3000 atoms looked through: said as not
+  searched to the end, as a search stopped at its limit is ("at least").
+- It is looked for once the keys have rested 120 ms, in a worker
+  (chem/patternWorker), which keeps what it made of the page for the next
+  text. Enter pressed before it is found selects as soon as it is.
 
 **A ring by its size** (the maintainer). A group is typed by its
 abbreviation; a ring's size has none, so it is typed as a number. In
@@ -1770,11 +1854,12 @@ double-clicked too: the second press, as the trace begins and where it
 began, is not the click that ends it (`traceEndedBy`, utils/press;
 before, it ended the chain at its first bond). *SMILES* opens a
 field below the row: Enter draws what is typed there, read by Meno's own
-reader and laid out by its engine, centred where the double-click was and
-selected, as a paste is - no plugin set up, started or asked for it, the
+reader and laid out by its engine, centred where the double-click was, its
+rings level there (above), and selected, as a paste is - no plugin set up, started or asked for it, the
 first time as every time. Text after a space is refused there, naming
 it, as a field a person types in refuses it (FILE-IO.md, item 13 of *What
-is unclear today*). What went wrong is said under the field, in the
+is unclear today*) - but for the block between bars that is part of a
+SMILES, `|&1:1|` (FILE-IO.md, *The block between bars after a SMILES*). What went wrong is said under the field, in the
 reader's words about the SMILES itself, and the characters at fault are
 selected in the field, to be typed over - a
 formula written for it (each element once, a count after one; a SMILES
@@ -1808,9 +1893,10 @@ list of them): more than
 half of its letters are in words, in which some letter is no atom's, and it
 has nothing that only a SMILES is written with, as "=" or an atom in
 brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
-its reader reads, it is drawn as the plugin that reads SMILES draws it,
-said "Drawn as it came", only where that plugin is at hand already; with
-none, "It could not be laid out." is said under the field. Where a plugin,
+its reader reads, "It could not be laid out." is said under the field. A
+plugin chosen for SMILES in Settings reads and draws it in Meno's place,
+and why it did not is said there by its name - but of a name with a slip,
+which is no SMILES to either, that Meno has no compound by it. Where a plugin,
 or what runs it, fails - one that looks a name up, or one being set up -
 the words say what could not be done and what truly can be, by what kind
 of failure it was (lib/plugins/failureSaid `failureKind`): no answer in
@@ -3247,6 +3333,11 @@ V, as everywhere, and the same from the menus.
   mistyped, and what is wrong with it said -; else, and where it is names in
   letters with an arrow between them (`I->II`), it is words, as a line of code
   is (utils/looksLikeSmiles).
+- **A reaction SMILES** pasted, or typed in the field, is the reaction drawn,
+  its middle where one structure's would be (docs/FILE-IO.md, *A reaction
+  SMILES*). It is no name, so it is never offered to be looked up; and over
+  a reaction arrow it is a scheme of its own, not that arrow's words. Broken
+  over two lines by a `>`, it is joined, whatever the lines are alone.
 - **A list of SMILES pasted** on the page, one to a line, is shown on a card
   before anything is put down, as coordinates are (docs/FILE-IO.md,
   *Coordinates in a text*; `SmilesListCard`, its parts and the coordinates'
@@ -3277,6 +3368,11 @@ V, as everywhere, and the same from the menus.
     specified". As many lines are
     taken as there are, as every record of a file is; of a long list, the card
     draws the rows in view.
+  - *With a reaction SMILES among them* (docs/FILE-IO.md, *A reaction
+    SMILES*), its formula on the card its two sides', what is placed is no
+    set, which holds no arrow: each line is a row, one under another two
+    bonds apart, their left ends in line, a name as words before its row at
+    its arrow's height; all selected, and one step to undo.
   - *What is a list* (`utils/smilesList`, pure): at least two lines read as a
     SMILES, and every line does but a heading before them - at one place on
     each: its first word, its last word, or one column of a table with tabs,
@@ -3306,6 +3402,10 @@ V, as everywhere, and the same from the menus.
   *Select all*, with the canvas's own items under them (the table of
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as
   SMILES*, and *Paste* when it was opened on empty space.
+
+Each compound a name can be of has a row of its own over the field's width: its drawing, the name Meno writes for it, whole, and its formula; past eight it is said how many more there are. A paste waits at most 300 ms for a name to be read; then it is words, and nothing is said of a compound missing.
+
+*Copy as name*, under *Copy as SMILES*, copies the names of the structures selected, one a line in the order of the SMILES. Under the item stands, once it is known, that a name is right but may not be the preferred one, or why there is none; where one of several structures has no name, none is copied. It puts no R or S on the drawing.
 
 ## Who does what
 
@@ -3716,7 +3816,8 @@ Both go together, because both touch every layer.
 - **Where it is set.** Settings holds the application's style, and
   *Styles…* (a right-click on empty space) gives a
   document one of its own. Either is
-  a preset - ACS 1996, RSC, Wiley or Nature - and what was changed from it;
+  a preset - ACS 1996, RSC, Wiley, Nature or Slides (ACS 1996 heavier, its
+  labels in IBM Plex Sans Medium, for talks) - and what was changed from it;
   every setting has its name, description, unit and range in
   `styleFields.ts`, and the preview is drawn by the same layout as the
   canvas. The application's style is kept in `settings.json` in the app's
@@ -3815,7 +3916,15 @@ All hover-based, as above.
   Circled or plain, and a charged carbon's C, are the style's. Set by
   typing - N+, NH3+, O-, Fe2+, 13C, or a charge alone - by + and - over
   an atom, or from its menu, which also gives or takes an unpaired
-  electron. A number before a symbol is a mass number where the element has
+  electron. On a complete label on one single bond the two keys give the
+  ion a chemist means by it, the charge on the group's own acidic or basic
+  atom and its H gone from it or come to it (`lib/chem/chargedLabel`):
+  CO2H with a minus is CO2-, SO3H SO3-, PO3H2 PO3H-, CH2OH CH2O-, CONH2
+  CONH-; CH2NH2 with a plus CH2NH3+; and the other key gives the label
+  back. An acid's OH comes before another OH, and that before an amide's
+  NH. Where the group has no such atom, two that differ, or no label that
+  says the ion, the charge is at the atom the label is bound by, as on any
+  atom. A number before a symbol is a mass number where the element has
   that isotope (`lib/chem/isotopes` `isotopeMass`), else words: 80C, 24h.)
 - **One drawing writes a charge one way** (the maintainer, 2026-12-26). A
   charge of one written in a label - BF4-, NMe3+, CO2-, [Cu(MeCN)4]+,
@@ -3827,7 +3936,15 @@ All hover-based, as above.
   hand put it, in a circle or plain. Beside the label it stands as near its
   atom, the way its bonds leave most room, as it is clear of the letters
   there and of the bonds (`outOfLetters`): over the N of NH3+, of NMe3+ and
-  of NMe3+ Cl- alike, whatever else the label says. Nor does it stand on
+  of NMe3+ Cl- alike, whatever else the label says. Where the H's stand
+  over the symbol - the NH2+ of a chain, of piperidinium with its N at the
+  top - their 2 is set low, where the charge after the symbol is written:
+  the charge then goes on along its line, at its own height, past the 2
+  (`pastItsLetters`), toward the upper right of its atom, as IUPAC's
+  recommendations of 2008 prefer (GR-5.1); to the symbol's left where a
+  bond or another label is on that side; and beside the label as above
+  where neither is clear. One H over its symbol, NH+ or OH+, leaves the
+  charge where it is written. Nor does it stand on
   another atom's charge or letters: two atoms near each other may each send
   theirs to one place - the two N+'s of Selectfluor, a cage drawn in space,
   one before the other - and one of the two then goes where it is clear
@@ -3860,18 +3977,38 @@ All hover-based, as above.
   words they are set as superoxide and disulfide (*Text*, below).
   An ion alone on the page is read (`ionsTyped`): the one the same letters
   in square brackets would be, or one of a short list (`OF_FEW`: Hg22+,
-  I3-, Br3-, CN-, N3-, OH-, SH-); several with a space between, each counted, are
+  I3-, Br3-, CN-, N3-, OH-, SH-), or a group on an O or an S with its minus,
+  written from that atom or to it: OMe- and MeO-, OPh- and PhO-, OAc- and
+  AcO- (`oneIon`); several with a space between, each counted, are
   read together (Na+ Cl-, Ca2+ 2Cl-) - but an O-, an S- or an N- by itself is
   no ion, an electron short nobody wrote. On a bond the first or the last is
   the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and
   one salt is one label however it is typed: Cl- Me3N+ and Cl- NMe3+ are read,
   kept and drawn as NMe3+ Cl- (lib/chem/labelOnBonds `ionsFromBond`); at a
-  left end the group comes last, at its bond. Alone on the page such a label
+  left end the group comes last, at its bond. So is a salt typed with no
+  space: CO2-Na+, NH3+Cl- and N2+BF4- are kept as CO2- Na+, NH3+ Cl- and
+  N2+ BF4-, where the ions are of both signs and what is behind a hyphen is
+  a metal's ion or ammonium; any other hyphen is a bond, CH2-NMe3+
+  (lib/chem/chargeWritten `ionsBeside`). Alone on the page such a label
   has an H where the group's bond would be, as a group's label has:
   trimethylammonium chloride. What is no ion Meno knows stays words, set
   the same, with the mark words have. A label of a page of an earlier
   version that was words and is an ion now is marked once as read otherwise
-  (chem/labelsSince).
+  (chem/labelsSince). Where a label is not read, or is a symbol - Nu-, E+,
+  M2+ -, *Copy as SMILES* writes its charge on the star that stands for it,
+  [*-], [*+], [*+2] (`chargeInAll`), and none where another sign stands
+  within the label, CH(NH3+)X-: what they come to is then not told.
+- **A label's counts** are read up to a formula's (lib/chem/countsWritten
+  `countPastMost`): a text is read by writing out what it counts, so one
+  that counts more than 500 atoms and groups in all - CH2999999, or a
+  hydrate of a hundred thousand waters, each count as often as the bracket
+  round it says - is found so by its figures alone, before anything is
+  written out, and is words: not read, with the mark words have. Quick Add
+  names the count it does not read. The largest formulas there are, a
+  polyoxotungstate's 240 atoms, are far within it, and no name in the
+  dictionary counts so much. Nor is a complex read with more than twelve
+  ligands and groups to each metal its formula has, the most one holds
+  (lib/chem/ligands `boundPastMost`): Rh13(CO)24 is, Ni(CO)99 is not.
 - **A carbon whose bonds run straight through it is written** (`cumulatedShown`):
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide
@@ -4045,6 +4182,27 @@ All hover-based, as above.
     input method on Windows gives every key, "Process" with the key
     pressed in its code, nothing being composed (pageField `enterKey`) -
     and one that confirms what an input method composes is not.
+  - **A CH with what it carries, in the middle of a chain.** CHOH, CHPh,
+    CHOMe or CHCO2Me - any label whose atom has an H of its own, SiHMe
+    too - reads wrong wherever it is parted, so it is never set on two
+    lines but by hand (*Label side*). Typed on an atom with bonds on its
+    left and on its right, where its row would lie on one of the bonds
+    beside it (docs/LAYOUT-2D.md, `offTheBonds`), it is drawn out as a
+    branch as it is kept, however it is kept: the atom the plain corner,
+    and what it carries on a bond of its own, up at a peak and down in a
+    valley - OH, NH2 or Cl as that atom, any other as its label (Ph, OMe,
+    CO2Me; document `branchDrawnOut`, laid out by `expandAbbreviation`, as
+    *Expand abbreviation* is). It is a step of its own: Undo gives the
+    letters back as typed, in one row on the bond, and they stay so;
+    another gives the atom as it was. An Enter straight after the one that
+    kept it draws the branch's label out in its turn, Ph its ring. Typed
+    on several atoms at once, each that stands so is drawn out, in the one
+    step. The compound is the same: a label that takes more bonds or fewer
+    than its atom has (CHPh2 in a chain), or that is words (CHR), stays as
+    typed, one row. So does one at a chain's end, in an upright chain, or
+    whose row lies clear. One not typed - in a file, read off a figure,
+    pasted, written by a conversation - stays one row as well, until
+    Clean-up draws it out.
   - **A metal with its H.** The H typed on an element that is given none
     by the drawing - a metal, or tin - are kept with it, a label as CuMe
     is one: CuH, ZnH, PdH2, SnH3, NaH. On any other they are what the
@@ -4105,7 +4263,11 @@ All hover-based, as above.
      after uranium (rule 2: CN, NO and NH as they are). PO is P and O; Po,
      so typed, is polonium. So CS is C and S, as CO is C and O, and in CD
      and ND, typed so, the D is deuterium (rule 2): none is caesium,
-     cadmium or neodymium. Letters each in a word as they are typed, small
+     cadmium or neodymium. SR and RN are an S and an N with an R (the
+     maintainer, 2027-01-01), as OR and NR are, one plus after them or
+     none; strontium and radon are typed Sr and Rn. The other symbols that
+     hold an R are the elements: BR Br, CR Cr, RB Rb, RH Rh, RU Ru, IR Ir.
+     Letters each in a word as they are typed, small
      and capital, stay as they are though they read as nothing: SiMe2,
      CHiPr.
   2. No element after uranium is read from letters typed small: nh is NH,
@@ -4154,7 +4316,9 @@ All hover-based, as above.
   5. What reads as nothing stays exactly as typed - no capital made - and
      is drawn in the order typed at either end of a bond, never turned
      round as a group on a bond's left is (CH2CH2 is CH2CH2 there, not
-     H2CH2C), its counts set as subscripts as they were typed. Typed
+     H2CH2C), its counts set as subscripts as they were typed - but for one
+     that holds a symbol for a kind of group, R2N or OAr (*Labels with an
+     R*, below). Typed
      over an atom that was an element or a group, it takes that atom out
      of the structure, and Meno says so: "CH2CH2 is not an element or a
      group Meno reads, so it is kept as words, and this atom is no longer
@@ -4303,17 +4467,22 @@ All hover-based, as above.
   unit. A prefix stays before its group, never turned: P(o-Tol)3 is
   (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
   is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
-  end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
-  was typed (`readsFromFirst`). Behind an ion's square brackets the figure
+  end, BF3- F3B-, the charge last and raised as it was typed
+  (`readsFromFirst`): it is the N's, the B's, the atom at the bond. An
+  acid's minus is its O's or its S's, and is drawn there, first: CO2- is
+  -O2C at a left end, SO3- -O3S, PO3H- -HO3P, PO3(2-) (2-)O3P, CS2- -S2C,
+  not beside the bond, where it would be the C's (`minusBeyond`). A charge
+  put beside its label by hand stays where it was put. Behind an ion's square brackets the figure
   is the charge's, no count: [Re2Cl8]2-, typed so or with ^2- or -2, has
   its 2 and its minus raised together (`chargedBrackets`). Two ions drawn as written though they
   read as no structure are turned so too, on one bond: BF3K is KF3B at a
   left end, and PF5- F5P-. An onium beyond the atom at the bond keeps its
   charge at its own atom: CH2NMe3+ is Me3N+H2C, typed or set at the label
-  (`oniumUnit`). So does a minus on an acid beyond it: CH2SO3- is -O3SH2C
+  (`oniumUnit`). So does a minus on an acid beyond it, as on one at the bond: CH2SO3- is -O3SH2C
   at a left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the
-  acid (`minusBeyond`). Typed so, with the sign first or after the onium, at
-  a left end - -O2CCH2, Me3N+CH2 -, it is the same label (`turnedWithSign`). A metal with its ligands,
+  acid. Typed so, with the sign first or after the onium, at a left end -
+  -O2C, (2-)O3P, -O2CCH2, Me3N+CH2 -, it is the same label
+  (`turnedWithSign`), and so is one read from a figure. A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
@@ -4330,6 +4499,18 @@ All hover-based, as above.
   be a label of the user's own. A word read as no element, group or such
   symbol - Alk, say - is kept whole too: a capital and the small letters
   after it.
+- **Labels with an R.** A label that holds a symbol for a kind of group -
+  R and R', Ar, Alk, X, and those above - states no structure and is kept as
+  it was typed, but it does say which of its atoms has the bond, and that
+  atom stands at the bond on either side of it, as in any other label (IUPAC
+  GR-2.1.6; `symbolsAsGroups`, `lib/chem/labelVariables`): R2N at a bond's
+  right end is NR2, NR2 at its left end R2N, OR RO, CO2R RO2C, OPG PGO. Which
+  atom that is, is known by taking each symbol for a group of one bond: with
+  a methyl for the R, R2N is Me2N, written toward its bond, and CO2R is
+  CO2Me, written from it. Where that group is read from neither end the label
+  is drawn as it was typed: RCO and RCO2, as MeCO and MeCO2 are, and R2O, an
+  O with two R's and no bond to spare. A 1 or a 2 behind an R is a count
+  here; an R atom's number is typed R^2 (*An R atom's number*, above).
 - **Ligands not stated**: LnPd, L2Mg, MgX, PdL4, [Pd]L2 - a metal with
   ligands or a halide the drawing does not state (`lib/chem/ligandsNotStated`).
   Such an atom is the metal, in one state, *ligands not stated*. The
@@ -5174,7 +5355,10 @@ All hover-based, as above.
   unspecified", though the chemist had just done it.)
   Nothing is said where nothing changed, where a unit is simply
   new (a wedge just drawn), gone with its atom or with one of its groups,
-  or no longer a unit because two of its groups are now alike, nor at a
+  or no longer a unit because two of its groups are now alike, nor of an
+  axis at a bond an end of which has two sides alike (acetophenone, a wedge
+  on its C-CH3 bond, its C=O then made single: a phenyl's two sides are one,
+  so there is no axis there to lose; 2-methylacetophenone's is said), nor at a
   place whose configuration sets nothing before the edit or after it (as
   *R and S* asks it: chem/candidatesDrawn) - a Newman's or a Haworth's
   atom with two like groups, such as a carbon given its third methyl,
@@ -5523,7 +5707,9 @@ All hover-based, as above.
     `utils/relations`, `PushArrows2D`, `PushDraw2D`; `relations`). What the
     pointer ties an end to is one rule, here and for a curved arrow a file
     draws (`lib/chem/relationEnds`; docs/PLUGINS.md, *Curved arrows*). One
-    tied for a file's has the small mark at the top right of its curve till
+    tied for a file's has the small mark at the top right of its curve - or, where
+    a letter, a bond, an arrow or another mark is there, the nearest place out
+    and up that is clear (`signClear`, `utils/signClear`) - till
     its head, its dots or what it is on is changed, or it is said to have been
     checked; moved, bent or coloured, it keeps it.
 - **Arrows between atoms.** A thin curved arrow tying one atom to another,
@@ -5966,9 +6152,9 @@ All hover-based, as above.
     where it is sharper than 29 degrees (a mitre's point more than four
     half widths out). Round the outside of a corner that sharp a double
     arrow's outer line goes straight across, as far off as beside the arms.
-  - **Dashed**, any kind - a line with a half head from a dash that runs
-    into the head to a dash at its other end, so that no gap comes beside
-    the head; **thin, regular or thick** - six tenths and
+  - **Dashed**, any kind - a line with a head, whole or half, from a dash
+    that runs into the head to a dash at its other end, its gaps spread a
+    little for that, so that no gap comes beside the head; **thin, regular or thick** - six tenths and
     twice the regular, as a shape's lines are - its heads growing with a
     thick line; and **a colour**, from the colour card its menu opens, as
     an electron-pushing arrow's.
@@ -6449,10 +6635,10 @@ All hover-based, as above.
     keeps the look of the letters it replaces, and the letters round it
     are never touched. Words stay about their middle as they grow, a table
     keeps its top left corner. A number written anew is seen to change, the
-    same under a structure as in words (`Captions2D` `useNumbersOver`), an
-    undo of it too: its letters fade out as the new ones fade in, and the
-    words about them go to their new places, eased (`TAU.quick`); a caption
-    or table of more than 400 pieces is there at once. A number the chemist did not tie is never
+    same under a structure as in words (`components/wordsAnew`), an
+    undo of it too: as any words changed by no hand (docs/LOOK.md, *Motion*),
+    a letter both have stays, the others fade out as the new ones fade in, and
+    the words about them go to their new places. A number the chemist did not tie is never
     tied nor changed: a yield, an equivalent, a temperature, a locant, a
     solvent's name, an entry's number. The compound's number deleted, the
     letters stay, and follow the next one; the compound deleted, they are
@@ -7957,11 +8143,9 @@ lipids each have their own way of being drawn, which it should know.
    - A SMILES is read by Meno's own reader (`lib/chem/smiles.ts`), whose
      atoms, bonds, orders, H and marks the engine is given as they are read
      (`utils/smilesDrawn.ts`), its atom classes as map numbers and an atom
-     written short of its H's a radical; only where the engine cannot lay it
-     out, or the drawing kept would leave out what the text gives, is it
-     drawn as the plugin that reads SMILES draws it, and that only where the
-     plugin is at hand already (FILE-IO.md, item 13 of *What is unclear
-     today*).
+     written short of its H's a radical; where the engine cannot lay it
+     out, or the drawing kept would leave out what the text gives, it is
+     refused (FILE-IO.md, item 13 of *What is unclear today*).
    - A bond from a label to a label at a terminal atom - Mg-Br, O-3H - is
      drawn just long enough for the two, in the drawing's style, where at a
      bond's length they would take more of it than their room
@@ -8470,7 +8654,8 @@ traced from reference drawings.
   showing the frame they showed, as the document's picture has them, not
   as a file's are first seen; each change goes back into the document as it is drawn -
   Meno's record, and the same EMF (EMF+ and all) as the picture shown - and
-  closing the tab, or the document, lets it go. Insert > Object makes a new
+  closing the tab, or the document, lets it go (a tab whose own `.meno` lacks
+  something stays as the document closes: docs/FILE-IO.md, *Save and Export*). Insert > Object makes a new
   one. The installers register the class (the NSIS hooks run
   `Meno.exe --register-ole` and `--unregister-ole`, for the user; the MSI
   writes the same keys for the machine), and so can a developer by hand.

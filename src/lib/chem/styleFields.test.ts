@@ -31,6 +31,7 @@ const EVERY_SETTING: (keyof DrawingStyle)[] = [
   "hashStartOffset",
   "labelBaseline",
   "reactionArrowThickness",
+  "labelWeight",
   "linkArrowColor",
 ];
 
@@ -182,7 +183,7 @@ describe("changing one setting", () => {
 describe("the shortest hashed bond, a style's own setting", () => {
   it("is three hashes at least in Meno's own style, and at the spacing in every journal's - as their specifications have it", () => {
     const fewest = Object.fromEntries(STYLE_PRESETS.map((p) => [p.id, layoutOptionsFor(p.style, 1).fewestHashes]));
-    expect(fewest).toEqual({ meno: 3, acs1996: undefined, rsc: undefined, wiley: undefined, nature: undefined });
+    expect(fewest).toEqual({ meno: 3, acs1996: undefined, rsc: undefined, wiley: undefined, nature: undefined, slides: 3 });
     expect(automaticValue("shortHashes", ACS_1996)).toBe("spaced");
   });
 
@@ -206,9 +207,9 @@ describe("the shortest hashed bond, a style's own setting", () => {
 describe("a hashed wedge's widest hash, a style's own setting", () => {
   it("stops short of the atom in every style, Meno's own and every journal's", () => {
     const short = Object.fromEntries(STYLE_PRESETS.map((p) => [p.id, layoutOptionsFor(p.style, 1).hashedWedgeShort]));
-    expect(short).toEqual({ meno: true, acs1996: true, rsc: true, wiley: true, nature: true });
+    expect(short).toEqual({ meno: true, acs1996: true, rsc: true, wiley: true, nature: true, slides: true });
     const end = Object.fromEntries(STYLE_PRESETS.map((p) => [p.id, p.style.hashedWedgeEnd]));
-    expect(end).toEqual({ meno: "short", acs1996: "short", rsc: "short", wiley: "short", nature: "short" });
+    expect(end).toEqual({ meno: "short", acs1996: "short", rsc: "short", wiley: "short", nature: "short", slides: "short" });
     expect(automaticValue("hashedWedgeEnd", ACS_1996)).toBe("short");
   });
 

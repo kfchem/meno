@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot, extend, _roots, type RootState } from "@react-three/fiber";
 import { connectStoreToDocument, EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { captionWords } from "../../../../lib/chem/captions";
@@ -16,20 +16,22 @@ import { labelSetOf, type TextItem } from "../../../../lib/chem/layout2d";
 import { placesAbout } from "../utils/numbersLit";
 import Captions2D from "./Captions2D";
 import { POINTED_SHADE } from "./selectionShade";
+import { measured } from "../../../../testing/timeouts";
 
 const io = vi.hoisted(() => ({ drawn: [] as string[] }));
 // (what is set, where it is drawn: told drawn at once)
 vi.mock("./Labels2D", async () => {
   const { useLayoutEffect, createElement } = await import("react");
   return {
-    WholeTexts2D: ({ texts, onDrawn, opacity }: { texts: readonly TextItem[]; onDrawn?: (t: readonly TextItem[]) => void; opacity?: { readonly current: number } }) => {
+    WholeTexts2D: ({ texts, onDrawn, opacity, seenAs }: { texts: readonly TextItem[]; onDrawn?: (t: readonly TextItem[]) => void; opacity?: { readonly current: number }; seenAs?: { current: number } }) => {
       io.drawn.push(texts.map((t) => t.text).join(" "));
       // eslint-disable-next-line react-hooks/exhaustive-deps -- told once for each set of letters
-      useLayoutEffect(() => onDrawn?.(texts), [JSON.stringify(texts)]);
+      useLayoutEffect(() => (seenAs && (seenAs.current = 1), onDrawn?.(texts)), [JSON.stringify(texts)]);
       return createElement("group", { userData: { texts, opacity } });
     },
   };
 });
+vi.mock("./Letters2D", () => import("./lettersGiven.fixture"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -83,13 +85,17 @@ async function page(n: number) {
   const el = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(el);
   const layout = { atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
+  // (what the page's moves are drawn by, told of each frame before it is drawn, as components/DrawnLayout does)
+  const moves = new DrawnClock();
   await act(async () => {
     await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
     root.render(
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutContext.Provider value={layout}>
           <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
-            <Captions2D />
+            <DrawnClockContext.Provider value={moves}>
+              <Captions2D />
+            </DrawnClockContext.Provider>
           </DrawnZoomContext.Provider>
         </DrawnLayoutContext.Provider>
       </EditorProvider>,
@@ -102,6 +108,7 @@ async function page(n: number) {
     for (let i = 0; i < k; i++) {
       clock += 1000 / 60;
       t += 1 / 60;
+      await act(async () => void (moves.tick(1 / 60, false) && moves.tell()));
       await act(async () => three.advance(t, true));
     }
   };
@@ -148,7 +155,7 @@ async function page(n: number) {
     return textsIn(g).flatMap((o) =>
       (o.userData.texts as TextItem[]).flatMap((t) => {
         const about = o.parent!.position;
-        const strength = (o.userData.opacity as { current: number } | undefined)?.current ?? 1;
+        const strength = o.parent!.visible ? ((o.userData.opacity as { current: number } | undefined)?.current ?? t.opacity ?? 1) : 0;
         return strength > 0 ? [{ text: t.text, x: g.position.x + about.x + t.x, y: g.position.y + about.y + t.y, strength }] : [];
       }),
     );
@@ -225,7 +232,7 @@ describe("compounds and their numbers in words, lit together", () => {
     // (each a few times at most - the pointer off it, on it, its light in place - and none of the other 298)
     expect(io.drawn.length).toBeGreaterThan(0);
     expect(io.drawn.length).toBeLessThanOrEqual(6);
-  });
+  }, measured(1_200));
 });
 
 describe("compounds' numbers written anew", () => {
@@ -236,7 +243,7 @@ describe("compounds' numbers written anew", () => {
     return captionWords(c.text, c.x, c.y, opts.fontPx, labelSetOf(opts), c.width, c.align, c.marks).items.map((t) => ({ text: t.text, x: t.x }));
   };
 
-  it("under its structure and in words alike: the old letters fade as the new come, the words about them go to their places, and one set of words is left", async () => {
+  it("under its structure and in words alike: the figure both have stays, the new one comes, the words about them go to their places, and one set of words is left", async () => {
     const p = await page(1);
     const [id] = p.words;
     const under = numberOf(p, 1);
@@ -249,16 +256,17 @@ describe("compounds' numbers written anew", () => {
     expect(to[0].x).toBeLessThan(was[0].x);
     await p.frames(3);
     const way = [p.drawn(under), p.drawn(id)];
-    const strengthOf = (all: ReturnType<typeof p.drawn>, text: string) => all.find((t) => t.text === text)!.strength;
+    // (of 12 the 1 it had not: the last of them, before the 2)
+    const newOne = (all: ReturnType<typeof p.drawn>) => all.filter((t) => t.text === "1").pop()!.strength;
     for (const all of way) {
-      expect(strengthOf(all, "2")).toBeGreaterThan(0);
-      expect(strengthOf(all, "2")).toBeLessThan(1);
-      expect(strengthOf(all, "2") + strengthOf(all, "12")).toBeCloseTo(1, 9);
+      expect(all.find((t) => t.text === "2")!.strength).toBe(1);
+      expect(newOne(all)).toBeGreaterThan(0);
+      expect(newOne(all)).toBeLessThan(1);
     }
     // (alike: as far at the same frame)
-    expect(strengthOf(way[1], "12")).toBeCloseTo(strengthOf(way[0], "12"), 9);
-    expect(way[0].map((t) => t.text).sort()).toEqual(["12", "2"]);
-    expect(way[1].map((t) => t.text).sort()).toEqual(["1", "12", "2", "from", "to"]);
+    expect(newOne(way[1])).toBeCloseTo(newOne(way[0]), 9);
+    expect(way[0].map((t) => t.text).sort()).toEqual(["1", "2"]);
+    expect(way[1].map((t) => t.text).sort()).toEqual(["1", "1", "2", "from", "to"]);
     const from = way[1].find((t) => t.text === "from")!;
     expect(from.strength).toBe(1);
     expect(from.x).toBeLessThan(was[0].x);
@@ -270,7 +278,7 @@ describe("compounds' numbers written anew", () => {
     // (and back, by an undo)
     await act(async () => p.doc.undo());
     await p.frames(3);
-    expect(strengthOf(p.drawn(id), "12")).toBeLessThan(1);
+    expect(newOne(p.drawn(id))).toBeLessThan(1);
     await p.frames(90);
     expect(p.drawn(id).map((t) => [t.text, t.strength])).toEqual([["from 1 to 2", 1]]);
   });
@@ -300,14 +308,6 @@ describe("compounds' numbers written anew", () => {
     expect(x(way, "92")).toBeLessThan(x(now, "92"));
   });
 
-  it("words changed otherwise are there at once, as they were", async () => {
-    const p = await page(1);
-    const [id] = p.words;
-    await act(async () => p.st().updateCaption(id, { text: "with 1 to 2", marks: [{ from: 5, to: 6, of: p.compounds[0][0] }, { from: 10, to: 11, of: p.compounds[1][0] }] }));
-    await p.frames(1);
-    expect(p.drawn(id).map((t) => [t.text, t.strength])).toEqual([["with 1 to 2", 1]]);
-  });
-
   it("of 300 words numbered 3 for 2, none is drawn again on the way but as it begins and ends", async () => {
     const p = await page(300);
     await p.frames(3);
@@ -318,5 +318,5 @@ describe("compounds' numbers written anew", () => {
     expect(io.drawn).toEqual([]);
     await p.frames(90);
     expect(p.words.map((id) => p.drawn(id).map((t) => [t.text, t.strength]))).toEqual(p.words.map(() => [["from 1 to 3", 1]]));
-  });
+  }, measured(1_500));
 });

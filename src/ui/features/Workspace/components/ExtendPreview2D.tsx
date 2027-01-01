@@ -7,7 +7,7 @@ import { strokeTarget } from "../utils/stroke";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { useDragLines } from "./dragLines";
 import { bondLengthFrom } from "../utils/magnified";
-import { FREE_BLEND_S, SNAP_SPRING, easeOutCubic, freedAngle, springAngle } from "../utils/angleSpring";
+import { FREE_BLEND_S, SNAP_SPRING, easeOutCubic, freedAngle, springAngle, springStep } from "../utils/angleSpring";
 
 // Preview for a stroke drawn out of an atom (see utils/stroke).
 // - Works out where the bond the pointer is leading ends - springing round
@@ -55,7 +55,7 @@ export default function ExtendPreview2D() {
     }
     const L = extend.stroke ? bondLengthFrom(model.atoms, extend.stroke.baseId) : NOMINAL_BOND_LENGTH;
     const tip = target.tip;
-    const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
+    const dt = springStep(dtRaw);
     const toPtr = Math.atan2(ptr.y - tip.y, ptr.x - tip.x);
     const lenPtr = Math.hypot(ptr.x - tip.x, ptr.y - tip.y);
     const want = Math.atan2(target.end.y - tip.y, target.end.x - tip.x);

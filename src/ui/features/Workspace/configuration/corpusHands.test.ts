@@ -48,14 +48,15 @@ describe("the corpus's hands", () => {
 
 describe("a centre whose bonds a drag puts in line (the T)", () => {
   it("is said no longer read, its configuration open as kept and as drawn - never the other hand", async () => {
-    // ((R)-butan-2-ol as Meno draws it: C2 is atom 3, its wedge to the methyl, atom 4; its CH2, atom 2 - with what it carries - dragged
-    //  straight across from its O, atom 5)
+    // ((R)-butan-2-ol as Meno draws it: C2 is atom 3, its wedge to the O, atom 5; its CH2, atom 2 - with what it carries - dragged
+    //  straight across from its methyl, atom 4: the two plain bonds in line)
     const { st, stop, notes } = page(drawnFromSmiles("CC[C@@H](C)O"));
     await vi.runAllTimersAsync();
     expect(read(st().model)).toBe(expected("CC[C@@H](C)O"));
     const at = (id: number) => st().model.atoms.find((a) => a.id === id)!;
-    const [c2, o] = [at(3), at(5)];
-    const to = { x: 2 * c2.x - o.x, y: 2 * c2.y - o.y };
+    expect(st().model.bonds.filter((b) => b.stereo).map((b) => [b.narrow, b.a === 3 ? b.b : b.a])).toEqual([[3, 5]]);
+    const [c2, methyl] = [at(3), at(4)];
+    const to = { x: 2 * c2.x - methyl.x, y: 2 * c2.y - methyl.y };
     const [dx, dy] = [to.x - at(2).x, to.y - at(2).y];
     st().moveAtoms([1, 2].map((id) => ({ id, x: at(id).x + dx, y: at(id).y + dy })), "drag-the-t");
     await vi.runAllTimersAsync();
@@ -68,12 +69,12 @@ describe("a centre whose bonds a drag puts in line (the T)", () => {
   });
 
   it("is still read where the wedge itself is one of the two in line: its H read in the largest free angle (Brecher 2006, ST-1.2.4)", async () => {
-    // (the wedged methyl, atom 4, dragged straight across from the CH2, atom 2: a wedge 180 degrees from a plain bond)
+    // (the wedged O, atom 5, dragged straight across from the CH2, atom 2: a wedge 180 degrees from a plain bond)
     const { st, stop, notes } = page(drawnFromSmiles("CC[C@@H](C)O"));
     await vi.runAllTimersAsync();
     const at = (id: number) => st().model.atoms.find((a) => a.id === id)!;
     const [c1, c2] = [at(2), at(3)];
-    st().moveAtoms([{ id: 4, x: 2 * c2.x - c1.x, y: 2 * c2.y - c1.y }], "drag-the-wedge-t");
+    st().moveAtoms([{ id: 5, x: 2 * c2.x - c1.x, y: 2 * c2.y - c1.y }], "drag-the-wedge-t");
     await vi.runAllTimersAsync();
     expect(notes()).toEqual([]);
     expect(read(st().model)).toBe(expected("CC[C@@H](C)O"));

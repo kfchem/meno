@@ -1,21 +1,16 @@
 /**
  * *As conformers* asks about an entry whose stereoisomer is not known
  * (workflow/asked, workflow/entryRows): that one waits, in none of the
- * step's exits, and the rest are made conformers. The plugin that tells
+ * step's exits, and the rest are made conformers. The reading that tells
  * stereoisomers apart is stood in for here: it leaves the centre of a
  * bromine compound unspecified, and gives every other molecule one key.
  */
 import "../parts/all";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../../lib/roles/worker", async (actual) => ({
-  ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  rolePlugin: (role: string) => (role === "configurations" ? { id: "invented", version: "1.0.0", name: "Invented" } : undefined),
-  pluginWorker: async () => ({
-    request: async (_op: string, args: { molblocks: string[] }) => ({
-      molecules: args.molblocks.map((b) => (/ Br /.test(b) ? { elements: [{ kind: "centre", atoms: [0], specified: false }], key: "?" } : { elements: [], key: "A" })),
-    }),
-  }),
+vi.mock("../workflow/stereoOff", () => ({
+  stereoRead: async (asked: readonly [readonly { el: string }[]][]) =>
+    asked.map(([atoms]) => (atoms.some((a) => a.el === "Br") ? { elements: [{ kind: "centre", atoms: [0], specified: false }], key: "?" } : { elements: [], key: "A" })),
 }));
 
 import { PLUGINS } from "../../../../lib/calc/catalog";
@@ -69,7 +64,7 @@ describe("As conformers, an entry's stereoisomer not known", () => {
     expect([p.given("out"), p.given("rest")]).toEqual([[{ el: "I", frames: 2 }], []]);
     const { waiting, of } = p.wait();
     expect(of).toBe(3);
-    expect(waiting).toMatchObject([{ place: 1, question: { kind: "isomer", said: "a centre or double bond of it is left unspecified", atoms: [0], choices: [], every: 0 } }]);
+    expect(waiting).toMatchObject([{ place: 1, question: { kind: "isomer", said: "its geometry does not clearly show the configuration of a stereocentre", atoms: [0], choices: [], every: 0 } }]);
     // (drawn as it is, its hydrogen on carbon left off)
     expect(waiting[0].held!.atoms.map((a) => (a as { el: string }).el)).toEqual(["C", "F", "Cl", "Br"]);
 
@@ -118,7 +113,7 @@ describe("As conformers, an entry's stereoisomer not known", () => {
     expect(known.at().ran!.asked).toBeUndefined();
     const none = page([methane(1, "Br"), methane(2, "Br", 0.05)]);
     await none.run();
-    expect(none.at().ran).toMatchObject({ ok: false, said: "Which stereoisomer entry 1 is is not known: a centre or double bond of it is left unspecified" });
+    expect(none.at().ran).toMatchObject({ ok: false, said: "Which stereoisomer entry 1 is is not known: its geometry does not clearly show the configuration of a stereocentre" });
     expect(none.wait().waiting).toEqual([]);
   });
 
@@ -135,7 +130,7 @@ describe("As conformers, an entry's stereoisomer not known", () => {
     const p = page(THREE());
     p.doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: -20, y: 20, holds: [p.step] } as WorkflowStep] }));
     await p.run();
-    expect(p.at().ran).toMatchObject({ ok: false, said: "Which stereoisomer entry 2 is is not known: a centre or double bond of it is left unspecified" });
+    expect(p.at().ran).toMatchObject({ ok: false, said: "Which stereoisomer entry 2 is is not known: its geometry does not clearly show the configuration of a stereocentre" });
     expect([p.at().ran!.asked, p.wait().waiting]).toEqual([undefined, []]);
   });
 
@@ -151,7 +146,7 @@ describe("As conformers, an entry's stereoisomer not known", () => {
     setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool: "read", args: { id: `step:${p.step}` } }, answer("every"), answer("leave")] }, { text: "Done." }]));
     await p.st().sendToConversation(id, "Go.");
     const given = p.doc.getState().conversations![0].said.flatMap((x) => (x.by === "tool" ? [x.answer as { questions?: unknown }] : []));
-    expect(given[0].questions).toEqual([{ question: key, row: 2, open: "a centre or double bond of it is left unspecified", choices: [{ choice: "leave" }, { choice: "aside" }] }]);
+    expect(given[0].questions).toEqual([{ question: key, row: 2, open: "its geometry does not clearly show the configuration of a stereocentre", choices: [{ choice: "leave" }, { choice: "aside" }] }]);
     expect(JSON.stringify(given[1])).toContain(NO_SUCH_CHOICE);
     expect(p.at().proposed).toMatchObject({ [key]: { choice: "leave", by: id } });
     expect(p.wait().waiting).toHaveLength(1);

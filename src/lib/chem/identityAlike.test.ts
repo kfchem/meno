@@ -6,7 +6,7 @@ import { shuffled } from "../layout/testdata/shuffled";
 import type { LayoutInput } from "../layout/perceive";
 import { identity } from "./identity";
 import { canonicalSearched } from "./perception/symmetry";
-import { CAGE_OF_ARMS } from "./testdata/likeArms";
+import { cagesOnTwoSilicons } from "./testdata/likeArms";
 
 const peptide = (n: number, sides: readonly string[]) => Array.from({ length: n }, (_, i) => `N[C@@H](${sides[i % sides.length]})C(=O)`).join("") + "O";
 const MIXED = ["C(C)C", "CC(C)C", "C", "CO", "Cc1ccccc1"];
@@ -70,21 +70,26 @@ describe("a structure with many alike groups", () => {
   });
 
   it("has, where even so its search is cut, a text that is the same however it is numbered, and is no other's", { timeout: 60_000 }, () => {
-    const cage = fromSmiles(CAGE_OF_ARMS);
+    const cage = cagesOnTwoSilicons();
     const found = [cage, ...[7919, 104729].map((seed) => shuffled(cage, seed))].map(identity);
     expect(found.map((f) => f.complete)).toEqual([false, false, false]);
     expect(new Set(found.map((f) => f.cut)).size).toBe(1);
     expect(found[0].cut).toMatch(/^cut:/);
-    // (one phosphorus an arsenic; one a cation)
-    const other = (a: object) => identity({ ...cage, atoms: cage.atoms.map((x, i) => (i === cage.atoms.findIndex((p) => p.el === "P") ? { ...x, ...a } : x)) });
-    expect(new Set([found[0], other({ el: "As" }), other({ charge: 1, hs: 1 })].map((f) => f.cut ?? f.text)).size).toBe(3);
+    // (one metal another; one a cation)
+    const other = (a: object) => identity({ ...cage, atoms: cage.atoms.map((x, i) => (i === cage.atoms.findIndex((p) => p.el === "U") ? { ...x, ...a } : x)) });
+    expect(new Set([found[0], other({ el: "W" }), other({ charge: 1, hs: 1 })].map((f) => f.cut ?? f.text)).size).toBe(3);
     // (a search that runs its course says none)
     expect(identity(fromSmiles("CCO"))).toEqual({ text: identity(fromSmiles("CCO")).text, complete: true });
   });
 
-  it("is searched for the layout as it was: no step more, and cut where it was", () => {
+  it("is searched for the layout the same way, to the same text and the same steps: those identity has beyond the layout's are for the worst cages", () => {
     const pd = MANY.find(([name]) => name === "Pd(PtBu3)2")![1];
-    const { steps, complete } = canonicalSearched(pd);
-    expect([steps, complete]).toEqual([200 + 20 * pd.atoms.length, false]);
+    const [layout, identity] = [canonicalSearched(pd), canonicalSearched({ ...pd, alikeByFirst: true })];
+    expect([layout.complete, layout.text, layout.steps]).toEqual([true, identity.text, identity.steps]);
+    // (its methyls are put in order without a step: the two phosphines, their tert-butyls)
+    expect(layout.steps).toBeLessThan(20);
+    // (five cages on two silicons: 1,834 steps, past the 1,140 of the layout, within identity's 3,349)
+    const five = cagesOnTwoSilicons(5);
+    expect([canonicalSearched(five).complete, canonicalSearched({ ...five, alikeByFirst: true }).complete]).toEqual([false, true]);
   });
 });

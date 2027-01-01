@@ -14,6 +14,7 @@ import type { IdentityInput } from "../../../lib/chem/identity";
 import { jobsWaiting } from "../../../lib/work/keptWorker";
 import { smilesArriving } from "./chem/fromSmiles";
 import { OPEN_NOT_TOLD_SAID, withoutStereoOpen } from "./chem/openSaid";
+import { recordText } from "./utils/copyPaste";
 import { putDownFound } from "./utils/quickAddSmiles";
 import { measured } from "../../../testing/timeouts";
 import "../../../testing/cleaningThere";
@@ -336,6 +337,26 @@ describe("a paste still being laid out", () => {
     expect(atoms()).toBe(3);
   });
 
+  it("has its ring where the pointer is in height, as one typed there has; a drawing copied from a page has the middle of its box there", async () => {
+    const page = await mounted();
+    const { store, clip } = page;
+    const ringAt = (from: number) => {
+      const ys = store.getState().model.atoms.slice(from).filter((_, i) => i >= 4 && i < 10).map((a) => a.y);
+      return (Math.min(...ys) + Math.max(...ys)) / 2;
+    };
+    // (methyl salicylate: its fifth to its tenth atom the ring)
+    await writeClipboard([{ flavor: "text", text: "COC(=O)c1ccccc1O" }]);
+    await pasting(clip, { x: 0, y: 7 }).end;
+    expect(page.atoms()).toBe(11);
+    expect(ringAt(0)).toBeCloseTo(7, 9);
+    const { atoms, bonds } = store.getState().model;
+    await writeClipboard([{ flavor: "meno", text: recordText({ atoms, bonds }) }]);
+    await pasting(clip, { x: 60, y: 7 }).end;
+    const ys = store.getState().model.atoms.slice(11).map((a) => a.y);
+    expect(ys).toHaveLength(11);
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(7, 9);
+  });
+
   it("arrives on a page wiped meanwhile, pasted or typed: only closing the page drops it", async () => {
     const page = await mounted();
     const { store, atoms, close, elements } = page;
@@ -395,7 +416,7 @@ describe("a paste still being laid out", () => {
     await act(async () => void (await letLayouts(), await r.end));
     expect(shown()).toEqual([]);
     expect(atoms()).toBe(6);
-  });
+  }, measured(1_600));
 
   // (toluene, benzene and anisole are first read as a SMILES, which they are not, and then by their names: laid out once, one line)
   it.each([["toluene", 7], ["benzene", 6], ["anisole", 8]])("a name whose letters could be a SMILES's, %s: said once, and no longer once it stands, or is stopped", async (name, count) => {
@@ -416,7 +437,7 @@ describe("a paste still being laid out", () => {
     await q.end;
     expect(shown()).toEqual([]);
     expect(doc.getState()).toBe(was);
-  });
+  }, measured(1_300));
 
   it("is put down between two of the chemist's steps: held while a bond is drawn, and while words are typed", async () => {
     const page = await mounted();

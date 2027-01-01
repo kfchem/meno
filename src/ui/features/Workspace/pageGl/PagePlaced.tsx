@@ -1,8 +1,9 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
-import { DURATION } from "../../../theme/motion";
-import { useEditor } from "../store";
+import { DURATION, frameStep } from "../../../theme/motion";
+import { useEditor, useEditorStore } from "../store";
+import { usePageSeen } from "../components/pageSeen";
 import type { Rect, Region } from "./hits";
 import { usePageHits, type HitHandlers } from "./PageHits";
 import PageTip from "../components/PageTip";
@@ -55,7 +56,10 @@ const RAISED_Z: [number, number] = [PORTS_Z + 3, PORTS_Z + 1];
  * `.meno-control-chip`, docs/PRESENTING.md); told of the pointer by `on`.
  * `raised`, it is drawn over all the rest (`RAISED_ORDER`: an opened chip);
  * `zoomed`, drawn again as the zoom changes, where how it is drawn depends
- * on it (`PageView`: bars on whole device pixels).
+ * on it (`PageView`: bars on whole device pixels). `eased`, it comes and
+ * goes as a mark of the page does (docs/LOOK.md, *Motion*): evenly over
+ * `DURATION.base`, going still drawn as it last was; `going`, that alone,
+ * for one that comes by a strength of its own.
  */
 export type Placed = {
   key: string;
@@ -64,21 +68,29 @@ export type Placed = {
   control?: boolean;
   raised?: boolean;
   zoomed?: boolean;
+  eased?: "whole" | "going";
   on?: HitHandlers;
 };
 
-type Registry = { set: (key: string, p: Placed | null) => void; boxes: () => readonly Rect[] };
+/** How strong one that comes or goes is drawn, and whether a frame of its way was drawn yet. */
+type OnWay = { strength: number; begun?: true };
+/** One no more there: as it was last drawn, by who placed it. */
+type Leaving = OnWay & Pick<Placed, "control" | "raised"> & { drawn: Drawn; by: object };
+
+type Registry = { set: (key: string, p: Placed | null, by: object) => void; boxes: () => readonly Rect[] };
 const Placements = createContext<Registry | null>(null);
 
 /** `placed` drawn on the page with the rest (`PagePlaced`) while it is given; none, gone. */
 export function usePlaced(placed: Placed | null): void {
   const all = useContext(Placements);
   const key = placed?.key;
+  const [by] = useState<object>(() => ({}));
   useEffect(() => {
-    if (placed) all?.set(placed.key, placed);
+    if (placed) all?.set(placed.key, placed, by);
   });
-  // (gone with what it is of, as it gives nothing, and as its key becomes another - a stack's chip, as its stack goes over to its next)
-  useEffect(() => (all && key != null ? () => all.set(key, null) : undefined), [all, key]);
+  // (gone with what it is of, as it gives nothing, and as its key becomes another - a stack's chip, as its stack goes over to its next: the
+  //  same chip still, as strong as it was)
+  useEffect(() => (all && key != null ? () => all.set(key, null, by) : undefined), [all, key, by]);
 }
 
 /** The room the things placed on the page take, as they were last drawn there (`Drawn` `box`), in the page's units: asked as a fit is made, each as large on the page at any zoom. */
@@ -103,20 +115,51 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
   const [version, setVersion] = useState(0);
   const dirty = useRef(true);
   const boxes = useRef<readonly Rect[]>([]);
+  // (those on their way in, and those going; each as it was last drawn; and what the page held as it was opened: what a file opened or a tab
+  //  chosen shows, and a page not yet seen, is there at once, however long after it - a molecule's anchor is there only once it is drawn)
+  const coming = useRef(new Map<string, OnWay>());
+  const leaving = useRef(new Map<string, Leaving>());
+  const last = useRef(new Map<string, Drawn>());
+  const store = useEditorStore();
+  const pageSeen = usePageSeen();
+  const pageKey = useEditor((s) => s.pageKey);
+  const opened = useRef<{ molecules3d: unknown; model: unknown } | null>(null);
+  /** Another page come, and no frame of it drawn yet: what was placed on the one before goes with it. */
+  const turned = useRef(false);
+  useLayoutEffect(() => {
+    const { molecules3d, model } = store.getState();
+    opened.current = { molecules3d, model };
+    turned.current = true;
+    // (and what was on its way on the page before goes with that page)
+    dirty.current = true;
+    invalidate();
+    coming.current.clear();
+    leaving.current.clear();
+  }, [pageKey, store, invalidate]);
   const registry = useMemo<Registry>(
     () => ({
-      set: (key, p) => {
-        if (p) placed.current.set(key, p);
-        else {
-          placed.current.delete(key);
-          where.current.delete(key);
+      set: (key, p, by) => {
+        const now = store.getState();
+        const atOnce = now.presenting != null || !pageSeen();
+        const was = placed.current.get(key);
+        if (p) {
+          const its = [...leaving.current].find(([k, l]) => k === key || l.by === by);
+          if (its) leaving.current.delete(its[0]);
+          // (the page's molecules and drawings as it was opened with them: what is placed comes with it)
+          const asOpened = opened.current?.molecules3d === now.molecules3d && opened.current?.model === now.model;
+          if (!was && !atOnce && (its || (p.eased === "whole" && !asOpened))) coming.current.set(key, { strength: its?.[1].strength ?? 0 });
+          placed.current.set(key, p);
+        } else {
+          const drawn = last.current.get(key);
+          if (was?.eased && drawn && !atOnce && !turned.current) leaving.current.set(key, { strength: coming.current.get(key)?.strength ?? 1, drawn, by, control: was.control, raised: was.raised });
+          for (const of of [placed, where, coming, last]) of.current.delete(key);
         }
         dirty.current = true;
         invalidate();
       },
       boxes: () => boxes.current,
     }),
-    [invalidate],
+    [invalidate, store, pageSeen],
   );
   // (whether a talk is given, and how far shown what works the page is: faded out over a short time as one begins, and back)
   const talking = useEditor((s) => s.presenting != null);
@@ -124,10 +167,11 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
   useEffect(() => invalidate(), [talking, invalidate]);
   /** `now` a frame of `dt` seconds nearer `to`, over Meno's quick time. */
   const toward = (now: number, to: number, dt: number) => {
-    const step = Math.min(dt, 1 / 20) / DURATION.quick;
+    const step = frameStep(dt) / DURATION.quick;
     return to > now ? Math.min(to, now + step) : Math.max(to, now - step);
   };
   useFrame((_, dt) => {
+    turned.current = false;
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1;
     const dpr = gl.getPixelRatio();
     if (zoom !== view.current.zoom || dpr !== view.current.dpr) {
@@ -140,6 +184,15 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
       dirty.current = true;
       invalidate();
     }
+    for (const [ways, to] of [[coming.current, 1], [leaving.current, 0]] as const)
+      for (const [key, w] of ways) {
+        const step = frameStep(dt, !w.begun) / DURATION.base;
+        w.begun = true;
+        w.strength = to ? Math.min(1, w.strength + step) : Math.max(0, w.strength - step);
+        if (w.strength === to) ways.delete(key);
+        dirty.current = true;
+        invalidate();
+      }
     for (const [key, p] of placed.current) {
       p.anchor.getWorldPosition(at);
       const was = where.current.get(key);
@@ -161,21 +214,30 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
     const taken: Rect[] = [];
     let tip: PageTipAt | null = null;
     const now: PageView = { ...view.current, seen: seenBox(camera as THREE.OrthographicCamera, size.width, size.height, 0) };
-    for (const [key, p] of placed.current) {
-      const w = where.current.get(key);
-      if (!w) continue;
-      const d = p.draw(w, now);
-      const fade = p.control ? controls.current : 1;
-      if (fade <= 0) continue;
+    /** What is drawn of one, `strength` strong, less where it works the page while a talk is given: how strong, then. */
+    const put = (d: Drawn, p: Pick<Placed, "control" | "raised">, strength: number): number => {
+      const fade = (p.control ? controls.current : 1) * strength;
+      if (fade <= 0) return 0;
       const faded = <T extends { opacity?: number }>(x: T): T => (fade < 1 ? { ...x, opacity: (x.opacity ?? 1) * fade } : x);
       const layer = layers[p.raised ? 1 : 0];
       for (const s of d.shapes) layer.shapes.push(faded(s));
       for (const q of d.polys ?? []) layer.polys.push(faded(q));
       for (const t of d.texts) layer.texts.push(faded(t));
       for (const i of d.icons ?? []) layer.icons.push(faded(i));
+      return fade;
+    };
+    // (what goes takes no pointer, nor any room; what comes does from the first)
+    for (const l of leaving.current.values()) put(l.drawn, l, l.strength);
+    for (const [key, p] of placed.current) {
+      const w = where.current.get(key);
+      if (!w) continue;
+      const d = p.draw(w, now);
+      last.current.set(key, d);
+      if (!put(d, p, coming.current.get(key)?.strength ?? 1)) continue;
       // (none taking the pointer while it is faded out)
-      if (fade === 1) for (const r of d.regions ?? []) regions.push(r);
-      if (fade === 1 && d.tip) tip = d.tip;
+      const works = !p.control || controls.current === 1;
+      if (works) for (const r of d.regions ?? []) regions.push(r);
+      if (works && d.tip) tip = d.tip;
       if (d.box) taken.push(d.box);
       if (p.on) handlers.set(key, p.on);
     }

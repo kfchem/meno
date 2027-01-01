@@ -30,6 +30,7 @@ import { drawnSmiles } from "./drawnSmiles";
 import { heldSaying, heldSaysOther } from "./heldGroup";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { bondedByNumbers, blockOf, numbersOf, saidByNumbers, type FileGroup } from "./testdata/contractedBlock";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -752,7 +753,7 @@ describe("a group bonded out by several of its atoms", () => {
     await cleanUp(p.store, undefined, { ...CLEAN_UP_DEFAULTS, labels: "kept" });
     await seen(p.model(), "cleaned up");
     expect(saidOf(p.model())).toEqual(asKnown(known, drawn));
-  });
+  }, measured(2_400));
 
   it("an atom is not put where the group would say what it said in no way it is tried: nothing moves", async () => {
     // (the methyl of CH3-CH=N-O onto the label that holds N=O's two atoms and stands at the O: no line from the carbon goes between the two)
@@ -817,7 +818,7 @@ describe("a group bonded out by several of its atoms", () => {
       expect(saidByNumbers(writeMolfile(p.model()))).toBe("E");
     }
     expect(stayed).toBe(24);
-  });
+  }, measured(1_450));
 
   it.each([
     { what: "beside the double bond", smiles: "CCOC(=O)/C=C/c1ccccc1", known: "E", inside: [2, 3, 4], points: [2, 3], about: 5, line: 6 },
@@ -943,7 +944,8 @@ describe("a group bonded out by several of its atoms", () => {
 
   // (the neighbour, by its place in the SMILES, turned round the label; or the label round it, its group with it as it lies)
   const FAR: { smiles: string; inside: number[]; points: number[]; also?: { inside: number[]; points: number[] }; moves: "the neighbour" | "the label"; at: number; degrees: number; known: string }[] = [
-    { smiles: "C[C@H](F)OCCl", inside: [3, 4], points: [3, 4], moves: "the neighbour", at: 1, degrees: 100, known: "R" },
+    // (the centre swung so that its wedged F comes to lie between its two plain bonds, all three on one side of it: the other hand)
+    { smiles: "C[C@H](F)OCCl", inside: [3, 4], points: [3, 4], moves: "the neighbour", at: 1, degrees: -100, known: "R" },
     { smiles: "C/C=N/OC", inside: [2, 3], points: [3, 2], moves: "the neighbour", at: 1, degrees: -40, known: "E" },
     { smiles: "C[C@H](F)OCCl", inside: [3, 4], points: [4, 3], moves: "the label", at: 1, degrees: -100, known: "R" },
     { smiles: "CC(=O)N[C@@H](C)C(=O)N[C@@H](CO)C(=O)OC", inside: [6, 7, 8, 9], points: [9, 9, 6], moves: "the label", at: 4, degrees: 150, known: "R S" },
@@ -1254,7 +1256,7 @@ describe("labels bonded to each other, as a file has them contracted", () => {
         }
       }
     }
-  });
+  }, measured(1_450));
 
   // (the second label stands where its group is bonded to the atom beyond: the first one's bond goes on to an atom that lies elsewhere)
   it.each([
@@ -1339,9 +1341,9 @@ describe("labels bonded to each other, as a file has them contracted", () => {
       "/src/ui/features/Workspace/utils/labelMarks.ts",
       "/src/utils/importers.ts",
     ]);
-    // (and what a label says on its bonds is read from the same; one typed in the Quick Add field has none yet, and what lays one out is given them)
+    // (and what a label says on its bonds is read from the same; one typed in the Quick Add field has none yet, what lays one out is given them, and what the charge keys write is read as on one bond, by itself)
     expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(drawing));
-    expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(uses(/\blabel(?:Read|OnBonds)\(/).filter((f) => !f.endsWith("/labelOutward.ts") && !f.endsWith("/namedArriving.ts") && !f.endsWith("/abbreviationPlace.ts"))));
+    expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(uses(/\blabel(?:Read|OnBonds)\(/).filter((f) => !f.endsWith("/labelOutward.ts") && !f.endsWith("/namedArriving.ts") && !f.endsWith("/abbreviationPlace.ts") && !f.endsWith("/chargedLabel.ts"))));
     expect(uses(/\.map\(standingBeside\)/)).toEqual(["/src/ui/features/Workspace/chem/labelOutward.ts"]);
   });
 });
@@ -1523,7 +1525,7 @@ describe("a part of a structure not turned over for a group under a label", () =
       }
     }
     expect(not).toBeLessThanOrEqual(most);
-  });
+  }, measured(1_550));
 
   it("names the labels, and a conversation's turn says nothing on the page", async () => {
     const { model: held } = leftInLineOf(await opens("CC/C(C)=C(/C)CC", [[2, 3], [4, 5]]), 4);

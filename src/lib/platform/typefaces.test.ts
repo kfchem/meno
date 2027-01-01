@@ -20,8 +20,8 @@ describe.each([
     const own = await ofTheApp();
     expect(await own.families()).toEqual(["Arial", "Georgia"]);
     expect([...new Uint8Array((await own.file("Georgia"))!)]).toEqual([1, 2, 3]);
-    await own.file("Georgia", { bold: false, italic: true });
-    expect(shell.lines).toEqual(["font_families {}", 'font_file {"family":"Georgia"}', 'font_file {"family":"Georgia","bold":false,"italic":true}']);
+    await own.file("Georgia", { weight: 400, italic: true });
+    expect(shell.lines).toEqual(["font_families {}", 'font_file {"family":"Georgia"}', 'font_file {"family":"Georgia","weight":400,"italic":true}']);
   });
 
   it("are none, one by one, where the computer refuses a file, and the list's refusal is told", async () => {
@@ -47,7 +47,7 @@ describe.each([
     await t.typefaceRead("Arial");
     t.useLabelFonts.setState((s) => ({ state: { ...s.state, Arial: "ready" } }));
     await t.cutRead("Arial", { bold: true });
-    expect(asked).toEqual(['["Arial",null]', '["Liberation Sans",null]', '["Liberation Sans",{"bold":true,"italic":false}]']);
+    expect(asked).toEqual(['["Arial",null]', '["Liberation Sans",null]', '["Liberation Sans",{"weight":700,"italic":false}]']);
     expect(shell.lines).toEqual([]);
   });
 

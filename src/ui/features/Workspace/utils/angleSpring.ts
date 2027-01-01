@@ -34,6 +34,13 @@ export function springAngle(angle: number, velocity: number, target: number, dt:
   return { angle: angle + v * dt, velocity: v };
 }
 
+/**
+ * The step a drag's spring takes in a frame that came `dt` seconds after the last: as long as it was, up to what a spring takes without
+ * going unstable. Not the page's own step (theme/motion `frameStep`): a drag's spring answers the hand, and after the hand paused it
+ * takes up the time that passed, never a frame's worth of it alone.
+ */
+export const springStep = (dt: number) => Math.min(Math.max(dt || 0.016, 0.001), 0.05);
+
 /** Whether the spring has come to rest on its target: no angle to go, no speed left (radians). */
 export const springSettled = (angle: number, velocity: number, target: number) => Math.abs(wrapPi(angle - target)) < 1e-4 && Math.abs(velocity) < 1e-3;
 

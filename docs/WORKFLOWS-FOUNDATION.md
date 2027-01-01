@@ -223,7 +223,8 @@ Entry
   properties  name -> Property, an open map
   stereo      which stereoisomer it is, from its own geometry: its
               elements that could be stereogenic, and a key two entries
-              share exactly when they are one - or not perceived, and why
+              share exactly when they are one, with who told it - or not
+              perceived, and why
               (PLUGINS.md, *Configurations*)
   status      done, failed or set aside, with the reason
 ```
@@ -398,17 +399,31 @@ them is gone. That is refinement with individualisation, pruned by the
 automorphisms found: B. D. McKay, Congr. Numer. 30, 45 (1981); B. D. McKay
 and A. Piperno, J. Symb. Comput. 60, 94 (2014). It leaves out only orders
 that write what one kept writes, so the text is the least all the same.
-Every search identity asks is one of these (`alikeByFirst`); the layout's
-own tries alike atoms one by one, as it always has, since its orders may
-follow which of two was met first.
+Every search is one of these, the layout's and identity's.
 
-The search has `200 + 20 n + n^2` steps for `n` atoms (`settleBudget`), a
-step being one atom taken first. The steps it needs grow about as the square
-of the number of alike groups. Counted over Meno's corpora (the 1,429
-structures of `chem/testdata/identityTexts.json`, its 132 complexes among
+**Hydrogens written as atoms** (`endsAlike`). A CH2's two hydrogens, where
+a file or a molecule in 3D writes them, are alike whatever else the
+molecule has; so are a tert-butyl's three methyls and a CF3's fluorines.
+Atoms of one kind, each bonded to one and the same atom alone, are swapped
+by a symmetry with all else held, so none of them is tried after another
+and they take no step: cyclooctane is searched in five steps with its
+sixteen hydrogens written, as with them counted. The swaps are among the
+automorphisms given back. Not so where a configuration names one of them
+or is set at the atom they are on, or where a metal's donors are given
+their places: those are searched as before, and stay apart where the
+configuration parts them.
+
+Identity's search has `200 + 20 n + n^2` steps for `n` atoms, and the
+layout's `200 + 20 n` (`settleBudget`), a step being one atom taken first.
+The steps it needs grow about as the square of the number of alike groups.
+Counted over the structures of Meno's tests (some 8,500, complexes among
 them), peptides of up to 80 residues and cages made to be the worst, the most
-was 6,632, for octakis(tri-tert-butylsilyl)cuneane, whose 112 atoms give it
-14,984. All of these have one text however their atoms are numbered.
+was 3,320, for 80 phenylalanines in a row, whose 881 atoms give it 793,981;
+octakis(tri-tert-butylsilyl)cuneane takes 495 of its 14,984. All of these
+have one text however their atoms are numbered. What still grows without
+bound is a row of parts whose atoms the ranks leave alike and no symmetry
+joins, such as bare cuneanes on a row of metals: each is a way of its own for
+every way of those before it.
 
 The texts are compared, not their keys. `identity` also says whether the
 canonical search was complete: where it ran out of steps,
@@ -968,7 +983,8 @@ No reader, step or mark takes them yet: each will, in its own change.
 **The stereoisomers Meno counts** (`isomersOf`, `src/lib/chem/isomers.ts`):
 every way of giving a configuration to each candidate left open, those
 given kept, each written by Meno's identity; the distinct identities are
-the stereoisomers, each with one way that makes it. Places that depend on
+the stereoisomers, each with one way that makes it. The centres of an AND
+or OR group are turned as one place (`isomersOfGroups`). Places that depend on
 each other fall out by identity: tartaric acid has three, inositol nine,
 1,3,5-trimethylcyclohexane two, 2,6-dimethylspiro[3.3]heptane two (its
 enantiomers). A biaryl's axis is given only where the drawing states one,
@@ -1018,14 +1034,33 @@ atoms or more with another of them - and the cages are two: aconitine's
 upper and lower cages, joined only by ring B fused on a side, are a
 place each, and its six other centres free (256); so are gibberellic
 acid's two (64) and sesquinorbornene's two norbornene units (two: syn
-and anti). Where two sets are in one cage (homoadamantane), or one holds
-no cage's bridgeheads (scopolamine's epoxide beside its bridge), whether
-they are tied to each other is not decided, so no count is given, and
-that is said. A structure no ring through a bond rules out is counted
+and anti). So is a pair whose bond parts the ring system: an epoxide on
+norbornane is on either face of it, exo or endo (norbornene oxide two,
+scopine four). Any other two sets of one ring system are tried in space,
+the ring system alone with hydrogens on it, by covalent radii and a
+tetrahedron's angles (`src/lib/chem/ringTried.ts` `together`, on Meno's own
+search): each way round they can stand to each other either comes out, or
+never does though the ring system does with nothing asked of it. That way is
+left out; homoadamantane's two sets stand one way alone, so it is one
+stereoisomer. Where the tries do not tell, or the ring system is larger
+than is tried, both ways are kept, and it is said that one is not known to
+hold.
+A small ring on a bond that a cage holds is joined to it cis: a ring of
+five atoms or fewer on the two-atom bridge of a norbornane, a ring of three
+on the three-atom bridge of a pinane (`heldCis`, with the lengths it goes
+by). So norbornane-2,3-dicarboxylic anhydride is two, exo and endo, and
+dicyclopentadiene four. A ring of three joined trans to a ring of six
+elsewhere is strained and not refused; with another atom than carbon in it,
+as cyclohexene oxide's, none is known here, and it is kept and said.
+What is left out is told with the count, by the rule that leaves it out
+(`leftOut`), and what is not known to hold on the stereoisomer itself
+(`unsure`). A structure no ring through a bond rules out is counted
 however strained: aconitine with its two cages turned against each other
 is one of its 256. Past 1024 ways
-(ten open places), none is written and the count of ways is said. No
-step takes it yet: *Stereoisomers* will, in its own change.
+(ten open places), none is written and the count of ways is said. The step
+*Stereoisomers*, the page's *3D structure* and *Conformers* go by this count
+(WORKFLOWS.md, *Stereoisomers is Meno's*). `isomersKnown.test.ts` holds 53
+structures to counts worked out by hand.
 
 **Which structures are the same is judged by Meno's identity**:
 - the identity text, `identityText` (*Identity* above, and
@@ -1409,6 +1444,15 @@ drawn, aromatic rings as one form.* What that means, plainly:
   above (Kekulé structures, bond-shift isomers, hydrogens folded in): the
   text writes the whole structure. Where the budget ran out for any product, the set
   says so, with how many.
+- **one question has one budget** (`oneQuestion`, the same file). An
+  identity, and a structure's reading out of 3D, each ask many searches:
+  every place that may set nothing is asked by writing the whole structure.
+  Together they have `QUESTION`, counted in atoms gone through and never
+  in time, so the answer is the same on every machine. What a search found
+  is kept within the question, for the same is often asked again. Where
+  the budget is gone the identity is not complete, as above; a reading out
+  of 3D keeps what it read of the atoms and bonds, and says beside the
+  structure that not all its formula leaves unsaid could be told.
 
 **The first one is kept.** Where two or more combinations give the same
 structure, the first by number is made. Each later one goes to *aside*:
@@ -1439,8 +1483,9 @@ RDKit is in the script and the fixture only, never in core.
 #### Whether one structure holds another (2026-11-04)
 
 Meno's own substructure search (`src/lib/chem/substructure.ts`,
-`holdsSubstructure`), for a conversation's search of the page and, later,
-for queries written as SMARTS. It finds each atom of the structure asked
+`holdsSubstructure`), for a conversation's search of the page; a pattern
+written as SMARTS has a matcher and rules of its own (FILE-IO.md,
+*SMARTS*). It finds each atom of the structure asked
 for (the query) among the atoms of the other (the target), one to one,
 with every bond between query atoms a bond between their matches. A
 target's further atoms and bonds are no matter: it is not an induced match.

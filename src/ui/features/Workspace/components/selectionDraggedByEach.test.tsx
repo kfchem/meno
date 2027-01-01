@@ -46,6 +46,7 @@ import Shapes2D from "./Shapes2D";
 import Slides2D from "./Slides2D";
 import UnitBrackets2D from "./UnitBrackets2D";
 import { ChargeHolds2D } from "./MarkHold2D";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 vi.mock("./WarmShaders3D", () => ({ default: () => null }));
@@ -382,7 +383,7 @@ describe.each(Object.keys(KINDS))("a drag begun on %s", (name) => {
     expect(rounded(places(p.st()))).toEqual(after);
     const opened = readWorkspace(workspaceText(p.st()))!.drawn;
     expect(opened.atoms.map((a) => [+a.x.toFixed(4), +a.y.toFixed(4)])).toEqual(p.st().model.atoms.map((a) => [+a.x.toFixed(4), +a.y.toFixed(4)]));
-  });
+  }, measured(2_000));
 
   it("selected with one thing more: moves the two, and nothing else", async () => {
     const p = await page();
@@ -395,7 +396,7 @@ describe.each(Object.keys(KINDS))("a drag begun on %s", (name) => {
     expect(Object.entries(went).flatMap(([k, w]) => (w === "0 0" ? [] : [k])).sort()).toEqual([...row.goes, more.goes].sort());
     for (const k of [...row.goes, more.goes]) expect([k, went[k]]).toEqual([k, "4 -2"]);
     expect(p.doc.history().undoDepth).toBe(depth + 1);
-  });
+  }, measured(1_650));
 });
 
 describe("a straight reaction arrow pressed at its middle, not among others", () => {

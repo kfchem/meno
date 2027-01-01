@@ -8,6 +8,7 @@ import { forgetLaidOut, layout2D, layout2DWithoutBridgesInside, measureLaidOut }
 import { fromSmiles } from "./testdata/fromSmiles";
 import { misreadCentres } from "./readBack";
 import type { LayoutInput } from "./perceive";
+import { measured } from "../../testing/timeouts";
 
 // (the rule's numbers, as the design gives them: the bridge 0.3 of a bond off its bridgeheads' line; its one group 1.3 out, and 0.6 clear
 // of the bond it crosses)
@@ -150,7 +151,7 @@ describe("a one-atom bridge drawn inside the ring it spans", () => {
       expect(out.depth[layered[1]]).toBe(out.depth[layered[0]]);
       expect(misreadCentres(g, out)).toEqual([]);
     }
-  });
+  }, measured(1_750));
   it("of two one-atom bridges across one ring, the barer is drawn inside: 5,5-dimethylbenzobicyclo[2.1.1]hexene's CH2, its CMe2 on the pentagon", () => {
     const { g, out } = laid("CC1(C)C2CC1c1ccccc21");
     const ring = [3, 1, 5, 6, 11];

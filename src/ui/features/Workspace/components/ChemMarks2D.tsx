@@ -1,5 +1,5 @@
 import { useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import {
   labelBox,
@@ -327,14 +327,17 @@ export default function ChemMarks2D({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stereoKeys: as stereoTexts; levelOfMark: as levels and the bonds
   }, [stereoTexts, levels, model.bonds]);
   const stereoLeaving = useMemo(() => new Set(stereoShown.filter((s) => s.leaving).map((s) => s.key)), [stereoShown]);
-  // (one new since the last set fades in; the rest are set again as they are, at once)
+  // (one new since the last set fades in; the rest are set again as they are, at once. The last set drawn, not the last worked out: worked
+  // out twice for one drawing, as a mark is first shown, the second found nothing new, and the mark was there at once)
   const stereoWere = useRef(new Set<string>());
-  const stereoArriving = useMemo(() => {
-    const now = new Set(stereoKeys.filter((k) => !stereoWere.current.has(k) && !stereoLeaving.has(k)));
-    stereoWere.current = new Set(stereoKeys);
-    return now;
+  const stereoArriving = useMemo(
+    () => new Set(stereoKeys.filter((k) => !stereoWere.current.has(k) && !stereoLeaving.has(k))),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stereoKeys: as stereoShown
-  }, [stereoShown, stereoLeaving]);
+    [stereoShown, stereoLeaving],
+  );
+  useLayoutEffect(() => {
+    stereoWere.current = new Set(stereoKeys);
+  });
   const boxesLeaving = useMemo(() => new Set(valenceShown.filter((s) => s.leaving).map((s) => s.key)), [valenceShown]);
   const boxesNow = useMemo(() => valenceShown.map(({ item }) => item), [valenceShown]);
   const pointed = valenceShown.find(({ item: m, leaving }) => !leaving && (m.bond ? hoveredBond === m.id : hoveredAtom === m.id))?.item;

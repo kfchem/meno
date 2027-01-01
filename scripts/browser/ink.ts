@@ -1,5 +1,6 @@
 /** What is seen on a page in a browser, read off its picture. */
 import type { Page } from "../figure/still/browser";
+import { nothingFor } from "./pace";
 import { came } from "./served";
 
 /** How far apart the red, green and blue of a pixel are that is of a colour: what is grey and lit from the side is a little blue (up to 10 of 255, seen on a slow machine), a mark or a light round a thing far more. */
@@ -35,12 +36,23 @@ export async function inkIn(page: Page, box: Box): Promise<Ink> {
 export const pictureIn = async (page: Page, box: Box) => (await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { ...box, scale: 1 } })).data;
 
 /** Two frames drawn by the page, however long it takes to draw them. */
-const framesDrawn = (page: Page) => page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(null))))");
+export const framesDrawn = (page: Page) => page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(null))))");
+
+/**
+ * All of the window drawn anew: a browser that draws without a graphics card draws only what changed, and can leave a line at the edge of
+ * that as it was a frame before, till something else changes there.
+ */
+export const allDrawnAnew = async (page: Page) => {
+  await page.evaluate(`void document.body.append(Object.assign(document.createElement("div"), { id: "all-drawn-anew", style: "position: fixed; inset: 0; z-index: 2147483647; background: white; pointer-events: none" }))`);
+  await framesDrawn(page);
+  await page.evaluate(`document.getElementById("all-drawn-anew").remove()`);
+  await framesDrawn(page);
+};
 /** Whether what `picture` takes comes to stand still: twice the same, half a second and two frames between. What never stands is waited for no longer than 10 s. */
 export async function comesToRest(page: Page, picture: () => Promise<string>): Promise<boolean> {
   let last = await picture();
   return came(async () => {
-    await new Promise((go) => setTimeout(go, 500));
+    await nothingFor(500);
     await framesDrawn(page);
     const before = last;
     last = await picture();
@@ -54,7 +66,7 @@ export async function goesOn(picture: () => Promise<string>): Promise<boolean> {
     return came(async () => (await picture()) !== first, 10_000);
   };
   if (!(await changes())) return false;
-  await new Promise((go) => setTimeout(go, 1000));
+  await nothingFor(1000);
   return changes();
 }
 /** How much of the ink of `a` is otherwise in `b`, the one's laid on the other's by their corners: near 0 where a thing was moved and is seen as it was, whatever it is a picture of. */

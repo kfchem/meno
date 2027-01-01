@@ -1,0 +1,299 @@
+/**
+ * A name read: every structure it can be the name of, none chosen, or what stopped the reading and where. The one entry for reading.
+ * Two readings that are one compound (`identity`) are one reading.
+ */
+import { cipLabels } from "../cip";
+import { identity, type IdentityGroup, type IdentityInput } from "../identity";
+import { smilesWritten } from "../smiles";
+import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
+import { derivedRead, oxidized, type Oxygens } from "./derive";
+import { Grammar, OverBudget, type Whole } from "./grammar";
+import * as say from "./refusals";
+import { saltRead, type Role } from "./salts";
+import { UNCLEAR } from "./table/everyday";
+import { textOf, Words } from "./words";
+
+export type Reading = { smiles: string; input: IdentityInput; identity: string };
+/** Why nothing was read: the sentence, and the place in the text as typed. */
+export type Stopped = { said: string; at: number; to: number };
+export type NameRead = { readings: Reading[] } | { stopped: Stopped };
+
+export function readName(typed: string): NameRead {
+  const lead = typed.length - typed.trimStart().length;
+  const name = typed.trim();
+  const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at: at + lead, to: to + lead } });
+  if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
+  const unmatched = bracketFault(textOf(name).as, name);
+  if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
+  const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens) => {
+    const r = readPart(text, role, whole, oxygens);
+    return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
+  };
+  const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+  /** What a name of several words is of, or null where it is no such name. */
+  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" && derived(of)) || part(of, role, plain));
+  const whole = (text: string) => several(text) ?? part(text, "compound");
+  const made = several(name);
+  const read = !made ? readPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
+  return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
+}
+
+/** The structures as readings, each compound once. */
+function eachOnce(inputs: readonly IdentityInput[]): Reading[] {
+  const readings = new Map<string, Reading>();
+  for (const input of inputs) {
+    const { text } = identity(input);
+    if (!readings.has(text)) readings.set(text, { smiles: smilesOf(input), input, identity: text });
+  }
+  return [...readings.values()];
+}
+
+/** A compound's name, or the name of one ion of a salt. `plain`: only a parent without groups, as after a number without brackets; `oxygens`: put on it. */
+function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens): NameRead {
+  const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
+  const words = new Words(textOf(name));
+  if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
+  const grammar = new Grammar(words);
+  let trees: Whole[];
+  try {
+    trees = role === "compound" ? grammar.whole() : grammar.ion(role);
+    if (plain) trees = trees.filter((t) => !t.groups.length && !t.name.items.length);
+  } catch (e) {
+    if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
+    throw e;
+  }
+  if (!trees.length) {
+    const fused = grammar.fusions.why;
+    if (fused) return stopped(fused.said, fused.at, fused.to);
+    const at = grammar.far;
+    if (at >= name.length) return stopped(say.endsEarly(name), at, at);
+    const to = at + Math.max(1, /^[^\s()[\]{}-]*/.exec(name.slice(at))![0].length);
+    return stopped(say.notAWord(name.slice(0, at), name.slice(at, to)), at, to);
+  }
+  const builder = new Builder(name);
+  let why: NotBuilt | null = null;
+  const tried = <T>(make: () => T[]): T[] => {
+    try {
+      return make();
+    } catch (e) {
+      if (!(e instanceof NotBuilt)) throw e;
+      why = why ?? e;
+      return [];
+    }
+  };
+  let pieces: Piece[];
+  try {
+    const made = trees.map((t) => tried(() => builder.whole(t)));
+    pieces = made.flatMap((all) => settled(all, trees.length > 1));
+  } catch (e) {
+    if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
+    throw e;
+  }
+  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(oxygens ? oxidized(p, oxygens, name) : p, name)])));
+  if (readings.length) return { readings };
+  const e = why! as NotBuilt;
+  return stopped(e.message, e.at, e.to);
+}
+
+/** A tree whose left out places all give one compound leaves nothing open (P-14.3.4.4): asked only where there is another tree to set it beside. */
+function settled(pieces: Piece[], asked: boolean): Piece[] {
+  if (!asked || !pieces.some((p) => p.faults.has("place"))) return pieces;
+  const one = (p: Piece) => identity({ atoms: p.atoms.map((a) => ({ el: a.el, hs: a.h, ...(a.charge ? { charge: a.charge } : {}) })), bonds: p.bonds }).text;
+  const first = one(pieces[0]);
+  return pieces.every((p) => one(p) === first) ? [{ ...pieces[0], faults: new Set([...pieces[0].faults].filter((f) => f !== "place")) }] : pieces;
+}
+
+/** The structures that go against a rule their reading stands on are dropped, one rule after the other, where any stays without. */
+function byTheRules(pieces: Piece[]): Piece[] {
+  const without = (all: Piece[], ...faults: Fault[]) => {
+    const kept = all.filter((p) => !faults.some((f) => p.faults.has(f)));
+    return kept.length ? kept : all;
+  };
+  const kept = without(without(without(pieces, "longer"), "terminal"), "parted");
+  const narrowed = (all: Piece[]) => {
+    const single = all.filter((p) => !(p.faults.has("place") && p.faults.has("bracket")));
+    return without(single.length ? single : all, "place", "bracket");
+  };
+  const is = (...faults: Fault[]) => kept.filter((p) => faults.some((f) => p.faults.has(f)));
+  const word = is("word");
+  // (a number before a word in use is that word's: "3-chloroacetylacetone")
+  if (word.length && !word.some((p) => p.faults.has("place"))) return word;
+  return [is("apart", "word"), kept.filter((p) => !["apart", "word", "beside"].some((f) => p.faults.has(f as Fault))), is("beside")].flatMap(narrowed);
+}
+
+function bracketFault(text: string, name: string): { said: string; at: number; to: number } | null {
+  const open: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "(") open.push(i);
+    if (text[i] === ")" && open.pop() == null) return { said: say.strayBracket(name[i]), at: i, to: i + 1 };
+  }
+  return open.length ? { said: say.openBracket(name.slice(open[0], open[0] + 12)), at: open[0], to: open[0] + 1 } : null;
+}
+
+function smilesOf(input: IdentityInput): string {
+  return smilesWritten(
+    input.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
+    input.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: { refs: [b.stereo.refs[0], b.stereo.refs[1]], cis: b.stereo.cis } } : {}) })),
+  ).text;
+}
+
+/** Descriptors of one name whose arrangements are all tried where turning the wrong ones does not settle them. */
+const MOST_TURNED = 8;
+
+type Draft = { atoms: { el: string; charge: number; h: number; volume?: 1 | -1 }[]; bonds: { a: number; b: number; order: number; cis?: boolean }[] };
+
+/** A structure with the configuration its name says: each descriptor set, then worked out again from the structure and compared. */
+function configured(p: Piece, name: string): IdentityInput {
+  const draft: Draft = { atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.map((b) => ({ ...b })) };
+  const near = draft.atoms.map((_, i) => draft.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
+  const input = (turned = false): IdentityInput => ({
+    atoms: draft.atoms.map((a, i) => ({
+      el: a.el,
+      hs: a.h,
+      ...(a.charge ? { charge: a.charge } : {}),
+      ...(a.volume ? { tetra: { neighbours: [...near[i], ...(a.h ? [-1] : [])], volume: (turned ? -a.volume : a.volume) as 1 | -1 } } : {}),
+    })),
+    bonds: draft.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.cis != null ? { stereo: { refs: [near[b.a].find((x) => x !== b.b)!, near[b.b].find((x) => x !== b.a)!] as [number, number], cis: b.cis } } : {}) })),
+  });
+  const stop = (said: string): never => {
+    throw new NotBuilt(said, 0, name.length);
+  };
+  const inside = (m: Mark, i: number) => i >= m.from && i < m.to;
+  const centre = (i: number) => near[i].length + draft.atoms[i].h === 4 && draft.atoms[i].h < 2 && draft.bonds.every((b) => (b.a !== i && b.b !== i) || b.order === 1);
+  const double = (i: number) => draft.bonds[i].order === 2 && near[draft.bonds[i].a].length > 1 && near[draft.bonds[i].b].length > 1;
+  /** Whether a place has a descriptor at all, by itself. */
+  const says = (k: { atom: number } | { bond: number }): boolean => {
+    const held = "atom" in k ? draft.atoms[k.atom].volume : undefined;
+    if ("atom" in k) draft.atoms[k.atom].volume = 1;
+    else draft.bonds[k.bond].cis = true;
+    const l = cipLabels(input(), "atom" in k ? { centres: [k.atom], bonds: [] } : { centres: [], bonds: [k.bond] });
+    const r = "atom" in k ? l.centres.get(k.atom) : l.bonds.get(k.bond);
+    if ("atom" in k && held) draft.atoms[k.atom].volume = held;
+    else if ("atom" in k) delete draft.atoms[k.atom].volume;
+    else delete draft.bonds[k.bond].cis;
+    return !!r && "label" in r;
+  };
+  // (the hand of an amino acid is how its groups stand in space, whatever R or S that is: P-103.1.3.1)
+  const ofL = (c: { atom: number; neighbours: number[]; volume: 1 | -1 }): 1 | -1 => {
+    const now = [...near[c.atom], ...(draft.atoms[c.atom].h ? [-1] : [])].map((n) => c.neighbours.indexOf(c.neighbours.includes(n) ? n : -1));
+    return now.reduce((v, a, i) => now.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), c.volume as number) as 1 | -1;
+  };
+  const fixed = new Map<number, string>();
+  for (const { hand, centres } of p.acids ?? [])
+    for (const c of hand ? centres : []) {
+      if (!centre(c.atom) || !says({ atom: c.atom }) || (hand === "DL" && p.marks.length)) stop(say.handUnfit(hand!));
+      fixed.set(c.atom, hand!);
+    }
+  for (const { hand, centres } of p.acids ?? []) if (hand) for (const c of centres) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
+  const set: { m: Mark; atom?: number; bond?: number }[] = [];
+  const marks = p.marks.filter((m) => /^[RSrsEZ]$/.test(m.label));
+  for (const m of marks) {
+    const onBond = m.label === "E" || m.label === "Z";
+    let found: { m: Mark; atom?: number; bond?: number } | undefined;
+    if (m.atom != null) {
+      const between = onBond ? draft.bonds.findIndex((b, i) => double(i) && m.next != null && ((b.a === m.atom && b.b === m.next) || (b.b === m.atom && b.a === m.next))) : -1;
+      const bond = onBond ? (between >= 0 ? between : draft.bonds.findIndex((b, i) => double(i) && (b.a === m.atom || b.b === m.atom))) : -1;
+      if (onBond ? bond >= 0 : centre(m.atom)) found = onBond ? { m, bond } : { m, atom: m.atom };
+    } else {
+      const all = onBond
+        ? draft.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && says({ bond: i }) ? [{ m, bond: i }] : []))
+        : draft.atoms.flatMap((_, i) => (inside(m, i) && centre(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
+      if (all.length > 1) stop(say.manyCentres(m.label));
+      found = all[0];
+    }
+    if (!found) return stop(say.notACentre(m.label, m.locant));
+    set.push(found);
+  }
+  for (const s of set) {
+    if (s.atom != null) draft.atoms[s.atom].volume = draft.atoms[s.atom].volume ?? 1;
+    else draft.bonds[s.bond!].cis = true;
+  }
+  // (a descriptor can hang on another's, r and s above all: each turned that is not as said, until all are)
+  const wrongNow = () => {
+    const l = cipLabels(input(), { centres: set.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: set.flatMap((s) => (s.bond != null ? [s.bond] : [])) });
+    return set.filter((s) => {
+      const r = s.atom != null ? l.centres.get(s.atom) : l.bonds.get(s.bond!);
+      return !r || !("label" in r) || r.label !== s.m.label;
+    });
+  };
+  const turn = (s: (typeof set)[number]) => {
+    if (s.atom != null && fixed.has(s.atom)) return;
+    if (s.atom != null) draft.atoms[s.atom].volume = -draft.atoms[s.atom].volume! as 1 | -1;
+    else draft.bonds[s.bond!].cis = !draft.bonds[s.bond!].cis;
+  };
+  for (let round = 0; set.length; round++) {
+    const wrong = wrongNow();
+    if (!wrong.length) break;
+    if (round > set.length + 1) {
+      // (centres that hang on one another round a ring: every arrangement in turn, one centre turned at a step)
+      let found = false;
+      if (set.length <= MOST_TURNED) for (let k = 1; k < 2 ** set.length && !found; k++) {
+        turn(set[Math.log2(k & -k)]);
+        found = !wrongNow().length;
+      }
+      const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
+      if (!found) stop(hand ? say.handUnfit(hand) : say.notACentre(wrong[0].m.label, wrong[0].m.locant));
+      break;
+    }
+    for (const s of wrong) turn(s);
+  }
+  // (without a hand the one centre is not stated; of two the word still says how they stand to each other, P-103.1.1.1)
+  const groups: IdentityGroup[] = [];
+  for (const { hand, centres } of p.acids ?? []) {
+    const atoms = centres.map((c) => c.atom);
+    if (hand === "DL") groups.push({ kind: "and", atoms });
+    if (hand || centres.length < 2 || !centres.every((c) => centre(c.atom))) continue;
+    const said = centres.filter((c) => draft.atoms[c.atom].volume);
+    const way = said.length && draft.atoms[said[0].atom].volume !== ofL(said[0]) ? -1 : 1;
+    if (said.some((c) => draft.atoms[c.atom].volume !== way * ofL(c))) stop(say.threeUnfit);
+    for (const c of centres) draft.atoms[c.atom].volume = (way * ofL(c)) as 1 | -1;
+    if (!said.length) groups.push({ kind: "or", atoms });
+  }
+  const sides = p.marks.filter((m) => m.label === "cis" || m.label === "trans");
+  for (const m of sides) {
+    const way = acrossOf(m, draft, near, double, inside);
+    if (!way || sides.length > 1) return stop(say.cisUnclear(m.label));
+    if ("bond" in way) draft.bonds[way.bond].cis = m.label === "cis";
+    else {
+      const set = way.ring.map(({ atom, volume }, i) => ({ atom, volume: i && m.label === "trans" ? -volume : volume }));
+      const held = set.find((s) => fixed.has(s.atom));
+      const turned = held && draft.atoms[held.atom].volume !== held.volume ? -1 : 1;
+      for (const s of set) draft.atoms[s.atom].volume = (s.volume * turned) as 1 | -1;
+    }
+  }
+  const made = input();
+  // (relative: one hand or the other, not known which; racemic: both. A structure that is its own mirror image is neither)
+  const kind = p.marks.some((m) => /^(rac|\(\u00b1\))$/.test(m.label)) ? "and" : p.marks.some((m) => m.label === "rel") || (sides.length && !fixed.size) ? "or" : null;
+  const atoms = draft.atoms.flatMap((a, i) => (a.volume ? [i] : []));
+  if (!kind && groups.length) return { ...made, groups };
+  return kind && atoms.length && identity(made).text !== identity(input(true)).text ? { ...made, groups: [{ kind, atoms }] } : made;
+}
+
+/** The two places "cis" or "trans" speaks of (P-91.2.1.2.1), where there is only one such pair: a double bond with one group at each end, or two centres of one ring. */
+function acrossOf(m: Mark, d: Draft, near: number[][], double: (i: number) => boolean, inside: (m: Mark, i: number) => boolean): { bond: number } | { ring: { atom: number; volume: 1 | -1 }[] } | null {
+  const inRing = (a: number, b: number): number[] | null => {
+    // (the way from b back to a without their bond)
+    const from = new Map<number, number>([[b, -1]]);
+    for (const at of from.keys()) for (const to of near[at]) if (!from.has(to) && !(at === b && to === a)) from.set(to, at);
+    if (!from.has(a)) return null;
+    const ring: number[] = [];
+    for (let x = a; x !== -1; x = from.get(x)!) ring.push(x);
+    return ring;
+  };
+  const bonds = d.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && near[b.a].length === 2 && near[b.b].length === 2 && !inRing(b.a, b.b) ? [i] : []));
+  const rings = d.bonds.flatMap((b) => (inside(m, b.a) && inside(m, b.b) ? [inRing(b.a, b.b)] : [])).filter((r): r is number[] => !!r);
+  const ring = rings[0];
+  const same = ring && rings.every((r) => r.length === ring.length && r.every((a) => ring.includes(a)));
+  const held = same ? ring.flatMap((a, k) => (d.atoms[a].h === 1 && near[a].length === 3 ? [{ a, before: ring[(k + ring.length - 1) % ring.length], after: ring[(k + 1) % ring.length] }] : [])) : [];
+  if (bonds.length === 1 && held.length !== 2) return { bond: bonds[0] };
+  if (bonds.length || held.length !== 2) return null;
+  // (seen round the ring the same way, two groups on one side span volumes of one sign)
+  return {
+    ring: held.map(({ a, before, after }) => {
+      const group = near[a].find((x) => x !== before && x !== after)!;
+      const wanted = [before, after, group];
+      const swaps = near[a].reduce((n, x, i) => n + near[a].slice(i + 1).filter((y) => wanted.indexOf(y) < wanted.indexOf(x)).length, 0);
+      return { atom: a, volume: swaps % 2 ? -1 : 1 };
+    }),
+  };
+}

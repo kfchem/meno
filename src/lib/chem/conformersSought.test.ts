@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { smilesInput } from "../layout/smilesInput";
 import { readSmiles } from "./smiles";
+import { hydrogensWritten } from "./testdata/hydrogensWritten";
 import { smallestRings } from "../layout/rings";
 import { factor, GAS_CONSTANT_HARTREE } from "../units";
-import { canFlip, conformersSought, conformersSoughtOf, FEW_CONFORMERS, flatRingAtoms, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber, soughtOptions, soughtRefusal, turningBonds, WITHIN_GUIDE, WITHIN_NEEDED, type SoughtAtom, type SoughtBond } from "./conformersSought";
+import { canFlip, conformersSought, conformersSoughtOf, FEW_CONFORMERS, flatRingAtoms, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber, soughtOptions, soughtRefusal, turningBonds, WITHIN_3D, WITHIN_GUIDE, WITHIN_NEEDED, type SoughtAtom, type SoughtBond } from "./conformersSought";
 
 /** A molecule as the count reads it, from SMILES written with its double bonds (a Kekulé structure, as Meno draws one). */
 function mol(smiles: string): { atoms: SoughtAtom[]; bonds: SoughtBond[] } {
@@ -103,6 +105,16 @@ describe("the bonds that turn", () => {
     expect(turns("CC(=O)N(C)C")).toBe(0);
     expect(sought("CC(=O)N(C)C")).toBe(FEW_CONFORMERS);
     expect(turns("CC(=O)N(C)CC")).toBe(2);
+  });
+
+  it("count the same with every hydrogen written as an atom: an amide of two alike groups does not turn there, however many hydrogens they have", () => {
+    // (azocane's N-acetyl, N,N-di-tert-butylacetamide, N,N-dicyclohexylacetamide: the two N-C of the last turn, its C-N held flat does not)
+    for (const smiles of ["CC(=O)N1CCCCCCC1", "CC(=O)N(C(C)(C)C)C(C)(C)C", "CC(=O)N(C1CCCCC1)C1CCCCC1"]) {
+      const { atoms, bonds } = hydrogensWritten(smilesInput(smiles));
+      expect([smiles, turningBonds(atoms, bonds).length]).toEqual([smiles, turns(smiles)]);
+    }
+    expect(turns("CC(=O)N1CCCCCCC1")).toBe(0);
+    expect(turns("CC(=O)N(C1CCCCC1)C1CCCCC1")).toBe(2);
   });
 
   it("count a bond to an end N, O or S with hydrogens - an OH's, an amine's, a C=N's NH - but not an amide's NH2 nor an NH3", () => {
@@ -216,7 +228,7 @@ describe("the chemist's choice", () => {
 });
 
 describe("as many as the molecule needs, asked in rounds", () => {
-  it("is offered its window, its first round and the most it tries only where the search takes draws - the window none until given", () => {
+  it("is offered its window, its first round and the most it tries only where the search takes draws - the window Meno's until given", () => {
     expect(soughtOptions("needed", 200, {}).map((o) => [o.id, o.when?.in ?? null])).toEqual([
       ["sought", null],
       ["count", ["fixed"]],
@@ -225,11 +237,15 @@ describe("as many as the molecule needs, asked in rounds", () => {
       ["most", ["needed"]],
     ]);
     const [, , within, first, most] = soughtOptions("needed", 200, {});
-    expect(within.type === "number" && Number.isNaN(within.default)).toBe(true);
+    expect([WITHIN_3D, within.default]).toEqual([5, 5]);
     expect(within.note).toBe(WITHIN_GUIDE);
     expect([first.default, first.type === "number" && first.unset, most.default]).toEqual([0, 0, MOST_CONFORMERS]);
     // (Settings' own, where the chemist set them)
     expect(soughtOptions("needed", 200, { within: 2, first: 100, most: 1000 }).slice(2).map((o) => o.default)).toEqual([2, 100, 1000]);
+  });
+
+  it("says in its guide that the window is Meno's, the chemist's to change, then what it does", () => {
+    expect(WITHIN_GUIDE).toMatch(/^Meno's is 5\u00a0kcal\/mol; yours to change\. A round that brings no new conformer within this of the lowest is the last\. As a guide/);
   });
 
   it("says its guide's numbers one with the other, and that its energies are the force field's", () => {

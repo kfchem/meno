@@ -5,5 +5,6 @@ import type { Transport } from "./transport";
 export const typefaces = (shell: Transport): TypefacesPart => ({
   families: () => shell.call<string[]>("font_families"),
   // (refused where there is none)
-  file: (family, cut) => shell.call<ArrayBuffer>("font_file", cut ? { family, bold: cut.bold, italic: cut.italic } : { family }).catch(() => null),
+  file: (family, cut) => shell.call<ArrayBuffer>("font_file", cut ? { family, weight: cut.weight, italic: cut.italic } : { family }).catch(() => null),
+  weights: (family) => shell.call<number[]>("font_weights", { family }).catch(() => []),
 });

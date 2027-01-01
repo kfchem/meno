@@ -140,7 +140,7 @@ function laidOut(part: Part, opts: LayoutOptions, zoom: number): Laid {
     const ring = (c.key ?? "").split("-").flatMap((id) => (index.has(Number(id)) ? [index.get(Number(id))!] : []));
     const owner: Owner = ring.length ? { ring } : { atom: nearest(c.c) };
     const color = "ring" in owner ? c.color && colour({ bond: bonds.findIndex((b) => ring.includes(b.a1) && ring.includes(b.a2)) }) : c.color;
-    const widthPx = opts.units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx;
+    const widthPx = (opts.units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx) * (c.times ?? 1);
     const on = circlePoints(c, ROUND);
     for (let k = 0; k < ROUND; k++) {
       const [p, q] = [on[k], on[k + 1]];
@@ -158,7 +158,7 @@ function laidOut(part: Part, opts: LayoutOptions, zoom: number): Laid {
   for (const x of layout.texts) {
     const [text, owner] = own(x, () => ({ atom: nearest(x) }));
     // (its atom's place among the first's atoms or the second's says nothing of the two together)
-    const { atom: _atom, markOf: _markOf, ...rest } = text;
+    const { atom: _atom, markOf: _markOf, about: _about, ...rest } = text;
     pieces.push({ ink: { text: rest }, owner });
   }
   return { atoms, bonds, pieces, near };

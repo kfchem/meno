@@ -18,7 +18,7 @@ import { canvasSeen } from "../utils/seenFrom";
 import { useViewBack } from "./viewBack";
 import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
 import { largerThanView, viewToShow } from "../utils/viewShow";
-import { opensWith } from "./openingFit";
+import { leastMoved, middled, openedView, opensWith } from "./openingFit";
 import { pageAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { pdfRoom } from "../../../../lib/pdf/layout";
@@ -82,7 +82,8 @@ export default function FitToContent2D({
   // zoom alone may not reach.)
   const opened = useRef(false);
   // (the first fit, of a canvas that has shown nothing yet, is where its
-  // view starts; after that a fit goes there)
+  // view starts; after that a fit goes there - and so does the first, asked
+  // for by hand on a page drawn on)
   const fitted = useRef(false);
   // (whether it has held anything yet: what it is first given is opened)
   const held = useRef(false);
@@ -103,6 +104,9 @@ export default function FitToContent2D({
       lastTriggerRef.current = trigger;
       return;
     }
+    // (a file come onto a page with nothing on it: as large as what is pasted there, ./openingFit `openedView`)
+    const { openedFit } = store.getState();
+    const came = openedFit?.n === trigger ? openedFit : null;
     const first = opensWith({ firstView, firstContent, asked: trigger !== lastTriggerRef.current, fittedBefore: fitted.current });
     // What the drawing reaches, not where the atoms are: a label hangs off
     // its atom - the H of an OH, the 2 of an NH2 - and fitting to the atoms
@@ -239,10 +243,6 @@ export default function FitToContent2D({
       labels: laidOut ? labelReach(laidOut, la, opts) : undefined,
       eyeHeight,
     }, atomsTaken(model, sel));
-    if (handles) {
-      bounds.min = { x: Math.min(bounds.min.x, handles.x0), y: Math.min(bounds.min.y, handles.y0) };
-      bounds.max = { x: Math.max(bounds.max.x, handles.x1), y: Math.max(bounds.max.y, handles.y1) };
-    }
     // (what can be seen: the column, over the canvas's right side, left out)
     const cover = Math.min(store.getState().cover, size.width * 0.8);
     const w = size.width - cover;
@@ -253,11 +253,11 @@ export default function FitToContent2D({
     const noticeEl = gl.domElement.closest("[data-place='page']")?.querySelector("[data-fit-top]");
     const noticeBox = noticeEl?.getBoundingClientRect();
     const space = fitSpace(w, h, pad, noticeBox && noticeBox.height > 0 ? noticeBox.bottom : null, canvasBox.top);
-    const fitFrom = (over?: { x: number; y: number }, more?: PageBox | null) => {
-      let minX = Math.min(bounds.min.x, more?.x0 ?? Infinity);
-      let minY = Math.min(bounds.min.y, more?.y0 ?? Infinity);
-      let maxX = Math.max(bounds.max.x, more?.x1 ?? -Infinity);
-      let maxY = Math.max(bounds.max.y, more?.y1 ?? -Infinity);
+    const fitFrom = (over?: { x: number; y: number }, more?: PageBox | null, round: PageBox | null = handles) => {
+      let minX = Math.min(bounds.min.x, more?.x0 ?? Infinity, round?.x0 ?? Infinity);
+      let minY = Math.min(bounds.min.y, more?.y0 ?? Infinity, round?.y0 ?? Infinity);
+      let maxX = Math.max(bounds.max.x, more?.x1 ?? -Infinity, round?.x1 ?? -Infinity);
+      let maxY = Math.max(bounds.max.y, more?.y1 ?? -Infinity, round?.y1 ?? -Infinity);
       for (const [i, pose] of poses.entries()) {
         const from = over ?? pose.at;
         const b = seenBounds(pose, eyeHeight == null ? undefined : { x: from.x, y: from.y, z: eyeHeight });
@@ -272,7 +272,7 @@ export default function FitToContent2D({
         minY = Math.min(minY, b.minY - chips.high);
       }
       const box = { x0: minX, y0: minY, x1: maxX, y1: maxY };
-      return { ...boxFitted(box, space, maxFitZoom(style)), box };
+      return { ...boxFitted(box, space, came ? (viewGoalOf(cam) ?? now).zoom : maxFitZoom(style)), box };
     };
     let seen = fitFrom();
     if (!isFinite(seen.cx)) return;
@@ -285,25 +285,23 @@ export default function FitToContent2D({
       seen = again;
       if (settled) break;
     }
-    const fit = seen.zoom;
-    const z = first ? Math.min(fit, cam.zoom || fit) : fit;
-    // (the middle of what can be seen lies half the column to the left of the canvas's)
-    const cx = seen.cx + cover / 2 / z;
-    const cy = seen.cy + space.lift / z;
-    if (fitted.current) {
-      went("fit", viewGoalOf(cam) ?? now, { zoom: z, x: cx, y: cy });
-      setViewGoal(cam, { zoom: z, x: cx, y: cy });
+    if (first && !came) seen = { ...seen, zoom: Math.min(seen.zoom, cam.zoom || seen.zoom) };
+    const canvas = { w: size.width, h, cover, lift: space.lift };
+    // (a drawing's file: the middle of all it holds, its words however far to one side - not of the handles round it, as it is selected)
+    const middle = () => (({ cx, cy }) => ({ x: cx, y: cy }))(fitFrom(undefined, null, null));
+    const whole = came ? openedView(came.at ?? middle(), seen, canvas, pad) : middled(seen, canvas);
+    if (fitted.current || (trigger !== lastTriggerRef.current && store.getState().fitByHand === trigger)) {
+      fitted.current = true;
+      went("fit", viewGoalOf(cam) ?? now, whole);
+      setViewGoal(cam, whole);
     } else {
-      // (a structure's file put on an empty page, its atoms in the middle of the view: that middle kept where all of it is seen there, else moved as
-      //  little as shows it with its margin. The fit's own, which counts the handle and buttons round it too, would have it stand off the middle)
-      const was = { x: cam.position.x, y: cam.position.y, zoom: z };
-      const least = !firstView && store.getState().fitKept !== trigger;
-      const toShow = (margin: number) => viewToShow(was, { w: size.width, h, cover }, { ...seen.box, y1: seen.box.y1 + (2 * space.lift) / z }, margin);
-      const to = least ? (toShow(0) && toShow(pad)) ?? was : { x: cx, y: cy };
-      cam.zoom = z;
+      // (a workspace opened once the view is up: the view's middle kept where all of it is seen there, else moved as little as shows it)
+      const least = !firstView && !came && store.getState().fitKept !== trigger;
+      const to = least ? leastMoved({ x: cam.position.x, y: cam.position.y, zoom: seen.zoom }, seen, canvas, pad) : whole;
+      cam.zoom = to.zoom;
       cam.updateProjectionMatrix();
       cam.position.set(to.x, to.y, cam.position.z);
-      went("fit", now, { zoom: z, x: to.x, y: to.y });
+      went("fit", now, to);
       // (made with this to show: with the column over it from the first, whole beside that too - ./coverLayer)
       if (firstView) setViewOpened(cam);
       // (PanZoom2D hears of a fit from the store, before this canvas is told of it: it has the view's middle as it was, and would set it back

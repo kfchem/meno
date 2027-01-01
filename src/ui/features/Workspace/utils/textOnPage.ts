@@ -4,12 +4,11 @@
  * words to be set on the page. A list of SMILES is asked about first (./smilesList, `smilesListPasted`).
  */
 import { listItem, type WordsMark } from "../../../../lib/chem/captions";
-import { readSmiles } from "../../../../lib/chem/smiles";
 import { tableText, type WordsGrid } from "../../../../lib/chem/tableWords";
 import { delimiterOf, records } from "../../../../lib/table";
 import { compoundBeforeSmiles } from "../chem/resolve";
 import { headPasted } from "./headRow";
-import { namesByArrows } from "./looksLikeSmiles";
+import { namesByArrows, smilesAtoms } from "./looksLikeSmiles";
 import { SAYS_SMILES, smilesListIn, type SmilesList } from "./smilesList";
 import { tableOfHtml } from "./tableOnClipboard";
 
@@ -23,14 +22,10 @@ export const tooManyLetters = (letters: number) => `A text of ${letters} letters
 /** What a text goes on the page as; or why it does not. */
 export type TextPut = { text: string; grid?: WordsGrid; marks?: WordsMark[] } | { why: string };
 
-/** Whether `said` is a SMILES of two atoms or more, as Meno reads one - and no names with an arrow between them (I->II). */
+/** Whether `said` is a SMILES of two atoms or more, or a reaction's, as Meno reads one - and no names with an arrow between them (I->II). */
 function isSmiles(said: string): boolean {
   if (!said || /\s/.test(said) || namesByArrows(said)) return false;
-  try {
-    return readSmiles(said).atoms.length > 1;
-  } catch {
-    return false;
-  }
+  return smilesAtoms(said) > 1;
 }
 
 /**

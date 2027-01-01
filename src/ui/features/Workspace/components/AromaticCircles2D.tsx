@@ -13,7 +13,8 @@ import { thinLine } from "../pageGl/units";
 import { editorLayoutOptions } from "../layoutOptions";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import JoinedGroup from "../presenting/AwayGroup";
 import { strengthOf } from "../utils/appear";
 import { circleAtoms } from "./structureStrength";
@@ -31,14 +32,14 @@ export default function AromaticCircles2D() {
   const style = useDrawingStyle();
   const { toggleRing } = useEditor();
   // the rings' circles come with the rest of the drawing
-  const { atoms, bonds, opts, layout, growing, leaving, faded, held, levels } = useDrawnLayout();
+  const { atoms, bonds, opts, layout, growing, leaving, held, levels, goingOver } = useDrawnLayout();
   const [now, setNow] = useState(0);
   // each circle as last laid out, with how far it is in view; the preview's
   // last place, with how far it is in view
-  const circleSeen = useRef(new Map<string, { level: number; c: any; atom: number; gone: boolean }>());
+  const circleSeen = useRef(new Map<string, { level: number; c: any; atom: number; gone: boolean; byWay?: boolean }>());
   const circleOn = useRef(new Set<string>());
-  const previewSeen = useRef<{ level: number; on: boolean; last: { x: number; y: number; inner: number; outer: number } | null }>({
-    level: 0,
+  const previewSeen = useRef<{ level: Level; on: boolean; last: { x: number; y: number; inner: number; outer: number } | null }>({
+    level: restingAt(0),
     on: false,
     last: null,
   });
@@ -51,11 +52,11 @@ export default function AromaticCircles2D() {
       setNow(performance.now());
       invalidate();
     }
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     let moving = false;
     for (const [k, e] of circleSeen.current) {
       const to = circleOn.current.has(k) ? 1 : 0;
-      if (e.level !== to) {
+      if (e.level !== to && !e.byWay) {
         const n = follow(e.level, to, d, TAU.quick);
         e.level = Math.abs(n - to) < 0.01 ? to : n;
         moving = true;
@@ -63,12 +64,7 @@ export default function AromaticCircles2D() {
       if (e.level === 0 && to === 0) circleSeen.current.delete(k);
     }
     const p = previewSeen.current;
-    const pTo = p.on ? 1 : 0;
-    if (p.level !== pTo) {
-      const n = follow(p.level, pTo, d, TAU.quick);
-      p.level = Math.abs(n - pTo) < 0.01 ? pTo : n;
-      moving = true;
-    }
+    if (levelStep(p.level, p.on ? 1 : 0, dt)) moving = true;
     if (moving) {
       setFrame((f) => f + 1);
       invalidate();
@@ -270,9 +266,12 @@ export default function AromaticCircles2D() {
       e.c = c;
       e.atom = atom;
       e.gone = !!leaving?.has(atom);
+      // (the drawing going over from one with it to one without, or back: as large as that says, in step with the double bonds it stands for - and there, or gone, as that ends)
+      if (goingOver || e.byWay) e.level = layout.faint?.circles?.[i] ?? 1;
+      e.byWay = goingOver;
       circleSeen.current.set(k, e);
     });
-    for (const [k, e] of circleSeen.current) if (e.gone && !now.has(k)) circleSeen.current.delete(k);
+    for (const [k, e] of circleSeen.current) if ((e.gone || e.byWay) && !now.has(k)) circleSeen.current.delete(k);
     circleOn.current = now;
   }
   const preview = (() => {
@@ -308,9 +307,9 @@ export default function AromaticCircles2D() {
           opts.units === "world"
             ? opts.lineWidthPx * Math.max(zoom, 1e-6)
             : opts.lineWidthPx;
-        const size = faded?.has(atom) ? 1 : (growing?.get(atom) ?? 1);
+        // (as large as its structure is shown, one coming in as it grows with it: `Circle.times`)
         // (thinner than a device pixel, a device pixel wide and as faint as the bonds: components/drawnInk)
-        const thin = thinLine(lw * size, 1 / Math.max(dpr, 1));
+        const thin = thinLine(lw * (c.times ?? 1), 1 / Math.max(dpr, 1));
         return (
           <JoinedGroup key={k} atoms={() => ringAtoms(c, atoms)}>
           <group userData={atLevel(levelled.get(c))}>
@@ -331,13 +330,13 @@ export default function AromaticCircles2D() {
         );
       })}
       {/* hover preview ring (gray), opening out as it fades in */}
-      {lastPreview && previewSeen.current.level > 0 && (
+      {lastPreview && previewSeen.current.level.at > 0 && (
         <mesh position={[lastPreview.x, lastPreview.y, 0]} renderOrder={24}>
           <ringGeometry args={[lastPreview.inner, lastPreview.outer, 64]} />
           <meshBasicMaterial
             color="#999"
             transparent
-            opacity={0.85 * previewSeen.current.level}
+            opacity={0.85 * previewSeen.current.level.at}
             depthTest={false}
             depthWrite={false}
           />

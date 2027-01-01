@@ -13,10 +13,14 @@ import { takesSaid } from "../../controls/number";
 import { useRefused } from "../../controls/refused";
 import { columnText, markdownReaderOf, setShowsSource, useShowsSource } from "../TextEditor/columnText";
 import MarkdownBody from "../TextEditor/MarkdownBody";
-import { DURATION, EASE_SLIDE, FADE } from "../../theme/motion";
+import { useLeaving } from "../../theme/leaving";
+import { bringTab } from "./utils/tabInView";
+import { DURATION, EASE_SLIDE, FADE, LEAVE } from "../../theme/motion";
 import { documentOf, useEditor, useEditorStore } from "./store";
 import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
+import ColumnBody from "./ColumnBody";
+import { columnOverOf } from "./components/columnOver";
 import { usePage } from "../../page";
 import { usePageUse } from "./pageParts";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
@@ -293,6 +297,9 @@ function Column({
   // (the tabs' row, and its ends faded where tabs lie past them)
   const tabRow = useRef<HTMLDivElement>(null);
   const tabsFade = useTabsFade(tabRow);
+  // (after its tabs' first look at where they are: what is chosen from then on is eased to)
+  const opened = useRef(false);
+  useEffect(() => void (opened.current = true), []);
   // (the text shown, a step's log of several jobs: its jobs and the one it shows)
   const jobsSeen = useEditor((st) => st.jobsSeen);
   const logOf = shown?.of && "step" in shown.of ? shown.of : null;
@@ -312,6 +319,14 @@ function Column({
   const stoppable = !!shownJob && (jobsSeen[shownJob]?.state === "waiting" || jobsSeen[shownJob]?.state === "running");
   const markdown = !!shown?.markdown;
   const source = useShowsSource(store, shown?.id ?? null);
+  // what it shows, by its name: another chosen, or the shown one closed, goes over to it (components/columnOver) - what the canvas draws
+  // of it, a text and a PDF, in the column's pass, and the page's HTML, each in a `ColumnBody` of its name
+  const askedFor = pdf && locked.has(pdf.sha256) ? `locked-${pdf.id}` : null;
+  const inHtml = talk ? `talk-${talk.id}` : listed ? "steps" : table ? `set-${table.id}` : lostShown ? `lost-${lostShown.id}` : askedFor;
+  const inView = inHtml ?? (pdf ? `pdf-${pdf.id}` : shown ? `text-${shown.id}-${markdown && !source ? "read" : "write"}` : "");
+  const over = columnOverOf(store);
+  useLayoutEffect(() => over.choose(inView), [over, inView]);
+  useLayoutEffect(() => () => over.shut(), [over]);
   const printing = usePrinting(pdf?.sha256);
   const printPdf = async (p: PdfItem) => {
     setError(null);
@@ -333,24 +348,26 @@ function Column({
       <header className="flex items-center gap-1 pl-2 pr-1.5 h-11 border-b border-gh-line bg-white">
         {/* (its ends faded where tabs lie past them, so that it is seen there are more: TabsFade) */}
         <div ref={tabRow} role="tablist" aria-label="Texts" className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto" style={tabsFade}>
+          <AnimatePresence initial={false}>
           {/* (those read here: a text's sheet on the page, its tab closed, is not) */}
           {texts
             .filter((t) => t.reading !== false)
             .map((t) => (
-              <Name key={`text-${t.id}`} name={t.name} title={t.path ?? t.name} chosen={t.id === shown?.id} onShow={() => showText(t.id)} onClose={() => stopReadingText(t.id)} />
+              <Name opened={opened} key={`text-${t.id}`} name={t.name} title={t.path ?? t.name} chosen={t.id === shown?.id} onShow={() => showText(t.id)} onClose={() => stopReadingText(t.id)} />
             ))}
           {/* (those that could not be read, after them: named as what they are, and taken away only by the chemist) */}
           {lost.map((t) => (
-            <Name key={`lost-${t.id}`} name={t.name} title={lostSaid(t.name)} chosen={t.id === lostShown?.id} onShow={() => showText(t.id)} onClose={() => removeLostText(t.id)} unread />
+            <Name opened={opened} key={`lost-${t.id}`} name={t.name} title={lostSaid(t.name)} chosen={t.id === lostShown?.id} onShow={() => showText(t.id)} onClose={() => removeLostText(t.id)} unread />
           ))}
           {read.map((p) => (
-            <Name key={`pdf-${p.id}`} name={p.name} title={p.name} chosen={p.id === pdf?.id} onShow={() => showPdf(p.id)} onClose={() => stopReadingPdf(p.id)} />
+            <Name opened={opened} key={`pdf-${p.id}`} name={p.name} title={p.name} chosen={p.id === pdf?.id} onShow={() => showPdf(p.id)} onClose={() => stopReadingPdf(p.id)} />
           ))}
-          {conversations && talk && <Name key={`talk-${talk.id}`} name={conversations.COLUMN_TAB.name} title={conversations.COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
-          {listed && <Name key="steps" name="Steps" title="The steps of the talk's slides" icon={<PresentationChartBarIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().showStepList(false)} />}
+          {conversations && talk && <Name opened={opened} key={`talk-${talk.id}`} name={conversations.COLUMN_TAB.name} title={conversations.COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
+          {listed && <Name opened={opened} key="steps" name="Steps" title="The steps of the talk's slides" icon={<PresentationChartBarIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().showStepList(false)} />}
           {tables.map((b) => (
-            <Name key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
+            <Name opened={opened} key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
           ))}
+          </AnimatePresence>
         </div>
         {/* (a step's log of several jobs: which of them it shows, chosen here - one tab for the step, not one for each job) */}
         {shown && logJobs && (
@@ -437,26 +454,37 @@ function Column({
             </div>
           )}
         </AnimatePresence>
-        {conversations && talk && <conversations.Body key={`talk-${talk.id}`} conversation={talk} />}
-        {listed && <StepList />}
-        {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
-        {table &&
-          (table.table ? (
-            <ValueTableBody key={`set-${table.id}`} set={table} table={table.table} />
-          ) : holdsMolecules(store.getState(), table) ? (
-            <SetTableBody key={`set-${table.id}`} set={table} />
-          ) : holdsCompounds(table) || isFilling(documentOf(store), table.id) ? (
-            // (a PDF's compounds: their numbers as the PDF prints them, and where each is drawn - docs/PDF.md, *A PDF's compounds as a set*)
-            <CompoundSetTableBody key={`set-${table.id}`} set={table} />
-          ) : (
-            <StructuresTableBody key={`set-${table.id}`} set={table} />
-          ))}
-        {lostShown && (
-          <div key={`lost-${lostShown.id}`} role="status" className="absolute inset-0 flex items-start gap-2 px-4 py-3 bg-white text-xs text-gh-black">
-            <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />
-            <span className="break-words">{lostSaid(lostShown.name)}</span>
-          </div>
-        )}
+        {pdf && !askedFor && <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />}
+        <AnimatePresence initial={false}>
+          {inHtml && (
+            // (its border's pixel is not its)
+            <ColumnBody key={inHtml} name={inHtml} width={width - 1} covers={inHtml !== askedFor}>
+              {conversations && talk ? (
+                <conversations.Body conversation={talk} />
+              ) : listed ? (
+                <StepList />
+              ) : table ? (
+                table.table ? (
+                  <ValueTableBody set={table} table={table.table} />
+                ) : holdsMolecules(store.getState(), table) ? (
+                  <SetTableBody set={table} />
+                ) : holdsCompounds(table) || isFilling(documentOf(store), table.id) ? (
+                  // (a PDF's compounds: their numbers as the PDF prints them, and where each is drawn - docs/PDF.md, *A PDF's compounds as a set*)
+                  <CompoundSetTableBody set={table} />
+                ) : (
+                  <StructuresTableBody set={table} />
+                )
+              ) : lostShown ? (
+                <div role="status" className="absolute inset-0 flex items-start gap-2 px-4 py-3 bg-white text-xs text-gh-black">
+                  <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />
+                  <span className="break-words">{lostSaid(lostShown.name)}</span>
+                </div>
+              ) : (
+                pdf && <LockedPdf pdf={pdf} />
+              )}
+            </ColumnBody>
+          )}
+        </AnimatePresence>
         {/* (over the top of what is read: what is read stays where the canvas draws it) */}
         <AnimatePresence initial={false}>{find && <FindRow key="find" />}</AnimatePresence>
         <TextFind shown={shown} />
@@ -581,8 +609,9 @@ function FoundList() {
 const FOUND_LISTED = 50;
 const AROUND = 40;
 
-/** A text's or a PDF's name along the column's top: shown by a click, closed by its cross. */
-/** A tab: a text's or a PDF's name, shown when pressed, closed by its cross - one that could not be read (`unread`) marked so. */
+const lessMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The room between two tabs of the row (its `gap-1`), in pixels. */
+const TABS_GAP_PX = 4;
 /** How far a row's end fades where more lies past it, in pixels. */
 const FADE_PX = 16;
 
@@ -592,7 +621,7 @@ const FADE_PX = 16;
  */
 function useTabsFade(row: React.RefObject<HTMLDivElement | null>): React.CSSProperties {
   const [past, setPast] = useState({ left: false, right: false });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = row.current;
     if (!el) return;
     const look = () => {
@@ -621,32 +650,41 @@ function useTabsFade(row: React.RefObject<HTMLDivElement | null>): React.CSSProp
   return { maskImage: mask, WebkitMaskImage: mask };
 }
 
-function Name({ name, title, icon, chosen, onShow, onClose, unread = false }: { name: string; title: string; icon?: ReactNode; chosen: boolean; onShow: () => void; onClose: () => void; unread?: boolean }) {
-  // (chosen - a log just opened, say, its tab past the row's end - its row scrolled, eased, until it is seen whole: the row alone, nothing round it)
+/** A tab: a text's or a PDF's name, shown when pressed, closed by its cross - one that could not be read (`unread`) marked so. */
+function Name({ name, title, icon, chosen, onShow, onClose, opened, unread = false }: { opened: React.RefObject<boolean>; name: string; title: string; icon?: ReactNode; chosen: boolean; onShow: () => void; onClose: () => void; unread?: boolean }) {
+  // (chosen - by a click, the keys, a file or a log just opened - its row moved until it is seen whole: at once as the column opens)
   const tab = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const bring = useCallback(() => {
     const el = tab.current;
     const row = el?.parentElement;
-    if (!chosen || !el || !row) return;
-    // (by the boxes on screen, not offsetLeft: holds if anything between them is positioned)
-    const at = el.getBoundingClientRect();
-    const left = at.left - row.getBoundingClientRect().left - row.clientLeft + row.scrollLeft;
-    const right = left + at.width;
-    const to = left < row.scrollLeft ? left - 4 : right > row.scrollLeft + row.clientWidth ? right - row.clientWidth + 4 : null;
-    if (to != null) row.scrollTo({ left: Math.max(0, to), behavior: "smooth" });
-  }, [chosen]);
+    if (el && row) return bringTab(row, el, FADE_PX, !opened.current || lessMotion());
+  }, [opened]);
+  useLayoutEffect(() => (chosen ? bring() : undefined), [chosen, bring]);
+  // (closed, it gives its room up as it fades, as a tab of the title bar does, and is no tab any more)
+  const { leaving, held } = useLeaving();
   return (
-    <div
+    <motion.div
       ref={tab}
+      {...FADE}
+      exit={{ opacity: 0, width: 0, marginRight: -TABS_GAP_PX, transition: LEAVE }}
+      {...held}
+      inert={leaving}
       role="tab"
       aria-selected={chosen}
       title={title}
       className={clsx(
         "group shrink-0 max-w-[12rem] h-7 flex items-center rounded-md text-xs transition-colors duration-150 ease-meno",
         chosen ? "bg-gh-base text-gh-black" : "text-gh-gray hover:bg-gh-base hover:text-gh-black",
+        leaving && "overflow-hidden",
       )}
     >
-      <button onClick={onShow} className="min-w-0 h-full flex items-center gap-1 pl-2 pr-1">
+      <button
+        onClick={() => {
+          onShow();
+          // (the chosen one pressed again, the row scrolled away from it by hand)
+          if (chosen) bring();
+        }}
+        className="min-w-0 h-full flex items-center gap-1 pl-2 pr-1">
         {unread && <ExclamationTriangleIcon aria-label="Could not be read" className="h-3.5 w-3.5 shrink-0 text-accel-accent" />}
         {icon}
         {name && <span className="truncate">{name}</span>}
@@ -662,7 +700,7 @@ function Name({ name, title, icon, chosen, onShow, onClose, unread = false }: { 
       >
         <XMarkIcon className="h-3.5 w-3.5" />
       </button>
-    </div>
+    </motion.div>
   );
 }
 

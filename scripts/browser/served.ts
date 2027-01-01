@@ -38,9 +38,28 @@ export async function came(ask: () => Promise<boolean>, ms: number): Promise<boo
   }
 }
 
+/** What `ask` gives once `is` holds of it, for ten seconds; else what it gives then, for the line that does not hold to say. */
+export async function once<T>(ask: () => Promise<T>, is: (gave: T) => boolean): Promise<T> {
+  const end = Date.now() + 10_000;
+  for (;;) {
+    const gave = await ask();
+    if (is(gave) || Date.now() > end) return gave;
+    await pause(50);
+  }
+}
+
 /** The sign `what` waited for on the page; an error that names it where it does not come. */
 export async function until(what: string, ask: () => Promise<boolean>): Promise<void> {
   if (!(await came(ask, 60_000))) throw new Error(`waited for ${what}, which did not happen`);
+}
+
+let leavings = 0;
+
+/** `by`, which takes the page to another address, run on it, and the page waited for to be left. It runs only once this is answered: a page left while it still answers gives an error in place of its answer. */
+export async function goneFrom(page: Page, by: string): Promise<void> {
+  const mark = (leavings += 1);
+  await page.evaluate(`window.leaving = ${mark}; void setTimeout(() => { ${by}; })`);
+  await until("the page to be left", () => page.evaluate<boolean>(`window.leaving !== ${mark}`));
 }
 
 /** Every error the console of `page` says from now on, added to `errors`. */

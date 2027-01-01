@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderToString } from "react-dom/server";
+import { DURATION } from "../../theme/motion";
 import QuickAdd, { DrawAs, FoundRows, Under } from "./QuickAdd";
 import { CALC_MOST, CALC_ROW, LIST_LEAST, LIST_MOST, listWidth, stepsMost } from "./quickAddLabel";
 import { pastedAs } from "./quickAddPaste";
@@ -88,6 +89,11 @@ describe("Quick Add's groups", () => {
     expect(of("Marks on the page")).toMatchObject({ expanded: "false", mark: true });
     expect(of("Orbital")).toMatchObject({ expanded: "false", mark: true });
     for (const name of ["Bond", "Chain", "Text", "Arrow", "Plus", "p orbital"]) expect(of(name), name).toMatchObject({ expanded: undefined, mark: false });
+    // (its groups' rooms - the field's, the scheme's, the orbitals', the marks', the steps' - each come and go in the time a menu does, evenly
+    //  both ways: of two that change places the one gives what the other takes. What is said of a word typed has a way of its own)
+    const rooms = [...h.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] ([^"]*)" style="grid-template-rows:0fr/g)].map((m) => m[1]).filter((c) => !c.includes("motion-reduce"));
+    expect(rooms.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(rooms)).toEqual(new Set([`duration-${DURATION.base * 1000} ease-meno-leave`]));
     // (a shut row is inert: hidden, it takes no focus)
     for (const name of ["Scheme", "Orbital", "Marks on the page"]) expect(h, name).toMatch(new RegExp(`inert=""><div role="group" aria-label="${name}"`));
   });
@@ -359,9 +365,9 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed();
     const after = /<form [^>]*><input [^>]*\/>(.*)<\/form>/.exec(html)?.[1] ?? "";
     const lines = [...after.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div><\/div>/g)];
-    // (the chips - a group typed among them, as the dictionary's molecules are - a group refused, the compounds found, what is
-    //  being laid out, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
-    expect(lines).toHaveLength(10);
+    // (the compounds a name is of, the chips - a group typed among them, as the dictionary's molecules are - a group refused, the compounds found, what is
+    //  being laid out, where a name stopped being read, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
+    expect(lines).toHaveLength(12);
     expect(lines.map((m) => m[0]).join("")).toBe(after);
   });
 

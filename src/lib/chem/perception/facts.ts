@@ -4,13 +4,15 @@
  * per input: two equal graphs that are different objects each have their own; the same object asked twice is given the same arrays.
  * The rings: a smallest set of them, each atom's, each bond's, the size of the smallest ring through a bond or an atom, and the ring systems (rings
  * sharing an atom) and fused sets (rings sharing a bond) - worked out on first use, from the graph's distinct bonds (`distinctEdges`). Every ring
- * of one ring system (`everyRing`): worked out for that system on its first asking, not with the rest - in a large ring the walk is long. The
+ * of one ring system (`everyRing`): worked out for that system on its first asking, not with the rest - in a large ring the walk is long. Its
+ * families of rings (`ringFamilies`), where a macrocycle through para rings is one: on their first asking too, with no such walk. The
  * sugar units and chains (`sugars`): worked out from the rings on their first asking, not with them. The acyl carbons (`acyls`): worked out
  * on their first asking, each one's ring asked only when it is. The residues of a peptide (`residues`): worked out from the acyl carbons on
  * their first asking. The steroid skeletons (`steroids`): worked out from the ring systems on their first asking.
  */
 import type { ChemGraph } from "./graph";
 import { distinctEdges, ringSystemsOf, fusedSetsOf, ringsAlike, SMALL_RING, smallestRings, type Ring } from "./rings";
+import { ringFamilies } from "./ringFamilies";
 import { sugarsOf, type Sugars } from "./sugars";
 import { acylsOf, type Acyls } from "./acyls";
 import { residuesOf, type Residues } from "./residues";
@@ -61,6 +63,8 @@ export type Facts = {
    * adamantane, where a smallest set holds three. Empty for no such system.
    */
   everyRing(system: number): readonly Ring[];
+  /** The families of rings of a ring system, by its index in `ringSystems` (./ringFamilies): each one's atoms. Empty for no such system. */
+  ringFamilies(system: number): readonly (readonly number[])[];
 };
 
 /** A pair of atoms as one key, the lower first. */
@@ -101,6 +105,7 @@ export function factsOf(g: ChemGraph): Facts {
   let residuesMade: Residues | undefined;
   let steroidsMade: Steroid[] | undefined;
   const everyMade = new Map<number, Ring[]>();
+  const familiesMade = new Map<number, number[][]>();
   const facts: Facts = {
     around,
     bondsAt,
@@ -151,6 +156,14 @@ export function factsOf(g: ChemGraph): Facts {
       const every = systems[system] ? ringsAlike(systems[system].rings.map((i) => rings[i]), around) : [];
       everyMade.set(system, every);
       return every;
+    },
+    ringFamilies: (system) => {
+      const had = familiesMade.get(system);
+      if (had) return had;
+      const { rings, systems } = ringed();
+      const families = systems[system] ? ringFamilies(systems[system].rings.map((i) => rings[i]), around) : [];
+      familiesMade.set(system, families);
+      return families;
     },
   };
   made.set(g, facts);

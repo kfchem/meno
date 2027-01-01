@@ -40,7 +40,7 @@
  */
 import { elementOf } from "./elements";
 import { aromaticAtoms, piElectrons } from "./perception/aromatic";
-import { inValenceSums } from "./perception/elements";
+import { inValenceSums, metal } from "./perception/elements";
 import { pairKey, ringSystems } from "./perception/flatRings";
 import { valencesAt } from "./perception/hydrogens";
 import { porphyrinsIn } from "./porphyrinShape";
@@ -54,8 +54,8 @@ export type GeoBond = { a1: number; a2: number };
  * have the length of, and `guessed`, the bonds that could be double and whose lengths, for those, say nothing.
  */
 export type GeometryOrders = { orders: number[]; charges: number[]; decided: boolean; open: number[]; tired: number[]; misread: number[]; guessed: number[] };
-/** `hydrogens`: whether every hydrogen is there (else, where any is); `bare`: whether nothing is known of them, so that groups are read by their heavy atoms and wrong lengths left out (else, where `hydrogens` is not); `held`: the atoms bonded to one not given - a ligand's to its chain; `ions`: with its hydrogens, an atom may be an ion's that no neutral compound has - an azolate's N, a thiolate's S, an isocyanide's end carbon, a phosphonium's P; `most`: how many nodes the search may visit for one conjugated part. */
-export type Within = { hydrogens?: boolean; bare?: boolean; held?: ReadonlySet<number>; ions?: boolean; most?: number };
+/** `hydrogens`: whether every hydrogen is there (else, where any is); `bare`: whether nothing is known of them, so that groups are read by their heavy atoms and wrong lengths left out (else, where `hydrogens` is not); `held`: the atoms bonded to one not given - a ligand's to its chain; `ions`: with its hydrogens, an atom may be an ion's that no neutral compound has - an azolate's N, a thiolate's S, an isocyanide's end carbon, a phosphonium's P; `neutral`: with its hydrogens, no atom takes a charge but a nitro group's pair (`unchargedRange`); `most`: how many nodes the search may visit for one conjugated part. */
+export type Within = { hydrogens?: boolean; bare?: boolean; held?: ReadonlySet<number>; ions?: boolean; oxonium?: boolean; neutral?: boolean; most?: number };
 
 /*
  * The angles, flatness and costs below are a heuristic's weights: no
@@ -157,8 +157,13 @@ const chargedAbove = (n: number) => (extra: number) => (extra > n ? CHARGED : 0)
  * (./perception/hydrogens `valencesAt`): a neutral atom's own, and a
  * nitrogen's as a cation; what the shapes allow is this estimate's own.
  */
-function rangeOf(el: string, around: GeoAtom[], at: GeoAtom, terminals: number, hydrogens: boolean, smallRing: boolean, ions: boolean): Range {
+function rangeOf(el: string, around: GeoAtom[], at: GeoAtom, terminals: number, hydrogens: boolean, smallRing: boolean, ions: boolean, neutral: boolean, lends: boolean, oxonium: boolean): Range {
   const deg = around.length;
+  if (HALOGEN.has(el)) {
+    const most = oxidesDoubles(deg, terminals);
+    return { min: most, max: most, terminalOnly: true };
+  }
+  if (neutral) return unchargedRange(el, around, deg === 3 && angle(at, around[0], around[1]) + angle(at, around[0], around[2]) + angle(at, around[1], around[2]) <= PYRAMID_SUM);
   // (with its hydrogens, the bonds beyond single its neutral valence leaves it - and a nitrogen's as a cation, at a cost)
   const left = (charge = 0) => Math.max(0, (valencesAt(el, charge)[0] ?? 0) - deg);
   const sum3 = deg === 3 ? angle(at, around[0], around[1]) + angle(at, around[0], around[2]) + angle(at, around[1], around[2]) : 0;
@@ -198,8 +203,9 @@ function rangeOf(el: string, around: GeoAtom[], at: GeoAtom, terminals: number, 
         const most = deg === 3 ? 1 : 2;
         return { min: Math.min(most, terminals), max: most, terminalOnly: true };
       }
-      // (an oxygen with its hydrogens counted and none of its own: an anion, at a cost)
-      if (hydrogens) return deg === 1 ? { min: 0, max: ions && el === "O" ? 2 : 1, cost: (extra) => (extra === 1 ? 0 : CHARGED) } : { min: 0, max: 0 };
+      // (an oxygen with its hydrogens counted and none of its own: an anion, at a cost; one that lends a boron of four neighbours a pair
+      //  has its own two bonds beside that: a ketone's C=O on boron trifluoride)
+      if (hydrogens) return deg === 1 ? { min: 0, max: ions && el === "O" ? 2 : 1, cost: (extra) => (extra === 1 ? 0 : CHARGED) } : { min: 0, max: (lends || oxonium) && el === "O" && deg === 2 ? 1 : 0, cost: oxonium && !lends ? chargedAbove(0) : undefined };
       return deg === 1 ? { min: 0, max: 1 } : { min: 0, max: 0 };
     }
     case "P":
@@ -218,6 +224,37 @@ function rangeOf(el: string, around: GeoAtom[], at: GeoAtom, terminals: number, 
     default:
       return { min: 0, max: 0 };
   }
+}
+
+/**
+ * How many of the `ends` oxygens bonded to nothing but a halogen of `deg` neighbours it holds by double bonds, as its oxides and their
+ * acids are drawn: as many as bring it to a valence it has, 3, 5 or 7 - iodosylbenzene's one, an iodyl's two, a periodate's three, whose
+ * fourth has the charge.
+ */
+function oxidesDoubles(deg: number, ends: number): number {
+  for (let k = Math.min(ends, 7 - deg); k > 0; k--) if ((deg + k) % 2) return k;
+  return 0;
+}
+
+/**
+ * An atom's range where every hydrogen is there and no atom may take a charge (`Within.neutral`): the bonds beyond single that one of its
+ * element's neutral valences leaves it, the lowest that its neighbours' own allow. Sulfur's, phosphorus's and their like's higher ones are
+ * for any neighbour - a phosphazene's P=N, an ylide's P=C, a sulfur diimide's N=S=N - but with three neighbours the highest only
+ * where they are no pyramid, as with no lone pair left they stand in a plane (sulfur trioxide's; a sulfite's stand as a pyramid). A nitrogen with an oxygen at an
+ * end may have the pair of charges a nitro group and an N-oxide are written with.
+ */
+function unchargedRange(el: string, around: readonly GeoAtom[], pyramid: boolean): Range {
+  const deg = around.length;
+  if (el === "O" && deg === 1 && around[0].el === "N") return { min: 0, max: 1, cost: (extra) => (extra ? 0 : CHARGED) };
+  const valences = ["P", "As", "Sb"].includes(el) ? [3, 5] : ["S", "Se", "Te"].includes(el) ? [2, 4, 6] : null;
+  if (!valences) {
+    const left = Math.max(0, (valencesAt(el, 0)[0] ?? 0) - deg);
+    return { min: left, max: left + (el === "N" && around.some((a) => a.el === "O") ? 1 : 0), exact: true };
+  }
+  const highest = valences[valences.length - 1];
+  const allowed = valences.filter((v) => v >= deg && (v < highest || deg > 3 || (deg === 3 && !pyramid))).map((v) => v - deg);
+  if (!allowed.length) return { min: 0, max: 0 };
+  return { min: allowed[0], max: allowed[allowed.length - 1], exact: true, cost: (extra) => (allowed.includes(extra) ? UNMET * allowed.indexOf(extra) : Infinity) };
 }
 
 /**
@@ -297,6 +334,9 @@ const isFlat = (atoms: readonly GeoAtom[], r: number[]) =>
 /** Below oxygen: a thiolate's, a sulfonium's; below nitrogen: a phosphonium's. */
 const ANION = new Set(["S", "Se", "Te"]);
 const ONIUM = new Set(["P", "As", "Sb"]);
+/** The halogens that have more bonds than one: in their oxides, and as a halonium's two, bent (a diaryliodonium's 90 to 100 degrees; an iodanide's lie in a line). */
+const HALOGEN = new Set(["Cl", "Br", "I"]);
+const BENT = 120;
 
 const NONE: ReadonlySet<number> = new Set();
 
@@ -304,11 +344,38 @@ const NONE: ReadonlySet<number> = new Set();
 export const work = { steps: 0 };
 
 /**
+ * The most neighbours an atom that is no metal has in a molecule. An atom shut in a cluster of metals has the most there are: six about a
+ * carbide, twelve about a tin or an antimony inside twelve nickel or rhodium atoms. A boron of a closo borane has six. Metals have their
+ * neighbours by other rules, a large one sixteen carbons of two rings, and are not asked.
+ */
+const NEIGHBOURS_MOST = 12;
+
+/**
+ * Whether these atoms are a crowd and no molecule: one that is no metal has more neighbours by distance than any is known with
+ * (`NEIGHBOURS_MOST`). So comes a crystal's ion disordered over many places, each atom bonded to nearly every other: its places are
+ * those of many molecules at once, and say no order.
+ */
+export function crowded(atoms: readonly { el: string }[], bonds: readonly GeoBond[]): boolean {
+  const count = new Int32Array(atoms.length);
+  for (const { a1, a2 } of bonds) {
+    count[a1]++;
+    count[a2]++;
+  }
+  return atoms.some((a, i) => count[i] > NEIGHBOURS_MOST && !metal.has(a.el));
+}
+
+/**
  * A molecule's bond orders and formal charges estimated from its atoms'
  * places (see above). Bonds to metals stay single; so does every bond of a
- * conjugated part where the estimate is not decided.
+ * conjugated part where the estimate is not decided, and every one of a
+ * crowd (`crowded`), whose orders are not asked for in any other way.
  */
-export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly GeoBond[], { hydrogens = atoms.some((a) => a.el === "H"), bare = !hydrogens, held = NONE, ions = false, most: nodes = MOST_NODES }: Within = {}): GeometryOrders {
+export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly GeoBond[], { hydrogens = atoms.some((a) => a.el === "H"), bare = !hydrogens, held = NONE, ions = false, oxonium = false, neutral = false, most: nodes = MOST_NODES }: Within = {}): GeometryOrders {
+  // (asked before all else: what follows grows with the neighbours, its rings with their sixth power)
+  if (crowded(atoms, bonds)) {
+    const all = atoms.map((_, i) => i);
+    return { orders: bonds.map(() => 1), charges: atoms.map(() => 0), decided: false, open: all, tired: all, misread: [], guessed: [] };
+  }
   const counted = (i: number) => inValenceSums.has(atoms[i].el);
   const near: number[][] = atoms.map(() => []);
   bonds.forEach((b) => {
@@ -318,11 +385,12 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
     }
   });
   const terminalHetero = (i: number) => near[i].length === 1 && !["H", "C"].includes(atoms[i].el);
+  const endOxygen = (i: number) => near[i].length === 1 && atoms[i].el === "O";
   const allRings = smallRings(atoms, near);
   const inSmallRing = new Uint8Array(atoms.length);
   for (const r of allRings) if (r.length <= 5) for (const x of r) inSmallRing[x] = 1;
   const range: Range[] = atoms.map((a, i) =>
-    counted(i) ? rangeOf(a.el, near[i].map((k) => atoms[k]), a, near[i].filter(terminalHetero).length, hydrogens, !!inSmallRing[i], ions) : { min: 0, max: 0 },
+    counted(i) ? rangeOf(a.el, near[i].map((k) => atoms[k]), a, near[i].filter(HALOGEN.has(a.el) ? endOxygen : terminalHetero).length, hydrogens, !!inSmallRing[i], ions, neutral, a.el === "O" && near[i].some((k) => atoms[k].el === "B" && near[k].length === 4), oxonium) : { min: 0, max: 0 },
   );
   // (a ring of five or six with no atom of four neighbours: what its shape and lengths make of it, the whole ring says)
   const maybeAromatic = new Uint8Array(atoms.length);
@@ -474,6 +542,7 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
       if (a.el === "C" && near[i].length === 1 && valence[i] === 3) return -1;
       if (valence[i] === 1 && ANION.has(a.el)) return -1;
       if ((ANION.has(a.el) && valence[i] === 3 && near[i].length === 3) || (ONIUM.has(a.el) && valence[i] === 4)) return 1;
+      if (HALOGEN.has(a.el) && valence[i] === 2 && near[i].length === 2 && near[i].every((k) => atoms[k].el === "C") && angle(a, atoms[near[i][0]], atoms[near[i][1]]) <= BENT) return 1;
     }
     return 0;
   });

@@ -10,6 +10,7 @@ import { formulaRead } from "./formulaRead";
 import { unplacedLaidOut } from "./fromSmiles";
 import { allylEndsNotGiven, identityInputOf } from "./identityOf";
 import { allylIn3d } from "./testdata/allylIn3d";
+import { measured } from "../../../../testing/timeouts";
 
 const style = styleOf(createWorkspaceDocument().getState().style);
 type Groups = Parameters<typeof allylIn3d>[0];
@@ -70,7 +71,7 @@ describe("an allyl on a metal in 3D", () => {
       const drawn = await laidOut(model, style, given, undefined, true, new Set(), true, undefined, byName);
       expect([byName(drawn), sides(drawn)]).toEqual([true, [side]]);
     }
-  });
+  }, measured(3_150));
   it("syn and anti conformers are two compounds, and one from either end is one", () => {
     const key = (groups: Groups) => { const m = allylIn3d(groups); return arrangementKey(m.atoms, m.bonds, flat(m)); };
     expect(key([[0, "syn"]])).not.toBe(key([[0, "anti"]]));

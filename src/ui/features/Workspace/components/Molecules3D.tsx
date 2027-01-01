@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { holdsWith, longPressMs } from "../longPress";
 import { setCursor } from "../../../theme/cursors";
+import { frameStep } from "../../../theme/motion";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
@@ -35,8 +36,9 @@ import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
 import CalcList3D from "./CalcList3D";
-import { isAsk, readGrid, resultKey, type Ask, type ListResult } from "../../../../lib/calc/results";
+import { isAsk, resultKey, type Ask, type ListResult } from "../../../../lib/calc/results";
 import { listsAt } from "../utils/motions";
+import { gridGiven } from "../utils/surfaceMesh";
 import { askFor, askKey, findOutput, givenValue, useAsks, type AskError } from "../../../../lib/calc/asks";
 import { titled } from "../../../../lib/calc/sources";
 import { gridAbout, isoOf, type GridPlace } from "../../../../lib/calc/grids";
@@ -193,6 +195,9 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const remake = useContext(Remake3D);
   // (each molecule's handlers made once and kept: the same functions every time they are drawn again - utils/moleculeHandlers)
   const handlersKept = useRef(new Map<number, MoleculeHandlers>());
+  // (the value a hand last dragged a surface's slider to, and whose)
+  const isoDragged = useRef<{ id: number; iso: number } | null>(null);
+  const talking = useEditor((s) => s.presenting != null);
   // (and those of a molecule gone, let go)
   if (handlersKept.current.size > molecules.length) {
     const here = new Set(molecules.map((m) => m.id));
@@ -784,7 +789,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   inHand.current = new Set(active?.kind === "move" ? active.group : []);
   useFrame((_, dt) => {
     const atOnce = (ids: readonly number[]) => buttonHeld() || movedByKeys() || ids.some((id) => inHand.current.has(id));
-    if (glide.step(store.getState(), atOnce, Math.min(dt, 1 / 30))) invalidate();
+    if (glide.step(store.getState(), atOnce, frameStep(dt))) invalidate();
   }, FRAME_ORDER.turning + 0.1);
 
   // a list opened under a molecule with no room for it below: the view
@@ -800,7 +805,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     // (how far below the molecule the list reaches, which no zoom changes)
     const under = bottom - (r.top + r.height / 2 - (b.minY - cam.position.y) * cam.zoom);
     const zoom = Math.max(cam.zoom / 4, Math.min(cam.zoom, (r.height - 2 * ROOM_PX - under) / Math.max(b.maxY - b.minY, 1e-3)));
-    setViewGoal(cam, { zoom, x: cam.position.x, y: b.minY + (r.height / 2 - ROOM_PX - under) / zoom });
+    // (the list opens on the page, and the drawing makes way for it as it does for a panel beside it)
+    setViewGoal(cam, { zoom, x: cam.position.x, y: b.minY + (r.height / 2 - ROOM_PX - under) / zoom, evenly: true });
     invalidate();
   };
 
@@ -848,9 +854,9 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             : undefined;
         // (a surface's grid, where its reader works one out: about the atoms of the row's frame, laid as Meno lays one)
         const place = () => gridAbout(row?.frame ? (m.frames?.[row.frame - 1] ?? []) : m.atoms.flatMap((a) => [a.x, a.y, a.z]));
-        const surface = list && row?.surface ? held(m.calc, list, row.surface, asks, wantAsked.current, readGrid, place) : undefined;
+        const surface = list && row?.surface ? held(m.calc, list, row.surface, asks, wantAsked.current, gridGiven, place) : undefined;
         // (and what colours it, where another grid does)
-        const colourBy = list && row?.colour ? held(m.calc, list, row.colour.by, asks, wantAsked.current, readGrid, place) : undefined;
+        const colourBy = list && row?.colour ? held(m.calc, list, row.colour.by, asks, wantAsked.current, gridGiven, place) : undefined;
         const asking = [motion, surface, colourBy].find((h) => h?.state && h.state !== "given")?.state;
         const on = moleculeHandlers(handlersKept.current, m.id, store);
         return (
@@ -901,6 +907,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             motion={motion?.value ?? null}
             surface={surface?.value ?? null}
             surfaceIso={open?.iso}
+            surfaceDragged={isoDragged}
+            surfaceAtOnce={talking}
             surfaceColour={colourBy?.value && row?.colour ? { grid: colourBy.value, from: row.colour.from, to: row.colour.to } : null}
             marked={settingMoves?.id === m.id ? settingMoves.atoms : protonationMark?.id === m.id ? protonationMark.atoms : (pointed?.atoms ?? row?.atoms ?? NONE)}
             editingMeasure={measureEdit?.id === m.id ? measureEdit.measure : null}
@@ -911,6 +919,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             list={
               list ? (
                 <CalcList3D
+                  key={list.id}
                   list={list}
                   title={titled(list, openable)}
                   chosen={open.row}
@@ -929,7 +938,10 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
                   }
                   iso={surface?.value ? (open.iso ?? isoOf(surface.value)) : undefined}
                   isoStart={surface?.value ? isoOf(surface.value) : undefined}
-                  onIso={(iso) => store.getState().setIso3d(m.id, iso)}
+                  onIso={(iso, dragged) => {
+                    isoDragged.current = dragged ? { id: m.id, iso } : null;
+                    store.getState().setIso3d(m.id, iso);
+                  }}
                   scale={colourBy?.value && row?.colour ? { from: row.colour.from, to: row.colour.to, ...(row.colour.label ? { label: row.colour.label } : {}) } : undefined}
                   onClose={() => store.getState().closeList3d(m.id)}
                   onRoom={(bottom) => makeRoom(m, bottom)}

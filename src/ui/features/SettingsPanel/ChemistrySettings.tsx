@@ -9,7 +9,6 @@ import {
 } from "../../../lib/settings/appSettings";
 import { Fragment } from "react";
 import { notedParts, shownOptions, type Option, type OptionValues } from "../../../lib/options";
-import { clearOf } from "./CalculationSettings";
 import { pageSoughtOptions, soughtChosen, soughtValues } from "./soughtSettings";
 import { MAKES_3D, setUpSaid } from "./setUpSaid";
 import OptionRows from "../../options/OptionRows";
@@ -109,18 +108,17 @@ function SetUp() {
 function Sought3D({ chemistry, setChemistry }: { chemistry: Settings; setChemistry: (c: Settings) => void }) {
   const plugin = rolePlugin("conformers");
   if (!plugin?.roleTries.includes("conformers")) return null;
-  // (as many as the molecule needs, in rounds, where its search takes draws: their window - the chemist's own, none until given - first round and most)
+  // (as many as the molecule needs, in rounds, where its search takes draws: their window - Meno's until the chemist gives one - first round and most)
   const rounds = plugin.roleDraws.includes("conformers");
   const values = soughtValues(chemistry, rounds);
   const change = (v: OptionValues) => setChemistry(soughtChosen(chemistry, v));
   const shown = shownOptions(pageSoughtOptions(rounds), values);
   return (
     <div className="mt-2 rounded-lg border border-gh-line bg-white">
-      {/* (each option's note right under its row, as one row with it - the window's guide, with Clear just before its field, as
-           Settings, Calculations has it; the first round's, what 0 is) */}
+      {/* (each option's note right under its row, as one row with it - the window's guide; the first round's, what 0 is) */}
       {notedParts(shown).map((part, k) => {
         const note = part[part.length - 1].note;
-        const rows = <OptionRows options={part} values={values} onChange={change} before={(o) => clearOf(o, { within: values.within }, () => change({ ...values, within: Number.NaN }))} />;
+        const rows = <OptionRows options={part} values={values} onChange={change} />;
         return note ? (
           <div key={k}>
             {rows}

@@ -10,7 +10,7 @@ import { addMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type W
 import type { DrawnModel, ExitKept, Member, Molecule3D, SeriesCore, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { levelOf } from "../../../../lib/calc/output";
 import { turnAfter, turnOver } from "../utils/align3d";
-import { firstTurn } from "../utils/firstTurn";
+import { firstFrame, firstTurn } from "../utils/firstTurn";
 import { energiesFrom, lowestKept } from "../utils/lowest";
 import { motionsFitting } from "../utils/motions";
 import { copiesOf } from "./copies";
@@ -42,7 +42,7 @@ import { beside3dSaid, clear3dNamed } from "./beside3d";
 import { ontoStructures } from "./ontoStructures";
 import { measuredSet, modeOnAtomsSet, torsionsSet } from "./structureSteps";
 import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, holdTurned, holdTurnSaid, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
-import { rmsd } from "../../../../lib/chem/rigidFit";
+import { centred, rmsdCentred, type Centred } from "../../../../lib/chem/rigidFit";
 import { drawnModel, keptByExit } from "./runGave";
 import { placePictures } from "./renderStep";
 import { notFinishedRows } from "./structuresTable";
@@ -101,6 +101,8 @@ export function runStep(doc: WorkspaceDocument, id: number, w: RunWith, depth = 
   const none = emptyIn(doc, step, by);
   if (none) return ranEmpty(doc, id, none, key, w);
   if (by !== "meno" || !MENO_DOES.includes(step.kind)) return fail("Nothing added does this step");
+  // (one worked out in workers of its own - the store's `minimiseHere` - never here on the page's thread)
+  if (kindInfo(step.kind).menoToo) return fail(`${kindInfo(step.kind).name} runs by itself: run it from the page`);
   // (a Repeat runs its steps pass by pass - the store's `runRepeat` - never as one step of its own here)
   if (step.kind === "repeat") return fail("A Repeat runs pass by pass, with its steps: run it from the page");
   // (its options' values: its own, else Settings' for its kind, else each option's default - doers `stepValues`)
@@ -671,38 +673,76 @@ export function withResults(
   return placeResults(doc, step, resultsOf(outcome, step.kind), w, turns);
 }
 /** The kinds of step whose results are what came in, worked out: each laid over what it was worked out from as it is put down (`laidOver`). */
-export const LAID_OVER: readonly StepKind[] = ["optimise", "minimise", "energy", "frequencies", "nci"];
+export const LAID_OVER: readonly StepKind[] = ["optimise", "minimise", "saddle-point", "energy", "frequencies", "nci"];
+const elementsOf = (atoms: readonly { el: string }[]) => atoms.map((a) => a.el).join(" ");
+/** A geometry about its centre, with how far each of its atoms is from it. */
+type AboutCentre = Centred & { out: Float64Array };
+function aboutCentre(xyz: readonly number[]): AboutCentre {
+  const about = centred(xyz);
+  return { ...about, out: Float64Array.from({ length: about.xyz.length / 3 }, (_, i) => Math.hypot(about.xyz[3 * i], about.xyz[3 * i + 1], about.xyz[3 * i + 2])) };
+}
+/** Whether the RMSD of two geometries is over `most` however one is turned: by their atoms' distances from their centres, which no turn changes. */
+function furtherThan(a: Float64Array, b: Float64Array, most: number): boolean {
+  const over = a.length * (most * (1 + 1e-9) + 1e-9) ** 2;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) if ((sum += (a[i] - b[i]) ** 2) > over) return true;
+  return false;
+}
 /**
  * How each molecule a step gave is first turned, where it is what came in
  * worked out (docs/WORKFLOWS.md, *Results*): as what it was worked out from
- * lies - its geometry as it is shown, its last frame, laid best over that of
+ * lies - its geometry as it is shown, its last frame or, of conformers, the
+ * one they are first shown at (utils/firstTurn), laid best over that of
  * the entry of the same atoms nearest to it (Horn's quaternion,
  * utils/align3d), and turned as that entry's molecule is (`turnOf`). A
  * program may give a molecule turned and moved - Gaussian, in its standard
  * orientation - and it is seen as it went. Unset, where no entry has its
- * atoms.
+ * atoms. Where whoever worked them out says which entry each came from
+ * (`own`, in their order), it is that one, and none is looked for.
  */
 export function laidOver(
-  molecules: readonly Pick<Molecule3D, "atoms" | "frames">[],
+  molecules: readonly Parameters<typeof firstTurn>[0][],
   entries: readonly SetEntry[],
   turnOf: (e: SetEntry) => Turn3D | undefined,
+  own?: readonly (SetEntry | undefined)[],
 ): (Turn3D | undefined)[] {
-  return molecules.map((m) => {
-    const xyz = frameXyz(m, framesOf(m) - 1);
-    let best: SetEntry | undefined;
-    let least = Infinity;
-    for (const e of entries) {
-      if (e.atoms.length !== m.atoms.length || e.atoms.some((a, i) => a.el !== m.atoms[i].el)) continue;
-      const d = rmsd(xyz, e.xyz);
-      if (d < least) {
-        least = d;
-        best = e;
-      }
-    }
-    if (!best) return undefined;
-    const fit = turnOver(xyz, best.xyz);
-    const turn = turnOf(best);
+  const shown = (m: (typeof molecules)[number]) => frameXyz(m, m.conformerSet ? firstFrame(m) : framesOf(m) - 1);
+  const over = (xyz: readonly number[], e: SetEntry) => {
+    const fit = turnOver(xyz, e.xyz);
+    const turn = turnOf(e);
     return turn ? turnAfter(turn, fit) : fit;
+  };
+  if (own && own.length === molecules.length && own.every((e, i) => e && elementsOf(e.atoms) === elementsOf(molecules[i].atoms))) return molecules.map((m, i) => over(shown(m), own[i]!));
+  // (hundreds against hundreds: each about its centre once, by its atoms' elements - and none turned over another that no turn could bring
+  //  nearer than the nearest yet, the first looked at the one after the last found, as a step gives them in the order they came)
+  const alike = new Map<string, { of: { e: SetEntry; about: AboutCentre }[]; next: number }>();
+  for (const e of entries) {
+    const elements = elementsOf(e.atoms);
+    const they = alike.get(elements) ?? { of: [], next: 0 };
+    they.of.push({ e, about: aboutCentre(e.xyz) });
+    alike.set(elements, they);
+  }
+  return molecules.map((m) => {
+    const xyz = shown(m);
+    const mine = aboutCentre(xyz);
+    const they = alike.get(elementsOf(m.atoms));
+    const first = they ? they.next % they.of.length : 0;
+    let at = -1;
+    let least = Infinity;
+    const look = (k: number) => {
+      const { about } = they!.of[k];
+      if (furtherThan(mine.out, about.out, least)) return;
+      const d = rmsdCentred(mine, about);
+      // (of two as near, the one that came in first)
+      if (d < least || (d === least && k < at)) [least, at] = [d, k];
+    };
+    if (they) {
+      look(first);
+      for (let k = 0; k < they.of.length; k++) if (k !== first) look(k);
+      they.next = at + 1;
+    }
+    const best = they?.of[at]?.e;
+    return best && over(xyz, best);
   });
 }
 /**

@@ -1,12 +1,11 @@
 /**
  * What is drawn on the page by WebGL coming and going (docs/LOOK.md, no
  * abrupt changes): each item fades in as it comes, and out as it goes - a
- * gone one still drawn, as it last was, till it has - over Meno's base time
- * and easing (theme/motion), as a set's frame does in HTML (`meno-fade-in`,
- * `meno-fade-out`). Worked out here; drawn by the caller with each item's
+ * gone one still drawn, as it last was, till it has - over Meno's base time:
+ * in by the same share in every frame, out on its easing (theme/motion). Worked out here; drawn by the caller with each item's
  * `opacity`.
  */
-import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+import { DURATION, EASE_LEAVE, eased, evenly } from "../../../theme/motion";
 
 /** An item, and when it came and - gone - when it went, in ms. */
 export type Present<T> = { item: T; born: number; gone?: number };
@@ -34,10 +33,10 @@ export function presentAt<T extends { key: string }>(was: ReadonlyMap<string, Pr
   return next;
 }
 
-/** How present an item is at `now`: 0 to 1 - eased in as it comes, out as it goes. */
+/** How present an item is at `now`: 0 to 1 - evenly as it comes, eased out as it goes. */
 export function presenceAt(p: Present<unknown>, now: number): number {
   if (p.gone != null) return 1 - eased(EASE_LEAVE, Math.min(1, Math.max(0, (now - p.gone) / FADE_MS)));
-  return eased(EASE, Math.min(1, Math.max(0, (now - p.born) / FADE_MS)));
+  return evenly((now - p.born) / FADE_MS);
 }
 
 /** Whether any is still fading at `now`: drawn again till none is. */

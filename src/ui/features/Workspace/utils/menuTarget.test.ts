@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
-import { aboutDrawing, colourTargetGone, menuTargetGone, pushFromMenu } from "./menuTarget";
+import { aboutDrawing, colourTargetGone, drawingChanged, menuTargetGone, pushFromMenu } from "./menuTarget";
 import { ringKeyOf } from "./rings";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import type { MenuTarget } from "../PartMenu";
@@ -173,5 +174,29 @@ describe("a repeat unit's brackets right-clicked", () => {
     doc.undo();
     expect(menuTargetGone(on("unit", unit), state())).toBe(true);
     expect(state().model.atoms).toHaveLength(4);
+  });
+});
+
+describe("a change of the drawing, which closes a menu about it", () => {
+  it("is told once for each change and its Undo, and for nothing else; and no more once ended", () => {
+    const { doc, state, store } = editor();
+    let told = 0;
+    const end = drawingChanged(store, () => void told++);
+    const a = state().addAtom(0, 0, "C");
+    expect(told).toBe(1);
+    state().selectAll();
+    state().clearSel();
+    expect(told).toBe(1);
+    doc.undo();
+    expect(told).toBe(2);
+    end();
+    state().addAtom(L, 0, "C");
+    expect([told, a > 0]).toEqual([2, true]);
+  });
+
+  it("sets nothing of the page's own by an effect of the drawing alone: that rendered the whole page twice for each change", () => {
+    const page = readFileSync(new URL("../Workspace.tsx", import.meta.url), "utf8");
+    expect(page).toContain("useEffect(() => drawingChanged(store, () => setMenu((m) => (m && aboutDrawing(m) ? null : m))), [store]);");
+    expect(page).not.toMatch(/\}?, \[model\]\);/);
   });
 });

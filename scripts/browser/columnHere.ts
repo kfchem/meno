@@ -4,9 +4,10 @@
  * the site or the page under it hears; and in a narrow element the column stands within its box.
  */
 import type { Page } from "../figure/still/browser";
-import { handsOn, OF_TEXT, rest, type At } from "./hands";
-import { inkIn } from "./ink";
-import { came, until } from "./served";
+import { handsOn, OF_TEXT, type At } from "./hands";
+import { allDrawnAnew, comesToRest, framesDrawn, inkIn, pictureIn } from "./ink";
+import { nothingFor, rest } from "./pace";
+import { came, once, until } from "./served";
 
 type Read = (bytes: Uint8Array) => Record<string, unknown>;
 
@@ -35,6 +36,11 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
     await key("c", OF_TEXT, "copy");
     await rest(300);
     return page.evaluate<string | null>("window.copiedHere");
+  };
+  /** The page of the one called `id` come to rest, its view and all on it. */
+  const atRest = async (id: string) => {
+    const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height }))(document.getElementById("${id}").getBoundingClientRect())`);
+    await comesToRest(page, () => pictureIn(page, box));
   };
   await catchFiles();
   await page.evaluate(`(() => {
@@ -92,16 +98,7 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
           return before.still && now.still && before.box === now.box && before.data === now.data;
         });
         await atRest();
-        // (all of the window drawn anew: a browser that draws without a graphics card draws only what changed, and can leave a line at the
-        //  edge of that as it was a frame before, till something else changes there)
-        await page.evaluate(`(async () => {
-          const frames = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
-          const over = Object.assign(document.createElement("div"), { style: "position: fixed; inset: 0; z-index: 2147483647; background: white; pointer-events: none" });
-          document.body.append(over);
-          await frames();
-          over.remove();
-          await frames();
-        })()`);
+        await allDrawnAnew(page);
         last = await look();
         await atRest();
         boxes.push(last.box);
@@ -124,8 +121,8 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   //  round: once more then, and what the first showed is said)
   const first = await compared();
   const { apartIn, at: standAt } = first.apartIn.length ? await compared() : first;
-  const once = first.apartIn.length && !apartIn.length ? `; the first time not: ${first.apartIn.join(", ")}` : "";
-  held(`the site's own letters 10, 16 or 24 px, the column and a menu are the same to the pixel, each at ${standAt}${once}${apartIn.map((d) => ` (${d})`).join("")}`, !apartIn.length);
+  const onlyFirst = first.apartIn.length && !apartIn.length ? `; the first time not: ${first.apartIn.join(", ")}` : "";
+  held(`the site's own letters 10, 16 or 24 px, the column and a menu are the same to the pixel, each at ${standAt}${onlyFirst}${apartIn.map((d) => ` (${d})`).join("")}`, !apartIn.length);
 
   // ---- looked at
   await mouse("mouseMoved", { x: 2, y: 2 });
@@ -137,11 +134,16 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   };
   // (once it has faded in: before, the ink at an edge is too faint to be told)
   await until(`"reads" to be shown`, () => has("reads", `!!root.querySelector(".page.shown") && getComputedStyle(root.querySelector(".page")).opacity === "1"`));
+  // (and that last step of it is on the screen)
+  await framesDrawn(page);
+  const seen = await beside();
+  // (and no line at its edge left as it was a frame before: `allDrawnAnew`)
+  await allDrawnAnew(page);
   const come = await beside();
-  await rest(1200);
+  await nothingFor(1200);
   const stood = await beside();
   const apart = (a: typeof come, b: typeof come) => Math.max(...(["x0", "y0", "x1", "y1", "width"] as const).map((k) => Math.abs(a[k] - b[k])));
-  held(`a file with its column open is seen whole beside it as it comes, and stands there (${[come, stood].map((a) => `${a.x0.toFixed(1)} to ${a.x1.toFixed(1)} of ${a.width}`).join(" | ")})`, come.x0 > 4 && come.x1 < come.width - 4 && apart(come, stood) < 1);
+  held(`a file with its column open is seen whole beside it as it comes, and stands there (${[...(apart(seen, come) ? [seen] : []), come, stood].map((a) => `${a.x0.toFixed(1)} to ${a.x1.toFixed(1)} of ${a.width}`).join(" | ")})`, come.x0 > 4 && come.x1 < come.width - 4 && apart(come, stood) < 1 && apart(seen, come) <= 1);
   await enter("reads");
   held("looked at, the text it was given with open is read in its column", (await open("reads")) && (await words("reads")) === "What was done.\nWhat was seen.");
   held(`nothing in it is of the site's own look (${await page.evaluate<string>(`((b) => b && getComputedStyle(b).color)(document.getElementById("reads").shadowRoot.querySelector('[aria-label="Hide texts"]'))`)})`, await has("reads", `[...${COLUMN}.querySelectorAll("*")].every((e) => getComputedStyle(e).color !== "${SITE_COLOR}")`));
@@ -152,7 +154,7 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   await hide("reads");
   const alone = await beside();
   await key("1", OF_TEXT);
-  await rest(900);
+  await atRest("reads");
   held(`and the column shut, as large as the whole of the element takes it (${alone.x0.toFixed(1)} to ${alone.x1.toFixed(1)} of ${alone.width})`, apart(alone, await beside()) < 1 && alone.x1 - alone.x0 > 2 * (come.x1 - come.x0));
   await press(await at("reads", SHEET.x, SHEET.y), "left", 2);
   held("shut, it is opened again by two clicks on its sheet", await open("reads"));
@@ -163,7 +165,7 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   // (all of the page in view again, where it was first)
   await enter("reads");
   await key("1", OF_TEXT);
-  await rest(900);
+  await atRest("reads");
   await press(await at("reads", SHEET.x, SHEET.y), "left", 2);
   held("and it is opened again from its sheet all the same", await open("reads"));
   await rest(900);
@@ -206,20 +208,25 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   // ---- a thing held and dragged, and Escape with the button still down
   await enter("typed");
   await key("1", OF_TEXT);
-  await rest(900);
+  await atRest("typed");
+  const sets = async () => JSON.stringify((await kept("typed")).sets);
   /** The table held at `x`, `y` of the element and dragged 64 px down and across, Escape pressed or not before it is let go. */
   const dragged = async (x: number, y: number, escape: boolean) => {
+    const before = await sets();
     const from = await at("typed", x, y);
     await mouse("mouseMoved", from);
     await mouse("mousePressed", from, { button: "left", buttons: 1, clickCount: 1 });
-    await rest(900);
+    // (held so long, it is taken up)
+    await nothingFor(900);
     for (let i = 1; i <= 8; i++) await mouse("mouseMoved", { x: from.x + 8 * i, y: from.y + 8 * i }, { button: "left", buttons: 1 });
     if (escape) await key("Escape");
     await mouse("mouseReleased", { x: from.x + 64, y: from.y + 64 }, { button: "left", clickCount: 1 });
-    await rest(500);
-    return JSON.stringify((await kept("typed")).sets);
+    // (let go it lies elsewhere, or stays where it was)
+    if (!escape) return once(sets, (now) => now !== before);
+    await nothingFor(500);
+    return sets();
   };
-  const lay = JSON.stringify((await kept("typed")).sets);
+  const lay = await sets();
   const moved = await dragged(110, 222, false);
   held("a table held is dragged, and Escape takes back a drag under way", moved !== lay && (await dragged(174, 286, true)) === moved);
 

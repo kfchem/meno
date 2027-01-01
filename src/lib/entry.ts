@@ -196,15 +196,15 @@ export type PropertyPart = { property: string; value: number; unit: Unit | "none
 export type StereoElement = { kind: "centre" | "double" | "axis" | "cumulene" | "other"; atoms: number[]; specified: boolean; flat?: number };
 
 /**
- * Which stereoisomer an entry is, as the plugin that perceives
- * configurations found it from the entry's own geometry: its elements that
+ * Which stereoisomer an entry is, as Meno (`by.plugin` "meno") - or a
+ * plugin - read it from the entry's own geometry: its elements that
  * could be stereogenic - none, for a molecule with no stereo - and a key,
  * the same for two entries exactly when they are one stereoisomer, as that
- * plugin's version makes it. Or not perceived, and why: no plugin to
- * perceive it, or one that could not read the molecule. Not perceived is
- * neither "no stereo" nor "unspecified".
+ * version of the reading makes it. Or not perceived, and why the molecule
+ * could not be read. Not perceived is
+ * neither "no stereo" nor "unspecified". `name`: a plugin's, as it is shown.
  */
-export type EntryStereo = { perceived: true; elements: StereoElement[]; key: string; by: By } | { perceived: false; why: string };
+export type EntryStereo = { perceived: true; elements: StereoElement[]; key: string; by: By; name?: string } | { perceived: false; why: string };
 
 /**
  * Which stereoisomer an entry is, as one text that two entries share
@@ -220,6 +220,42 @@ export function stereoIdentity(stereo: EntryStereo | undefined): string | null {
   if (!stereo.by.plugin || !stereo.by.version) return null;
   return JSON.stringify([stereo.by.plugin, stereo.by.version, stereo.key]);
 }
+
+/** Each kind of element, as what a geometry should show of it. */
+const SHOWN: Readonly<Record<StereoElement["kind"], string>> = {
+  centre: "the configuration of a stereocentre",
+  double: "whether a double bond is E or Z",
+  axis: "which way an axis is turned, an allene's or a biaryl's",
+  cumulene: "whether a row of double bonds is E or Z",
+  other: "how the groups round an atom stand",
+};
+/** Of the last kind, what is no one atom's: a helicene's hand or that of a ring's trans double bond, by a bond of it, and a ring's face, by its atoms. */
+const shownOf = ({ kind, atoms }: StereoElement): string => (kind !== "other" || atoms.length < 2 ? SHOWN[kind] : atoms.length === 2 ? "which way it winds" : "which face of a ring a metal is on");
+
+/**
+ * What an entry's geometry does not clearly show of which stereoisomer it
+ * is, in words: its elements left unspecified, each kind once - an allene
+ * lying flat is no stereocentre, and is not said to be one. None where
+ * nothing is left so.
+ */
+export function notShown(elements: readonly StereoElement[]): string | null {
+  const kinds = [...new Set((Object.keys(SHOWN) as StereoElement["kind"][]).flatMap((k) => elements.filter((e) => !e.specified && e.kind === k).map(shownOf)))];
+  return kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")}, or ${kinds[kinds.length - 1]}` : (kinds[0] ?? null);
+}
+
+/**
+ * Why which stereoisomer an entry is is not known where something of it is
+ * left unspecified (`notShown`), in words: what its geometry does not
+ * clearly show - or, told by a plugin, what that plugin does not tell,
+ * whichever of the two it is. None where nothing is left so.
+ */
+export function notToldSaid(stereo: EntryStereo & { perceived: true }): string | null {
+  const open = notShown(stereo.elements);
+  return open && (stereo.name ? `${stereo.name} does not tell ${open}` : `its geometry does not clearly show ${open}`);
+}
+
+/** Who told which stereoisomer each of `entries` is, each once: a plugin by its name, and Meno. */
+export const stereoTellers = (entries: readonly { stereo?: EntryStereo }[]): string[] => [...new Set(entries.flatMap(({ stereo }) => (stereo?.perceived ? [stereo.name ?? "Meno"] : [])))];
 
 /** An entry's status: done, failed (why), or set aside (why). */
 export type EntryStatus = "done" | { failed: string } | { aside: string };

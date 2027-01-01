@@ -5,7 +5,9 @@
  * another font's widths: the first page of a run to show SMILES (Plex Mono)
  * or a descriptor in italics - Settings › Dictionary - appeared with those
  * lines blank, and laid itself out again a moment later. IBM Plex Sans JP is
- * left to load when it is wanted: it is large, and only Japanese wants it.
+ * left to load when it is wanted: it is large, and only Japanese wants it. So
+ * are Bold and its italic, which no text of the window is set in, only a
+ * label drawn in a small picture of a structure.
  */
 export const PAGE_FACES: readonly string[] = [
   '400 1em "IBM Plex Sans"',

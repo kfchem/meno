@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
@@ -10,6 +10,7 @@ import { EVERYTHING } from "../../../test/everyAbility";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { SEVERAL_SMILES } from "./chem/fromClipboard";
 import { resolve } from "./chem/resolve";
+import { namesRead } from "./chem/patternOff";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { styleOf } from "../../../lib/chem/style";
 import { editorLayoutOptions } from "./layoutOptions";
@@ -24,7 +25,12 @@ import "../../../testing/cleaningThere";
 // that it runs as the page runs it, with Meno's own readers.
 
 // (a picture on the clipboard is asked for, and none is made: this page has nothing to read one with)
-const asked = vi.hoisted(() => ({ pictures: 0 }));
+const asked = vi.hoisted(() => ({ pictures: 0, slow: false }));
+// (the reader of names, held where a test says so: a worker that has not started in time)
+vi.mock("./chem/patternOff", async (original) => {
+  const there = await original<typeof import("./chem/patternOff")>();
+  return { ...there, namesRead: (...of: Parameters<typeof there.namesRead>) => (asked.slow ? new Promise(() => undefined) : there.namesRead(...of)) };
+});
 vi.mock("./utils/pictures", async (original) => ({
   ...(await original<typeof import("./utils/pictures")>()),
   pictureOnClipboard: async () => (asked.pictures++, new Uint8Array([137, 80, 78, 71])),
@@ -33,6 +39,9 @@ vi.mock("./utils/pictures", async (original) => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
+
+// (a paste waits a moment for a name and no longer: the words of names are made before, as by a worker that has started)
+beforeAll(async () => void (await namesRead(["ethane"])));
 
 const unmounts: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -138,6 +147,37 @@ describe("text meant as a structure, pasted on empty paper", () => {
   it("coordinates are shown first, with tabs between them too", async () => {
     const p = await pasted("O\t0.000\t0.000\t0.000\nH\t0.960\t0.000\t0.000\nH\t-0.240\t0.930\t0.000");
     expect([p.shown.length, p.captions, p.said]).toEqual([1, [], []]);
+  });
+});
+
+describe("a name pasted on empty paper, read by Meno itself", () => {
+  it("of one compound is drawn, whether or not its letters could be a SMILES's", async () => {
+    for (const name of ["2-methylbutan-2-ol", "chlorocyclohexane", "N,N-diethylaniline"]) {
+      const { atoms, captions, said, lists } = await pasted(name);
+      expect([name, atoms.length > 5, captions, said, lists]).toEqual([name, true, [], [], []]);
+    }
+  });
+  it("of several compounds, or on several lines, is shown as a list of them, said to be from names, and no compound is said to be missing", async () => {
+    for (const [name, rows] of [["dichlorobenzene", 3], ["Dichlorobenzene", 3], ["dichloronitrobenzene", 6], ["pentan-2-ol\nhexan-3-one", 2]] as const) {
+      const { atoms, captions, said, lists } = await pasted(name);
+      expect([name, atoms, captions, said]).toEqual([name, [], [], []]);
+      expect(lists.map(({ list }) => [list.rows.length, list.of])).toEqual([[rows, "names"]]);
+    }
+  });
+  it("not read within the time a paste waits is words, and nothing is said of it", async () => {
+    asked.slow = true;
+    try {
+      for (const name of ["dichlorobenzene", "N,N-diethylaniline", "pentan-2-ol\nhexan-3-one"]) {
+        const began = performance.now();
+        const { captions, said, lists } = await pasted(name);
+        expect([captions.length, said, lists, performance.now() - began < 2000]).toEqual([1, [], [], true]);
+      }
+    } finally {
+      asked.slow = false;
+    }
+  });
+  it("read by nothing says so, as before", async () => {
+    expect((await pasted("benzaldehide")).said.join()).toContain("no compound by the name");
   });
 });
 

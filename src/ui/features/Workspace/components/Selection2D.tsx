@@ -28,9 +28,10 @@ import { lookOf, solidOf, standingHeight, turnedInPlane, type Turning3D } from "
 import { eyeOf } from "../utils/page";
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { usePicturesDrawing } from "./picturesDrawn";
 import { selectionMoving } from "../utils/dragSelection";
 import { turnOf } from "../utils/turnBy";
-import { TAU, follow } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 import { hiddenInStacks } from "../utils/stacks";
 import SelectionShade2D from "./SelectionShade2D";
 import { selectionShadeOf } from "./selectionParts";
@@ -620,45 +621,62 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
 
   // --- coming and going ------------------------------------------------------
   // The box or lasso, and the handle, each come into view and go out of it
-  // rather than appear and vanish (TAU.quick): the last box drawn, and the
+  // rather than appear and vanish (./ringTiming `levelStep`): the last box drawn, and the
   // handle's last place, with how far in view each is. (What is selected
   // of the drawing does so in its shading: SelectionShade2D.) The handle of
   // structures on their way into view, or out of it, is as they are (`beside`).
-  const box = useRef<{ level: number; outline: { line: THREE.LineLoop; fill: THREE.Mesh } | null }>({ level: 0, outline: null });
-  const handleSeen = useRef<{ level: number; at: { x: number; y: number } | null; from: number | null }>({ level: 0, at: null, from: null });
+  const box = useRef<{ level: Level; outline: { line: THREE.LineLoop; fill: THREE.Mesh } | null }>({ level: restingAt(0), outline: null });
+  const handleSeen = useRef<{ level: Level; at: { x: number; y: number } | null; from: number | null }>({ level: restingAt(0), at: null, from: null });
   const [, setFrame] = useState(0);
+  // (pictures among it on their way to another place or size: it stands by them as they are drawn; pressed where it is to stand)
+  const picturesDrawing = usePicturesDrawing(picked, () => {
+    ride();
+    paintHandle();
+  });
+  const riding = useRef<{ x: number; y: number } | null>(null);
+  const ride = () => {
+    const now = handleAt && !held && picked.length ? picturesDrawing() : picked;
+    riding.current = now.some((p, i) => p !== picked[i]) ? handleOf(selectionExtent(shownModel, taken, molecules3d, sel3d, turns3d, frames3d, style3d, eyeOf(camera)?.z, now)!) : null;
+  };
   if (handleAt) handleSeen.current.at = handleAt;
   else if (goneAt) handleSeen.current.at = goneAt;
   /** The handle as large on the page at every zoom, growing in and shrinking out; a press taking it from as far on the screen at any zoom. */
   const paintHandle = () => {
     const h = handleSeen.current;
     if (!handle.current) return;
-    const grown = 0.6 + 0.4 * h.level;
+    const grown = 0.6 + 0.4 * h.level.at;
     const k = pageLength(HANDLE_PX) * grown;
     handle.current.scale.setScalar(k);
-    if (h.at) {
-      const kept = handleKept(h.at);
-      handle.current.position.set(kept.x, kept.y, 0.006);
-    }
+    const kept = handleKept(h.at ?? handle.current.position);
+    const on = riding.current ? handleKept(riding.current) : kept;
+    if (h.at) handle.current.position.set(on.x, on.y, 0.006);
     const reach = reachAt(HANDLE_HIT * HANDLE_PX * grown, (camera as THREE.OrthographicCamera).zoom, k) / (HANDLE_HIT * k);
     handle.current.traverse((o) => {
-      if (o.userData.hit) o.scale.setScalar(reach);
+      if (o.userData.hit) {
+        o.scale.setScalar(reach);
+        o.position.set((kept.x - on.x) / k, (kept.y - on.y) / k, 0);
+      }
       const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
-      if (m && m.userData.seen) m.opacity = h.level;
+      if (m && m.userData.seen) m.opacity = h.level.at;
     });
   };
+  useLayoutEffect(() => {
+    if (!picked.length && !riding.current) return;
+    ride();
+    paintHandle();
+  });
   // (written in the same commit as the drawing they stand by: a frame drawn between would show it as it was)
   useLayoutEffect(() => {
     const h = handleSeen.current;
     if (beside) {
       // (leaving: from as far as it had come)
-      h.from = beside.left ? (h.from ?? h.level) : null;
-      h.level = beside.strength * (h.from ?? 1);
+      h.from = beside.left ? (h.from ?? h.level.at) : null;
+      h.level = restingAt(beside.strength * (h.from ?? 1));
     } else if (h.from != null) {
       // (its structures gone: with them)
       h.from = null;
       if (turnable) return;
-      h.level = 0;
+      h.level = restingAt(0);
       setFrame((f) => f + 1);
     } else return;
     paintHandle();
@@ -666,19 +684,12 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as they come, and go
   }, [beside, turnable, invalidate]);
   useFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 20);
-    let moving = false;
     const b = box.current;
-    const boxTo = b.outline && boxSelect.active ? 1 : 0;
-    if (b.level !== boxTo) {
-      const n = follow(b.level, boxTo, d, TAU.quick);
-      b.level = Math.abs(n - boxTo) < 0.01 ? boxTo : n;
-      moving = true;
-    }
+    let moving = levelStep(b.level, b.outline && boxSelect.active ? 1 : 0, dt);
     if (b.outline) {
-      (b.outline.line.material as THREE.LineBasicMaterial).opacity = b.level;
-      (b.outline.fill.material as THREE.MeshBasicMaterial).opacity = 0.08 * b.level;
-      if (b.level === 0 && !boxSelect.active) {
+      (b.outline.line.material as THREE.LineBasicMaterial).opacity = b.level.at;
+      (b.outline.fill.material as THREE.MeshBasicMaterial).opacity = 0.08 * b.level.at;
+      if (b.level.at === 0 && !boxSelect.active) {
         b.outline.line.geometry.dispose();
         (b.outline.line.material as THREE.Material).dispose();
         b.outline.fill.geometry.dispose();
@@ -688,12 +699,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       }
     }
     const h = handleSeen.current;
-    const handleTo = turnable ? 1 : 0;
-    if (!beside && h.level !== handleTo) {
-      const n = follow(h.level, handleTo, d, TAU.quick);
-      h.level = Math.abs(n - handleTo) < 0.01 ? handleTo : n;
-      moving = true;
-    }
+    if (!beside && levelStep(h.level, turnable ? 1 : 0, dt)) moving = true;
     paintHandle();
     if (moving) {
       setFrame((f) => f + 1);
@@ -784,11 +790,11 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const handlePlace = handleSeen.current.at && handleKept(handleSeen.current.at);
   return (
     <group>
-      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} faded={shade.faded} click={click} />
+      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} faded={shade.faded} goes={drawn.goes} click={click} />
       <Make3dButton2D make3d={make3d} labels={labels} asking={asking} beside={beside} />
       {lastBox && <primitive object={lastBox.fill} />}
       {lastBox && <primitive object={lastBox.line} />}
-      {handlePlace && (handleAt || handleSeen.current.level > 0) && (
+      {handlePlace && (handleAt || handleSeen.current.level.at > 0) && (
         <group
           ref={handle}
           position={[handlePlace.x, handlePlace.y, 0.006]}

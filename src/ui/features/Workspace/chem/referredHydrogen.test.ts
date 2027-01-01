@@ -30,13 +30,9 @@ import { ringsOf } from "../utils/rings";
 import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
-  chemWorker: async () => ({
-    request: async (op: string, args: { smiles?: string }) => {
-      if (op !== "from_smiles") throw new Error(`not asked here: ${op}`);
-      const { flatMolfile } = await import("./testdata/flatSeed");
-      return { molblock: flatMolfile(args.smiles!) };
-    },
-  }),
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
 }));
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
@@ -164,13 +160,18 @@ describe("an H the page refers to stays drawn", () => {
     expect(doc.getState().relations).toEqual([arrow]);
   });
 
-  it("the H wedged to say the centre, an arrow to it: drawn again, plain, the centre said by the wedge the rules put on its methyl", async () => {
+  it("the H wedged to say the centre, an arrow to it: drawn again, plain, the centre said by the mark the rules put on its OH", async () => {
     const before = butanol("down", undefined);
     const { doc, store } = canvas(before, [electrons({ atom: 7 }, { atom: 6 })]);
     await cleanUp(store, null);
     const after = doc.getState().model;
     expect(standing(after, 6, 2)).toMatchObject({ bonded: true, wedged: false });
-    expect(after.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => b.id)).toEqual([11]);
+    // (by hand: before, the H behind, C1 - O - C3 run round the centre counterclockwise from the front. After, C1 is on the right,
+    //  C3 on the left, the O below and the H above, plain: C1 - H - C3 run counterclockwise from the front, the same hand with the O in front)
+    const x = (id: number) => after.atoms.find((a) => a.id === id)!.x;
+    expect(x(1)).toBeGreaterThan(x(2));
+    expect(x(3)).toBeLessThan(x(2));
+    expect(after.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => [b.id, b.stereo])).toEqual([[14, "up"]]);
     expect(compared(stereoOf(before), stereoOf(after))).toEqual([]);
     expect(doc.getState().relations).toHaveLength(1);
   });

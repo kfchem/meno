@@ -13,7 +13,9 @@
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
 import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
-import { readSmiles, SmilesError } from "../../../../lib/chem/smiles";
+import { isReactionSmiles, readReactionSmiles, REACTION_SIDES, type ReactionCompound } from "../../../../lib/chem/reactionSmiles";
+import { readSmiles, SmilesError, type SmilesRead } from "../../../../lib/chem/smiles";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
 import { endedOnce } from "../../../../lib/chem/smilesWhy";
 import { records } from "../../../../lib/table";
 import { formulaWritten } from "../chem/nameLookup";
@@ -24,8 +26,8 @@ import { readsAsName } from "./readsAsName";
 /** One line of a list: its SMILES, the name beside it (none: ""), and its formula - or why it does not read. */
 export type ListedSmiles = { smiles: string; name: string; formula?: string; why?: string };
 
-/** A list of SMILES: its lines in order; the heading line read off it, where that says nothing of a SMILES; and the columns left out, by their headings or - of a list with none - how many. */
-export type SmilesList = { rows: ListedSmiles[]; heading?: string; left: { named: string[]; more: number } };
+/** A list of SMILES: its lines in order; the heading line read off it, where that says nothing of a SMILES; and the columns left out, by their headings or - of a list with none - how many. `of`: what the SMILES were read from, where that is names and no SMILES pasted (chem/namesTyped). */
+export type SmilesList = { rows: ListedSmiles[]; of?: "names"; heading?: string; left: { named: string[]; more: number } };
 
 /** How many lines are read to tell that a text is no list, and to choose among its columns. */
 const LINES_TRIED = 40;
@@ -71,23 +73,38 @@ export function listedAgain(line: ListedSmiles, smiles: string): ListedSmiles {
 /** A cell read as a SMILES: its formula, and whether it is plainly one - or why it does not read, and whether it may be one with a slip in it. */
 function readAlone(cell: string): { plain: () => boolean; formula: string } | { why: string; slip?: true } {
   if (!cell) return { why: "There is no SMILES on this line." };
-  if (/\s/.test(cell) || namesByArrows(cell)) return { why: "This is not a SMILES." };
+  // (the block between bars after a SMILES is part of it)
+  const { smiles, rest } = withBlock(cell);
+  if (/\s/.test(rest) || namesByArrows(cell)) return { why: "This is not a SMILES." };
   try {
-    const s = readSmiles(cell);
-    const counts = new Map<string, number>();
-    const add = (el: string, n: number) => void (n && counts.set(el, (counts.get(el) ?? 0) + n));
-    let charge = 0;
-    s.atoms.forEach((a, i) => {
-      if (a.el !== "*") add(a.el, 1);
-      add("H", s.hydrogens[i]);
-      charge += a.charge ?? 0;
-    });
-    let plainly: boolean | undefined;
-    return { plain: () => (plainly ??= plain(cell, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
+    if (isReactionSmiles(cell)) return reactionAlone(cell);
+    return structureAlone(smiles, readSmiles(cell, { block: true }));
   } catch (e) {
     if (!(e instanceof SmilesError)) throw e;
     return { slip: true, why: endedOnce(e.message.charAt(0).toUpperCase() + e.message.slice(1)) };
   }
+}
+
+/** A reaction read as a line's SMILES: its sides' formulas, an arrow between them, what stands over it left to its SMILES; plainly one where it has two atoms or more. */
+function reactionAlone(cell: string): { plain: () => boolean; formula: string } {
+  const r = readReactionSmiles(cell, { block: true });
+  const side = (compounds: readonly ReactionCompound[]) => compounds.map((c) => structureAlone(c.smiles, c.read).formula).join(" + ");
+  const atoms = REACTION_SIDES.flatMap((s) => r[s]).reduce((n, c) => n + c.read.atoms.length, 0);
+  return { plain: () => atoms > 1, formula: `${side(r.reactants)} \u2192 ${side(r.products)}`.trim() };
+}
+
+/** A structure read as a line's SMILES, `smiles` without the block after it: its formula, and whether it is plainly one. */
+function structureAlone(smiles: string, s: SmilesRead): { plain: () => boolean; formula: string } {
+  const counts = new Map<string, number>();
+  const add = (el: string, n: number) => void (n && counts.set(el, (counts.get(el) ?? 0) + n));
+  let charge = 0;
+  s.atoms.forEach((a, i) => {
+    if (a.el !== "*") add(a.el, 1);
+    add("H", s.hydrogens[i]);
+    charge += a.charge ?? 0;
+  });
+  let plainly: boolean | undefined;
+  return { plain: () => (plainly ??= plain(smiles, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
 }
 
 /** Whether a word that does not read is a SMILES with a slip in it, and no name, formula, abbreviation or word of a scheme's. */
@@ -110,10 +127,16 @@ function plain(word: string, atoms: number): boolean {
 /** One way a text's lines are cut into cells: at each `by` - or, where that is null, into a word and the rest. */
 type Grid = { rows: string[][]; by: string | null };
 
+/** A line's first word, with the block between bars after it where it has one, and the rest of the line. */
+function firstAndRest(line: string): string[] {
+  const { smiles, block, rest } = withBlock(line);
+  return [block ? `${smiles} ${block}` : smiles, rest.trim()];
+}
+
 /** Each way in turn: by tabs, by semicolons, by commas; then each line's first word and the rest of it, and the rest and its last word. */
 function* grids(text: string, lines: readonly string[]): Generator<Grid> {
   for (const by of ["\t", ";", ","]) if (text.includes(by)) yield { rows: records(text, by).map((r) => r.map((f) => f.trim())), by };
-  yield { rows: lines.map((l) => /^(\S+)(?:\s+(.+))?$/.exec(l)!.slice(1).map((w) => w ?? "")), by: null };
+  yield { rows: lines.map(firstAndRest), by: null };
   yield { rows: lines.map((l) => /^(?:(.+)\s+)?(\S+)$/.exec(l)!.slice(1).map((w) => w ?? "")), by: null };
 }
 

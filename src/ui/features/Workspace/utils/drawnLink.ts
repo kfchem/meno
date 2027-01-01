@@ -281,6 +281,21 @@ export function signatureRead(signed: string): { atoms: Map<number, string>; bon
   return atoms.size ? { atoms, bonds } : null;
 }
 
+/**
+ * The atoms of a molecule in 3D, two by two, that the drawing it was made from states an axis between (`configurationsOf`: a biaryl's, an
+ * allene's), as its signature (`drawnAs`) has it and by its own numbers (`drawnFrom`): what its places alone do not state. An axis at an atom
+ * the drawing does not hold, one under a label, is not among them.
+ */
+export function axesStated({ drawnFrom, drawnAs }: Pick<Molecule3D, "drawnFrom" | "drawnAs">): [number, number][] {
+  if (!drawnFrom || !drawnAs) return [];
+  // (its atoms, its bonds, then its configurations, where it states any: `structureText`)
+  const said = structureIn(drawnAs).split(",|,")[2] ?? "";
+  return [...said.matchAll(/(?:^|,)a(-?\d+)-(-?\d+):-?1(?=,|$)/g)].flatMap((m) => {
+    const [a, b] = [drawnFrom.indexOf(Number(m[1])), drawnFrom.indexOf(Number(m[2]))];
+    return a < 0 || b < 0 ? [] : [[a, b] as [number, number]];
+  });
+}
+
 /** An atom as a signature says it: its element or label, its charge, its mass. */
 export function atomSaid(a: Pick<Atom, "el" | "charge" | "isotope">): string {
   return `${a.el}:${a.charge ?? 0}:${a.isotope ?? ""}`;

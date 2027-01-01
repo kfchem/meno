@@ -6,6 +6,8 @@
  */
 import type { Page } from "../figure/still/browser";
 import { heldBack } from "./rowsPressed";
+import { asOne, clicked } from "./hands";
+import { nothingFor } from "./pace";
 import { until } from "./served";
 
 const el = 'document.getElementById("copied")';
@@ -33,7 +35,8 @@ export async function exportingFetched(page: Page, url: string, name: string, er
     await until("the page of a structure to copy", () => page.evaluate<boolean>(`!window.gone && location.pathname === "/copied/" && document.readyState === "complete" && !!customElements.get("${name}")`));
     await page.evaluate(`${el}.ready`);
     const at = await page.evaluate<{ x: number; y: number }>(`((b) => ({ x: b.x + 60, y: b.y + 60 }))(${el}.getBoundingClientRect())`);
-    for (const [type, button] of [["mouseMoved", "none"], ["mousePressed", "left"], ["mouseReleased", "left"]] as const) await page.send("Input.dispatchMouseEvent", { type, ...at, button, clickCount: button === "left" ? 1 : 0 });
+    await asOne(page, [["mouseMoved", at]]);
+    await clicked(page, at);
     await until("the page reached into", () => page.evaluate<boolean>(`!!${el}.molfile && !!${el}.shadowRoot.querySelector(".page.shown")`));
     await page.evaluate(`navigator.clipboard.writeText("before")`);
   };
@@ -50,7 +53,7 @@ export async function exportingFetched(page: Page, url: string, name: string, er
   await press("a", "SelectAll");
   await until("the part asked for ahead, something selected", async () => asked.length === 1);
   await press("c", "Copy");
-  await new Promise((r) => setTimeout(r, 3000));
+  await nothingFor(3000);
   held("a copy asked before its part has come waits for it", !(await there()).length);
   await page.send("Fetch.continueRequest", { requestId: asked[0] });
   held("and goes on the browser's clipboard as it comes, its picture with it, three seconds after the press", (await copied()).includes("image/png"));

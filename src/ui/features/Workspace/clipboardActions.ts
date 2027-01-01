@@ -37,13 +37,15 @@ import { onPageAlone } from "./utils/pictureShown";
 import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { selects } from "./utils/pdfSelection";
-import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, keptOf, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { centredAt, clipItems, levelAt, drawsPicture, hasFlow, holdsAnything, keptOf, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { EVERY_PART, type PartsGiven } from "./pageParts";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
 import { askedOf, doorFor } from "./parts/asked";
 import { toCome } from "./parts/registry";
+import { namesOfDrawn } from "./chem/namesOfDrawn";
+import { NameOfSeveral, namesListed } from "./chem/namesTyped";
 import { smilesListDrawn } from "./utils/smilesListDrawn";
 import { pastePut, smilesListPasted, type TextPut } from "./utils/textOnPage";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
@@ -378,6 +380,8 @@ export function useClipboardActions(
       let laid: (() => void) | undefined;
       // (several lines given as SMILES: no one structure, but a list)
       let several = false;
+      // (a name of several compounds, as the list of them: chem/namesTyped)
+      let compounds: SmilesList | null = null;
       try {
         // (files copied in the Finder or Explorer: as they would come dropped
         // there - but a workspace file opened by its path, to be saved back to it)
@@ -396,6 +400,7 @@ export function useClipboardActions(
         mine.waits();
         const there = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid ??= laying?.({ what: "arriving", stop: mine.stop })))
           .catch((e: unknown) => {
+            if (onSmilesList && e instanceof NameOfSeveral) return (compounds = e.list), null;
             several = !!onSmilesList && e instanceof Error && e.message === SEVERAL_SMILES;
             if (!several) throw e;
             return null;
@@ -435,16 +440,19 @@ export function useClipboardActions(
           };
           // (a list of SMILES: shown first, to go in as the structures it lists or as the text it is)
           const list = !onSmilesList ? null : several ? smilesListIn(`SMILES\n${text}`) : smilesListPasted(text, html);
-          if (list) {
+          const put = pastePut(text, html);
+          // (no list of them, and no table: names, one a line - or the one name of several compounds -, shown the same way)
+          const named = compounds ?? (!list && onSmilesList && text && !several && !(put && "text" in put && put.grid) ? await namesListed(text, signal) : null);
+          if (signal.aborted) return;
+          if (list ?? named) {
             pastes.current = now;
-            onSmilesList!(list, at, () => {
+            onSmilesList!((list ?? named)!, at, () => {
               const words = pastePut(text, html, true);
               if (words) "why" in words ? onError(words.why) : onPage(words);
             });
             return;
           }
           if (several) throw new Error(SEVERAL_SMILES);
-          const put = pastePut(text, html);
           if (put && "text" in put && put.grid) return onPage(put);
           // (a picture, and nothing that reads as a structure: a picture on the page)
           const png = given.has("pictures") ? await pictureOnClipboard() : null;
@@ -472,7 +480,9 @@ export function useClipboardActions(
         // (in a conversation's frame, whole there or outside: utils/freePlace `pointedPlace`)
         if (!stepDropped(store, placed, at)) {
           if (unpointed) shown(() => store.getState().pasteModel(placed));
-          else putPointed(store, placed, at);
+          // (a SMILES or a name, laid out here: its rings level where the pointer is, as one typed there - utils/copyPaste `levelAt`; a drawing
+          //  copied, by its box)
+          else putPointed(store, placed, found.opens ? levelAt(placed, at) : at, undefined, false, false, at);
         }
         seenWhole();
         for (const p of next) p.begun!.here();
@@ -511,22 +521,26 @@ export function useClipboardActions(
       try {
         const list = await smilesListDrawn(chosen, styleOf(store.getState().docStyle), mine.signal).finally(() => laid?.());
         // (what draws the set they are put in, waited for only where it is still to come)
-        const lost = !!list?.drawn.length && !mine.signal.aborted && toCome("workflow") && !(await doorFor("workflow", store));
+        const lost = !!list?.drawn.length && !list.rows && !mine.signal.aborted && toCome("workflow") && !(await doorFor("workflow", store));
         if (list && !mine.signal.aborted) await mine.free();
         if (!list || mine.signal.aborted) return;
         const next = mine.after();
         mine.made();
         if (lost) return;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
-        const id = list.drawn.length ? putAndShown(store, () => store.getState().placeDrawnAsSet(list.drawn, at, "Pasted structures")) : undefined;
-        if (id == null) {
+        // (with a reaction among them, the schemes and structures themselves, as a paste of them is, selected: a set holds no arrow)
+        if (list.rows) putPointed(store, list.rows, at);
+        const id = list.drawn.length && !list.rows ? putAndShown(store, () => store.getState().placeDrawnAsSet(list.drawn, at, "Pasted structures")) : undefined;
+        if (id == null && !list.rows) {
           if (list.said()) onError(list.said());
           return;
         }
         for (const p of next) p.begun!.here();
         const st = store.getState();
-        st.clearSel();
-        st.selectFlow({ sets: [id], steps: [] });
+        if (id != null) {
+          st.clearSel();
+          st.selectFlow({ sets: [id], steps: [] });
+        }
         const came = st.model.atoms.filter((a) => !had.has(a.id));
         const say = (open?: OpenTold) => {
           const said = list.said(open);
@@ -594,8 +608,26 @@ export function useClipboardActions(
     [part, onError, putNow],
   );
 
+  /** The names Copy as name would write, or why there are none: asked as its menu opens, and let go of with it (`signal`). */
+  const nameOf = useCallback(async (signal: AbortSignal) => namesOfDrawn(part()?.part ?? { atoms: [], bonds: [] }, signal), [part]);
+  const copyName = useCallback(
+    () =>
+      copying(async () => {
+        const p = part()?.part;
+        if (!p?.atoms.length) return;
+        try {
+          const written = await namesOfDrawn(p);
+          if ("why" in written) onError(`Copy as name: ${written.why}`);
+          else await putNow([{ flavor: "text", text: written.text }]);
+        } catch (e) {
+          onError(`Copy as name failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }),
+    [part, onError, putNow],
+  );
+
   // (what a copy would take - the selection, as it is seen - for Export to write)
-  return useMemo(() => ({ copy, cut, paste, pasteList, dropPaste, copySmiles, copyTable, part }), [copy, cut, paste, pasteList, dropPaste, copySmiles, copyTable, part]);
+  return useMemo(() => ({ copy, cut, paste, pasteList, dropPaste, copySmiles, copyName, nameOf, copyTable, part }), [copy, cut, paste, pasteList, dropPaste, copySmiles, copyName, nameOf, copyTable, part]);
 }
 
 export { copiedMolecules } from "./utils/partTaken";

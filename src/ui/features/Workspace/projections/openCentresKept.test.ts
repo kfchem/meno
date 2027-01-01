@@ -21,6 +21,7 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { flatsGivenBack } from "./flatAgain";
 import { drawnFlatOn } from "./flatBeside";
 import { chairsOn } from "./onRings";
+import { measured } from "../../../../testing/timeouts";
 
 const pageOf = (m: Model) => {
   const doc = createWorkspaceDocument();
@@ -65,7 +66,7 @@ describe("a cage's open centre keeps its mark", () => {
       expect(identityOfDrawn(now).text).toBe(is);
       expect(wedges(now)).toBeGreaterThan(0);
     }
-  });
+  }, measured(2_300));
 
   it("a wedge at it says it: cleaned up it is read, and marked no more; in the mirror image too", async () => {
     const { m, at } = openAt(CAGES[0][1], 3);

@@ -24,7 +24,7 @@ import {
 } from "../../../lib/text/editing";
 import { lineComposing } from "../../../lib/text/field";
 import type { Command, Unit } from "../../../lib/text/keys";
-import { TAU, follow } from "../../theme/motion";
+import { TAU, follow, frameStep } from "../../theme/motion";
 import { colAt, LINE_PX, lineWidth, xAt } from "./linePictures";
 import type { FieldBox, FieldHost } from "./typingField";
 
@@ -137,7 +137,7 @@ export class Editor implements FieldHost {
     const goal = this.gutterGoal;
     const now = this.gutter;
     if (now === goal) return false;
-    const next = follow(now, goal, Math.min(dt, 1 / 20), TAU.quick);
+    const next = follow(now, goal, frameStep(dt), TAU.quick);
     this.gutterNow = Math.abs(next - goal) < 0.25 ? goal : next;
     return true;
   }

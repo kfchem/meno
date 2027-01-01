@@ -22,7 +22,7 @@
  * Records follow [MS-EMF] and [MS-EMFPLUS]; every record's size is a
  * multiple of four, which PowerPoint's reader is strict about.
  */
-import { letterPlaces } from "./labelFonts";
+import { familyAndBold, isHeavy, letterPlaces } from "./labelFonts";
 import { levelParts, type PictureLayout } from "./levelledPicture";
 import { greatest, least } from "./lists";
 import { ANY_CHARSET, drawnAsNothing, facesAmong, halfALetter, inkReach, lineAscent, markLift, SIGN_MARKS, takesRoom, type ReaderFace } from "./readerFaces";
@@ -40,6 +40,7 @@ import {
   type LayoutOptions,
   type Poly,
   type TextItem,
+  inTypeface,
 } from "./layout2d";
 
 /** Logical units to the pixel: coordinates are whole numbers, so they are kept fine. */
@@ -261,7 +262,7 @@ export function layoutEmf(
     if (!faces) of.set(among, (faces = facesAmong(among, own)));
     return faces;
   };
-  type Run = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string };
+  type Run = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; weight?: number; text: string };
   /**
    * A run's letters, in the typeface `own`, `among` the words it is a part
    * of, from their `at`-th code unit on: those it has not in one that has
@@ -325,7 +326,7 @@ export function layoutEmf(
     let before: { text: string; at: number; y: number; next: number } | undefined;
     return texts.flatMap((t) => {
       // (words in a typeface of their own: in it)
-      const placed = placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set);
+      const placed = placeLabel(t, textSize(t, opts, zoom), t.family ? inTypeface(set, t.family) : set);
       const runs = placed.filter((r) => !r.mark && r.text); // (a mark is drawn with the lines and shapes)
       const own = runs.map((r) => r.text).join("");
       // (a line of several, or a word of a spread one: among them all)
@@ -456,7 +457,7 @@ const plainOf = (solids: SolidsPicture) => solids.rgbaSize ?? { width: solids.wi
 /** Letters of a run in one typeface: where each stands, and where the last ends, in logical units from the run's start, and how far over its baseline they are set. */
 type SetPart = { text: string; places: number[]; up: number; as?: ReaderFace };
 /** A run as it is written. */
-type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string; height: number; color: number; family: string; parts: SetPart[] };
+type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; weight?: number; text: string; height: number; color: number; family: string; parts: SetPart[] };
 /** The words of a layout, set: its labels' and words' runs, and what is said over its molecules in 3D - measurements' values, each on its white ground, and the runs over those. */
 type WordsSet = { labels: SetRun[]; measures: { box: ReturnType<typeof measureLabelBox>; run: SetRun }[]; overSolids: SetRun[] };
 
@@ -724,10 +725,10 @@ function draw(
   // stroked: aromatic circles, then lines
   if ((layout.circles ?? []).length) {
     select(NULL_BRUSH);
-    // (as wide as a plain bond's line)
+    // (as wide as a plain bond's line, of a structure drawn magnified as that is)
     const width = 2 * lineHalfOf(opts, zoom) * zoom;
     for (const c of layout.circles) {
-      const id = penFor(width, c.color ? colorRef(c.color) : stroke);
+      const id = penFor(width * (c.times ?? 1), c.color ? colorRef(c.color) : stroke);
       // (an ellipse in perspective, or a part of a circle: as the points round it)
       if (c.arc || (c.squash != null && c.squash < 1)) {
         const pts = points(circlePoints(c, 48));
@@ -804,11 +805,13 @@ function draw(
     if (!letters.length) return;
     const wayOn = (i: number) => (letters[i + 1]?.at ?? places[places.length - 1]) - letters[i].at;
     const { height, color } = run;
-    const named = as?.face ?? run.family;
+    // (a weight between regular and bold by its face's own family: a program told of a family knows its bold and italic alone)
+    const set = as?.face ? { family: as.face, bold: isHeavy(run) } : familyAndBold(run.family, run);
+    const named = set.family;
     const charset = as?.charset ?? ANY_CHARSET;
     const face = named.slice(0, 31);
     const italic = !!run.italic;
-    const bold = !!run.bold;
+    const bold = set.bold;
     const key = `${height}${italic ? " italic" : ""}${bold ? " bold" : ""}${named === family ? "" : ` ${named}`}${charset === ANY_CHARSET ? "" : ` ${charset}`}`;
     let h = fonts.get(key);
     if (h == null) {

@@ -6,10 +6,10 @@ import { FRAME_ORDER, pageAt } from "../utils/page";
 import { isPinch, scrollsAlong, wheelReader, zoomTaken } from "../../../../lib/input/wheel";
 import { useEditor, useEditorStore } from "../store";
 import { lookedAt } from "../store/lookedAt";
-import { setViewPanning, letViewGoalGo, stopViewGoal, pressMovedUnder, setPressMovedUnder, tookMovedUnderPointer, tookViewRelaid, viewDriven, viewGoalOf } from "./viewGoal";
+import { evenWay, setViewPanning, letViewGoalGo, stopViewGoal, pressMovedUnder, setPressMovedUnder, tookMovedUnderPointer, tookViewRelaid, viewDriven, viewGoalOf, type ViewGoal } from "./viewGoal";
 import { PageHtmlLayer } from "./coverLayer";
 import { beganOnPage, PAGE_TOUCH, pageTouches, touchBegins } from "./pageTouches";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { glideSpeed, recentMoves, type Move } from "../../../../lib/input/glide";
 import { fingersStep, makesPinch, pinchedView, type Pt } from "../../../../lib/input/pinch";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -88,6 +88,8 @@ export function PanZoom2D() {
     new THREE.Vector2((camera as any).position.x, (camera as any).position.y)
   );
   // how fast the view glides on after a drag, in world units a second; and the drag's latest moves
+  // the way to a goal gone to evenly (viewGoal `evenly`), from where the view stood as it was set
+  const even = useRef<{ goal: ViewGoal; on: ReturnType<typeof evenWay> } | null>(null);
   const vel = useRef(new THREE.Vector2(0, 0));
   const recent = useRef<{ t: number; dx: number; dy: number }[]>([]);
   // how far the wheel has yet to zoom, by the log of the ratio
@@ -726,11 +728,13 @@ export function PanZoom2D() {
       // (in step with the column, which takes it there: ./coverLayer)
       invalidate();
     } else if (goal && !dragging.current) {
-      const d = Math.min(dt, 1 / 20);
-      const zoom = Math.exp(follow(Math.log(cam.zoom || 1), Math.log(goal.zoom), d, TAU.move));
-      const x = follow(pos.current.x, goal.x, d, TAU.move);
-      const y = follow(pos.current.y, goal.y, d, TAU.move);
-      const there = Math.abs(Math.log(zoom / goal.zoom)) < 1e-3 && Math.hypot(goal.x - x, goal.y - y) * zoom < 0.25;
+      const d = frameStep(dt);
+      if (goal.evenly && even.current?.goal !== goal) even.current = { goal, on: evenWay({ zoom: cam.zoom || 1, x: pos.current.x, y: pos.current.y }, goal) };
+      const evenly = goal.evenly ? even.current!.on(dt) : null;
+      const zoom = evenly?.zoom ?? Math.exp(follow(Math.log(cam.zoom || 1), Math.log(goal.zoom), d, TAU.move));
+      const x = evenly?.x ?? follow(pos.current.x, goal.x, d, TAU.move);
+      const y = evenly?.y ?? follow(pos.current.y, goal.y, d, TAU.move);
+      const there = evenly?.there ?? (Math.abs(Math.log(zoom / goal.zoom)) < 1e-3 && Math.hypot(goal.x - x, goal.y - y) * zoom < 0.25);
       cam.zoom = there ? goal.zoom : zoom;
       cam.updateProjectionMatrix?.();
       pos.current.set(there ? goal.x : x, there ? goal.y : y);

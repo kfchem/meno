@@ -56,6 +56,7 @@ import { DURATION, EASE } from "../../ui/theme/motion";
 import { forgetFiles, giveFiles } from "../../ui/views/files";
 import { arrivedAt } from "../../ui/views/onItsWay";
 import { openable, workspaceIn } from "../../ui/views/openFile";
+import { facesDeclared } from "./faces";
 import { pictureOf } from "./picture";
 
 /** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
@@ -158,11 +159,7 @@ function ready(): Promise<unknown> {
   if (!begun) {
     pagesSeenThrough();
     setPlatform({ ...browserPage(), clipboard: clip, storage: null, window: talkWindow(() => inFront) });
-    for (const [style, file] of [
-      ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
-      ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
-    ] as const)
-      document.fonts.add(new FontFace("IBM Plex Sans", `url("${file.href}")`, { display: "block", weight: "500", style }));
+    facesDeclared();
     begun = loadAppSettings();
   }
   return begun;
@@ -317,7 +314,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   giveHost(store, host);
   let said: string | null = null;
   try {
-    // (a file: opened as a tab is with one, seen whole)
+    // (a file: opened as a tab is with one - a structure's as large as one pasted, a saved workspace seen whole)
     if (given && "file" in given) {
       const { text, name = "", bytes } = given.file;
       const saved = workspaceIn(name, bytes ?? new TextEncoder().encode(text));
@@ -325,7 +322,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       else openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
       // (Save suggests its name)
       if (name) store.getState().markOpenedOver(name);
-      store.getState().requestFit();
+      if (saved) store.getState().requestFit();
     }
     // (shown once all of what it was given can be: nothing of it comes later)
     await allThere(doc.getState(), partsHere(parts));

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { act, useLayoutEffect } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
+import { DURATION, TAU } from "../../../theme/motion";
 import SelectionShade2D from "./SelectionShade2D";
 import { SELECTION_SHADE } from "./selectionShade";
 import type { Model } from "../store/types";
@@ -113,6 +114,37 @@ async function shade(props: Props) {
   return { discs, tints, committed, frame, again };
 }
 
+describe("the shade of what is selected where it stands", () => {
+  it("is one step on in its first frame, in and out, however late that comes: each part by its own way", async () => {
+    const full = new THREE.Color(SELECTION_SHADE);
+    const none = { shown: two(1), atoms: new Set<number>(), bonds: new Set<number>() };
+    const w = await shade(none);
+    const levels = () => w.tints().map((c) => (1 - c[0]) / (1 - full.r));
+    /** A step of 1/60 s, of what is left of a way. */
+    const STEP = 1 - Math.exp(-1 / 60 / TAU.quick);
+    for (let i = 0; i < 5; i++) await w.frame();
+    await w.again({ ...none, atoms: new Set([1]) });
+    // (a frame that took 40 ms, the most of it before anything was selected)
+    await w.frame(0.04);
+    expect(levels()[0]).toBeCloseTo(STEP, 4);
+    // (the next as long as it is: a way lasts as long on a slow machine)
+    await w.frame(0.04);
+    const on = 1 - (1 - STEP) * Math.exp(-0.04 / TAU.quick);
+    expect(levels()[0]).toBeCloseTo(on, 4);
+    // (another selected with it: its first step, the first one's next)
+    await w.again({ ...none, atoms: new Set([1, 2]) });
+    await w.frame(0.04);
+    expect(levels()[1]).toBeCloseTo(STEP, 4);
+    expect(levels()[0]).toBeGreaterThan(on);
+    for (let i = 0; i < 60; i++) await w.frame();
+    expect(levels()).toEqual([1, 1].map((v) => expect.closeTo(v, 6)));
+    // (and let go: evenly, by the same share in each frame)
+    await w.again(none);
+    await w.frame(0.04);
+    expect(levels()).toEqual([1, 1].map((v) => expect.closeTo(v - 1 / 60 / DURATION.quick, 4)));
+  });
+});
+
 describe("the shade of a structure coming into view", () => {
   it("is as strong as the structure is drawn: at a quarter of its size, half way from the page's white to its shade", async () => {
     const { tints, frame } = await shade({ shown: two(0.25), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.25], [2, 0.25]]) });
@@ -152,6 +184,25 @@ describe("the shade of a structure coming into view", () => {
     await leaving.again({ shown: two(0.5), atoms: new Set(), bonds: new Set(), sizes: new Map([[1, 0.5], [2, 0.5]]), gone: new Set([1, 2]) });
     await leaving.frame();
     expect(leaving.discs()).toHaveLength(0);
+  });
+  it("of atoms deleted while the drawing goes over goes as they do: with them into the atom that stays, as strong as there is way left, and in no time of its own", async () => {
+    const { discs, tints, frame, again } = await shade({ shown: two(1), atoms: new Set([1, 2]), bonds: new Set([3]) });
+    for (let i = 0; i < 90; i++) await frame();
+    const full = new THREE.Color(SELECTION_SHADE);
+    const strength = () => tints().map((c) => (1 - c[0]) / (1 - full.r));
+    expect(strength()).toEqual([expect.closeTo(1, 4), expect.closeTo(1, 4)]);
+    // (the second drawn back into the first, which is no longer selected: that one's shade goes as any let go)
+    const left = { atoms: [two(1).atoms[0]], bonds: [] } as unknown as Model;
+    for (const e of [0.2, 0.6]) {
+      await again({ shown: left, atoms: new Set(), bonds: new Set(), goes: { e, at: new Map([[2, { x: 1.3 * (1 - e), y: 0.75 * (1 - e), into: 1 }]]) } });
+      expect(discs()[1].x).toBeCloseTo(1.3 * (1 - e), 3);
+      expect(strength()[1]).toBeCloseTo(1 - e, 4);
+      const before = strength()[1];
+      await frame(0.05);
+      expect(strength()[strength().length - 1]).toBeCloseTo(before, 4);
+    }
+    await again({ shown: left, atoms: new Set(), bonds: new Set() });
+    expect(discs().filter((d) => d.x > 0.1)).toEqual([]);
   });
   it("of a structure that has left the page goes in the commit that takes its last step off the drawing: not a frame on its own after its lines", async () => {
     const leaving = await shade({ shown: two(0.13), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.13], [2, 0.13]]), gone: new Set([1, 2]) });

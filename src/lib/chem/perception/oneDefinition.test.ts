@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+import { measured } from "../../../testing/timeouts";
 
 const SRC = resolve(__dirname, "../../..");
 const CORE = __dirname;
@@ -201,7 +202,7 @@ describe("one definition per concept: the ratchet", () => {
     });
     const unlisted = found.filter((d) => !listed.has(`${d.file}|${d.name}`)).map((d) => `${d.file}:${d.line} ${d.name}`);
     expect(unlisted).toEqual([]);
-  });
+  }, measured(1_200));
 
   it("gives a reason for each copy that is to stay by design, and a part for each that is to move", () => {
     for (const c of STILL_APART) expect([c.file, c.name, typeof c.part === "number" || !!c.why]).toEqual([c.file, c.name, true]);

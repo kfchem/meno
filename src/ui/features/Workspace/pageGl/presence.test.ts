@@ -10,7 +10,7 @@ describe("what WebGL draws, coming and going", () => {
     expect(presenceAt(first.get("a")!, 1000)).toBe(1);
     const next = presentAt(first, [a, b], 2000);
     expect(presenceAt(next.get("b")!, 2000)).toBe(0);
-    expect(presenceAt(next.get("b")!, 2000 + FADE_MS / 2)).toBeGreaterThan(0.5);
+    expect(presenceAt(next.get("b")!, 2000 + FADE_MS / 2)).toBeCloseTo(0.5, 6);
     expect(presenceAt(next.get("b")!, 2000 + FADE_MS)).toBe(1);
     expect(fading(next, 2000 + FADE_MS / 2)).toBe(true);
     expect(fading(next, 2000 + FADE_MS)).toBe(false);

@@ -13,7 +13,9 @@ import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, type AtomChem, type SgroupMark } from "../../../lib/chem/molecule";
 import { placedAbbreviation } from "../../../lib/chem/abbreviationPlace";
 import { ligandTyped } from "../../../lib/chem/labelOnBonds";
-import type { GroupStructure } from "../../../lib/chem/ligands";
+import { sameStructure, type GroupStructure } from "../../../lib/chem/ligands";
+import { abbreviationStructure } from "../../../lib/chem/abbreviations";
+import { chargedLabel } from "../../../lib/chem/chargedLabel";
 import { pairKept } from "../../../lib/chem/perception/lentBond";
 import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/biopolymer";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
@@ -59,6 +61,7 @@ import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/
 import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
 import type { Superposition } from "../../../lib/chem/superpose";
 import { ARROW_CLEAR, inArrowReach, onArrowMiddle, wordsSet, type WordsMark } from "../../../lib/chem/captions";
+import { weightSet } from "../../../lib/chem/labelFonts";
 import { labelSetOf, type LabelWeight } from "../../../lib/chem/layout2d";
 import { isBox, isFilled, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
@@ -97,7 +100,7 @@ import { asBold, expandAbbreviation, type LabelDrawnOut, type WrittenAsLabel } f
 
 // (what laying a structure out edits a drawing by, and an empty page, each in a file of its own that reaches no store and no shell)
 export { endpointsHeld } from "./chem/endpointsHeld";
-export { expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./chem/labelsWritten";
+export { branchDrawnOut, expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./chem/labelsWritten";
 export { relayout, type Relayout } from "./chem/relayout";
 export { emptyWorkspaceDocument } from "./emptyDocument";
 
@@ -249,6 +252,9 @@ export function isBlankDocument(doc: PageHeld): boolean {
   );
 }
 
+/** Whether nothing is seen on its page: it holds nothing (`isBlankDocument`), or only what is not on the page itself - a text read in the column alone. A file brought there is fitted, as a canvas opens; anywhere else it is shown where it went. */
+export const nothingOnPage = (doc: PageHeld): boolean => isBlankDocument({ ...doc, texts: doc.texts?.filter((t) => t.at), textsLost: [] });
+
 let pages = 0;
 /** A page's id, new (`pageId`). */
 export const newPageId = (): number => ++pages;
@@ -393,15 +399,19 @@ export function setLabelSides(doc: WorkspaceDocument, ids: Iterable<number>, sid
   return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
 }
 
-/** `doc` with the labels of the atoms `ids` set bold - or, `weight` null, regular again: a look alone (store/types `Atom.weight`; docs/EDITOR-2D.md, *Label weight*). */
+/** `doc` with the labels of the atoms `ids` set bold - or, `weight` null, regular: a look alone (store/types `Atom.weight`; docs/EDITOR-2D.md, *Label weight*). One that comes to what the style sets labels at holds none of its own. */
 export function setLabelWeight(doc: WorkspaceDocument, ids: Iterable<number>, weight: LabelWeight | null): WorkspaceDocument {
   const these = new Set(ids);
+  const { fontFamily, labelWeight } = styleOf(doc.style);
+  // (with the style's own weight the heaviest there is, its labels are the bold ones: lib/chem/labelFonts `weightSet`)
+  const styled = weightSet(fontFamily, labelWeight) === weightSet(fontFamily, labelWeight, "bold") ? "bold" : "regular";
+  const wanted = weight ?? "regular";
   let changed = false;
   const atoms = doc.model.atoms.map((a) => {
-    if (!these.has(a.id) || (a.weight ?? null) === weight) return a;
+    if (!these.has(a.id) || (a.weight ?? styled) === wanted) return a;
     changed = true;
     const { weight: _was, ...rest } = a;
-    return weight ? { ...rest, weight } : rest;
+    return wanted === styled ? rest : { ...rest, weight: wanted };
   });
   return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
 }
@@ -1039,6 +1049,24 @@ export function setAtomChemistry(
   // (another element or group on a drawing with depth can make a centre, open: projections/shownByPlace)
   const other = was.el !== chem.el || was.isotope !== chem.isotope || was.abbrev !== chem.abbrev;
   return { ...doc, model: other ? centresChangedShown(model, doc.model, id) : model };
+}
+
+/**
+ * Atom `id` with one charge more or less (`step`), as + and - give it: a complete label on one single bond as the ion a chemist means by
+ * it, CO2H as CO2- and CH2NH2 as CH2NH3+ (lib/chem/chargedLabel); any other atom, and a group held otherwise than its label reads, with
+ * the charge at the atom itself.
+ */
+export function chargeStepped(doc: WorkspaceDocument, id: number, step: 1 | -1): WorkspaceDocument {
+  const atom = doc.model.atoms.find((a) => a.id === id);
+  if (!atom) return doc;
+  const { abbrev, ...bare } = atom;
+  const bonds = atom.charge || atom.radical ? [] : doc.model.bonds.filter((b) => b.a === id || b.b === id || b.endpoints?.includes(id));
+  const single = bonds.length === 1 && bonds[0].order === 1 && !bonds[0].endpoints;
+  const own = abbrev && single ? abbreviationStructure(atom.el) : null;
+  // (held as its label reads: atoms, bonds and where it is attached, however it is laid out)
+  const held = abbrev && { atoms: abbrev.atoms, bonds: abbrev.bonds.map(({ a1, a2, order }) => ({ a1, a2, order })), attach: abbrev.attach };
+  const ion = single && (!held || (own && sameStructure(own, held))) ? chargedLabel(atom.el, step) : null;
+  return ion ? setAtomChemistry(doc, id, { ...bare, el: ion }) : setAtomChemistry(doc, id, { ...atom, charge: (atom.charge ?? 0) + step });
 }
 
 /**

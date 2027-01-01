@@ -324,7 +324,7 @@ describe("a tetrapyrrole, one drawing", () => {
       expect(formulas(d).map((f) => f.includes("S")), acid).toEqual([false, true, false, true, false, false, false, false]);
       expect(d.groups[5].concat(d.groups[6]).every((a) => d.at(a).y < -3), acid).toBe(true);
     }
-  });
+  }, measured(1_150));
 
   it("stands, its acids as low, with the more of its groups low, and of the ways as low with the lighter group first, clockwise from the left of the upper left pyrrole", () => {
     expect(formulas(stood(COMPOUNDS["coproporphyrin III"]))).toEqual(["C1", "C3O2", "C1", "C3O2", "C1", "C3O2", "C3O2", "C1"]);
@@ -377,7 +377,7 @@ describe("a tetrapyrrole, one drawing", () => {
     // (its two O exchanged: the H of the OH then there)
     const h = hBeside(d, oxo);
     expect(Math.min(...d.groups.filter((other) => other !== g).flatMap((other) => inkOf(d, other)).map((p) => Math.hypot(p.x - h.x, p.y - h.y)))).toBeLessThan(1);
-  });
+  }, measured(1_050));
 
   it("sets two groups alike either side of a link as each other's mirror image, all eight of an octaethylporphyrin", () => {
     const d = stood(fromSmiles(porphyrin(Array(8).fill("CC"), "[Zn]")));

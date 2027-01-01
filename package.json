@@ -1,7 +1,7 @@
 {
   "name": "meno",
   "private": true,
-  "version": "0.1.38",
+  "version": "0.1.39",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-troika.mjs && node scripts/patch-three-react.mjs",
@@ -36,6 +36,7 @@
     "browser-ground": "tsx scripts/browser/ground.ts",
     "browser-looked": "tsx scripts/browser/looked.ts",
     "browser-examples": "tsx scripts/browser/examples.ts",
+    "browser-package": "tsx scripts/browser/package.ts",
     "web-sizes": "tsx scripts/web/sizes.ts",
     "page-rest": "tsx scripts/page/rest.ts",
     "site-structures": "vitest run --config scripts/site/structures.config.ts",

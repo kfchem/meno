@@ -51,9 +51,9 @@ describe("a label that is a molecule by itself", () => {
 });
 
 describe("N2+", () => {
-  it("on a carbon is the diazonium, one charge, on the N bonded; bonded to nothing or with no charge, words", () => {
+  it("on a carbon is the diazonium, one charge, on the N bonded; bonded to nothing, words with their charge; with no charge, words", () => {
     expect(typed("N2+", [1])).toMatchObject({ el: "N2", charge: 1, smiles: "[N+](C)#N", formula: "CH3N2+" });
-    expect(typed("N2+").smiles).toBe("*");
+    expect(typed("N2+").smiles).toBe("[*+]");
     expect(typed("N2", [1]).smiles).toBe("*C");
     // (an ion of one atom is what it was)
     expect(typed("Ca2+")).toMatchObject({ el: "Ca", charge: 2 });

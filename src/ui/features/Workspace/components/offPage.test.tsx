@@ -24,6 +24,8 @@ import WarmShaders3D from "./WarmShaders3D";
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 vi.mock("../utils/occlusions", async (actual) => ({ ...(await actual<object>()), askOcclusion: () => new Promise(() => undefined) }));
 vi.mock("../../../fonts/typefaces", async (actual) => ({ ...(await actual<object>()), useLabelFontUrl: () => "typeface.woff" }));
+// (none set ahead: what is kept is asked here, not what is made ready while the page is idle)
+vi.mock("./lettersAhead", () => ({ setAhead: () => () => undefined }));
 // (the letters set at once, as a square a ray would meet)
 vi.mock("./textBatch", async () => {
   const three = await import("three");
@@ -167,11 +169,11 @@ describe("what is kept only for its shaders", () => {
     expect(took).not.toHaveBeenCalled();
   });
 
-  it("is all here, and is kept no other way: what the page compiles beside it is the layer of other conformers, which is drawn", () => {
+  it("is all here, and is kept no other way: what the page compiles beside it is the layer of other conformers and a molecule's surface, which are drawn", () => {
     const files = import.meta.glob<string>(["./*.ts", "./*.tsx", "../pageGl/*.ts", "../pageGl/*.tsx", "../Workspace.tsx", "!./*.test.tsx", "!./*.test.ts"], { eager: true, query: "?raw", import: "default" });
     const holding = (what: RegExp) => Object.entries(files).flatMap(([path, text]) => (what.test(text) ? [path.slice(path.lastIndexOf("/") + 1)] : [])).sort();
     expect(Object.keys(files).length).toBeGreaterThan(100);
     expect(holding(/<OffPage\b/)).toEqual(Object.keys(KEPT).sort());
-    expect(holding(/\.compile(Async)?\(/)).toEqual(["OffPage.tsx", "Overlay3D.tsx"]);
+    expect(holding(/\.compile(Async)?\(/)).toEqual(["OffPage.tsx", "Overlay3D.tsx", "Surface3D.tsx"]);
   });
 });

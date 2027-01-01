@@ -7,7 +7,7 @@
  */
 import { findInText, firstFrom } from "../../../../lib/text/find";
 import { selFrom, selTo } from "../../../../lib/text/editing";
-import { follow, TAU } from "../../../theme/motion";
+import { follow, TAU, frameStep } from "../../../theme/motion";
 import { columnText, markdownReaderOf, showsSource } from "../../TextEditor/columnText";
 import { LINE_PX, xAt } from "../../TextEditor/linePictures";
 import { PAD_PX } from "../../TextEditor/editor";
@@ -148,7 +148,7 @@ function ease(view: Scroller, to: number): void {
   const step = (t: number) => {
     // (moved by another hand meanwhile: left to it)
     if (view.scrollTop !== now) return;
-    const next = follow(now, to, Math.min(Math.max(0, t - last) / 1000, 1 / 20), TAU.quick);
+    const next = follow(now, to, frameStep((t - last) / 1000), TAU.quick);
     last = t;
     const want = Math.abs(next - to) < 0.5 ? to : next;
     view.scrollTo(want);

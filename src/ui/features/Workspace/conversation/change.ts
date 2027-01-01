@@ -24,8 +24,14 @@ import { KINDS, type StepKind } from "../workflow/kinds";
 import { addStep as stepAdded } from "../workflow/model";
 import { partsBounds } from "../workflow/parts";
 import { inScope, nameRead, NOT_A_NAME, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
+import { isReactionSmiles } from "../../../../lib/chem/reactionSmiles";
+import { character } from "../../../../lib/chem/smilesError";
+import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import { readSmiles, SmilesError, smilesErrorSaid } from "../../../../lib/chem/smiles";
-import { NOT_LAID_OUT, ownSmilesPlaced } from "../chem/fromSmiles";
+import { NOT_LAID_OUT, ownSmilesPlaced, smilesByPlugin, smilesDrawing, type SmilesLaidOut } from "../chem/fromSmiles";
+import { fragmentsHolding } from "../chem/pieces";
+import { reactionDrawing, type ReactionDrawn } from "../chem/reactionDrawn";
+import { asCameSaid, withoutStereoOpen } from "../chem/openSaid";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { freeOrbitals } from "../../../../lib/chem/relation";
@@ -335,28 +341,43 @@ const str = (args: Record<string, unknown>, k: string) => (typeof args[k] === "s
 // ---- put: a thing that is not there, put down inside the frame ----
 
 /**
- * A structure drawn from a SMILES (`put`, "structure"), read by Meno's own reader and placed as a SMILES typed is - laid out once, through
+ * A structure drawn from a SMILES (`put`, "structure"), by the plugin chosen for it where there is one, its refusal in its words
+ * (chem/fromSmiles `smilesByPlugin`), else read by Meno's own reader and placed as a SMILES typed is - laid out once, through
  * the one door, every group drawn out, its sugars as the page's style draws them (chem/fromSmiles `ownSmilesPlaced`); refused, "It could
  * not be laid out", where Meno's layout cannot make it: where it goes, after the scheme's last piece, on its line - a product after its
  * arrow - where that lies inside the frame; else where there is room; else refused. It waits on the layout, made off the drawing's thread:
  * where the page changed meanwhile, the turn refuses it, as any plan.
  */
 export async function planStructure(page: WorkspaceDocument, scope: Scope, smiles: string): Promise<Planned<Model>> {
+  if (isReactionSmiles(smiles)) return planReaction(page, scope, smiles);
   let notShown: string[];
-  try {
-    // (a SMILES Meno does not read, said as the person is told, with the place: "... joins no atom. (character 2)")
-    const read = readSmiles(smiles);
-    if (!read.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
-    notShown = read.notShown.map((n) => n.said);
-  } catch (e) {
-    return { ok: false, why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
-  }
   let drawn: Model;
+  let by: SmilesLaidOut | null;
   try {
-    drawn = await ownSmilesPlaced(smiles, styleOf(page.style));
+    by = await smilesByPlugin(smiles, styleOf(page.style));
   } catch (e) {
-    console.warn("Meno's engine could not lay the SMILES out", e);
-    return { ok: false, why: NOT_LAID_OUT.replace(/\.$/, "") };
+    return { ok: false, why: (e instanceof Error ? e.message : String(e)).replace(/\.$/, "") };
+  }
+  if (by) {
+    if (!by.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
+    const came = asCameSaid(by);
+    notShown = came ? [came.replace(/\.$/, "").replace(/^D/, "d")] : [];
+    drawn = withoutStereoOpen(by);
+  } else {
+    try {
+      // (a SMILES Meno does not read, said as the person is told, with the place: "... joins no atom. (character 2)")
+      const read = readSmiles(smiles);
+      if (!read.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
+      notShown = read.notShown.map((n) => n.said);
+    } catch (e) {
+      return { ok: false, why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
+    }
+    try {
+      drawn = await ownSmilesPlaced(smiles, styleOf(page.style));
+    } catch (e) {
+      console.warn("Meno's engine could not lay the SMILES out", e);
+      return { ok: false, why: NOT_LAID_OUT.replace(/\.$/, "") };
+    }
   }
   // (its box as drawn, labels and all - and where its middle lies in it, as a paste centres it on its atoms)
   const box = inkBox(drawn, styleOf(page.style));
@@ -371,6 +392,37 @@ export async function planStructure(page: WorkspaceDocument, scope: Scope, smile
   if (notShown.length) NOT_SHOWN.set(plan, notShown);
   return { ok: true, plan };
 }
+
+/** A reaction SMILES (`put`, "structure") as the scheme it is when pasted (chem/reactionDrawn): on a line of its own where the frame has one clear, or in the first clear room. */
+async function planReaction(page: WorkspaceDocument, scope: Scope, smiles: string): Promise<Planned<Model>> {
+  const style = styleOf(page.style);
+  let drawn: ReactionDrawn;
+  try {
+    drawn = (await reactionDrawing(smiles, smilesDrawing, { style, block: false }))!;
+  } catch (e) {
+    const at = e instanceof SmilesNotRead ? ` (${character(e.at)})` : "";
+    return { ok: false, why: (e instanceof Error ? e.message : String(e)).replace(/\.$/, "") + at };
+  }
+  const { compounds, unshown, ...scheme } = drawn;
+  const ink = inkBox(drawn, style);
+  const ends = scheme.arrows!.flatMap((a) => Object.values(arrowEnds(a)));
+  const box = { x0: Math.min(ink.x0, ...ends.map((p) => p.x)), x1: Math.max(ink.x1, ...ends.map((p) => p.x)), y0: Math.min(ink.y0, ...ends.map((p) => p.y)), y1: Math.max(ink.y1, ...ends.map((p) => p.y)) };
+  const [w, h] = [box.x1 - box.x0, box.y1 - box.y0];
+  // (a line clear across the whole frame, so that neither it nor the scheme there is reads as a step of the other)
+  const frame = frameOf(page, scope);
+  const row = clearSpot(page, frame, frame.x1 - frame.x0 - 2 * MARGIN - 1e-6, h);
+  const spot = row.clear && w <= frame.x1 - frame.x0 - 2 * MARGIN ? { at: { x: frame.x0 + MARGIN + w / 2, y: row.at.y }, clear: true } : clearSpot(page, frame, w, h);
+  if (!spot.clear) return { ok: false, why: NO_ROOM };
+  const [dx, dy] = [spot.at.x - (box.x0 + box.x1) / 2, spot.at.y - (box.y0 + box.y1) / 2];
+  const moved = <T extends { x: number; y: number }>(t: T): T => ({ ...t, x: t.x + dx, y: t.y + dy });
+  const plan = { ...scheme, atoms: scheme.atoms.map(moved), arrows: scheme.arrows!.map(moved), ...(scheme.pluses ? { pluses: scheme.pluses.map(moved) } : {}) };
+  if (unshown?.length) NOT_SHOWN.set(plan, unshown.map((x) => x.replace(/\.$/, "")));
+  SIDES.set(plan, compounds);
+  return { ok: true, plan };
+}
+
+/** A reaction put down (`planReaction`): each side's compounds by their atoms' ids in its plan. */
+const SIDES = new WeakMap<Model, ReactionDrawn["compounds"]>();
 
 /** What a structure's SMILES marks that its drawing does not show (lib/chem/smiles `notShown`: a trigonal bipyramid's arrangement, an octahedron's hand), by its plan. */
 const NOT_SHOWN = new WeakMap<Model, string[]>();
@@ -391,6 +443,14 @@ export function makeStructure(d: () => WorkspaceDocument, calls: PageCalls, plac
   const put = new Set(ids.values());
   const lit = { atoms: [...put], bonds: d().model.bonds.filter((b) => put.has(b.a) && put.has(b.b)).map((b) => b.id) };
   const notShown = NOT_SHOWN.get(placed);
+  const sides = SIDES.get(placed);
+  if (sides) {
+    // (a reaction: its structures by their names, side by side - a salt's ions each its own -, and its arrow)
+    const { arrows, model } = d();
+    const named = (compounds: readonly number[][]) => compounds.flatMap((c) => fragmentsHolding(model, c.map((id) => ids.get(id)!)).map((f) => seenId("structure", Math.min(...f))));
+    const reaction = { arrow: seenId("arrow", arrows[arrows.length - 1].id), reactants: named(sides.reactants), agents: named(sides.agents), products: named(sides.products) };
+    return { ok: true, value: { id: seenId("structure", first), atoms, reaction, ...(notShown ? { notShown } : {}) }, lit };
+  }
   return { ok: true, value: { id: seenId("structure", first), atoms, ...(notShown ? { notShown } : {}) }, lit };
 }
 

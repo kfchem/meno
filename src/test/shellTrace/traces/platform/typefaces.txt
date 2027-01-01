@@ -1,3 +1,3 @@
 font_families {}
 font_file {"family":"Georgia"}
-font_file {"family":"Georgia","bold":true,"italic":false}
+font_file {"family":"Georgia","weight":700,"italic":false}

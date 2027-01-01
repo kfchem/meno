@@ -5,14 +5,16 @@
  * fails as it starts. workers.test.ts holds the list to the workers the sources start.
  */
 import { readFileSync } from "node:fs";
+import { minimiseAsked } from "../../src/lib/calc/minimiseWork";
 import { menoAnswer } from "../../src/lib/calc/menoReads";
 import { pack } from "../../src/lib/calc/packed";
+import { floatsText } from "../../src/lib/calc/results";
 import { constitutionKey, type IdentityInput } from "../../src/lib/chem/identity";
 import { hydrogensByShape, type ShapedAtom } from "../../src/lib/chem/hydrogensByShape";
-import { openDeciding } from "../../src/lib/chem/isomers";
 import { freeOfCage } from "../../src/lib/chem/perception/projection/cageWords";
 import { mapOnto, mapReaction } from "../../src/lib/chem/reactionMap";
 import { sn2 } from "../../src/lib/chem/reactionMap.fixtures";
+import { stereoIn3d } from "../../src/lib/chem/stereoIn3d";
 import { superposedEach } from "../../src/lib/chem/superpose";
 import { molecule, moved, ring } from "../../src/lib/chem/superpose.fixtures";
 import { menoFileBytes } from "../../src/lib/doc/menoFile";
@@ -25,8 +27,10 @@ import type { Box, PageObject } from "../../src/lib/pdf/figures";
 import type { PageText } from "../../src/lib/pdf/text";
 import { cipAnswersOf, cipJobsOf } from "../../src/ui/features/Workspace/chem/cipMarks";
 import { RoundsSeen } from "../../src/ui/features/Workspace/chem/conformerRounds";
+import { countedOf } from "../../src/ui/features/Workspace/chem/countedOf";
 import { formulaRead } from "../../src/ui/features/Workspace/chem/formulaRead";
 import { Growing, roundSent, roundTaken, type ShownWith } from "../../src/ui/features/Workspace/chem/growing";
+import { patternPlaces, type PatternAsked } from "../../src/ui/features/Workspace/chem/patternPlaces";
 import { identityInputOf, identityOfDrawn } from "../../src/ui/features/Workspace/chem/identityOf";
 import { asThePageShows } from "../../src/ui/features/Workspace/chem/pageConformers";
 import { CHLOROETHANE, chloroethane, roundOf } from "../../src/ui/features/Workspace/chem/testdata/turnedConformers";
@@ -34,7 +38,9 @@ import { rewritten } from "../../src/ui/features/Workspace/conversation/rewriteD
 import { sharedAsked, sharedIn } from "../../src/ui/features/Workspace/utils/atomsShared";
 import { pictureResult } from "../../src/ui/features/Workspace/utils/figures";
 import page from "../../src/ui/features/Workspace/utils/fixtures/lens-scope-page.json";
-import { isosurface } from "../../src/ui/features/Workspace/utils/isosurface";
+import type { MeshGrid } from "../../src/ui/features/Workspace/utils/isosurface";
+import { kept, Ways } from "../../src/ui/features/Workspace/utils/surfaceWay";
+import type { SurfaceQuestion } from "../../src/ui/features/Workspace/utils/surfaceWorker";
 import { occlusionOf } from "../../src/ui/features/Workspace/utils/occlusion3d";
 import { drawnFromSmiles } from "../../src/ui/features/Workspace/utils/smilesDrawn";
 import { figureRead } from "../../src/ui/features/Workspace/utils/structuresRead";
@@ -52,6 +58,8 @@ const ALANINE = "C[C@H](N)C(=O)O";
 /** Butan-2-ol with nothing said of its stereocentre. */
 const OPEN_BUTANOL = "CC(O)CC";
 const NORBORNANE = "C1CC2CCC1C2";
+/** Where a carboxylic acid is found in alanine drawn. */
+const ALANINE_ASKED: PatternAsked = { smarts: "C(=O)[OX2;H1]", page: 1, model: drawnFromSmiles(ALANINE), molecules: [] };
 const input = (smiles: string): IdentityInput => identityInputOf(drawnFromSmiles(smiles)).input;
 
 /** Ethanol's heavy atoms, in angstroms. */
@@ -59,6 +67,12 @@ const ETHANOL: { atoms: ShapedAtom[]; bonds: { a1: number; a2: number; order: nu
   atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "C", x: 1.52, y: 0, z: 0 }, { el: "O", x: 2.0, y: 1.34, z: 0 }],
   bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }],
 };
+/** Bromochlorofluoromethane, one of its two hands, in angstroms. */
+const CHFCLBR: Parameters<typeof stereoIn3d> = [
+  ["C", "H", "F", "Cl", "Br"].map((el) => ({ el })),
+  [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })),
+  [0, 0, 0, 0.63, 0.63, 0.63, -0.79, -0.79, 0.79, -1.01, 1.01, -1.01, 1.12, -1.12, -1.12],
+];
 const WATER_XYZ = "3\nwater\nO 0 0 0.117\nH 0 0.757 -0.469\nH 0 -0.757 -0.469\n";
 /** Chloroethane's methyl turned by 60 degrees and by none, the first the lower. */
 const TURNED = { frames: [chloroethane([60, 180, 300]), chloroethane([0, 120, 240])], energies: [-539.1, -539.095] };
@@ -69,7 +83,7 @@ const PLAIN = { open: { drawn: { atoms: [], bonds: [] }, configured: { atoms: {}
 const sphere = () => {
   const values = new Float32Array(9 ** 3);
   for (let i = 0; i < values.length; i++) values[i] = Math.hypot(Math.floor(i / 81) - 4, (Math.floor(i / 9) % 9) - 4, (i % 9) - 4);
-  return { values, counts: [9, 9, 9], origin: [-4, -4, -4], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } as Parameters<typeof isosurface>[0];
+  return { values, counts: [9, 9, 9], origin: [-4, -4, -4], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } as MeshGrid;
 };
 
 /** The question of each, by its file's name before `Worker.ts`. */
@@ -87,6 +101,13 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     const asked = { kind: "xyz", op: "read", name: "water.xyz", text: WATER_XYZ } as const;
     return { sent: [asked], answer: { ok: true, result: pack(menoAnswer(asked)).packed } };
   },
+  minimise: () => {
+    const asked = { restraints: [], field: "MMFF94", steps: 500 } as const;
+    const water = { ...asked, atoms: [{ el: "O" }, { el: "H" }, { el: "H" }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }], xyz: [0, 0, 0.117, 0, 0.757, -0.469, 0, -0.757, -0.469] };
+    // (one the field asked for has nothing for, done by the other: a silver ion on the middle of ethylene's double bond)
+    const silver = { ...asked, atoms: [{ el: "Ag", charge: 1 }, ...["C", "C", "H", "H", "H", "H"].map((el) => ({ el }))], bonds: [[1, 2, 2], [1, 3, 1], [1, 4, 1], [2, 5, 1], [2, 6, 1]].map(([a1, a2, order]) => ({ a1, a2, order })), centres: [{ metal: 0, atoms: [1, 2] }], xyz: [0, 0, 2.3, 0.67, 0, 0, -0.67, 0, 0, 1.24, 0.93, -0.1, 1.24, -0.93, -0.1, -1.24, 0.93, -0.1, -1.24, -0.93, -0.1] };
+    return { sent: [water, silver], answers: 2, answer: { ok: true, said: minimiseAsked(silver) } };
+  },
   cageTip: () => {
     const { atoms, bonds } = drawingOf(drawnFromSmiles(NORBORNANE));
     return { sent: [{ atoms, bonds }], answer: { ok: true, free: freeOfCage(atoms, bonds) } };
@@ -100,7 +121,11 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     const { atoms, bonds } = CHLOROETHANE;
     return { sent: [{ atoms, bonds, xyz: Float64Array.from(TURNED.frames.flat()) }], answer: { ok: true, are: measuredOf({ atoms, bonds, frames: TURNED.frames }) } };
   },
-  deciding: () => ({ sent: [{ input: input(OPEN_BUTANOL), until: Date.now() + 600_000 }], answer: { ok: true, deciding: openDeciding(input(OPEN_BUTANOL)) } }),
+  deciding: () => {
+    // (which open places decide, and - where groups are given, here none - the stereoisomers themselves)
+    const asked = { input: input(OPEN_BUTANOL), until: Date.now() + 600_000 };
+    return { sent: [asked, { ...asked, groups: [] }], answers: 2, answer: { ok: true, counted: countedOf(asked.input, []) } };
+  },
   decode: () => {
     const png = new Uint8Array(bytes(GIBBERELLIC_PNG));
     const [width, height] = [16, 20].map((at) => new DataView(png.buffer).getUint32(at));
@@ -167,6 +192,8 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     const { atoms, bonds } = CHLOROETHANE;
     return { sent: [{ kind: "start", atoms, bonds, window: 5 }, { kind: "add", ...TURNED }], answer: { kind: "added", fresh: new RoundsSeen(atoms, bonds, 5).add(TURNED.frames, TURNED.energies) } };
   },
+  pattern: () => ({ sent: [{ asked: ALANINE_ASKED }], answer: { ok: true, found: patternPlaces(ALANINE_ASKED) } }),
+  stereo: () => ({ sent: [{ asked: CHFCLBR }], answer: { ok: true, stereo: stereoIn3d(...CHFCLBR) } }),
   // (a page Meno drew, its words invented, with four structures and their numbers)
   structures: () => {
     const text: PageText = { codes: Uint32Array.from(page.text.codes), boxes: Float32Array.from(page.text.boxes), bold: Uint8Array.from(page.text.bold) };
@@ -178,7 +205,13 @@ export const WORKERS: Readonly<Record<string, () => Asked>> = {
     const job = { moves: [moved(stays)], stays };
     return { sent: [{ job }], answer: { answer: superposedEach(job.moves, job.stays) } };
   },
-  surface: () => ({ sent: [{ grid: 1, data: sphere(), iso: 2.5, signed: false }], answer: { ok: true, plus: isosurface(sphere(), 2.5, 1), minus: null } }),
+  surface: () => {
+    const { values, ...place } = sphere();
+    // (on its way from one value to another, as the page asks for each frame of it)
+    const at = (iso: number) => ({ grid: 1, iso, signed: false });
+    const { seen, sent, pair, look }: SurfaceQuestion = { seen: { was: at(2.5), is: at(3.5), e: 0.5 }, sent: [{ id: 1, data: { ...place, text: floatsText(values as Float32Array) } }], pair: { plus: [1, 0.5, 0], minus: [0, 0.5, 1] }, look: [0, 0, -1] };
+    return { sent: [{ seen, sent, pair, look }], answer: { ok: true, drawn: new Ways<number>(() => kept(sphere())).drawn(seen, pair, look) } };
+  },
 };
 
 type Written = null | boolean | number | string | Written[] | { [name: string]: Written };

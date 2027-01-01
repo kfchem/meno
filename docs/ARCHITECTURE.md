@@ -209,7 +209,7 @@ that shows it has the style's typeface itself, or the reader's nearest stands in
 
 What it takes stands in files the app takes too, under `src/ui/features/Workspace`:
 `chem/smilesLaidOut.ts` (a SMILES laid out through the one door; the app's
-`chem/fromSmiles.ts` adds the plugin's drawing, where one is at hand),
+`chem/fromSmiles.ts` adds the plugin's drawing, where one was chosen),
 `utils/ctfileDrawn.ts` (a file's atoms where they are) and `flatLayout.ts` (the
 picture; the app's `drawingLayout.ts` hands in what lays molecules in 3D out).
 Where a page holds a molecule in 3D or a sheet of text, how much room each takes of
@@ -374,7 +374,8 @@ browser refuses, the copy then kept for a paste on this page alone.
 `npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
 the app's build: ES modules, with the typefaces beside them, each found from where
 the module is, and the licences of all it holds (docs/RELEASING.md, *Third-party
-notices*). It comes in parts, each fetched when something given needs it:
+notices*), and what makes the folder a package (*The package for web pages*
+there). It comes in parts, each fetched when something given needs it:
 
 - the element (`element.ts`, `faces.ts`): attributes, what is shown, faults in a
   sentence. No chemistry and no drawing.
@@ -396,7 +397,21 @@ page's own thread. The drawing is the same in all three. A policy that asks for 
 types (`require-trusted-types-for 'script'`) lets neither a picture be read into the page
 nor a worker be made: no structure is shown under one, and the mark says what the browser
 said. The app does not look:
-it starts its workers as it always did.
+it starts its workers as it always did. The workers of what edits are not asked:
+where the files stand on another site than the page, which a browser can tell
+beforehand, the build has each started from a line made in the page
+(`workersFromAnywhere`, vite.workers.ts).
+
+A site that is built imports the package in a script of its own, and its build takes
+the files apart: it takes a worker by its address for one file, and copies it without
+what it imports. So the package holds the element twice. What a page asks for by a
+`<script>` is the set told here; what a build takes by the package's `exports` is in
+`bundled/` (`forBundlers`, vite.web.config.ts), of the same modules, with every
+worker whole, a module, and every address written `new URL("x.js", import.meta.url)`
+(`addressesWritten`). A worker that may start another names it in the same way.
+The typefaces and the licences are there once, for both. A worker in `bundled/` is
+not started from a line made in the page: a build knows one by `new Worker` of the
+browser's own, so its files have to stand on the page's own site.
 
 The app's build bundles each worker whole, by itself. Here the worker is one more
 entry of the same modules (`vite.web.config.ts`): a module worker imports as a page
@@ -416,8 +431,11 @@ browser-element` works the built element in a page that is not Meno's
 
 A typeface declared inside an element's own root is not taken by browsers, so the
 faces are made by script and added to the document's set (`faces.ts`), once, under
-their own names. Added, a face is fetched only when a letter asks for it: the
-italic for italics, the Japanese one for Japanese letters. A drawing is shown once
+their own names, for the picture and for the page where it is edited alike. There is
+one for each weight a label can be set in - regular, medium, semibold and bold, each
+with its italic - of the same face as the app's (`faces.test.ts`). Added, a face is
+fetched only when a letter asks for it: the italic for italics, the medium for a
+drawing in the style Slides, the Japanese one for Japanese letters. A drawing is shown once
 its faces are there. Meno's colours are held on the element, not on the page.
 
 With a `name` the element is a field of the form around it (a form-associated
@@ -724,7 +742,8 @@ another time is not there with any.
   has none. The page keeps its last copy whole besides, one for
   every element whether looked at or edited, known again by its words and
   the size of its picture, so a paste on the same page needs nothing of the browser
-  but that. A paste's key is held until the browser's own paste event tells what is
+  but that. A paste into another element while something is still being copied takes
+  what is copied. A paste's key is held until the browser's own paste event tells what is
   pasted, for which it asks no leave; one that tells nothing within 300 ms, and the
   menu's Paste, read the clipboard, for which it may ask. Where the browser refuses a
   copy, the words and the record go by a copy event, or stay on this page alone, and
@@ -1038,6 +1057,7 @@ src/
                           and on Windows by it. Everything the layout runs takes these, and no ** (ownMath.sq, ownMath.powInt); eslint
                           (sameEverywhere) and src/lib/layout/sameEverywhere.test.ts hold it, `npm run layout-engines` measures it on a
                           Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
+  lib/chem/reactionSmiles.ts a reaction SMILES read into its compounds, side by side (docs/FILE-IO.md, *A reaction SMILES*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
   lib/chem/atomOrder.ts   two geometries of one compound listed in two atom orders: which atom of one is which of the other, by bonds and by
                           where they stand, or why it is not certain (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*)
@@ -1058,6 +1078,21 @@ src/
                           name, THP): what a reference to a label's H's is kept by
   lib/chem/cip/           R/S and E/Z by Meno's own reading of the CIP rules: prepare.ts (the 1966 conventions), digraph.ts,
                           rank.ts (rules 1a to 5), in3d.ts (a molecule in 3D's) - docs/CIP.md; on the drawing by Workspace/chem/cipMarks (cipWorker.ts)
+  lib/chem/names/         a compound's name read by the 2013 IUPAC rules: the one table of words, and every structure a name can be - docs/NAMES.md
+  lib/chem/forcefield/mmff/  MMFF94 and MMFF94s (Halgren, J. Comput. Chem. 1996, 17, 490 to 641; 1999, 20, 720): every atom's type and charge, every term's numbers, the energy and its gradient; nothing in the
+                          app calls it. molecule.ts puts a nitro group, an N-oxide, an azide and a sulfilimine in one form, however drawn; rings.ts says which rings the field's types take as aromatic (of five and
+                          six, six pi electrons; used for the types alone, never shown: Meno's own rule is perception/aromatic.ts); types.ts gives each atom its symbolic type by its neighbours, then what an
+                          aromatic ring makes of it, a hydrogen its own by the atom it is on, and the numeric type of each, or says in words why an atom has none; charges.ts shares each formal charge, adds the bond
+                          charge increments, and names the bonds whose increment the tables do not list and the field's rule made. tables/index.ts reads the field's tables, which are in tables/text as numbers and
+                          type names. Three readings are the tables', where the paper's list of types leaves a choice or says otherwise: a hydrazone's N-N=C nitrogen has an amine's type, since the field lists bonds
+                          between those two types; a phosphonamide's nitrogen has a type of its own only on a phosphorus with two end oxygens; an amide's nitrogen on a sulfone is a sulfonamide's. A type depends on
+                          how a cation or an anion is drawn where the forms are not alike: an aminopyridinium drawn with its charge on the amine, an amidinium drawn through a C=C.
+                          parameters.ts looks up the numbers of every bond, angle, stretch-bend, out-of-plane centre, torsion and pair, by the types and then by the plainer types that stand for them, and says at which
+                          level each was found; rules.ts makes what the tables have not (an angle's size and force constant, a torsion, a bond, by published radii and electronegativities). A bond the rule has no known strength for, between
+                          two halogens, is refused, its atoms named. terms.ts holds the terms on flat typed arrays, energy and gradient in one pass and nothing
+                          made in a call; index.ts puts them together as a field with `energy(x, g)` and `parts(x)`, the variant and the dielectric its options. Read from the tables where the text is silent or says
+                          otherwise: a torsion has the class of a single bond beside it only about a single bond that is not aromatic, and the class of a ring of five only where no bond gives it another; a ring of four
+                          with a bond across it is two rings of three; an atom whose type has four neighbours has no out-of-plane term with three; sulfur's V in the torsion rule is 0.48; a bond's length by rule has nothing taken off, and no part for multiple bonds at a hydrogen.
   lib/chem/perception/    the core of what the chemistry reads of a structure (one definition per concept): graph.ts (the graph the core
                           reads), facts.ts (a graph's neighbours, bonds, pieces and rings, worked out once per graph object), rings.ts (the smallest set of smallest rings, every ring alike in size to one - `ringsAlike`, which `Facts.everyRing` gives for one ring system on its first asking, the same rings whatever the order of the atoms - and what two rings share: spiro, fused, bridged - `sharesThreeAtoms`, the one test of two rings bridged), cages.ts (whether rings are bridged as a set, whether a ring system is a cage and which part of one is its cage core - read from every smallest set of its rings - and a cage's atoms whose configurations are tied, with the sizes they are read at named once: the one answer the layout, the stereo count, the CIP and the UI ask), aromatic.ts (Meno's rule for an aromatic ring: an atom's pi electrons, counted 4n + 2 by ring and by pair of rings fused at a bond; its count of an atom's pi electrons, charge and all, is the one lib/chem/aromaticSides takes for a five-ring drawn as aromatic), elements.ts (what kind of element: the metals, the elements that are none, and each set a reader takes, under its name), faceOn.ts (a ring, a chain or an alkene bound to a metal face-on, and what the metal takes of its atoms' valence: the one answer the hydrogens, the block a plugin is asked with and the over-bond rule ask; and which of its atoms' hydrogens the drawing leaves open, and which C=C it reads as an alkyne's complex, for *Check structures*), plainPair.ts (a plain line that holds a donor's pair - a ring's carbene carbon on a transition metal, an adduct of a boron or an aluminium - counted as the arrow it stands for: the one answer the hydrogens, the labels, the files and the over-bond rule ask), hydrogens.ts (an atom's hydrogens that are no atoms of their own, counted once - hydrogenCounts, an aromatic bond by its Kekulé order - the valence they are counted against, and Meno's other valence tables side by side, each under its name - a formula's, a label's, a carrier's, OpenSMILES's, and the lone pair's and the CIP's valence electrons - each imported back by the file whose table it is; lib/chem/molecule re-exports the count), acyls.ts (an acyl carbon and its kind, read from what it is bound to, never a name: an acid, an ester, an anhydride, an amide, a carbamate, a carbonate, a urea, a thioester, an acyl halide, a ketone, an aldehyde, with the atom of its double bond - an O, or the S or N of a thioamide's or an amidine's - and whether it is in a ring; `Facts.acyls` gives it on its first asking, and `isAcidCarbonyl` is the one test of an acid's carbonyl the layout asks), residues.ts (at a peptide's alpha carbon, the neighbour that carries the backbone on: what the layout grows a peptide by), steroids.ts (the steroid skeletons of a structure, each of its seventeen carbons at its locant and C-18 and C-19, read from locantParents.ts's cyclopenta[a]phenanthrene: what the layout sets a steroid's frame by, `Facts.steroids`), ringPairs.ts (two ring systems on one bond, the only two of their piece, and the principal one of them by the graphical rules' four steps - more rings, larger rings, more multiple bonds, more heteroatoms: what the layout sets at the lower left of the other), macrolactones.ts (the rings of twelve or more with an ester in them, each ring numbered from each ester's carbonyl carbon away from its ring O: what the layout lays a macrolide's ester on the left by, and reads which way its ring runs by where two drawings score alike), skeletonParents.ts (the parent skeletons whose way of lying is a fact of the skeleton, not a rule - ingenane, saxitoxin, artemisinin, gibberellane, one line each: where a structure has one, found by the graph alone, its atom at each locant, and which of its parts lies at the left, which to the right rising so many degrees, and which below: what the layout sets the frame of a bridged or compact polycycle by), kekule.ts (Kekulé orders for aromatic bonds; lib/chem/kekulize re-exports them), fold.ts (the one test of a plain hydrogen, plainHydrogen, and the one fold of them into the atoms they are on, hydrogensFolded, its configuration carried; lib/chem/identity re-exports the fold), chalcogenEnds.ts (the end chalcogens on P, As, Sb, S, Se and Te as identity compares them: the uncharged form, and the ends of one centre sharing their double bonds, charges and - within one element - hydrogens), donorEnds.ts (the like donors of a delocalised ligand on a metal, or on a main-group atom of six bonds, as identity compares them: an acetylacetonate's two oxygens one kind, whichever is drawn with the double bond), flatRings.ts (the rings a structure holds flat and its aromatic atoms as drawn, by aromatic.ts's rule: what a conformer search, what a structure leaves open and the lone-pair rule ask; lib/chem/aromaticity and lib/chem/conformersSought re-export them), stereo/units.ts (where a structure can carry a configuration and carries none, and identity's fill of each that sets nothing - filledIn; lib/chem/identity imports it back and re-exports it), stereo/candidates.ts (Meno's candidates by shape: every atom and bond that can carry a configuration, whether it carries one or not, each with why, and why not for a place asked that cannot - centres of four groups and of three with a lone pair, double bonds, runs of cumulated double bonds, axes the drawing states; the drawing's reader, stereo/from2d, reads a configuration only where it puts a centre), stereo/open.ts (which candidates are open - none read, and one would say something - and which read are stated, with what a centre's bonds and hydrogen are for its marks: the one answer, `openIn`, asked by identity's `placesOpen` by the input's atoms, and by stereo/from2d with nothing read for which end of a hashed or bold line is a stereocentre; docs/CIP.md, *Open places*), stereo/movingCN.ts (the C=N bonds whose E/Z is none of their own, with why; lib/chem/stereoOpen re-exports it), stereo/from3d.ts (a configuration read from atoms' places in space - a centre's sense, a double bond's side, an allene's axis and an odd cumulene's cis or trans - by stereo/geometry, each under its reader's named tolerance; lib/chem/stereoOpen re-exports `configuredFrom`, and the CIP's reading of a molecule in 3D reads its runs here), stereo/lonePairs.ts (which atoms of three keep a configuration by their lone pair - Meno's rule, with its known answers - the one test of a double bond's end as trigonal-planar, trigonalEnd, and the other callers' lists of atoms with a lone pair, each under its name; lib/chem/lonePairCentres re-exports the rule), stereo/types.ts (the
                           types for a centre, a double bond, an axis and an odd cumulene), stereo/from2d.ts (the reader of a drawing's
@@ -1067,19 +1102,55 @@ src/
                           tetrahedron's free corners; the layout imports them back), polyhedral.ts (how the donors of a centre of five or six stand, by the corners of its shape), shapeDrawn.ts (that, read from a drawing's wedges), ringAxis.ts (a lone six-ring that is its piece's parent, its one pair of opposite atoms that both carry a group, the end on top and the ring atom whose principal group is to the right: what the layout stands the ring upright by), symmetry.ts (a structure's symmetry classes,
                           its orbits under the automorphisms found, and its canonical ranks and text: the one refinement and search,
                           which identity and the layout's own orders (lib/layout/canonical) take; a drawing of several molecules searched with what each says of itself, so that
-                          like ones are not tried against each other, the text the same), parts.ts (a drawing's parts - its molecules and ions - each as a structure of its own). Two rules, each kept by a test: it imports nothing of the layout's,
+                          like ones are not tried against each other, the text the same; and atoms alike on one atom, a CH2's hydrogens written as atoms, known to be, so that none is tried), parts.ts (a drawing's parts - its molecules and ions - each as a structure of its own). Two rules, each kept by a test: it imports nothing of the layout's,
                           the UI's or any other lib/chem file but the element table, and of the rest of lib nothing but lib/ownMath, arithmetic as pure as it is (boundary.test.ts), and a concept it is to define
                           has no new copy outside it (oneDefinition.test.ts: the copies still standing are listed, each with the part
                           that moves it, and the list only shrinks). The layout and the rest of lib/chem import from it, never the reverse.
   lib/scene/              gltf.ts: a scene written as glTF 2.0, for a renderer; shapes.ts: the ball and stick it is made of (docs/RENDER.md)
   utils/structureParsers  parseSDF (V2000/V3000), parseXYZ (multi-frame, distance-based bonds)
   utils/importers         readMoleculesFromText, RXN grouping/layout, EditorModel conversion
+  lib/chem/forcefield/    a molecule brought to its lowest energy from where it is, in any field that gives its energy and gradient at given places: MMFF94's and MMFF94s's in mmff/, UFF's in uff/, asked by the step *Minimise with restraints* (lib/calc/minimisers, WORKFLOWS.md) through fieldFor.ts alone. lbfgs.ts is the
+                          minimiser (limited-memory BFGS, numbers in and out) and lineSearch.ts its step (the Wolfe conditions; by the slope alone where the value's change is lost in rounding). It ends where no part of the
+                          gradient is over 1e-4 kcal/mol/A - measured with a molecular force field, places are then within 0.001 A of where a limit a thousand times smaller leaves them, a tenth of what Meno calls the
+                          same conformer - or says why not: out of steps, stopped, no lower place found, no energy at the start. restraints.ts adds a distance, an angle or a dihedral held by a strength, as an entry's
+                          restraints state it (lib/entry.ts); settle.ts puts these together, leaves the places of fixed atoms out of what is varied, moves every other coordinate by up to 0.001 A first, so that a start of
+                          perfect symmetry does not come to rest at the top of a pass, and gives nothing of a higher energy than it was given. That the end is a minimum is not checked. stereoKept.ts names each
+                          centre, double bond, allene and cumulene that is no longer as asked, by Meno's own reading in 3D: a field does not hold them.
   lib/chem/perception/projection/  the solids the projection tools draw and read (pure geometry, bond length 1): solids.ts - the ideal chair and its flip, boat,
                           half-chair, envelope, Haworth ring, Newman pair, rings fused on a chair - and views.ts - the standard views, the textbook's
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
+  lib/chem/forcefield/    the energy of a molecule at given places, and its gradient. field.ts is what every force field gives, MMFF94 and UFF alike: made for a molecule, it says in
+                          words what it cannot do, and for which atoms (`refused`), and what it took in place of something it has not (`told`), and gives the energy with its gradient, as a minimiser takes it, and the
+                          energy by kind of term: a caller asks whichever is chosen in one way. uff/ is the
+                          Universal Force Field (Rappe and others, J. Am. Chem. Soc. 1992, 114, 10024): table.ts, its atom types and barriers, electronegativities.ts, those in print, types.ts, an atom's type and a
+                          bond's order by the core's own perception, parameters.ts, each term's numbers by the paper's equations, terms.ts, the terms and their gradients, index.ts, `uff`. Where the paper's
+                          words leave a choice, or an equation does not give its printed results, the reading that gives them is taken and said at its place. A double bond that is more than its sulfur's or phosphorus's valence is of order 3, and a nitro group's or a carboxylate's end atoms are resonant, as in the lengths the field's authors calculated. It has no charges, as it was fitted. It
+                          refuses only what is no structure (an R group, a dummy atom); what it has nothing in print for stands in, and is told. A bond of an element whose electronegativity is not in print - every
+                          metal but the alkali ones, and boron - is as long as the caller says (`lengths`); else, for boron and the main groups, as ../singleLength.ts has it (published radii and electronegativities,
+                          the one place for both fields), and for a metal's bonds, and whole double and triple ones, as the core's covalent radii have it. bound.ts finds a ring or chain bound to a metal through all its
+                          atoms, from a star or from a bond to each: every atom is held at one distance from the metal, the star in their middle, and the ring takes the place of as many bonds as it lends pairs. An atom
+                          with more bonds than any type has, or a metal whose only type has another shape, has the angles of types.ts `Round`: a line, a square at d8, a tetrahedron, an octahedron, or its bonds as far
+                          apart as they can be. A main-group atom below the second period with five or more places for its bonds and its own pairs of electrons stands as a trigonal bipyramid or an octahedron with the
+                          pairs' places left free - a seesaw, a T, a square pyramid, a square - and its most electronegative atoms across from each other. The bonds beside a pair lean from it, by one number
+                          for each angstrom the ligand is smaller than the atom, set by seven molecules measured in the gas (iodine pentafluoride's are at 83 degrees, 82 measured); two pairs and five bonds are a flat pentagon, one pair and six
+                          bonds an octahedron opened at one face where the atom has room for the pair, as xenon and iodine have among fluorines, and a regular one where it has not. A metal in the plane of a porphyrin's or a salen's four atoms is a
+                          square whatever its electrons, and two atoms of one small ring on it are at a right angle. A radical carbon of three neighbours is flat. An element past lawrencium has the numbers of the one above it, a pair lent to boron or its like is half a bond. What a field of this kind does not know: the lengthening of a
+                          d9 octahedron, the influence of one ligand on the one across from it, and a metal's spin state: a d8 metal of four bonds is a square, but nickel(II) goes by its donors, as
+                          complexes are measured - a tetrahedron where two or more are halides and the others amines, oxygen donors or triarylphosphines, or where all four are single thiolates, else a square; those with one alkyl on each phosphorus are found as
+                          both and taken as square - and which it was taken as is told. Where three metals, or two and the atom that bridges them, are bonded each to the others, their lengths say the angles. Six donors of one small macrocycle on a large metal, as gadolinium, reach no octahedron. A
+                          trigonal atom in a ring of three or four is pushed far by its angle term, which has its lowest energy at 120 degrees only and nothing in the paper for such a ring. fieldFor.ts is the one entry
+                          for a caller: the field chosen, or, where it refuses, UFF for the whole molecule and never two in one, with the name of the one used and why. lib/calc/minimiseWork.ts asks it, and nothing else in the app asks `mmff` or `uff` itself.
+  lib/chem/conformers3d/  places in space for a structure from the distances its bonds allow, every configuration asked of it held: the first half of a structure in 3D, which needs no force
+                          field, and nothing in the app calls it yet. bounds.ts - the least and the most two atoms may be apart, by lengths and angles its caller gives - smooth.ts, those bounds by
+                          the triangle inequality, random.ts, a stream of numbers for each try, embed.ts, places from distances in four dimensions, errorFunction.ts, how far places are from what is asked,
+                          with its gradient, minimise.ts, a small minimiser for it, shape.ts, what lies flat, stereoHeld.ts, the configurations as volumes and as the core's readers read them back - and
+                          tries.ts, the entry: `readyFor` a structure with its hydrogens as atoms, then `tries`, which hands each back as it is made and counts why others were thrown away; a try whose distances come
+                          to nothing starts again from places at random, and says so. canBeMade.ts - whether a stereoisomer can stand in 3D: yes, with places; no, and which bridgeheads or double bond its rings
+                          refuse; or not settled, and why. The two ends of cumulated double bonds are asked for at the end of a try (stereoHeld.ts `runsStand`), and are to be asked for again after a force field, which
+                          does not hold them. Pure: it makes no worker, and a try depends on its seed, draw and index alone, so workers can share them out in any way.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,
@@ -1231,7 +1302,8 @@ scripts/figure/draw, scripts/figure/still, scripts/document
   own, by what it is (`ui/views/openFile`, `lib/io/kinds`), told to the tab
   so that it is not asked again: in place of the tab in front if that is a
   canvas nothing is drawn on (`REPLACE_TAB`). A structure from an Office
-  document opens the same way, as Meno's own record.
+  document opens the same way, as Meno's own record; the document gone, its
+  tab closes, or stays as its own file's (docs/FILE-IO.md, *Save and Export*).
 - **Closing the last tab quits Meno.** Cmd+W (Ctrl+W on Windows and Linux)
   closes the tab in front, as its × does, asking what the × asks, and nothing
   while a question is asked (`lib/doc/closeTab`). On a Mac it is an item of the
@@ -1674,9 +1746,20 @@ moves together, in the same time and the same way.
   go to is laid out once, and between it and the one they leave each line,
   shape, cap and label goes with the atoms it is drawn by
   (`utils/layoutOnWay.ts`, by whose each is: `Whose`, lib/chem/layout2d).
-  What only one of the two has - a double bond's second line that changes
-  sides, a wedge - fades out or in (`Layout.faint`). The first frame is the
-  drawing they leave and the last the one laid out, to the digit.
+  What only one of the two has goes by its shape (`utils/bondShapes.ts`): a
+  line parts from the nearest of its bond, closes onto it, or slides over to
+  the next bond, and a bond drawn as another kind is carried from the outline
+  of the one to that of the other, piece by piece; its marks on the way are of
+  the way alone. Only a fill and a highlight fade (`Layout.faint`); what
+  is not there at a moment is in none of its lists. The first frame is the
+  drawing they
+  leave and the last the one laid out, to the digit. The same way is gone
+  where no atom moves and a structure is only drawn otherwise - an order, a
+  wedge, a colour, a ring's circle or fill (docs/LOOK.md, *Motion*): laid
+  out once at the change, whatever its size, and `DrawnLayout.end` is that
+  drawing meanwhile, which is what is hit. Its first step is drawn as it is
+  changed, so that the frame of the input is drawn once, and only the bonds
+  that are drawn otherwise are gone through.
   A layer of many parts - shapes, writing by hand, words on the page - has
   one frame callback for them all (`components/partFrames.ts`): a part has
   work at each frame (`usePartFrame`) only while something of it moves - a
@@ -1796,7 +1879,9 @@ kept for one kind of job goes by one rule, written once
 | `chem/identityWorker.ts` | a structure's identity, its constitution's key, a cage's labels | 60 s | who asked left; what is only shown: nobody read it for 3 s | a table's cell says so; a record is kept by its drawing; the structure is the same as no other |
 | `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
 | `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* that structure changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
-| `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
+| `chem/decidingWorker.ts` | which open places decide; a structure's stereoisomers | 3 s for a paste; the step's *Time for one*, else 60 s | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
+| `chem/patternWorker.ts` | where a pattern typed in the field is found on the page | 30 s | the text changed, the field closed | no row offers it |
+| `workflow/stereoWorker.ts` | which stereoisomer each entry of a step is | 20 s each | - | that entry is said not to be read, and why |
 | `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
 | `projections/cageTipWorker.ts` | which corners of a cage are free, for the pointer's tip | 10 s | the pointer elsewhere | no tip |
@@ -1807,6 +1892,7 @@ kept for one kind of job goes by one rule, written once
 | `lib/pdf/decodeWorker.ts` | a tile of a PDF's page | 10 s | - | that one tile is decoded on the drawing thread: a page is never left without its pictures |
 | `lib/doc/menoFileWorker.ts` | the workspace file written | 5 min | - | the save fails, saying why; the file on disk as it was |
 | `lib/calc/builtinWorker.ts` | a calculation's output read | 10 min | - | the reading fails, saying why |
+| `lib/calc/minimiseWorker.ts` | a molecule minimised by Meno's own step, one to a worker, several workers (`minimisers.ts`) | 10 min | - | that molecule goes out of *Failed*, saying why |
 | `lib/text/grammarWorker.ts` | a plugin's grammar tried | 5 s | - | the text is shown without colours |
 | `chem/atomMapWorker.ts`, `chem/productsMapWorker.ts`, `chem/roundsWorker.ts`, `chem/growingWorker.ts`, `workflow/enumerateWorker.ts` | a step's or a card's own work | none | its step stopped, its card closed: the worker ended with it | the step or card says why |
 
@@ -1991,9 +2077,13 @@ What is left before the editor counts as finished, and in what order, is in
   open - which of its open places decide, told by the symmetry of the whole -
   is worked out once it is there, in a worker of its own
   (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
-  said then (`utils/opensSaid.ts`). A molecule in 3D of more than 150 atoms is
+  said then (`utils/opensSaid.ts`). A structure's stereoisomers are counted in
+  the same worker. A molecule in 3D of more than 150 atoms is
   read as a formula in a worker too (`chem/formulaReadWorker.ts`, asked through
-  `chem/formulaReadOff.ts`). Every such worker goes by one rule: *Work off
+  `chem/formulaReadOff.ts`), and which stereoisomer each entry of a step is in
+  another (`workflow/stereoWorker.ts`, asked through `workflow/stereoOff.ts`) -
+  as is, where a plugin was chosen to tell it, what its answer may leave out.
+  Every such worker goes by one rule: *Work off
   the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything
@@ -2595,10 +2685,22 @@ the kinds the plugins here or on offer online (their catalogue entries'
   (`utils/surfaces.ts`, `surfaceWorker.ts`) for the surface at the value:
   marching cubes over axes that may lean (`utils/isosurface.ts`, three.js's
   tables), each point's normal down the values' slope; the grid sent once,
-  the value as often as it changes, one at a time, the last value asked
-  for winning. Placed about the shown frame's centre, as the atoms are; in
+  its values as the text they came in, which the worker reads, so that the
+  page's thread does not; the value as often as it changes, one at a time,
+  the last value asked for winning. Placed about the shown frame's centre, as the atoms are; in
   the 3D style's two colours (`surfacePlus`, `surfaceMinus`; at first a
-  muted blue and orange), seen through, fading in and out. Both phases
+  muted blue and orange), seen through. It goes from one value, grid or
+  colouring to the next by its shape (`utils/surfaceShape.ts`; LOOK.md,
+  *Motion*), each frame a surface the worker works out for it
+  (`utils/surfaceWay.ts`): the question says what was seen, what it is to be
+  and how far it is gone, and the answer is as it is drawn - coloured, its
+  triangles in order for the way it is looked along - so that the page's
+  thread has only to hand it to the graphics card. Steps are asked for one at
+  a time, at most two ahead of their frames; where one takes longer than a
+  frame they are fewer. On the way a grid has at most 96 points a side or as
+  many in all (`MOST_ON_THE_WAY`: more, and every second or third is taken);
+  at rest it is whole. Grids of other boxes or points are mixed on the new
+  one's points, over both boxes. Both phases
   are one mesh, each point coloured by its phase, its triangles drawn in
   one go from the farthest to the nearest as seen (`utils/backToFront.ts`,
   a counting sort by depth), put in order again only as the molecule turns:
@@ -2628,9 +2730,9 @@ A drawn structure made in 3D (`Workspace/chem/make3d.ts`, stage 2 of
 docs/WORKSPACE.md): what its drawing leaves open is Meno's to say
 (`chem/openStereo`, on Meno's candidates read from the structure's own
 blocks - chem/menoIsomers, foundation part 13), and Meno counts its
-stereoisomers (lib/chem/isomers `isomersOf`); `stereoisomers` makes each,
-given whole, or says it cannot be made in 3D - a structure with AND or OR
-groups, its halves, as the toolkit turns them; `conformers` makes each stereoisomer asked for
+stereoisomers (lib/chem/isomers `isomersOf`; with AND or OR groups, its
+halves, `isomersOfGroups`) - or a plugin chosen in Settings to find them does,
+alone (`stereoisomers`, each tried in 3D); `conformers` makes each stereoisomer asked for
 (ETKDG, half the tries free of its rules for torsions, then MMFF94 or UFF,
 on every core - a metal complex held as Meno
 works it out, `lib/chem/metalHolds.ts`, sent as `holds`: its bonds
@@ -2680,9 +2782,8 @@ face it is on in 3D (`chem/facesDrawn` `facesInSpace`); it says whether it found
 `conformers` gives of a drawing, those with the metal on the face drawn
 are kept (`chem/facesMade`). A formula is drawn without it:
 Meno reads the molecule itself (`lib/chem/drawingFrom3d`), and asks
-`drawing_of` only where its own reading does not settle the bonds'
-orders or its engine refuses the layout, and the plugin is at hand
-(`chem/make3d` `formulaOf`). Its reading takes a bond to the middle of a
+`drawing_of` only of a plugin chosen for that, which then reads it alone
+(`chem/make3d` `formulaOf`, `lib/roles/chosen`). Meno's reading takes a bond to the middle of a
 ring as one to each of the ring's atoms, and either way the layout is given
 the faces the molecule's places show: a drawing with a metal on the other
 face is never taken. Which atom of the drawing each atom of the

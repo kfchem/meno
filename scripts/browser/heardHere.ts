@@ -5,9 +5,10 @@
  * What came of each is read from the file the element saves.
  */
 import type { Page } from "../figure/still/browser";
-import { CTRL, handsOn, rest, type At } from "./hands";
+import { CTRL, draggedOn, handsOn, type At } from "./hands";
 import { inkIn } from "./ink";
-import { came, until } from "./served";
+import { nothingFor, rest } from "./pace";
+import { came, once, until } from "./served";
 
 type Read = (bytes: Uint8Array) => Record<string, unknown>;
 type Things = { captions?: { text: string; x: number; y: number }[]; arrows?: { x: number; y: number; length: number }[]; relations?: unknown[]; inks?: { strokes: { points: unknown[] }[] }[]; [kind: string]: unknown };
@@ -16,7 +17,7 @@ type Things = { captions?: { text: string; x: number; y: number }[]; arrows?: { 
 const PX = 32 / 3;
 
 export async function heardHere(page: Page, url: string, read: Read, held: (what: string, holds: boolean) => void): Promise<void> {
-  const { has, mouse, press, type, enter, pressOn, put, catchFiles, saved } = handsOn(page);
+  const { has, mouse, press, type, enter, placed, pressOn, put, catchFiles, saved } = handsOn(page);
   let box = { x: 0, y: 0, width: 0, height: 0 };
   /** The site's page, opened anew. */
   const begun = async () => {
@@ -40,9 +41,10 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
   const icon = (name: string) => pressOn("heard", `"${name}" of Quick Add`, iconOf(name));
   const drag = async (from: At, to: At, more: object = {}, between?: () => Promise<void>, upAt = to) => {
     await mouse("mouseMoved", from, more);
-    await mouse("mousePressed", from, { button: "left", buttons: 1, clickCount: 1, ...more });
+    const by = (i: number): At => ({ x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 });
+    await draggedOn(page, from, [by(1)], more);
     for (let i = 1; i <= 8; i++) {
-      await mouse("mouseMoved", { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 }, { button: "left", buttons: 1, ...more });
+      if (i > 1) await mouse("mouseMoved", by(i), { button: "left", buttons: 1, ...more });
       await rest(20);
     }
     await between?.();
@@ -56,8 +58,7 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
   const aside = { x: box.x + 90, y: box.y + 60 };
   await press(aside, "left", 2);
   await until("Quick Add", () => has("heard", `!!${iconOf("Text")}`));
-  await rest(400);
-  await mouse("mouseMoved", await page.evaluate<At>(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(((root) => ${iconOf("Text")})(document.getElementById("heard").shadowRoot).getBoundingClientRect())`));
+  await mouse("mouseMoved", await placed("heard", "Text", iconOf("Text")));
   held("an icon rested on says its name", await came(() => has("heard", `[...root.querySelectorAll("[role=tooltip]")].some((t) => t.textContent === "Text")`), 5000));
 
   // ---- words, put down by a press, typed, and pressed among
@@ -73,7 +74,7 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
   await type("x ");
   await press({ x: box.x + 40, y: box.y + box.height - 40 });
   await rest(300);
-  const kept = await onPage();
+  const kept = await once(onPage, ({ captions }) => captions?.length === 1 && captions[0].text === "x reflux");
   held(`words are typed where a press put them, and a press among them puts the caret there (${JSON.stringify(kept.captions?.map((c) => c.text))})`, kept.captions?.length === 1 && kept.captions[0].text === "x reflux");
 
   // ---- a bond's key, the pointer on it
@@ -93,17 +94,16 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
   await rest(300);
   for (const end of [left(), right()]) {
     await press(end);
-    // (two presses, no double-click)
-    await rest(700);
+    // (two presses, no double-click: so far apart whatever the pace)
+    await nothingFor(700);
   }
-  const arrows = await onPage();
+  const arrows = await once(onPage, ({ relations }) => relations?.length === 1);
   held(`an electron-pushing arrow is drawn from the atom pressed to the next one pressed (${JSON.stringify(arrows.relations ?? null)})`, arrows.relations?.length === 1);
 
   // ---- a pen
   await ethane();
   await drag({ x: box.x + 60, y: box.y + 60 }, { x: box.x + 160, y: box.y + 110 }, { pointerType: "pen", force: 0.5 });
-  await rest(500);
-  const written = await onPage();
+  const written = await once(onPage, ({ inks }) => inks?.length === 1);
   held(`a pen writes on the page (${JSON.stringify(written.inks?.map((k) => k.strokes.map((s) => s.points.length)) ?? null)})`, written.inks?.length === 1);
 
   // ---- an arrow drawn longer by its end; and longer and back again, which is no step to undo
@@ -127,7 +127,6 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
   });
   await rest(900);
   await drag(first, { x: first.x + 50, y: first.y });
-  await rest(700);
   const longer = await arrow();
   const end = endOf(longer);
   await drag(end, { x: end.x + 50, y: end.y }, {}, async () => {
@@ -157,7 +156,8 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
     await mouse("mouseReleased", right(), ctrl);
     const menu = `root.querySelector("[role=menu]")`;
     const opened = await came(() => has("heard", `!!${menu}`), 3000);
-    await rest(500);
+    // (nothing else is heard of it a moment after)
+    await nothingFor(500);
     const items = await page.evaluate<string[]>(`[...(document.getElementById("heard").shadowRoot.querySelector("[role=menu]")?.querySelectorAll("button") ?? [])].map((b) => (b.ariaLabel || b.textContent).trim())`);
     held(`on a Mac a press with Ctrl on an atom is the right one: its menu, and nothing else (button ${await page.evaluate<string>("window.buttons.join()")}; ${items.slice(0, 4).join(" | ")})`, opened && items.length > 0 && (await page.evaluate<boolean>("window.buttons.join() === '2'")) && (await page.evaluate<boolean>(`document.getElementById("heard").smiles === "CC"`)));
   } finally {

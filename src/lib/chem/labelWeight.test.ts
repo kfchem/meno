@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
 import { emfRecords, layoutEmf } from "./emf";
-import { BOLD_GROWS, createSVG, layoutMolecule, type Atom, type Bond, type LayoutOptions } from "./layout2d";
+import { BOLD_GROWS, createSVG, layoutMolecule, type Atom, type Bond, type LabelWeight, type LayoutOptions } from "./layout2d";
 import { layoutOptionsFor, STYLE_PRESETS, styleOf } from "./style";
 
 const presets = STYLE_PRESETS.map((p) => p.id);
@@ -15,8 +15,8 @@ type Laid = ReturnType<typeof layoutMolecule>;
 const runsOf = (l: Laid, i: number) => l.texts.filter((t) => t.atom === i || t.markOf === i).flatMap((t) => t.runs ?? [{ text: t.text }]) as { text: string; bold?: boolean }[];
 
 describe("a label set bold", () => {
-  const amine = (weight?: "bold", more: Partial<Atom> = {}): Atom[] => [{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: L, y: 0, el: "N", charge: 1, weight, ...more }];
-  const laid = (weight?: "bold", opts = ACS, more: Partial<Atom> = {}) => layoutMolecule(amine(weight, more), [{ a1: 0, a2: 1, order: 1 }], opts, Z);
+  const amine = (weight?: LabelWeight, more: Partial<Atom> = {}): Atom[] => [{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: L, y: 0, el: "N", charge: 1, weight, ...more }];
+  const laid = (weight?: LabelWeight, opts = ACS, more: Partial<Atom> = {}) => layoutMolecule(amine(weight, more), [{ a1: 0, a2: 1, order: 1 }], opts, Z);
 
   it("is bold whole - its symbol, its H and their count, its isotope's number, its charge - at the places it had", () => {
     for (const more of [{}, { isotope: 15 }]) {
@@ -53,7 +53,7 @@ describe("a label set bold", () => {
     // (the bond's own line, from the carbon - the strokes of the charge are lines too)
     const end = (l: Laid) => Math.max(...l.lines.filter((s) => Math.min(s.x1, s.x2) < 0.1 * L).flatMap((s) => [s.x1, s.x2]));
     expect(BOLD_GROWS).toBe(0.035);
-    expect((end(laid(undefined, opts)) - end(laid("bold", opts))) / opts.fontPx).toBeCloseTo(BOLD_GROWS, 6);
+    expect((end(laid("regular", opts)) - end(laid("bold", opts))) / opts.fontPx).toBeCloseTo(BOLD_GROWS, 6);
   });
 
   it("keeps a wedge's broad end, a hashed one's last stroke and both lines of a double bond clear of it by as much", () => {

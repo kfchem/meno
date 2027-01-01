@@ -22,6 +22,7 @@ import { partFormula } from "./formulasWritten";
 import { sameAtomsHeld } from "./atomsHeld";
 import { laidApart, unitsApart } from "./complexesApart";
 import { alike, fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
+import { saltRowSet } from "./saltRowSet";
 import { complexKeptOf, keptIdentity, lettersTakeMore, unpacked, type KeptComplex } from "./complexesKept";
 import { matchesOf, type Matched } from "./keptMatched";
 import { clearingAtMetals, fourForms, inputLaid, layoutJob, movedBy, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
@@ -1144,10 +1145,12 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
     : job0;
   const asRead: LayoutJob = { ...withChelatePairs(plain, written), ...(aside.size ? { depthLost: aside } : {}), ...(own.size ? { depthOwn: own } : {}) };
   let job: LayoutJob = given && givenFits(asRead, written) ? withGiven(asRead, written, given) : asRead;
-  // (a run so given is drawn as given, not kept straight at its ends as the plugin's drawing of it may have them - a drawing of the
-  //  structure with nothing given, which leaves an odd cumulene open: layout/drawn `openDoubleBonds`)
-  if (job !== asRead && given?.cumulated.length) {
-    const ends = new Set(given.cumulated.flatMap((c) => c.atoms));
+  // (a run so given, and a double bond, is drawn as given, not kept straight at its ends as the drawing of it may have them - one of the
+  //  structure with nothing given, which leaves an odd cumulene open, or a double bond the chemist drew so: layout/drawn `openDoubleBonds`)
+  const doubles = given?.configuration?.doubles.flatMap((d) => written.bonds[d.bond] ?? []) ?? [];
+  if (job !== asRead && given && (given.cumulated.length || doubles.length)) {
+    const named = new Set(doubles.flatMap((b) => [b.a, b.b]));
+    const ends = new Set([...given.cumulated.flatMap((c) => c.atoms), ...job.ids.flatMap((id, k) => (named.has(id) ? [k] : []))]);
     job = { ...job, input: { ...job.input, atoms: job.input.atoms.map(({ linear, ...a }, k) => (linear && !ends.has(k) ? { ...a, linear } : a)) } };
   }
   // (and one left open with one group at each end: each end kept straight on from it, so that it states neither cis nor trans - ST-4.4 -
@@ -2074,7 +2077,7 @@ async function laidOutOnce(model: Model, from: From, style: DrawingStyle): Promi
   return eachAgain(whole, options, style, signal);
 }
 
-/** `whole` with each of its pieces laid out once more where it stands, as the key lays each out; a structure of one piece the key refuses, as it is. */
+/** `whole` with each of its pieces laid out once more where it stands, as the key lays each out, and a salt's ions then set in their row (./saltRowSet); a structure of one piece the key refuses, as it is. */
 async function eachAgain(whole: Model, options: CleanUpOptions, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   const alone = piecesOf(whole).length < 2;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
@@ -2086,7 +2089,7 @@ async function eachAgain(whole: Model, options: CleanUpOptions, style: DrawingSt
     });
   const pieces = (await Promise.all(fragmentsOf(whole, false).map(again))).flatMap((p) => p ?? []);
   if (!pieces.length) return whole;
-  return relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model;
+  return saltRowSet(relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model);
 }
 
 /**

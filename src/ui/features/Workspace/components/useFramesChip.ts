@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { frameStep } from "../../../theme/motion";
 import { heardAt } from "../../../page";
 import { useEasedTo, useOpening, GROW_MS, SHOW_MS } from "../../../theme/opening";
 import { useEditorStoreIfAny } from "../store";
@@ -76,6 +77,8 @@ export function useFramesChip({
   on: HitHandlers;
   raised: boolean;
   zoomed: boolean;
+  /** How it comes and goes (pageGl/PagePlaced): a single geometry's, seen as its molecule is pointed at, comes by a strength of its own. */
+  eased: "whole" | "going";
   /** How far down it reaches now from where it hangs, in page px: what goes under it on the page is that far down. */
   heightPx: number;
   /** In use: pointed at, opened, or its lines still going as it shuts - a single geometry's while it lingers too. */
@@ -284,7 +287,7 @@ export function useFramesChip({
       if (now && now.x0 === b.x0 && now.y1 === b.y1) store.getState().setWorkflowView({ chipOver: null });
     };
   }, [opened, read.grown, madeSettled, store]);
-  return { drawn: says && (shown || active), draw, on, raised, zoomed: !single && read.grown > 0, heightPx, active };
+  return { drawn: says && (shown || active), draw, on, raised, zoomed: !single && read.grown > 0, eased: single ? "going" : "whole", heightPx, active };
 }
 
 /** How long a bar takes to go from one tone to the next, in milliseconds: as its HTML eased its fill (150 ms). */
@@ -309,7 +312,7 @@ function useBarTones(count: number, frame: number, pointed: number | null, opene
     let last = performance.now();
     const step = (t: number) => {
       // (a whole tone - rest to pointed, or pointed to shown - in its time; rest to shown, twice that)
-      const k = Math.min(t - last, 1000 / 30) / TONE_MS;
+      const k = (frameStep((t - last) / 1000) * 1000) / TONE_MS;
       last = t;
       now.current = now.current!.map((v, i) => (v < target[i] ? Math.min(target[i], v + k) : Math.max(target[i], v - k)));
       setTones(now.current);

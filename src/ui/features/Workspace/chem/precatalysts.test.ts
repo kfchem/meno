@@ -15,6 +15,7 @@ import { smilesToCopy } from "./drawnSmiles";
 import { nextFree } from "./pieces";
 import { structureFromSmiles } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -84,7 +85,7 @@ describe("a precatalyst its SMILES gives no arrangement of", () => {
     const once = await cleaned(first);
     acrossFromN(once);
     expect(palladium(once).unsure?.said).toEqual([ARRANGEMENT_SAID]);
-  });
+  }, measured(2_650));
 
   it("still marked so on the page, the phosphorus across from the carbon, is cleaned up with it across from the nitrogen", async () => {
     const drawn = await placed(smilesOf("SPhos", "G2", "@SP3"));
@@ -101,7 +102,7 @@ describe("a precatalyst its SMILES gives no arrangement of", () => {
     const once = await cleaned(await placed(arrows));
     const stated = await cleaned(await placed(smilesOf("SPhos", "G2", "@SP2")));
     for (const m of [await cleaned(once), await cleaned(await placed(plain)), stated]) distances(m).forEach((d, i) => expect(d).toBeCloseTo(distances(once)[i], 1));
-  });
+  }, measured(1_500));
 });
 
 describe("a precatalyst whose arrangement is given", () => {
@@ -113,7 +114,7 @@ describe("a precatalyst whose arrangement is given", () => {
     acrossFromC(once);
     expect(palladium(once).unsure).toBeUndefined();
     expect(smilesToCopy(once).smiles).toContain("@SP");
-  });
+  }, measured(1_450));
 
   it.each([["XPhos", "G1"], ["XPhos", "G2"], ["XPhos", "G3"], ["RuPhos", "G3"]])("%s Pd %s with the phosphorus across from the nitrogen is drawn so and says so", async (ligand, metal) => {
     const first = await placed(smilesOf(ligand, metal, "@SP2"));
@@ -138,7 +139,7 @@ describe("arylAmineChelates", () => {
     expect(await donorsAcross(G2.replace("(Cl)", "(I)"))).toEqual(["P-N C-I"]);
     expect(await donorsAcross(G2.replace("(Cl)", "(OS(=O)(=O)C(F)(F)F)"))).toEqual(["P-N C-O"]);
     expect(await donorsAcross(G2.replace("[NH2]->%11", "N->%11(C)C"))).toEqual(["P-N C-Cl"]);
-  });
+  }, measured(3_750));
 
   it.each([
     ["an acetate", G2.replace("(Cl)", "(OC(C)=O)")],

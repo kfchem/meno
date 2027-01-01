@@ -128,7 +128,7 @@ export type Atom = EditorAtom & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is (#rrggbb; drawn as a light tint). */
   highlight?: string;
-  /** Its label - its charge with it - set bold, for emphasis (docs/EDITOR-2D.md, *Label weight*): a look, no chemistry. Unset, regular. */
+  /** Its label - its charge with it - set bold, for emphasis, or regular (docs/EDITOR-2D.md, *Label weight*): a look, no chemistry. Unset, as the style sets labels. */
   weight?: LabelWeight;
   /** Where it was drawn in the figure it was read from - a PDF's, or a picture (docs/PDF.md, *Stage 5*): lit there while it is under the pointer, and it while that place is. */
   seen?: FigureSpot;
@@ -2804,9 +2804,13 @@ export type EditorState = {
   fitNonce: number;
   /** The fit, by its `fitNonce`, whose middle the view keeps though it is the first the canvas comes to (`keepFit`); none, null. Not the document's. */
   fitKept: number | null;
+  /** The fit asked for last by hand (`requestFit`), by its `fitNonce`; none, null. Not the document's. */
+  fitByHand: number | null;
+  /** The fit asked for last by a file that came onto a page with nothing on it (`fitAsOpened`), by its `fitNonce`, and where its middle was put; none, null. Not the document's. */
+  openedFit: { n: number; at: { x: number; y: number } | null } | null;
   /** The atoms a put-down brought into view lately, each by when (utils/appear): the drawing grows each structure of them from its middle, till its time is up. Not the document's. */
   appeared: Appeared;
-  /** What came onto the page in one step with a structure lately - arrows, "+" signs, words (utils/appear `broughtWith`): each comes into view as that structure does. Not the document's. */
+  /** What came onto the page in one step with a structure lately - arrows, "+" signs, words, what is drawn on it (utils/appear `broughtWith`): each comes into view as that structure does. Not the document's. */
   brought: Brought;
   /** The structures taken off the page lately, as they were (utils/appear `leftNow`): the drawing shrinks each to its middle till its time is up. Not the document's: the document has no part of them. */
   leaving: readonly Left<Atom, Bond>[];
@@ -2880,9 +2884,10 @@ export type EditorState = {
   /**
    * A label just written, drawn as it was written until the drawing's own is
    * drawn in its place (LabelTyping2D), so that it never goes from the page
-   * for a frame: its atom, its edit's number, what it says.
+   * for a frame: its atom, its edit's number, what it says; and, written on
+   * several atoms, all of them.
    */
-  labelLeft: { atomId: number; n: number; text: string } | null;
+  labelLeft: { atomId: number; n: number; text: string; atoms?: readonly number[] } | null;
   /**
    * A label just kept by Enter (`commitLabelEdit`): an Enter straight after
    * draws it out, as *Expand abbreviation* does - nothing in between, the
@@ -3301,7 +3306,7 @@ export type EditorState = {
    */
   openWorkspace: (ws: Workspace, start?: boolean) => void;
   /** A file dropped onto the canvas, or a SMILES beside what is drawn: added, selected, as one undo step. */
-  appendModel: (next: Model, scheme?: ImportedScheme) => void;
+  appendModel: (next: Model, scheme?: ImportedScheme, at?: { x: number; y: number }) => void;
   /**
    * What `put` adds to the page - several files dropped or pasted, each by
    * its own action - as ONE undo step, `label`: one undo takes all of it
@@ -3361,6 +3366,11 @@ export type EditorState = {
   deleteDrawn: (part: Drawn, molecules3d?: number[], copied?: CopyTaken) => number;
   /** An abbreviation drawn out as the atoms it stands for, as one undo step. */
   expandAbbreviation: (id: number) => void;
+  /**
+   * Of the atoms `ids`, just labelled by typing, each whose label is an atom with an H of its own (CHOH, CHPh) and whose row lies on a bond
+   * beside it, drawn as a branch (document `branchDrawnOut`), all in one undo step. The atom at the end of the first one's new bond; null for none.
+   */
+  drawBranchesOut: (ids: readonly number[]) => number | null;
   /** A group of atoms shown as one atom labelled `label`, holding them, as one undo step. */
   contractToAbbreviation: (ids: ReadonlySet<number>, label: string) => void;
   /**
@@ -3368,10 +3378,12 @@ export type EditorState = {
    * takes a run of changes to one setting - a slider dragged - as one step.
    */
   setArrowLook: (id: number, look: ArrowLook, coalesceKey?: string) => void;
-  /** All on the page fitted in the view, in its middle. */
-  requestFit: () => void;
-  /** The fit asked for last by something put on the page is one asked for by `requestFit`: for a drawing's file a canvas starts with, whose words may reach far to one side. (Another, the canvas's first, keeps the view's middle where all is seen there: components/FitToContent2D.) */
+  /** All on the page fitted in the view, in its middle. Asked for by the person looking (`byHand`: its key, the menu), the view always goes there eased; as what was opened is shown, a page's first is simply there. */
+  requestFit: (byHand?: boolean) => void;
+  /** The fit asked for last by something put on the page is one asked for by `requestFit`: for the structure of an Office document a canvas starts with, drawn anywhere on its page. (Another, the canvas's first, keeps the view's middle where all is seen there: components/FitToContent2D.) */
   keepFit: () => void;
+  /** A structure's or a drawing's file has just come onto a page with nothing on it, its middle at `at` (without one, the middle of all it holds): in the middle of the view, as large as what is pasted there stands, farther out only where it does not fit (components/openingFit `openedView`). The one way for all of them: opened, dropped, handed to Meno, a tab or the element starting with it. */
+  fitAsOpened: (at?: { x: number; y: number } | null) => void;
   /** The show or the fit asked for last is of what the step on top put on the page: that undone, the view goes back with it (components/viewBack). */
   viewWithStep: () => void;
   beginAutoFitSuspend: () => void;

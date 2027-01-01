@@ -154,6 +154,18 @@ export function spinUnsaidWhy(kind: StepKind, e: Pick<SetEntry, "atoms" | "bonds
   return fragmentsOf(e.atoms.length, e.bonds).some((of) => isOxygen(of.map((i) => e.atoms[i]))) ? "O2 has two unpaired electrons, which O=O does not say. Give its multiplicity with a Species step: 3 for its ground state, 1 for singlet oxygen" : null;
 }
 
+/** Why a molecule has bond orders nobody knows (utils/completeness `ordersUnknown`): its own, or those of its chains. None where they were estimated, which its mark says. */
+function ordersUnknownWhy(m: Molecule3D): string | null {
+  if (ordersUnknown(m, false)) return "its bond orders are not known";
+  return m.biopolymer && ordersUnknown(m, chainResidues({ atoms: m.atoms, biopolymer: m.biopolymer }).length > 0) ? "the bond orders of its chains are not known" : null;
+}
+
+/** Why a force field is not asked of a molecule: it goes by each bond's order, and one nobody knows stands as a single bond, a shape the molecule does not have. */
+export function noFieldWhy(m: Molecule3D | undefined): string | null {
+  const unknown = m && ordersUnknownWhy(m);
+  return unknown ? `${unknown[0].toUpperCase()}${unknown.slice(1)}, and a force field goes by them` : null;
+}
+
 /**
  * Why a molecule's bond orders are not to be counted on, for values worked
  * out of every bond it has (kinds `givesValues`): they are not known, as its
@@ -165,8 +177,8 @@ export function spinUnsaidWhy(kind: StepKind, e: Pick<SetEntry, "atoms" | "bonds
  * found from its shape, given from a SMILES or from the dictionary.
  */
 export function ordersNotKnownWhy(m: Molecule3D): string | null {
-  if (ordersUnknown(m, false)) return "its bond orders are not known";
-  if (m.biopolymer && ordersUnknown(m, chainResidues({ atoms: m.atoms, biopolymer: m.biopolymer }).length > 0)) return "the bond orders of its chains are not known";
+  const unknown = ordersUnknownWhy(m);
+  if (unknown) return unknown;
   const estimated = m.bondOrders === "estimated" || Object.values(m.ligandOrders ?? {}).includes("estimated");
   return estimated ? "its bond orders are estimated from where its atoms stand" : null;
 }

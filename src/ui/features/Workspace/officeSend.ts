@@ -5,17 +5,28 @@
  * as long as the canvas is up.
  */
 
-/** What is not sent yet, sent now: whether the document has all of the canvas; why not, thrown. */
-export type SendNow = () => Promise<boolean>;
+/**
+ * What is not sent yet, sent now: whether the document has all of the canvas; why not, thrown - what it cannot hold among it, but where
+ * the rest is kept (`restKept`), in a file of the canvas's own.
+ */
+export type SendNow = (restKept?: boolean) => Promise<boolean>;
 
-const senders = new WeakMap<object, SendNow>();
+const links = new WeakMap<object, { send: SendNow; end: () => void }>();
 
-/** `send` is how `store`'s canvas gives its document what it shows; what is given back takes that away. */
-export function setOfficeSend(store: object, send: SendNow): () => void {
-  senders.set(store, send);
+/** `send` is how `store`'s canvas gives its document what it shows, `end` what ends that as the document is gone; what is given back takes both away. */
+export function setOfficeSend(store: object, send: SendNow, end: () => void = () => {}): () => void {
+  const link = { send, end };
+  links.set(store, link);
   return () => {
-    if (senders.get(store) === send) senders.delete(store);
+    if (links.get(store) === link) links.delete(store);
   };
 }
 
-export const officeSendOf = (store: object): SendNow | undefined => senders.get(store);
+export const officeSendOf = (store: object): SendNow | undefined => links.get(store)?.send;
+
+/** The document `store`'s canvas was opened from is gone: from now on nothing is sent to it, nor said of it. */
+export function endOfficeLink(store: object): void {
+  const link = links.get(store);
+  links.delete(store);
+  link?.end();
+}
