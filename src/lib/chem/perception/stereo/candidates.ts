@@ -219,6 +219,8 @@ export function notCandidate(g: SymmetryInput, asked: Asked): string | null {
  */
 function runsOf(g: SymmetryInput, r: Read): { ends: [number, number]; atoms: number[]; count: number; whyNot: string | null }[] {
   const out: { ends: [number, number]; atoms: number[]; count: number; whyNot: string | null }[] = [];
+  // (a run goes on through an atom of two double bonds: most structures have none)
+  if (!r.doubles.some((d) => d.length > 1)) return out;
   const graph = { atoms: g.atoms.map((a, i) => ({ el: r.element(i), charge: a.charge ?? 0 })), bonds: g.bonds };
   for (const run of runsThroughLinear(graph, "linear").all) {
     const atoms = [...run.atoms];
