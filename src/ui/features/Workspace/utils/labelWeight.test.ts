@@ -186,7 +186,7 @@ describe("a bold label is no chemistry", () => {
 });
 
 describe("in a style that sets labels bold", () => {
-  const doc = (preset: string) => ({ ...createWorkspaceDocument(), style: { preset, changes: {} }, model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }, { id: 2, x: 1, y: 0, r: 0.9, el: "O" }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }] } as Model });
+  const doc = (preset: string) => ({ ...createWorkspaceDocument().getState(), style: { preset, changes: {} }, model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }, { id: 2, x: 1, y: 0, r: 0.9, el: "O" }], bonds: [{ id: 3, a: 1, b: 2, order: 1, stereo: "none" }] } as Model });
   const said = (d: ReturnType<typeof doc>) => labelWeightOf(d.model, new Set([2]), editorLayoutOptions(styleOf(d.style)));
 
   it("a label reads as bold, is set regular by a weight of its own, and bold again by none", () => {
