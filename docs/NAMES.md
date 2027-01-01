@@ -3,13 +3,13 @@
 Meno reads the name of an organic compound, and writes one, by the 2013 recommendations of IUPAC (Nomenclature of Organic Chemistry), cited here and in the code by rule number. The code is `src/lib/chem/names`, pure: text in, structures out, and back.
 
 - `table.ts`, `table/`: the one table. Every word of nomenclature is a row there, with its structure, its rule and its status (`preferred`, `general`, or `read` for an older form), and stands nowhere else.
-- `rings.ts`: where the atoms that are not carbon stand in a ring, and where its double bonds go by the hydrogen given.
+- `rings.ts`: where the atoms that are not carbon stand in a ring, and where its double bonds go by the hydrogen given; the same rules the other way give a ring its word and its hydrogen.
 - `words.ts`: the words found at every place of the text, left out vowels restored (P-16.7), numerical terms put together (P-14.2.1.2), locants.
 - `grammar.ts`: every way those words stand together, as trees.
 - `build.ts`: each tree made into structures, one for each way the name leaves open.
 - `read.ts`: `readName(text)` gives `readings`, each a different compound (`identity`), or `stopped`: one sentence and the place in the text.
 - `write.ts`: `writeName(structure)` gives `{ name, preferred }`, or `{ none }`: one sentence why there is no name.
-- `table/kept.ts`: structures whose preferred name is a retained word the table does not have yet.
+- `table/kept.ts`: the few structures whose preferred name is a retained word that no row has.
 - `refusals.ts`: the sentences.
 
 ## What is read
@@ -32,9 +32,15 @@ A name whose places are left out (P-14.3.4) is read every way it can be; the way
 
 The units of a name and their numberings come from `perception/locants.ts` (`namingOf`, its level 3): every parent and every numbering that the rules without a name leave. `write.ts` names each and takes the one with the most groups, the lowest locants, the lowest in the order of citation (P-45.2, P-14.4 (g)), then R before S and Z before E. Its words are the preferred rows of the table, found by their structure, so a row added there is written too.
 
-A name is given only when `readName` reads it back to one structure, the one given, with its configuration. `preferred` is true only where each choice was made by a rule that is built. It is false for a structure in `table/kept.ts` and where the preferred name may be of a kind that is not built: a multiplied parent (P-45.1.1), skeletal replacement (P-51.4), rows of like heteroatoms, acyl groups named as chains, a choice left to the order of names (P-45.5). Such a name is right all the same.
+A kept word is written only where its row is `preferred`, and with nothing on it where the row says so (`substitution`): toluene, xylene, anisole, acetylene and benzyl stand alone, and with a group more the name is made by the rules ("1-chloro-2-methylbenzene"); phenol, aniline, acetic and benzoic acid take groups.
 
-Not written: any ring but a single one of carbon atoms, ions, salts, radicals, isotopes, compounds built on another atom than carbon, acids other than carboxylic ones, acid halides, anhydrides, and a centre whose configuration hangs on another that is not stated.
+A single ring of up to ten atoms has its kept name (P-22.2.1) or the one made from its atoms and size (P-22.2.2), by the rules it is read by; a larger one has its atoms in place of carbon (P-22.2.3). Its hydrogen is the indicated one (P-31.1.4.2.4), then what a suffix or a free valence asks for, in brackets (P-31.1.4.3.4), then `hydro` prefixes (P-31.2.2); where the first two meet, the name is not said to be the preferred one.
+
+Written besides: acyl groups (P-65.1.7, P-65.3.2.2.2), one acid halide or sulfonyl halide (P-65.5), sulfonic and sulfinic acids and their esters, ethers, sulfides, sulfoxides and sulfones as prefixes.
+
+A name is given only when `readName` reads it back to one structure, the one given, with its configuration. `preferred` is true only where each choice was made by a rule that is built. It is false for a structure in `table/kept.ts` and where the preferred name may be of a kind that is not built: a multiplied parent (P-45.1.1), skeletal replacement (P-51.4), rows of like heteroatoms, amides, nitriles, aldehydes and N-amino compounds, whose chapters (P-66 to P-69) have not been read, a single group on a ring whose hydrogens are all alike, a choice left to the order of names (P-45.5). Such a name is right all the same.
+
+Not written: any ring system but a single ring, ions, salts, radicals, isotopes, compounds built on another atom than carbon, sulfonamides, acids of phosphorus and boron, two acid halides in one structure, anhydrides, a centre on sulfur or nitrogen, and a centre whose configuration hangs on another that is not stated.
 
 ## What is not read yet
 

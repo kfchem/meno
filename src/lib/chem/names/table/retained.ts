@@ -13,7 +13,7 @@ export const KEPT: Row[] = [
   { word: "xylen(e)", kind: "parent", isomers: { "1,2": "CC1=C(C)C=CC=C1", "1,3": "CC1=CC(C)=CC=C1", "1,4": "CC1=CC=C(C)C=C1", o: "CC1=C(C)C=CC=C1", m: "CC1=CC(C)=CC=C1", p: "CC1=CC=C(C)C=C1" }, ...none, rule: "P-22.1.3", status: "preferred", source: "read" },
   row("mesitylen(e)", "parent", "CC1=CC(C)=CC(C)=C1", "P-22.1.3", "general", undefined, none),
   row("styren(e)", "parent", `C=C${RING}`, "P-31.1.3.4", "general", ["", "", ...SIX]),
-  row("acetylen(e)", "functional", "C#C", "P-31.1.2.1", "preferred", ["1", "2"]),
+  row("acetylen(e)", "functional", "C#C", "P-31.1.2.1", "preferred", ["1", "2"], none),
   row("allen(e)", "functional", "C=C=C", "P-31.1.2.1", "general", ["1", "2", "3"]),
   row("isopren(e)", "functional", "C=C(C)C=C", "P-31.1.2.1", "general", undefined, none),
   row("phenol", "functional", `O${RING}`, "P-63.1.1.1", "preferred", ["", ...SIX]),
