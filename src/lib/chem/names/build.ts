@@ -2,6 +2,7 @@
  * A tree of ./grammar made into structures: every way its places allow where the name leaves one out (P-14.3.4), none chosen. Parent first,
  * then double and triple bonds, suffix or free valence (P-31.1.4), then the groups on it.
  */
+import { hydratedCarotene } from "./carotenes";
 import { everyLeast, mostPairs } from "../matching";
 import { valencesAt } from "../perception/hydrogens";
 import { DEHYDRO } from "./table/naturalParents";
@@ -720,6 +721,8 @@ export class Builder {
     let out: Piece[];
     if ("rings" in base) return this.assembly(base, core, hydro, items);
     if ("row" in base && base.row.facing?.every((ring) => lopsided(ring, items, core))) this.stop(say.facing(this.said(core.from, core.to)), core);
+    const hydrated = "row" in base && hydro.length && hydro.every((h) => h.locants?.length === h.n) ? hydratedCarotene(base.row, hydro.flatMap((h) => h.locants!)) : null;
+    if (hydrated) return this.core({ core: { ...core, base: { ...base, row: hydrated } }, items } as Group);
     const set = "row" in base ? !!base.row.mancude : !!base.ending && !base.ending.full;
     if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
     if (set) {
