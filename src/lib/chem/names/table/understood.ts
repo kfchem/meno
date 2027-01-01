@@ -62,6 +62,26 @@ const KETOSYLS: Understood[] = [
   KETOSE("3-O-phospho-D-ribul", "(3R,4R)-4,5-dihydroxy-3-(phosphonooxy)-2-oxopentyl"),
 ];
 
+/** ... and its phosphate at 6, which the cell takes apart again. */
+const KETOSYL_PHOSPHATE: Understood = { at: /^(?:n-?\(?(?:6|epsilon|\u03b5)\)?-)?\(?(?:d-)?fructosyl\)?-?((?:[dl]|dl)-)?lysine[- ]6-phosphate$/i, as: ["N6-[(3S,4R,5R)-3,4,5-trihydroxy-2-oxo-6-(phosphonooxy)hexyl]-$1lysine"], others: true };
+
+/**
+ * A ring and an acid with a space between them are the acid on the ring (P-65.1.2.4, the conjunctive names): indole is no base that gives a salt.
+ * Imidazole is one, and its salt comes after; its acetate is as often the salt, and stays it.
+ */
+const ON_CHAIN = { acet: ["(", ")acetate"], propion: ["3-(", ")propanoate"], butyr: ["4-(", ")butanoate"], lact: ["2-hydroxy-3-(", ")propanoate"], pyruv: ["3-(", ")-2-oxopropanoate"] } as const;
+const RING_AND_ACID: Understood[] = Object.entries(ON_CHAIN).flatMap(([acid, [before, after]]) => [
+  { at: new RegExp(`^indole ${acid}ate$`, "i"), as: [`${before}1H-indol-3-yl${after}`] },
+  ...(acid === "acet" ? [] : [{ at: new RegExp(`^imidazole ${acid}ate$`, "i"), as: [`${before}1H-imidazol-4-yl${after}`], others: true as const }]),
+]);
+
+/** A carotenoid cut off at one end or both (Car-10.1, Car-10.4): its acid, aldehyde or alcohol is at the end that is left, as often as there are ends; and an epoxide of its double bond has the two hydrogens that bond gives up (Car-7.3, Car-7.4). */
+const CAROTENOIDS: Understood[] = [
+  { at: /(\d+,\d+')(-diapo-?(?:[a-z\u03b1-\u03c9]+,[a-z\u03b1-\u03c9]+-)?caroten)e?(?=di(?:al|ol|oic acid|oate)$)/i, as: ["$1$2e-$1-"] },
+  { at: /(\d+')(-apo-?(?:[a-z\u03b1-\u03c9]+-)?caroten)(?=(?:al|ol|oic acid|oate)$)/i, as: ["$1$2-$1-"] },
+  { at: /(5,6|5',6'|15,15')-epoxy-(?!.*\1-(?:di|tetra)hydro)(?!.*hydro-)(?=.*caroten)/i, as: ["$1-epoxy-$1-dihydro-"] },
+];
+
 /** Riboflavin with each of its four hydroxy groups an ester; the medicine called "riboflavin butyrate" is this one of butyric acid. */
 const RIBOFLAVIN = ["10-[(2S,3S,4R)-2,3,4,5-tetrakis($1", "oxy)pentyl]-7,8-dimethylbenzo[g]pteridine-2,4(3H,10H)-dione"];
 const ESTERS_OF_RIBOFLAVIN: Understood[] = [
@@ -124,6 +144,17 @@ export const UNDERSTOOD: readonly Understood[] = [
   // (the ring's own number, as in "2-pyridylacetic acid"; 1 and 2 are nitrogen's)
   { at: /^([125])-tetrazolyl(?=acet(?:ic acid|ate|amide|onitrile))/i, as: ["(tetrazol-$1-yl)"], others: true },
   ...PURINES,
+  ...RING_AND_ACID,
+  ...CAROTENOIDS,
+  KETOSYL_PHOSPHATE,
+  // (its ethynyl is a part of the word, and the ether has a name of its own)
+  { at: /^(?:17alpha-)?eth[iy]nyl-?(?:o?estradiol) 3-(?:O-)?methyl ether$/i, as: ["mestranol"] },
+  // (the medicine; prenyl on the nitrogen after it)
+  { at: /^prenylamine(?=$| )/i, as: ["N-(3,3-diphenylpropyl)-1-phenylpropan-2-amine"], others: true },
+  // (a halogen on tyrosine is on its ring, beside the OH)
+  { at: /^((?:[dl]|dl)-)?di(iodo|bromo)-?((?:[dl]|dl)-)?tyrosine$/i, as: ["3,5-di$2-$1$3tyrosine"] },
+  // (an older name of benzoylacetic acid and its like: the C=O is beside the ring)
+  { at: /^([a-z\d',-]*phenyl)[- ]?(?:beta|\u03b2)-ketopropion(?=yl|ic acid|ate)/i, as: ["3-($1)-3-oxopropano"] },
   // (P-65.6.3.3.7.2.1 asks an ester for the letter: with none both are meant, and where the space is left out too the group is on nitrogen first)
   { at: /^([a-z]+yl)((?:di)?)thiocarbamate$/i, as: ["N-$1$2thiocarbamate", "O-$1 $2thiocarbamate", "S-$1 $2thiocarbamate"] },
   { at: /^(?![NOS]-)(.*yl) ((?:\S*yl)?(?:thiocarbamate|carbamothioate))$/i, as: ["O-$1 $2", "S-$1 $2"] },

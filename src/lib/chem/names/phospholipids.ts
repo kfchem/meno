@@ -8,7 +8,7 @@ import { asOften, choices, prefixes } from "./onPlaces";
 import * as say from "./refusals";
 import { closedRings, ownRings } from "./ringNumbers";
 import { branch, fault, group, NoSugar, type Of, type Read } from "./sugars";
-import { ACID_UNDERSTOOD, ETHER_CHAINS, FATTY, GLYCEROL_BY_USE, BOTH_HANDS, INOSITOL_ON_PHOSPHORUS, NITRIC, ON_GLYCEROL, PHOSPHATE, PHOSPHATE_GROUP, PHOSPHO } from "./table/lipids";
+import { ACID_UNDERSTOOD, ACYL_MEANT, ETHER_CHAINS, FATTY, GLYCEROL_BY_USE, BOTH_HANDS, INOSITOL_ON_PHOSPHORUS, NITRIC, ON_GLYCEROL, PHOSPHATE, PHOSPHATE_GROUP, PHOSPHO } from "./table/lipids";
 import { TIMES } from "./table/sugars";
 import { textOf } from "./words";
 
@@ -63,7 +63,7 @@ function wholeLines(said: string, of: Of, name: string): string[] | null {
   const racemic = said.startsWith(BOTH_HANDS);
   const text = racemic ? said.slice(BOTH_HANDS.length) : said;
   const four = CARDIOLIPIN.exec(text);
-  if (four) return four[1] ? wholeLines(`1,3-bis(1,2-di(${four[1]})-sn-glycero-3-phospho)-glycerol`, of, name) : fault(say.openLipid(name));
+  if (four) return four[1] ? wholeLines(`1,3-bis(1,2-di(${chainsMeant(four[1])})-sn-glycero-3-phospho)-glycerol`, of, name) : fault(say.openLipid(name));
   const acid = BY_ACID.exec(text);
   const ester = acid && byAcid(acid, racemic, of);
   if (ester) return ester;
@@ -74,6 +74,10 @@ function wholeLines(said: string, of: Of, name: string): string[] | null {
   }
   return phosphoOf(text, of, name, null, racemic) ?? glycerolOf(text, racemic, of, name);
 }
+
+/** The chains before "phosphatidyl" and "cardiolipin": acyl groups by that word, where no "O" and no acyl group beside them says that an ether is meant. */
+const CHAIN_MEANT = new RegExp(`(${Object.keys(ACYL_MEANT).sort((a, b) => b.length - a.length).join("|")})(?=$|[-)])`, "g");
+const chainsMeant = (front: string) => (/O-|oyl|acetyl/.test(front) ? front : front.replace(CHAIN_MEANT, (w) => ACYL_MEANT[w]));
 
 const inner = (text: string) => {
   let depth = 0;
@@ -104,7 +108,7 @@ function phosphoOf(text: string, of: Of, name: string, joined: Head | null, race
     // (with "lyso" one of the two has no acyl group: which one is said, or is where the name puts none)
     const open = lyso ? (lysoAt ? [free.filter((p) => p !== lysoAt)] : free.map((p) => [p])) : [free];
     if (wordsBefore(text.slice(0, class_.index))) return null;
-    const front = text.slice(0, class_.index).replace(/[- ]$/, "");
+    const front = chainsMeant(text.slice(0, class_.index).replace(/[- ]$/, ""));
     if (!front) return fault(say.openLipid(name));
     const sets = open.flatMap((places) => filled(front, places, head, place === "2" || racemic ? false : plain === undefined || place === "3", of, name, !!lyso && !lysoAt) ?? []);
     return sets.length ? [...new Set(sets.flatMap(({ glycerol, head: h }) => esters(glycerol, place, h)))] : fault(say.openLipid(name));
@@ -182,6 +186,8 @@ function groupsOn(front: string, free: readonly string[], head: Head | null, any
       if (on.has(l)) return fault(say.taken(l, name));
       if (lines.some((x) => !/^(?:%|[\\/]?(?:C(?![la-z])|\[C)|P|S|\[N\+\]\(=O\)|N\(=O\))/.test(x))) return fault(say.nowhere(word, name));
       const alkyl = !anyAlkyl && p.on !== "O" && !/osyl\)*$|nitro$/.test(word) && lines.some((x) => /^[\\/]?\[?C(?!\(=O\)|\(\[?[A-Z][^()]*\)=O)/.test(x) && !/=O$/.test(x));
+      // (on carbon as the name says, or a ring's group with no "O", which is as often on carbon)
+      if (p.on === "C" || (p.on !== "O" && !/osyl\)*$/.test(word) && lines.some((x) => /^(?:%|[\\/]?C[=%(]*\d)/.test(x)))) return fault(say.nowhere(word, name));
       if (alkyl && lines.some((x) => (x.match(/C(?!l)/g)?.length ?? 0) < FATTY)) return fault(say.nowhere(word, name));
       on.set(l, lines);
     }

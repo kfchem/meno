@@ -147,6 +147,7 @@ const PHENOLS: Row[] = [
   whole("sulfuretin", bearing(AURONE, "6 3' 4'"), { marks: "2Z" }),
   whole("coumestrol", bearing(COUMESTAN, "3 9")),
   whole("resveratrol", bearing(STILBENE, "3 5 4'"), trans("\u03b1")),
+  whole("oxyresveratrol", bearing(STILBENE, "3 5 2' 4'"), trans("\u03b1")),
   whole("umbelliferone", bearing(COUMARIN, "7")),
   whole("scopoletin", bearing(COUMARIN, "7", "6")),
   // (numbered as the coumarin it is, the furan ring's two carbons 4' and 5')
