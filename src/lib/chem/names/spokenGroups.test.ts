@@ -41,3 +41,13 @@ describe("N- before an acyl word and an amide", () => {
   ]);
   alone([["N-benzoylacetamide", "CC(=O)NC(=O)c1ccccc1"]]);
 });
+
+describe("what is made of acetylsalicylic acid", () => {
+  alone([
+    ["sodium acetylsalicylate", "[Na+].CC(=O)Oc1ccccc1C(=O)[O-]"],
+    ["methyl acetylsalicylate", "COC(=O)c1ccccc1OC(C)=O"],
+    ["acetylsalicyloyl chloride", "ClC(=O)c1ccccc1OC(C)=O"],
+    ["acetylsalicylamide", "NC(=O)c1ccccc1OC(C)=O"],
+    ["methyl 5-acetylsalicylate", "COC(=O)c1cc(C(C)=O)ccc1O"],
+  ]);
+});
