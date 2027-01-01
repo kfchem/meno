@@ -1058,7 +1058,9 @@ export function chargeStepped(doc: WorkspaceDocument, id: number, step: 1 | -1):
   const bonds = atom.charge || atom.radical ? [] : doc.model.bonds.filter((b) => b.a === id || b.b === id || b.endpoints?.includes(id));
   const single = bonds.length === 1 && bonds[0].order === 1 && !bonds[0].endpoints;
   const own = abbrev && single ? abbreviationStructure(atom.el) : null;
-  const ion = single && (!abbrev || (own && sameStructure(own, abbrev))) ? chargedLabel(atom.el, step) : null;
+  // (held as its label reads: atoms, bonds and where it is attached, however it is laid out)
+  const held = abbrev && { atoms: abbrev.atoms, bonds: abbrev.bonds.map(({ a1, a2, order }) => ({ a1, a2, order })), attach: abbrev.attach };
+  const ion = single && (!held || (own && sameStructure(own, held))) ? chargedLabel(atom.el, step) : null;
   return ion ? setAtomChemistry(doc, id, { ...bare, el: ion }) : setAtomChemistry(doc, id, { ...atom, charge: (atom.charge ?? 0) + step });
 }
 
