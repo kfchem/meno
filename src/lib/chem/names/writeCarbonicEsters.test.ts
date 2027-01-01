@@ -25,8 +25,8 @@ describe("esters of carbonic and carbamic acid", () => {
     expect(writeName(smilesInput(smiles))).toMatchObject({ name });
   });
 
-  // (an acyl group beside it makes an anhydride of it, another element on its nitrogen another compound)
-  it.each(["COC(=O)OC(C)=O", "CSC(=O)N(C)N=O"])("%s has no name of an ester", (smiles) => {
+  // (an acyl group beside it makes an anhydride of it, phosphorus on its nitrogen another compound)
+  it.each(["COC(=O)OC(C)=O", "CSC(=O)N(C)P(C)C"])("%s has no name of an ester", (smiles) => {
     expect((writeName(smilesInput(smiles)) as { name?: string }).name ?? "").not.toMatch(/carbon\w*ate$|carbam\w*ate$/);
   });
 });

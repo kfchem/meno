@@ -257,7 +257,8 @@ class Writer {
     if (at.includes(-2) || (x != null && at[f.joins[0].atom] !== x)) return null;
     const same = (i: number, x: number) => this.m.atoms[x].el === f.atoms[i].el && (this.m.atoms[x].charge ?? 0) === f.atoms[i].charge;
     // (carbonic acid has two groups as an ester, on either of its O or S: P-65.6.3.3.7.2.1)
-    const oneCarbon = f.atoms.filter((a) => a.el === "C").length === 1;
+    // (carbonic and dicarbonic acid: no carbon on another)
+    const carbonic = f.atoms.some((a) => a.el === "C") && f.bonds.every((b) => f.atoms[b.a].el !== "C" || f.atoms[b.b].el !== "C");
     const go = (): boolean => {
       for (const b of [...f.joins.map((j) => ({ a: -1, b: j.atom, order: j.order })), ...f.bonds, ...f.bonds.map((b) => ({ a: b.b, b: b.a, order: b.order }))]) {
         const from = b.a < 0 ? hub : at[b.a] >= 0 ? at[b.a] : null;
@@ -270,7 +271,7 @@ class Writer {
         }
         return false;
       }
-      return at.every((x, i) => x >= 0 && same(i, x) && ("ester" in row && row.ester && (i === 0 || (oneCarbon && /^[OS]$/.test(f.atoms[i].el) && f.atoms[i].h > 0)) ? !this.m.atoms[x].hs : this.holds(f.atoms[i], x, at, hub, "substitution" in row && !!row.substitution)));
+      return at.every((x, i) => x >= 0 && same(i, x) && ("ester" in row && row.ester && (i === 0 || (carbonic && /^[OS]$/.test(f.atoms[i].el) && f.atoms[i].h > 0)) ? carbonic || !this.m.atoms[x].hs : this.holds(f.atoms[i], x, at, hub, "substitution" in row && !!row.substitution)));
     };
     if (!go()) return null;
     // (and no bond among them that the row has not: a cage is not its ring)
@@ -875,7 +876,7 @@ class Writer {
     // (every hydrogen there is to replace has the same group: dimethylformamide, P-66.1.1.3.1.1)
     const filled = !end && own?.row.kind === "functional" && !!own.row.locants?.some(Boolean) && own.row.locants.every((l) => !l || l.startsWith("N")) && on.length > 1 && spots.every((s) => !s.locant.startsWith("N") || !left(s.atom)) && new Set(on.map((o) => this.part(o.to, o.atom).text)).size === 1;
     // (carbamic acid has no other place than its N, and none is given: "(2-aminoethyl)carbamate", P-65.2.1.1)
-    const onlyN = !end && !!own?.row.ester && own.row.locants?.filter((l) => l && !/^[OS]$/.test(l)).join() === "N";
+    const onlyN = !end && !!own && (own.row.ester || groups[0]?.rank === CLASS.carbonicAcid) && own.row.locants?.filter((l) => l && !/^[OS]$/.test(l)).join() === "N";
     // (one numbered place beside an N is said too: P-14.4)
     // (the one carbon of guanidine has no number that the name says)
     const unnumbered = core === GUANIDINE;
@@ -984,6 +985,8 @@ class Writer {
       ns.some((x) => this.acyls(x).length > 1) ||
       ((rank === CLASS.carboxamide || rank === CLASS.thioAmide) && new Set(groups.map((g) => g.at)).size < groups.length && ns.some((x) => (this.m.atoms[x].hs ?? 0) < 2)) ||
       (rank === CLASS.urea && count === 1) ||
+      // (carbamic acid and urea with O, S or N on their N: the text has no such name)
+      ((rank === CLASS.carbonicEster || rank === CLASS.carbonicAcid || rank === CLASS.urea) && ns.some((x) => this.near[x].some((n) => this.m.atoms[n.to].el !== "C" && this.m.atoms[n.to].el !== "H"))) ||
       // (the senior of two hydrazides on one N-N is not looked for: P-66.3.3.3)
       (rank === CLASS.hydrazide && groups.some((g) => this.acyls(g.atoms[3]).length > 0)) ||
       // (a double bond drawn to the N with a group, where hydrogen could have it the other way: P-66.4.1.2.1.2, P-66.4.1.4.1)
@@ -1143,15 +1146,17 @@ class Writer {
     const items = esters.flatMap((g): Item[] => {
       const held = g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.find((a) => a === g.at)!;
       // (carbonic acid has two of them)
-      const two = g.rank === CLASS.carbonicEster;
+      const two = g.rank === CLASS.carbonicEster || g.rank === CLASS.carbonicAcid;
       const links = g.atoms.filter((x) => x !== g.carbon && this.m.atoms[x].el !== "N" && this.near[x].some((n) => (two ? !g.atoms.includes(n.to) : n.to === g.away)));
       // (S in place of one O: a letter says which of the two the group is on, P-65.6.3.3.7.1, P-65.6.3.3.7.2.1)
-      const lettered = (g.rank === CLASS.thioEster || g.rank === CLASS.carbonicEster) && new Set(g.atoms.flatMap((x) => (x === g.carbon || this.m.atoms[x].el === "N" ? [] : [this.m.atoms[x].el]))).size > 1;
+      const lettered = (g.rank === CLASS.thioEster || two) && new Set(g.atoms.flatMap((x) => (/^[CN]$/.test(this.m.atoms[x].el) ? [] : [this.m.atoms[x].el]))).size > 1;
       return links.map((link) => ({ locant: lettered ? this.m.atoms[link].el : w.locants[w.atoms.indexOf(held)], part: this.part(this.near[link].find((n) => !g.atoms.includes(n.to))!.to, link), lettered }));
     });
     const lettered = items.some((i) => i.lettered);
     const words = apart(items, lettered ? "always" : best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
-    return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure), way: w };
+    // (one hydrogen of carbonic acid left is a word of its own, P-65.6.3.3.5; not said to be preferred)
+    const kept = esters.some((g) => g.rank === CLASS.carbonicAcid && g.atoms.some((x) => /^[OS]$/.test(this.m.atoms[x].el) && !!this.m.atoms[x].hs));
+    return { name: `${words} ${kept ? `${KEPT_HYDROGEN} ` : ""}${best.text}`, sure: sure && !kept && items.every((i) => i.part.sure), way: w };
   }
 
   /** The first principal group of the parent. */

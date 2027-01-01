@@ -105,14 +105,33 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     else return false;
     return true;
   };
-  /** An ester of carbonic or carbamic acid, each O but the N's place S or not, on the carbon `c`: a parent of its own (P-65.2.1.1, P-65.2.1.2, P-65.6.3.3.7.2.1), its groups no acyl groups and its N with C and H only. */
+  /** What a name lets the N of carbamic acid and of urea carry: C and H, and O, S and the N of a nitroso or nitro group (P-65.2.1.1, P-66.1.6.1.1). */
+  const onAmideN = (c: number, x: number): boolean => around[x].every((y) => y.to === c || /^[CHOS]$/.test(el(y.to)) || (el(y.to) === "N" && doubleTo(y.to, "O") != null));
+  /**
+   * Carbonic or carbamic acid, each O but the N's place S or not, or its ester, on the carbon `c`: a parent of its own (P-65.2.1.1, P-65.2.1.2,
+   * P-65.6.3.3.7.2.1), its groups no acyl groups; with one group and one hydrogen an ester too (P-65.6.3.3.5); and the ester of dicarbonic acid, its two carbons one group (P-65.2.3).
+   */
   const carbonicEster = (c: number, twice: number, hetero: readonly number[]): boolean => {
     if (inRing[c] || hetero.length !== 2 || singles(c).length !== 2 || hetero.some((x) => inRing[x] || atoms[x].charge || !/^[NOS]$/.test(el(x)))) return false;
-    const links = hetero.filter((x) => el(x) !== "N");
-    const away = links.map((x) => singles(x).filter((y) => y !== c));
-    if (!links.length || !away.every((a) => a.length === 1 && el(a[0]) === "C" && (inRing[a[0]] || !around[a[0]].some((y) => y.order > 1 && /^[NOS]$/.test(el(y.to)))))) return false;
-    if (hetero.some((x) => el(x) === "N" && around[x].some((y) => y.order !== 1 || !/^[CH]$/.test(el(y.to))))) return false;
-    add({ rank: CLASS.carbonicEster, name: "carbonic", built: false, at: c, carbon: c, atoms: [c, twice, ...hetero], away: away[0][0] });
+    if (hetero.some((x) => el(x) === "N" && (!onAmideN(c, x) || around[x].some((y) => y.order !== 1)))) return false;
+    const all = [c, twice, ...hetero];
+    const bridge = hetero.find((x) => el(x) === "O" && singles(x).some((y) => y !== c && doubleTo(y, "O") != null));
+    if (bridge != null) {
+      const other = singles(bridge).find((y) => y !== c)!;
+      const end = singles(other).filter((y) => y !== bridge);
+      if (el(twice) !== "O" || hetero.some((x) => el(x) !== "O") || inRing[other] || end.length !== 1 || el(end[0]) !== "O" || inRing[end[0]] || atoms[end[0]].charge || used.has(other)) return false;
+      all.push(other, doubleTo(other, "O")!, end[0]);
+    }
+    const links = all.filter((x) => x !== twice && x !== bridge && /^[OS]$/.test(el(x)) && !around[x].some((y) => y.order === 2));
+    const away = links.map((x) => singles(x).find((y) => !all.includes(y)));
+    const held = links.filter((_, i) => away[i] == null);
+    if (!links.length || held.some((x) => !hs(x)) || (bridge != null && held.length)) return false;
+    // (a hydrogen that could be on the O or on the S is not settled by the name)
+    if (held.some((x) => el(x) !== el(twice))) return false;
+    if (away.some((a) => a != null && !(el(a) === "C" ? inRing[a] || !around[a].some((y) => y.order > 1 && /^[NOS]$/.test(el(y.to))) : el(a) === "N" && inRing[a]))) return false;
+    const group = away.find((a) => a != null);
+    if (group == null && held.length > 1) return false;
+    add({ rank: group == null || held.length ? CLASS.carbonicAcid : CLASS.carbonicEster, name: "carbonic", built: false, at: c, carbon: c, atoms: all, ...(group == null ? {} : { away: group }) });
     return true;
   };
   for (let c = 0; c < n; c++) {
@@ -182,7 +201,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
           }
           if (hydrazine && thioic(c, oxo, hydrazine.beside, hydrazine.at)) continue;
           // (urea is a parent of its own, P-66.1.6.1.1: a name is built on it, `carbon` set, and its atoms have no numbers)
-          if (kinds === "NN" && acyclicHetero.every((x) => !inRing[x] && singles(x).every((y) => el(y) === "C" || el(y) === "S" || el(y) === "H"))) {
+          if (kinds === "NN" && acyclicHetero.every((x) => !inRing[x] && onAmideN(c, x))) {
             add({ rank: CLASS.urea, name: "carbonic", built: false, at: c, carbon: c, atoms: [c, oxo, ...acyclicHetero] });
             continue;
           }
