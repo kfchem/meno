@@ -1,5 +1,5 @@
 /**
- * Names whose words stand apart or together otherwise than by the rule (P-51.1.5, P-65.5.1, P-65.6.2.1), each as the name it stands for. They are tried
+ * Names whose words stand apart or together otherwise than by the rule (P-65.5.1, P-65.6.2.1, P-66.1.1), each as the name it stands for. They are tried
  * only where a name is not read as it stands.
  */
 import type { Understood } from "./understood";
@@ -53,5 +53,5 @@ export const WORDS_APART: readonly Understood[] = [
 
 /** A group held by its O, N or S, with brackets of two kinds within it at the most. */
 const HELD_BY_HETERO = "(?:(?:meth|eth|prop|but|pent|hex|phen|benzyl|tert-but)oxy|(?:(?:di)?(?:meth|eth|prop|but)yl|phenyl|benzyl)?amino|anilino|morpholino|piperidino|(?:\\[[^[\\]]*\\]|\\((?:[^()]|\\([^()]*\\))*\\)|[a-z]+yl)(?:oxy|amino|thio|sulfanyl)|[[(](?:[^()[\\]]|\\([^()]*\\))*(?:oxy|amino|thio|sulfanyl)[\\])])";
-/** "Ethoxy-2-oxoethyl": without a place such a group is meant on the C=O at the chain's end, as an ester or an amide (P-65.6.3.2.3, P-66.1.1.4.3); elsewhere after it. */
+/** "Ethoxy-2-oxoethyl": without a place such a group is meant on the C=O at the chain's end, as an ester or an amide (P-65.6.3.2.3, P-66.1.1.4); elsewhere after it. */
 export const ON_THE_OXO: readonly Understood[] = ["eth", "prop", "but", "pent", "hex"].map((chain, i) => ({ at: new RegExp(`(^|[\\s([{])(${HELD_BY_HETERO})-${i + 2}-oxo${chain}(?=yl|oxy|an)`, "i"), as: [`$1${i + 2}-$2-${i + 2}-oxo${chain}`], others: true }));

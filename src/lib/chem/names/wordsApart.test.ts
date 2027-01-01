@@ -49,7 +49,7 @@ describe("a base and an acid", () => {
 });
 
 describe("groups and what they stand on", () => {
-  // P-63.2.2.1, P-63.3.1, P-64.2.2.1, P-66.1.6.1.3
+  // P-63.2.2.2, P-63.3.1, P-64.2.2.1, P-66.1.6.1.3
   are([
     ["hexyl disulfide", "CCCCCCSSCCCCCC"],
     ["3-hydroxypropyl disulfide", "OCCCSSCCCO"],
@@ -68,7 +68,7 @@ describe("groups and what they stand on", () => {
 });
 
 describe("a group without a place before an oxoalkyl", () => {
-  // P-65.6.3.2.3, P-66.1.1.4.3: the ester or the amide first
+  // P-65.6.3.2.3, P-66.1.1.4: the ester or the amide first
   are([
     ["(ethoxy-2-oxoethyl)benzene", "CCOC(=O)Cc1ccccc1", "CCOC(C=O)c1ccccc1"],
     ["(amino-2-oxoethyl)benzene", "NC(=O)Cc1ccccc1", "NC(C=O)c1ccccc1"],

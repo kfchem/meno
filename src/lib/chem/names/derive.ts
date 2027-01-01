@@ -462,7 +462,7 @@ function ofWholeAcid(before: string, word: string, read: (text: string) => Read)
   return ways.length ? { ways: once(ways) } : null;
 }
 
-/** The nitrogen of a hydrazine the acid is on: its first by the places said (P-66.3.1.2), and where none is said the one without a group. */
+/** The nitrogen of a hydrazine the acid is on: its first by the places said (P-66.3.1), and where none is said the one without a group. */
 function hydrazideOn(m: IdentityInput, placed: boolean): number | null {
   const two = all(m, (i) => m.atoms[i].el === "N" && near(m, i).some((n) => m.atoms[n.to].el === "N"));
   const free = two.filter((i) => m.atoms[i].hs === 2);
