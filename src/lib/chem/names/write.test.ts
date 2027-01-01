@@ -142,6 +142,10 @@ describe("the name written", () => {
     for (const [smiles, name] of Object.entries(names)) expect(written(smiles)).toEqual({ name, preferred: true });
     expect(written("CC(=O)N=C=O")).toHaveProperty("none");
   });
+  it("has hydrazinyl for NH-NH2 as a prefix, and hydroxylamines and oximes on the amine or imine (P-68.3.1)", () => {
+    const names = { "NNc1ccc(cc1)C(=O)O": "4-hydrazinylbenzoic acid", CNO: "N-hydroxymethanamine", "CC(C)=NO": "N-hydroxypropan-2-imine" };
+    for (const [smiles, name] of Object.entries(names)) expect(written(smiles)).toMatchObject({ name });
+  });
   it("is not said to be the preferred one where the rule is not built or not settled", () => {
     const doubtful = {
       "O=C=O": "P-65.2.1",
@@ -153,6 +157,7 @@ describe("the name written", () => {
       "C[C@H](N)C(N)=O": "P-103.2",
       "C[C@H](N)C=O": "P-103.2",
       "CC(N)C(=O)NC(C)C(=O)O": "P-103.3",
+      "CC(N)C(=O)NC(C)C(=O)NC": "P-103.3",
       "O=CC(O)C(O)CO": "P-102.1.2",
       "OCC1OC(O)C(O)C(O)C1O": "P-102.1.2",
       "CC1=CN(C(=O)NC1=O)C2CC(O)C(CO)O2": "P-102.1.2",
