@@ -22,3 +22,10 @@ describe("structures of many like rings come to an end", () => {
     expect(writeName(fromSmiles("C".repeat(1001)))).toEqual({ none: tooLarge });
   });
 });
+
+describe("benzene on a ring of eight or more with two other atoms", () => {
+  // (P-25.2.2.4 makes one component of the two, which is not built for such a ring: another last part could be the senior one)
+  it("is not said to be preferred", () => {
+    expect(writeName(fromSmiles("C1COc2ccccc2-c2cc3ccccc3n2C1"))).toMatchObject({ preferred: false });
+  });
+});

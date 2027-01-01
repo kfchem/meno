@@ -227,6 +227,10 @@ Not written: a fused system with two parts on a part that is itself put on the l
 
 A salt is written from its ions, each named as its neutral compound with the ending changed and read back. Not said to be preferred: a base beside an acid of a halogen, a nitrogen with four groups, an `olate` made by the rule, a multiplied organic ion without a kept name, tetrafluoroborate and hexafluorophosphate.
 
+A structure of very many like parts is refused in words, by counts that are the same on every machine: more than a thousand atoms, or a spiro row with more than eight rings that may be gone round either way (the two end rings among them). More than forty fused rings are not laid out. The hydrogen of a ring system is found by pairing its atoms (lib/chem/matching.ts), not by trying sets of them.
+
+Benzene on a ring of eight or more atoms, two of them or more not carbon, is one component by P-25.2.2.4; that is not built, so such a name is not said to be preferred.
+
 ### A steroid's own name
 
 `writeClassName` (names/write.ts) gives the semisystematic name of a steroid, beside the systematic one of `writeName`, which it does not change; the app gives both by `writeNames`, the one at its head wherever one name is shown, the other to be picked where a name is copied or put on the page (EDITOR-2D.md, *What a right-click gives*). Neither of the two is said to be the preferred one: the rules name none for compounds of these classes (P-100). The parent is chosen in names/writeStereoparents.ts:
