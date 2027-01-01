@@ -12,6 +12,8 @@ const HYDROCARBONS: Row[] = [
   old("propylen(e)", "functional", "C=CC", "P-31.1.2.1", undefined, none),
   old("chloroform", "functional", "C(Cl)(Cl)Cl", "P-61.3.1", undefined, none),
   old("carbon tetrachloride", "functional", "C(Cl)(Cl)(Cl)Cl", "P-61.3.1", undefined, none),
+  old("cumen(e)", "functional", "CC(C)C1=CC=CC=C1", "P-22.1.3", undefined, none),
+  old("p-cymen(e)", "functional", "CC1=CC=C(C(C)C)C=C1", "P-22.1.3", undefined, none),
   old("carbon tetrabromide", "functional", "C(Br)(Br)(Br)Br", "P-61.3.1", undefined, none),
 ];
 
@@ -23,6 +25,8 @@ const ALCOHOLS: Row[] = [
   old("tert-butanol", "functional", "CC(C)(O)C", "P-63.1.2", undefined, none),
   old("propylene glycol", "functional", "CC(O)CO", "P-63.1.1.2", undefined, none),
   old("catechol", "functional", "OC1=C(O)C=CC=C1", "P-63.1.1.2", undefined, none),
+  old("1-naphthol", "functional", "OC1=CC=CC2=CC=CC=C12", "P-63.1.1.2", ["", "1", "2", "3", "4", "", "5", "6", "7", "8", ""]),
+  old("2-naphthol", "functional", "OC1=CC2=CC=CC=C2C=C1", "P-63.1.1.2", ["", "2", "1", "", "8", "7", "6", "5", "", "4", "3"]),
   old("thiophenol", "functional", `S${RING}`, "P-63.1.5", ["", ...SIX]),
 ];
 
@@ -38,6 +42,7 @@ const AMINES: Row[] = [
   old("m-phenylenediamin(e)", "functional", "NC1=CC=CC(N)=C1", "P-62.2.4.1.1", ["N", "1", "6", "5", "4", "3", "N'", "2"]),
   old("p-phenylenediamin(e)", "functional", "NC1=CC=C(N)C=C1", "P-62.2.4.1.1", ["N", "1", "2", "3", "4", "N'", "5", "6"]),
   old("ethylenediamin(e)", "functional", "NCCN", "P-62.2.4.1.1", ["N", "1", "2", "N'"]),
+  old("hexamethylenediamin(e)", "functional", "NCCCCCCN", "P-62.2.4.1.1", ["N", "1", "2", "3", "4", "5", "6", "N'"]),
   old("ethanolamin(e)", "functional", "NCCO", "P-62.2.1.2", ["N", "", "", ""]),
   old("diethanolamin(e)", "functional", "N(CCO)CCO", "P-62.2.1.2", ["N", "", "", "", "", "", ""]),
   old("triethanolamin(e)", "functional", "N(CCO)(CCO)CCO", "P-62.2.1.2", undefined, none),
@@ -48,6 +53,10 @@ const AMINES: Row[] = [
 ];
 
 const CARBONYL: Row[] = [
+  old("vanillin", "functional", "O=CC1=CC(OC)=C(O)C=C1", "P-66.6.1.2.1", undefined, none),
+  old("propionaldehyd(e)", "functional", "O=CCC", "P-66.6.1.2.1", ["", "1", "2", "3"]),
+  old("butyraldehyd(e)", "functional", "O=CCCC", "P-66.6.1.2.1", ["", "1", "2", "3", "4"]),
+  old("isobutyraldehyd(e)", "functional", "O=CC(C)C", "P-66.6.1.2.1", undefined, none),
   old("salicylaldehyd(e)", "functional", "O=CC1=C(O)C=CC=C1", "P-66.6.1.2.1", ["", "", "1", "2", "", "3", "4", "5", "6"]),
   ...([["o", `O=C${RING}OC`], ["m", "O=CC1=CC=CC(OC)=C1"], ["p", "O=CC1=CC=C(OC)C=C1"]] as const).map(([l, s]) => old(`${l}-anisaldehyd(e)`, "functional", s, "P-66.6.1.2.1", undefined, none)),
   old("o-benzoquinon(e)", "functional", "O=C1C(=O)C=CC=C1", "P-64.2.1.2", undefined, none),
@@ -68,6 +77,8 @@ const CARBONYL: Row[] = [
   old("propionitril(e)", "functional", "N#CCC", "P-66.5.1.2.1", ["", "", "2", "3"]),
   old("malononitril(e)", "functional", "N#CCC#N", "P-66.5.1.2.1", ["", "", "2", "", ""]),
   old("succinonitril(e)", "functional", "N#CCCC#N", "P-66.5.1.2.1", ["", "", "2", "3", "", ""]),
+  old("acrylamid(e)", "functional", "NC(=O)C=C", "P-66.1.1.1.2.1", ["N", "", "", "2", "3"]),
+  old("caprolactam", "functional", "O=C1NCCCCC1", "P-66.1.5.1", ["", "", "N", "", "", "", "", ""]),
   old("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   old("oxalyl chlorid(e)", "functional", "ClC(=O)C(=O)Cl", "P-65.5.1", undefined, none),
   old("ethylene carbonat(e)", "functional", "O=C1OCCO1", "P-65.6.3.5", undefined, none),
@@ -135,6 +146,7 @@ const CLASSES: Row[] = [
 ];
 
 const IONS: Row[] = [
+  ...["hydrogencarbonat(e)", "hydrogen carbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
   old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("cyanid(e)", "salt", "[C-]#N", "P-77.1.1", undefined, { ion: "anion" }),
   old("thiocyanat(e)", "salt", "[S-]C#N", "P-77.1.1", undefined, { ion: "anion" }),

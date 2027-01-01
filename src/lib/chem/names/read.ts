@@ -3,7 +3,7 @@
  * Two readings that are one compound (`identity`) are one reading.
  */
 import { cipLabels } from "../cip";
-import { identity, type IdentityInput } from "../identity";
+import { identity, type IdentityGroup, type IdentityInput } from "../identity";
 import { smilesWritten } from "../smiles";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
 import { derivedRead } from "./derive";
@@ -213,7 +213,7 @@ function configured(p: Piece, name: string): IdentityInput {
     for (const s of wrong) turn(s);
   }
   // (without a hand the one centre is not stated; of two the word still says how they stand to each other, P-103.1.1.1)
-  const groups: NonNullable<IdentityInput["groups"]> = [];
+  const groups: IdentityGroup[] = [];
   for (const { hand, centres } of p.acids ?? []) {
     const atoms = centres.map((c) => c.atom);
     if (hand === "DL") groups.push({ kind: "and", atoms });
