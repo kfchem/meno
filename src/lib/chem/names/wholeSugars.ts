@@ -9,7 +9,7 @@ import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
 import type { Row } from "./table";
 import { NITRIC } from "./table/lipids";
-import { DISACCHARIDES, INORGANIC, OF_TWO, ON_ALL, ONE_ON_CH2OH, POLYOLS, SUGAR_ESTERS, TIMES } from "./table/sugars";
+import { ALL_ALIKE, DISACCHARIDES, INORGANIC, OF_TWO, ON_ALL, ONE_ON_CH2OH, POLYOLS, SUGAR_ESTERS, TIMES } from "./table/sugars";
 
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
 
@@ -61,6 +61,7 @@ export function estersOfWhole(name: string, read: (text: string) => Read): Read 
   const has = alcoholic(base.ways[0]).length;
   const n = many.toLowerCase() === ON_ALL ? has : TIMES[many.toLowerCase()] ?? 1;
   const one = n === 1 && ONE_ON_CH2OH.has(of.replace(/^1,4-/, ""));
-  if (n !== has && !one) return stopped(say.notOnAll(word, has, n));
-  return { ways: base.ways.map((m) => alcoholic(m).filter((o) => !one || primary(m, o)).reduceRight((w, o) => condensed(beside([w, way]), [o, w.atoms.length + lost]), m)) };
+  const alike = ALL_ALIKE.has(of) && n < has;
+  if (n !== has && !one && !alike) return stopped(say.notOnAll(word, has, n));
+  return { ways: base.ways.map((m) => alcoholic(m).filter((o, i) => (!one || primary(m, o)) && (!alike || i < n)).reduceRight((w, o) => condensed(beside([w, way]), [o, w.atoms.length + lost]), m)) };
 }

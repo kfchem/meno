@@ -36,6 +36,7 @@ describe("any other number", () => {
     expect(all(name)).toHaveLength(1);
     expect(first(name)).toContain(said);
   });
+  it("is read on pentaerythritol, whose OH groups are all alike", () => expect(first("pentaerythritol trinitrate")).toBe(by(`OCC(C${N})(C${N})C${N}`)));
   it("one on sorbitan is on its CH2OH, as the word is used", () =>
     expect(first("sorbitan monooleate")).toBe(by("CCCCCCCC/C=C\\CCCCCCCC(=O)OC[C@@H](O)[C@H]1OC[C@H](O)[C@H]1O")));
 });

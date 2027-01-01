@@ -52,13 +52,15 @@ export const DISACCHARIDES: Readonly<Record<string, string>> = {
 };
 /**
  * What an ester may be said of after the whole compound's word, "sucrose octaacetate", "isosorbide dinitrate", beside the disaccharides; the word for all
- * OH groups; the one whose single ester is on its CH2OH in general use; and the ester whose place is in use for two compounds.
+ * OH groups; the one whose single ester is on its CH2OH in general use; and, last, the ester whose place is in use for two compounds.
  */
 export const POLYOLS: readonly string[] = [
   "sorbitol", "mannitol", "galactitol", "erythritol", "threitol", "xylitol", "ribitol", "arabinitol", "pentaerythritol", "isosorbide", "isomannide", "1,4-sorbitan", "sorbitan",
 ];
 export const ON_ALL = "per";
 export const ONE_ON_CH2OH: ReadonlySet<string> = new Set(["sorbitan"]);
+/** The one whose OH groups are all alike, so that any number of esters is one compound. */
+export const ALL_ALIKE: ReadonlySet<string> = new Set(["pentaerythritol"]);
 export const OF_TWO: ReadonlySet<string> = new Set(["sucrose 6-phosphate"]);
 /** Sugars of two rings by the word a glycoside has for them, "quercetin 3-O-rutinoside", joined as they are in the glycosides met in nature. */
 export const TWO_IN_GLYCOSIDES: Readonly<Record<string, string>> = {
