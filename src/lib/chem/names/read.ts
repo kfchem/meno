@@ -193,7 +193,7 @@ function readGiven(typed: string, signed = true): NameRead {
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const derived = (text: string) => estersOfWhole(text, compound) ?? derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
-  const compound = (text: string): ReturnType<typeof sugarNamed> => {
+  const compound = (text: string): NonNullable<ReturnType<typeof sugarNamed>> => {
     const r = readWhole(text);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };

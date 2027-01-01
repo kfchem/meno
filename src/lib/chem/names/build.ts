@@ -239,7 +239,7 @@ const isNitroso = ({ group }: Item): boolean => group !== "acid hydrogen" && "ro
 const onOneAtom = ({ core }: Group, [item, more]: readonly Item[]): boolean => {
   if (!item || item.locants || item.group === "acid hydrogen" || more?.locants) return false;
   if ("row" in core.base) return /^\*?\[(?:Si|Ge|Sn)H\d\]$/.test(core.base.row.structure ?? "") && !item.group.items.length;
-  return core.base.size === 1 && !core.base.ring && !core.base.atoms.length && !!core.end?.row.structure && core.end.row.kind !== "valence" && !core.end.locants && item.n === 2 && isAlkylItem(item) && !item.group.items.length;
+  return "size" in core.base && core.base.size === 1 && !core.base.ring && !core.base.atoms.length && !!core.end?.row.structure && core.end.row.kind !== "valence" && !core.end.locants && item.n === 2 && isAlkylItem(item) && !item.group.items.length;
 };
 
 const isAlkylItem = (item: Item | undefined): boolean => !!item && item.group !== "acid hydrogen" && isAlkyl(item.group.core);
