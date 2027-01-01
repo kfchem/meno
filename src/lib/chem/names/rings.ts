@@ -136,7 +136,7 @@ export function hydrogenOf({ word, able, single, held, many, locants, bonds, fus
   const fits = (off: readonly number[]) => paired(new Set(able.filter((i) => !off.includes(i))), bonds) !== null;
   const own = least(able, fits)!.length;
   const free = single.filter((i) => !held.includes(i));
-  // (what the suffix asks for comes first, the ring's own hydrogen at the suffix where it can be: P-31.1.4.2.4, P-31.1.4.3.4)
+  // (what the suffix asks for comes first, the ring's own hydrogen at the suffix where it can be: P-14.4)
   const asked = held.length ? least(free, (s) => fits([...held, ...s])) : [];
   if (!asked) return null;
   const pool = held.length ? [...held, ...asked].sort((a, b) => a - b) : single;
@@ -147,7 +147,7 @@ export function hydrogenOf({ word, able, single, held, many, locants, bonds, fus
   const hydro = single.filter((i) => !indicated.includes(i) && !added.includes(i) && !held.includes(i));
   if (hydro.length % 2) return null;
   const h = (s: readonly number[]) => s.map((i) => `${locants[i]}H`);
-  // (no places where every atom has hydrogen that can: decahydronaphthalene, P-31.1.4.2.4)
+  // (no places where every atom has hydrogen that can: decahydronaphthalene, P-14.4)
   const all = !!fused && single.length === able.length;
   return {
     before: (hydro.length ? `${all ? "" : `${hydro.map((i) => locants[i]).join(",")}-`}${whole(many(hydro.length))}${HYDRO}${own || /^\d/.test(word) ? "-" : ""}` : "") + (own ? `${h(indicated).join(",")}-` : ""),

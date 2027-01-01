@@ -57,7 +57,7 @@ export type Locants = {
 /** Each element's atomic number, by its symbol. */
 const ATOMIC_NUMBER = new Map(ELEMENTS.map((e) => [e.symbol, e.number]));
 
-/** The order of the heteroatoms for numbering (P-14.4, P-22.2.3.2, P-31.1.4.2.4): earlier is more senior. */
+/** The order of the heteroatoms for numbering (P-14.4, P-22.2.3.2): earlier is more senior. */
 const NUMBERING_SENIORITY = ["F", "Cl", "Br", "I", "O", "S", "Se", "Te", "N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl"];
 /** The order of the heteroatoms for a ring system's seniority (P-44.2.1 (c)): N first, then as for numbering. */
 const RING_SENIORITY = ["N", "F", "Cl", "Br", "I", "O", "S", "Se", "Te", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl"];
@@ -580,7 +580,7 @@ function multipleBonds(c: Ctx, cand: Candidate, unit: ReadonlySet<number>, ord: 
 }
 
 /**
- * A benzene ring inside an ane-named unit is compared over its Kekule forms, never the drawn one (K1; P-31.1.4.2.4's
+ * A benzene ring inside an ane-named unit is compared over its Kekule forms, never the drawn one (K1; P-14.4's
  * bicyclo[4.1.0]hepta-1,3,5-triene): each form of each such ring tried, the best kept. The drawn bonds are not changed.
  */
 function bestOverForms(c: Ctx, cand: Candidate, unit: ReadonlySet<number>): ReturnType<typeof multipleBonds> {
@@ -1297,7 +1297,7 @@ function assemblyCandidates(c: Ctx, parts: readonly number[][], systems: readonl
 /**
  * A unit numbered by its own rules (A4) and then A5, within the molecule: `parent` is the set whose hanging atoms count as its substituents.
  * `attach`, for a substituent's unit: its atom of attachment, given the lowest locant its numbering and its ring's
- * indicated hydrogen allow (P-29.2, P-31.1.4.2.4) before A5's step 3.
+ * indicated hydrogen allow (P-29.2, P-14.4) before A5's step 3.
  * `link`, for a multiplied parent: the atom the linking group hangs from, as low as its numbering allows (P-15.3.1.3) before A5; `primes`,
  * its primes.
  */
@@ -1322,7 +1322,7 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
     cands = chainCandidates(unit.atoms);
   }
   cands = primed(cands, primes);
-  // (a ring's indicated hydrogen goes before its free valence, P-31.1.4.2.4: 1H-pyrazol-5-yl, not 2H-pyrazol-3-yl)
+  // (a ring's indicated hydrogen goes before its free valence, P-14.4: 1H-pyrazol-5-yl, not 2H-pyrazol-3-yl)
   if (attach != null && mancude && indicated && unit.kind === "ring") {
     cands = keepLeast(cands, (cd) => indicatedSet(c, unit.atoms, cd, indicated), (p, q) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0));
   }

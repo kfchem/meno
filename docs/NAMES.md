@@ -58,7 +58,7 @@ The units of a name and their numberings come from `perception/locants.ts` (`nam
 
 A kept word is written only where its row is `preferred`, and with nothing on it where the row says so (`substitution`): toluene, xylene, anisole, acetylene and benzyl stand alone, and with a group more the name is made by the rules ("1-chloro-2-methylbenzene"); phenol, aniline, acetic and benzoic acid take groups.
 
-A single ring of up to ten atoms has its kept name (P-22.2.1) or the one made from its atoms and size (P-22.2.2), by the rules it is read by; a larger one has its atoms in place of carbon (P-22.2.3). Its hydrogen is the indicated one (P-31.1.4.2.4), then what a suffix or a free valence asks for, in brackets (P-31.1.4.3.4), then `hydro` prefixes (P-31.2.2); where the first two meet, the name is not said to be the preferred one.
+A single ring of up to ten atoms has its kept name (P-22.2.1) or the one made from its atoms and size (P-22.2.2), by the rules it is read by; a larger one has its atoms in place of carbon (P-22.2.3). Its hydrogen is the indicated one (P-14.4), then what a suffix or a free valence asks for, in brackets (P-14.4), then `hydro` prefixes (P-31.2.2); where the first two meet, the name is not said to be the preferred one.
 
 A fused system has its name only where a row has its skeleton. Its hydrogen goes by the same order, the lowest indicated first ("1H-isoindole-1,3(2H)-dione"), and before a free valence ("1H-inden-3-yl"); `hydro` has no places where every atom that can has its hydrogen ("decahydronaphthalene"). Not said to be preferred: more than one hydrogen added beside an indicated one (the xanthines), and a group with both indicated hydrogen and `hydro`, which the text writes in two ways.
 

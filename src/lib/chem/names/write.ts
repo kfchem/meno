@@ -484,7 +484,7 @@ class Writer {
     };
   }
 
-  /** Of the ways left, the one the name settles: most groups, lowest locants, then in the order they are cited (P-45.2, P-14.4 (g)), then like centres before unlike (P-44.4.1.12.2), then R before S (P-31.1.4.3.4). */
+  /** Of the ways left, the one the name settles: most groups, lowest locants, then in the order they are cited (P-45.2, P-14.4 (g)), then like centres before unlike (P-44.4.1.12.2), then R before S (P-14.4). */
   private best(all: Named[]): Named {
     const lists = (p: number[][], q: number[][]) => p.map((x, i) => (q[i] ? compare(x, q[i]) : 0)).find((d) => d) ?? 0;
     const by = (p: Named, q: Named) => q.count - p.count || lists(p.set, q.set) || lists(p.order, q.order);
@@ -595,7 +595,7 @@ class Writer {
     const spotsOn = spots.filter((s) => !end || s.atom !== from || s.locant === "N");
     // (every hydrogen there is to replace has the same group: dimethylformamide, P-66.1.1.3.1.1)
     const filled = !end && own?.row.kind === "functional" && !!own.row.locants?.some(Boolean) && own.row.locants.every((l) => !l || l.startsWith("N")) && on.length > 1 && spots.every((s) => !s.locant.startsWith("N") || !left(s.atom)) && new Set(on.map((o) => this.part(o.to, o.atom).text)).size === 1;
-    // (one numbered place beside an N is said too: P-31.1.4.2.4)
+    // (one numbered place beside an N is said too: P-14.4)
     const made = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled : !silent), w, from);
     const kept = !end && KEPT_PARENTS.some((k) => {
       const at = this.laid(k, null, w);
@@ -608,7 +608,7 @@ class Writer {
     return { ...made, sure: made.sure && !doubt && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
 
-  /** A row of rings in its square brackets, then its endings; a vowel given up is given up inside them (P-31.1.4.3.4): "[1,1'-bi(cyclohexan)]-1-ol". */
+  /** A row of rings in its square brackets, then its endings; a vowel given up is given up inside them (P-14.4): "[1,1'-bi(cyclohexan)]-1-ol". */
   private enclosed(ring: { word: string; before: string }, endings: readonly Ending[]): string {
     const close = ring.word.includes(`(${CYCLO}`) ? ")]" : "]";
     const inner = ring.word.slice(0, ring.word.length + 1 - close.length);
@@ -618,7 +618,7 @@ class Writer {
     return `${ring.before}[${cut}${close}${text.slice(cut.length)}`;
   }
 
-  /** Whether the ring of `w` could be numbered from another side with its heteroatoms at the same places and a suffix lower: where hydrogen is added too, which goes first is not settled here (P-31.1.4.2.4, P-58.2). */
+  /** Whether the ring of `w` could be numbered from another side with its heteroatoms at the same places and a suffix lower: where hydrogen is added too, which goes first is not settled here (P-14.4, P-58.2). */
   private otherSide(w: Way, groups: readonly Group[]): boolean {
     const n = w.atoms.length;
     const on = groups.map((g) => w.atoms.indexOf(g.at));
