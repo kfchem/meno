@@ -56,7 +56,14 @@ export type Piece = {
    */
   steroids?: { own?: Map<string, string>; open?: number[]; hands: Hand3[]; rings: number[][]; bonds: { a: number; b: number }[]; sides: { atom: number; next: number | null; side: string; locant: string }[] }[];
   acids?: { hand: Hand | null; centres: NonNullable<Fragment["centres"]> }[];
+  /** The words in it that say a configuration by themselves. */
+  words?: WordHands[];
 };
+/**
+ * A word with the configuration it says of its OWN structure (`f`, its atoms here from `from` on): `marks` are letters of that structure, not of what
+ * the name makes of it. `on`: the atom a group's word is attached to. `related`: how its centres stand to each other only, each way a reading.
+ */
+export type WordHands = { f: Fragment; marks: Mark[]; key: string; related: boolean; from: number; on: number | null };
 
 export const MOST_PIECES = 256;
 /** Atoms put down for one name, over all its trees: what the building and the telling apart of its structures take time by. */
@@ -455,6 +462,7 @@ export class Builder {
       out.atoms.push(...q.atoms.map((x) => ({ ...x })));
       out.bonds.push(...q.bonds.map((b) => ({ a: b.a + from, b: b.b + from, order: b.order })), { a, b: atom + from, order });
       out.marks.push(...q.marks.map((m) => ({ ...m, from: m.from + from, to: m.to + from, ...(m.atom != null ? { atom: m.atom + from } : {}), ...(m.next != null ? { next: m.next + from } : {}) })));
+      if (q.words) out.words = [...(out.words ?? []), ...q.words.map((w) => ({ ...w, from: w.from + from, on: w.on != null ? w.on + from : w.f.joins.length ? a : null }))];
       if (q.acids) out.acids = [...(out.acids ?? []), ...q.acids.map((x) => ({ ...x, centres: x.centres.map((c) => ({ ...c, atom: c.atom + from, neighbours: c.neighbours.map((n) => (n < 0 ? n : n + from)) })) }))];
     });
     if ((this.atoms += out.atoms.length) > MOST_ATOMS) throw new OverBudget();
@@ -679,11 +687,12 @@ export class Builder {
     const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
     const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
     const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(String(Number(m.slice(0, -1)) + 1)) }));
+    const words: WordHands[] = marks.length ? [{ f, marks, key: `${structure ?? row.structure ?? row.skeleton}|${marks.map((m) => `${m.label}${m.atom}`).join()}`, related: !!row.related, from: 0, on: null }] : [];
     if (row.ester) made.esters = acidOxygens(f);
-    if (row.kind !== "class" && row.kind !== "centre") return { ...made, marks };
+    if (row.kind !== "class" && row.kind !== "centre") return { ...made, marks: [], ...(words.length ? { words } : {}) };
     // (a class name's groups stand where its structure leaves them room)
     for (const j of f.joins) atoms[j.atom].h += j.order;
-    return { ...made, marks, join: null, esters: f.joins.map((j) => ({ atom: j.atom, locant: "" })) };
+    return { ...made, marks: [], join: null, esters: f.joins.map((j) => ({ atom: j.atom, locant: "" })) };
   }
 
   /** Double or triple bonds; `first`: the one of a ring without a suffix is at 1 (P-31.1.3.1). */

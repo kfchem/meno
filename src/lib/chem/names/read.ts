@@ -6,7 +6,7 @@ import { alkaloidSaid } from "./alkaloids";
 import { cipLabels, impossibleCentres } from "../cip";
 import { identity, type IdentityGroup, type IdentityInput } from "../identity";
 import { smilesWritten } from "../smiles";
-import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
+import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import { nucleosideNamed } from "./nucleosides";
@@ -178,10 +178,36 @@ function smilesOf(input: IdentityInput): string {
   ).text;
 }
 
+const OTHER: Readonly<Record<string, string>> = { R: "S", S: "R", r: "s", s: "r", E: "Z", Z: "E" };
+
 /** Descriptors of one name whose arrangements are all tried where turning the wrong ones does not settle them. */
 const MOST_TURNED = 8;
 
 type Draft = { atoms: { el: string; charge: number; h: number; volume?: 1 | -1 }[]; bonds: { a: number; b: number; order: number; cis?: boolean }[] };
+
+/** How the atoms of a word stand, by its own structure: `meso` where that is its own mirror image, so that the word says no hand. */
+type OwnHands = { centres: { atom: number; neighbours: number[]; volume: 1 | -1 }[]; doubles: { a: number; b: number; refs: [number, number]; cis: boolean }[]; meso: boolean };
+const ownHands = new Map<string, OwnHands>();
+/** The place of what a group is attached to, among the neighbours of a word's atom. */
+const ATTACHED = -2;
+
+/** The letters a word implies are those of its own compound, a group's those of its hydroxy compound: read there once, and carried over by neighbours. */
+function ownHandsOf({ f, marks, key }: WordHands, name: string): OwnHands {
+  const known = ownHands.get(key);
+  if (known) return known;
+  const own = f.atoms.length;
+  const atoms = [...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })), ...f.joins.map((j) => ({ el: "O", charge: 0, h: 2 - j.order }))];
+  const bonds = [...f.bonds, ...f.joins.map((j, i) => ({ a: j.atom, b: own + i, order: j.order }))];
+  const made = configured({ atoms, bonds, places: new Map(), open: [], join: null, tail: 0, chain: 0, even: false, faults: new Set(), marks: marks.map((m) => ({ ...m, to: own })), esters: [], ketones: [] }, name);
+  const at = (i: number) => (i >= own ? ATTACHED : i);
+  const hands: OwnHands = {
+    centres: made.atoms.flatMap((a, atom) => (a.tetra ? [{ atom, neighbours: a.tetra.neighbours.map(at), volume: a.tetra.volume }] : [])),
+    doubles: made.bonds.flatMap(({ a, b, stereo }) => (stereo ? [{ a, b, refs: [at(stereo.refs[0]), at(stereo.refs[1])] as [number, number], cis: stereo.cis }] : [])),
+    meso: made.atoms.some((a) => a.tetra) && identity(made).text === identity(mirrored(made)).text,
+  };
+  ownHands.set(key, hands);
+  return hands;
+}
 
 /** A structure with the configuration its name says: each descriptor set, then worked out again from the structure and compared. */
 function configured(p: Piece, name: string): IdentityInput {
@@ -230,7 +256,7 @@ function configured(p: Piece, name: string): IdentityInput {
   const fixed = new Map<number, string>();
   for (const { hand, centres } of p.acids ?? [])
     for (const c of hand ? centres : []) {
-      if (!centre(c.atom) || !says({ atom: c.atom }) || (hand === "DL" && p.marks.length)) stop(say.handUnfit(hand!));
+      if (!centre(c.atom) || !says({ atom: c.atom }) || (hand === "DL" && (p.marks.length || p.words?.length))) stop(say.handUnfit(hand!));
       fixed.set(c.atom, hand!);
     }
   for (const { hand, centres } of p.acids ?? []) if (hand) for (const c of centres) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
@@ -258,6 +284,29 @@ function configured(p: Piece, name: string): IdentityInput {
       else delete draft.atoms[atom].volume;
     }
   }
+  // (what a word implies is how its own atoms stand, whatever letters the groups on it make of that)
+  const ofWords: { atom?: number; bond?: number; way: number; related: boolean; meso: boolean; word: number }[] = [];
+  (p.words ?? []).forEach((w, word) => {
+    const own = ownHandsOf(w, name);
+    const here = (n: number) => (n === ATTACHED ? w.on ?? n : n < 0 ? n : n + w.from);
+    for (const c of own.centres) {
+      const atom = c.atom + w.from;
+      if (!centre(atom)) continue;
+      const way = ofL({ atom, neighbours: c.neighbours.map(here), volume: c.volume });
+      draft.atoms[atom].volume = way;
+      ofWords.push({ atom, way, related: w.related, meso: own.meso, word });
+    }
+    for (const d of own.doubles) {
+      const [a, b] = [here(d.a), here(d.b)];
+      const bond = draft.bonds.findIndex((x, i) => double(i) && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+      if (bond < 0) continue;
+      // (said of the first neighbour at each end, which may be another one than the word's)
+      const first = (x: number, other: number) => near[x].find((n) => n !== other);
+      const cis = (first(a, b) === here(d.refs[0])) === (first(b, a) === here(d.refs[1])) ? d.cis : !d.cis;
+      draft.bonds[bond].cis = cis;
+      ofWords.push({ bond, way: cis ? 1 : -1, related: w.related, meso: false, word });
+    }
+  });
   const set: { m: Mark; atom?: number; bond?: number }[] = [];
   const marks = p.marks.filter((m) => /^[RSrsEZ]$/.test(m.label));
   for (const m of marks) {
@@ -281,7 +330,7 @@ function configured(p: Piece, name: string): IdentityInput {
   }
   for (const s of set) {
     if (s.atom != null) draft.atoms[s.atom].volume = draft.atoms[s.atom].volume ?? 1;
-    else draft.bonds[s.bond!].cis = true;
+    else draft.bonds[s.bond!].cis = draft.bonds[s.bond!].cis ?? true;
   }
   // (a descriptor can hang on another's, r and s above all: each turned that is not as said, until all are)
   const wrongNow = () => {
@@ -320,8 +369,25 @@ function configured(p: Piece, name: string): IdentityInput {
     const side = s.atom != null && sidesSaid.get(s.atom);
     if (side && side.volume !== draft.atoms[s.atom!].volume) stop(say.twoHands(side.locant, s.m.label, side.side));
   }
+  const saidOf = (w: (typeof ofWords)[number]) => set.find((x) => x.atom === w.atom && x.bond === w.bond);
+  const asWord = (w: (typeof ofWords)[number]) => (w.atom != null ? draft.atoms[w.atom].volume : draft.bonds[w.bond!].cis ? 1 : -1) === w.way;
+  for (const w of ofWords) {
+    const s = saidOf(w);
+    // (a word that is its own mirror image, "trans-decalin", says neither of the two ways its centres can stand once a group tells them apart)
+    const all = w.meso ? ofWords.filter((x) => x.word === w.word && x.atom != null) : [];
+    if (all.length && set.some((x) => x.atom != null) && !all.every(saidOf)) stop(say.onlyRelative(set.find((x) => x.atom != null)!.m.locant));
+    if (s && !asWord(w) && (!all.length || all.some(asWord))) stop(say.twoHands(s.m.locant, OTHER[s.m.label], s.m.label));
+  }
   // (a place of the parent that its groups have made two alike is no centre any more: 20 of a pregnane with a methyl on 20)
   for (const i of implied) if (draft.atoms[i].volume && !says({ atom: i })) delete draft.atoms[i].volume;
+  for (const w of ofWords) {
+    if (w.atom != null && draft.atoms[w.atom].volume && !says({ atom: w.atom })) delete draft.atoms[w.atom].volume;
+    if (w.bond == null) continue;
+    const { cis } = draft.bonds[w.bond];
+    if (says({ bond: w.bond })) draft.bonds[w.bond].cis = cis;
+  }
+  // (of a word that says only how its centres stand to each other, one that is left says nothing)
+  for (const w of ofWords) if (w.related && w.atom != null && !ofWords.some((x) => x !== w && x.word === w.word && x.atom != null && draft.atoms[x.atom].volume) && !set.some((s) => s.atom === w.atom)) delete draft.atoms[w.atom].volume;
   // (without a hand the one centre is not stated; of two the word still says how they stand to each other, P-103.1.1.1)
   const groups: IdentityGroup[] = [];
   for (const { hand, centres } of p.acids ?? []) {
@@ -354,7 +420,7 @@ function configured(p: Piece, name: string): IdentityInput {
     stop(say.cannotStand([...cannot].flatMap((a) => own.get(a) ?? set.find((s) => s.atom === a)?.m.locant ?? [])));
   }
   // (relative: one hand or the other, not known which; racemic: both. A structure that is its own mirror image is neither)
-  const kind = p.marks.some((m) => /^(rac|\(\u00b1\))$/.test(m.label)) ? "and" : p.marks.some((m) => m.label === "rel") || (sides.length && !fixed.size) ? "or" : null;
+  const kind = p.marks.some((m) => /^(rac|\(\u00b1\))$/.test(m.label)) ? "and" : p.marks.some((m) => m.label === "rel") || ((sides.length || (ofWords.some((w) => w.meso) && !set.length)) && !fixed.size) ? "or" : null;
   const atoms = draft.atoms.flatMap((a, i) => (a.volume ? [i] : []));
   if (!kind && groups.length) return { ...made, groups };
   return kind && atoms.length && identity(made).text !== identity(input(true)).text ? { ...made, groups: [{ kind, atoms }] } : made;
