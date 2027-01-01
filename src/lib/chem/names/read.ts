@@ -17,6 +17,7 @@ import { saltRead, type Role } from "./salts";
 import { signRead } from "./signs";
 import { steroidSaid } from "./steroidNames";
 import { ketalized, type Ketals } from "./ketals";
+import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { sugarNamed } from "./sugars";
 import { ALKALOIDS } from "./table/alkaloids";
@@ -37,18 +38,24 @@ export type NameRead = { readings: Reading[] } | { stopped: Stopped };
 const KEPT = [...Object.keys(ALKALOIDS), ...Object.keys(STEROID_NAMES)].sort((a, b) => b.length - a.length);
 
 export function readName(typed: string): NameRead {
+  const read = readWhole(typed);
+  return "stopped" in read ? read : { readings: read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r)) };
+}
+const sayingGroups = (input: IdentityInput) => ({ input, smiles: smilesOf(input) });
+
+function readWhole(typed: string): NameRead {
   const lead = typed.length - typed.trimStart().length;
   const name = typed.trim();
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at: at + lead, to: to + lead } });
   if (!name) return { stopped: { said: say.nothing, at: 0, to: typed.length } };
   const unmatched = bracketFault(textOf(name).as, name);
   if (unmatched) return stopped(unmatched.said, unmatched.at, unmatched.to);
-  const bySign = signRead(name, readName, (input) => eachOnce([input])[0]);
+  const bySign = signRead(name, readWhole, (input) => eachOnce([input])[0]);
   if (bySign) return "stopped" in bySign ? stopped(bySign.stopped.said, bySign.stopped.at, bySign.stopped.to) : bySign;
   const steroid = steroidSaid(name) ?? alkaloidSaid(name);
   if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
   if (steroid) {
-    const of = readName(steroid);
+    const of = readWhole(steroid);
     return "stopped" in of ? stopped(of.stopped.said, 0, name.length) : of;
   }
   const part = (text: string, role: Role, whole?: true, oxygens?: Oxygens | Ketals): ReturnType<typeof saltRead> & {} => {
@@ -236,6 +243,9 @@ function ownHandsOf({ f, marks, key }: WordHands, name: string): OwnHands {
   return hands;
 }
 
+/** What says of a whole compound that it is a racemate, or one hand or the other, at the front of its name. */
+const OF_WHOLE = /^[[({]*(?:rac-|rel-|\(\u00b1\))/i;
+
 /** A structure with the configuration its name says: each descriptor set, then worked out again from the structure and compared. */
 function configured(p: Piece, name: string): Lettered {
   const draft: Draft = { atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.map((b) => ({ ...b })) };
@@ -410,12 +420,20 @@ function configured(p: Piece, name: string): Lettered {
   for (const m of sides) {
     const way = acrossOf(m, draft, near, double, inside);
     if (!way || sides.length > 1) return stop(say.cisUnclear(m.label));
-    if ("bond" in way) draft.bonds[way.bond].cis = m.label === "cis";
-    else {
-      const set = way.ring.map(({ atom, volume }, i) => ({ atom, volume: i && m.label === "trans" ? -volume : volume }));
-      const held = set.find((s) => fixed.has(s.atom));
-      const turned = held && draft.atoms[held.atom].volume !== held.volume ? -1 : 1;
-      for (const s of set) draft.atoms[s.atom].volume = (s.volume * turned) as 1 | -1;
+    const letter = (at: { atom: number } | { bond: number }) => set.find((s) => ("atom" in at ? s.atom === at.atom : s.bond === at.bond))?.m;
+    const against = (by: Mark | undefined) => stop(by ? say.twoHands(by.locant, by.label, m.label) : say.cisUnclear(m.label));
+    if ("bond" in way) {
+      if (letter(way) && draft.bonds[way.bond].cis !== (m.label === "cis")) against(letter(way));
+      draft.bonds[way.bond].cis = m.label === "cis";
+    } else {
+      // (beside a hand given at one of the two places it says how the other stands to it, and no other hand is meant)
+      const pair = way.ring.map(({ atom, volume }, i) => ({ atom, volume: i && m.label === "trans" ? -volume : volume }));
+      const held = pair.filter((s) => fixed.has(s.atom) || letter(s));
+      const turned = held.length && draft.atoms[held[0].atom].volume !== held[0].volume ? -1 : 1;
+      const wrong = held.find((s) => draft.atoms[s.atom].volume !== s.volume * turned);
+      if (wrong) against(letter(wrong));
+      for (const s of pair) draft.atoms[s.atom].volume = (s.volume * turned) as 1 | -1;
+      if (!held.length) groups.push({ kind: "or", atoms: pair.map((s) => s.atom) });
     }
   }
   const letters = set.map(({ m, atom, bond }) => ({ label: m.label, ...(atom != null ? { atom } : { bond }) }));
@@ -426,11 +444,21 @@ function configured(p: Piece, name: string): Lettered {
     const own = new Map([...p.places].reverse().map(([l, a]) => [a, l]));
     stop(say.cannotStand([...cannot].flatMap((a) => own.get(a) ?? set.find((s) => s.atom === a)?.m.locant ?? [])));
   }
-  // (relative: one hand or the other, not known which; racemic: both. A structure that is its own mirror image is neither)
-  const kind = p.marks.some((m) => /^(rac|\(\u00b1\))$/.test(m.label)) ? "and" : p.marks.some((m) => m.label === "rel") || ((sides.length || (ofWords.some((w) => w.meso) && !set.length)) && !fixed.size) ? "or" : null;
-  const atoms = draft.atoms.flatMap((a, i) => (a.volume ? [i] : []));
-  if (!kind && groups.length) return { ...made, groups };
-  return kind && atoms.length && identity(made).text !== identity(input(true)).text ? { ...made, groups: [{ kind, atoms }] } : made;
+  // (a word that is its own mirror image says the one hand or the other of what a group on it has told apart)
+  for (const word of new Set(ofWords.flatMap((w) => (w.meso ? [w.word] : [])))) {
+    const atoms = ofWords.flatMap((w) => (w.word === word && w.atom != null ? [w.atom] : []));
+    if (!set.some((s) => atoms.includes(s.atom!))) groups.push({ kind: "or", atoms });
+  }
+  // (relative: one hand or the other, not known which; racemic: both. At the front of a name it is said of the whole, further in of what it stands before, the innermost first)
+  const kinds = p.marks.flatMap((m) => (/^(rac|\(\u00b1\))$/.test(m.label) ? [{ m, kind: "and" as const }] : m.label === "rel" ? [{ m, kind: "or" as const }] : [])).sort((x, y) => x.m.to - x.m.from - (y.m.to - y.m.from));
+  const ofWhole = kinds.length === 1 && OF_WHOLE.test(name);
+  const taken = new Set<number>();
+  const said = [...kinds.map(({ m, kind }) => ({ kind, atoms: draft.atoms.flatMap((_, i) => (ofWhole || inside(m, i) ? [i] : [])) })), ...groups].flatMap((g) => {
+    const atoms = g.atoms.filter((a) => draft.atoms[a].volume && !taken.has(a));
+    for (const a of atoms) taken.add(a);
+    return atoms.length ? [{ ...g, atoms }] : [];
+  });
+  return said.length ? { ...made, groups: said } : made;
 }
 
 /** The two places "cis" or "trans" speaks of (P-91.2.1.2.1), where there is only one such pair: a double bond with one group at each end, or two centres of one ring. */

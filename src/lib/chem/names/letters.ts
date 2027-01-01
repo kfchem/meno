@@ -1,10 +1,11 @@
 /**
  * The letters a name says, R S r s E Z, kept beside a structure that is not yet the whole compound. A sugar's group is read with an atom in
  * the sugar's place, and what a letter means is settled by rank (P-92.1), which that atom changes: so the letters go along to the finished
- * structure, in a line as an atom's class, and are settled there.
+ * structure, in a line as an atom's class, and are settled there. So do its AND and OR groups (a racemate, one hand or the other), which a line
+ * alone would lose.
  */
 import { cipLabels } from "../cip";
-import type { IdentityInput } from "../identity";
+import type { IdentityGroup, IdentityInput } from "../identity";
 import { readSmiles, writeSmiles } from "../smiles";
 
 export type Letter = { label: string; atom?: number; bond?: number };
@@ -16,28 +17,62 @@ const TURNED: Readonly<Record<string, string>> = { R: "S", S: "R" };
 /** Letters of one structure whose arrangements are all tried where turning the wrong ones does not settle them. */
 const MOST_TURNED = 8;
 
+/**
+ * An atom's class in a line: its letter's, and seven times what says its group: 1, the kind, whether it is the first and the last of the group
+ * in the line, and the group's number there. By the first and the last a line put into another, or there twice, keeps its groups its own.
+ */
+const LETTERS = CLASSES.length + 1;
+const KINDS: readonly IdentityGroup["kind"][] = ["and", "or"];
+const groupCode = (kind: number, n: number, first: boolean, last: boolean) => 1 + kind + 2 * +first + 4 * +last + 8 * n;
+
 /** The letters of the mirror image; r and s, E and Z are the same there. */
 export const lettersTurned = (m: Lettered): Lettered => (m.letters ? { ...m, letters: m.letters.map((l) => ({ ...l, label: TURNED[l.label] ?? l.label })) } : m);
 
 export function lineFrom(w: Lettered, at: number): string {
   const cls = new Map((w.letters ?? []).map((l) => [l.atom ?? w.bonds[l.bond!].a, CLASSES.indexOf(l.label) + 1]));
-  return writeSmiles(
+  const groups = w.groups ?? [];
+  groups.forEach((g, n) => g.atoms.forEach((a) => cls.set(a, (cls.get(a) ?? 0) + LETTERS * groupCode(KINDS.indexOf(g.kind), n, false, false))));
+  const line = writeSmiles(
     w.atoms.map((a, i) => ({ el: a.el, hs: a.hs ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(cls.has(i) ? { cls: cls.get(i)! } : {}), ...(a.tetra ? { tetra: { neighbours: [...a.tetra.neighbours], volume: a.tetra.volume } } : {}) })),
     w.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: { refs: [b.stereo.refs[0], b.stereo.refs[1]] as [number, number], cis: b.stereo.cis } } : {}) })),
     at,
   );
+  if (!groups.length) return line;
+  const left = groups.map((g) => g.atoms.length);
+  return line.replace(/:(\d+)\]/g, (own, digits: string) => {
+    const [letter, code] = [+digits % LETTERS, Math.floor(+digits / LETTERS) - 1];
+    if (code < 0) return own;
+    const n = code >> 3;
+    return `:${letter + LETTERS * groupCode(code & 1, n, left[n] === groups[n].atoms.length, --left[n] === 0)}]`;
+  });
 }
 
 export function inputOf(line: string): Lettered {
   const s = readSmiles(line);
   const letters = s.atoms.flatMap((a, atom): Letter[] => {
-    const label = a.cls ? CLASSES[a.cls - 1] : undefined;
+    const label = a.cls ? CLASSES[(a.cls % LETTERS) - 1] : undefined;
     if (!label) return [];
     return label === "E" || label === "Z" ? [{ label, bond: s.bonds.findIndex((b) => b.cisTrans && (b.a1 === atom || b.a2 === atom)) }] : [{ label, atom }];
+  });
+  const groups: { kind: IdentityGroup["kind"]; atoms: number[] }[] = [];
+  const open: { n: number; atoms: number[] }[] = [];
+  s.atoms.forEach((a, atom) => {
+    const code = Math.floor((a.cls ?? 0) / LETTERS) - 1;
+    if (code < 0) return;
+    const n = code >> 3;
+    if (code & 2) {
+      const atoms: number[] = [];
+      groups.push({ kind: KINDS[code & 1], atoms });
+      open.unshift({ n, atoms });
+    }
+    const on = open.findIndex((g) => g.n === n);
+    open[on].atoms.push(atom);
+    if (code & 4) open.splice(on, 1);
   });
   return {
     atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.tetra ? { tetra: a.tetra } : {}) })),
     bonds: s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.cisTrans ? { stereo: { refs: b.cisTrans.refs, cis: b.cisTrans.cis } } : {}) })) as IdentityInput["bonds"],
+    ...(groups.length ? { groups } : {}),
     ...(letters.length ? { letters } : {}),
   };
 }
@@ -62,7 +97,9 @@ export function turnedAsSaid<T>(set: readonly T[], wrongNow: () => T[], turn: (s
 
 /** Those of `said` that the structure does not have. */
 export function notAsSaid<T extends { atom?: number; bond?: number }>(m: IdentityInput, said: readonly T[], label: (s: T) => string): T[] {
-  const l = cipLabels(m, { centres: said.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: said.flatMap((s) => (s.bond != null ? [s.bond] : [])) });
+  // (R of a centre in a group is that of the hand written)
+  const { groups: _, ...drawn } = m;
+  const l = cipLabels(drawn, { centres: said.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: said.flatMap((s) => (s.bond != null ? [s.bond] : [])) });
   return said.filter((s) => {
     const r = s.atom != null ? l.centres.get(s.atom) : l.bonds.get(s.bond!);
     return !r || !("label" in r) || r.label !== label(s);
