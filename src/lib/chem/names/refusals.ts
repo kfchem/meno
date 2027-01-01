@@ -21,6 +21,7 @@ export const twoSides = (locant: string) => `The sides given at ${locant} do not
 export const twoHands = (locant: string, hand: string, side: string) => `${hand} and ${side} at ${locant} do not go together: the one says the other arrangement than the other does.`;
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0]);
 export const cannotStand = (locants: readonly string[]) => `The configurations ${locants.length ? `at ${listed(locants)}` : "given"} cannot all be as the name says them: no ring system can be built so.`;
+export const onlyRelative = (locant: string) => `The name says how two centres of its parent stand to each other, and not how they stand to the one${locant ? ` at ${locant}` : ""}.`;
 export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
 export const onlyOnCarbon = (group: string) => `${quoted(group)} is two nitrogens on a carbon atom, and here there is none for it.`;
 export const unclear = (word: string) => `${quoted(word)} by itself does not say one compound.`;
