@@ -55,3 +55,12 @@ describe("places", () => {
   it("a place in use for either ring is refused", () => expect(first("sucrose 6-phosphate")).toContain("two compounds"));
   it("as many places as groups", () => expect(first("sucrose 2,3-acetate")).toContain("2 places"));
 });
+describe("a sugar on the side chain of an amino acid", () => {
+  const glc = (on: string) => by(`OC[C@H]1O[C@@H](${on})[C@H](O)[C@@H](O)[C@@H]1O`);
+  it.each([
+    ["3-O-(beta-D-glucopyranosyl)-L-serine", "OC[C@H](N)C(=O)O"],
+    ["3-O-(beta-D-glucopyranosyl)-L-threonine", "O[C@H](C)[C@H](N)C(=O)O"],
+    ["N-(beta-D-glucopyranosyl)-L-asparagine", "NC(=O)C[C@H](N)C(=O)O"],
+  ])("%s", (name, on) => expect(first(name)).toBe(glc(on)));
+  it("is not taken from a peptide whose first residue has it", () => expect(first("N-(beta-D-glucopyranosyl)-L-alanyl-L-asparagine")).not.toBe(first("N4-(beta-D-glucopyranosyl)-L-asparagine")));
+});
