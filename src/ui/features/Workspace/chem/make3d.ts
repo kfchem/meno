@@ -1083,7 +1083,7 @@ export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, 
     ...(ions.length ? [`The file gives no charge for ${named(ions)}, and the formula shows none.`] : []),
     ...(oxygen ? ["O2 has two unpaired electrons, which O=O does not say."] : []),
     ...(ran ? [`The formula does not have the ${[["charge", ran.charge], ["multiplicity", ran.multiplicity]].flatMap(([n, v]) => (v == null ? [] : [`${n} ${v}`])).join(" and ")} the molecule was calculated with.`] : []),
-    ...(cut ? ["The structure has too many alike groups to tell all that the formula does not say of it."] : []),
+    ...(cut ? ["The formula may leave out more than is said here: the structure has too many alike groups to check all of it."] : []),
   ];
 }
 
