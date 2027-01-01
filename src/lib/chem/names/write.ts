@@ -924,12 +924,19 @@ class Writer {
     const way: Way = { kind: "chain", atoms: s.atoms, locants: places, principal };
     const suffix = principal.length ? this.suffix(way, principal) : null;
     for (const a of [...(suffix?.atoms ?? []), ...linked]) inside.add(a);
-    // (an oxygen between two places of a terpene or an alkaloid)
-    const bridges = s.natural ? this.m.atoms.flatMap((a, o) => (a.el === "O" && !on.has(o) && this.near[o].length === 2 && this.near[o].every((n) => on.has(n.to)) ? [o] : [])) : [];
-    for (const o of bridges) inside.add(o);
+    // (an oxygen between two places of a terpene or an alkaloid, or two and the CH2 between them)
+    const alone = (a: number, el: string) => !on.has(a) && this.m.atoms[a].el === el && this.near[a].length === 2;
+    const bridges = !s.natural ? [] : this.m.atoms.flatMap((_, x): { at: number; word: string; ends: [number, number][] }[] => {
+      const out = this.near[x].map((n) => n.to);
+      if (alone(x, "O") && out.every((a) => on.has(a))) return [{ at: x, word: EPOXY, ends: [[out[0], x], [out[1], x]] }];
+      if (!alone(x, "C") || !out.every((o) => alone(o, "O"))) return [];
+      const ends = out.map((o): [number, number] => [this.near[o].find((n) => n.to !== x)!.to, o]);
+      return ends.every(([a]) => on.has(a)) && ends[0][0] !== ends[1][0] ? [{ at: x, word: METHYLENEDIOXY, ends: [ends[0], ends[1]] }] : [];
+    });
+    for (const b of bridges) for (const x of [b.at, ...b.ends.map(([, o]) => o)]) inside.add(x);
     const spots = [...s.atoms.map((atom) => ({ atom, locant: null as string | null })), ...(suffix?.spots ?? [])];
     const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to)).map((n): Item => ({ locant: locant ?? s.place(atom, n.to), part: this.part(n.to, atom) })));
-    for (const o of bridges) items.push({ locant: this.near[o].map((n) => s.place(n.to, o)).sort(byLocant).join(), part: { text: EPOXY, plain: true, grouped: false, sure: true } });
+    for (const b of bridges) items.push({ locant: b.ends.map(([a, o]) => s.place(a, o)).sort(byLocant).join(), part: { text: b.word, plain: true, grouped: false, sure: true } });
 
     const number = (a: number) => s.locants[s.atoms.indexOf(a)];
     const endings: Ending[] = [];
@@ -1006,6 +1013,7 @@ const inEveryOrder = <T>(all: readonly T[]): T[][] => (all.length < 2 ? [[...all
 
 /** An oxygen between two places of a parent (P-101.5.2), from the words of ./table/stereoparents. */
 const EPOXY = Object.keys(BRIDGES)[0];
+const METHYLENEDIOXY = Object.keys(BRIDGES).find((w) => BRIDGES[w] === "*OCO*")!;
 /** How many rings there are. */
 const rings = (m: IdentityInput) => m.bonds.length - m.atoms.length + 1;
 /** A phenyl group on the oxygen's ring of 1-benzopyran: a flavonoid, a natural product's skeleton with a name of its own (P-101.2). */
@@ -1120,15 +1128,15 @@ const carbohydrateDrafted = (m: IdentityInput) => {
 };
 
 /** A steroid's name before it is read back, or a sugar's or a nucleoside's. */
-function steroidDrafted(input: IdentityInput): { name: string; sure: boolean } | { none: string } {
+function steroidDrafted(input: IdentityInput, fourOnN = false): { name: string; sure: boolean } | { none: string } {
   const folded = hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
-  const none = unsaid(m);
+  const none = unsaid(m, fourOnN);
   if (none === say.noSeveral) {
     let found = false;
     const salt = saltWritten(m, (part, ...rest) => {
-      const own = steroidDrafted(part);
+      const own = steroidDrafted(part, rest[0]);
       if ("none" in own) return own.none === say.noSteroid ? drafted(part, ...rest) : own;
       found = true;
       return own;
