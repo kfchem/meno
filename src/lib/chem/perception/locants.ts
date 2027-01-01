@@ -21,7 +21,7 @@ import { factsOf } from "./facts";
 import { valencesAt } from "./hydrogens";
 import { kekuleOrders, AROMATIC_BOND } from "./kekule";
 import { LOCANT_PARENTS, type EntryLocant } from "./locantParents";
-import { orientations } from "./locantFusion";
+import { orientations, type Numbered } from "./locantFusion";
 import { vonBaeyer } from "./vonBaeyer";
 import { sharesThreeAtoms } from "./rings";
 import { CLASS, groupsOf, type Group } from "./locantGroups";
@@ -1193,7 +1193,7 @@ function sameOrbitSets(orbits: readonly number[], sets: readonly (readonly numbe
 
 // ---------------------------------------------------------------- numbering a unit
 
-type SystemNumbering = { cands: Candidate[]; mancude: boolean; indicated: number; ownAll: OwnWhy | null };
+type SystemNumbering = { cands: Candidate[]; mancude: boolean; indicated: number; ownAll: OwnWhy | null; /** A rule that has more than one reading decided (`OPEN`). */ open?: true };
 
 /** A ring system's candidates by its kind's own rules (A4.1 to A4.6), whether it is mancude-named, and its count of indicated hydrogen. */
 function systemNumbering(c: Ctx, k: number): SystemNumbering {
@@ -1214,7 +1214,11 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   const table = tableCandidates(c, sys.atoms);
   if (table.length) return { cands: table, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null };
   const two = twoRingFused(c, sys);
-  if (two.length) return { cands: fusedRules(c, two, sys.atoms), mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null };
+  if (two.length) {
+    const ruled = fusedRules(c, two, sys.atoms);
+    const open = !!c.laid && new Set(ruled.map((cd) => saidOf(c, cd))).size > 1;
+    return { cands: open ? meetingFirst(c, ruled, sys) : ruled, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, ...(open ? { open } : {}) };
+  }
   const bridged = vonBaeyerKind(c, sys);
   if (bridged) {
     const found = vonBaeyer(sys.atoms, (a) => c.around[a]);
@@ -1226,7 +1230,7 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   const spiro = spiroCandidates(c, sys);
   if (spiro && spiro.length) return { cands: heteroFirst(spiro), mancude: false, indicated: 0, ownAll: null };
   const own = c.laid ? laidOut(c, sys) : null;
-  if (own) return { cands: own, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null };
+  if (own) return { cands: own.cands, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, ...(own.by ? { open: true } : {}) };
   // (a system of another kind - fused rings past the table, a spiro system with a fused or bridged part: not built)
   return { cands: inOrder(), mancude: false, indicated: 0, ownAll: "not built" };
 }
@@ -1254,38 +1258,56 @@ export function fusionNumbering(input: LocantsInput, name: string): { atoms: num
   const table = tableCandidates(c, c.systems[0].atoms)[0];
   const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
   if (table && LOCANT_PARENTS.some((e) => e.name === name && e.atoms.length === input.atoms.length)) return by(table);
-  const own = laidOut(c, c.systems[0]);
+  const own = laidOut(c, c.systems[0])?.cands;
   if (!own) return null;
   if (!table) return by(own[0]);
   const of = ({ atoms, locants }: Candidate) => atoms.map((a, k) => `${input.atoms[a].el}${written(locants[k])}:${c.around[a].map((b) => written(locants[atoms.indexOf(b)])).sort().join()}`).sort().join(" ");
   return of(table) === of(own[0]) ? by(own[0]) : "own";
 }
 
+/** The rules of the numbering whose words leave more than one reading: what one of them decides is a name, not the preferred one. */
+const OPEN = ["P-25.3.2.3.3 (c)", "P-25.3.2.3.3 (d)", "P-25.3.3.1.2 (d)"] as const;
+/** `by`: the last of the rules in `OPEN` that the numbering needs; null where the others decide it by themselves. */
+type LaidOut = { cands: Candidate[]; by: (typeof OPEN)[number] | null };
+
+/** A numbering as it is said: two with the same words differ in nothing that a name could show. */
+function saidOf(c: Pick<Ctx, "input">, cd: Candidate): string {
+  const at = new Map(cd.atoms.map((a, k) => [a, k]));
+  const bonds = c.input.bonds.filter((b) => at.has(b.a) && at.has(b.b));
+  return `${cd.atoms.map((a, k) => `${c.input.atoms[a].el}${written(cd.locants[k])}`).join()} ${bonds.map((b) => [at.get(b.a)!, at.get(b.b)!].sort((p, q) => p - q).join("-")).sort().join()}`;
+}
+
+/** A heteroatom where rings meet before another of its kind, P-25.3.3.1.2 (d). */
+function meetingFirst(c: Pick<Ctx, "input" | "rings">, cands: Candidate[], sys: { atoms: readonly number[]; rings: readonly number[] }): Candidate[] {
+  const meets = sys.atoms.filter((a) => c.input.atoms[a].el !== "C" && sys.rings.filter((r) => c.rings[r].includes(a)).length > 1);
+  return keepLeast(cands, (cd) => { const k = keyIn(cd); return meets.map((a) => k.get(a)!); }, compareSets);
+}
+
 /**
  * A fused system of any rings of three to eight atoms numbered by its orientation (P-25.3.2.3, P-25.3.3.1): for the names that say what it is
- * fused from. Null where the rules built leave two numberings of different compounds, or the shapes its rings are given decide.
+ * fused from, and which rule decided. Null where the rules built leave two numberings of different compounds, or the shapes its rings are
+ * given decide.
  */
-export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }): Candidate[] | null {
-  const said: { cands: Candidate[]; key: string }[] = [];
+export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }): LaidOut | null {
+  const said: { cands: Candidate[]; key: string; open: number }[] = [];
   for (const free of [false, true]) {
     const all = orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free);
     if (!all) return null;
-    const cands = all.map((w) => {
+    const ruled = (ways: readonly Numbered[]) => fusedRules(c as Ctx, ways.map((w) => {
       const order = w.atoms.map((_, k) => k).sort((p, q) => compareKeys(keyOfText(w.locants[p].base, w.locants[p].sup), keyOfText(w.locants[q].base, w.locants[q].sup)));
       return { atoms: order.map((k) => w.atoms[k]), locants: order.map((k) => w.locants[k]), keys: order.map((k) => keyOfText(w.locants[k].base, w.locants[k].sup)) };
-    });
-    // (the last rule built: a heteroatom where rings meet before another of its kind, P-25.3.3.1.2 (d))
-    const meets = sys.atoms.filter((a) => c.input.atoms[a].el !== "C" && sys.rings.filter((r) => c.rings[r].includes(a)).length > 1);
-    const left = keepLeast(fusedRules(c as Ctx, cands, sys.atoms), (cd) => { const k = keyIn(cd); return meets.map((a) => k.get(a)!); }, compareSets);
-    const bonds = c.input.bonds;
-    const keys = left.map((cd) => {
-      const at = new Map(cd.atoms.map((a, k) => [a, k]));
-      return `${cd.atoms.map((a, k) => `${c.input.atoms[a].el}${written(cd.locants[k])}`).join()} ${bonds.map((b) => [at.get(b.a)!, at.get(b.b)!].sort((p, q) => p - q).join("-")).sort().join()}`;
-    });
-    if (new Set(keys).size !== 1) return null;
-    said.push({ cands: left, key: keys[0] });
+    }), sys.atoms);
+    const before = all.map((ways) => ways && ruled(ways));
+    const cands = meetingFirst(c, before[2]!, sys);
+    const key = saidOf(c, cands[0]);
+    const same = (left: Candidate[] | null) => !!left && left.every((cd) => saidOf(c, cd) === key);
+    if (!same(cands)) return null;
+    // (the first of the rules after which no other numbering is left)
+    const settled = before.findIndex(same);
+    said.push({ cands, key, open: settled < 0 ? OPEN.length : settled });
   }
-  return said[0].key === said[1].key ? said[0].cands : null;
+  if (said[0].key !== said[1].key) return null;
+  return { cands: said[0].cands, by: OPEN[Math.max(said[0].open, said[1].open) - 1] ?? null };
 }
 const written = (l: Locant) => l.base + (l.sup ? `^${l.sup}` : "");
 
@@ -1351,15 +1373,16 @@ function assemblyCandidates(c: Ctx, parts: readonly number[][], systems: readonl
  * `link`, for a multiplied parent: the atom the linking group hangs from, as low as its numbering allows (P-15.3.1.3) before A5; `primes`,
  * its primes.
  */
-function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: number, link?: number, primes = 0): { cand: Candidate; own: { atoms: number[]; why: OwnWhy } | null; left: readonly Candidate[] } {
+function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: number, link?: number, primes = 0): { cand: Candidate; own: { atoms: number[]; why: OwnWhy } | null; left: readonly Candidate[]; open?: true } {
   let cands: Candidate[];
   let mancude = false;
   let indicated = 0;
   let ownAll: OwnWhy | null = null;
   let parts: number[][] | undefined;
+  let open: true | undefined;
   if (unit.kind === "ring") {
     const n = systemNumbering(c, unit.ringSystem!);
-    ({ cands, mancude, indicated, ownAll } = n);
+    ({ cands, mancude, indicated, ownAll, open } = n);
   } else if (unit.kind === "assembly") {
     parts = unit.parts!;
     const a = assemblyCandidates(c, parts, unit.systems!);
@@ -1367,6 +1390,7 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
     // (named as its components are: a biphenyl that keeps a benzene ring is mancude-named)
     mancude = a.numberings.some((n) => n.mancude);
     ownAll = a.numberings.find((n) => n.ownAll)?.ownAll ?? null;
+    open = a.numberings.find((n) => n.open)?.open;
     if (parts.length > 6) ownAll = "not built";
   } else {
     cands = chainCandidates(unit.atoms);
@@ -1383,7 +1407,7 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   if (link != null && cands.length > 1 && !holdsPrincipal) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
   if (ownAll) return { cand: cands[0], own: { atoms: [...cands[0].atoms], why: ownAll }, left: cands };
   const r = a5(c, cands, { atoms: unit.atoms, mancude, indicated, parts }, parent, attach != null ? 3 : 1);
-  return { cand: r.left[0], own: r.own, left: r.left };
+  return { cand: r.left[0], own: r.own, left: r.left, ...(open ? { open } : {}) };
 }
 
 // ---------------------------------------------------------------- A6: the order 1 to N
@@ -1524,7 +1548,7 @@ export function locants(input: LocantsInput, level: 1 | 2 = 1): Locants {
 }
 
 /** A unit of a name numbered: its atoms in the order of their locants. */
-export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[] };
+export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[]; /** Its numbers were decided by a rule that the text leaves open to more than one reading (`laidOut`). */ open?: true };
 /** `parents`, `substituent`: every unit and numbering the rules that need no name leave (P-44, P-14.4 (a) to (f), P-45.2.2, P-46.1 (a) to (l)). */
 export type Naming = {
   parents: Way[];
@@ -1557,7 +1581,7 @@ export function namingOf(input: LocantsInput): Naming | { stopped: Group | "char
       c.principal = parent ? top.filter((g) => heldIn(c, g, set) != null && (u.kind === "ring" || !inside || g.carbon == null || set.has(g.carbon))) : undefined;
       const n = numberUnit(c, u, set, attach);
       if (n.own && n.own.why !== "needs the name") return n.own.why;
-      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
+      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(n.open ? { open: n.open } : {}), ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
     }
     return out;
   };

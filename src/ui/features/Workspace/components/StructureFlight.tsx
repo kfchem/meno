@@ -7,7 +7,7 @@
  * moment and fades; let go anywhere else, it goes back to where it was, and
  * fades. Every change eased, none at once.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useEditor, useEditorStore } from "../store";
 import { canvasPxPerUnit } from "./wordsDrag";
 import { BACK_MS, HANDOVER_MS } from "./structureDrag";
@@ -17,10 +17,15 @@ import { DURATION } from "../../../theme/motion";
 const LIFT_MS = DURATION.base * 1000;
 const SIZE_MS = DURATION.base * 1000;
 
+/** A drawing as large as the box it is put into. */
+const filling = (svg: string) => svg.replace(/(<svg[^>]*?) width="[^"]*" height="[^"]*"/, '$1 width="100%" height="100%" style="display:block"');
+
 export default function StructureFlight() {
   const store = useEditorStore();
   const f = useEditor((s) => s.pdfStructureFlight);
   const [lifted, setLifted] = useState(false);
+  // (put into the page itself: shown as an image of its own it would have none of the page's typefaces, and its letters would change as it lands)
+  const drawn = useMemo(() => ({ __html: f ? filling(f.svg) : "" }), [f?.svg]);
   useEffect(() => {
     if (!f) {
       setLifted(false);
@@ -46,11 +51,9 @@ export default function StructureFlight() {
   const shown = back ? f.from : { width, height };
   const ms = back ? BACK_MS : landed ? HANDOVER_MS : SIZE_MS;
   return (
-    <img
-      alt=""
+    <div
       aria-hidden
-      src={`data:image/svg+xml;utf8,${encodeURIComponent(f.svg)}`}
-      draggable={false}
+      dangerouslySetInnerHTML={drawn}
       style={{
         position: "fixed",
         left,

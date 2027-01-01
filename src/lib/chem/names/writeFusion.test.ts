@@ -23,6 +23,8 @@ const NAMES: [string, string, string][] = [
   ["a ring of carbon, P-25.3.8.1", "7H-benzo[7]annulene", "C1C=Cc2ccccc2C=C1"],
   ["and two on it", "5H-dibenzo[a,d][7]annulene", "C1c2ccccc2C=Cc2ccccc12"],
   ["hydrogen that a suffix asks for", "pyrido[2,3-d]pyrimidin-7(8H)-one", "O=C1C=Cc2cncnc2N1"],
+  ["its own brackets do not count among those round a group, P-16.5.4.1.2", "(imidazo[1,2-a]pyridin-3-yl)methanol", "OCc1cnc2ccccn12"],
+  ["nor in the next pair", "4-[(dibenzo[b,d]furan-4-yl)methyl]pyridine", "C(c1ccncc1)c1cccc2c1oc1ccccc12"],
 ];
 
 describe("a fused system named from its parts", () => {
@@ -39,6 +41,8 @@ describe("a fused system named from its parts", () => {
     ["more kinds of them, (e); four atoms apart are doubted elsewhere (P-51.4)", "2H,5H-[1,3]dioxolo[4,5-d][1,3]oxathiole", "C1OC2=C(O1)OCS2"],
     ["more of the senior kind, (f); four atoms apart are doubted elsewhere (P-51.4)", "[1,3]thiazolo[5,4-d][1,3]oxazole", "c1nc2ocnc2s1"],
     ["like rings in a row", "dithieno[3,2-b:2',3'-d]thiophene", "c1cc2sc3ccsc3c2s1"],
+    ["5 for the nitrogen where rings meet and 6 for the other, by P-25.3.3.1.2 (d), which has more than one reading", "indolo[1,2-b]cinnoline", "N1=C2C=CC=CC2=CC2=CC3=C(C=CC=C3)N12"],
+    ["the same rule with two rings: N 1,4,6,9 either way round, 4 or 6 where they meet", "7-methyl-5H-imidazo[2,1-b][1,3,5]triazepine", "C1N=C(C)C=NC2=NC=CN12"],
     ["a name of its own that has no row", "dibenzo[b,e][1,4]dioxine", "c1ccc2c(c1)Oc1ccccc1O2"],
   ])("not said to be preferred - %s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: false }));
 

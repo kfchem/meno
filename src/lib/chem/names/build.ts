@@ -332,6 +332,8 @@ export class Builder {
         if (els[i] !== "C") this.stop(say.noPlace(a.locant!, on), core);
         els[i] = a.el;
       }
+      // (a ring's place 1 is such an atom, P-22.2.2.1.1 and .2: in "1-methyl-3-oxetanone" the 3 is not the oxygen's, and there is no such compound)
+      if (ring && !base.cage && els[0] === "C") this.stop(say.noPlace(all[0].locant!, on), core);
       ways = [els];
     } else ways = ring && !base.cage && all.every((a) => !a.locant) ? this.few(arrangements(size, all.map((a) => a.el))) : [];
     if (!ways.length || size < 3 && ring) this.stop(say.nowhere(on.slice(0, 24), on), core);

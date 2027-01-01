@@ -89,8 +89,9 @@ function times(n: number, grouped: boolean): string {
 const stemOf = (size: number) => word("stem", size);
 /** A row's bonds by the order of its locants. */
 const byLocants = (r: Row) => fragmentOf(r).bonds.map(({ a, b }) => ({ a: Number(r.locants![a]) - 1, b: Number(r.locants![b]) - 1 }));
-/** The brackets of a bridged skeleton's descriptor are a part of its word: "di(bicyclo[3.2.1]octan-3-yl)" (P-44.2.1.1). */
-const DESCRIPTOR = /\[[\d.,^]+\]/g;
+/** The brackets of a bridged skeleton's descriptor are a part of its word: "di(bicyclo[3.2.1]octan-3-yl)" (P-44.2.1.1); so are those of ring fusion, "(imidazo[1,2-a]pyridin-3-yl)methanol" (P-16.5.4.1.2). */
+const SIDES = "(?:\\d[\\d',]*-)?[a-z]{1,4}'*(?:,[a-z]{1,4}'*)*|\\d[\\d',]*";
+const DESCRIPTOR = new RegExp(`\\[(?:[\\d.,^]+|(?:${SIDES})(?::(?:${SIDES}))*)\\]`, "g");
 const ASSEMBLED = /\[[\d^',:a-z]+-(?:bi|ter|quater|quinque|sexi)(?:\([a-z]+\)|[a-z\d,-])+\]/g;
 function bracketed(text: string): string {
   let deep = 0;
@@ -505,7 +506,7 @@ class Writer {
     const made = name && usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true }) : null;
     // (an atom inside, its place a superscript: not built)
     if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
-    return parts ? { ...made, sure: made.sure && parts.sure } : made;
+    return { ...made, sure: made.sure && !w.open && (parts?.sure ?? true) };
   }
 
   private unsaturated(w: Way): { order: number; locant: string }[] {

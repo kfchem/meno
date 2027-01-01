@@ -43,7 +43,7 @@ A very long chain, such as a peptide of a hundred residues, can take some minute
 
 ## A structure by its name {#by-name}
 
-Meno reads a name made by the rules of IUPAC itself, such as `2-methylpentan-3-ol` or `(2R)-2-chlorobutan-1-ol`, with no plugin, and sends it nowhere. Under the field stands the compound's drawing with its name and formula; press Enter, and it is drawn. Names the rules keep, such as aniline, indole or L-alanine, and many everyday ones, such as vanillin or triethylamine hydrochloride, are read too. Where a name fits several compounds, as `dichlorobenzene` does, each has a row of its own: choose one. Where a name cannot be read to its end, a line under the field says where the reading stopped.
+Meno reads a name made by the rules of IUPAC itself, such as `2-methylpentan-3-ol` or `(2R)-2-chlorobutan-1-ol`, with no plugin, and sends it nowhere. Under the field stands the compound's drawing with its name and formula; press Enter, and it is drawn. Names the rules keep, such as aniline, indole or L-alanine, and many everyday ones, such as vanillin, triethylamine hydrochloride or the names on reagent bottles, are read too. Where a name fits several compounds, as `dichlorobenzene` does, each has a row of its own: choose one. Where a name cannot be read to its end, a line under the field says where the reading stopped.
 
 A name pasted on the page is drawn as well. Several names pasted, one a line, are listed in a card, where you choose which to draw.
 

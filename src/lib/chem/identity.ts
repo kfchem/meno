@@ -26,7 +26,7 @@
  * (perception/chalcogenEnds); and, where centres are drawn in AND or OR
  * groups, the stereoisomers the drawing stands for (`grouped`).
  */
-import { canonicalSearched, canonicalWritten, classesWritten, symmetryClasses, symmetryOrbits as orbitsAsDrawn, type SymmetryInput } from "./perception/symmetry";
+import { canonicalSearched, canonicalWritten, classesWritten, oneQuestion, ranOut, symmetryClasses, symmetryOrbits as orbitsAsDrawn, type SymmetryInput } from "./perception/symmetry";
 import { HELD_NAME } from "../layout/names";
 import { isMetal, type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
 import type { Axial, Cumulated } from "../layout/stereo";
@@ -109,9 +109,12 @@ export function arrangementOpen(input: IdentityInput, m: number): boolean {
   const known = openKnown.get(key);
   if (known != null) return known;
   if (openKnown.size >= OPEN_KEPT) openKnown.clear();
-  const open = openNow(input, m);
-  openKnown.set(key, open);
-  return open;
+  return oneQuestion(() => {
+    const open = openNow(input, m);
+    // (not kept where the question it is a part of ran out of steps: asked by itself it may be told)
+    if (!ranOut()) openKnown.set(key, open);
+    return open;
+  });
 }
 const openKnown = new Map<string, boolean>();
 /** `input` written so that two inputs of one content write one text (`arrangementOpen`'s cache). */
@@ -225,7 +228,7 @@ export function identity(input: IdentityInput): Identity {
   // (a metal whose ligands are not stated - LnPd, MgX: ./ligandsNotStated - is the same as nothing, another such one included)
   if (notStated(input)) return { text: notStatedText(input.unstated), complete: false };
   const g = compared(input);
-  return input.groups?.length ? grouped(g, input) : written(g);
+  return oneQuestion(() => (input.groups?.length ? grouped(g, input) : written(g)));
 }
 
 /**
@@ -236,7 +239,7 @@ export function identity(input: IdentityInput): Identity {
 export function identityBefore({ shaped: _shaped, ...input }: IdentityInput): Identity {
   if (notStated(input)) return { text: notStatedText(input.unstated), complete: false };
   const g = compared(input, true);
-  return input.groups?.length ? grouped(g, input) : written(g);
+  return oneQuestion(() => (input.groups?.length ? grouped(g, input) : written(g)));
 }
 
 /** Whether a structure's composition is not stated: a repeat unit's count (`unstated`), or a metal's ligands (./ligandsNotStated `notStatedAt`). */
@@ -253,6 +256,13 @@ function written(g: LayoutInput): Identity {
   const found = filled.text != null ? { text: filled.text, complete: true } : canonicalWritten(filled.input);
   return found.complete && filled.complete ? { text: found.text, complete: true } : { text: found.text, complete: false, cut: cutText(g) };
 }
+
+/**
+ * What `identity` says of a structure as its `cut` where its search runs out of steps, whether or not it does: for a key made by a
+ * version whose search did, of a structure whose search is now done to its end. None where its AND or OR groups, or ligands not stated,
+ * are written otherwise.
+ */
+export const identityCut = (input: IdentityInput): string | undefined => (input.groups?.length || notStated(input) ? undefined : cutText(compared(input)));
 
 /** What is written of a structure whose search ran out of steps, the same whatever order its atoms are in: by its atoms' classes, as it is given (perception/symmetry `classesWritten`). */
 function cutText(g: LayoutInput): string {

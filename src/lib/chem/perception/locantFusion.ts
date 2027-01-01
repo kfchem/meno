@@ -7,6 +7,7 @@
  * a ring may be drawn out of shape is a matter of the eye (P-25.3.2.3.2): the two sets here (`free`) are both to be tried, and a system
  * that they number differently is not numbered.
  */
+import * as ownMath from "../../ownMath";
 
 /** The steps one system may take: past them it is not numbered. */
 const MOST_LAID = 20_000;
@@ -116,13 +117,13 @@ function layouts(way: number[][], shapes: Record<number, number[][]>): Laid[] | 
           const theirs = spots[j].faces[way[j].findIndex((a, m) => a === q && way[j][(m + 1) % way[j].length] === p)];
           // (the first one holds it; one more that it closes round to may be a little off)
           if (apart(faces[b], (theirs + 180) % 360) > (at ? 30 : 0)) fits = false;
-          else if (!at) at = { x: spots[j].x + Math.cos((theirs * Math.PI) / 180), y: spots[j].y + Math.sin((theirs * Math.PI) / 180) };
+          else if (!at) at = { x: spots[j].x + ownMath.cos((theirs * Math.PI) / 180), y: spots[j].y + ownMath.sin((theirs * Math.PI) / 180) };
         }
         if (!fits || !at) continue;
         const here = at;
-        if (spots.some((s) => s && Math.hypot(s.x - here.x, s.y - here.y) < 0.7)) continue;
+        if (spots.some((s) => s && ownMath.hypot(s.x - here.x, s.y - here.y) < 0.7)) continue;
         // (rings side by side that share no bond would lie on each other's edge)
-        if (spots.some((s, j) => s && !shared[i].includes(j) && Math.hypot(s.x - here.x, s.y - here.y) < 1.05)) continue;
+        if (spots.some((s, j) => s && !shared[i].includes(j) && ownMath.hypot(s.x - here.x, s.y - here.y) < 1.05)) continue;
         spots[i] = { ...here, faces };
         const on = put(k + 1);
         delete spots[i];
@@ -167,28 +168,36 @@ export function longestRow(rings: readonly (readonly number[])[]): number {
 
 export type Numbered = { atoms: number[]; locants: { base: string; sup?: string }[] };
 
+/** What is left by P-25.3.2.3.3 (a) and (b), by (c) after them, and by (d) after that; null where one of them cannot be numbered. */
+export type Oriented = [Numbered[] | null, Numbered[] | null, Numbered[]];
+
 /**
  * The numberings of a fused system from every orientation the rules leave, its atoms in the order of their locants. `carbon`: whether an atom
  * is one. Null where the system cannot be laid out, has a ring of more than eight atoms, or an atom inside it that is not carbon.
  */
-export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean): Numbered[] | null {
+export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean): Oriented | null {
   const way = oriented(rings);
   if (!way || way.some((r) => r.length > 8)) return null;
   let best: number[] | null = null;
-  let kept: Laid[] = [];
+  let kept: { laid: Laid; counted: number[] }[] = [];
   for (const side of [way, way.map((r) => r.slice().reverse())]) {
     const all = layouts(side, free ? FREE : SHAPES);
     if (!all) return null;
     for (const laid of all) {
-      const now = counts(laid);
+      const counted = counts(laid);
+      const now = counted.slice(0, 2);
       if (best && less(best, now)) continue;
       if (!best || less(now, best)) kept = [];
       best = now;
-      kept.push(laid);
+      kept.push({ laid, counted });
     }
   }
-  const out = kept.map((laid) => numbered(laid, carbon));
-  return !out.length || out.some((n) => !n) ? null : (out as Numbered[]);
+  const ways = kept.map(({ laid, counted }) => ({ way: numbered(laid, carbon), counted }));
+  const [two, three, four] = [2, 3, 4].map((n) => {
+    const left = ways.filter((w) => !ways.some((o) => less(o.counted.slice(0, n), w.counted.slice(0, n)))).map((w) => w.way);
+    return !left.length || left.some((w) => !w) ? null : (left as Numbered[]);
+  });
+  return four && [two, three, four];
 }
 
 /** Clockwise from the highest ring, of these the one farthest right (P-25.3.3.1.1), then the atoms inside (P-25.3.3.3.1). */
