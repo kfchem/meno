@@ -113,7 +113,7 @@ export const TWO_SIDED = new RegExp(`(${Object.keys(ACID_SIDES).map((a) => a.rep
 
 /** Anions whose salts are sold with one acid group whole, and are named without saying so: "sodium L-glutamate". */
 export const LEAVES_ONE_ACID = /(?:glutam|aspart)ate$/i;
-/** A glycosyl group on a side chain: the OH of serine and threonine has the place 3, which is left out where the letter alone says it (P-103.2.2); the N of a glycosylated asparagine is its amide's. */
+/** A glycosyl group on a side chain: the one OH of serine and threonine is on C-3, said or not; the N of a glycosylated asparagine is its amide's in general use, N4 by the rule (P-103.2.1). */
 export const GLYCOSYL_ON: readonly (readonly [RegExp, string])[] = [
   [/^3-O-(?=.*osyl[)\]}]?-(?:[DL]-)?(?:allo)?(?:serine|threonine)$)/i, "O-"],
   [/^N-(?=.*osyl[)\]}]?-(?:[DL]-)?asparagine$)/i, "N4-"],
