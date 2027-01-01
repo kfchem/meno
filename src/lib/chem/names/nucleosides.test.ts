@@ -102,3 +102,23 @@ describe("a base by its kept name", () => {
   // (a group on 7 moves the hydrogen of the ring: the form is not in the name)
   it.each(["7-methylguanine", "N9-ethyladenine", "2-methyluracil"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
 });
+
+describe("a nucleoside by its kept name", () => {
+  it.each(answers(2))("%s", (name, smiles) => expect(one(name)).toBe(identity(smilesInput(smiles)).text));
+  it.each(["deoxyadenosine", "2'-deoxy-5-fluoro-3'-S-methyluridine", "7-methylguanosine", "O6-methylguanosine", "4'-methyluridine", "2'-chloroadenosine", "2'-adenosine"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
+});
+
+describe("a nucleotide by its name", () => {
+  it.each(answers(3))("%s", (name, smiles) => expect(one(name)).toBe(identity(smilesInput(smiles)).text));
+  it.each(["adenylic acid", "adenosine monophosphate", "adenosine 5'-(dihydrogen triphosphate)", "disodium adenosine 5'-triphosphate", "adenosine 5'-cyclic phosphate", "adenosine 2',3',5'-diacetate", "ATP", "trisodium adenosine 5'-phosphate"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
+});
+
+// (the hands said by R and S: the two nucleosides everyone knows, and the example of P-105.2.1)
+it.each([
+  ["adenosine", "(2R,3R,4S,5R)-2-(6-amino-9H-purin-9-yl)-5-(hydroxymethyl)oxolane-3,4-diol"],
+  ["thymidine", "1-[(2R,4S,5R)-4-hydroxy-5-(hydroxymethyl)oxolan-2-yl]-5-methylpyrimidine-2,4(1H,3H)-dione"],
+  ["2'-deoxy-2'-fluoro-5-iodo-5'-O-methylcytidine", "4-amino-1-[(2R,3R,4R,5R)-3-fluoro-4-hydroxy-5-(methoxymethyl)oxolan-2-yl]-5-iodopyrimidin-2(1H)-one"],
+])("%s is %s", (kept, systematic) => {
+  expect(one(kept)).toMatch(/\|/);
+  expect(one(systematic)).toBe(one(kept));
+});

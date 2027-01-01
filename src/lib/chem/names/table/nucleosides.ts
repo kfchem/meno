@@ -20,4 +20,25 @@ export const BASES: Row[] = [
   base("2-thiocytosin(e)", "N1C(=S)N=C(N)C=C1", ["1", "2", "", "3", "4", "N4", "5", "6"], { also: { N: "N4" } }),
   ...[["2-", "N1C(=S)NC(=O)C(C)=C1"], ["4-", "N1C(=O)NC(=S)C(C)=C1"]].map(([at, structure]) => base(`${at}thiothymin(e)`, structure, ["1", "2", "", "3", "4", "", "5", "", "6"])),
   base("6-thioguanin(e)", "N1C=NC2=C1N=C(N)NC2=S", ["9", "8", "7", "5", "4", "3", "2", "N2", "1", "6", ""], { also: { N: "N2" } }),
+  // (the groups on a nucleoside's 5'-oxygen by their usual words: trityl itself has no numbers)
+  ...[["4,4'-dimethoxytrityl", "*C(C1=CC=CC=C1)(C2=CC=C(OC)C=C2)C3=CC=C(OC)C=C3"], ["4-methoxytrityl", "*C(C1=CC=CC=C1)(C2=CC=CC=C2)C3=CC=C(OC)C=C3"]].map(([word, structure]): Row => ({ word, kind: "prefix", structure, rule: "P-29.6.2.2", status: "read", source: "calculated", substitution: "none" })),
 ];
+
+/** A nucleoside's kept name (P-105.1; pseudouridine: 2-Carb-33.7): its base, the place its ribose is on, and the places of the ribose without OH. */
+export type Nucleoside = { base: string; at: string; deoxy?: readonly number[] };
+export const NUCLEOSIDES: Readonly<Record<string, Nucleoside>> = {
+  adenosine: { base: "adenine", at: "9" }, guanosine: { base: "guanine", at: "9" }, inosine: { base: "hypoxanthine", at: "9" }, xanthosine: { base: "xanthine", at: "9" },
+  cytidine: { base: "cytosine", at: "1" }, uridine: { base: "uracil", at: "1" }, thymidine: { base: "thymine", at: "1", deoxy: [2] }, pseudouridine: { base: "uracil", at: "5" },
+};
+/** The stems of the nucleotides' names (P-106.1), "adenylic acid" and the salt's "adenylate", with the nucleoside each is an ester of. */
+export const NUCLEOTIDES: Readonly<Record<string, string>> = {
+  adenyl: "adenosine", guanyl: "guanosine", inosin: "inosine", xanthyl: "xanthosine", cytidyl: "cytidine", uridyl: "uridine", thymidyl: "thymidine",
+};
+/** The sugar of them all, as its group; the hydrogens an acid's ester says it has; the phosphoric acids by their phosphorus atoms (P-106.2). */
+export const RIBOSYL = "beta-D-ribofuranosyl";
+export const HYDROGENS: Readonly<Record<string, number>> = { hydrogen: 1, dihydrogen: 2, trihydrogen: 3, tetrahydrogen: 4 };
+export const PHOSPHATES: Readonly<Record<string, number>> = { phosphate: 1, monophosphate: 1, diphosphate: 2, triphosphate: 3 };
+export const PHOSPHATE = "phosphate";
+export const CARBONATE = "carbonate";
+export const CYCLIC = "cyclic";
+export const THIO = "thio";
