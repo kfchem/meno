@@ -10,6 +10,7 @@ import type { Cage } from "./cages";
 import { letterIsOf, placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
 import { isAlkyl, OverBudget } from "./grammar";
+import { recharged } from "./ions";
 import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
 import * as say from "./refusals";
@@ -874,6 +875,7 @@ export class Builder {
 
   private ended(p: Piece, e: Ending, core: Group["core"]): Piece[] {
     const on = this.said(core.from, core.to);
+    if (e.row.kind === "ion" && !e.row.structure && e.row.value !== 1) return recharged(p, e, (said) => this.stop(said, core), on);
     if (e.row.kind === "ion" && !e.row.structure) return this.hydron(p, e, core);
     const valence = e.row.kind === "valence";
     const acyl = e.row.kind === "acyl";

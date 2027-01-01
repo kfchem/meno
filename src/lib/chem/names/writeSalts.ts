@@ -25,7 +25,7 @@ const ENDINGS = TABLE.filter((r) => r.status === "preferred" && (r.kind === "est
 ).sort((p, q) => q.from.length - p.from.length);
 const PROBE = (charge: number) => SALT.find((r) => chargeOf(structureOf(r)) === charge)!.word;
 const AMINIUM = TABLE.find((r) => r.kind === "ion" && r.structure === "*[NH3+]")!.word;
-const HYDRON = TABLE.find((r) => r.kind === "ion" && !r.structure)!;
+const HYDRON = TABLE.find((r) => r.kind === "ion" && r.value === 1)!;
 
 function partsOf(m: IdentityInput): IdentityInput[] {
   const of = m.atoms.map(() => -1);
