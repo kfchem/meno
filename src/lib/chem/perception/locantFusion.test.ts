@@ -32,6 +32,15 @@ describe("the rule that decided the numbers", () => {
   ])("%s", (_, els, pairs, by) => expect(decidedBy(els, pairs)).toBe(by));
 });
 
+describe("three rings about a ring of seven, which the usual shapes cannot draw (P-25.3.2.3.2)", () => {
+  // (three in a row and the third above it: 1-4, 4a, 4b, 5-8, 8a, then the ring of seven's own atom, 9)
+  const ring = "0-1 1-2 2-3 3-4 4-5 5-6 6-0 1-7 7-8 8-9 9-10 10-2 3-11 11-12 12-13 13-14 14-4 5-15 15-16 16-17 17-18 18-6";
+  it.each(["N", "O"])("numbers the atom of tribenzo[b,d,f]azepine and its kin 9: %s", (el) => {
+    const bonds = ring.split(" ").map((p) => p.split("-").map(Number)).map(([a, b]) => ({ a, b }));
+    expect(byRule([el, ..."C".repeat(18)], bonds)?.split(" ").filter((b) => b.includes(el)).sort()).toEqual([`8a-${el}9`, `9a-${el}9`]);
+  });
+});
+
 describe("a fused system laid out and numbered (P-25.3.2.3, P-25.3.3.1)", () => {
   const entries = LOCANT_PARENTS.filter((e) => !THEIR_OWN.test(e.name));
   it.each(entries.map((e) => [e.name, e] as const))("%s has the numbers of the table", (_, e) => {

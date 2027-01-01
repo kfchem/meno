@@ -118,6 +118,17 @@ const CARBONYL: Row[] = [
   old("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   old("oxalyl chlorid(e)", "functional", "ClC(=O)C(=O)Cl", "P-65.5.1", undefined, none),
   old("tosyl chlorid(e)", "functional", "ClS(=O)(=O)C1=CC=C(C)C=C1", "P-65.5.1", undefined, none),
+  // (drawn from its middle carbon, where a group without a number is first meant)
+  old("acetylaceton(e)", "functional", "C(C(=O)C)C(=O)C", "P-64.2.2.1", ["3", "2", "", "1", "4", "", "5"], { begins: true }),
+  old("hexafluoroacetylaceton(e)", "functional", "FC(F)(F)C(=O)CC(=O)C(F)(F)F", "P-64.2.2.1", undefined, none),
+  old("acetylsalicylic acid", "functional", "OC(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.1.1.2.2", ["", "", "", "1", "2", "", "", "", "", "3", "4", "5", "6"]),
+  // (no group goes on these: "5-bromoacetylsalicylamide" is the bromoacetyl group's)
+  old("acetylsalicylat(e)", "functional", "OC(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.6.3.2.1", undefined, { ...none, ester: true }),
+  old("acetylsalicyloyl", "prefix", "*C(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.1.7.3.1", ["", "", "1", "2", "", "", "", "", "3", "4", "5", "6"], { acyl: true }),
+  old("acetylsalicylamid(e)", "functional", "NC(=O)C1=C(OC(=O)C)C=CC=C1", "P-66.1.1.1.2", undefined, none),
+  old("acetylsalicyloyl chlorid(e)", "functional", "ClC(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.5.1", ["", "", "", "1", "2", "", "", "", "", "3", "4", "5", "6"]),
+  old("sulfolan(e)", "functional", "O=S1(=O)CCCC1", "P-63.6", ["", "1", "", "2", "3", "4", "5"]),
+  old("saccharin", "functional", "O=C1NS(=O)(=O)C2=CC=CC=C12", "P-66.2.1", ["", "3", "2", "1", "", "", "", "7", "6", "5", "4", ""], { also: { N: "2" } }),
   old("ethylene carbonat(e)", "functional", "O=C1OCCO1", "P-65.6.3.5", undefined, none),
   old("propylene carbonat(e)", "functional", "O=C1OC(C)CO1", "P-65.6.3.5", undefined, none),
 ];
@@ -208,6 +219,8 @@ const ACETALS = ["acetal", "ketal"].map((w) => old(w, "derivative", "*O*", "P-66
 export const isAcetal = (r: Row) => ACETALS.includes(r);
 /** The word after an alcohol's group that makes it a compound of its own. */
 export const ALCOHOL = "alcohol";
+/** "phenyl pinacol boronate": the group's boronic acid (P-68.1.4.1) with the diol, as its name ends and as the acid's does. */
+export const PINACOL_ESTER = { ends: " pinacol boronate", acid: "boronic acid" };
 /** Water beside a compound, as often as the number before the word says. */
 export const HYDRATE = old("hydrate", "derivative", "O", "P-14.8.2");
 export const MONOHYDRATE = old("monohydrate", "derivative", "O", "P-14.8.2");

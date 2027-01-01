@@ -2,6 +2,10 @@ import type { Row, Status } from "../table";
 
 const atom = (word: string, el: string, value: number): Row => ({ word, kind: "atom", value, structure: el.length > 1 || el === "H" ? `[${el}]` : el, rule: "P-22.2.2.1.1", status: "preferred", source: "read" });
 
+/** The sign of a bonding number that is not the usual one (P-14.1.3): the first is written, all are read. */
+export const LAMBDAS = ["\u03bb", "\u03bb^", "lambda", "lambda^"] as const;
+export const LAMBDA = LAMBDAS[0];
+
 /** The atoms that stand in a ring or chain for carbon, the senior first, each with its bonding number (table 2.4). */
 export const ATOMS: Row[] = [
   atom("fluor(a)", "F", 1),

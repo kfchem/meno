@@ -25,6 +25,6 @@ test.each([
 ])("%s: %s is written", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
 
 // (the preferred name is another: a suffix, an acid's, a ketone's, a multiplied parent, the ring with the like atom)
-test.each(["CP(C)(C)=S", "CN=P(C)(C)C", "CP(C)Cl", "CP(C)C#N", "CSP", "CBS", "CCC(=O)P", "C(CP(C)C)P(C)C", "c1ccc(pc1)Pc1ccco1", "C[Si](C)(C)C#N", "C[Si](C)(C)S", "C[Si](C)=O", "CC[SiH2]CCC[SiH](C)C", "N#CP(C)c1ccc(C(=O)O)cc1"])("%s is not said to have its preferred name", (s) => expect(named(s)).not.toMatchObject({ preferred: true }));
+test.each(["CP(C)(C)=S", "CN=P(C)(C)C", "CP(C)Br", "CP(C)C#N", "CSP", "CBS", "CCC(=O)P", "C(CP(C)C)P(C)C", "c1ccc(pc1)Pc1ccco1", "C[Si](C)(C)C#N", "C[Si](C)(C)S", "C[Si](C)=O", "CC[SiH2]CCC[SiH](C)C", "N#CP(C)c1ccc(C(=O)O)cc1"])("%s is not said to have its preferred name", (s) => expect(named(s)).not.toMatchObject({ preferred: true }));
 
-test.each(["CP(=O)(O)OC", "C[Si](C)(C)N[Si](C)(C)C"])("%s is refused in words", (s) => expect(named(s)).toHaveProperty("none"));
+test.each(["CP(=O)(Br)OC", "C[Si](C)(C)N[Si](C)(C)C"])("%s is refused in words", (s) => expect(named(s)).toHaveProperty("none"));

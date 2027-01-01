@@ -6,7 +6,9 @@ export const notAWord = (before: string, rest: string) => (before ? `Not read af
 export const endsEarly = (before: string) => `The name is not whole: something has to follow ${quoted(before)}.`;
 export const openBracket = (from: string) => `A bracket opened at ${quoted(from)} is not closed.`;
 export const strayBracket = (c: string) => `The bracket ${quoted(c)} closes nothing.`;
+export const aminoOnly = (word: string) => `"${word}" is read before an amino acid only.`;
 export const noPlace = (locant: string, on: string) => `Locant ${locant} is not on ${quoted(on)}.`;
+export const noOxide = (locant: string, on: string) => `The atom at ${locant} of ${quoted(on)} cannot take the oxygen of such an oxide.`;
 export const noRoom = (el: string, locant: string) => `${ELEMENT[el] ?? el}${locant && locant !== el ? ` ${locant}` : ""} would have too many bonds.`;
 export const nowhere = (what: string, on: string) => `There is no place for ${quoted(what)} on ${quoted(on)}.`;
 export const ringTooSmall = (n: number) => `A ring has three atoms or more, not ${n}.`;
@@ -20,8 +22,8 @@ export const threeUnfit = "The descriptors given are not those of this amino aci
 export const cisUnclear = (word: string) => `${quoted(word)} does not say which two groups it is about here.`;
 export const hydrogenUnfit = (on: string) => `The hydrogen given does not fit the double bonds of ${quoted(on)}.`;
 export const manyPlaces = (on: string) => `${quoted(on)} is attached at more than one place, which Meno does not read yet.`;
-export const fusedTwice = (on: string) => `${quoted(on)} is fused to a ring that is itself fused to the parent, which Meno does not read yet.`;
-export const fusedMany = (on: string) => `More than two rings or ring systems are fused to ${quoted(on)}, which Meno does not read yet.`;
+export const fusedTwice = (on: string) => `${quoted(on)} is fused to a ring that is itself fused to another, in a way Meno does not read yet.`;
+export const fusedMany = (on: string) => `Three different rings or ring systems, or more than three, are fused to ${quoted(on)}, which Meno does not read yet.`;
 export const fusedUnfit = (said: string, on: string) => `${quoted(said)} does not say how the rings of ${quoted(on)} are fused.`;
 export const fusedPlaces = (ring: string) => `${quoted(ring)} needs the places of its atoms, in square brackets before it.`;
 export const fusedOwn = (on: string) => `The rings of ${quoted(on)} have a name and numbers of their own, and these are not the rule's: Meno reads that name only.`;

@@ -1,7 +1,7 @@
 import type { Row } from "../table";
 
 /** What is between N and the rest of the acid: the structure of the L form, drawn from its N ("" for what has no centre), and the locants of the side chain. */
-type Amino = { stem: string; /** Other than its stem and "e". */ acid?: string; side: string; locants: readonly string[]; n?: string; amide?: false; rule?: string; old?: true };
+type Amino = { stem: string; /** Other than its stem and "e". */ acid?: string; side: string; locants: readonly string[]; n?: string; amide?: false; rule?: string; old?: true; /** Read after a hand only, its ring beside the acid's own chain. */ handed?: true };
 
 const COMMON = "P-103.1.1.1";
 const LESS = "P-103.1.1.2";
@@ -35,6 +35,9 @@ const AMINO: Amino[] = [
   { stem: "homocystein", side: "CCS", locants: ["3", "4", "S"], rule: LESS },
   { stem: "norvalin", side: "CCC", locants: ["3", "4", "5"], rule: "P-103.1.1.3", old: true },
   { stem: "norleucin", side: "CCCC", locants: ["3", "4", "5", "6"], rule: "P-103.1.1.3", old: true },
+  // (without a hand "phenylglycine" is glycine with a phenyl group, on nitrogen or carbon)
+  { stem: "cyclohexylglycin", side: "C1CCCCC1", locants: RING, rule: "P-103.1.1.3", old: true, handed: true },
+  { stem: "phenylglycin", side: "C1=CC=CC=C1", locants: RING, rule: "P-103.1.1.3", old: true, handed: true },
 ];
 
 const GREEK = /\u03b2/;
@@ -45,12 +48,12 @@ const rows = (stem: string, acid: string, rule: string, old: boolean | undefined
 
 /** The amino acids by their own names, their esters and amides (P-103). No word here is said to be a preferred one: the rules say none (P-100). */
 export const AMINO_ACIDS: Row[] = [
-  ...AMINO.flatMap(({ stem, acid = `${stem}e`, side, locants, n = "N", amide = true, rule = COMMON, old }) =>
+  ...AMINO.flatMap(({ stem, acid = `${stem}e`, side, locants, n = "N", amide = true, rule = COMMON, old, handed }) =>
     rows(stem, acid, rule, old, amide, (end) => ({
       structure: `N[C@@H](${side})C(=O)${end}`,
       // (the N of the amide is N1, and then the other is N2)
-      locants: [end === "N" && n === "N" ? "N2" : n, GREEK.test(locants[0]) ? "\u03b1" : "2", ...locants, "", "", end === "N" ? "N1" : ""],
-    })),
+      locants: [end === "N" && n === "N" ? "N2" : n, GREEK.test(locants[0]) || handed ? "\u03b1" : "2", ...locants, "", "", end === "N" ? "N1" : ""],
+    })).map((r) => (handed ? { ...r, handed } : r)),
   ),
   ...rows("glycin", "glycine", COMMON, false, true, (end) => ({ structure: `NCC(=O)${end}`, locants: [end === "N" ? "N2" : "N", "2", "", "", end === "N" ? "N1" : ""] })),
   ...rows("sarcosin", "sarcosine", LESS, false, false, (end) => ({ structure: `CNCC(=O)${end}`, locants: ["", "N", "2", "", "", ""] })),

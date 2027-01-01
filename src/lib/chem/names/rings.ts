@@ -3,8 +3,8 @@
  * go, by the hydrogen that is given (P-14.7, P-31.2.2).
  */
 import { fragmentOf, type Row } from "./table";
-import { ATOMS, RINGS, STEMS } from "./table/rings";
-
+import { ATOMS, LAMBDA, RINGS, STEMS } from "./table/rings";
+import { smallestRings } from "../perception/rings";
 
 const ORDER = ATOMS.map((r) => fragmentOf(r).atoms[0].el);
 const BONDS = new Map(ATOMS.map((r, i) => [ORDER[i], r.value!]));
@@ -60,6 +60,36 @@ export function paired(on: ReadonlySet<number>, bonds: readonly { a: number; b: 
   return null;
 }
 
+/** Rings by their atoms and bonds; `able`: the bonds that can be double, where the last of them join rings. */
+type Joined = { atoms: readonly { el: string }[]; bonds: readonly { a: number; b: number }[]; able?: number };
+const LENDS = /^(N|P|As|O|S|Se|Te)$/;
+
+/**
+ * The forms of a fused system that are meant where its name leaves out the place of its hydrogen, the first meant first. Those with the most rings
+ * whole by themselves: six atoms with three double bonds, or five with two and an atom that lends its pair, each in some way of setting the
+ * double bonds of the whole. Of these one with the hydrogen on nitrogen goes before one with it on carbon, then the lower place. After them the
+ * forms that are aromatic only as a whole, 4n + 2 electrons with the hydrogen on no carbon: 2H-indazole. Any other has to be stated.
+ */
+export function understood<W extends { without: ReadonlySet<number>; doubled: readonly number[] }>(r: Joined, ways: W[]): W[] {
+  const bonds = r.bonds.slice(0, r.able);
+  const fused = bonds.length > r.atoms.length;
+  const rings = smallestRings(r.atoms.length, bonds.map((b): [number, number] => [b.a, b.b]));
+  const lends = (i: number) => LENDS.test(r.atoms[i].el);
+  const all = ways.map((way) => {
+    const on = new Set(way.doubled.flatMap((i) => [bonds[i].a, bonds[i].b]));
+    const whole = rings.filter((ring) => {
+      const own = ring.filter((i) => !on.has(i));
+      return (ring.length === 6 ? !own.length : ring.length === 5 && own.length === 1 && lends(own[0])) && paired(new Set([...on].filter((i) => !ring.includes(i))), bonds);
+    }).length;
+    const own = r.atoms.flatMap((_, i) => (on.has(i) ? [] : [i]));
+    return { way, whole, onCarbon: [...way.without].filter((i) => !lends(i)).length, aromatic: own.every(lends) && (on.size + 2 * own.length) % 4 === 2 };
+  });
+  // (rings of one ring each, joined: no more than aromatic forms before the others)
+  if (!fused) return all.some((x) => x.aromatic) && r.bonds.length > r.atoms.length ? all.filter((x) => x.aromatic).map((x) => x.way) : ways;
+  const most = Math.max(...all.map((x) => x.whole));
+  return [...all.filter((x) => x.whole === most).sort((a, b) => a.onCarbon - b.onCarbon), ...all.filter((x) => x.whole < most && x.aromatic)].map((x) => x.way);
+}
+
 /** A ring's name by the rules: its hydrogen (`before`), its word, the hydrogen added for a suffix, and whether the choice of hydrogen is settled. */
 export type RingWord = { before: string; word: string; added: string[] | null; sure: boolean };
 
@@ -89,17 +119,28 @@ export const replacing = (ring: readonly string[], many: (n: number) => string, 
 
 /**
  * The word of a ring of up to ten atoms, numbered from 1 in the order of `ring`: a kept one, or one of table 2.5. `single`: the
- * atoms that could have a double bond in the ring and have none; `held`: those of them that a suffix or free valence keeps without one.
+ * atoms that could have a double bond in the ring and have none; `held`: those of them that a suffix or free valence keeps without one;
+ * `high`: the bonding numbers that are not the usual ones (P-14.1.3).
  */
-export function ringWord(ring: readonly string[], single: readonly number[], held: readonly number[], many: (n: number) => string): RingWord | null {
+export function ringWord(ring: readonly string[], single: readonly number[], held: readonly number[], many: (n: number) => string, high: ReadonlyMap<number, number> = new Map()): RingWord | null {
   const size = ring.length;
   if (size > 10 || ring.some((el) => el !== "C" && !BONDS.has(el)) || !numberedByRule([...ring])) return null;
-  const able = ring.flatMap((el, i) => (bondsOf(el) > 2 ? [i] : []));
+  const able = ring.flatMap((el, i) => (bondsOf(el) > 2 || high.has(i) ? [i] : []));
   const saturated = single.length === able.length;
-  const word = nameOf(ring, saturated, many);
+  const plain = nameOf(ring, saturated, many);
+  const word = plain && (high.size ? bonded(plain, ring, high) : plain);
   if (!word) return null;
   if (saturated) return { before: "", word, added: null, sure: true };
   return hydrogenOf({ word, able, single, held, many, locants: ring.map((_, i) => String(i + 1)), bonds: ring.map((_, i) => ({ a: i, b: (i + 1) % size })) });
+}
+
+/** A ring's word with the bonding numbers at the places of its atoms; null where the word would need places it has not got. */
+function bonded(word: string, ring: readonly string[], high: ReadonlyMap<number, number>): string | null {
+  const said = (i: number) => `${i + 1}${high.has(i) ? LAMBDA + high.get(i) : ""}`;
+  const places = /^([\d,]+)-/.exec(word);
+  if (places) return `${places[1].split(",").map((l) => said(Number(l) - 1)).join(",")}-${word.slice(places[0].length)}`;
+  // (a kept word has one numbering, so that its places need not be said: "1\u03bb6-thiomorpholine")
+  return ring.filter((el) => el !== "C").length === 1 || RINGS.some((r) => r.word === word && r.status === "preferred") ? `${[...high.keys()].map(said).join(",")}-${word}` : null;
 }
 
 /** A single ring's word, its double bonds as many as it can have or (`saturated`) none: a kept one, or one of table 2.5. */
