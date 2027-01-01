@@ -13,6 +13,7 @@ Meno reads the name of an organic compound, and writes one, by the 2013 recommen
 - `table/amino.ts`: the amino acids by their own names, each drawn in its L form.
 - `salts.ts`, `writeSalts.ts`, `table/ions.ts`: salts read and written, and their ions.
 - `table/everyday.ts`: older and everyday words, read and never written. `derive.ts`: names whose last word says what is made from a compound.
+- `writeHydrides.ts`: what a name built on one atom of silicon, germanium, tin, phosphorus or boron cannot be sure of.
 - `table/others.ts`: parents and acids built on another atom than carbon. `table/centres.ts`: what joins like parents.
 - `refusals.ts`: the sentences.
 
@@ -81,7 +82,9 @@ A group on the one carbon of methanamine, methanimine or methanesulfonamide has 
 
 Of chains that differ only in configuration, like centres (RR, SS) go before unlike, then R before S (P-44.4.1.12.2). This is built for up to two centres in a chain. The name is not said to be preferred where there are more, where a stated centre would be chosen over one that is not stated, where a descriptor rests on such a difference, or where a double bond of a ring is stated E or Z and the name does not say it.
 
-Not written: a fused system without a row (dibenzofuran, perimidine, names with letters in brackets), like rings joined where some are hydrogenated in part, bridged and spiro rings, ions alone, zwitterions, salts with two kinds of anion or an acid only partly ionized, radicals, isotopes, compounds built on another atom than carbon (hydrazines, hydroxylamines, silanes), hydrazides, amidines, carbamates and carbonates as parents, thioamides, a sulfonamide on the N of a ring, acids of phosphorus and boron, two acid halides in one structure, anhydrides, a centre on sulfur or nitrogen, and a centre whose configuration hangs on another that is not stated.
+A compound with no suffix group and no nitrogen parent is named on its one atom of phosphorus, silicon, germanium, tin or boron, in that order (P-44.1.2): "trimethyl(phenyl)silane", "triphenylphosphane", with the bonding number where it is five; on another parent the atom's group is "silyl", "phosphanyl", "boranyl" (P-29.3.1). Such a name is not said to be the preferred one where the atom has a suffix group, a double bond to another atom than carbon, a halogen or cyanide on phosphorus, sulfur on phosphorus or boron, an acyl group, or where the structure has a second atom of the kind.
+
+Not written: a fused system without a row (dibenzofuran, perimidine, names with letters in brackets), like rings joined where some are hydrogenated in part, bridged and spiro rings, ions alone, zwitterions, salts with two kinds of anion or an acid only partly ionized, radicals, isotopes, compounds built on another atom than carbon (hydrazines, hydroxylamines, arsanes, disiloxanes) but for one atom of silicon, germanium, tin, phosphorus or boron, phosphane oxides, acids of phosphorus and boron and their esters, hydrazides, amidines, carbamates and carbonates as parents, thioamides, a sulfonamide on the N of a ring, acids of phosphorus and boron, two acid halides in one structure, anhydrides, a centre on sulfur or nitrogen, and a centre whose configuration hangs on another that is not stated.
 
 A salt is written from its ions, each named as its neutral compound with the ending changed and read back. Not said to be preferred: a base beside an acid of a halogen, a nitrogen with four groups, an `olate` made by the rule, a multiplied organic ion without a kept name, tetrafluoroborate and hexafluorophosphate.
 

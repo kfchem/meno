@@ -1,16 +1,18 @@
 import type { Row, Status } from "../table";
 
 const row = (word: string, kind: Row["kind"], structure: string, rule: string, status: Status, locants?: readonly string[], more: Partial<Row> = {}): Row => ({ word, kind, structure, rule, status, source: "read", ...(locants ? { locants } : {}), ...more });
+/** The hydrides that names are written with too: the others are only read. */
+const written = (el: string): Status => (/^(Si|Ge|Sn|P|B)$/.test(el) ? "preferred" : "general");
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
 
 /** Hydrides of one atom that is not carbon (P-21.1.1.1), and the word of each one's group where it is not made by the rule (P-29.3.1). */
 const HYDRIDES: Row[] = [
-  ...([["silan(e)", "[SiH4]", "Si"], ["german(e)", "[GeH4]", "Ge"], ["stannan(e)", "[SnH4]", "Sn"], ["plumban(e)", "[PbH4]", "Pb"], ["phosphan(e)", "P", "P"], ["arsan(e)", "[AsH3]", "As"], ["stiban(e)", "[SbH3]", "Sb"], ["boran(e)", "B", "B"]] as const).map(([w, s, l]) => row(w, "parent", s, "P-21.1.1.1", "general", [l])),
-  ...([["silyl", "*[SiH3]", "Si"], ["germyl", "*[GeH3]", "Ge"], ["stannyl", "*[SnH3]", "Sn"], ["plumbyl", "*[PbH3]", "Pb"]] as const).map(([w, s, l]) => row(w, "prefix", s, "P-29.3.1", "general", [l])),
+  ...([["silan(e)", "[SiH4]", "Si"], ["german(e)", "[GeH4]", "Ge"], ["stannan(e)", "[SnH4]", "Sn"], ["plumban(e)", "[PbH4]", "Pb"], ["phosphan(e)", "P", "P"], ["arsan(e)", "[AsH3]", "As"], ["stiban(e)", "[SbH3]", "Sb"], ["boran(e)", "B", "B"]] as const).map(([w, s, l]) => row(w, "parent", s, "P-21.1.1.1", written(l), [l])),
+  ...([["silyl", "*[SiH3]", "Si"], ["germyl", "*[GeH3]", "Ge"], ["stannyl", "*[SnH3]", "Sn"], ["plumbyl", "*[PbH3]", "Pb"], ["phosphanyl", "*P", "P"], ["boranyl", "*B", "B"]] as const).map(([w, s, l]) => row(w, "prefix", s, "P-29.3.1", written(l), [l])),
   ...(["phosphin(e)", "arsin(e)"] as const).map((w, i) => row(w, "functional", i ? "[AsH3]" : "P", "P-68.3.2.2", "read", [i ? "As" : "P"])),
   row("phosphino", "prefix", "*P", "P-68.3.2.3.2.2", "read", ["P"]),
   // (the bonding number, where it is not the usual one, stands before the word: P-14.1, P-21.1.2.1)
-  ...["\u03bb5-", "\u03bb^5-", "lambda5-", "lambda^5-"].map((l) => row(`${l}phosphan(e)`, "parent", "[PH5]", "P-21.1.2.1", "general", ["P"])),
+  ...["\u03bb5-", "\u03bb^5-", "lambda5-", "lambda^5-"].map((l, i) => row(`${l}phosphan(e)`, "parent", "[PH5]", "P-21.1.2.1", i ? "general" : "preferred", ["P"])),
   ...["\u03bb3-", "\u03bb^3-", "lambda3-", "lambda^3-"].map((l) => row(`${l}iodan(e)`, "parent", "[IH3]", "P-21.1.2.1", "general", ["I"])),
 ];
 
