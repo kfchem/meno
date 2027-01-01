@@ -126,6 +126,8 @@ function longerBy(p: Piece, tail: number, k: number): Fault | null {
   if (p.chain - k + tail <= p.chain || !kept.every((a) => a >= k)) return null;
   return p.join && p.tail && !k ? "branched" : "longer";
 }
+/** Whether an atom is an aldehyde's carbon, its hydrogen still on it. */
+const aldehydic = (p: Piece, at: number) => p.atoms[at].el === "C" && p.atoms[at].h === 1 && p.bonds.some((b) => b.order === 2 && (b.a === at || b.b === at) && p.atoms[b.a === at ? b.b : b.a].el === "O");
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
 
 /** A chain whose double bonds have no places of their own but hands with places: each is the lower place of its double bond (P-31.1.4.3.4), "(9Z)-octadecenoic acid". */
@@ -617,8 +619,12 @@ export class Builder {
       }
       // (the O of an amino acid's carboxyl group holds a group only where the name says its place: "O4-")
       const said = "row" in g.core.base && g.core.base.row.amino ? [...p.places].filter(([l]) => /^O\d$/.test(l)).map(([, a]) => a) : [];
-      const open = p.open.filter((a) => !said.includes(a));
-      const ways = choices(open.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
+      // (the hydrogen of an aldehyde is the last a name without places takes: with a group there it is an aldehyde no more, P-66.6.1.1.1)
+      const free = p.open.filter((a) => !said.includes(a));
+      const others = free.filter((a) => !aldehydic(p, a));
+      const waysOn = (of: number[]) => choices(of.map((a) => Math.floor(p.atoms[a].h / order)), item.n);
+      const open = waysOn(others).length ? others : free;
+      const ways = waysOn(open);
       // (the acid's two oxygens are alike: one way for one group, one for two)
       const acid = "row" in g.core.base && g.core.base.row.onAcid && order === 1 && byCarbon(q) ? p.bonds.flatMap(({ a, b }) => (p.atoms[a].el === "P" && p.atoms[b].el === "O" && p.atoms[b].h > 0 ? [b] : [])) : [];
       if (acid.length >= item.n) {
@@ -631,7 +637,7 @@ export class Builder {
       const onN = choices(letters.map((a) => Math.floor(p.atoms[a].h / order)), item.n).map((w) => this.joined(p, q, w.map((k) => letters[k]), item, ["place"]));
       if (!ways.length && !onN.length) this.stop(say.nowhere(this.said(item.from, item.to), on), item);
       return this.few([...onN, ...this.few(ways).map((w) => {
-        const chained = w.map((k) => longerBy(p, q.tail, k));
+        const chained = w.map((k) => longerBy(p, q.tail, open[k]));
         return this.joined(p, q, w.map((k) => open[k]), item, [...(ways.length > 1 || onN.length ? (["place"] as const) : []), ...chained.flatMap((f) => (f ? [f] : []))]);
       })]);
     });
@@ -741,7 +747,9 @@ export class Builder {
       const chain = { chain: ring || base.hydride ? 0 : size, even: (ring || size === 2) && !cage && (!base.atoms.length || base.hydride === "like") };
       out = cage?.parent ? [this.steroid(cage, core)] : (base.atoms.length ? this.mixed(base, core) : [bare(Array.from({ length: size }, () => "C"), cage ? cage.bonds : round(size, ring))]).map((r) => this.raised(pieceOf(r, chain), core));
       const suffix = core.end?.row.kind === "suffix" || core.end?.row.kind === "ester";
-      for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, cage)));
+      // (the carbons that are aldehydes' have no bond to spare: a double bond without a place is not at them, which would make a ketene)
+      const aldehydes = core.end?.row.word === "al" && !ring ? [0, size - 1].slice(0, core.end.n) : [];
+      for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !cage && !base.atoms.length && !suffix && core.unsaturated.length === 1, cage, aldehydes)));
     }
     if ("row" in base || base.ending) out = out.map((p) => this.raised(p, core));
     out = this.each(out, (p) => this.finished(p, core));
@@ -1037,7 +1045,7 @@ export class Builder {
   }
 
   /** Double or triple bonds; `first`: the one of a ring without a suffix is at 1 (P-31.1.3.1). */
-  private unsaturated(p: Piece, e: Ending, core: { from: number; to: number }, first: boolean, cage?: Cage): Piece[] {
+  private unsaturated(p: Piece, e: Ending, core: { from: number; to: number }, first: boolean, cage?: Cage, full: readonly number[] = []): Piece[] {
     const more = e.row.value! - 1;
     const raised = (bonds: number[], faults: Fault[]) => {
       const out = copy(p);
@@ -1070,7 +1078,7 @@ export class Builder {
         ),
       ];
     if (first && e.n === 1) return [raised([0], [])];
-    const ways = this.few(choices(p.bonds.map(() => 1), e.n)).filter((w) => p.atoms.every((a, i) => a.h >= more * w.filter((k) => p.bonds[k].a === i || p.bonds[k].b === i).length));
+    const ways = this.few(choices(p.bonds.map((b) => (full.includes(b.a) || full.includes(b.b) ? 0 : 1)), e.n)).filter((w) => p.atoms.every((a, i) => a.h >= more * w.filter((k) => p.bonds[k].a === i || p.bonds[k].b === i).length));
     if (!ways.length) this.stop(say.nowhere(e.row.word.replace(/[()]/g, ""), this.said(core.from, core.to)), core);
     return ways.map((w) => raised(w, ways.length > 1 ? ["place"] : []));
   }

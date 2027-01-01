@@ -1,6 +1,6 @@
 /**
  * What a word before a name says of the compound as a whole: the sign of its rotation, where the compound's own is known (./table/sugars SIGN_OF_D);
- * "DL-" and the words that say the same; "meso-". Elsewhere a sign says nothing of the configuration, and all the name allows is given.
+ * "DL-" and the words that say the same; "meso-". Elsewhere a sign says nothing of the configuration, and all the name allows is given: of a word with hands of its own, its mirror image too.
  */
 import { cipLabels } from "../cip";
 import { identity, type IdentityInput } from "../identity";
@@ -107,13 +107,32 @@ function meso(name: string, read: (name: string) => NameRead, reading: (m: Ident
   return made.size === 1 ? { readings: [...made.values()] } : refused(made.size ? say.mesoSeveral(plain, made.size) : say.mesoNone(plain));
 }
 
-/** A name such a word stands in, read; null where there is none, or none that says anything here. */
-export function signRead(typed: string, read: (name: string) => NameRead, reading: (m: IdentityInput) => Reading): NameRead | null {
+/** What says a hand in the name itself, beside its words: letters, sides, and how two groups lie. */
+const SAID = /\(\d*[a-z]?'*[RS](?:[,)\d])|,\d*[a-z]?'*[RS]\)|alpha|beta|\u03b1|\u03b2|\b(?:cis|trans|endo|exo|ent|rel|rac)-|(?:^|[ -])[DL]-/;
+
+/**
+ * A name whose hands stand in its word alone ("3-methoxymorphinan", "testosterone") after a sign that is not known here to be that compound's:
+ * it may be the mirror image that is meant, so both are given, the word's own first.
+ */
+function ofUnknownSign(name: string, read: (name: string) => NameRead, reading: (m: IdentityInput) => Reading): NameRead | null {
+  const m = SIGNED.exec(name);
+  const unsigned = m && name.slice(0, m.index) + m[1] + name.slice(m.index + m[0].length);
+  if (!m || !unsigned || SAID.test(unsigned)) return null;
+  const r = read(name);
+  const contrary = `${name.slice(0, m.index)}${m[1]}(${m[2] === "+" ? "-" : "+"})-${name.slice(m.index + m[0].length)}`;
+  if ("stopped" in r || ids(r) !== ids(read(contrary))) return null;
+  const made = new Map(r.readings.map((x) => [x.identity, x]));
+  for (const { input } of r.readings) if (input.atoms.some((a) => a.tetra)) { const x = reading(mirrored(input)); made.set(x.identity, made.get(x.identity) ?? x); }
+  return made.size > r.readings.length ? { readings: [...made.values()] } : null;
+}
+
+/** A name such a word stands in, read; null where there is none, or none that says anything here; `asWritten` reads a name with its sign as it stands, and is null while it does. */
+export function signRead(typed: string, read: (name: string) => NameRead, reading: (m: IdentityInput) => Reading, asWritten: ((name: string) => NameRead) | null): NameRead | null {
   const name = textOf(typed).as;
   const other = asRacemic(name);
   if (other) {
     const r = read(other);
     return "stopped" in r ? { stopped: { ...r.stopped, at: 0, to: name.length } } : r;
   }
-  return bySign(name, read) ?? meso(name, read, reading);
+  return bySign(name, read) ?? meso(name, read, reading) ?? (asWritten && ofUnknownSign(name, asWritten, reading));
 }

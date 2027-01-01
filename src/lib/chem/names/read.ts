@@ -88,7 +88,7 @@ function readWhole(typed: string): NameRead {
   return { readings: eachOnce([...known.readings, ...("stopped" in all ? [] : all.readings)].map((r) => r.input)) };
 }
 
-function readGiven(typed: string): NameRead {
+function readGiven(typed: string, signed = true): NameRead {
   const lead = typed.length - typed.trimStart().length;
   const name = typed.trim();
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at: at + lead, to: to + lead } });
@@ -99,7 +99,7 @@ function readGiven(typed: string): NameRead {
     const ion = readWhole(name.slice(0, -ANION_OF_ACID.end.length) + ANION_OF_ACID.today);
     return "stopped" in ion ? stopped(ion.stopped.said, 0, name.length) : ion;
   }
-  const bySign = signRead(name, readWhole, (input) => eachOnce([input])[0]);
+  const bySign = signRead(name, readWhole, (input) => eachOnce([input])[0], signed ? (as) => readGiven(as, false) : null);
   if (bySign) return "stopped" in bySign ? stopped(bySign.stopped.said, bySign.stopped.at, bySign.stopped.to) : bySign;
   const steroid = steroidSaid(name) ?? alkaloidSaid(name);
   if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
