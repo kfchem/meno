@@ -59,6 +59,8 @@ function readPart(name: string, role: Role, plain = false): NameRead {
     throw e;
   }
   if (!trees.length) {
+    const fused = grammar.fusions.why;
+    if (fused) return stopped(fused.said, fused.at, fused.to);
     const at = grammar.far;
     if (at >= name.length) return stopped(say.endsEarly(name), at, at);
     const to = at + Math.max(1, /^[^\s()[\]{}-]*/.exec(name.slice(at))![0].length);

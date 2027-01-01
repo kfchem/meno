@@ -20,6 +20,12 @@ export const threeUnfit = "The descriptors given are not those of this amino aci
 export const cisUnclear = (word: string) => `${quoted(word)} does not say which two groups it is about here.`;
 export const hydrogenUnfit = (on: string) => `The hydrogen given does not fit the double bonds of ${quoted(on)}.`;
 export const manyPlaces = (on: string) => `${quoted(on)} is attached at more than one place, which Meno does not read yet.`;
+export const fusedTwice = (on: string) => `${quoted(on)} is fused to a ring that is itself fused to the parent, which Meno does not read yet.`;
+export const fusedMany = (on: string) => `More than two rings or ring systems are fused to ${quoted(on)}, which Meno does not read yet.`;
+export const fusedUnfit = (said: string, on: string) => `${quoted(said)} does not say how the rings of ${quoted(on)} are fused.`;
+export const fusedPlaces = (ring: string) => `${quoted(ring)} needs the places of its atoms, in square brackets before it.`;
+export const fusedOwn = (on: string) => `The rings of ${quoted(on)} have a name and numbers of their own, and these are not the rule's: Meno reads that name only.`;
+export const fusedUnnumbered = (on: string) => `Meno does not number the rings of ${quoted(on)} yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";
 export const unbalanced = "The charges of the ions named do not cancel.";
 export const notAnIon = (what: string, role: string) => `${quoted(what)} is not ${role === "anion" ? "an anion" : "a cation"}, which has to stand here.`;
