@@ -294,9 +294,9 @@ class Writer {
         if (row.needs && !row.locants?.includes("*")) continue;
         if (row.needs && this.m.atoms[x].el === "C" && this.near[x].some((n) => n.to !== from && !at.includes(n.to) && !/^[ONS]$/.test(this.m.atoms[n.to].el))) continue;
         if (best && best.size > at.length) continue;
-        // (a word without a ring is not laid on a ring's carbon)
+        // (a word without a ring is not laid on a ring's carbon, nor "sulfamoyl" on a ring's N)
         const f = fragmentOf(row);
-        if (f.bonds.length < f.atoms.length && at.some((a) => this.m.atoms[a].el === "C" && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
+        if (f.bonds.length < f.atoms.length && at.some((a) => (this.m.atoms[a].el === "C" || (this.m.atoms[a].el === "N" && el0 === "S")) && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
         // (a chain that goes on has its name by its length)
         if (places(row) && !ways.length && el0 === "C" && !this.naming.substituent(x, from).some((w) => w.atoms.every((a) => at.includes(a)))) continue;
         const inside = new Set([...at, from]);
@@ -345,9 +345,11 @@ class Writer {
       const on = this.near[x].filter((n) => n.to !== from);
       const rest = on.filter((n) => n.order === 1);
       const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
-      if (rest.length !== 1 || oxygens !== on.length - 1 || oxygens !== f.atoms.filter((a) => a.el === "O").length || this.m.atoms[rest[0].to].el !== "C") continue;
+      if (rest.length !== 1 || oxygens !== on.length - 1 || oxygens !== f.atoms.filter((a) => a.el === "O").length || !/^[CN]$/.test(this.m.atoms[rest[0].to].el)) continue;
       const r = rest[0].to;
       const inRing = this.near[r].some((n) => this.inRing(r, n.to));
+      // (the acid of a ring's N: "piperidine-1-sulfonyl")
+      if (this.m.atoms[r].el === "N" && !(inRing && this.m.atoms[x].el === "S" && amide == null)) continue;
       const end = row.at === "end";
       if (end ? inRing || this.m.atoms[x].el !== "C" : f.atoms[f.joins[0].atom].el !== this.m.atoms[x].el || (this.m.atoms[x].el === "C" && !inRing)) continue;
       const units = end ? this.naming.substituent(x, from) : this.naming.substituent(r, x);
@@ -821,6 +823,12 @@ class Writer {
     return stated.some((c) => orbit.some((o, x) => o === orbit[c] && !this.centres.has(x))) && stated.some((c) => new Set(this.near[c].map((n) => orbit[n.to])).size < this.near[c].length);
   }
 
+  /** A sulfonyl group on an N of a ring. With no group above the ketones beside it, whether it is such a group itself (P-64.4.1) or stays a prefix is not said by the rules: its name is not said to be the preferred one. */
+  private sulfonylOnRing(): boolean {
+    return this.m.atoms.some((a, x) => a.el === "S" && !this.near[x].some((n) => this.inRing(x, n.to)) && this.near[x].filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length === 2
+      && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => this.inRing(n.to, o.to))));
+  }
+
   /** A row of like rings is named as a substituent somewhere. */
   private hung = false;
 
@@ -850,7 +858,7 @@ class Writer {
     const acids = this.naming.acids;
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
-    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !(acids > 1 && w.principal.length < acids);
+    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!esters.length) return { name: best.text, sure };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const items = esters.map((g): Item => {
