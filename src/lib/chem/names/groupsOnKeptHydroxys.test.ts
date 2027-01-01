@@ -32,7 +32,7 @@ describe("a group on the hydroxy group of a kept word", () => {
   refused(["1-O-methylcaffeic acid", "5-O-methylcaffeic acid", "3-O-methylvanillin"]);
 });
 
-// P-65.1.1.2.3: the word is the trans acid by itself
+// P-65.1.1.2.2: the word is the trans acid by itself
 describe("trans said again between a group and the acid", () => {
   only([
     ["4-O-(beta-D-glucopyranosyl)-trans-ferulic acid", glc("Oc2ccc(/C=C/C(=O)O)cc2OC")],
@@ -78,6 +78,6 @@ describe("an adenosyl group on the sulfur or selenium of an amino acid", () => {
 describe("a small d before mannitol, and nitric acid by itself", () => {
   only([
     ["d-mannitol", "OC[C@@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
-    ["nitric acid", "O=[N+]([O-])O"], // P-67.1.1.1
+    ["nitric acid", "O=[N+]([O-])O"],
   ]);
 });
