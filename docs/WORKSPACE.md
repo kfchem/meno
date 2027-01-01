@@ -4779,14 +4779,24 @@ partly out of view before, nor where the chemist has pressed or typed
 anything meanwhile. A molecule put down in 3D is seen
 whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
-to, and whether the view moves, all count them. Opened onto an empty page,
-it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`), as is a
-structure opened from an Office document, wherever on its page it was
-drawn, and a structure's file about the middle it was put at, or where some of it would
-be past the view's edge there, moved as little as shows it. Dropped on one,
-a file of either kind is fitted as that structure's is, about the point it
-was let go at (`fitDropped`). A page is empty where nothing is seen on it
+to, and whether the view moves, all count them.
+
+**A file that comes onto an empty page stands as large as what is pasted
+there**, by one rule (the maintainer, 2027-01-01; store `fitAsOpened`,
+`components/openingFit` `openedView`): a bond is as long on the screen as
+the view as it is has it - on a new page the length a bond drawn there has,
+two and a half times what it prints (`startingZoom`) - so that ethanol opened
+and ethanol pasted are the same size. It is in the middle of the view: the
+middle of a structure's atoms, or of a molecule in 3D; of a drawing's file
+from a plugin's reader, the middle of all it holds, its words and arrows
+however far to one side. The view is moved as little as shows the whole of
+it, and goes farther out only where it does not fit; never nearer - that is
+*Fit to content*'s. So however it comes: opened, dropped (what was let go to
+one side comes to the middle), one of several, handed to Meno by the system,
+the file a tab or the web element starts with, or two files answered as one
+molecule's frames; a structure and a molecule in 3D alike. A saved
+workspace, and a structure opened from an Office document (`keepFit`), are
+fitted in the view as a canvas opens. A page is empty where nothing is seen on it
 (`nothingOnPage`): one that holds an arrow, a shape or a stroke alone is
 none, and what comes there leaves its view as it would any other's. The step that
 put it there undone, the view eases back to where it was, and to it again

@@ -6,6 +6,7 @@
  * entry to its step's *Failed*, saying why. Never a guess, never the option's own value instead.
  */
 import type { Property } from "./entry";
+import { nameRead } from "./nodes/names";
 import type { Option, OptionValues } from "./options";
 import { convert, sameDimension, UNITS, unitNamed } from "./units";
 
@@ -72,6 +73,11 @@ export function boundValues(options: readonly Option[], values: OptionValues, bo
   return { values: out };
 }
 
+/** The properties of each of `entries`, one after another: read as far as they are asked for. */
+function* propertiesOfEach(propertiesOf: (entry: number) => Readonly<Record<string, Property>>, entries: readonly number[]): Generator<Readonly<Record<string, Property>>> {
+  for (const i of entries) yield propertiesOf(i);
+}
+
 /**
  * Entries grouped by the values their bound options take - each group one call of a step that runs as one job over many entries,
  * in the order the groups first come - and the entries that cannot take them, each with why. With nothing bound, one group of all.
@@ -84,10 +90,17 @@ export function boundGroups(
   entries: readonly number[],
 ): { groups: { values: OptionValues; entries: number[] }[]; refused: { entry: number; why: string }[] } {
   if (!bound || !Object.keys(bound).length) return { groups: entries.length ? [{ values, entries: [...entries] }] : [], refused: [] };
+  // (each name as these entries hold it, whatever way it was typed: "MW" for mw)
+  const held: Record<string, string> = {};
+  for (const [id, typed] of Object.entries(bound)) {
+    const of = typed ? nameRead(typed, propertiesOfEach(propertiesOf, entries)) : { name: typed };
+    if ("why" in of) return { groups: [], refused: entries.map((entry) => ({ entry, why: of.why })) };
+    held[id] = of.name;
+  }
   const groups = new Map<string, { values: OptionValues; entries: number[] }>();
   const refused: { entry: number; why: string }[] = [];
   for (const i of entries) {
-    const got = boundValues(options, values, bound, propertiesOf(i));
+    const got = boundValues(options, values, held, propertiesOf(i));
     if ("why" in got) {
       refused.push({ entry: i, why: got.why });
       continue;
