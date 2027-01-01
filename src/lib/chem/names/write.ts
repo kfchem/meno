@@ -122,7 +122,10 @@ function joined(start: string, endings: readonly Ending[], stem: boolean): strin
   return full(text);
 }
 
-type Named = Part & { count: number; set: number[][]; order: number[][]; hands: number[] };
+/** Whether its two centres are R and S: like ones are senior (P-44.4.1.12.2). */
+const centresOf = (p: Named) => p.marks.replace(/[EZ]/g, "");
+const unlike = (p: Named) => (/^(RS|SR)$/.test(centresOf(p)) ? 1 : 0);
+type Named = Part & { count: number; set: number[][]; order: number[][]; hands: number[]; marks: string; chain: string };
 
 class Writer {
   private readonly near: { to: number; order: number; bond: number }[][];
@@ -152,11 +155,12 @@ class Writer {
   }
 
   /** The atoms a row's are, where it is there: from its first atom `x` on the atom it hangs on (`hub`), or by the locants of a unit. Groups more stand only where the row has a locant. */
-  private laid(row: Row | Kept, hub: number | null, way: Way | null, x?: number, structure = row.structure, seed?: number): number[] | null {
+  private laid(row: Row | Kept, hub: number | null, way: Way | null, x?: number, structure = row.structure, seed?: number, first?: number): number[] | null {
     const f = fragmentOf(row as Row, structure);
     const at = f.atoms.map((a) => (way && /^\d/.test(a.locant) ? (way.atoms[way.locants.indexOf(a.locant)] ?? -2) : -1));
     if (x != null && at[f.joins[0].atom] === -1) at[f.joins[0].atom] = x;
     if (seed != null) at[seed] = way!.atoms[0];
+    if (first != null) at[0] = first;
     if (at.includes(-2) || (x != null && at[f.joins[0].atom] !== x)) return null;
     const same = (i: number, x: number) => this.m.atoms[x].el === f.atoms[i].el && (this.m.atoms[x].charge ?? 0) === f.atoms[i].charge;
     const go = (): boolean => {
@@ -214,7 +218,7 @@ class Writer {
     // (two alike heteroatoms in a row are a parent of their own, P-68: not built)
     const row = this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge);
     const twin = this.near[x].some((n) => n.to !== from && this.inRing(x, n.to)) && !this.inRing(x, from) && this.naming.substituent(x, from).some((w) => this.assembled(w, from));
-    // (an ester of nitric, nitrous or a hypohalous acid has its acid's name, P-67.1.3: not built)
+    // (an ester of nitric, nitrous or a hypohalous acid has its acid's name, P-67.1.3: as a prefix not the preferred one)
     const ester = this.m.atoms[x].el === "O" && this.near[x].some((n) => /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el) || (this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")));
     const part = { ...made, sure: made.sure && !doubt && !row && !twin && !ester };
     this.parts.set(key, part);
@@ -384,17 +388,22 @@ class Writer {
       set: items.map((i) => rank(i.locant)).sort(compare),
       order: order.map(rank),
       hands: marks.map((k) => (/[RrZ]/.test(k.l) ? 0 : 1)),
+      marks: marks.map((k) => k.l).join(""),
+      chain: way ? [...way.atoms].sort((p, q) => p - q).join() : "",
     };
   }
 
-  /** Of the ways left, the one the name settles: most groups, lowest locants, then in the order they are cited (P-45.2, P-14.4 (g)), then R before S (P-31.1.4.3.4). */
+  /** Of the ways left, the one the name settles: most groups, lowest locants, then in the order they are cited (P-45.2, P-14.4 (g)), then like centres before unlike (P-44.4.1.12.2), then R before S (P-31.1.4.3.4). */
   private best(all: Named[]): Named {
     const lists = (p: number[][], q: number[][]) => p.map((x, i) => (q[i] ? compare(x, q[i]) : 0)).find((d) => d) ?? 0;
     const by = (p: Named, q: Named) => q.count - p.count || lists(p.set, q.set) || lists(p.order, q.order);
-    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || compare(p.hands, q.hands) || (p.text < q.text ? -1 : 1));
+    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || unlike(p) - unlike(q) || compare(p.hands, q.hands) || (p.text < q.text ? -1 : 1));
     const first = sorted[0];
+    // (chains that differ in configuration alone: built for double bonds, and for up to two centres each beside the same double bonds; not for a stated centre against one that is not, P-44.4.1.12)
+    const built = (p: Named) => p.marks.length === first.marks.length && /^[RS]{0,2}$/.test(centresOf(p)) && (!centresOf(p) || p.marks.replace(/[^EZ]/g, "") === first.marks.replace(/[^EZ]/g, ""));
+    const open = sorted.some((s) => by(first, s) === 0 && s.chain !== first.chain && s.text !== first.text && !(built(first) && built(s) && centresOf(s).length === centresOf(first).length));
     // (two ways that only the order of their names tells apart, P-45.5: right either way, and not said to be the preferred one)
-    return { ...first, sure: first.sure && sorted.every((s) => by(first, s) !== 0 || letters(s) === letters(first)) };
+    return { ...first, sure: first.sure && !open && sorted.every((s) => by(first, s) !== 0 || letters(s) === letters(first)) };
   }
 
   /** A parent or a substituent's own: `end` its free valence (`from` the atom it is on), or none for the whole name. */
@@ -469,7 +478,8 @@ class Writer {
       (own?.row.kind === "functional" && own.row.substitution == null && free.length === 1 && !own.row.locants?.some((l) => /^[A-Z]/.test(l))) ||
       // (a chain of three with one double or triple bond has it at 1)
       (size === 3 && w.kind === "chain" && unsaturated.length === 1 && all === 1 && on.length === 0 && !suffix) ||
-      (size === 1 && on.length === numbered.length) ||
+      // (one carbon whose N has hydrogen too has two kinds of it: "1-hydrazinylmethanamine", P-14.3.4.3, P-68.3.1.2.1)
+      (size === 1 && on.length === numbered.length && !onN && !(amide && left(amide.n) > 0)) ||
       (all <= 1 && even && !atEnd && on.length === numbered.length) ||
       (size === 2 && unsaturated.length === 1 && all === 2 && !atEnd && on.length === numbered.length) ||
       (alike && !ends && !ring && !openN) ||
@@ -557,9 +567,9 @@ class Writer {
     return full && open.every((i) => turns.some((to) => to[open[0]] === i));
   }
 
-  /** Where the preferred name may be of a kind not built: every bond of a ring double, two N on one carbon (P-62.3.1.4). */
+  /** Where the preferred name may be of a kind not built: every bond of a ring double, two amines on one carbon, and a methanediimine with one group, whose place the text does not show (P-62.3.1.4). */
   private replaced(w: Way, groups: readonly Group[]): boolean {
-    return (w.kind === "ring" && this.unsaturated(w).length === w.atoms.length) || (groups.length > 1 && groups[0].rank === CLASS.amine && w.atoms.length === 1) || (groups[0]?.rank === CLASS.imine && this.near[groups[0].at].filter((n) => n.order === 2).length > 1);
+    return (w.kind === "ring" && this.unsaturated(w).length === w.atoms.length) || (groups.length > 1 && groups[0].rank === CLASS.amine && w.atoms.length === 1) || (groups[0]?.rank === CLASS.imine && this.near[groups[0].at].filter((n) => n.order === 2).length > 1 && !(this.near[groups[0].at].every((n) => this.m.atoms[n.to].el === "N") && this.near[groups[0].at].filter((n) => this.m.atoms[n.to].hs).length !== 1));
   }
 
   /** The row of the principal groups on a unit: one that holds the chain's own end, or one that hangs on it (P-33.2.1). */
@@ -601,6 +611,32 @@ class Writer {
     return go(0) && g.atoms.every((x) => x === hub || at.includes(x)) ? at : null;
   }
 
+  /** The one ester of nitric or nitrous acid there is, where no acid, ester or acid halide of carbon is before it (P-67.1.3.2, P-41): its acid's row and the group on it. */
+  private nitric(rank: number | undefined): { row: Row; part: Part } | null {
+    if (rank != null && rank < CLASS.carboxamide) return null;
+    const found = ROWS.filter((r) => r.kind === "functional" && r.ester && r.rule === "P-67.1.3.2").flatMap((row) =>
+      this.m.atoms.flatMap((a, o) => {
+        const on = this.near[o].find((n) => this.m.atoms[n.to].el === "C");
+        return a.el === "O" && on && this.near[o].length === 2 && this.laid(row, null, null, undefined, row.structure, undefined, o) ? [{ row, o, c: on.to }] : [];
+      }),
+    );
+    return found.length === 1 ? { row: found[0].row, part: this.part(found[0].c, found[0].o) } : null;
+  }
+
+  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
+  unranked(): boolean {
+    const chalcogen = (x: number) => /^(O|S|Se|Te)$/.test(this.m.atoms[x].el) && !this.near[x].some((n) => n.order > 1);
+    const large = (a: number, b: number) => {
+      const far = new Map([[a, 0]]);
+      for (const [x, d] of far) for (const n of this.near[x]) if (!(x === a && n.to === b) && !far.has(n.to)) far.set(n.to, d + 1);
+      return (far.get(b) ?? 0) > 6;
+    };
+    if (this.m.bonds.some((b, i) => (chalcogen(b.a) && chalcogen(b.b) && !this.inRing(b.a, b.b)) || (b.order === 2 && b.stereo && !this.sides.has(i) && large(b.a, b.b)))) return true;
+    const { orbit } = symmetryOrbits({ atoms: this.m.atoms.map((a) => ({ ...a, tetra: undefined })), bonds: this.m.bonds.map((b) => ({ ...b, stereo: undefined })) });
+    const stated = [...this.centres.keys()];
+    return stated.some((c) => orbit.some((o, x) => o === orbit[c] && !this.centres.has(x))) && stated.some((c) => new Set(this.near[c].map((n) => orbit[n.to])).size < this.near[c].length);
+  }
+
   name(): { name: string; sure: boolean } {
     const { parents, multiplied } = this.naming;
     const halides = parents[0].principal.filter((g) => g.atoms.some((x) => /^(F|Cl|Br|I)$/.test(this.m.atoms[x].el)));
@@ -612,6 +648,10 @@ class Writer {
       if (!named || !/yl$/.test(named.text)) throw new NoName(say.noClass(halides[0].name));
       return { name: `${named.text} ${halide.word}`, sure: named.sure };
     }
+    // (four heteroatoms in a chain or four rings in a row, and the preferred name may be one of replacement or a phane's: P-51.4, P-52.2.5)
+    const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
+    const nitric = this.nitric(parents[0].principal[0]?.rank);
+    if (nitric) return { name: `${nitric.part.text} ${full(nitric.row.word)}`, sure: nitric.part.sure && links < 4 };
     // (the carbon of an isocyanate is in that group's word, P-61.8, and no parent beside another)
     const mine = parents.filter((w) => !(w.atoms.length === 1 && this.cumulated(w.atoms[0])));
     // (every chain is of one carbon then, and the others are the parents there are)
@@ -620,8 +660,6 @@ class Writer {
     const best = this.best(named.map((n) => n.n));
     const { w } = named.find((n) => n.n.text === best.text)!;
     const esters = w.principal.filter((g) => g.away != null);
-    // (four heteroatoms in a chain or four rings in a row, and the preferred name may be one of replacement or a phane's: P-51.4, P-52.2.5)
-    const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
     const acids = this.naming.acids;
     const sure = best.sure && !multiplied && links < 4 && !(acids > 1 && w.principal.length < acids);
     if (!esters.length) return { name: best.text, sure };
@@ -692,11 +730,12 @@ export function drafted(input: IdentityInput): { name: string; sure: boolean } |
   const groups = m.groups ?? [];
   if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
   try {
-    let { name, sure } = new Writer(m).name();
+    const writer = new Writer(m);
+    let { name, sure } = writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
-    return { name: (kind ?? "") + name, sure };
+    return { name: (kind ?? "") + name, sure: sure && !writer.unranked() };
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
     throw e;
