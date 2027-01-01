@@ -4,6 +4,7 @@ import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/setUpCard";
 import { formulaCharged, resolve, sameFormula, type Reading } from "./chem/resolve";
+import type { NameRead } from "../../../lib/chem/names/read";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";
 import { groupRead, groupsBeside, spiroBeside } from "./utils/grow";
@@ -94,6 +95,9 @@ export type PartReading = { typed: string; as: "part"; name: string; residues: r
 /** The text itself, set as words: over the arrow the field is for (`over`), or where it is aimed (utils/wordsTyped). */
 export type WordsReading = { typed: string; as: "words"; over: boolean };
 
+/** A compound the text typed is the name of, as Meno reads it (lib/chem/names): its structure and its formula, the charge with it. Of a name that leaves something open, one of several. */
+export type NameReading = { typed: string; as: "name"; smiles: string; formula: string };
+
 /** What the field does with a text as words: read beside what else it is (`others`) - and whether they come before that (`first`) - and, on Enter, set on the page (utils/wordsTyped `wordsTyped`). */
 export type WordsTyped = { read: (text: string, others: readonly FieldReading[]) => { reading: WordsReading; first: boolean } | null; draw: (r: WordsReading) => void };
 
@@ -116,7 +120,7 @@ export type PartTyped = { read: (text: string) => { readings: PartReading[]; fir
  * TNT are names to nearly all who type them.
  */
 export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number; first: number } {
-  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "peptide" || r.as === "template" || r.as === "part" || r.as === "words" || r.as === "pattern") || lookable ? readings : [];
+  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "peptide" || r.as === "template" || r.as === "part" || r.as === "words" || r.as === "pattern" || r.as === "name") || lookable ? readings : [];
   const letters = offered.filter((r) => r.as === "peptide" && r.letters).length;
   const named = lookable && offered.every((r) => r.as === "pattern" || (r.as === "peptide" && r.letters)) && (letters > 0 || !offered.length);
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0), first: named ? offered.length : 0 };
@@ -139,7 +143,7 @@ export type OrbitalReading = { typed: string; as: "orbital"; form: OrbitalForm }
 export type GroupReading = Reading | OrbitalReading;
 
 /** What the field's text reads as: one of those; or a template, which is put down as it was laid; or a part of an entry, which is selected; or words, set as they are; or a pattern, which selects what it matches (./quickAddPattern). */
-export type FieldReading = GroupReading | TemplateReading | PartReading | WordsReading | PatternReading;
+export type FieldReading = GroupReading | TemplateReading | PartReading | WordsReading | PatternReading | NameReading;
 
 /** A group typed that cannot be put where the field is aimed: what it is, as its chip names it (`head`, a label in a formula's type where it is one), and why not (`why`). */
 export type Refused = { head: string; headIsFormula: boolean; why: string };
@@ -175,6 +179,23 @@ export function fieldReadings(text: string, named: boolean, typed?: GroupTyped, 
   const w = words?.read(text, read.readings) ?? null;
   if (!w) return read;
   return { readings: w.first ? [w.reading, ...read.readings] : [...read.readings, w.reading], group: read.refused ? null : read.group, refused: null };
+}
+
+/** The rows a name read by Meno gives (`useNameRead`), in the order it was read: none where it was not. */
+export function nameReadings(typed: string, read: NameRead | null): NameReading[] {
+  if (!read || !("readings" in read)) return [];
+  return read.readings.map(({ smiles }) => {
+    const structure = resolve(smiles, "molecule").readings.find((r) => r.as !== "peptide");
+    return { typed, as: "name", smiles, formula: structure ? formulaCharged(structure) : "" };
+  });
+}
+
+/** `read` with the compounds the text is the name of: before the text set as words at a point, after the words of an arrow the field is over. */
+export function withNames(read: FieldRead, names: readonly NameReading[]): FieldRead {
+  if (!names.length) return read;
+  const words = read.readings.findIndex((r) => r.as === "words" && !r.over);
+  const at = words < 0 ? read.readings.length : words;
+  return { ...read, readings: [...read.readings.slice(0, at), ...names, ...read.readings.slice(at)] };
 }
 
 /** `fieldReadings` of what is no words: what would be drawn, and a part of an entry. */
@@ -238,7 +259,7 @@ function refusedAs(r: GroupReading, typed: GroupTyped): Refused | null {
 }
 
 /** What Enter does in the field: draws the group typed, or another the text may be there (`beside`: Cys by its C=O), or the ring offered beside it with the atom in it (`spiro`), puts a template down, selects a part of an entry or what a pattern matches, sets the text as words, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "peptide" | "group" | "beside" | "spiro" | "template" | "part" | "words" | "pattern" | "found" | "look up" | "named" | "smiles";
+export type EnterDoes = "name" | "peptide" | "group" | "beside" | "spiro" | "template" | "part" | "words" | "pattern" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
@@ -254,7 +275,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
   const r = rows.offered[at];
   if (r?.as === "words" || r?.as === "pattern") return r.as;
   if (r?.as === "ring" && r !== group) return "spiro";
-  if (r?.as === "peptide") return "peptide";
+  if (r?.as === "peptide" || r?.as === "name") return r.as;
   // (a group beside the first, joined where that would be; a molecule is attached by none of its atoms)
   if (r?.as === "label" && r !== group && r.group.attach.length) return "beside";
   return r && r === group ? "group" : r?.as === "template" ? "template" : r?.as === "part" ? "part" : r?.as === "label" ? "named" : "smiles";
@@ -294,6 +315,7 @@ export function readingParts(r: FieldReading): { head: string; headIsFormula: bo
   if (r.as === "part") return { head: r.name, headIsFormula: false, formula: null };
   if (r.as === "pattern") return { head: patternSaid(r), headIsFormula: false, formula: null };
   if (r.as === "template") return { head: r.name, headIsFormula: false, formula: r.formula || null };
+  if (r.as === "name") return { head: r.typed.trim(), headIsFormula: false, formula: r.formula || null };
   if (r.as === "orbital") return { head: orbitalName(r.form), headIsFormula: false, formula: null };
   // (the line with the ends it was read with; a long one, which would push its formula out of the chip, by its length)
   if (r.as === "peptide") return { head: r.label.length > LINE_SHOWN ? `${r.ring ? "Cyclic peptide" : "Peptide"} of ${r.residues} residues` : r.label, headIsFormula: false, formula: r.formula };

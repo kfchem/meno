@@ -44,6 +44,7 @@ import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
 import { askedOf, doorFor } from "./parts/asked";
 import { toCome } from "./parts/registry";
+import { namesListed } from "./chem/namesTyped";
 import { smilesListDrawn } from "./utils/smilesListDrawn";
 import { pastePut, smilesListPasted, type TextPut } from "./utils/textOnPage";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
@@ -435,16 +436,19 @@ export function useClipboardActions(
           };
           // (a list of SMILES: shown first, to go in as the structures it lists or as the text it is)
           const list = !onSmilesList ? null : several ? smilesListIn(`SMILES\n${text}`) : smilesListPasted(text, html);
-          if (list) {
+          const put = pastePut(text, html);
+          // (no list of them, and no table: names, one a line - or the one name of several compounds -, shown the same way)
+          const named = !list && onSmilesList && text && !several && !(put && "text" in put && put.grid) ? await namesListed(text, signal) : null;
+          if (signal.aborted) return;
+          if (list ?? named) {
             pastes.current = now;
-            onSmilesList!(list, at, () => {
+            onSmilesList!((list ?? named)!, at, () => {
               const words = pastePut(text, html, true);
               if (words) "why" in words ? onError(words.why) : onPage(words);
             });
             return;
           }
           if (several) throw new Error(SEVERAL_SMILES);
-          const put = pastePut(text, html);
           if (put && "text" in put && put.grid) return onPage(put);
           // (a picture, and nothing that reads as a structure: a picture on the page)
           const png = given.has("pictures") ? await pictureOnClipboard() : null;

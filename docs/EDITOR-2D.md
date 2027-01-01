@@ -1363,6 +1363,18 @@ a page of its spread is selected alone by a click (docs/PDF.md).
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 
+**A name typed or pasted.** What nothing else in Quick Add's field reads, and
+is more like a name than anything else (chem/namesTyped `mayBeName`), is read
+by Meno itself (docs/NAMES.md) once the keys have rested, in the worker that
+looks for patterns: no plugin, nothing sent. Each compound the name can be of
+is a row with its drawing and formula, none chosen beyond the first, before
+the look-up; Enter pressed earlier waits for the reading, and draws only where
+there is one compound. A name read in part says quietly where it stopped.
+Pasted on the page, one name is put down as a SMILES is; names on several
+lines, or one name of several compounds, are shown in the list a list of
+SMILES is. *Draw as structure* opens the field, so it reads the same. A label,
+a formula, a dictionary's name and a SMILES stay what they were.
+
 **Quick Add's field by Space** (the maintainer, 2026-11-29). Space pressed
 twice - two key-downs, the key up between, the second within `TWICE_MS`
 (400 ms, a chosen value: about a desktop's double-click) of the first, no

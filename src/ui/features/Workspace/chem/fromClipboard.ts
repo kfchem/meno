@@ -18,6 +18,7 @@ import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
 import { namedArriving, opensDrawn, smilesArriving } from "./cleaningAsked";
 import type { Arrived } from "./openSaid";
+import { compoundNamed } from "./namesTyped";
 
 /**
  * The structure on the clipboard, if there is one, from the first of:
@@ -110,13 +111,19 @@ async function structureIn(
     const drawn = await namedArriving(label, style ?? styleOf(DEFAULT_STYLE_CHOICE), signal);
     return { ...drawn, opens: opensDrawn(drawn) };
   };
+  // (a name nothing else here reads, read by Meno itself: one compound is laid out as its SMILES is; the several a name can be of, or the
+  //  names on several lines, are shown as a list of SMILES is - ../clipboardActions)
+  const asNamed = async (name: string) => {
+    const compound = await compoundNamed(name, signal);
+    return compound ? arriving(compound) : null;
+  };
   if (!smiles) {
     const known = NAME.test(text.trim()) ? wholeByName(text) : null;
-    return known?.named ? byName(known.label) : null;
+    return known ? (known.named ? byName(known.label) : null) : asNamed(text);
   }
   // (a reagent's formula that is a SMILES too - CO, NBS - is words, as CO2 is; given as a SMILES, or by Meno's own Copy as SMILES, it is that)
   if (compoundBeforeSmiles(smiles) && readMarkedSmiles(own?.text) !== smiles) return null;
-  return arriving(smiles).catch((e: unknown) => {
+  return arriving(smiles).catch(async (e: unknown) => {
     if (!(e instanceof SmilesNotRead)) throw e;
     const known = wholeByName(smiles);
     if (known) return known.named ? byName(known.label) : null;
@@ -124,6 +131,8 @@ async function structureIn(
     if (isConditionWord(smiles) || isPeptideLine(smiles) || isLetterLine(smiles)) return null;
     const formula = formulaNotReadSaid(smiles);
     if (formula) throw new Error(formula.said);
+    const compound = await asNamed(smiles);
+    if (compound) return compound;
     if (readsAsName(smiles)) throw new Error(noCompoundSaid(smiles));
     if (plainlyNoSmiles(smiles)) return null;
     throw e;
